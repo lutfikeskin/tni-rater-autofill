@@ -59,6 +59,7 @@ export const CONCEPTS = Object.freeze({
   'business.ein': 'The federal employer identification number.',
   'business.employees': 'The number of employees.',
   'business.nonprofit': 'Whether the business is a non-profit.',
+  'business.tax-exempt': 'Whether the business qualifies for and receives a tax exemption.',
   'business.retail-percent': 'The share of retail or service operations.',
 
   // The business owner

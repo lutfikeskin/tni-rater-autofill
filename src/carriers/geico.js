@@ -53,6 +53,7 @@ import { owner, ownerDobNote as noOwnerDob, ownerIsDriver, ownerDrives, ownerDri
 import { STANDARDS, usd } from '../standards.js';
 import { EXPEDITER, FREIGHT_HAULER, isExpediter, isFreightHauler } from '../answers/classes.js';
 import { garagingIs } from '../answers/state.js';
+import { militaryCourse } from '../answers/courses.js';
 import { filingsIntent } from '../answers/filings.js';
 import { phoneNote } from '../answers/contact.js';
 import { isLongHaul, parseRadius, cdlStandard, cdlAnswer, ntlNoDotFilings, ntlUndecided, ntlDotFilingsHold, ntlHeld as held, ntlHoldOr as holdOr, insurerTenure, tenureBand } from '../normalize.js';
@@ -120,6 +121,13 @@ const on = (steps, form, rules) => rules.map((rule) => ({ steps: [].concat(steps
 /** @param {string} field @param {string} name @param {CarrierRule} [more] @returns {CarrierRule} */
 const fact = (concept, field, name, more = {}) => ({ concept, field, name, source: 'fact', ...more });
 const quote = (v, n = 60) => `"${String(v).trim().slice(0, n)}"`;
+
+// KY's "Has [client] / this driver completed a defensive driving course provided by the United
+// States Armed Forces in the last 5 years?" (Drivers & Incidents, the owner's form and Add Driver):
+// TNI's No, as Progressive's KY wording (TNI, 2026-10-26, W44-32: "Military Stuff NO"; extended to
+// GEICO 2026-12-03, W50-02); a military course the intake's notes mention is the agent's.
+const armedForcesCourse = (r) => (militaryCourse(r) ? null : false);
+const armedForcesNote = (r) => (militaryCourse(r) ? `The intake's notes mention a military defensive driving course (${quote(militaryCourse(r), 80)}): answer it yourself.` : null);
 
 // --- Business ----------------------------------------------------------------------------------
 
@@ -803,10 +811,16 @@ const liabilityNote = (r) => ntlNote(r) ?? (liabilityType(r) ? null
 // limit, and $2,500 where it lists none or isn't on the page; a list without that answer is the
 // agent's at once (one without "I decline" beside medical payments: PIP may be required there).
 // Florida requires PIP: its PIP lists (one choice each) are kept as GEICO has them. The other PIP
-// lists are the agent's elsewhere.
+// lists are the agent's elsewhere. Kentucky requires PIP too: its Basic and Additional Personal
+// Injury Protection are kept as GEICO has them (TNI, 2026-12-03, W50-01: as Progressive's KY base
+// PIP, "required, Progressive's stays"; GEICO's KY Basic PIP lists only $10,000 with a deductible,
+// so the declined or $2,500 answer left it, and Recalculate, waiting on 22 KY quotes).
 const MED_PAY = usd(STANDARDS.medPay);
 const MED_PATH = 'geico.qMedicalPayments';
 const florida = (r) => garagingIs(r, 'FL');
+const kentucky = (r) => garagingIs(r, 'KY');
+// The states whose Basic and Additional PIP stay as GEICO has them.
+const pipPreset = (r) => florida(r) || kentucky(r);
 const pipKept = (name, always = false) => (always
   ? { ignore: true, emptyNote: `GEICO left ${name} empty: pick it yourself.` }
   : { ignore: florida, source: (r) => (florida(r) ? null : 'fact'), emptyNote: `GEICO left ${name} empty: pick it yourself.` });
@@ -1248,6 +1262,10 @@ export const geico = {
       .map(/** @param {any[]} row @returns {CarrierRule} */ ([selector, name, every = false]) => ({ concept: selector === PRODUCT ? 'quote.product' : 'quote.navigation', notPages: GATEWAY_OFF, selector, name, q: 'gatewayDashboard', ignore: true, every })),
     // --- Business Class & USDOT ----------------------------------------------------------------
     ...on(BUSINESS_CLASS, {}, [
+      // KY's "Does your business qualify for and receive tax exemption?": TNI's No (TNI, 2026-12-03,
+      // W50-03; the intake doesn't ask it, and 29 KY quotes held on it).
+      { concept: 'business.tax-exempt', field: 'KentuckyTaxExemptionYesNo', ask: 'Does your business qualify for and receive tax exemption?', tni: 'geico.tax-exempt',
+        name: 'Business tax exempt (TNI: No)', kind: 'bool', source: 'standard', value: () => false },
       { concept: 'business.address', field: 'GiveInitialZipCode', ask: '5-Digit ZIP Code', path: 'garaging.zip', name: 'ZIP code (the garaging ZIP)', source: 'derived', value: zip5, note: zipNote },
       { concept: 'prior.same-carrier', tni: 'geico.current-geico-policy', field: 'GiveCurrentGeicoCommercialAutoPolicyYesNo', ask: 'Does the customer\'s business have a current GEICO commercial auto policy?', name: 'Current GEICO commercial auto policy',
         kind: 'bool', source: currentGeicoSource, clientFact: true, value: currentGeico, note: currentGeicoNote },
@@ -1367,11 +1385,15 @@ export const geico = {
       { concept: 'operations.personal-use', field: 'GiveCommercialVehicleForPersonalUse', waitFor: afterDecode, ask: 'Is this vehicle ever used for personal use?', path: 'operations.personalUse', name: 'Personal use',
         kind: 'bool', source: 'derived', value: personalUse, note: personalUseNote },
       fact('vehicle.registered-state', 'GiveRegisteredStateYesNo', 'Registered in the garaging state'),
-      // TNI, 2026-11-25 (W49-11): keep GEICO's pre-selected anti-theft answer when filled
-      // automatically; when empty, leave to the agent as a client fact.
-      { concept: 'vehicle.anti-theft', field: 'GiveAnyAntiTheftDeviceInstalledYesNo', ask: 'Are there any anti-theft devices installed on this vehicle?',
-        name: 'Anti-theft devices installed (as GEICO has it, else the agent\'s)', kind: 'bool', source: 'fact', keepPreset: true,
-        note: 'Anti-theft devices installed isn\'t on the intake: answer it yourself.' },
+      // GEICO's pre-selected anti-theft answer is kept as it is (TNI, 2026-11-25, W49-11); when GEICO
+      // leaves it empty, No, as Progressive's "If not selected automatically, no" (TNI, 2026-12-03,
+      // W50-04, replacing W49-11's "empty: the agent's": 28 KY quotes held on it).
+      { concept: 'vehicle.anti-theft', field: 'GiveAnyAntiTheftDeviceInstalledYesNo', ask: 'Are there any anti-theft devices installed on this vehicle?', tni: 'geico.anti-theft',
+        name: 'Anti-theft devices installed (as GEICO has it, else TNI: No)', kind: 'bool', source: 'standard', value: () => false, keepPreset: true },
+      // The devices GEICO shows after its pre-selected Yes, with its own boxes ticked: kept as GEICO has
+      // them (W50-04: GEICO's preset kept), as Progressive's anti-theft boxes from the VIN lookup.
+      ...[['AlarmSystem', 'Active Alarm'], ['PassiveSystem', 'Passive Alarm'], ['ActiveSystem', 'Active Fuel Cut-Off'], ['RecoverySystem', 'Passive Fuel Cut-Off']]
+        .map(/** @returns {CarrierRule} */ ([box, ask]) => ({ concept: 'vehicle.anti-theft', field: `GiveAntiTheftDevicesMultiSelectorTypeActivity.${box}`, ask, name: `${ask} (as GEICO has it)`, ignore: true })),
       // Shown for other uses (hidden on the captured quotes): a commercial quote doesn't make them Yes.
       fact('operations.delivery', 'GiveVehicleUsedForPackageDelivery', 'Used for package delivery'),
       fact('operations.delivery', 'GiveVehicleIsUsedForFoodDelivery', 'Used for food delivery'),
@@ -1413,6 +1435,8 @@ export const geico = {
       { concept: 'owner.drives', tni: 'general.owner-drives', field: 'GiveOwnerActiveDriverStatusYesNo', q: 'GiveOwnerActiveDriverStatusYesNo.owner', ask: 'Is the owner a driver on the policy?', path: 'applicant.ownerDrives',
         name: 'Owner is a driver (owner\'s form; TNI: Yes when the intake leaves it blank, unless excluded)', kind: 'bool',
         source: ownerDrivesSource, value: ownerDrives, warn: ownerDrivesWarn },
+      { concept: 'driver.defensive-course', field: 'YesNoDefensiveDriverCourse', q: 'YesNoDefensiveDriverCourse.owner', tni: 'geico.armed-forces-course',
+        name: 'Armed Forces defensive driving course (owner\'s form; TNI: No unless the notes say military)', kind: 'bool', source: 'standard', value: armedForcesCourse, note: armedForcesNote },
     ]),
     // Add Driver: the panel's active driver.
     ...on(DRIVERS, { whenShown: ADD_DRIVER_FORM }, [
@@ -1437,6 +1461,8 @@ export const geico = {
       { concept: 'owner.drives', tni: 'general.owner-drives', field: 'GiveOwnerActiveDriverStatusYesNo', q: 'GiveOwnerActiveDriverStatusYesNo.driver', ask: 'Is the owner a driver on the policy?', path: 'applicant.ownerDrives', name: 'Owner is a driver (Add Driver; TNI: Yes when the intake leaves it blank, unless excluded)', kind: 'bool',
         source: ownerDrivesSource, value: ownerDrives, warn: ownerDrivesWarn, note: driverNote() },
       { concept: 'business.contact', field: 'GiveMobilePhoneNumber', ask: 'Owner\'s Mobile Phone Number', path: 'applicant.phone', name: 'Owner\'s mobile phone (the intake\'s phone)', note: driverNote(phoneNote) },
+      { concept: 'driver.defensive-course', field: 'YesNoDefensiveDriverCourse', q: 'YesNoDefensiveDriverCourse.driver', ask: 'Has this driver completed a defensive driving course provided by the United States Armed Forces in the last 5 years?', tni: 'geico.armed-forces-course',
+        name: 'Armed Forces defensive driving course (Add Driver; TNI: No unless the notes say military)', kind: 'bool', source: 'standard', value: armedForcesCourse, note: armedForcesNote },
     ]),
 
     // --- Additional Business Info --------------------------------------------------------------
@@ -1533,11 +1559,14 @@ export const geico = {
         unofferedNote: 'GEICO doesn\'t list $5,000 medical payments here: pick it yourself (TNI takes $5,000 medical payments wherever GEICO offers them).',
         std: { id: 'medPay', write: usd, name: (a) => `Medical payments (TNI: ${usd(a)}; Not Included where GEICO offers no limit)`,
           unofferedNote: (a) => `GEICO doesn't list ${usd(a)} medical payments here: pick it yourself (TNI takes ${usd(a)} medical payments wherever GEICO offers them).` } },
-      { concept: 'coverage.pip', q: 'BasicPip', ask: 'Basic Personal Injury Protection', control: 'select', tni: 'geico.medpay-pip', name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL: as GEICO has it)', kind: 'choice',
-        ignore: florida, source: (r) => (florida(r) ? null : 'standard'), value: (r) => (florida(r) ? null : '$2,500'),
-        onlyIf: (r) => (florida(r) ? null : [{ path: MED_PATH, limit: true, value: 'I decline' }, { path: MED_PATH, limit: false }]),
+      { concept: 'coverage.pip', q: 'BasicPip', ask: 'Basic Personal Injury Protection', control: 'select', tni: 'geico.medpay-pip', name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, KY: as GEICO has it)', kind: 'choice',
+        ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'standard'), value: (r) => (pipPreset(r) ? null : '$2,500'),
+        onlyIf: (r) => (pipPreset(r) ? null : [{ path: MED_PATH, limit: true, value: 'I decline' }, { path: MED_PATH, limit: false }]),
         unofferedNote: 'GEICO doesn\'t offer the basic personal injury protection answer TNI takes here (I decline beside medical payments, else $2,500): pick it yourself.',
-        emptyNote: (r) => (florida(r) ? 'GEICO left basic personal injury protection empty: pick it yourself.' : null) },
+        emptyNote: (r) => (pipPreset(r) ? 'GEICO left basic personal injury protection empty: pick it yourself.' : null) },
+      // KY (W50-01, above) as GEICO has it; elsewhere (DE, KS) the agent's, as the other PIP lists.
+      { concept: 'coverage.pip', q: 'AdditionalPip', ask: 'Additional Personal Injury Protection', control: 'select', name: 'Additional personal injury protection (KY: as GEICO has it)',
+        ignore: kentucky, source: (r) => (kentucky(r) ? null : 'fact'), emptyNote: 'GEICO left additional personal injury protection empty: pick it yourself.' },
       { concept: 'coverage.pip', q: 'PipOptions', ask: 'PIP Options', control: 'select', name: 'PIP options', ...pipKept('the PIP options') },
       { concept: 'coverage.pip', q: 'ExcludedWorkLoss', ask: 'Excluded Work Loss', control: 'select', name: 'Excluded work loss', ...pipKept('excluded work loss') },
       // TNI, 2026-11-25 (W49-12): Stacked PIP (MN, and any state showing it) and Extended PIP (FL)
