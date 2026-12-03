@@ -126,7 +126,11 @@ const quote = (v, n = 60) => `"${String(v).trim().slice(0, n)}"`;
 // States Armed Forces in the last 5 years?" (Drivers & Incidents, the owner's form and Add Driver):
 // TNI's No, as Progressive's KY wording (TNI, 2026-10-26, W44-32: "Military Stuff NO"; extended to
 // GEICO 2026-12-03, W50-02); a military course the intake's notes mention is the agent's.
+// GEICO asks a voluntary defensive driver course under the same field (KY too): TNI hasn't answered
+// that one, so only the Armed Forces wording is answered (`labelHas`); the other is the agent's.
 const armedForcesCourse = (r) => (militaryCourse(r) ? null : false);
+const ARMED_FORCES = () => ['Armed Forces'];
+const NOT_ARMED_FORCES = 'GEICO asks here about a defensive driving course that isn\'t an Armed Forces one: answer it yourself.';
 const armedForcesNote = (r) => (militaryCourse(r) ? `The intake's notes mention a military defensive driving course (${quote(militaryCourse(r), 80)}): answer it yourself.` : null);
 
 // --- Business ----------------------------------------------------------------------------------
@@ -1436,7 +1440,7 @@ export const geico = {
         name: 'Owner is a driver (owner\'s form; TNI: Yes when the intake leaves it blank, unless excluded)', kind: 'bool',
         source: ownerDrivesSource, value: ownerDrives, warn: ownerDrivesWarn },
       { concept: 'driver.defensive-course', field: 'YesNoDefensiveDriverCourse', q: 'YesNoDefensiveDriverCourse.owner', tni: 'geico.armed-forces-course',
-        name: 'Armed Forces defensive driving course (owner\'s form; TNI: No unless the notes say military)', kind: 'bool', source: 'standard', value: armedForcesCourse, note: armedForcesNote },
+        name: 'Armed Forces defensive driving course (owner\'s form; TNI: No unless the notes say military)', kind: 'bool', source: 'standard', value: armedForcesCourse, note: armedForcesNote, labelHas: ARMED_FORCES, labelNote: NOT_ARMED_FORCES },
     ]),
     // Add Driver: the panel's active driver.
     ...on(DRIVERS, { whenShown: ADD_DRIVER_FORM }, [
@@ -1462,7 +1466,7 @@ export const geico = {
         source: ownerDrivesSource, value: ownerDrives, warn: ownerDrivesWarn, note: driverNote() },
       { concept: 'business.contact', field: 'GiveMobilePhoneNumber', ask: 'Owner\'s Mobile Phone Number', path: 'applicant.phone', name: 'Owner\'s mobile phone (the intake\'s phone)', note: driverNote(phoneNote) },
       { concept: 'driver.defensive-course', field: 'YesNoDefensiveDriverCourse', q: 'YesNoDefensiveDriverCourse.driver', ask: 'Has this driver completed a defensive driving course provided by the United States Armed Forces in the last 5 years?', tni: 'geico.armed-forces-course',
-        name: 'Armed Forces defensive driving course (Add Driver; TNI: No unless the notes say military)', kind: 'bool', source: 'standard', value: armedForcesCourse, note: armedForcesNote },
+        name: 'Armed Forces defensive driving course (Add Driver; TNI: No unless the notes say military)', kind: 'bool', source: 'standard', value: armedForcesCourse, note: armedForcesNote, labelHas: ARMED_FORCES, labelNote: NOT_ARMED_FORCES },
     ]),
 
     // --- Additional Business Info --------------------------------------------------------------

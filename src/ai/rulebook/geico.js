@@ -29,7 +29,7 @@ export const geico = {
     ] },
     { heading: 'Drivers & Incidents', rules: [
       { id: 'geico.sr22', kind: 'standard', text: 'SR-22 (the owner\'s form and each Add Driver form): the intake\'s answer; blank is No (TNI standard), unless the intake\'s filings or a line of its notes name an SR-22, an FR-44 or financial responsibility: then the agent\'s.' },
-      { id: 'geico.armed-forces-course', kind: 'standard', text: 'Whether the owner or a driver completed a defensive driving course provided by the United States Armed Forces in the last 5 years (Kentucky asks it): No (TNI standard, as Progressive\'s Armed Forces wording), also when the intake\'s notes mention a course not said to be military; a military course in the notes is the agent\'s.' },
+      { id: 'geico.armed-forces-course', kind: 'standard', text: 'Whether the owner or a driver completed a defensive driving course provided by the United States Armed Forces in the last 5 years (Kentucky asks it): No (TNI standard, as Progressive\'s Armed Forces wording), also when the intake\'s notes mention a course not said to be military; a military course in the notes is the agent\'s. GEICO\'s voluntary defensive driver course question (the same field, another wording) is the agent\'s.' },
       { id: 'geico.relationship', kind: 'standard', text: 'A driver\'s relationship to the business: Owner for one of the intake\'s owners; any other driver is an Employee (TNI standard).' },
     ] },
     { heading: 'Additional Business Info', rules: [

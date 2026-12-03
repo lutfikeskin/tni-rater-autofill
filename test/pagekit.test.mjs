@@ -11626,6 +11626,21 @@ test('GEICO Kentucky (W50-01 to W50-04): PIP kept as GEICO has it, tax exemption
     assert.equal(course.querySelectorAll('input').find((el) => el.checked)?.value, 'No');
     assert.ok(!report.checks.some((x) => x.key === 'ref:YesNoDefensiveDriverCourse'), JSON.stringify(report.checks));
   }
+  // The same field asking about a voluntary defensive driver course (KY layouts too): not TNI's
+  // answer, so left to the agent with the rule's note, not filled and not unfamiliar.
+  for (const label of ['Has Amina Kone completed a voluntary defensive driver course in the last 5 years?']) {
+    const rec = { ...ky, applicant: { owner1: 'Amina Kone', ownerDrives: true }, drivers: [{ first: 'Amina', last: 'Kone', dob: '01/02/1980', licenseState: 'KY', cdl: false, excluded: null }] };
+    const h = harness({ adapter: 'geico', pathname: '/quote' });
+    geicoBar(h, 'Drivers & Incidents');
+    const course = radioGroup(label,
+      ...['Yes', 'No'].map((v, i) => makeInput({ id: `Id_YesNoDefensiveDriverCourse_99${i}-shadow`, name: 'Id_YesNoDefensiveDriverCourse_99', type: 'radio', value: v })));
+    h.document.body.append(course);
+    const report = await h.kit.fill(buildPlan(rec, geico, { drivers: 0 }), { maxRounds: 3, replaceChoices: true });
+    assert.equal(report.unknown.length, 0, JSON.stringify(report.unknown));
+    assert.equal(course.querySelectorAll('input').find((el) => el.checked)?.value, undefined, 'never answered');
+    const item = report.noData.find((x) => x.key === 'ref:YesNoDefensiveDriverCourse');
+    assert.ok(item && /isn't an Armed Forces one/.test(item.note), JSON.stringify(report.noData));
+  }
   // W50-04: GEICO's pre-selected Yes and its ticked device boxes stay as GEICO has them, also with
   // Replace existing answers; no box is unfamiliar.
   for (const overwrite of [false, true]) {

@@ -2168,6 +2168,9 @@ test('GEICO KY Armed Forces defensive driving course (W50-02): No, unless the no
       assert.deepEqual([s.concept, s.field, s.kind, s.source, s.standard, s.value, s.note, s.tni],
         ['driver.defensive-course', 'YesNoDefensiveDriverCourse', 'bool', 'standard', true, false, null, 'geico.armed-forces-course'], `${s.name} ${JSON.stringify(changes)}`);
     }
+    // Only the Armed Forces wording is answered: GEICO asks a voluntary course under the same field.
+    assert.deepEqual([o.labelHas, d.labelHas], [['Armed Forces'], ['Armed Forces']]);
+    assert.match(o.labelNote, /isn't an Armed Forces one/);
     // The owner's form names the owner in its question: matched by its field alone (never reworded).
     assert.deepEqual([o.ask, o.unlessShown?.field, d.ask, d.whenShown?.field],
       [null, 'GiveDriverRelationshipToBusiness', ['Has this driver completed a defensive driving course provided by the United States Armed Forces in the last 5 years?'], 'GiveDriverRelationshipToBusiness']);
