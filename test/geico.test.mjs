@@ -1629,19 +1629,19 @@ test('Medical Payments $5,000 wherever GEICO offers it, PIP declined beside it a
   // Kentucky requires PIP: Basic and Additional PIP are kept as GEICO has them (TNI, 2026-12-03,
   // W50-01, as Progressive's KY base PIP); Medical Payments stays $5,000 where GEICO lists it.
   const ky = plan(with_({ 'garaging.state': 'KY' }));
-  for (const name of [BASIC_PIP, 'Additional personal injury protection (KY: as GEICO has it)']) {
+  for (const name of [BASIC_PIP, 'Additional personal injury protection (FL, KY: as GEICO has it)']) {
     const s = one(ky, name, QC);
     assert.deepEqual([s.ignore, s.value, s.source, s.note, s.onlyIf, s.standard], [true, null, null, null, null, false], name);
     assert.match(s.emptyNote, /left .* empty/);
   }
   assert.deepEqual([one(ky, MED).value, one(ky, MED).source], ['$5,000', 'standard']);
   // Additional PIP elsewhere (DE, KS) is the agent's, as the other PIP lists.
-  const addTx = one(plan(with_({ 'garaging.state': 'DE' })), 'Additional personal injury protection (KY: as GEICO has it)', QC);
+  const addTx = one(plan(with_({ 'garaging.state': 'DE' })), 'Additional personal injury protection (FL, KY: as GEICO has it)', QC);
   agents(addTx);
   assert.deepEqual([addTx.ignore, addTx.source, addTx.manualOnly], [false, 'fact', true]);
   // Florida requires PIP: the PIP lists (one choice each) are kept as GEICO has them.
   const fl = plan(with_({ 'garaging.state': 'FL' }));
-  for (const name of [BASIC_PIP, 'PIP options', 'Excluded work loss', 'Stacked uninsured motorist']) {
+  for (const name of [BASIC_PIP, 'PIP options', 'Excluded work loss', 'Stacked uninsured motorist', 'Additional personal injury protection (FL, KY: as GEICO has it)']) {
     const s = one(fl, name);
     assert.deepEqual([s.ignore, s.value, s.source, s.note, s.onlyIf], [true, null, null, null, null], name);
     assert.match(s.emptyNote, /left .* empty/);
