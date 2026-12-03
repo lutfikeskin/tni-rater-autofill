@@ -1381,14 +1381,14 @@ test('Current Insurance GiveCurrentBodilyInjuryLimits picks lowest option for St
 
 // W50-05: the live Current Insurance text box (Id_GivePolicyExpiration_<n>, unfamiliar on 0.9.44).
 test('Current Insurance GivePolicyExpiration takes the intake\'s full date and leaves a month alone to the agent (W50-05)', async () => {
-  const mount = () => mountGeicoPaDom(`<!doctype html><html><head><title>GEICO</title></head><body>
+  const mount = (value = '') => mountGeicoPaDom(`<!doctype html><html><head><title>GEICO</title></head><body>
       <gds-vertical-stepper>
         <gds-vertical-stepper-item state="current">Current Insurance</gds-vertical-stepper-item>
       </gds-vertical-stepper>
       <form id="salesForm">
         <div class="form-field">
           <gds-label-legend for="Id_GivePolicyExpiration_31451">When does your auto policy expire?</gds-label-legend>
-          <input type="text" id="Id_GivePolicyExpiration_31451" name="Id_GivePolicyExpiration_31451" value="">
+          <input type="text" id="Id_GivePolicyExpiration_31451" name="Id_GivePolicyExpiration_31451" value="${value}">
         </div>
       </form>
     </body></html>`);
@@ -1401,6 +1401,18 @@ test('Current Insurance GivePolicyExpiration takes the intake\'s full date and l
     assert.equal(box.value, want, exp);
     assert.equal(report.unknown.length, 0, `${exp}: ${JSON.stringify(report.unknown)}`);
     assert.ok(report[where].some((x) => x.key === 'ref:GivePolicyExpiration'), `${exp}: ${where} ${JSON.stringify(report[where])}`);
+    dom.window.close();
+  }
+  // A date already in the box that isn't the intake's (GEICO's own, or the agent's): kept and marked
+  // as differing, unless the agent turns on Replace existing answers.
+  const rec = baseRecord();
+  rec.priorInsurance[0].expiration = '12/31/2099';
+  for (const overwrite of [false, true]) {
+    const { dom, win } = mount('06/30/2099');
+    const report = await win.__raterKit.fill(buildPlan(rec, geicoPa, {}), { highlight: false, stepNames: geicoPa.layoutSteps, overwrite });
+    const box = /** @type {HTMLInputElement} */ (dom.window.document.getElementById('Id_GivePolicyExpiration_31451'));
+    assert.equal(box.value, overwrite ? '12/31/2099' : '06/30/2099', `overwrite=${overwrite}`);
+    if (!overwrite) assert.ok(report.kept.some((x) => x.key === 'ref:GivePolicyExpiration' && x.differs), JSON.stringify(report.kept));
     dom.window.close();
   }
 });
