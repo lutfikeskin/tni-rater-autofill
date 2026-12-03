@@ -2181,6 +2181,13 @@ test('GEICO KY Armed Forces defensive driving course (W50-02): No, unless the no
     agents(s);
     assert.match(s.note, /military defensive driving course \("Driver completed an Army defensive driving course last year"\)/);
   }
+  // A military course mentioned after a civilian one is still seen: every mention is read, not the first.
+  const second = two({ 'notes.text': 'Owner took a state defensive driving course. Driver also completed a defensive driving course in the Army' });
+  for (const name of [OWNER, ADD]) {
+    const s = one(second, name, DRV);
+    agents(s);
+    assert.match(s.note, /\("Driver also completed a defensive driving course in the Army"\)/);
+  }
 });
 
 // TNI, 2026-11-25 (W49-12): Stacked PIP (MN and any state showing it) and Extended PIP (FL) keep
