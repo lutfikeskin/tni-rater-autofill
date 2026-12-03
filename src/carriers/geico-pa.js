@@ -320,6 +320,31 @@ export function hadInsuranceLast30Days(exp, today = new Date()) {
 }
 
 /**
+ * "When does your auto policy expire?" (`GivePolicyExpiration`, a text box on Current Insurance,
+ * asked with a current policy): the intake's prior expiration as a full date, `MM/DD/YYYY` (the
+ * intake reader writes a readable date so: shared/parse.js toDate). Anything else is the agent's,
+ * with what the intake says: no date, a month alone ("03/2027": GEICO needs the day too, the agent's
+ * report of 2026-12-01), a text that isn't a date, or a date already past (a current policy hasn't
+ * expired). W50-05 (approved 2026-12-03).
+ * @param {string | null | undefined} exp
+ * @param {Date} [today]
+ * @returns {{ value: string | null, source: 'intake' | 'fact', note: string | null }}
+ */
+export function policyExpiration(exp, today = new Date()) {
+  const s = String(exp ?? '').trim();
+  if (!s) return { value: null, source: 'fact', note: 'The intake has no expiration date for the current policy: enter it yourself (GEICO needs the full date).' };
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const at = m ? new Date(Date.UTC(Number(m[3]), Number(m[1]) - 1, Number(m[2]))) : null;
+  if (!m || !at || at.getUTCMonth() !== Number(m[1]) - 1 || at.getUTCDate() !== Number(m[2])) {
+    return { value: null, source: 'fact', note: `The intake's expiration "${s.slice(0, 40)}" isn't a full date: enter the day, month and year the current policy expires yourself.` };
+  }
+  if (at.getTime() < Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) {
+    return { value: null, source: 'fact', note: `The intake's expiration ${s} has already passed, though the client is currently insured: enter the current policy's expiration yourself.` };
+  }
+  return { value: s, source: 'intake', note: null };
+}
+
+/**
  * Map intake `vehicles[i].ownedFor` to GEICO PA's live Length of Ownership options
  * (`Not yet purchased`, `Less than 2 months`, `2 months to 2 years`, `2 to 10 years`, `10 or more years`).
  * Unambiguous intervals strictly inside one GEICO bucket map as `derived`; intake `"3+ years"` /
@@ -707,6 +732,14 @@ function currentInsuranceRules() {
       source: (r) => geicoPriorBiChoice(prior(r)?.limit).source,
       value: (r) => geicoPriorBiChoice(prior(r)?.limit).value,
       note: (r) => geicoPriorBiChoice(prior(r)?.limit).note,
+    },
+    {
+      concept: 'prior.expiration', steps: [CURRENT_INS], field: 'GivePolicyExpiration', ask: 'When does your auto policy expire?',
+      path: 'priorInsurance[0].expiration', name: 'Current policy expiration (the intake\'s full date)', kind: 'date',
+      ignore: (r) => prior(r)?.currentlyInsured === false,
+      source: (r) => policyExpiration(prior(r)?.expiration).source,
+      value: (r) => policyExpiration(prior(r)?.expiration).value,
+      note: (r) => policyExpiration(prior(r)?.expiration).note,
     },
     {
       concept: 'prior.lapse-30-days', steps: [CURRENT_INS], field: 'YesNoLastThirtyDays',

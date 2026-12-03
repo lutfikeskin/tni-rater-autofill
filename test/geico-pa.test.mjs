@@ -18,6 +18,7 @@ import {
   geicoPriorYearsChoice,
   geicoProviderChoice,
   hadInsuranceLast30Days,
+  policyExpiration,
   substantialLicenseHistory,
 } from '../src/carriers/geico-pa.js';
 import { createLocator } from '../src/kit/locator.js';
@@ -289,6 +290,38 @@ test('Current Insurance maps status, provider aliases + Not Listed standard (D8)
   assert.equal(hadInsuranceLast30Days('11/10/2026', new Date('2026-11-24')).value, 'Yes');
   assert.equal(hadInsuranceLast30Days('09/01/2026', new Date('2026-11-24')).value, 'No');
   assert.equal(hadInsuranceLast30Days(null, new Date('2026-11-24')).source, 'fact');
+});
+
+// W50-05 (approved 2026-12-03; the agent's report of 2026-12-01): "When does your auto policy
+// expire?" takes the intake's prior expiration as a full date; anything else is the agent's.
+test('Current Insurance: the policy expiration is the intake\'s full date, else the agent\'s (W50-05)', () => {
+  const rec = baseRecord();
+  rec.priorInsurance[0].expiration = '12/31/2099';
+  const exp = byField(buildPlan(rec, geicoPa, {}), 'Current Insurance', 'GivePolicyExpiration');
+  assert.deepEqual([exp.concept, exp.kind, exp.value, exp.source, exp.path, exp.note, exp.ignore, exp.ask],
+    ['prior.expiration', 'date', '12/31/2099', 'intake', 'priorInsurance[0].expiration', null, false, ['When does your auto policy expire?']]);
+  // Not asked without a current policy (the 30-day question reads the date there).
+  const uninsured = baseRecord();
+  uninsured.priorInsurance[0] = { currentlyInsured: false, carrier: null, limit: null, insuredFor: null, expiration: '11/10/2026' };
+  assert.equal(byField(buildPlan(uninsured, geicoPa, {}), 'Current Insurance', 'GivePolicyExpiration').ignore, true);
+
+  const today = new Date(2026, 11, 3);
+  assert.deepEqual(policyExpiration('12/03/2026', today), { value: '12/03/2026', source: 'intake', note: null }, 'today has not passed');
+  assert.deepEqual(policyExpiration('02/28/2027', today), { value: '02/28/2027', source: 'intake', note: null });
+  /** @type {[string | null, RegExp][]} */
+  const cases = [[null, /no expiration date/], ['', /no expiration date/], ['03/2027', /"03\/2027" isn't a full date/], ['March 2027', /isn't a full date/],
+    ['2027-02', /isn't a full date/], ['02/30/2027', /isn't a full date/], ['12/02/2026', /already passed/]];
+  for (const [exp, re] of cases) {
+    const res = policyExpiration(exp, today);
+    assert.deepEqual([res.value, res.source], [null, 'fact'], String(exp));
+    assert.match(res.note, re, String(exp));
+  }
+  // The plan carries the same answer: a month alone on the intake is the agent's, with its note.
+  const month = baseRecord();
+  month.priorInsurance[0].expiration = '03/2027';
+  const m = byField(buildPlan(month, geicoPa, {}), 'Current Insurance', 'GivePolicyExpiration');
+  assert.deepEqual([m.value, m.source, m.manualOnly], [null, 'fact', true]);
+  assert.match(m.note, /isn't a full date/);
 });
 
 test('Vehicle Information maps VIN/no-VIN (D10), ownership length, commute, mileage bands (D9), and Add Vehicle actions', () => {
@@ -1342,6 +1375,44 @@ test('Current Insurance GiveCurrentBodilyInjuryLimits picks lowest option for St
     assert.equal(report.failed.length, 0);
     assert.equal(report.filled.length, 0);
     assert.equal(report.kept.length, 1);
+    dom.window.close();
+  }
+});
+
+// W50-05: the live Current Insurance text box (Id_GivePolicyExpiration_<n>, unfamiliar on 0.9.44).
+test('Current Insurance GivePolicyExpiration takes the intake\'s full date and leaves a month alone to the agent (W50-05)', async () => {
+  const mount = (value = '') => mountGeicoPaDom(`<!doctype html><html><head><title>GEICO</title></head><body>
+      <gds-vertical-stepper>
+        <gds-vertical-stepper-item state="current">Current Insurance</gds-vertical-stepper-item>
+      </gds-vertical-stepper>
+      <form id="salesForm">
+        <div class="form-field">
+          <gds-label-legend for="Id_GivePolicyExpiration_31451">When does your auto policy expire?</gds-label-legend>
+          <input type="text" id="Id_GivePolicyExpiration_31451" name="Id_GivePolicyExpiration_31451" value="${value}">
+        </div>
+      </form>
+    </body></html>`);
+  for (const [exp, want, where] of [['12/31/2099', '12/31/2099', 'filled'], ['03/2027', '', 'noData']]) {
+    const rec = baseRecord();
+    rec.priorInsurance[0].expiration = exp;
+    const { dom, win } = mount();
+    const report = await win.__raterKit.fill(buildPlan(rec, geicoPa, {}), { highlight: false, stepNames: geicoPa.layoutSteps });
+    const box = /** @type {HTMLInputElement} */ (dom.window.document.getElementById('Id_GivePolicyExpiration_31451'));
+    assert.equal(box.value, want, exp);
+    assert.equal(report.unknown.length, 0, `${exp}: ${JSON.stringify(report.unknown)}`);
+    assert.ok(report[where].some((x) => x.key === 'ref:GivePolicyExpiration'), `${exp}: ${where} ${JSON.stringify(report[where])}`);
+    dom.window.close();
+  }
+  // A date already in the box that isn't the intake's (GEICO's own, or the agent's): kept and marked
+  // as differing, unless the agent turns on Replace existing answers.
+  const rec = baseRecord();
+  rec.priorInsurance[0].expiration = '12/31/2099';
+  for (const overwrite of [false, true]) {
+    const { dom, win } = mount('06/30/2099');
+    const report = await win.__raterKit.fill(buildPlan(rec, geicoPa, {}), { highlight: false, stepNames: geicoPa.layoutSteps, overwrite });
+    const box = /** @type {HTMLInputElement} */ (dom.window.document.getElementById('Id_GivePolicyExpiration_31451'));
+    assert.equal(box.value, overwrite ? '12/31/2099' : '06/30/2099', `overwrite=${overwrite}`);
+    if (!overwrite) assert.ok(report.kept.some((x) => x.key === 'ref:GivePolicyExpiration' && x.differs), JSON.stringify(report.kept));
     dom.window.close();
   }
 });
