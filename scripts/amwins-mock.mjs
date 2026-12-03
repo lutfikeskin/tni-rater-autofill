@@ -31,6 +31,9 @@ const PAGEKIT = [...['field-key.js', 'carriers/amwins.js'].map(file => fs.readFi
 // Three vehicles, as on the 2026-10-05 quote: the Coverages step asks its "Exclude …" boxes once
 // per vehicle, and every vehicle's row must be answered.
 const record = {
+  // Loaded on the recorded quote's day, so the prior policy (expiring 12/01/2026) stays current
+  // whatever today's date is: an expired one adds "EXPIRED" to the remarks (priorPolicyExpired).
+  loadedOn: '10/05/2026',
   applicant: { name: null, dot: '1234567', mc: 'MC-765432', owner1: 'SAMPLE', phone: '(402) 555-0100', email: 'client@example.test', yearsInBusiness: null, yearsExperience: 7, yearEstablished: null },
   garaging: { street: '1 Test Way', unit: null, city: 'Omaha', state: 'NE', zip: '68102' },
   operations: { businessClass: 'Expediter', whatHaul: 'General freight hauler', radius: 'Unlimited', radiusMiles: null, hazmat: false, filingsRequired: true, filingsWhich: 'Federal Liability Filing', vehicleOwnership: 'Owned' },
