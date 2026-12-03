@@ -229,7 +229,7 @@ const STANDARDS = [
   'Driver\'s relationship to the business (Owner, else Employee)', 'Number of employees (the drivers besides the owner)',
   'Years with the current auto insurer (1-3 with a current policy)', 'Liability insurance the business has (None unless the notes say)',
   'Named additional insured or waiver of subrogation (TNI: No)', 'Blanket additional insured by contract (TNI: No)', 'Blanket waiver of subrogation by contract (TNI: No)',
-  'Medical payments (TNI: $5,000; Not Included where GEICO offers no limit)', 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL: as GEICO has it)', 'Comprehensive', 'Collision', 'Refrigeration breakdown (Yes with a reefer)',
+  'Medical payments (TNI: $5,000; Not Included where GEICO offers no limit)', 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, KY: as GEICO has it)', 'Comprehensive', 'Collision', 'Refrigeration breakdown (Yes with a reefer)',
   'Business description (For Hire Trucking for an expediter or freight hauler)', 'More about the business (Other For-Hire Trucking for an expediter or freight hauler)',
   'Start quote: Commercial Auto/Trucking (TNI: ticked)',
   // FL live run 4, 2026-10-21 (W43-17, W43-18): GEICO in every state.
@@ -253,6 +253,10 @@ const STANDARDS = [
   'GL: oil and gas production (TNI: No unless the intake mentions oil or gas work)',
   'Trailer interchange agreement provided on request (TNI: Yes)', 'Non-owned trailers hauled (TNI\'s default 1, to confirm)',
   'Trailer interchange limit (the intake\'s, or the next one up, with a $1,000 deductible)',
+  // TNI, 2026-12-03 (W50-02, W50-03, W50-04): GEICO's KY questions, and its anti-theft question everywhere.
+  'Anti-theft devices installed (as GEICO has it, else TNI: No)', 'Business tax exempt (TNI: No)',
+  'Armed Forces defensive driving course (owner\'s form; TNI: No unless the notes say military)',
+  'Armed Forces defensive driving course (Add Driver; TNI: No unless the notes say military)',
 ];
 // TNI, 2026-10-26 (W44-25): "Owner Drivers if not excluded, in every case".
 const OWNER_DRIVES = 'Owner is a driver (TNI: Yes when the intake leaves it blank, unless excluded)';
@@ -1601,7 +1605,7 @@ test('liability coverage and its limit from the intake; an NTL mention not answe
 // there is personal injury protection available, we always prefer PIP" and Florida's Medical
 // Payments Not Included (2026-10-21). What the page kit does with the lists: test/pagekit.test.mjs.
 const MED = 'Medical payments (TNI: $5,000; Not Included where GEICO offers no limit)';
-const BASIC_PIP = 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL: as GEICO has it)';
+const BASIC_PIP = 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, KY: as GEICO has it)';
 test('Medical Payments $5,000 wherever GEICO offers it, PIP declined beside it and $2,500 without it; Florida keeps its PIP (TNI)', () => {
   // Every state, Florida too: $5,000, and Not Included where GEICO's list offers no limit (TX).
   for (const r of [intake(), with_({ 'garaging.state': 'TX' }), with_({ 'garaging.state': 'FL' }), with_({ 'garaging.state': ' fl ' }), blank()]) {
@@ -1622,9 +1626,22 @@ test('Medical Payments $5,000 wherever GEICO offers it, PIP declined beside it a
     // The other PIP lists stay the agent's outside Florida.
     for (const name of ['Excluded work loss', 'PIP options']) agents(one(p, name));
   }
+  // Kentucky requires PIP: Basic and Additional PIP are kept as GEICO has them (TNI, 2026-12-03,
+  // W50-01, as Progressive's KY base PIP); Medical Payments stays $5,000 where GEICO lists it.
+  const ky = plan(with_({ 'garaging.state': 'KY' }));
+  for (const name of [BASIC_PIP, 'Additional personal injury protection (FL, KY: as GEICO has it)']) {
+    const s = one(ky, name, QC);
+    assert.deepEqual([s.ignore, s.value, s.source, s.note, s.onlyIf, s.standard], [true, null, null, null, null, false], name);
+    assert.match(s.emptyNote, /left .* empty/);
+  }
+  assert.deepEqual([one(ky, MED).value, one(ky, MED).source], ['$5,000', 'standard']);
+  // Additional PIP elsewhere (DE, KS) is the agent's, as the other PIP lists.
+  const addTx = one(plan(with_({ 'garaging.state': 'DE' })), 'Additional personal injury protection (FL, KY: as GEICO has it)', QC);
+  agents(addTx);
+  assert.deepEqual([addTx.ignore, addTx.source, addTx.manualOnly], [false, 'fact', true]);
   // Florida requires PIP: the PIP lists (one choice each) are kept as GEICO has them.
   const fl = plan(with_({ 'garaging.state': 'FL' }));
-  for (const name of [BASIC_PIP, 'PIP options', 'Excluded work loss', 'Stacked uninsured motorist']) {
+  for (const name of [BASIC_PIP, 'PIP options', 'Excluded work loss', 'Stacked uninsured motorist', 'Additional personal injury protection (FL, KY: as GEICO has it)']) {
     const s = one(fl, name);
     assert.deepEqual([s.ignore, s.value, s.source, s.note, s.onlyIf], [true, null, null, null, null], name);
     assert.match(s.emptyNote, /left .* empty/);
@@ -2108,17 +2125,69 @@ test('a blank CDL on the intake is No, as TNI\'s standard', () => {
 });
 
 // TNI, 2026-11-25 (W49-11): GEICO's Vehicles anti-theft question keeps GEICO's pre-selected choice
-// (keepPreset) and asks the agent as a client fact (source: 'fact') when left empty.
-test('GEICO anti-theft (W49-11): keepPreset with source fact on Vehicles, never on the trailer form', () => {
-  const r = RECORDS()[1];
-  const steps = plan(r, { vehicles: 0, trailers: 0, drivers: 0 }).filter((s) => s.field === 'GiveAnyAntiTheftDeviceInstalledYesNo');
-  assert.equal(steps.length, 1);
-  const s = steps[0];
-  assert.deepEqual([s.concept, s.steps, s.kind, s.source, s.keepPreset, s.standard, s.manualOnly, s.value],
-    ['vehicle.anti-theft', [VEH], 'bool', 'fact', true, false, true, null]);
-  assert.deepEqual(s.whenShown, { field: 'YesNoPreQuoteHaveFullVinActivity', label: null, unit: 'vehicles' });
-  assert.deepEqual(s.ask, ['Are there any anti-theft devices installed on this vehicle?']);
-  assert.ok(s.note && /intake/i.test(s.note), s.note);
+// (keepPreset); TNI, 2026-12-03 (W50-04, replacing W49-11's "empty: the agent's"): an empty one is
+// TNI's No, as Progressive's "If not selected automatically, no".
+test('GEICO anti-theft (W50-04): GEICO\'s preset kept, else TNI\'s No, on Vehicles only; its device boxes as GEICO has them', () => {
+  for (const r of [RECORDS()[1], with_({ 'garaging.state': 'KY' }), blank()]) {
+    const steps = plan(r, { vehicles: 0, trailers: 0, drivers: 0 }).filter((s) => s.field === 'GiveAnyAntiTheftDeviceInstalledYesNo');
+    assert.equal(steps.length, 1);
+    const s = steps[0];
+    assert.deepEqual([s.concept, s.steps, s.kind, s.source, s.keepPreset, s.standard, s.manualOnly, s.value, s.tni],
+      ['vehicle.anti-theft', [VEH], 'bool', 'standard', true, true, false, false, 'geico.anti-theft']);
+    assert.deepEqual(s.whenShown, { field: 'YesNoPreQuoteHaveFullVinActivity', label: null, unit: 'vehicles' });
+    assert.deepEqual(s.ask, ['Are there any anti-theft devices installed on this vehicle?']);
+  }
+  // The device boxes GEICO shows after its Yes (KY live layouts): never ticked or cleared by the fill.
+  const boxes = plan(with_({ 'garaging.state': 'KY' }), { vehicles: 0 }).filter((s) => /^GiveAntiTheftDevicesMultiSelectorTypeActivity\./.test(s.field ?? ''));
+  assert.deepEqual(boxes.map((s) => [s.field.split('.')[1], s.ask[0], s.ignore, s.value]), [
+    ['AlarmSystem', 'Active Alarm', true, null], ['PassiveSystem', 'Passive Alarm', true, null],
+    ['ActiveSystem', 'Active Fuel Cut-Off', true, null], ['RecoverySystem', 'Passive Fuel Cut-Off', true, null]]);
+  assert.ok(boxes.every((s) => s.concept === 'vehicle.anti-theft' && s.steps.length === 1 && s.steps[0] === VEH));
+});
+
+// TNI, 2026-12-03 (W50-03): KY's tax-exemption question on Business Class & USDOT is TNI's No.
+test('GEICO KY tax exemption (W50-03): TNI\'s No, whatever the intake', () => {
+  for (const r of [with_({ 'garaging.state': 'KY' }), blank(), intake()]) {
+    const s = one(plan(r), 'Business tax exempt (TNI: No)', BCU);
+    assert.deepEqual([s.concept, s.field, s.kind, s.source, s.standard, s.value, s.tni, s.ask],
+      ['business.tax-exempt', 'KentuckyTaxExemptionYesNo', 'bool', 'standard', true, false, 'geico.tax-exempt', ['Does your business qualify for and receive tax exemption?']]);
+  }
+});
+
+// TNI, 2026-12-03 (W50-02): KY's Armed Forces defensive driving course, on the owner's form and Add
+// Driver, is TNI's No, as Progressive's KY wording (W44-32: "Military Stuff NO"); a course the notes
+// say was military is the agent's, one not said to be military changes nothing.
+test('GEICO KY Armed Forces defensive driving course (W50-02): No, unless the notes mention a military course', () => {
+  const OWNER = 'Armed Forces defensive driving course (owner\'s form; TNI: No unless the notes say military)';
+  const ADD = 'Armed Forces defensive driving course (Add Driver; TNI: No unless the notes say military)';
+  const two = (changes) => plan(with_({ 'garaging.state': 'KY', drivers: [intake().drivers[0], CASEY], ...changes }), { drivers: 1 });
+  for (const changes of [{}, { 'notes.text': 'Owner took a defensive driving course in 2024' }]) {
+    const p = two(changes);
+    const [o, d] = [one(p, OWNER, DRV), one(p, ADD, DRV)];
+    for (const s of [o, d]) {
+      assert.deepEqual([s.concept, s.field, s.kind, s.source, s.standard, s.value, s.note, s.tni],
+        ['driver.defensive-course', 'YesNoDefensiveDriverCourse', 'bool', 'standard', true, false, null, 'geico.armed-forces-course'], `${s.name} ${JSON.stringify(changes)}`);
+    }
+    // Only the Armed Forces wording is answered: GEICO asks a voluntary course under the same field.
+    assert.deepEqual([o.labelHas, d.labelHas], [['Armed Forces'], ['Armed Forces']]);
+    assert.match(o.labelNote, /isn't an Armed Forces one/);
+    // The owner's form names the owner in its question: matched by its field alone (never reworded).
+    assert.deepEqual([o.ask, o.unlessShown?.field, d.ask, d.whenShown?.field],
+      [null, 'GiveDriverRelationshipToBusiness', ['Has this driver completed a defensive driving course provided by the United States Armed Forces in the last 5 years?'], 'GiveDriverRelationshipToBusiness']);
+  }
+  const military = two({ 'notes.text': 'Driver completed an Army defensive driving course last year' });
+  for (const name of [OWNER, ADD]) {
+    const s = one(military, name, DRV);
+    agents(s);
+    assert.match(s.note, /military defensive driving course \("Driver completed an Army defensive driving course last year"\)/);
+  }
+  // A military course mentioned after a civilian one is still seen: every mention is read, not the first.
+  const second = two({ 'notes.text': 'Owner took a state defensive driving course. Driver also completed a defensive driving course in the Army' });
+  for (const name of [OWNER, ADD]) {
+    const s = one(second, name, DRV);
+    agents(s);
+    assert.match(s.note, /\("Driver also completed a defensive driving course in the Army"\)/);
+  }
 });
 
 // TNI, 2026-11-25 (W49-12): Stacked PIP (MN and any state showing it) and Extended PIP (FL) keep
