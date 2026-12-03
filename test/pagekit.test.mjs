@@ -11530,7 +11530,8 @@ test('Progressive CoveragesRates: an already-open GL section with q21D1 unanswer
 // TNI, 2026-11-25 (W49-11): GEICO Vehicles GiveAnyAntiTheftDeviceInstalledYesNo keeps GEICO's
 // pre-selected Yes/No (also with overwrite/replaceChoices) and leaves a blank field to the agent as
 // a client fact (noData, manualOnly, holds Continue, never unfamiliar).
-test('GEICO Vehicles anti-theft (W49-11): keeps pre-selected Yes/No and asks agent when blank', async () => {
+// W49-11 kept GEICO's preset; W50-04 (TNI, 2026-12-03) answers an empty one No, as Progressive's.
+test('GEICO Vehicles anti-theft (W49-11, W50-04): keeps pre-selected Yes/No and answers No when blank', async () => {
   const record = { ...geicoRecord(), operations: { businessClass: 'Expediter' }, vehicles: [{ type: 'Box Truck', year: 2021, make: 'FORD', model: 'F-650', vin: null }] };
   const plan = buildPlan(record, geico, { vehicles: 0 });
   const buildPage = (checked) => {
@@ -11556,13 +11557,108 @@ test('GEICO Vehicles anti-theft (W49-11): keeps pre-selected Yes/No and asks age
       assert.equal(selected, preset, where);
     }
   }
-  const { h } = buildPage(null);
+  const { h, anti } = buildPage(null);
   const blankReport = await h.kit.fill(plan, { maxRounds: 4, replaceChoices: true });
   assert.equal(blankReport.unknown.length, 0);
-  const item = blankReport.noData.find((x) => x.key === 'ref:GiveAnyAntiTheftDeviceInstalledYesNo');
-  assert.ok(item, `blank anti-theft reported in noData: ${JSON.stringify(blankReport.noData)}`);
-  assert.deepEqual([item.source, item.manualOnly], ['fact', true]);
-  assert.ok(blankReport.blockers.some((b) => /anti-theft/i.test(b)), JSON.stringify(blankReport.blockers));
+  assert.ok(!blankReport.noData.some((x) => x.key === 'ref:GiveAnyAntiTheftDeviceInstalledYesNo'), JSON.stringify(blankReport.noData));
+  const item = blankReport.filled.find((x) => x.key === 'ref:GiveAnyAntiTheftDeviceInstalledYesNo');
+  assert.ok(item, `blank anti-theft filled: ${JSON.stringify(blankReport.filled)}`);
+  assert.deepEqual([item.source, item.standard], ['standard', true]);
+  assert.equal(anti.querySelectorAll('input').find((el) => el.checked)?.value, 'No');
+  assert.ok(!blankReport.blockers.some((b) => /anti-theft/i.test(b)), JSON.stringify(blankReport.blockers));
+});
+
+// TNI, 2026-12-03 (W50-01 to W50-04): GEICO's Kentucky questions, on pages built from the KY
+// layouts the usage log holds (labels and options as GEICO draws them; no client values).
+test('GEICO Kentucky (W50-01 to W50-04): PIP kept as GEICO has it, tax exemption and Armed Forces course No, device boxes untouched', async () => {
+  const ky = { ...geicoRecord(), garaging: { state: 'KY' }, operations: { businessClass: 'Expediter' } };
+  const makeCovSelect = (caption, options, value) => {
+    const id = `Id_${randomUUID()}_100`;
+    const box = new FakeNode('div');
+    const legend = new FakeNode('gds-label-legend', { attrs: { element: 'label', for: id } });
+    legend.append(new FakeNode('span', { textContent: caption }));
+    const select = new SelectNode(options, { id, ariaLabel: caption, value });
+    box.append(legend, select);
+    return { box, select };
+  };
+  // W50-01: Basic PIP ($10,000 with a deductible only, no "I decline" or $2,500) and Additional PIP
+  // keep GEICO's preset; neither is left to the agent, so nothing holds Recalculate.
+  {
+    const h = harness({ adapter: 'geico', pathname: '/quote' });
+    geicoBar(h, 'Quote & Coverages');
+    const basic = makeCovSelect('Basic Personal Injury Protection', [{ text: 'Please Select', value: '' }, '$10,000/No deductible', '$10,000/$250 deductible', '$10,000/$500 deductible', '$10,000/$1,000 deductible'], '$10,000/$1,000 deductible');
+    const extra = makeCovSelect('Additional Personal Injury Protection', [{ text: 'Please Select', value: '' }, 'Not Included', '$10,000 max/$500 wkly lost earnings/$500 wkly rplcmnt scv/$5,000 funeral'], 'Not Included');
+    h.document.body.append(basic.box, extra.box);
+    const report = await h.kit.fill(buildPlan(ky, geico), { maxRounds: 3, replaceChoices: true });
+    assert.equal(report.unknown.length, 0, JSON.stringify(report.unknown));
+    assert.deepEqual([basic.select.value, extra.select.value], ['$10,000/$1,000 deductible', 'Not Included']);
+    assert.ok(!report.noData.some((x) => /personal injury protection/.test(x.key)), JSON.stringify(report.noData));
+    // Outside KY and FL, the same Basic PIP list is still TNI's declined-or-$2,500 answer, which it doesn't offer: the agent's.
+    const h2 = harness({ adapter: 'geico', pathname: '/quote' });
+    geicoBar(h2, 'Quote & Coverages');
+    const basic2 = makeCovSelect('Basic Personal Injury Protection', [{ text: 'Please Select', value: '' }, '$10,000/No deductible', '$10,000/$1,000 deductible'], '$10,000/$1,000 deductible');
+    h2.document.body.append(basic2.box);
+    const tx = await h2.kit.fill(buildPlan({ ...ky, garaging: { state: 'TX' } }, geico), { maxRounds: 3, replaceChoices: true });
+    assert.ok(tx.noData.some((x) => x.key === 'cov:basic personal injury protection'), JSON.stringify(tx.noData));
+  }
+  // W50-03: the tax exemption question on Business Class & USDOT is No.
+  {
+    const h = harness({ adapter: 'geico', pathname: '/quote' });
+    geicoBar(h, 'Business Class & USDOT');
+    const tax = radioGroup('Does your business qualify for and receive tax exemption?',
+      ...['Yes', 'No'].map((v, i) => makeInput({ id: `Id_KentuckyTaxExemptionYesNo_24${i}-shadow`, name: 'Id_KentuckyTaxExemptionYesNo_24', type: 'radio', value: v })));
+    h.document.body.append(tax);
+    const report = await h.kit.fill(buildPlan(ky, geico), { maxRounds: 3, replaceChoices: true });
+    assert.equal(report.unknown.length, 0, JSON.stringify(report.unknown));
+    assert.equal(tax.querySelectorAll('input').find((el) => el.checked)?.value, 'No');
+  }
+  // W50-02: the owner's form asks about the Armed Forces course with the owner's name in it: No,
+  // found by its field, and not flagged as reworded.
+  {
+    const rec = { ...ky, applicant: { owner1: 'Amina Kone', ownerDrives: true }, drivers: [{ first: 'Amina', last: 'Kone', dob: '01/02/1980', licenseState: 'KY', cdl: false, excluded: null }] };
+    const h = harness({ adapter: 'geico', pathname: '/quote' });
+    geicoBar(h, 'Drivers & Incidents');
+    const course = radioGroup('Has Amina Kone completed a defensive driving course provided by the United States Armed Forces in the last 5 years?',
+      ...['Yes', 'No'].map((v, i) => makeInput({ id: `Id_YesNoDefensiveDriverCourse_98${i}-shadow`, name: 'Id_YesNoDefensiveDriverCourse_98', type: 'radio', value: v })));
+    h.document.body.append(course);
+    const report = await h.kit.fill(buildPlan(rec, geico, { drivers: 0 }), { maxRounds: 3, replaceChoices: true });
+    assert.equal(report.unknown.length, 0, JSON.stringify(report.unknown));
+    assert.equal(course.querySelectorAll('input').find((el) => el.checked)?.value, 'No');
+    assert.ok(!report.checks.some((x) => x.key === 'ref:YesNoDefensiveDriverCourse'), JSON.stringify(report.checks));
+  }
+  // The same field asking about a voluntary defensive driver course (KY layouts too): not TNI's
+  // answer, so left to the agent with the rule's note, not filled and not unfamiliar.
+  for (const label of ['Has Amina Kone completed a voluntary defensive driver course in the last 5 years?']) {
+    const rec = { ...ky, applicant: { owner1: 'Amina Kone', ownerDrives: true }, drivers: [{ first: 'Amina', last: 'Kone', dob: '01/02/1980', licenseState: 'KY', cdl: false, excluded: null }] };
+    const h = harness({ adapter: 'geico', pathname: '/quote' });
+    geicoBar(h, 'Drivers & Incidents');
+    const course = radioGroup(label,
+      ...['Yes', 'No'].map((v, i) => makeInput({ id: `Id_YesNoDefensiveDriverCourse_99${i}-shadow`, name: 'Id_YesNoDefensiveDriverCourse_99', type: 'radio', value: v })));
+    h.document.body.append(course);
+    const report = await h.kit.fill(buildPlan(rec, geico, { drivers: 0 }), { maxRounds: 3, replaceChoices: true });
+    assert.equal(report.unknown.length, 0, JSON.stringify(report.unknown));
+    assert.equal(course.querySelectorAll('input').find((el) => el.checked)?.value, undefined, 'never answered');
+    const item = report.noData.find((x) => x.key === 'ref:YesNoDefensiveDriverCourse');
+    assert.ok(item && /isn't an Armed Forces one/.test(item.note), JSON.stringify(report.noData));
+  }
+  // W50-04: GEICO's pre-selected Yes and its ticked device boxes stay as GEICO has them, also with
+  // Replace existing answers; no box is unfamiliar.
+  for (const overwrite of [false, true]) {
+    const rec = { ...ky, vehicles: [{ type: 'Box Truck', year: 2021, make: 'FORD', model: 'F-650', vin: null }] };
+    const h = harness({ adapter: 'geico', pathname: '/quote' });
+    geicoBar(h, 'Vehicles');
+    const vin = radioGroup('Entering the customer\'s VIN can help speed things up. Do you have it handy?',
+      ...['Yes', 'No'].map((v, i) => makeInput({ id: `Id_YesNoPreQuoteHaveFullVinActivity_10${i}-shadow`, name: 'Id_YesNoPreQuoteHaveFullVinActivity_10', type: 'radio', value: v })));
+    const anti = radioGroup('Are there any anti-theft devices installed on this vehicle?',
+      ...['Yes', 'No'].map((v, i) => makeInput({ id: `Id_GiveAnyAntiTheftDeviceInstalledYesNo_20${i}-shadow`, name: 'Id_GiveAnyAntiTheftDeviceInstalledYesNo_20', type: 'radio', value: v, checked: v === 'Yes' })));
+    const boxes = [['AlarmSystem', 'Active Alarm', true], ['PassiveSystem', 'Passive Alarm', false], ['ActiveSystem', 'Active Fuel Cut-Off', false], ['RecoverySystem', 'Passive Fuel Cut-Off', false]]
+      .map(([box, label, checked]) => makeInput({ id: `checkbox-Id_GiveAntiTheftDevicesMultiSelectorTypeActivity_30-${box}`, name: 'Id_GiveAntiTheftDevicesMultiSelectorTypeActivity_30', ariaLabel: label, type: 'checkbox', checked }));
+    h.document.body.append(vin, anti, ...boxes);
+    const report = await h.kit.fill(buildPlan(rec, geico, { vehicles: 0 }), { maxRounds: 4, replaceChoices: true, overwrite });
+    assert.equal(report.unknown.length, 0, `overwrite=${overwrite}: ${JSON.stringify(report.unknown)}`);
+    assert.equal(anti.querySelectorAll('input').find((el) => el.checked)?.value, 'Yes', `overwrite=${overwrite}`);
+    assert.deepEqual(boxes.map((b) => b.checked), [true, false, false, false], `overwrite=${overwrite}`);
+  }
 });
 
 // TNI, 2026-11-25 (W49-12) & W49-13: Stacked PIP (MN), Extended PIP (FL), and per-vehicle cov:UMPD (CO/UT/OH)

@@ -42,6 +42,7 @@ import { STANDARDS, usd, usdK } from '../standards.js';
 import { garagingIs } from '../answers/state.js';
 import { recentModel, vehicleValueNote, vehicleFinancing, vehicleFinancingNote, trailerFinancing, trailerFinancingNote } from '../answers/vehicles.js';
 import { incidentRowNote } from '../answers/claims.js';
+import { defensiveMention, militaryCourse } from '../answers/courses.js';
 import { phoneDigits, phoneNote } from '../answers/contact.js';
 import { currentlyInsured, currentlyInsuredAnswer, currentlyInsuredSource, currentlyInsuredNote, onlyNotAuto, onlyNoPop, notAutoType, noPopText, priorLimit, priorBoxValue, priorBoxIgnored, priorBoxSource, priorBoxNote } from '../answers/insurance.js';
 
@@ -154,11 +155,10 @@ const trailerEquipmentSource = (r) => (r.trailerInfo?.equipTrailer == null ? 'st
 const excludedDriver = (r, a) => driverExcluded(r, r.drivers?.[a.drivers ?? 0]);
 
 // TNI (2026-10-07): the defensive driver discount is No unless the intake's description box says
-// the driver took a course (or the Additional Notes box does); then it's the agent's.
-const defensiveMention = (r) => String(otherNotes(r) ?? '').match(/[^\n.]*defensive[^\n.]*/i)?.[0].trim().slice(0, 80) ?? null;
-// KY's wording asks about an Armed Forces course (W44-32): a course the notes mention that isn't
-// said to be military doesn't change its No (TNI, 2026-10-26: answer to PR question); one that is
-// stays the agent's.
+// the driver took a course (or the Additional Notes box does); then it's the agent's
+// (answers/courses.js defensiveMention). KY's wording asks about an Armed Forces course (W44-32): a
+// course the notes mention that isn't said to be military doesn't change its No (TNI, 2026-10-26:
+// answer to PR question); one that is stays the agent's (militaryCourse).
 const ARMED_FORCES_COURSE = { field: 'DriverInput.DefensiveDriverDiscount', label: 'armed forces' };
 // Progressive's telematics field asks about telematics devices or about dashcams (W45-01).
 const TELEMATICS_DEVICES = { field: 'TelematicsInput.MandatoryExistingDevices', label: 'telematics' };
@@ -177,7 +177,6 @@ const eldVendor = (r) => (eldBrand(r) && !notAVendor(eldBrand(r)) ? eldBrand(r) 
 const eldVendorNote = (r) => (!eldBrand(r) ? 'The intake gives no ELD brand: choose the customer\'s telematics vendor yourself.'
   : eldVendor(r) ? null : `The intake's ELD brand is "${eldBrand(r)}", not a vendor to pick: choose the customer's telematics vendor yourself.`);
 const eldVendorUnoffered = (r) => `Progressive doesn't list the intake's ELD brand "${eldBrand(r)}": choose the customer's telematics vendor yourself (not Other or a similar name unless the client confirms it).`;
-const militaryCourse = (r) => (/\b(military|armed forces|army|navy|naval|air force|marines?|coast guard|national guard)\b/i.test(defensiveMention(r) ?? '') ? defensiveMention(r) : null);
 
 // A driver's accidents, claims or violations: the claims box's Yes or No. TNI (2026-10-19, after a
 // live run): when it gives neither, No (standard) unless the intake's notes (the claims box's
