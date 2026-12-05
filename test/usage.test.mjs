@@ -777,3 +777,29 @@ test('fill_field caps options at 250 so 1,600-option controls stay well under 32
   }
   assert.deepEqual(small.options, short, 'shorter option lists are preserved untouched');
 });
+
+test('progressive-pa LicenseNumber labels strip driver names and redactionTerms catches truncated long surnames (W51-01)', () => {
+  const longRecord = {
+    ...record,
+    applicant: { ...record.applicant, name: 'Constellation Freight Services LLC', owner1: 'Jordan Longestsurname' },
+    drivers: [{ first: 'Jordan', last: 'Longestsurname', dob: '1980-01-01', licenseNumber: 'D1234567' }],
+  };
+  const r = redactor(redactionTerms(longRecord));
+  const ctx = { carrier: 'progressive-pa', page: '/Quote/Index/', step: 'Household Members', view: 't1', overwrite: false, ms: 1, redact: r };
+
+  // 1. sanitizeFieldLabel strips driver names from Progressive PA LicenseNumber labels while keeping generic labels intact.
+  const [, ppaLic, ppaGeneric] = fillEvents([{
+    filled: [
+      { key: 'ref:People.Drivers.LicenseNumber@2', label: 'License Number: Alex Truncatedname', controlKind: 'text', shown: 'X123' },
+      { key: 'ref:People.Drivers.LicenseNumber', label: 'License Number', controlKind: 'text', shown: 'X123' },
+    ],
+  }], ctx);
+  assert.equal(ppaLic.label, 'License Number');
+  assert.equal(ppaGeneric.label, 'License Number');
+
+  // 2. Truncated 10-char prefix of a long driver surname is redacted; company word prefixes and generic prose are not.
+  assert.equal(r('Driver: Longestsur'), 'Driver: [client]');
+  assert.equal(r('Constellat Logistics'), 'Constellat Logistics');
+  assert.equal(r('constellation'), '[client]');
+  assert.equal(r('misrepresentation'), 'misrepresentation');
+});

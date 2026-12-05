@@ -1311,12 +1311,12 @@
  * @property {(widget: any) => any} radioGroup  a radio's group widget, or null
  * @property {(group: any) => string} groupKey  one key per radio group widget
  * @property {(widget: any) => { text: string, value: any }[] | null} choices  a widget that holds a list of choices: its options (it is then a select)
- * @property {(widget: any, kind: string) => string | null} label  the question's words, from the widget
+ * @property {(widget: any, kind: string, el?: Element) => string | null} label  the question's words, from the widget
  * @property {(widget: any) => string} optionText  a radio option's words, from its widget
  * @property {(widget: any, el: Element) => string | null} question  the page's own question id (logged; never how a rule finds a field)
  * @property {(widget: any, el: Element) => string | null} row  the row of a repeating question (one per vehicle on Progressive's Rates)
  * @property {() => Map<string, string | null> | null} rowIds  row id -> normalized unit identifier (Progressive CoveragesRates RiskInput.VIN display divs)
- * @property {(widget: any) => boolean} required
+ * @property {(widget: any, el?: Element) => boolean} required
  * @property {(widget: any, el: Element) => any} value  the widget's value
  * @property {(widget: any) => string | null} shown  the text a list widget shows
  * @property {(widget: any, el: Element, isPlaceholder: (text: string) => boolean) => boolean} holds  a list widget holds an answer
@@ -1359,6 +1359,7 @@
  * @property {string[]} [stepBar]  the parts of a step progress bar (GEICO's)
  * @property {string[]} [stepLinks]  the step bar's links: never a helper or a Continue
  * @property {string[]} [otherStep]  a step's own section in a page that holds every step (AmWINS' .form-tab)
+ * @property {string[]} [privateHeadings]  headings carrying client or entity names that sectionOf must skip
  */
 
 // ---------------------------------------------------------------------------------------------
