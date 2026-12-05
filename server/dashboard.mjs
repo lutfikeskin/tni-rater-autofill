@@ -1,4 +1,3 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // The maintainer's live usage page (GET /dashboard on the usage server, server/index.mjs): the
 // last 24 hours, 7 and 30 days of the events this server stored, in plain server-rendered HTML
 // that reloads itself every minute. Behind RATER_DASHBOARD_TOKEN (HTTP Basic, any user name, the
@@ -318,6 +317,7 @@ const bar = (n, max, title) => `<span class="barred"><span class="bar" title="${
 const empty = (text) => `<p class="empty">${text}</p>`;
 
 // The figures, with what each means in plain words.
+/** @type {[string, string, string][]} */
 const TILES = [
   ['pagesFilled', 'Pages filled', 'Carrier pages the extension filled at least one answer on (once per quote).'],
   ['answersFilled', 'Answers filled', 'Questions the extension answered from the intake or TNI\'s standards (once per quote).'],

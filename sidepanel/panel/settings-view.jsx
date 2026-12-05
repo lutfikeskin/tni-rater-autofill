@@ -1,4 +1,3 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // Settings in React, over everything but the header: the agent's initials, the Filling switches, the
 // AI's card and its key, the usage log, and Advanced (the test-run mark, the usage server, page
 // captures and the developer recording). Drawn from what the panel says: the switches (state.switches,
@@ -23,9 +22,12 @@ import { useAskFocus } from './ask-focus.js';
 import { useAnnounce } from './announce.js';
 import { modeSaid } from './settings-summary.js';
 
+/** @import { PanelSwitches } from '../../types.js' */
+
 // A checkbox the panel reads by id. It shows `checked` whenever that changes, or whenever `said`
 // (what it was said in) is said again, and the agent's click is passed on as the box's own change
 // event says it (`onChange(checked)`), as the panel's listener took it before.
+/** @param {{ checked: boolean, said?: any, onChange: (checked: boolean) => void } & Record<string, any>} props */
 function Check({ checked, said, onChange, ...props }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
@@ -56,6 +58,7 @@ function TextBox({ onChange, ...props }) {
 // A Filling switch, as a row: its name, what it does under it, and the switch. What it does is
 // written out, not left to a tooltip that keyboard, touch and screen-reader users never get (audit
 // 2026-11-07, UX-10; as Your defaults' Per carrier, #305).
+/** @param {{ id: string, name: string, title?: string, rowId?: string, sub?: boolean, checked: boolean, said?: any, disabled?: boolean, onChange: (checked: boolean) => void }} props */
 function SwitchRow({ id, name, title, rowId, sub, checked, said, disabled, onChange }) {
   return (
     <label id={rowId} className={`opt${sub ? ' sub' : ''}`}>
@@ -134,6 +137,7 @@ function DevRecording({ act }) {
 const FILLING_NOW = 'Answers are going in. A change here reaches what is filled after (a follow-up on this page included), and this fill only if it is still getting ready. To keep Continue from being clicked now, press Stop below.';
 
 function Settings({ act }) {
+  /** @type {Partial<PanelSwitches>} */
   const switches = useStore(panelStore, (s) => s.switches) ?? {};
   // A fill running: the switches it was given stay its own (audit 2026-11-07, UX-02).
   const filling = useStore(panelStore, (s) => !!s.filling);
