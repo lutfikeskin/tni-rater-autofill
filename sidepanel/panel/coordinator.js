@@ -25,7 +25,7 @@ import { openPdf, pdfAvailable, pdfPageSaid } from './pdf-view.js';
 import { editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep, unitNameFor, unitScope } from './scope.js';
 import { fillCurrent, fillErrorMessage, fillErrorText, layoutErrorKind, sameLayoutScope, staleFill, stepOfResults, superseded } from './fill-checks.js';
 import { DOCK_PHASES, QUIET_MS, fillShown, phaseSaid } from './live.js';
-import { answerSources, currentReportKey, earlierReports, finishLeftOk, finishingAction, groupRows, itemsLeft, quoteFinished, reportKey, reportTitle, stopNoteFor } from './report-model.js';
+import { answerSources, currentReportKey, earlierReports, finishLeftOk, finishingAction, groupRows, itemsLeft, quoteFinished, reportKey, reportTitle, stopNoteFor, stopPageRefusal } from './report-model.js';
 import { leftOf, listCounts } from './report-rows.js';
 import { defaultsHold, fillDefaultsHash, isOwnDefault } from './agent-defaults/store.js';
 import { markTab } from './tab-mark.js';
@@ -687,7 +687,7 @@ function noteFillPremium(ctx, frames, results) {
 async function captureLayout(job, reason) {
   const why = () => reason ?? [...job.reasons].sort().join('+');
   job.waitsForFill = false;
-  if (!jobCurrent(job) || job.carrier.practice || superseded(job)) return;
+  if (!jobCurrent(job) || job.carrier.practice || superseded(job) || job.carrier.stopPages?.[job.page]) return;
   // A fill started while this page change's capture was queued: reading now could catch the page
   // half filled. It waits for the fill again, as it did before it was queued.
   const fillStarted = () => job.generation !== undefined && state.filling;
@@ -1607,8 +1607,8 @@ function dockFor() {
   // referral, W44-04), or the step or screen is the agent's: nothing to press.
   if (stopNoteFor(carrier, page, step)) {
     const screen = step && carrier.stopSteps?.[step] ? null : state.stopScreens?.get(state.tab.id)?.name;
-    if (carrier.stopPages?.[page] || carrier.stopButtons?.[screen]?.stopped) return { phase: 'stopped', tone: 'bad', ...DOCK.stopped(carrier.name) };
-    return { phase: 'yours', ...DOCK.yours(screen ?? step ?? null, !!screen) };
+    if (stopPageRefusal(carrier.stopPages?.[page]) || carrier.stopButtons?.[screen]?.stopped) return { phase: 'stopped', tone: 'bad', ...DOCK.stopped(carrier.name) };
+    return { phase: 'yours', ...DOCK.yours(screen ?? step ?? page ?? null, !!screen) };
   }
   // The tab's quote is for another state than the intake's: no fill until the agent says which.
   const issue = stateIssue();
@@ -1811,6 +1811,10 @@ function showStopPage() {
       return;
     }
     say({ tone: 'quiet', title: `${screen ?? step}: yours`, text: note, notes: [`Nothing on this ${screen ? 'screen' : 'step'} is filled or clicked.`] });
+    return;
+  }
+  if (!stopPageRefusal(carrier.stopPages[page])) {
+    say({ tone: 'quiet', title: `${page}: yours`, text: note, notes: ['Nothing on this page is filled or clicked.'] });
     return;
   }
   const ours = stopPageIsOurs();

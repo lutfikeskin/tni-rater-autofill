@@ -106,5 +106,7 @@ export function carrierRefusal(carrier, blocker) {
   const name = /^stop: (.+)$/.exec(String(blocker ?? ''))?.[1];
   const config = name ? CARRIERS.find((c) => c.id === carrier) : null;
   if (!config) return false;
-  return Object.hasOwn(config.stopPages ?? {}, name) || config.stopButtons?.[name]?.stopped === true;
+  const pageStop = Object.hasOwn(config.stopPages ?? {}, name) ? config.stopPages[name] : null;
+  return (!!pageStop && (typeof pageStop === 'string' || pageStop.stopped !== false))
+    || config.stopButtons?.[name]?.stopped === true;
 }
