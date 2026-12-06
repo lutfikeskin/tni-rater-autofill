@@ -827,12 +827,19 @@ export const progressive = {
   // Agent pages whose note is a yellow warning box with this title, not a line of text (TNI,
   // 2026-10-26, W44-14: NoHit should get more attention).
   warnPages: { NoHit: 'Owner not verified' },
-  // Pages where Progressive has stopped the quote. Nothing is filled or clicked there (not even on
-  // Fill this page) and Luna isn't asked: the panel shows the note and the page is the agent's.
+  // Pages where Progressive stops the quote or where payment begins. Nothing is filled or clicked
+  // there (not even on Fill this page) and Luna isn't asked: the panel shows the note and the page
+  // is the agent's.
   // DeclinationNotice follows Business Owner Info when the customer already has a Progressive
   // commercial auto policy (2026-10-05; text and buttons only).
+  // Payment pages (MakePayment, EnterCardInfo, BillingRBS, BillingPaymentsSummary; W51-03) are
+  // agent-owned (`stopped: false`), never carrier refusals, and never upload page layouts.
   stopPages: {
     DeclinationNotice: 'Progressive says this client already has a commercial auto policy with Progressive. The quote stops here: nothing on this page is filled or clicked. Let the client know; what to do next is yours.',
+    MakePayment: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    EnterCardInfo: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    BillingRBS: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    BillingPaymentsSummary: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
   },
   // When a page has nothing left for the agent, its Continue ("Ok, start quote." on page 1) is
   // clicked, only on the pages listed in `pages` (the maintainer, 2026-11-07, audit ENG-01): the

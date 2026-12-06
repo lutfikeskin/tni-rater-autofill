@@ -88,8 +88,15 @@ function stopNoteFor(carrier, page, step, tabId = state.tab?.id) {
   // A screen that is the agent's (`stopButtons`), while that tab shows it on this page (noteStopScreen).
   const screen = state.stopScreens?.get(tabId);
   const said = screen?.page === page ? carrier?.stopButtons?.[screen.name]?.note : null;
-  return carrier?.stopPages?.[page] ?? (step ? carrier?.stopSteps?.[step] : null)
+  const pageStop = carrier?.stopPages?.[page];
+  return (typeof pageStop === 'string' ? pageStop : pageStop?.note)
+    ?? (step ? carrier?.stopSteps?.[step] : null)
     ?? (typeof said === 'function' ? said(state.intake?.record ?? null) : said) ?? null;
+}
+
+/** @param {string | { note: string, stopped?: boolean } | null | undefined} entry */
+function stopPageRefusal(entry) {
+  return !!entry && (typeof entry === 'string' || entry.stopped !== false);
 }
 
 // The review items of fill reports that are questions with a field (`key`), as the kit's present
@@ -182,4 +189,4 @@ function choiceSaid(choice) {
   return choice === 'checked' ? 'Checked' : choice === 'unchecked' ? 'Unchecked' : String(choice);
 }
 
-export { agentPickable, answerItems, answerSources, choiceSaid, choicesOf, currentReportKey, earlierReports, finishingAction, finishLeftOk, groupRows, itemsLeft, looseText, quoteFinished, reportKey, reportTitle, reviewItems, stopNoteFor };
+export { agentPickable, answerItems, answerSources, choiceSaid, choicesOf, currentReportKey, earlierReports, finishingAction, finishLeftOk, groupRows, itemsLeft, looseText, quoteFinished, reportKey, reportTitle, reviewItems, stopNoteFor, stopPageRefusal };
