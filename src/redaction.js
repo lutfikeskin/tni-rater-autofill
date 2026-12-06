@@ -104,11 +104,11 @@ export function sanitizeFieldLabel(label, target) {
   }
   if (DRIVER_LICENSE_CONTROL.test(tokens)) {
     if (/^(?:driver['’]?s?\s+)?licen[cs]e\s+number$/i.test(clean)) return clean;
+    if (/^(?:driver['’]?s?\s+)?licen[cs]e\s+number\s*:/i.test(clean)) {
+      return clean.replace(/\s*:[\s\S]*$/, '').trim() || 'License Number';
+    }
     if (/\S['’]s\s+(?:driver['’]?s?\s+)?licen[cs]e\s+number\b/i.test(clean)) {
       return clean.replace(/^.+?['’]s\s+/i, "[client]'s ");
-    }
-    if (/^(?:driver['’]?s?\s+)?licen[cs]e\s+number\s*:/i.test(clean)) {
-      return clean.replace(/\s*:\*?\s+.+$/, '').replace(/[\s*:]+$/, '').trim() || 'License Number';
     }
     return "Driver's License Number";
   }
