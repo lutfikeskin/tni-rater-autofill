@@ -594,10 +594,16 @@ function gatewayRules() {
     ...[
       ['input[name="header-search-type"]', 'Gateway: policy or quote search', false],
       ['#search-input-id', 'Gateway: search box', false],
+      ['#dashboard-usdot', 'Gateway: commercial USDOT number (ignored on Personal Auto)', false],
+      ['#start-quote-usdot', 'Gateway: commercial USDOT number, Search Products (ignored on Personal Auto)', false],
       [GATEWAY_PRODUCT, 'Gateway: another product (never ticked)', true],
       ['[id^="alerts-pref"]', 'Gateway: alerts settings', false],
     ].map(/** @param {[string, string, boolean]} row @returns {CarrierRule} */ ([selector, name, every]) => ({
-      concept: selector === GATEWAY_PRODUCT ? 'quote.product' : 'quote.navigation',
+      concept: selector === GATEWAY_PRODUCT
+        ? 'quote.product'
+        : selector === '#dashboard-usdot' || selector === '#start-quote-usdot'
+          ? 'business.usdot'
+          : 'quote.navigation',
       notPages: GATEWAY_OFF, selector, name, q: 'gatewayDashboard', ignore: true, every,
     })),
   ];

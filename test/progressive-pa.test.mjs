@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan } from '../src/plan.js';
+import { matchOption } from '../src/kit/apply.js';
 import { progressivePa } from '../src/carriers/progressive-pa.js';
 import { readPremium, premiumHere } from '../src/premium.js';
 
@@ -318,4 +319,49 @@ test('Additional Details and Coverages map prior insurance, standards, fullCover
   assert.equal(premiumHere(progressivePa, '/Quote/Index/', 'Products'), false);
   assert.equal(readPremium('Total Auto Premium:$2,618.00')?.total, 2618);
   assert.equal(readPremium('Total Premium$2,618.00')?.total, 2618);
+});
+
+test('Progressive PA prior BI limits match both Set A (State Minimum wording) and Set B (25/50 or 60 CSL wording)', () => {
+  const SET_A = [
+    'Please Select',
+    'State Minimum Limits',
+    'Greater than State Minimum, Less than 100/300 or 100 CSL',
+    'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL',
+    'Greater than or Equal to 250/500 or 300 CSL',
+  ].map((text, i) => ({ text, value: `a${i}`, el: /** @type {any} */ (null) }));
+  const SET_B = [
+    'Please Select',
+    'Less than or Equal to 25/50 or 60 CSL',
+    'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL',
+    'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL',
+    'Greater than or Equal to 250/500 or 300 CSL',
+  ].map((text, i) => ({ text, value: `b${i}`, el: /** @type {any} */ (null) }));
+
+  const sel = '#AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_BodilyInjuryLimits';
+  const stepFor = (limit) => {
+    const rec = baseRecord();
+    rec.priorInsurance[0].limit = limit;
+    return /** @type {any} */ (buildPlan(rec, progressivePa, {}).find((s) => 'selector' in s && s.selector === sel));
+  };
+
+  for (const [limit, wantA, wantB] of [
+    ['25/50', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Less than or Equal to 25/50 or 60 CSL'],
+    ['25/50/25', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Less than or Equal to 25/50 or 60 CSL'],
+    ['$25,000/$50,000/$25,000', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Less than or Equal to 25/50 or 60 CSL'],
+    ['50/100', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL'],
+    ['50/100/50', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL'],
+    ['100/300', 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL', 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL'],
+    ['250/500', 'Greater than or Equal to 250/500 or 300 CSL', 'Greater than or Equal to 250/500 or 300 CSL'],
+    ['300/500', 'Greater than or Equal to 250/500 or 300 CSL', 'Greater than or Equal to 250/500 or 300 CSL'],
+    ['60k CSL', null, 'Less than or Equal to 25/50 or 60 CSL'],
+    ['100k CSL', 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL', 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL'],
+    ['300k CSL', 'Greater than or Equal to 250/500 or 300 CSL', 'Greater than or Equal to 250/500 or 300 CSL'],
+    ['State Minimum', 'State Minimum Limits', null],
+    ['15/30', null, 'Less than or Equal to 25/50 or 60 CSL'],
+  ]) {
+    const step = stepFor(limit);
+    assert.equal(step.source, 'derived', limit);
+    assert.equal(matchOption(SET_A, step)?.text ?? null, wantA, `Set A for "${limit}"`);
+    assert.equal(matchOption(SET_B, step)?.text ?? null, wantB, `Set B for "${limit}"`);
+  }
 });

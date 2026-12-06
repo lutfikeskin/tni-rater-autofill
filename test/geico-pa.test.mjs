@@ -1487,3 +1487,15 @@ test('PR #603 review regressions: Tennessee Farmers alias, GiveZip ZIP+4, Exclud
   assert.equal(ageInput.value, '16', 'Driver 3 wrapped section receives Driver 3 age (16), not Driver 2 age (18)');
   dom.window.close();
 });
+
+test('GEICO PA gateway rules ignore commercial USDOT inputs on / and omit them in GATEWAY_OFF', () => {
+  const plan = buildPlan(baseRecord(), geicoPa, {});
+  const byQAndSel = (sel) => plan.find((s) => 'selector' in s && s.selector === sel);
+  for (const sel of ['#dashboard-usdot', '#start-quote-usdot']) {
+    const step = byQAndSel(sel);
+    assert.ok(step && 'ignore' in step, `expected gateway rule for ${sel}`);
+    assert.equal(step.ignore, true);
+    assert.equal(step.concept, 'business.usdot');
+    assert.deepEqual(step.notPages, ['/quote']);
+  }
+});

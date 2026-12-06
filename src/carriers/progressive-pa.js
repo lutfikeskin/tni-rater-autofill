@@ -115,14 +115,60 @@ function nonEmployedStatus(occ) {
   return cat ? PROGRESSIVE_NON_EMPLOYED[cat] : null;
 }
 
-/** Map intake prior BI limit to Progressive PA's 4 tiers. @param {string | null | undefined} limit */
+/** @param {string} digits @param {string | undefined} k */
+function priorLimitDollars(digits, k) {
+  const n = Number(String(digits).replace(/,/g, ''));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return k || n < 1000 ? n * 1000 : n;
+}
+
+/**
+ * Map intake prior BI limit to Progressive PA's 4 tiers (supporting both Set A and Set B option wording).
+ * @param {string | null | undefined} limit
+ * @returns {{ value: string, aliases: string[] } | null}
+ */
 function priorBiTier(limit) {
   const s = String(limit ?? '').trim();
   if (!s) return null;
-  if (/^state minimum/i.test(s)) return 'State Minimum Limits';
-  if (/^\$?(?:25k?\/\$?50k?|50k?\/\$?100k?)$/i.test(s)) return 'Greater than State Minimum, Less than 100/300 or 100 CSL';
-  if (/^\$?(?:100k?\/\$?300k?|100k?\s*csl)$/i.test(s)) return 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL';
-  if (/^\$?(?:250k?\/\$?500k?|300k?\s*csl|350k?\s*csl|500k?\s*csl|750k?\s*csl|1,?000,?000\s*csl)$/i.test(s)) return 'Greater than or Equal to 250/500 or 300 CSL';
+  if (/^state\s+minimum\b/i.test(s)) return { value: 'State Minimum Limits', aliases: [] };
+
+  const csl = s.match(/^\$?([\d,]+)\s*(k)?\s*csl$/i);
+  if (csl) {
+    const amount = priorLimitDollars(csl[1], csl[2]);
+    if (!amount) return null;
+    if (amount >= 300000) return { value: 'Greater than or Equal to 250/500 or 300 CSL', aliases: [] };
+    if (amount >= 100000) return { value: 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL', aliases: [] };
+    if (amount > 60000) {
+      return {
+        value: 'Greater than State Minimum, Less than 100/300 or 100 CSL',
+        aliases: ['Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL'],
+      };
+    }
+    return { value: 'Less than or Equal to 25/50 or 60 CSL', aliases: [] };
+  }
+
+  const split = s.match(/^\$?([\d,]+)(k)?\s*\/\s*\$?([\d,]+)(k)?(?:\s*\/\s*\$?[\d,]+k?)?$/i);
+  if (split) {
+    const perPerson = priorLimitDollars(split[1], split[2]);
+    const perAcc = priorLimitDollars(split[3], split[4]);
+    if (!perPerson || !perAcc || perAcc < perPerson) return null;
+    if (perPerson >= 250000 && perAcc >= 500000) return { value: 'Greater than or Equal to 250/500 or 300 CSL', aliases: [] };
+    if (perPerson >= 100000 && perAcc >= 300000) return { value: 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL', aliases: [] };
+    if (perPerson > 25000 || (perPerson === 25000 && perAcc > 50000)) {
+      return {
+        value: 'Greater than State Minimum, Less than 100/300 or 100 CSL',
+        aliases: ['Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL'],
+      };
+    }
+    if (perPerson === 25000 && perAcc === 50000) {
+      return {
+        value: 'Greater than State Minimum, Less than 100/300 or 100 CSL',
+        aliases: ['Less than or Equal to 25/50 or 60 CSL'],
+      };
+    }
+    return { value: 'Less than or Equal to 25/50 or 60 CSL', aliases: [] };
+  }
+
   return null;
 }
 
@@ -481,7 +527,8 @@ function additionalDetailsRules() {
       concept: 'prior.limit', steps: ['Additional Details'], selector: `#${ADP}BodilyInjuryLimits`, name: 'Prior bodily injury limits', kind: 'choice',
       ignore: (r) => prior(r)?.currentlyInsured === false,
       source: (r) => (priorBiTier(prior(r)?.limit) ? 'derived' : 'fact'),
-      value: (r) => priorBiTier(prior(r)?.limit),
+      value: (r) => priorBiTier(prior(r)?.limit)?.value ?? null,
+      choiceAliases: (r) => priorBiTier(prior(r)?.limit)?.aliases ?? [],
       note: (r) => (priorBiTier(prior(r)?.limit) ? null : `Prior BI limits "${prior(r)?.limit ?? 'blank'}": pick the matching Progressive tier.`),
     },
     {

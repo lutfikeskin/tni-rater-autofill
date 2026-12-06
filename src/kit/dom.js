@@ -237,6 +237,8 @@ export function legendWords(radios) {
 
 export function radioGroupLabel(radios, optionTexts) {
   const first = radios[0];
+  const ownCaption = adapter().caption?.(first);
+  if (ownCaption) return oneLine(ownCaption).slice(0, 160);
   const holder = legendHolder(radios);
   if (holder) return slotText(holder, 'legend').slice(0, 160);
   const group = first.closest('[role=radiogroup]');
@@ -255,7 +257,8 @@ export function radioGroupLabel(radios, optionTexts) {
     if (t) return t.slice(0, 160);
     if (c.querySelectorAll(CONTROL_SELECTOR).length > radios.length) break;
   }
-  return oneLine(humanize(dataName(first) || first.name));
+  const refName = fieldRef(first)?.split('.').pop() ?? '';
+  return oneLine(humanize(dataName(first) || refName || first.name));
 }
 
 export function isRequired(el, label) {
