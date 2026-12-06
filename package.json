@@ -39,6 +39,7 @@
     "test:intakes": "node scripts/intake-mocks.mjs",
     "mock:luna": "node scripts/luna-mock.mjs",
     "ai:eval": "node scripts/ai-eval.mjs",
+    "ai:score": "node scripts/ai-score.mjs server-data",
     "e2e:extension": "node scripts/extension-e2e.mjs",
     "pull": "node scripts/logs-pull.mjs",
     "daily": "node scripts/daily.mjs",
