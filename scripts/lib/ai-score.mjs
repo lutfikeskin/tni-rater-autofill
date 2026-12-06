@@ -362,9 +362,9 @@ export function markdown(s, { noTestList = false, since = null, comparison = nul
   const r = s.requests;
   if (r) {
     out.push('## Page reviews', '',
-      'As the requests count them. A suggestion the agent neither used nor declined logs no decision, so the headline can\'t score it.', '',
-      '| Reviews | Failed | Questions sent | Suggested | Share suggested | Left | Suggested, no decision |', '| --- | --- | --- | --- | --- | --- | --- |',
-      `| ${r.reviews} | ${r.failedCount} (${ci(r.failed)}) | ${r.sent} | ${r.suggested} | ${ci(r.suggestedShare)} | ${r.left} | ${Math.max(0, r.suggested - (o.picks ?? 0))} |`, '',
+      'As the requests count them. A suggestion the agent neither used nor declined logs no decision, so the headline can\'t score it. Its count is an estimate: the requests\' suggested count less the decided picks, which are counted once per question.', '',
+      '| Reviews | Failed | Questions sent | Suggested | Share suggested | Left | Suggested, no decision (about) |', '| --- | --- | --- | --- | --- | --- | --- |',
+      `| ${r.reviews} | ${r.failedCount} (${ci(r.failed)}) | ${r.sent} | ${r.suggested} | ${ci(r.suggestedShare)} | ${r.left} | ~${Math.max(0, r.suggested - (o.picks ?? 0))} |`, '',
       ...(r.errors.length ? ['| Failure | Times |', '| --- | --- |', ...r.errors.map((x) => `| ${cell(x.error)} | ${x.count} |`), ''] : []));
   }
   if (comparison) {
