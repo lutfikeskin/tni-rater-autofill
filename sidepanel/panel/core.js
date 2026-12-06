@@ -346,6 +346,7 @@ const state = storeState({
   // (noteFrameTimeout), by tab: what each was, until that tab's next fill logs them (fillPage,
   // autoFill) or an intake change that lets go of a fill does (stopFillFirst).
   frameTimeouts: new Map(),
+  recorderPending: new Map(),
   // What goes in while `filling` (the developer recording's span says it): 'fill' (Fill this page, an
   // automatic fill), 'pick' (the agent's pick from a row), 'ai' (an AI answer applied).
   fillingKind: null,
@@ -625,7 +626,7 @@ async function framesReady(tabId) {
   let frames;
   try {
     frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, injectImmediately: true,
-      func: () => [document.readyState === 'loading', location.href === 'about:blank'] });
+      func: () => [document.readyState !== 'complete', location.href === 'about:blank'] });
   } catch { return null; /* no page to ask: the call itself says why */ }
   const unsure = frames.filter((f) => f.frameId !== 0 && f.documentId && !readyDocs.has(f.documentId) && !stuckDocs.has(f.documentId) && (f.result?.[0] || f.result?.[1]));
   await Promise.all(unsure.map((f) => new Promise((resolve) => {

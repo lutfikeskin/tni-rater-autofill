@@ -647,15 +647,16 @@
   // is the extension's, so what changed since the last poll is reported as a poll would, and the
   // step on screen is sent again: a reused recorder had sent it to the panel before, and a panel
   // that was closed and opened again doesn't know it (GEICO's steps all share /quote).
-  function resume() {
+  let resumeTimer = null;
+  let resumeWasPaused = false;
+
+  function finishResume(wasPaused) {
     if (!isCurrent()) return;
-    sendUnheard();
-    if (!paused) {
+    if (!wasPaused) {
       shownStep = undefined;
       tick();
       return;
     }
-    paused = false;
     if (trustedPending.size && pageKey() === page) {
       const changes = [];
       for (const [key, c] of snapshot()) {
@@ -668,6 +669,23 @@
     trustedPending.clear();
     trustedImmediate.clear();
     rebaseline();
+  }
+
+  function scheduleResume() {
+    if (!isCurrent()) return;
+    sendUnheard();
+    const wasPaused = paused;
+    paused = false;
+    if (typeof setTimeout !== 'function') { finishResume(wasPaused); return; }
+    if (resumeTimer != null && typeof clearTimeout === 'function') clearTimeout(resumeTimer);
+    resumeWasPaused = resumeWasPaused || wasPaused;
+    resumeTimer = setTimeout(guarded(() => {
+      resumeTimer = null;
+      const wp = resumeWasPaused;
+      resumeWasPaused = false;
+      if (!isCurrent() || paused) return;
+      finishResume(wp);
+    }), 0);
   }
 
   // Buttons and links the agent clicks themselves (Continue, Recalculate, Print, a lookup): the
@@ -698,11 +716,25 @@
 
   const timer = setInterval(guarded(() => { tellErrors(); tick(); }), TICK_MS);
 
-  const onMessage = guarded((msg) => {
+  const onMessage = guarded((msg, _sender, sendResponse) => {
     if (!isCurrent() || msg?.ra !== 'recorder') return;
     // The agent's edits no panel took go first, so the fill about to begin leaves them alone.
-    if (msg.cmd === 'pause') { sendUnheard(); paused = true; }
-    if (msg.cmd === 'resume') resume();
+    if (msg.cmd === 'pause') {
+      if (resumeTimer != null) {
+        if (typeof clearTimeout === 'function') clearTimeout(resumeTimer);
+        resumeTimer = null;
+        const wp = resumeWasPaused;
+        resumeWasPaused = false;
+        finishResume(wp);
+      }
+      sendUnheard();
+      paused = true;
+      sendResponse?.({ ok: true });
+    }
+    if (msg.cmd === 'resume') {
+      scheduleResume();
+      sendResponse?.({ ok: true });
+    }
   });
   chrome.runtime.onMessage.addListener(onMessage);
 
@@ -710,6 +742,8 @@
     if (disposed) return;
     disposed = true;
     clearInterval(timer);
+    if (resumeTimer != null && typeof clearTimeout === 'function') clearTimeout(resumeTimer);
+    resumeTimer = null;
     trustedPending.clear();
     trustedImmediate.clear();
     unheard.clear();
@@ -741,6 +775,7 @@
 
   api = {
     version: VERSION,
+    isPaused: () => paused,
     rebaseline,
     // A poll now, as the timer's (nothing while paused: resume reports the agent's edits then).
     poll: guarded(tick),

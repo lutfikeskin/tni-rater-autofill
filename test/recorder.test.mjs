@@ -192,7 +192,8 @@ function harness({ realKeys = false, adapter = null } = {}) {
     setInterval(fn) { const id = nextTimer++; timers.set(id, fn); return id; },
     clearInterval(id) { timers.delete(id); },
     // A later task: run by later(), after the page has handled the event.
-    setTimeout(fn) { timeouts.push(fn); return nextTimer++; },
+    setTimeout(fn) { const id = nextTimer++; timeouts.push([id, fn]); return id; },
+    clearTimeout(id) { const idx = timeouts.findIndex(([tid]) => tid === id); if (idx >= 0) timeouts.splice(idx, 1); },
     chrome: {
       runtime: {
         id: 'synthetic-extension',
@@ -227,12 +228,12 @@ function harness({ realKeys = false, adapter = null } = {}) {
     sent,
     panel,
     tick() { for (const fn of timers.values()) fn(); },
-    later() { while (timeouts.length) timeouts.shift()(); },
+    later() { while (timeouts.length) timeouts.shift()[1](); },
     // extra: more of the event, such as its composedPath.
     emit(type, target, isTrusted = true, extra = {}) {
       for (const fn of listeners.get(type) ?? []) fn({ type, target, isTrusted, ...extra });
     },
-    message(message) { for (const fn of messageListeners) fn(message); },
+    message(message, sendResponse) { for (const fn of messageListeners) fn(message, {}, sendResponse); },
     append(...controls) { document.body.append(...controls); },
     replace(next, old) { document.body.replaceChild(next, old); },
     advance(ms) { now += ms; },
@@ -506,6 +507,7 @@ test('pause and resume rebaseline the page before recording a later change', () 
   field.value = 'while paused';
   h.tick();
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   field.value = 'after resume';
   h.tick();
 
@@ -685,6 +687,7 @@ test('an agent edit while paused is reported as theirs on resume; the extension\
   h.tick();
   assert.equal(changes(h).length, 0, 'nothing is reported while paused');
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.deepEqual(changes(h).map((c) => [c.key, c.before, c.after, c.agent]),
     [['field:yrsInBusiness', '', '3', true], ['field:radius', '', '5+', true]]);
   assert.equal(h.sent.filter((m) => m.event === 'new_fields').length, 0, 'the fill answered what it revealed');
@@ -710,6 +713,7 @@ test('an untrusted change while paused, or a trusted one the page replaced, is n
   years.value = '1'; // a page script changed it after the agent's pick
   await Promise.resolve();
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.equal(h.sent.filter((m) => m.event === 'field_changes').length, 0);
   notes.value = 'after';
   h.tick();
@@ -732,6 +736,7 @@ test('while paused, a trusted change with no gesture before it is the fill\'s ow
   h.emit('change', radius, true);
   await Promise.resolve();
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.equal(h.sent.filter((m) => m.event === 'field_changes').length, 0, 'the fill\'s answer is not reported as the agent\'s');
   // With a gesture just before it, the same change while paused is the agent's.
   h.message({ ra: 'recorder', cmd: 'pause' });
@@ -743,6 +748,7 @@ test('while paused, a trusted change with no gesture before it is the fill\'s ow
   h.emit('change', years, true);
   await Promise.resolve();
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.deepEqual(changes(h).map((c) => [c.key, c.before, c.after, c.agent]), [['field:yrsInBusiness', '', '3', true]]);
 });
 
@@ -772,6 +778,7 @@ test('while paused, a trusted change counts only when the last gesture was on th
   h.emit('change', hazmatNo, true);
   await Promise.resolve();
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.equal(changes(h).length, 1, 'the fill\'s radio click is not reported as the agent\'s');
   // A gesture on the label of a radio in the group, then a change on the radio: the agent's.
   const label = { tagName: 'LABEL', htmlFor: 'hazmatYes', getAttribute: () => null, closest() { return this; } };
@@ -784,6 +791,7 @@ test('while paused, a trusted change counts only when the last gesture was on th
   h.emit('change', hazmatYes, true);
   await Promise.resolve();
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.deepEqual(changes(h).slice(1).map((c) => [c.key, c.before, c.after, c.agent]), [['field:hazmat', 'No', 'Yes', true]]);
 });
 
@@ -895,6 +903,7 @@ test('a combo pick just before the recorder is reinjected is reported, once, as 
   limit.value = '$1,000,000/ $2,000,000 Aggregate';
   vm.runInNewContext(RECORDER, h.context, { filename: 'src/content/recorder.js' });
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   h.tick();
 
   assert.deepEqual(changes(h).map((c) => [c.key, c.before, c.after, c.agent]),
@@ -909,6 +918,7 @@ test('resume while not paused reports what changed since the last poll', () => {
   h.emit('pointerdown', limit, true);
   limit.value = '$1,000,000/ $1,000,000 Aggregate';
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.deepEqual(changes(h).map((c) => [c.after, c.agent]), [['$1,000,000/ $1,000,000 Aggregate', true]]);
 });
 
@@ -921,6 +931,7 @@ test('reinjection while paused leaves the fill\'s answers unreported until resum
   name.value = 'Example LLC'; // the fill's own answer
   vm.runInNewContext(RECORDER, h.context, { filename: 'src/content/recorder.js' });
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   h.tick();
   assert.equal(changes(h).length, 0);
 });
@@ -991,6 +1002,7 @@ test('while paused, a gesture inside a GEICO option counts for its radio; the fi
   h.later();
   assert.equal(changes(h).length, 0, 'nothing is reported while paused');
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.deepEqual(changes(h).map((c) => [c.key, c.before, c.after, c.agent]),
     [['ref:GiveDepartmentOfTransportationNumberStatus', '', 'No', true]], 'the agent\'s pick, not the fill\'s Yes before it');
 });
@@ -1093,6 +1105,7 @@ test('told to resume while not paused, the recorder sends the step on screen aga
   assert.equal(h.sent.filter((m) => m.event === 'step_shown').length, 1);
   vm.runInNewContext(RECORDER, h.context, { filename: 'src/content/recorder.js' });
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.deepEqual(h.sent.filter((m) => m.event === 'step_shown').map((m) => m.step), ['Vehicles', 'Vehicles']);
   h.tick();
   assert.equal(h.sent.filter((m) => m.event === 'step_shown').length, 2, 'then once again, as before');
@@ -1142,6 +1155,7 @@ test('field changes carry the unit forms on screen as the kit reads them, else n
   await Promise.resolve();
   forms = [{ list: 'drivers', id: 'Id_GiveDriverRelationshipToBusiness_34002' }];
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   assert.deepEqual([Array.from(last().changes, (c) => [c.after, c.agent]), last().forms], [[['1', true]], forms]);
 });
 
@@ -1168,6 +1182,7 @@ test('a unit list drawn or changed is sent once, by the step on screen', () => {
   h.tick();
   assert.equal(shown().length, 1, 'nothing while paused');
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
   h.tick();
   assert.equal(shown().length, 2);
   // A kit without it (another build), or one that fails: nothing.
@@ -1306,9 +1321,49 @@ test('an agent edit made while paused on another step is reported with that step
   h.emit('change', years, true);
   await Promise.resolve();
   h.message({ ra: 'recorder', cmd: 'resume' });
+  h.later();
 
   const sent = h.sent.filter((m) => m.event === 'field_changes');
   assert.equal(sent.length, 1);
   assert.equal(sent[0].step, 'Vehicles');
   assert.deepEqual(Array.from(sent[0].changes, (c) => [c.key, c.before, c.after, c.agent]), [['field:yrsInBusiness', '', '3', true]]);
+});
+
+test('resume acknowledges IPC synchronously before running heavy snapshot and flushes cleanly if pause interrupts (W51-02)', async () => {
+  const h = harness();
+  const years = select({ id: 'yrsInBusiness' });
+  const name = new Control('input', { id: 'name', value: 'before' });
+  h.append(years, name);
+  h.context.__raterRecorder.rebaseline();
+
+  let queries = 0;
+  const origQuery = h.document.querySelectorAll.bind(h.document);
+  h.document.querySelectorAll = (sel) => { queries++; return origQuery(sel); };
+
+  h.message({ ra: 'recorder', cmd: 'pause' });
+  assert.equal(h.context.__raterRecorder.isPaused(), true);
+  h.emit('pointerdown', years, true);
+  years.value = '3';
+  h.emit('change', years, true);
+  await Promise.resolve();
+
+  queries = 0;
+  const replies = [];
+  h.message({ ra: 'recorder', cmd: 'resume' }, (r) => replies.push(r));
+  assert.deepEqual(JSON.parse(JSON.stringify(replies)), [{ ok: true }], 'IPC sendResponse is called synchronously');
+  assert.equal(h.context.__raterRecorder.isPaused(), false, 'paused flips false synchronously');
+  assert.equal(queries, 0, 'heavy snapshot DOM walk is deferred until later timer');
+
+  // If pause arrives before the deferred resume timer runs, it flushes the prior resume and stays paused.
+  h.message({ ra: 'recorder', cmd: 'pause' }, (r) => replies.push(r));
+  assert.equal(h.context.__raterRecorder.isPaused(), true);
+  assert.ok(queries > 0, 'interrupting pause flushes pending rebaseline before pausing again');
+  assert.deepEqual(changes(h).map((c) => [c.key, c.after, c.agent]), [['field:yrsInBusiness', '3', true]]);
+
+  // Now finish a full deferred resume without interruption.
+  name.value = 'fill answer';
+  h.message({ ra: 'recorder', cmd: 'resume' });
+  assert.equal(changes(h).length, 1, 'fill answer not reported yet before timer');
+  h.later();
+  assert.equal(changes(h).length, 1, 'rebaselined fill answer on deferred resume');
 });

@@ -10862,7 +10862,8 @@ test('runKit and ensureRecorder fall back to the top frame when allFrames hangs,
     clearTimeout,
     chrome: {
       scripting: {
-        executeScript: ({ target }) => {
+        executeScript: ({ target, injectImmediately }) => {
+          if (injectImmediately) return Promise.resolve();
           recTargets.push(target);
           if (target.allFrames) return new Promise(() => {});
           return Promise.resolve([{ frameId: 0 }]);
@@ -10960,7 +10961,7 @@ test('the frames a call is made in leave out one whose document never loads, unt
     chrome: { scripting: { executeScript: ({ target, injectImmediately, func }) => {
       if (injectImmediately) {
         assert.equal(target.allFrames, true, 'the read is made in every frame, at once');
-        return Promise.resolve(frames.map((f) => { context.document = { readyState: f.loading ? 'loading' : 'complete' }; context.location = { href: f.blank ? 'about:blank' : 'https://carrier.test/' };
+        return Promise.resolve(frames.map((f) => { context.document = { readyState: f.state ?? (f.loading ? 'loading' : 'complete') }; context.location = { href: f.blank ? 'about:blank' : 'https://carrier.test/' };
           try { return { frameId: f.id, documentId: f.doc, result: func() }; } finally { delete context.document; delete context.location; } }));
       }
       const [id] = target.frameIds;
@@ -10993,6 +10994,13 @@ test('the frames a call is made in leave out one whose document never loads, unt
   await new Promise((resolve) => { setImmediate(resolve); });
   assert.deepEqual(late, [1], 'the panel is told, so the recorder goes into it');
   assert.deepEqual([...await context.framesReady(1)], [0, 3, 5, 7, 8]);
+  // An 'interactive' child frame is also treated as unfinished (not readyState === 'complete').
+  frames = [{ id: 0, doc: 'd0' }, { id: 9, doc: 'd9', state: 'interactive', never: true }];
+  assert.deepEqual([...await context.framesReady(1)], [0]);
+  assert.deepEqual(asked.splice(0), [9]);
+  assert.deepEqual(noted.splice(0), [[1, 'frame not ready']]);
+  pending.get(9).reject(new Error('Frame with ID 9 was removed.'));
+  await new Promise((resolve) => { setImmediate(resolve); });
   // A frame that went (its call rejects) isn't remembered as stuck: another document there is asked anew.
   pending.get(6).reject(new Error('Frame with ID 6 was removed.'));
   await new Promise((resolve) => { setImmediate(resolve); });
@@ -11005,7 +11013,7 @@ test('the frames a call is made in leave out one whose document never loads, unt
   assert.equal(await context.framesReady(1), null);
   // The calls made in every frame take those frames; a caller's own frames are its own.
   assert.match(extractFunction('runKit'), /let loaded = frameIds \? null : await framesReady\(tabId\);\s+let target = \{ tabId, \.\.\.\(frameIds \? \{ frameIds \} : loaded \? \{ frameIds: loaded \} : \{ allFrames: true \}\) \};/);
-  assert.match(extractFunction('ensureRecorder'), /let ready = await framesReady\(tabId\);\s+try \{\s+await inject\(ready \? \{ tabId, frameIds: ready \} : \{ tabId, allFrames: true \}\);/);
+  assert.match(extractFunction('ensureRecorder'), /let ready = await framesReady\(tabId\);\s+const target = ready \? \{ tabId, frameIds: ready \} : \{ tabId, allFrames: true \};/);
   // A frame named in a call went meanwhile: Chrome refuses the whole call (real Chromium, 2026-11-22:
   // "No frame with id 6 in tab with id …", where a call in every frame has one frame less), so the
   // frames are read again, once, and the call made in those.
@@ -11039,7 +11047,7 @@ test('the frames a call is made in leave out one whose document never loads, unt
   lists = [[0, 6], null];
   const rec = { state: { intake: {}, tab: { id: 4, carrier: { id: 'amwins' } }, filling: true, recording: null }, inExtension: true, tellRecorder: async () => {}, noteFrameTimeout() {}, Promise, setTimeout, clearTimeout,
     framesReady: async () => lists.shift(),
-    chrome: { scripting: { executeScript: ({ target }) => { targets.push(target.frameIds ? [...target.frameIds] : 'all'); return target.frameIds?.includes(6) ? Promise.reject(new Error('No frame with id 6 in tab with id 4')) : Promise.resolve([]); } } } };
+    chrome: { scripting: { executeScript: ({ target, injectImmediately }) => { if (injectImmediately) return Promise.resolve(); targets.push(target.frameIds ? [...target.frameIds] : 'all'); return target.frameIds?.includes(6) ? Promise.reject(new Error('No frame with id 6 in tab with id 4')) : Promise.resolve([]); } } } };
   vm.runInNewContext(extractFunction('ensureRecorder'), rec);
   await rec.ensureRecorder();
   assert.deepEqual(targets, [[0, 6], 'all']);
@@ -11148,6 +11156,93 @@ test('a fill logs the calls that gave up on a frame of its tab, once, with its r
     await next;
     assert.deepEqual(u.seen.logged.filter((e) => e.type === 'fill_error'), [], which);
   }
+});
+
+test('W51-02: ensureRecorder skips while loading, deduplicates in-flight calls, skips reinjection when current recorder is alive, tellRecorder uses 3000 ms, and page navigation clears stale frameTimeouts', async () => {
+  // 1. Skips while tab is still loading.
+  let scriptCalls = 0;
+  const ctxLoading = {
+    state: { intake: {}, tab: { id: 4, status: 'loading', carrier: { id: 'geico' } }, filling: false, recorderPending: new Map() },
+    inExtension: true, framesReady: async () => { scriptCalls++; return null; },
+    tellRecorder: async () => { scriptCalls++; }, noteFrameTimeout() {}, Promise, setTimeout, clearTimeout,
+    chrome: { scripting: { executeScript: async () => { scriptCalls++; return []; } } },
+  };
+  vm.runInNewContext(extractFunction('ensureRecorder'), ctxLoading);
+  await ctxLoading.ensureRecorder();
+  assert.equal(scriptCalls, 0, 'skips ensureRecorder while tab.status === loading');
+
+  // 2. Deduplicates concurrent in-flight ensureRecorder calls for the same tab and skips file injection when alive & unpaused.
+  const injectedCalls = [];
+  const resumed = [];
+  let releaseProbe;
+  let probeCount = 0;
+  const ctxAlive = {
+    state: { intake: {}, tab: { id: 4, status: 'complete', carrier: { id: 'geico' } }, filling: false, recorderPending: new Map(), tabSteps: new Map([[4, 'Quote & Coverages']]) },
+    inExtension: true, framesReady: async () => null,
+    tellRecorder: async (cmd, id) => { resumed.push([cmd, id]); }, noteFrameTimeout() {}, Promise, setTimeout, clearTimeout,
+    chrome: { scripting: { executeScript: ({ injectImmediately, files }) => {
+      if (injectImmediately) {
+        probeCount++;
+        return new Promise((resolve) => { releaseProbe = resolve; });
+      }
+      injectedCalls.push(files);
+      return Promise.resolve([]);
+    } } },
+  };
+  vm.runInNewContext(extractFunction('ensureRecorder'), ctxAlive);
+  const p1 = ctxAlive.ensureRecorder();
+  const p2 = ctxAlive.ensureRecorder();
+  await new Promise((r) => setImmediate(r));
+  releaseProbe([{ frameId: 0, result: { ok: true, paused: false, trace: false } }]);
+  await Promise.all([p1, p2]);
+  assert.equal(probeCount, 1, 'concurrent ensureRecorder calls deduplicate into one run');
+  assert.deepEqual(injectedCalls, [], 'skips reinjecting recorder files when v16 is already alive');
+  assert.deepEqual(resumed, [], 'skips redundant resume when not paused and step is already known');
+
+  // Injects only missing child frame, and resumes if a probed frame is paused.
+  ctxAlive.chrome.scripting.executeScript = async ({ injectImmediately, target, files }) => {
+    if (injectImmediately) return [{ frameId: 0, result: { ok: true, paused: true, trace: false } }, { frameId: 5, result: { ok: false, paused: false, trace: false } }];
+    injectedCalls.push(target.frameIds);
+    return [{ frameId: 5 }];
+  };
+  await ctxAlive.ensureRecorder();
+  assert.deepEqual(injectedCalls, [[5]], 'injects only into the frame missing the recorder');
+  assert.deepEqual(resumed, [['resume', 4]], 'resumes when paused or newly injected');
+
+  // 3. tellRecorder uses a 3000 ms timeout and logs timeout when unanswered.
+  const delays = [];
+  const timeouts = [];
+  const tellCtx = {
+    state: { tab: { id: 4 } }, Promise, clearTimeout,
+    setTimeout: (fn, ms) => { delays.push(ms); fn(); return 1; },
+    noteFrameTimeout: (id, what) => timeouts.push([id, what]),
+    chrome: { tabs: { sendMessage: () => new Promise(() => {}) } },
+  };
+  vm.runInNewContext(extractFunction('tellRecorder'), tellCtx);
+  await tellCtx.tellRecorder('resume', 4);
+  assert.deepEqual(delays, [3000]);
+  assert.deepEqual(timeouts, [[4, 'recorder resume']]);
+
+  // 4. Navigating to another page clears stale state.frameTimeouts for that tab; same-page reload preserves them.
+  const navState = {
+    tab: { id: 4, url: 'https://sales.geico.com/quote', carrier: { id: 'geico' } },
+    intake: { record: {} },
+    frameTimeouts: new Map([[4, new Set(['recorder injection'])], [9, new Set(['kit check'])]]),
+    visitedPages: new Set(), layoutReadyTabs: new Set(), layoutNewTabs: new Set(), stopScreens: new Map(), viewTabs: new Map(),
+    autoPages: new Set(), doneActions: new Set(),
+    switches: { autoPages: false, autoFollowUps: false, autoAdvance: false },
+  };
+  const navCtx = {
+    state: navState, $: () => null, usage: { currentSession: () => null, log() {} },
+    flushPendingTextChanges() {}, stopNoteFor: () => null, showStopPage() {}, seedQuoteState() {},
+    scheduleLayout() {}, scheduleAutoFill() {}, viewOf: () => 't1', unitArrival() {}, switchOn: () => false, onQuotePage: () => true,
+  };
+  vm.runInNewContext(`${PAGE_HELPERS}\n${extractFunction('onRecorderMessage')}`, navCtx);
+  navCtx.onRecorderMessage({ ra: 'usage', event: 'page_view', page: 'NextPage', from: 'NextPage', fields: 0 }, { tab: { id: 4 }, frameId: 0 });
+  assert.equal(navState.frameTimeouts.has(4), true, 'same page does not discard active timeouts');
+  navCtx.onRecorderMessage({ ra: 'usage', event: 'page_view', page: 'PageTwo', from: 'PageOne', fields: 0 }, { tab: { id: 4 }, frameId: 0 });
+  assert.equal(navState.frameTimeouts.has(4), false, 'navigating to a new page clears prior timeouts');
+  assert.equal(navState.frameTimeouts.has(9), true, 'other tab timeouts stay untouched');
 });
 
 // An intake correction while a fill runs doesn't stop it: the fill goes on with the answers it
