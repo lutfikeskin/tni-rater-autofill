@@ -216,7 +216,7 @@ await inWorld(`globalThis.chrome = { runtime: { id: 'geico-mock', sent: [],
   onMessage: { listeners: new Set(), addListener(f) { this.listeners.add(f); }, removeListener(f) { this.listeners.delete(f); } } } }; true`);
 await inWorld(KIT);
 await inWorld(RECORDER);
-const tellRecorder = (cmd) => inWorld(`for (const f of chrome.runtime.onMessage.listeners) f({ ra: 'recorder', cmd: ${JSON.stringify(cmd)} }); true`);
+const tellRecorder = (cmd) => inWorld(`(async () => { for (const f of chrome.runtime.onMessage.listeners) f({ ra: 'recorder', cmd: ${JSON.stringify(cmd)} }); if (${JSON.stringify(cmd)} === 'resume') await new Promise((r) => setTimeout(r, 0)); return true; })()`);
 const mock = () => page.evaluate(() => { const m = window.__geicoMock; return { view: m.view, step: m.step, log: m.log, stopActions: m.stopActions, units: m.units, recalcs: m.recalcs, premium: m.premium }; });
 const values = () => page.evaluate(() => window.__geicoMock.values());
 
@@ -641,7 +641,7 @@ async function sidePage(query, name) {
   await run(KIT);
   await run(RECORDER);
   const heard = async () => { await run('globalThis.__raterRecorder.poll(); true'); return run('chrome.runtime.sent.splice(0)'); };
-  const recorder = (cmd) => run(`for (const f of chrome.runtime.onMessage.listeners) f({ ra: 'recorder', cmd: ${JSON.stringify(cmd)} }); true`);
+  const recorder = (cmd) => run(`(async () => { for (const f of chrome.runtime.onMessage.listeners) f({ ra: 'recorder', cmd: ${JSON.stringify(cmd)} }); if (${JSON.stringify(cmd)} === 'resume') await new Promise((r) => setTimeout(r, 0)); return true; })()`);
   return { tab, run, heard, recorder };
 }
 
