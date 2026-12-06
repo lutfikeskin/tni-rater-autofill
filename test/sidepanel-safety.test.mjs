@@ -11158,26 +11158,46 @@ test('a fill logs the calls that gave up on a frame of its tab, once, with its r
   }
 });
 
-test('W51-02: ensureRecorder skips while loading, deduplicates in-flight calls, skips reinjection when current recorder is alive, tellRecorder uses 3000 ms, and page navigation clears stale frameTimeouts', async () => {
-  // 1. Skips while tab is still loading.
-  let scriptCalls = 0;
+test('W51-02: ensureRecorder skips while top frame is parsing, survives hung child iframes, deduplicates, checks unheard edits, tellRecorder uses 3000 ms, and page_view clears stale frameTimeouts', async () => {
+  // 1. Skips injection when frame 0 is still parsing ('loading'), even if tab object has no complete status.
+  let injectCalls = 0;
   const ctxLoading = {
-    state: { intake: {}, tab: { id: 4, status: 'loading', carrier: { id: 'geico' } }, filling: false, recorderPending: new Map() },
-    inExtension: true, framesReady: async () => { scriptCalls++; return null; },
-    tellRecorder: async () => { scriptCalls++; }, noteFrameTimeout() {}, Promise, setTimeout, clearTimeout,
-    chrome: { scripting: { executeScript: async () => { scriptCalls++; return []; } } },
+    state: { intake: {}, tab: { id: 4, carrier: { id: 'geico' } }, filling: false, recorderPending: new Map() },
+    inExtension: true, framesReady: async () => [0],
+    tellRecorder: async () => { injectCalls++; }, noteFrameTimeout() {}, Promise, setTimeout, clearTimeout,
+    chrome: { scripting: { executeScript: async ({ injectImmediately }) => {
+      if (injectImmediately) return [{ frameId: 0, result: { ok: false, paused: false, unheard: false, trace: false, readyState: 'loading' } }];
+      injectCalls++;
+      return [];
+    } } },
   };
   vm.runInNewContext(extractFunction('ensureRecorder'), ctxLoading);
   await ctxLoading.ensureRecorder();
-  assert.equal(scriptCalls, 0, 'skips ensureRecorder while tab.status === loading');
+  assert.equal(injectCalls, 0, 'skips ensureRecorder file injection while frame 0 readyState === loading');
 
-  // 2. Deduplicates concurrent in-flight ensureRecorder calls for the same tab and skips file injection when alive & unpaused.
+  // Hung child iframe: tab might still appear loading in Chrome, but frame 0 is 'interactive' -> proceeds cleanly.
+  const injectedFrames = [];
+  const ctxHungChild = {
+    state: { intake: {}, tab: { id: 4, status: 'loading', carrier: { id: 'geico' } }, filling: false, recorderPending: new Map() },
+    inExtension: true, framesReady: async () => [0],
+    tellRecorder: async () => {}, noteFrameTimeout() {}, Promise, setTimeout, clearTimeout,
+    chrome: { scripting: { executeScript: async ({ injectImmediately, target }) => {
+      if (injectImmediately) return [{ frameId: 0, result: { ok: false, paused: false, unheard: false, trace: false, readyState: 'interactive' } }];
+      injectedFrames.push(target.frameIds);
+      return [{ frameId: 0 }];
+    } } },
+  };
+  vm.runInNewContext(extractFunction('ensureRecorder'), ctxHungChild);
+  await ctxHungChild.ensureRecorder();
+  assert.deepEqual(injectedFrames, [[0]], 'still injects into interactive frame 0 when child iframe hangs');
+
+  // 2. Deduplicates concurrent in-flight ensureRecorder calls for the same tab and skips file injection when alive, unpaused & no unheard edits.
   const injectedCalls = [];
   const resumed = [];
   let releaseProbe;
   let probeCount = 0;
   const ctxAlive = {
-    state: { intake: {}, tab: { id: 4, status: 'complete', carrier: { id: 'geico' } }, filling: false, recorderPending: new Map(), tabSteps: new Map([[4, 'Quote & Coverages']]) },
+    state: { intake: {}, tab: { id: 4, carrier: { id: 'geico' } }, filling: false, recorderPending: new Map(), tabSteps: new Map([[4, 'Quote & Coverages']]) },
     inExtension: true, framesReady: async () => null,
     tellRecorder: async (cmd, id) => { resumed.push([cmd, id]); }, noteFrameTimeout() {}, Promise, setTimeout, clearTimeout,
     chrome: { scripting: { executeScript: ({ injectImmediately, files }) => {
@@ -11193,15 +11213,27 @@ test('W51-02: ensureRecorder skips while loading, deduplicates in-flight calls, 
   const p1 = ctxAlive.ensureRecorder();
   const p2 = ctxAlive.ensureRecorder();
   await new Promise((r) => setImmediate(r));
-  releaseProbe([{ frameId: 0, result: { ok: true, paused: false, trace: false } }]);
+  releaseProbe([{ frameId: 0, result: { ok: true, paused: false, unheard: false, trace: false, readyState: 'complete' } }]);
   await Promise.all([p1, p2]);
   assert.equal(probeCount, 1, 'concurrent ensureRecorder calls deduplicate into one run');
   assert.deepEqual(injectedCalls, [], 'skips reinjecting recorder files when v16 is already alive');
-  assert.deepEqual(resumed, [], 'skips redundant resume when not paused and step is already known');
+  assert.deepEqual(resumed, [], 'skips redundant resume when not paused, no unheard edits, and step is already known');
+
+  // Flushes unheard edits via resume when alive & unpaused, even when tabSteps already knows the step.
+  ctxAlive.chrome.scripting.executeScript = async ({ injectImmediately }) => (
+    injectImmediately ? [{ frameId: 0, result: { ok: true, paused: false, unheard: true, trace: false, readyState: 'complete' } }] : []
+  );
+  await ctxAlive.ensureRecorder();
+  assert.deepEqual(resumed.splice(0), [['resume', 4]], 'resumes when recorder holds unheard edits');
 
   // Injects only missing child frame, and resumes if a probed frame is paused.
-  ctxAlive.chrome.scripting.executeScript = async ({ injectImmediately, target, files }) => {
-    if (injectImmediately) return [{ frameId: 0, result: { ok: true, paused: true, trace: false } }, { frameId: 5, result: { ok: false, paused: false, trace: false } }];
+  ctxAlive.chrome.scripting.executeScript = async ({ injectImmediately, target }) => {
+    if (injectImmediately) {
+      return [
+        { frameId: 0, result: { ok: true, paused: true, unheard: false, trace: false, readyState: 'complete' } },
+        { frameId: 5, result: { ok: false, paused: false, unheard: false, trace: false, readyState: 'complete' } },
+      ];
+    }
     injectedCalls.push(target.frameIds);
     return [{ frameId: 5 }];
   };
@@ -11223,10 +11255,13 @@ test('W51-02: ensureRecorder skips while loading, deduplicates in-flight calls, 
   assert.deepEqual(delays, [3000]);
   assert.deepEqual(timeouts, [[4, 'recorder resume']]);
 
-  // 4. Navigating to another page clears stale state.frameTimeouts for that tab; same-page reload preserves them.
+  // 4. Navigating to another page or loading a new document (from: null) clears stale state.frameTimeouts when not filling that tab;
+  // same-page reload/rebaseline and mid-fill events preserve active timeouts.
   const navState = {
     tab: { id: 4, url: 'https://sales.geico.com/quote', carrier: { id: 'geico' } },
     intake: { record: {} },
+    filling: false,
+    fillingFor: null,
     frameTimeouts: new Map([[4, new Set(['recorder injection'])], [9, new Set(['kit check'])]]),
     visitedPages: new Set(), layoutReadyTabs: new Set(), layoutNewTabs: new Set(), stopScreens: new Map(), viewTabs: new Map(),
     autoPages: new Set(), doneActions: new Set(),
@@ -11240,8 +11275,17 @@ test('W51-02: ensureRecorder skips while loading, deduplicates in-flight calls, 
   vm.runInNewContext(`${PAGE_HELPERS}\n${extractFunction('onRecorderMessage')}`, navCtx);
   navCtx.onRecorderMessage({ ra: 'usage', event: 'page_view', page: 'NextPage', from: 'NextPage', fields: 0 }, { tab: { id: 4 }, frameId: 0 });
   assert.equal(navState.frameTimeouts.has(4), true, 'same page does not discard active timeouts');
+  navState.filling = true;
+  navState.fillingFor = { tabId: 4 };
+  navCtx.onRecorderMessage({ ra: 'usage', event: 'page_view', page: 'PageTwo', from: null, fields: 0 }, { tab: { id: 4 }, frameId: 0 });
+  assert.equal(navState.frameTimeouts.has(4), true, 'mid-fill page_view on same tab preserves timeouts until fill logs them');
+  navState.filling = false;
+  navState.fillingFor = null;
   navCtx.onRecorderMessage({ ra: 'usage', event: 'page_view', page: 'PageTwo', from: 'PageOne', fields: 0 }, { tab: { id: 4 }, frameId: 0 });
-  assert.equal(navState.frameTimeouts.has(4), false, 'navigating to a new page clears prior timeouts');
+  assert.equal(navState.frameTimeouts.has(4), false, 'SPA navigation to a new page clears prior timeouts');
+  navState.frameTimeouts.set(4, new Set(['kit check']));
+  navCtx.onRecorderMessage({ ra: 'usage', event: 'page_view', page: 'PageThree', from: null, fields: 0 }, { tab: { id: 4 }, frameId: 0 });
+  assert.equal(navState.frameTimeouts.has(4), false, 'full-document navigation (from: null) clears prior timeouts');
   assert.equal(navState.frameTimeouts.has(9), true, 'other tab timeouts stay untouched');
 });
 

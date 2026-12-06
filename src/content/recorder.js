@@ -653,6 +653,7 @@
   function finishResume(wasPaused) {
     if (!isCurrent()) return;
     if (!wasPaused) {
+      paused = false;
       shownStep = undefined;
       tick();
       return;
@@ -668,6 +669,7 @@
     }
     trustedPending.clear();
     trustedImmediate.clear();
+    paused = false;
     rebaseline();
   }
 
@@ -675,7 +677,6 @@
     if (!isCurrent()) return;
     sendUnheard();
     const wasPaused = paused;
-    paused = false;
     if (typeof setTimeout !== 'function') { finishResume(wasPaused); return; }
     if (resumeTimer != null && typeof clearTimeout === 'function') clearTimeout(resumeTimer);
     resumeWasPaused = resumeWasPaused || wasPaused;
@@ -683,7 +684,7 @@
       resumeTimer = null;
       const wp = resumeWasPaused;
       resumeWasPaused = false;
-      if (!isCurrent() || paused) return;
+      if (!isCurrent()) return;
       finishResume(wp);
     }), 0);
   }
@@ -775,7 +776,7 @@
 
   api = {
     version: VERSION,
-    isPaused: () => paused,
+    isPaused: () => paused && resumeTimer == null,
     rebaseline,
     // A poll now, as the timer's (nothing while paused: resume reports the agent's edits then).
     poll: guarded(tick),

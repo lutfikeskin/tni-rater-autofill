@@ -215,8 +215,9 @@ const pageOf = (url) => {
 // A recorder already in the page is reused, and may still be paused by a fill the panel never
 // finished (closed mid-fill): it is told to resume, unless a fill or AI apply is under way here.
 async function ensureRecorder() {
-  if (!inExtension || !state.intake || !state.tab?.carrier || state.tab.status === 'loading') return;
+  if (!inExtension || !state.intake || !state.tab?.carrier) return;
   const tabId = state.tab.id;
+  const carrier = state.tab.carrier;
   const pending = (state.recorderPending ??= new Map());
   if (pending.has(tabId)) return pending.get(tabId);
   const run = (async () => {
@@ -226,7 +227,7 @@ async function ensureRecorder() {
     // The carrier's page adapter goes into the recorder's world too, first: how its fields are keyed
     // (field-key.js) and its pages drawn (the recorder) are its own. The kit's world gets its own copy
     // (injectKit): on Progressive that is the page's world, which this one can't see.
-    const adapter = state.tab.carrier.pageAdapter ? [state.tab.carrier.pageAdapter] : [];
+    const adapter = carrier.pageAdapter ? [carrier.pageAdapter] : [];
     const files = [...adapter, 'src/content/field-key.js', 'src/content/recorder.js', ...trace];
     const inject = (target) => {
       const p = chrome.scripting.executeScript({ target, files });
@@ -249,15 +250,22 @@ async function ensureRecorder() {
         injectImmediately: true,
         func: () => {
           const r = Reflect.get(globalThis, '__raterRecorder');
-          return { ok: r?.version === 16 && r?.alive?.() !== false, paused: !!r?.isPaused?.(), trace: !!Reflect.get(globalThis, '__raterTrace') };
+          return {
+            ok: r?.version === 16 && r?.alive?.() !== false,
+            paused: !!r?.isPaused?.(),
+            unheard: (r?.unheard?.()?.length ?? 0) > 0,
+            trace: !!Reflect.get(globalThis, '__raterTrace'),
+            readyState: document.readyState,
+          };
         },
       }).catch((e) => { if (ready && /No frame with id/i.test(String(e?.message))) throw e; return null; });
       const hasProbe = Array.isArray(probed) && probed.some((f) => typeof f?.result?.ok === 'boolean');
       if (hasProbe) {
+        if (probed.some((f) => f.frameId === 0 && f.result?.readyState === 'loading')) return;
         const missing = probed.filter((f) => !f.result?.ok || (trace.length > 0 && !f.result?.trace)).map((f) => f.frameId);
         if (!missing.length) {
           injected = false;
-          needResume = probed.some((f) => f.result?.paused) || (!!state.tab.carrier.layoutSteps && !state.tabSteps?.has(tabId));
+          needResume = probed.some((f) => f.result?.paused || f.result?.unheard) || (!!carrier.layoutSteps && !state.tabSteps?.has(tabId));
         } else {
           await inject({ tabId, frameIds: missing });
         }
@@ -308,7 +316,9 @@ function onRecorderMessage(msg, sender, sendResponse) {
   if (msg.event === 'page_view') {
     flushPendingTextChanges();
     if (msg.from) state.visitedPages.add(samePage(msg.from));
-    if (msg.from && samePage(msg.from) !== samePage(msg.page)) state.frameTimeouts?.delete(sender.tab.id);
+    if ((!msg.from || samePage(msg.from) !== samePage(msg.page)) && !(state.filling && state.fillingFor?.tabId === sender.tab.id)) {
+      state.frameTimeouts?.delete(sender.tab.id);
+    }
     // A new page since this intake was loaded, or the first page of a tab opened since (the quote
     // Progressive opens in a new tab): this tab's layouts may be taken again. A tab that was
     // already open and only now gets a recorder may still show the previous client's quote.

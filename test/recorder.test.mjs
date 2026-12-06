@@ -1360,10 +1360,11 @@ test('resume acknowledges IPC synchronously before running heavy snapshot and fl
   assert.ok(queries > 0, 'interrupting pause flushes pending rebaseline before pausing again');
   assert.deepEqual(changes(h).map((c) => [c.key, c.after, c.agent]), [['field:yrsInBusiness', '3', true]]);
 
-  // Now finish a full deferred resume without interruption.
+  // Now finish a full deferred resume without interruption; a tick before the timer must not leak fill answers.
   name.value = 'fill answer';
   h.message({ ra: 'recorder', cmd: 'resume' });
-  assert.equal(changes(h).length, 1, 'fill answer not reported yet before timer');
+  h.tick();
+  assert.equal(changes(h).length, 1, 'intervening tick/poll before timer stays paused and emits no fill answers');
   h.later();
   assert.equal(changes(h).length, 1, 'rebaselined fill answer on deferred resume');
 });

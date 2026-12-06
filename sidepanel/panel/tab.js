@@ -72,7 +72,7 @@ async function refreshTab() {
     // dragged out and back). Popped out, the panel watches every window, so it keeps holding.
     const sameWindow = popped || quote?.windowId == null || tab?.windowId == null || quote.windowId === tab.windowId;
     if (carrier && sameWindow) {
-      state.tab = { id: quote.id, url: quote.url, carrier, background: true, windowId: quote.windowId, status: quote.status };
+      state.tab = { id: quote.id, url: quote.url, carrier, background: true, windowId: quote.windowId };
       noteFollowed();
       showHeldNote(activeIsRater ? { id: tab.id, carrier: carrierForUrl(tab.url, { product }), windowId: tab.windowId } : null);
       renderSite();
@@ -103,7 +103,7 @@ async function refreshTab() {
     state.autoDrawn = null;
     state.autoPending = false;
   }
-  state.tab = tab ? { id: tab.id, url: tab.url, carrier: tab.url ? carrierForUrl(tab.url, { product }) : null, background: false, windowId: tab.windowId, status: tab.status } : null;
+  state.tab = tab ? { id: tab.id, url: tab.url, carrier: tab.url ? carrierForUrl(tab.url, { product }) : null, background: false, windowId: tab.windowId } : null;
   // A recording on another tab says the panel moved (REC-04), as it moves.
   noteFollowed();
   // Whose quote the tab is, as the panel finds it (one it saw go into a quote, or out of one).
