@@ -263,9 +263,11 @@ export function isRequired(el, label) {
 }
 
 export function sectionOf(el) {
+  const priv = adapter().selectors?.privateHeadings ?? [];
+  const skipHeading = (h) => priv.some((sel) => safeMatches(h, sel));
   for (let p = el.parentElement, i = 0; p && i < 8; p = p.parentElement, i++) {
     const heads = [...p.querySelectorAll('h1, h2, h3, h4, legend, [role=heading]')]
-      .filter((h) => h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      .filter((h) => !skipHeading(h) && (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
     if (heads.length) return oneLine(heads.at(-1).textContent).slice(0, 100);
   }
   return '';
@@ -339,7 +341,7 @@ export function collectControls() {
       c.kind = 'select';
       c.options = choices;
     }
-    c.label = a.label(widget, c.kind) ?? labelFor(hEl);
+    c.label = a.label(widget, c.kind, hEl) ?? labelFor(hEl);
     c.nameOnly = !!c.label && (c.label === oneLine(humanize(hEl.name || hEl.id)) || (!!dataName(hEl) && c.label === oneLine(humanize(dataName(hEl)))));
     c.q = a.question(widget, hEl);
     c.ref = fieldRef(hEl);
@@ -351,14 +353,14 @@ export function collectControls() {
       const host = radioHost(r);
       return { el: r, widget: item, host, text: a.optionText(item) || oneLine([...(r.labels ?? [])].map(textOutsideControls).join(' ')) || slotText(host, 'label') || r.value, value: r.value };
     });
-    g.label = a.label(g.widget, 'radio') ?? radioGroupLabel(g.radios, g.options.map((o) => o.text));
+    g.label = a.label(g.widget, 'radio', g.el) ?? radioGroupLabel(g.radios, g.options.map((o) => o.text));
     g.q = a.question(g.widget, g.el) ?? (String(/** @type {HTMLInputElement} */ (g.el).name).match(/^[a-z]+_([0-9A-F]+)/)?.[1] ?? null);
     g.ref = g.radios.map(fieldRef).find(Boolean) ?? null;
   }
   for (const c of out) {
     c.text = squash(c.label);
     c.hint = humanize(dataName(c.el) || /** @type {HTMLInputElement} */ (c.el).name || c.el.id || '');
-    c.required = a.required(c.widget) || isRequired(c.el, c.label);
+    c.required = a.required(c.widget, c.el) || isRequired(c.el, c.label);
   }
   const rowVehicle = new Map();
   for (const c of out) {

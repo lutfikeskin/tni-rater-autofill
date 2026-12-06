@@ -41,7 +41,7 @@ const STANDALONE_CITY_STATE_ZIP = new RegExp(String.raw`(?<![A-Za-z0-9$])\b[A-Za
 // Dynamic client-list controls whose options/picks name clients, owners, or other agency accounts.
 const PRIVATE_OPTIONS_CONTROL = /(?:^|[:_.#])(?:GiveRegisteredOwner|product-copy)(?=$|[_@#\s])/i;
 const USDOT_VERIFY_CONTROL = /(?:^|[:_.])GiveExtendUsDotVerifyBusinessAddress(?=$|[_@#\s])/i;
-const DRIVER_LICENSE_CONTROL = /(?:^|[:_.])GiveDriverLicenseNumber(?=$|[_@#\s])/i;
+const DRIVER_LICENSE_CONTROL = /(?:^|[:_.])(?:GiveDriverLicenseNumber|People\.Drivers\.LicenseNumber|People_Drivers_List_\d+_Embedded_Questions_List_LicenseNumber)(?=$|[_@#\s])/i;
 const PRODUCT_COPY_CONTROL = /(?:^|[:#.])product-copy(?=$|[@#\s])/i;
 
 /** @param {string} term */
@@ -104,6 +104,9 @@ export function sanitizeFieldLabel(label, target) {
   }
   if (DRIVER_LICENSE_CONTROL.test(tokens)) {
     if (/^(?:driver['’]?s?\s+)?licen[cs]e\s+number$/i.test(clean)) return clean;
+    if (/^(?:driver['’]?s?\s+)?licen[cs]e\s+number\s*:/i.test(clean)) {
+      return clean.replace(/\s*:[\s\S]*$/, '').trim() || 'License Number';
+    }
     if (/\S['’]s\s+(?:driver['’]?s?\s+)?licen[cs]e\s+number\b/i.test(clean)) {
       return clean.replace(/^.+?['’]s\s+/i, "[client]'s ");
     }
