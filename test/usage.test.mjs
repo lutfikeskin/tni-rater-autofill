@@ -10,6 +10,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readIntakeFields } from '../src/intake.js';
 import { normalizeIntake } from '../src/normalize.js';
 import { redactionTerms } from '../src/plan.js';
+import { sanitizeFieldLabel } from '../src/redaction.js';
 import { intakeSummary, intakeProfile, sha256Hex, matchIntake, compareText, fieldChangeEvent, fillEvents, redactor, rulesHash, RULE_FILES, STEP_MAX, knownStep, clientErrorEvent, agentSettingsEvent, platformOf, checkDismissedEvent } from '../src/usage.js';
 
 const bytes = new Uint8Array(fs.readFileSync(new URL('./fixtures/sample-intake.pdf', import.meta.url)));
@@ -796,6 +797,12 @@ test('progressive-pa LicenseNumber labels strip driver names and redactionTerms 
   }], ctx);
   assert.equal(ppaLic.label, 'License Number');
   assert.equal(ppaGeneric.label, 'License Number');
+  assert.equal(sanitizeFieldLabel('License Number:Alex Smith', { key: 'ref:People.Drivers.LicenseNumber@2' }), 'License Number');
+  assert.equal(sanitizeFieldLabel('License Number:*Alex Smith', { key: 'ref:People.Drivers.LicenseNumber@2' }), 'License Number');
+  assert.equal(sanitizeFieldLabel('License Number:', { key: 'ref:People.Drivers.LicenseNumber@2' }), 'License Number');
+  assert.equal(sanitizeFieldLabel("Driver's License Number: Alex Smith", { key: 'ref:GiveDriverLicenseNumber' }), "Driver's License Number");
+  assert.equal(sanitizeFieldLabel("Driver's License Number:Alex Smith", { key: 'ref:GiveDriverLicenseNumber' }), "Driver's License Number");
+  assert.equal(sanitizeFieldLabel("Alex Smith's Driver's License Number", { key: 'ref:GiveDriverLicenseNumber' }), "[client]'s Driver's License Number");
 
   // 2. Truncated 10-char prefix of a long driver surname is redacted; company word prefixes and generic prose are not.
   assert.equal(r('Driver: Longestsur'), 'Driver: [client]');
