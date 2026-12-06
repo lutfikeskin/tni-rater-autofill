@@ -1312,3 +1312,33 @@ test('an agent edit made while paused on another step is reported with that step
   assert.equal(sent[0].step, 'Vehicles');
   assert.deepEqual(Array.from(sent[0].changes, (c) => [c.key, c.before, c.after, c.agent]), [['field:yrsInBusiness', '', '3', true]]);
 });
+
+test('recorder skips help-icon/sr-only textBefore nodes and prefers fieldKey.ref leaf over viewModel_* name', () => {
+  const h = harness();
+  const helpNode = new Control('help-icon', {});
+  const radio = new Control('input', {
+    type: 'radio',
+    id: 'People_Drivers_List_0_Embedded_Questions_List_MilitaryStatus_Y',
+    name: 'viewModel_Drivers_List_0_Embedded_Questions_List_19',
+    value: 'Y',
+  });
+  radio.labels = [{ textContent: 'Yes', getClientRects: () => [{}] }];
+  h.context.__raterFieldKey = Object.assign(() => 'ref:People.Drivers.MilitaryStatus@1', {
+    version: 5,
+    dataName: () => null,
+    ref: () => 'People.Drivers.MilitaryStatus',
+  });
+  // Inject a preceding text node whose closest() resolves to a help-icon / .sr-only wrapper, plus
+  // verify describe() picks "military status" instead of "viewModel_Drivers_List_0_Embedded_Questions_List_19".
+  h.document.textNodes = [{
+    nodeValue: 'Help Text, for',
+    parentElement: {
+      closest: (sel) => (sel.includes('help-icon') ? helpNode : null),
+    },
+  }];
+  h.append(radio);
+  h.context.__raterRecorder.rebaseline();
+
+  const desc = h.context.__raterRecorder.read.describe(radio);
+  assert.equal(desc.label, 'military status');
+});

@@ -172,6 +172,7 @@
         const escaped = String(el.id).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
         label = doc.querySelector?.(`label[for="${escaped}"]`) ?? null;
       }
+      if (!label) label = el.closest?.('question')?.querySelector?.('.question-label') ?? null;
       return labelText(label);
     },
     // Angular Material calendar inputs are typed dates; flag them so the recorder logs each change.
