@@ -26,7 +26,7 @@ import { DEFAULTS_SHAPE, AGENT_DEFAULT_SOURCE as SERVER_SOURCE } from '../server
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CARRIERS = [progressive, amwins, geico];
 const carrier = (id) => CARRIERS.find((c) => c.id === id);
-const record = (state = 'OH', liability = '$1M CSL') => ({
+const record = (state = 'NE', liability = '$1M CSL') => ({
   applicant: { name: 'Synthetic Expediter LLC', dot: '1234567', owner1: 'Amina Kone', ownerDrives: true },
   garaging: { street: '1 Test Way', city: 'Testville', state, zip: '07000' },
   operations: { businessClass: 'Expediter', whatHaul: 'General freight', vehicleOwnership: 'Owned' },
@@ -73,7 +73,7 @@ test('no profile confirmed for the quote: every plan and rulebook is the rules\'
   for (const c of CARRIERS) {
     assert.equal(overlayFor(c.id), null);
     assert.equal(rulebookRewriteFor(c.id), null);
-    for (const state of ['OH', 'TX']) assert.deepEqual(data(planFor(record(state), c, {})), data(buildPlan(record(state), c, {})), `${c.id} ${state}`);
+    for (const state of ['NE', 'TX']) assert.deepEqual(data(planFor(record(state), c, {})), data(buildPlan(record(state), c, {})), `${c.id} ${state}`);
   }
   // A profile replacing nothing changes nothing either.
   setActiveDefaults({ values: { medPay: { value: 5_000 } } });
@@ -91,7 +91,7 @@ test('no profile confirmed for the quote: every plan and rulebook is the rules\'
 
 test('nothing replaced: the overlay is a no-op on every carrier', () => {
   for (const c of CARRIERS) {
-    for (const state of ['OH', 'TX', 'FL']) assert.equal(changed(c.id, {}, record(state)).size, 0, `${c.id} ${state}`);
+    for (const state of ['NE', 'TX', 'FL']) assert.equal(changed(c.id, {}, record(state)).size, 0, `${c.id} ${state}`);
   }
 });
 
@@ -151,7 +151,7 @@ test('a dependent of a replaced standard becomes the agent\'s: GEICO and AmWINS 
   assert.deepEqual([...changed('progressive', { medPay: { value: 2_000 } }).keys()], ['1FE4']);
 });
 
-test('Texas keeps GEICO\'s own UM split, with defaultInfo and no note; Ohio takes the default', () => {
+test('Texas keeps GEICO\'s own UM split, with defaultInfo and no note; a state without the exception takes the default', () => {
   const tx = buildPlan(record('TX'), carrier('geico'), {});
   const txUm = withOverlay('geico', { umCsl: { value: 300_000 } }, record('TX')).find((s) => s.q === 'UninsuredMotorist');
   const plain = tx.find((s) => s.q === 'UninsuredMotorist');
@@ -165,7 +165,7 @@ test('Texas keeps GEICO\'s own UM split, with defaultInfo and no note; Ohio take
 });
 
 test('a UM default above TNI\'s amount needs a liability limit at least as high on the intake', () => {
-  const um = (liability, amount = 1_000_000) => withOverlay('progressive', { umCsl: { value: amount } }, record('OH', liability)).find((s) => s.q === '1DEE');
+  const um = (liability, amount = 1_000_000) => withOverlay('progressive', { umCsl: { value: amount } }, record('NE', liability)).find((s) => s.q === '1DEE');
   assert.equal(um('$1M CSL').source, AGENT_DEFAULT_SOURCE);
   assert.equal(um('$1M CSL').value, '$1 million CSL');
   for (const liability of ['$500K', '25/50/25', 'State Minimum', '', null]) {
