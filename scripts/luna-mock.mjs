@@ -503,7 +503,20 @@ try {
   await panel.reload();
   await fillAndWait();
   verify('manual correction survives a panel reload', await mock.locator('#mockLunaChoice').inputValue(), 'Yes');
-  verify('rejected hold stays cleared after reload', await panel.getByRole('button', { name: 'Confirm the current page answer', exact: true, includeHidden: true }).count(), 0);
+  // The panel redraws its held answers after the reload's fill, so a one-shot count right after
+  // fillAndWait can catch the button before the redraw clears it (one CI miss, never local): wait
+  // up to 15 s for it to be gone, and check the same thing.
+  const heldConfirm = panel.getByRole('button', { name: 'Confirm the current page answer', exact: true, includeHidden: true });
+  await heldConfirm.first().waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
+  const heldLeft = await heldConfirm.count();
+  if (heldLeft) {
+    const pending = await panel.evaluate(async () => {
+      const { aiPendingDecisions = [] } = await chrome.storage.local.get('aiPendingDecisions');
+      return aiPendingDecisions.map(x => ({ key: x.key, manual: !!x.manual, done: x.done ?? null }));
+    });
+    console.error('rejected hold still shown after reload (synthetic mock):', JSON.stringify(pending));
+  }
+  verify('rejected hold stays cleared after reload', heldLeft, 0);
   verify('rejected pick does not submit the application', await mock.evaluate(() => window.__amwinsMock.submitted), false);
 
   // Missing years plus three prior rows exercises the recorder's stable anonymous keys. A
