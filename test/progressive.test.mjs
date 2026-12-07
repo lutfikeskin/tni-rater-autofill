@@ -2633,3 +2633,18 @@ test('every clickable Progressive helper action declares a verify check so dropp
   assert.ok(byId.get('addCargoCommodity').verify?.appears);
   assert.equal(byId.get('addCargoCommodity').loads, true);
 });
+
+test('every clickable AmWINS helper (except defaultNo) declares a verify check', () => {
+  const clickable = amwins.actions.filter((a) => (a.text || a.token) && a.id !== 'defaultNo');
+  const unverified = clickable.filter((a) => !a.verify).map((a) => a.id);
+  assert.deepEqual(unverified, [], 'all non-defaultNo clickable AmWINS actions declare verify');
+  const byId = new Map(amwins.actions.map((a) => [a.id, a]));
+  assert.equal(byId.get('autoApplication').verify, 'revealed');
+  assert.deepEqual(byId.get('autoApplication').unless, ['amwins.riskState']);
+  assert.deepEqual(byId.get('openApplication').verify, { page: '/application/businessauto' });
+  assert.equal(byId.get('openApplication').loads, true);
+  assert.deepEqual(byId.get('importVins').verify, { appears: '#vehLookupSuccess.show' });
+  for (const index of [1, 2, 3]) {
+    assert.deepEqual(byId.get(`addDriver${index}`).verify, { appears: `#driversPanel > .app-rp-section[data-id="${index}"]` });
+  }
+});

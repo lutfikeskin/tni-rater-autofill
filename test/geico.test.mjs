@@ -145,13 +145,15 @@ test('the steps come from the progress bar; the last three are the agent\'s', ()
   // More Payment Plans and Print Quote Proposal once a plan is picked (W43-18, W43-32). Quote & Coverages takes
   // follow-ups only for questions it draws (FL live run 2: the cargo section's); an answer GEICO takes
   // back there is kept by an automatic fill (the agent's Fill this page gives it again: sidepanel).
+  const moreVerify = { appears: 'gds-radio-button-group[id^="Id_GivePayPlanV2_"] gds-radio-button:not(.hide)' };
+  const cargoVerify = { appears: 'li[id^="Id_MtcCoverageQuestionsComboActivityData_"].expanded' };
   const quoteHelpers = (r) => buildPlan(r, geico, {}).filter((s) => s.kind === 'action').map((s) => [s.action, s.steps, s.whenClear, s.verify]);
-  assert.deepEqual(quoteHelpers(with_({ 'coverage.cargo': null })), [['recalculate', [QC], true, 'premium'], ['morePayPlans', [QC], true, null], ['printProposal', [QC], true, null]]);
+  assert.deepEqual(quoteHelpers(with_({ 'coverage.cargo': null })), [['recalculate', [QC], true, 'premium'], ['morePayPlans', [QC], true, moreVerify], ['printProposal', [QC], true, null]]);
   const recalc = buildPlan(intake(), geico, {}).find((s) => s.action === 'recalculate');
   assert.deepEqual([recalc.needsRecalculation, recalc.waitRequired, recalc.quietMs, recalc.once, recalc.keepAnswers], [true, true, 2000, true, true]);
   // Rated once the pay plans are drawn (2026-10-26: a total showed with none).
   assert.equal(recalc.ratedBy, '[id^="Id_GivePayPlanV2_"]');
-  assert.deepEqual(quoteHelpers(with_({ 'coverage.cargo': true }))[0], ['openCargo', [QC], false, null]);
+  assert.deepEqual(quoteHelpers(with_({ 'coverage.cargo': true }))[0], ['openCargo', [QC], false, cargoVerify]);
   assert.ok(!quoteHelpers(with_({ 'coverage.cargo': false })).some(([id]) => id === 'openCargo'));
   const cargo = geico.actions.find((a) => a.id === 'openCargo');
   assert.deepEqual([cargo.token, cargo.within, cargo.unlessSelector], ['editIcon', 'li[id^="Id_MtcCoverageQuestionsComboActivityData_"]', 'li[id^="Id_MtcCoverageQuestionsComboActivityData_"].expanded']);
@@ -2295,4 +2297,15 @@ test('GEICO trailer GiveCustomMake >25 chars (W49-21): held with note quoting in
   assert.equal(held.value, null, 'never truncated');
   assert.ok(held.note.includes(`"${over25}"`), held.note);
   assert.match(held.note, /25/, held.note);
+});
+
+test('every clickable GEICO helper (except printProposal new-tab link) declares verify, with loads on toggle chevrons', () => {
+  const clickable = geico.actions.filter((a) => (a.text || a.token) && a.id !== 'printProposal');
+  const unverified = clickable.filter((a) => !a.verify).map((a) => a.id);
+  assert.deepEqual(unverified, [], 'all non-print clickable GEICO helpers declare verify');
+  for (const id of ['openCargo', 'openInterchange', 'openGl', 'morePayPlans']) {
+    const a = geico.actions.find((x) => x.id === id);
+    assert.equal(a.loads, true, `${id} uses loads: true so it never double-toggles or double-clicks`);
+    assert.ok(a.verify?.appears, `${id} verifies its DOM result via verify.appears`);
+  }
 });

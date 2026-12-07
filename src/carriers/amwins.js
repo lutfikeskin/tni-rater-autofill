@@ -541,11 +541,12 @@ export const amwins = {
       // The previous driver's row is in and filled (any of its intake answers on the page); not
       // just its license number, which a driver can be missing and would then block every later row.
       when: (r) => r.drivers.length > index, afterAny: ['first', 'last', 'dob', 'licenseNumber'].map((f) => `drivers[${index - 1}].${f}`),
-      unlessSelector: `#driversPanel > .app-rp-section[data-id="${index}"]` })),
+      unlessSelector: `#driversPanel > .app-rp-section[data-id="${index}"]`,
+      verify: { appears: `#driversPanel > .app-rp-section[data-id="${index}"]` }, label: `Add Driver ${index + 1}` })),
     // Start: the Auto tile opens the risk state box; Open New Application once the state is in.
-    { id: 'autoApplication', page: START_PAGES, text: '^auto$', unlessActions: ['openApplication'] },
-    { id: 'openApplication', page: START_PAGES, text: '^open new application$', after: ['amwins.riskState'] },
-    { id: 'importVins', text: '^import data$', after: ['amwins.vinList'], immediate: true },
+    { id: 'autoApplication', page: START_PAGES, text: '^auto$', unless: ['amwins.riskState'], unlessActions: ['openApplication'], verify: 'revealed', label: 'Auto application' },
+    { id: 'openApplication', page: START_PAGES, text: '^open new application$', after: ['amwins.riskState'], loads: true, quietMs: 250, verify: { page: '/application/businessauto' }, label: 'Open New Application' },
+    { id: 'importVins', text: '^import data$', after: ['amwins.vinList'], immediate: true, verify: { appears: '#vehLookupSuccess.show' }, label: 'Import Data' },
     // Import Data only shows a preview: this adds the vehicles (and redraws their rows).
     // Done only once the rows changed (the VIN and decoded values drawn into them, the list
     // emptied): a click the page didn't take is tried again, then left to the agent.

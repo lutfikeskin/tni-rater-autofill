@@ -442,3 +442,13 @@ test('Household Members: active military duty is No (TNI standard) unless the no
   rec.drivers[0].occupation = 'Army officer';
   assert.equal(/** @type {any} */ (bySel(buildPlan(rec, progressivePa, {}), sel(0))).value, false, 'notes only, not occupation');
 });
+
+test('every clickable Progressive PA helper declares verify, including verifyVin1-4', () => {
+  const clickable = progressivePa.actions.filter((a) => a.text || a.token);
+  const unverified = clickable.filter((a) => !a.verify).map((a) => a.id);
+  assert.deepEqual(unverified, [], 'all clickable Progressive PA helpers declare verify');
+  for (const idx of [0, 1, 2, 3]) {
+    const a = progressivePa.actions.find((x) => x.id === `verifyVin${idx + 1}`);
+    assert.deepEqual(a.verify, { appears: `.vin-input.verified #ProductsAA_Vehicles_List_${idx}_Embedded_Questions_List_Vin` });
+  }
+});
