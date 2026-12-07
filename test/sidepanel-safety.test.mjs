@@ -149,7 +149,7 @@ function extractFunction(name) {
           initialsChanged: 'async () => {}', refreshDefaults: '() => {}', quoteStarting: '() => {}', settingsDefaults: '() => undefined',
           // Whose quote a tab is (quote-owner.js) has its own tests (test/panel/quote-owner.test.jsx):
           // elsewhere every tab is this intake's, unless the harness says otherwise.
-          quoteOwnerIssue: '() => null', portalHold: '() => false', releasePortal: '() => {}', openPortal: 'async () => {}', bindQuoteTab: '() => {}', noteQuoteTab: '() => {}', noteNewTab: '() => {}', settleQuoteEntries: 'async () => {}',
+          quoteOwnerIssue: '() => null', portalHold: '() => false', releasePortal: '() => {}', openPortal: 'async () => {}', bindQuoteTab: '() => {}', noteQuoteTab: '() => {}', noteNewTab: '() => {}', noteQuoteClick: '() => {}', settleQuoteEntries: 'async () => {}',
           // A fill stopped before the intake is replaced or cleared (stopFillFirst) has its own tests:
           // elsewhere none is running.
           stopFillFirst: 'async () => {}',
@@ -8564,6 +8564,19 @@ test('GEICO\'s Add USDOT Number screen: read from its layout\'s buttons, logged 
   assert.equal(stopScreen(geico, ['Add USDOT Number later', 'Skip']), null);
 });
 
+// Session 0d1e3c78 (2026-12-02): a quote opened from GEICO's list is not shown to be this intake's.
+// Its stop screen is still shown to the agent, but is not logged as this intake's fill run.
+test('a stop screen on a quote not shown to be this intake\'s is shown but not logged as its fill run', async () => {
+  const { context, logged } = layoutHarness(() => []);
+  context.state.tab = { id: 1, url: '/quote', carrier: { ...geico, layoutUrl: /./ } };
+  context.knownStep = knownStep;
+  context.quoteOwnerIssue = () => ({ owner: null, intakeId: 'int-p1' });
+  context.buttons = ['Menu', 'Add USDOT Number', 'Skip'];
+  await context.recordLayout('/quote', 'arrived+removed');
+  assert.deepEqual({ ...context.state.stopScreens.get(1) }, { name: 'USDOT Number', page: '/quote' });
+  assert.deepEqual(logged.filter((e) => e.type === 'fill_run'), []);
+});
+
 // W44-04, GEICO IL (TNI, 2026-10-26): after Additional Business Info GEICO showed a page with no step
 // and no questions, only Menu, GEICO's phone number and "Return to GEICO Gateway" (GEICO won't quote
 // the business online), and the panel said nothing. Its layout names it (`stopButtons`, `stopped`):
@@ -13889,6 +13902,24 @@ test('fill-time quote_premium logs once across navigation/tab switch, deduplicat
   context.logFill(geicoCtx, [midStopReport], [{ frameId: 0, result: midStopReport }], Date.now());
   assert.equal(premiums().length, 3, 'stop step (including mid-fill stopStep with prior stepKey) never logs quote_premium');
 
+  // 6b. A quote not shown to be this intake's (opened from GEICO's list: another client's) logs no
+  //     premium as this intake's, from a fill or from a layout capture; shown to be, it does.
+  const otherCtx = context.fillContext({ tabId: 12, carrier: geico, page: '/quote', tabUrl: '/quote' });
+  const otherReport = { ...geicoReport, premium: readPremium('12 Month Total Premium: $5,000.00\nDue Today $500.00\n10 Additional Payments of $450.00') };
+  context.quoteOwnerIssue = (tabId) => (tabId === 12 ? { owner: null, intakeId: 'int-p1' } : null);
+  context.logFill(otherCtx, [otherReport], [{ frameId: 0, result: otherReport }], Date.now());
+  assert.equal(premiums().length, 3, 'a quote not shown to be this intake\'s logs no quote_premium from a fill');
+  state.tab = { id: 12, url: '/quote', carrier: geico };
+  state.viewTabs.set(12, 2);
+  pageText = '12 Month Total Premium: $5,000.00\nDue Today $500.00\n10 Additional Payments of $450.00';
+  await context.recordLayout('/quote');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(premiums().length, 3, 'nor from a layout capture');
+  context.quoteOwnerIssue = () => null;
+  context.logFill(otherCtx, [otherReport], [{ frameId: 0, result: otherReport }], Date.now());
+  assert.equal(premiums().length, 4, 'once the tab is shown to be this intake\'s, its premium is logged');
+  state.tab = { id: 8, url: '/quote', carrier: geico };
+
   // 7. fillOptions passes carrier.premiumPages to the kit.
   const optsState = { ...state, tab: { id: 8, url: 'https://carrier.test/quote' }, doneSteps: new Set(), doneActions: new Set(), visitedPages: new Set(), filled: new Map(), agentKeys: new Map(), unitForms: {} };
   assert.deepEqual([...fillOptionsOf(optsState, progressive).premiumPages], ['CoveragesRates']);
@@ -14266,4 +14297,96 @@ test('showReport strips data-search-hide before stashing nodes, and showNextNeed
   assert.equal(snState.filter, 'needs', 'showNextNeed switches from All to Needs');
   assert.deepEqual([screens, steps, scrolled, focused], [1, 1, 1, 1]);
   assert.deepEqual(opened, [needRec, true]);
+});
+
+// W51-02: the panel's tab-update reinjection waited on a page still loading. Chrome holds an
+// executeScript made without injectImmediately until the documents load, so on a slow page it ran
+// past the 2.5 s bound and was noted as a "recorder injection" frame timeout with nothing hung.
+test('refreshTab injects the recorder once the tab has loaded, not while it is loading (W51-02)', async () => {
+  const calls = (h) => { let n = 0; h.context.ensureRecorder = async () => { n += 1; }; return () => n; };
+  // The normal branch: the active tab is the quote's tab.
+  let h = harness();
+  h.state.intake = { record: {} };
+  let injected = calls(h);
+  h.setActiveTab({ ...quoteTab(1), status: 'loading' });
+  await h.refreshTab();
+  assert.equal(injected(), 0, 'no injection while the tab loads');
+  assert.equal(h.state.tab.id, 1, 'the tab is followed all the same');
+  h.setActiveTab({ ...quoteTab(1), status: 'complete' });
+  await h.refreshTab();
+  assert.equal(injected(), 1, 'the update that says complete injects, once');
+  // A same-document address change (pushState, hash) arrives complete: it injects again.
+  await h.refreshTab();
+  assert.equal(injected(), 2);
+  // A tab object without a status (a mock) still injects.
+  h = harness(); h.state.intake = { record: {} }; injected = calls(h);
+  h.setActiveTab(quoteTab(1));
+  await h.refreshTab();
+  assert.equal(injected(), 1);
+  // The held branch: another rater is in front, the quote's tab is the one looked up.
+  for (const [status, count] of [['loading', 0], ['complete', 1], [undefined, 1]]) {
+    h = harness();
+    h.state.intake = { record: {} };
+    h.state.tab = { ...quoteTab(1, 'AddVehicle'), carrier: { id: 'progressive', name: 'Progressive' }, windowId: 1 };
+    h.state.autoPages = new Set(['AddVehicle']);
+    h.state.filled = new Map([['vin', { path: 'vehicles[0].vin', shown: '1FT' }]]);
+    injected = calls(h);
+    h.openTab({ ...quoteTab(1, 'AddDriver'), windowId: 1, status });
+    h.openTab(geicoTab(2));
+    h.setActiveTab(geicoTab(2));
+    await h.refreshTab();
+    assert.equal(h.state.tab.background, true, 'held');
+    assert.equal(injected(), count, `held quote tab ${status}`);
+  }
+});
+
+test('the fill injects the recorder whatever the tab is doing, and only the logging sites clear what gave up', () => {
+  const fill = fs.readFileSync(new URL('../sidepanel/panel/fill.js', import.meta.url), 'utf8');
+  assert.match(fill, /try \{\n\s*await ensureRecorder\(\);\n\s*await tellRecorder\('pause', tabId\);/, 'the fill\'s own injection is unconditional');
+  const tab = fs.readFileSync(new URL('../sidepanel/panel/tab.js', import.meta.url), 'utf8');
+  assert.equal(tab.match(/ensureRecorder\(\)/g).length, 2);
+  const sites = [];
+  for (const f of fs.readdirSync(new URL('../sidepanel/panel/', import.meta.url)).filter((n) => /\.(js|jsx)$/.test(n))) {
+    if (/frameTimeouts\.delete/.test(fs.readFileSync(new URL(`../sidepanel/panel/${f}`, import.meta.url), 'utf8'))) sites.push(f);
+  }
+  assert.deepEqual(sites.sort(), ['coordinator.js', 'fill.js']);
+});
+
+test('a recorder injection that hangs on a loaded tab is still noted', async () => {
+  const noted = [];
+  const context = {
+    state: { intake: {}, tab: { id: 4, carrier: { id: 'amwins' } }, filling: true, recording: null },
+    inExtension: true, tellRecorder: async () => {}, framesReady: async () => null,
+    noteFrameTimeout: (tabId, what) => { noted.push([tabId, what]); },
+    Promise, setTimeout: (fn) => setTimeout(fn, 5), clearTimeout,
+    chrome: { scripting: { executeScript: ({ target }) => (target.allFrames ? new Promise(() => {}) : Promise.resolve([{ frameId: 0 }])) } },
+  };
+  vm.runInNewContext(extractFunction('ensureRecorder'), context);
+  await context.ensureRecorder();
+  assert.deepEqual(noted, [[4, 'recorder injection']]);
+});
+
+test('framesReady: a first read that never answers is bounded, noted as "frame not ready", and the callers go on', async () => {
+  const noted = [];
+  const context = {
+    Promise, readyDocs: new Set(), stuckDocs: new Set(), FRAME_READY_MS: 40, setTimeout, clearTimeout, frameLate: null,
+    noteFrameTimeout: (tabId, what) => { noted.push([tabId, what]); },
+    chrome: { scripting: { executeScript: () => new Promise(() => {}) } },
+  };
+  vm.runInNewContext(extractFunction('framesReady'), context);
+  const before = Date.now();
+  assert.equal(await context.framesReady(3), null, 'every frame is called as one, by the caller\'s own bounded call');
+  assert.ok(Date.now() - before < 1000, 'returns within the bound');
+  assert.deepEqual(noted, [[3, 'frame not ready']]);
+  // A probe that rejects after the bound leaves nothing unhandled.
+  let reject;
+  context.chrome.scripting.executeScript = () => new Promise((_, r) => { reject = r; });
+  assert.equal(await context.framesReady(3), null);
+  reject(new Error('Frame was removed'));
+  await new Promise((r) => setTimeout(r, 10));
+  // A healthy page: no note, no wait.
+  context.chrome.scripting.executeScript = () => Promise.resolve([{ frameId: 0, documentId: 'd0', result: [false, false] }]);
+  noted.length = 0;
+  assert.equal(await context.framesReady(3), null);
+  assert.deepEqual(noted, []);
 });

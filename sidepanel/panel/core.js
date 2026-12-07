@@ -387,6 +387,11 @@ const state = storeState({
   // automatic fills wait on a quote page whose quote wasn't started with the intake loaded.
   quoteOwners: new Map(),
   quoteEntries: new Set(), // tabs whose next quote starts with the intake loaded when they reach it
+  quoteClicks: new Map(), // tab id -> the agent's last button click there ({ text, at, start: it was the carrier's start button, intakeId: the intake loaded then }), the evidence a quote was started (quote-owner.js)
+  quoteOpeners: new Map(), // tab id -> the tab that opened it, until its first address (quote-owner.js)
+  quoteStarts: new Map(), // tab id -> the intake whose start-button click opened the tab, until it reaches a quote (quote-owner.js)
+  quoteArrivals: new Map(), // tab id -> { intakeId, at }: a started tab's first binding on a quote, while its bounce through the start page and back is still the start's own (quote-owner.js)
+  quoteTabs: new Set(), // tabs last seen on one of the carrier's quote pages (quote-owner.js)
   portalTabs: new Map(), // tabs a rater's logo opened -> the page it opened (quote-owner.js portalHold)
   viewTabs: new Map(), // tab id -> its order in this quote, for events' `view` (viewOf)
   layoutLatest: null, // the capture asked for last (waiting or queued), which later changes feed
@@ -624,8 +629,15 @@ function whenFrameLate(fn) { frameLate = fn; }
 async function framesReady(tabId) {
   let frames;
   try {
-    frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, injectImmediately: true,
+    const probe = chrome.scripting.executeScript({ target: { tabId, allFrames: true }, injectImmediately: true,
       func: () => [document.readyState === 'loading', location.href === 'about:blank'] });
+    // The read itself is bounded too: a page that never answers it would hold the call for good.
+    // Past the bound the callers go on to their own bounded calls (no frame is left out).
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), FRAME_READY_MS); });
+    frames = await Promise.race([probe, late]).finally(() => clearTimeout(timer));
+    if (!frames) { Promise.resolve(probe).catch(() => {}); noteFrameTimeout(tabId, 'frame not ready'); return null; }
   } catch { return null; /* no page to ask: the call itself says why */ }
   const unsure = frames.filter((f) => f.frameId !== 0 && f.documentId && !readyDocs.has(f.documentId) && !stuckDocs.has(f.documentId) && (f.result?.[0] || f.result?.[1]));
   await Promise.all(unsure.map((f) => new Promise((resolve) => {

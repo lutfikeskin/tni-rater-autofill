@@ -76,7 +76,10 @@ async function refreshTab() {
       noteFollowed();
       showHeldNote(activeIsRater ? { id: tab.id, carrier: carrierForUrl(tab.url, { product }), windowId: tab.windowId } : null);
       renderSite();
-      ensureRecorder();
+      // Not while the quote's tab is still loading: Chrome holds the injection until its documents
+      // load, so on a slow page it ran past the bound and was noted as a frame timeout (W51-02). The
+      // 'complete' update comes back here; a fill injects its own.
+      if (quote.status !== 'loading') ensureRecorder();
       scheduleLayout(pageOf(state.tab.url), 'arrived');
       return;
     }
@@ -117,7 +120,8 @@ async function refreshTab() {
   // A later call draws the tab, injects the recorder and asks for the layout itself.
   if (overtaken()) return;
   renderSite();
-  ensureRecorder();
+  // Once the page has loaded, as above: the tab's 'complete' update draws it again and injects.
+  if (tab?.status !== 'loading') ensureRecorder();
   // A recorder already in the page (the panel was closed or reloaded, or another tab was in
   // front) doesn't announce the page again: ask for its layout, and its quote state, here.
   scheduleLayout(pageOf(state.tab?.url), 'arrived');
