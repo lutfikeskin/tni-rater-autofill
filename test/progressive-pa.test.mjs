@@ -321,21 +321,25 @@ test('Additional Details and Coverages map prior insurance, standards, fullCover
   assert.equal(readPremium('Total Premium$2,618.00')?.total, 2618);
 });
 
-test('Progressive PA prior BI limits match both Set A (State Minimum wording) and Set B (25/50 or 60 CSL wording)', () => {
-  const SET_A = [
-    'Please Select',
-    'State Minimum Limits',
-    'Greater than State Minimum, Less than 100/300 or 100 CSL',
-    'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL',
-    'Greater than or Equal to 250/500 or 300 CSL',
-  ].map((text, i) => ({ text, value: `a${i}`, el: /** @type {any} */ (null) }));
-  const SET_B = [
-    'Please Select',
-    'Less than or Equal to 25/50 or 60 CSL',
-    'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL',
-    'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL',
-    'Greater than or Equal to 250/500 or 300 CSL',
-  ].map((text, i) => ({ text, value: `b${i}`, el: /** @type {any} */ (null) }));
+test('Progressive PA prior BI limits pick the tier on every option list the page showed (events through 2026-12-04)', () => {
+  const ABOVE = 'Greater than State Minimum, Less than 100/300 or 100 CSL';
+  const MID = 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL';
+  const MID_NO_CSL = 'Greater than or Equal to 100/300, Less than 250/500 or 300 CSL';
+  const TOP = 'Greater than or Equal to 250/500 or 300 CSL';
+  const SM = 'State Minimum Limits';
+  const B_LOW = 'Less than or Equal to 25/50 or 60 CSL';
+  const B_HIGH = 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL';
+  const T50 = 'Greater than or Equal to 50/100, Less than 100/300 or 100 CSL';
+  const IA_LOW = 'Greater than State Minimum, Less than 50/100';
+  // Option texts only, as the page listed them (a placeholder first, as on the page).
+  const LISTS = {
+    'TX/TN': [SM, ABOVE, MID, TOP],
+    KY: [B_LOW, B_HIGH, MID, TOP],
+    'IL/NC': [SM, MID_NO_CSL, TOP],
+    IA: [SM, IA_LOW, T50, MID, TOP],
+    MD: [SM, T50, MID, TOP],
+  };
+  const toOptions = (texts) => ['Please Select', ...texts].map((text, i) => ({ text, value: `v${i}`, el: /** @type {any} */ (null) }));
 
   const sel = '#AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_BodilyInjuryLimits';
   const stepFor = (limit) => {
@@ -343,50 +347,59 @@ test('Progressive PA prior BI limits match both Set A (State Minimum wording) an
     rec.priorInsurance[0].limit = limit;
     return /** @type {any} */ (buildPlan(rec, progressivePa, {}).find((s) => 'selector' in s && s.selector === sel));
   };
+  /** @param {string | null} tx @param {string | null} ky @param {string | null} ilnc @param {string | null} ia @param {string | null} md */
+  const want = (tx, ky, ilnc, ia, md) => ({ 'TX/TN': tx, KY: ky, 'IL/NC': ilnc, IA: ia, MD: md });
+  const SMALL = want(ABOVE, B_LOW, null, IA_LOW, null);
+  const MIDDLE = want(ABOVE, B_HIGH, null, IA_LOW, null);
+  const FIFTY = want(ABOVE, B_HIGH, null, T50, T50);
+  const MIDS = want(MID, MID, MID_NO_CSL, MID, MID);
+  const TOPS = want(TOP, TOP, TOP, TOP, TOP);
 
-  const ABOVE = 'Greater than State Minimum, Less than 100/300 or 100 CSL';
-  const MID = 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL';
-  const TOP = 'Greater than or Equal to 250/500 or 300 CSL';
-  const B_LOW = 'Less than or Equal to 25/50 or 60 CSL';
-  const B_HIGH = 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL';
-  // TNI, 2026-12-07: State Minimum is always worded; any numbered limit is above it (30/60 and 50/100 alike).
-  for (const [limit, wantA, wantB] of [
-    ['25/50', ABOVE, B_LOW],
-    ['25/50/25', ABOVE, B_LOW],
-    ['$25,000/$50,000/$25,000', ABOVE, B_LOW],
-    ['15/30', ABOVE, B_LOW],
-    ['30/60', ABOVE, B_HIGH],
-    ['50/100', ABOVE, B_HIGH],
-    ['50/100/50', ABOVE, B_HIGH],
-    ['99/299', ABOVE, B_HIGH],
-    ['100/250', ABOVE, B_HIGH],
-    ['100/300', MID, MID],
-    ['100/300/100', MID, MID],
-    ['$100K/$300K', MID, MID],
-    ['249/500', MID, MID],
-    ['250/500', TOP, TOP],
-    ['300/500', TOP, TOP],
-    ['$500K/$1M', TOP, TOP],
-    ['60 CSL', ABOVE, B_LOW],
-    ['60k CSL', ABOVE, B_LOW],
-    ['61 CSL', ABOVE, B_HIGH],
-    ['99 CSL', ABOVE, B_HIGH],
-    ['100 CSL', MID, MID],
-    ['100k CSL', MID, MID],
-    ['299 CSL', MID, MID],
-    ['300 CSL', TOP, TOP],
-    ['1000 CSL', TOP, TOP],
-    ['1,000,000 CSL', TOP, TOP],
-    ['$1M CSL', TOP, TOP],
-    ['$1M', TOP, TOP],
-    ['1M', TOP, TOP],
-    ['State Minimum', 'State Minimum Limits', null],
-    ['state minimum limits', 'State Minimum Limits', null],
-  ]) {
+  // TNI, 2026-12-07: only "State Minimum" is the State Minimum tier, and where the page has none
+  // (KY) the page's lowest option; any numbered limit (30/60 and 50/100 alike) is above it. null:
+  // the page has no option for that range, so the agent chooses (no near option is taken).
+  /** @type {[string, Record<string, string | null>][]} */
+  const cases = [
+    ['State Minimum', want(SM, B_LOW, SM, SM, SM)],
+    ['state minimum limits', want(SM, B_LOW, SM, SM, SM)],
+    ['25/50', SMALL],
+    ['25/50/25', SMALL],
+    ['$25,000/$50,000/$25,000', SMALL],
+    ['15/30', SMALL],
+    ['30/60', MIDDLE],
+    ['49/99', MIDDLE],
+    ['50/100', FIFTY],
+    ['50/100/50', FIFTY],
+    ['99/299', FIFTY],
+    ['100/250', FIFTY],
+    ['100/300', MIDS],
+    ['100/300/100', MIDS],
+    ['$100K/$300K', MIDS],
+    ['249/500', MIDS],
+    ['250/500', TOPS],
+    ['300/500', TOPS],
+    ['$500K/$1M', TOPS],
+    ['60 CSL', SMALL],
+    ['60k CSL', SMALL],
+    // Over 60 and under 100 CSL is no 50/100 split: IA and MD leave it to the agent.
+    ['61 CSL', want(ABOVE, B_HIGH, null, null, null)],
+    ['99 CSL', want(ABOVE, B_HIGH, null, null, null)],
+    ['100 CSL', MIDS],
+    ['100k CSL', MIDS],
+    ['299 CSL', MIDS],
+    ['300 CSL', TOPS],
+    ['1000 CSL', TOPS],
+    ['1,000,000 CSL', TOPS],
+    ['$1M CSL', TOPS],
+    ['$1M', TOPS],
+    ['1M', TOPS],
+  ];
+  for (const [limit, wanted] of cases) {
     const step = stepFor(limit);
     assert.equal(step.source, 'derived', limit);
-    assert.equal(matchOption(SET_A, step)?.text ?? null, wantA, `Set A for "${limit}"`);
-    assert.equal(matchOption(SET_B, step)?.text ?? null, wantB, `Set B for "${limit}"`);
+    for (const [state, texts] of Object.entries(LISTS)) {
+      assert.equal(matchOption(toOptions(texts), step)?.text ?? null, wanted[state], `${state} list for "${limit}"`);
+    }
   }
 });
 

@@ -131,25 +131,38 @@ function priorLimitDollars(text) {
   return unit === 'm' ? n * 1_000_000 : unit === 'k' ? n * 1000 : n < 10_000 ? n * 1000 : n;
 }
 
+const PRIOR_BI_STATE_MIN = 'State Minimum Limits';
 const PRIOR_BI_ABOVE_MIN = 'Greater than State Minimum, Less than 100/300 or 100 CSL';
 const PRIOR_BI_MID = 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL';
 const PRIOR_BI_TOP = 'Greater than or Equal to 250/500 or 300 CSL';
 const PRIOR_BI_B_LOW = 'Less than or Equal to 25/50 or 60 CSL';
 const PRIOR_BI_B_HIGH = 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL';
+// IL and NC drop "or 100 CSL" from the middle tier; IA and MD have a 50/100 tier, and IA also a
+// tier between State Minimum and 50/100.
+const PRIOR_BI_MID_NO_CSL = 'Greater than or Equal to 100/300, Less than 250/500 or 300 CSL';
+const PRIOR_BI_50_100 = 'Greater than or Equal to 50/100, Less than 100/300 or 100 CSL';
+const PRIOR_BI_IA_LOW = 'Greater than State Minimum, Less than 50/100';
 
 /**
- * Map intake prior BI limit to Progressive PA's tiers, which the page words two ways: Set A
- * ("State Minimum Limits", "Greater than State Minimum, ...") and Set B ("Less than or Equal to
- * 25/50 or 60 CSL", ...). TNI's rule (2026-12-07): the state minimum is always worded, so only
- * "State Minimum" picks that tier; any numbered limit is above it, whatever it is (30/60 and 50/100
- * alike). Set A's value is the answer and Set B's tier its alias; the page shows one set.
+ * Map intake prior BI limit to Progressive PA's tiers. The page's list differs by state (events
+ * through 2026-12-04): TX/TN "State Minimum Limits", "Greater than State Minimum, Less than 100/300
+ * or 100 CSL", the 100/300 and 250/500 tiers; KY has no State Minimum option but numeric wording
+ * ("Less than or Equal to 25/50 or 60 CSL", "Greater than 25/50 or 60 CSL, Less than 100/300 ...");
+ * IL/NC have State Minimum, 100/300 (no "or 100 CSL") and 250/500 only; IA adds "Greater than State
+ * Minimum, Less than 50/100" and "Greater than or Equal to 50/100, Less than 100/300 or 100 CSL";
+ * MD has State Minimum, that 50/100 tier, 100/300 and 250/500. The value is the TX/TN wording and
+ * the aliases are the other lists' wording for the same range, in order; a page offers one list, so
+ * the tier is the one option that reads so, and a range the page has no option for is the agent's.
+ * TNI's rules: the state minimum is always worded, so only "State Minimum" picks that tier and any
+ * numbered limit (30/60 and 50/100 alike) is above it (2026-12-07); where the page has no State
+ * Minimum option (KY), "State Minimum" picks the page's lowest option (2026-12-07).
  * @param {string | null | undefined} limit
  * @returns {{ value: string, aliases: string[] } | null}
  */
 function priorBiTier(limit) {
   const s = String(limit ?? '').trim();
   if (!s) return null;
-  if (/^state\s+minimum\b/i.test(s)) return { value: 'State Minimum Limits', aliases: [] };
+  if (/^state\s+minimum\b/i.test(s)) return { value: PRIOR_BI_STATE_MIN, aliases: [PRIOR_BI_B_LOW] };
 
   // A single amount is a combined single limit ("$1M", "300 CSL"); two amounts split per
   // person/per accident, and a third (property damage) is ignored.
@@ -162,9 +175,13 @@ function priorBiTier(limit) {
   if (isSplit && second < first) return null;
 
   if (isSplit ? first >= 250_000 && second >= 500_000 : first >= 300_000) return { value: PRIOR_BI_TOP, aliases: [] };
-  if (isSplit ? first >= 100_000 && second >= 300_000 : first >= 100_000) return { value: PRIOR_BI_MID, aliases: [] };
+  if (isSplit ? first >= 100_000 && second >= 300_000 : first >= 100_000) return { value: PRIOR_BI_MID, aliases: [PRIOR_BI_MID_NO_CSL] };
+  if (isSplit && first >= 50_000 && second >= 100_000) return { value: PRIOR_BI_ABOVE_MIN, aliases: [PRIOR_BI_B_HIGH, PRIOR_BI_50_100] };
   const setBLow = isSplit ? first <= 25_000 && second <= 50_000 : first <= 60_000;
-  return { value: PRIOR_BI_ABOVE_MIN, aliases: [setBLow ? PRIOR_BI_B_LOW : PRIOR_BI_B_HIGH] };
+  // A CSL over 60 and under 100 is no 50/100 split (nothing says which side of it): IA's and MD's
+  // 50/100 tiers are not offered for it, so those pages leave it to the agent.
+  const aliases = setBLow ? [PRIOR_BI_B_LOW, PRIOR_BI_IA_LOW] : isSplit ? [PRIOR_BI_B_HIGH, PRIOR_BI_IA_LOW] : [PRIOR_BI_B_HIGH];
+  return { value: PRIOR_BI_ABOVE_MIN, aliases };
 }
 
 /** Map intake prior insurer duration to Progressive PA's 4 bands. @param {string | null | undefined} raw */
