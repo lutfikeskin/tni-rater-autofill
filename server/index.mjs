@@ -69,6 +69,10 @@ const MAX_EVENT_BYTES = 32 * 1024;
 const MAX_LAYOUT_BYTES = 128 * 1024;
 // A quote summary lists every answer of a quote (quote_summary): several carriers' pages.
 const MAX_SUMMARY_BYTES = 512 * 1024;
+// What one group of a Luna page review saw and answered (ai_context), in the bytes it is stored as
+// (UTF-8): the questions, the intake as Luna may see it and the page's other answers, without the
+// rules' text. The panel leaves a larger request out (`truncated`; sidepanel/panel/assistant.js).
+export const MAX_CONTEXT_BYTES = 96 * 1024;
 // How long one dashboard page serves every request for its period: building it reads and sums 31
 // days of events on the process that takes uploads, and each open tab reloads it every minute.
 const DASHBOARD_CACHE_MS = 30_000;
@@ -509,7 +513,8 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (typeof e.t !== 'string' || Number.isNaN(Date.parse(e.t))) return { error: 'event time missing or invalid' };
     if (!COMMON_SHAPES.t(e.t)) return { error: 'event time is not an ISO time in UTC from 2025 to 30 days ahead' };
     for (const [k, said] of Object.entries(COMMON_SAID)) if (e[k] !== undefined && !COMMON_SHAPES[k](e[k])) return { error: `${k} is not a valid ${said}` };
-    if (JSON.stringify(e).length > (e.type === 'page_layout' ? MAX_LAYOUT_BYTES : MAX_EVENT_BYTES) && e.type !== 'quote_summary') return { error: 'event too large' };
+    if (JSON.stringify(e).length > (e.type === 'page_layout' ? MAX_LAYOUT_BYTES : MAX_EVENT_BYTES) && e.type !== 'quote_summary' && e.type !== 'ai_context') return { error: 'event too large' };
+    if (e.type === 'ai_context' && Buffer.byteLength(JSON.stringify(e), 'utf8') > MAX_CONTEXT_BYTES) return { error: 'event too large' };
     // A quote summary's limit is the bytes it is stored as (UTF-8): its text is the client's, in any script.
     if (e.type === 'quote_summary' && Buffer.byteLength(JSON.stringify(e), 'utf8') > MAX_SUMMARY_BYTES) return { error: 'event too large' };
     if (e.type === 'quote_summary' && !SUMMARY_SHAPE(e.summary)) return { error: 'quote_summary needs a summary in its shape' };
@@ -541,6 +546,18 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (out.type === 'ai_decision' && out.ruleIds !== undefined && !(Array.isArray(out.ruleIds) && out.ruleIds.length <= 12
       && out.ruleIds.every((id) => typeof id === 'string' && id.length <= 80 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id)))) drop('ruleIds');
     if (out.type === 'ai_leave' && out.leaveWhy !== undefined && !AI_LEAVE_WHY.includes(out.leaveWhy)) drop('leaveWhy');
+    if (out.type === 'ai_context') {
+      // What Luna saw and answered: objects (or null for a call not made or not read), never text in
+      // their place; each question's code and key by its id in the request (f1, f2, …).
+      const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+      for (const k of ['request', 'answer', 'check']) if (out[k] !== undefined && !(out[k] === null || plain(out[k]))) drop(k);
+      const ref = (r) => plain(r) && Object.keys(r).every((k) => k === 'q' || k === 'key')
+        && (r.q == null || (typeof r.q === 'string' && r.q.length <= 80)) && (r.key == null || (typeof r.key === 'string' && r.key.length <= 256));
+      if (out.refs !== undefined && !(plain(out.refs) && Object.keys(out.refs).length <= 50 && Object.entries(out.refs).every(([id, r]) => /^f\d{1,3}$/.test(id) && ref(r)))) drop('refs');
+      if (out.error !== undefined && !(out.error === null || (typeof out.error === 'string' && out.error.length <= 200))) drop('error');
+      if (out.truncated !== undefined && out.truncated !== true) drop('truncated');
+      if (out.promptHash !== undefined && !(typeof out.promptHash === 'string' && /^[0-9a-f]{12}$/.test(out.promptHash))) drop('promptHash');
+    }
     if (out.test !== undefined && typeof out.test !== 'boolean') drop('test');
     // A fill's timeline (fill_run, fill_error): at most 40 value-free events of the kit's (TimelineEvent).
     if (out.timeline !== undefined && !validTimeline(out.timeline)) drop('timeline');

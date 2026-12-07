@@ -16,7 +16,7 @@
 // holds every version's fingerprint and fails until SCHEMA_VERSION is raised and the new version's
 // added, so an extension that sends the new fields waits for a server that keeps them.
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 // Event type -> fields kept. Anything else in an event is dropped (and named in `dropped`).
 // install: a random id for one copy of the extension on one computer (with seq: gaps show loss).
@@ -88,6 +88,13 @@ export const EVENT_FIELDS = {
   ai_decision: ['model', 'policy', 'promptHash', 'probability', 'support', 'evidenceProbability', 'confidence', 'q', 'label', 'controlKind', 'decision', 'choice', 'basis', 'intakePath', 'reason', 'ruleIds'],
   // One per question Luna left: its code and label, why (leaveWhy) and the intake field it maps to.
   ai_leave: ['q', 'label', 'controlKind', 'leaveWhy', 'intakePath'],
+  // One per group of questions a page review asked Luna about (src/ai/luna.js safeCapture): what it
+  // saw (`request`: the questions with their visible options, the intake as Luna may see it, the
+  // page's other answers, the rules by id), each question's code and key by its id there (`refs`),
+  // both calls' answers (`answer`, `check`), why it stopped (`error`), and whether the request was
+  // left out for its size (`truncated`). Its labels are redacted as ai_decision's are. Read by
+  // scripts/ai-cases.mjs, to score live reviews and ask them again of another model or prompt.
+  ai_context: ['model', 'policy', 'promptHash', 'request', 'refs', 'answer', 'check', 'error', 'truncated'],
   // The quote summary the agent saved (Save summary: sidepanel/panel/quote-summary.js), whole:
   // every answer of the quote per carrier and page with its source, the agent's overrides, the AI's
   // decisions and what was marked done. It holds client data, as the agent saw it in the panel

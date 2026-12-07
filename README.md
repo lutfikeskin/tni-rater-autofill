@@ -123,11 +123,12 @@ npm run captures  # manual captures in layouts/, per scenario in order, with wha
 npm run summary   # intake problems, corrections, failures, time per page
 npm run signals   # builds that logged the period, how far quotes got, what was left and why, what held Continue, problem reports with their build -> reviews/
 npm run ai:score  # the AI assistant's live picks and leaves scored against the answers quotes kept: coverage against accuracy -> reviews/
+npm run ai:cases  # what each logged page review sent Luna, with the options quotes kept: live eval cases -> layouts/ai-cases/
 npm run ledger    # the open weekly-review issue's items: which builds carry each fix, verified / recurred / not exercised, weekly numbers vs. last -> reviews/
 node scripts/find-intake.mjs <folder of intake PDFs> server-data   # which intake a session used
 ```
 
-`proposals`, `signals`, `ai:score`, `ledger`, and `find-intake.mjs` aren't part of `npm run review`; the weekly review reads `review`, `signals`, and `ledger` (see the `weekly-review` and `apply-review-fixes` skills in `.claude/skills/`). `learn` prints rule lines ready to paste into `src/carriers/<carrier>.js` for mappings, page answers and the attestations and client facts it keeps with the agent; a possible TNI standard comes with its evidence and a decision for the maintainer, never a rule line. **Review each one**: a consistent answer isn't always a correct one. Generated layouts are git-ignored; review them before committing any.
+`proposals`, `signals`, `ai:score`, `ai:cases`, `ledger`, and `find-intake.mjs` aren't part of `npm run review`; the weekly review reads `review`, `signals`, and `ledger` (see the `weekly-review` and `apply-review-fixes` skills in `.claude/skills/`). `learn` prints rule lines ready to paste into `src/carriers/<carrier>.js` for mappings, page answers and the attestations and client facts it keeps with the agent; a possible TNI standard comes with its evidence and a decision for the maintainer, never a rule line. **Review each one**: a consistent answer isn't always a correct one. Generated layouts are git-ignored; review them before committing any.
 
 To measure a rule change on recorded quotes before release, replay them through the rules, given a folder with their intake PDFs (matched by fingerprint, never copied). It isn't part of `npm run review`:
 

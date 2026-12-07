@@ -272,6 +272,37 @@ test('suggestions wait for both calls; stale verification responses are discarde
   await assert.rejects(suggest(items, context, { apiKey: 'synthetic' }, { call, isStale: () => count >= 2 }), /changed/);
 });
 
+// The usage log's ai_context: what each group saw and answered, its rules by id where the build's
+// rulebook states them as sent, each question's code and key; a group never asked is not captured,
+// and a capture that throws stops nothing.
+test('with a capture, each group says what Luna saw and answered, its rules by id, and a failing capture stops nothing', async () => {
+  const seen = [];
+  let count = 0;
+  const call = async ({ body }) => ++count === 1 ? answer(body) : envelope({ decisions: { f1: { supported: true, gap: '' } } });
+  const result = await suggest(items, context, { apiKey: 'synthetic' }, { call, capture: (x) => seen.push(x) });
+  assert.equal(result.suggestions[0].choice, 'No');
+  assert.equal(seen.length, 1, 'one group: one capture for both its calls');
+  const [x] = seen;
+  assert.equal(x.request.fields.f1.label, 'Hazardous materials requiring placards?');
+  assert.deepEqual({ ...x.refs.f1 }, { q: items[0].q ?? null, key: 'haz' });
+  const rules = Object.entries(x.request.sources).filter(([, s]) => s.basis === 'tni_rule');
+  assert.ok(rules.length > 0 && rules.every(([, s]) => s.rule === undefined), 'rules as the build states them go by id only');
+  assert.ok(Object.values(x.request.sources).some((s) => s.path === 'operations.hazPlacard' && s.value === false), 'intake facts stay');
+  assert.equal(x.answer.decisions.f1.option, 'o1');
+  assert.deepEqual(x.check.decisions.f1, { supported: true, gap: '' });
+  assert.equal(x.error, null);
+  // A failed call is captured with its error; a review stale before its first call captures nothing.
+  const failed = [];
+  await assert.rejects(suggest(items, context, { apiKey: 'synthetic' }, { call: async () => { throw new AssistError('Luna is rate-limited. Try again shortly.'); }, capture: (y) => failed.push(y) }), /rate-limited/);
+  assert.deepEqual([failed.length, failed[0].answer, failed[0].check, failed[0].error], [1, null, null, 'Luna is rate-limited. Try again shortly.']);
+  const never = [];
+  await assert.rejects(suggest(items, context, { apiKey: 'synthetic' }, { call, isStale: () => true, capture: (y) => never.push(y) }), /changed/);
+  assert.deepEqual(never, []);
+  count = 0;
+  const kept = await suggest(items, context, { apiKey: 'synthetic' }, { call, capture: () => { throw new Error('log gone'); } });
+  assert.equal(kept.suggestions[0].choice, 'No');
+});
+
 // Audit 2026-11-07, AI-08: a developer recording keeps what Luna was asked and answered, per call.
 test('with a trace, each call says what Luna was asked and answered, failures too, and a failing trace stops nothing', async () => {
   const seen = [];
