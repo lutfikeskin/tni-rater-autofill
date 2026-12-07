@@ -1048,6 +1048,11 @@ export const geico = {
   // The Start New Quote window opens over a gateway page already drawn: its first fill runs when
   // its questions show (the recorder's new_fields), as on arriving at a page. The gateway only.
   fillOnDraw: GATEWAY,
+  // The gateway starts a quote with this button and opens an existing one from its list of quotes:
+  // only a quote the agent started binds to the intake loaded (TNI, 2026-12-07; quote-owner.js).
+  quoteStartClick: /^\s*start quote\s*$/i,
+  // Its start's own bounce through the gateway's `/` and back within seconds (quote-owner.js).
+  quoteStartBounce: true,
   // One address for every step: the step is read from the progress bar (pagekit stepKey) and named
   // in layouts, fill and field-change events only when it is one of these (src/usage.js knownStep).
   layoutSteps: STEPS,
