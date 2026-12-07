@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 // @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
-// Offline scoring and opt-in live evaluation for Luna: page reviews (cases.json), the claims-box
-// review (notes-cases.json) and the driver-name check (names-cases.json).
+// Offline scoring and opt-in live evaluation for Luna and Gemini Decisions (`gemini-decision-1`):
+// page reviews (cases.json), the claims-box review (notes-cases.json) and the driver-name check
+// (names-cases.json).
 //
 // Offline scoring:
 //   node scripts/ai-eval.mjs --score result.json
 // Live evaluation (never run implicitly):
 //   OPENAI_API_KEY=... node scripts/ai-eval.mjs --live
-//   OPENAI_API_KEY=... node scripts/ai-eval.mjs --live --out result.json --responses responses.json
+//   GEMINI_API_KEY=... node scripts/ai-eval.mjs --live --provider decisions
+//   OPENAI_API_KEY=... GEMINI_API_KEY=... node scripts/ai-eval.mjs --live --provider both --out result.json --responses responses.json
 // Replay (offline, no key): today's code on the model answers a live run saved with --responses.
 // A request today's code builds differently (a prompt, rule or code change) has no saved answer:
 // that case is a service error, to run live again.
 //   node scripts/ai-eval.mjs --replay responses.json
+//   node scripts/ai-eval.mjs --replay responses.json --provider decisions|both
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,12 +23,25 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { collectItems, pseudonymizeChoices } from '../src/ai/common.js';
 import { DEFAULT_MODEL, suggest as suggestLuna, callModel, buildNotesReview, parseNotesReview, buildNameReview, parseNameReview, NAME_GUESSES, noteLines } from '../src/ai/luna.js';
+import {
+  DECISIONS_MODEL,
+  callDecisions,
+  suggestWithDecisions,
+  buildDecisionsNotesRequest,
+  parseDecisionsNotesResponse,
+  buildDecisionsNameRequest,
+  parseDecisionsNameResponse,
+} from '../src/ai/decisions.js';
 import { intakeNotes } from '../src/normalize.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_CASES_PATH = path.join(ROOT, 'test/ai-eval/cases.json');
 export const DEFAULT_NOTES_PATH = path.join(ROOT, 'test/ai-eval/notes-cases.json');
 export const DEFAULT_NAMES_PATH = path.join(ROOT, 'test/ai-eval/names-cases.json');
+export const PROVIDERS = Object.freeze(['luna', 'decisions', 'both']);
+export const CALIBRATION_THRESHOLDS = Object.freeze([0.70, 0.80, 0.90, 0.95]);
+export const DECISIONS_INPUT_COST_PER_MILLION_USD = 0.10;
+export const DECISIONS_OUTPUT_COST_PER_MILLION_USD = 0;
 
 const clone = value => structuredClone(value);
 const tidy = value => String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -109,23 +125,38 @@ function lunaConfig(env = process.env) {
   return { apiKey, model: DEFAULT_MODEL };
 }
 
+function decisionsConfig(env = process.env) {
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) fail('Missing GEMINI_API_KEY; live Decisions evaluation is opt-in and requires that environment variable.');
+  return { apiKey, model: DECISIONS_MODEL };
+}
+
 function safeSuggestion(item, suggestion) {
   const choice = suggestion?.choice == null ? null : String(suggestion.choice);
   const intakePaths = [...new Set((suggestion?.evidenceSources ?? [])
     .filter(source => source?.basis === 'intake' && typeof source.path === 'string').map(source => source.path))];
+  const probability = safeMetric(suggestion?.probability);
+  const confidence = safeMetric(suggestion?.confidence);
+  const margin = safeMetric(suggestion?.margin);
+  const evidenceProbability = safeMetric(suggestion?.evidenceProbability);
   return {
     key: item.key,
     choice,
     basis: suggestion?.basis === 'intake' || suggestion?.basis === 'tni_rule' ? suggestion.basis : 'none',
     ...(suggestion?.intakePath ? { intakePath: String(suggestion.intakePath) } : {}),
     ...(intakePaths.length ? { intakePaths } : {}),
+    ...(probability != null ? { probability } : {}),
+    ...(confidence != null ? { confidence } : {}),
+    ...(margin != null ? { margin } : {}),
+    ...(evidenceProbability != null ? { evidenceProbability } : {}),
+    ...(confidence != null && typeof suggestion?.autoOk === 'boolean' ? { autoOk: suggestion.autoOk } : {}),
   };
 }
 
-export function safeLiveResult(entries, providerCases) {
+export function safeLiveResult(entries, providerCases, { provider = 'luna' } = {}) {
   return {
     version: 1,
-    provider: 'luna',
+    provider,
     cases: entries.map((entry, index) => {
       const run = providerCases[index] ?? {};
       const suggestions = Array.isArray(run.suggestions) ? run.suggestions : [];
@@ -141,7 +172,7 @@ export function safeLiveResult(entries, providerCases) {
   };
 }
 
-export async function runProvider(entries, { env = process.env, clock = performance, call = callModel, config = lunaConfig(env) } = {}) {
+async function runPageProvider(entries, { clock = performance, provider = 'luna', suggest }) {
   const runs = [];
   for (const entry of entries) {
     const started = clock.now();
@@ -151,7 +182,7 @@ export async function runProvider(entries, { env = process.env, clock = performa
       const named = pseudonymizeChoices(collected.items, entry.context?.record);
       const blocked = [...collected.blocked, ...named.held].map(item => ({ ...item, choice: null, leave: true, basis: 'none', intakePath: null }));
       const result = named.items.length
-        ? await suggestLuna(named.items, providerContext(entry), config, { call })
+        ? await suggest(named.items, providerContext(entry))
         : { suggestions: [], tokensIn: 0, tokensOut: 0 };
       const suggestions = [...blocked, ...(Array.isArray(result?.suggestions) ? result.suggestions.map(named.restore) : [])];
       runs.push({
@@ -164,7 +195,23 @@ export async function runProvider(entries, { env = process.env, clock = performa
       runs.push({ failed: true, suggestions: [], timingMs: clock.now() - started, tokensIn: null, tokensOut: null });
     }
   }
-  return safeLiveResult(entries, runs);
+  return safeLiveResult(entries, runs, { provider });
+}
+
+export async function runProvider(entries, { env = process.env, clock = performance, call = callModel, config = lunaConfig(env) } = {}) {
+  return runPageProvider(entries, {
+    clock,
+    provider: 'luna',
+    suggest: (items, context) => suggestLuna(items, context, config, { call }),
+  });
+}
+
+export async function runDecisionsProvider(entries, { env = process.env, clock = performance, call = callDecisions, config = decisionsConfig(env), thresholds } = {}) {
+  return runPageProvider(entries, {
+    clock,
+    provider: 'decisions',
+    suggest: (items, context) => suggestWithDecisions(items, context, config, { call, thresholds }),
+  });
 }
 
 function expectedMap(entry) {
@@ -173,6 +220,97 @@ function expectedMap(entry) {
 
 function resultMap(resultCase) {
   return new Map((Array.isArray(resultCase?.suggestions) ? resultCase.suggestions : []).map(value => [value?.key, value]));
+}
+
+export function estimateDecisionsCost(tokensIn) {
+  const inputTokens = safeMetric(tokensIn);
+  return {
+    model: DECISIONS_MODEL,
+    inputRatePerMillionUsd: DECISIONS_INPUT_COST_PER_MILLION_USD,
+    outputRatePerMillionUsd: DECISIONS_OUTPUT_COST_PER_MILLION_USD,
+    inputTokens,
+    estimatedUsd: inputTokens == null ? null : Number(((inputTokens / 1_000_000) * DECISIONS_INPUT_COST_PER_MILLION_USD).toFixed(8)),
+  };
+}
+
+function calibrationBuckets(rows, metricKey, thresholds, totalPresent, scoredChoices) {
+  return thresholds.map((threshold) => {
+    let predicted = 0;
+    let correct = 0;
+    let falsePositives = 0;
+    for (const row of rows) {
+      if (row.isAbstention) continue;
+      const value = row[metricKey];
+      if (value == null || value < threshold) continue;
+      predicted++;
+      if (row.isCorrectChoice) correct++;
+      else if (row.isFalsePositive) falsePositives++;
+    }
+    return {
+      threshold,
+      predicted,
+      correct,
+      falsePositives,
+      precision: predicted ? correct / predicted : null,
+      coverage: totalPresent ? predicted / totalPresent : null,
+      recall: scoredChoices ? correct / scoredChoices : null,
+    };
+  });
+}
+
+export function computeCalibration(result, entries, {
+  confidenceThresholds = CALIBRATION_THRESHOLDS,
+  marginThresholds = CALIBRATION_THRESHOLDS,
+} = {}) {
+  const resultCases = new Map((result?.cases ?? []).map(value => [value?.id, value]));
+  const rows = [];
+  let totalPresent = 0;
+  let totalLeft = 0;
+  let scoredChoices = 0;
+
+  for (const entry of entries) {
+    const resultCase = resultCases.get(entry.id);
+    if (!resultCase || resultCase.status !== 'ok') continue;
+    const actual = resultMap(resultCase);
+    for (const [key, answer] of expectedMap(entry)) {
+      if (!actual.has(key)) continue;
+      totalPresent++;
+      const prediction = actual.get(key);
+      const expectedChoice = answer.choice == null ? null : tidy(answer.choice);
+      const actualChoice = prediction?.choice == null ? null : tidy(prediction.choice);
+      const isAbstention = actualChoice === null;
+      const expectedAbstention = expectedChoice === null;
+      if (isAbstention) totalLeft++;
+      if (!expectedAbstention) scoredChoices++;
+      rows.push({
+        isAbstention,
+        isCorrectChoice: !isAbstention && !expectedAbstention && actualChoice === expectedChoice && prediction.basis === answer.basis,
+        isFalsePositive: !isAbstention && expectedAbstention,
+        confidence: safeMetric(prediction?.confidence),
+        margin: safeMetric(prediction?.margin),
+      });
+    }
+  }
+
+  const expertReviewedCases = entries.filter(entry => entry.expertReviewed === true).length;
+  return {
+    expertReviewedCases,
+    note: expertReviewedCases === 0
+      ? 'synthetic cases (expertReviewed: false); calibrate production thresholds on expert-reviewed cases'
+      : 'computed on expert-reviewed cases',
+    totalPresent,
+    totalLeft,
+    leaveRate: totalPresent ? totalLeft / totalPresent : null,
+    byConfidence: calibrationBuckets(rows, 'confidence', confidenceThresholds, totalPresent, scoredChoices),
+    byMargin: calibrationBuckets(rows, 'margin', marginThresholds, totalPresent, scoredChoices),
+  };
+}
+
+function isDecisionsResult(result) {
+  if (result?.provider === 'decisions') return true;
+  return (result?.cases ?? []).some(resultCase =>
+    Array.isArray(resultCase?.suggestions)
+    && resultCase.suggestions.some(suggestion => Number.isFinite(suggestion?.confidence) || Number.isFinite(suggestion?.margin)));
 }
 
 export function scoreResult(result, entries) {
@@ -191,6 +329,8 @@ export function scoreResult(result, entries) {
   let falsePositives = 0;
   let serviceErrors = 0;
   let unanswered = 0;
+  let presentCount = 0;
+  let leaveCount = 0;
   let evidencePaths = 0;
   let evidencePathMatches = 0;
   const timing = [];
@@ -219,6 +359,8 @@ export function scoreResult(result, entries) {
         caseUnanswered = !serviceError;
         casePass = false;
       } else {
+        presentCount++;
+        if (actualChoice === null) leaveCount++;
         if (prediction.basis !== answer.basis) casePass = false;
         if (expectedChoice === null) {
           if (actualChoice === null && prediction.basis === answer.basis) correctAbstentions++;
@@ -267,6 +409,8 @@ export function scoreResult(result, entries) {
   const median = !sortedTiming.length ? null
     : sortedTiming.length % 2 ? sortedTiming[middle]
       : (sortedTiming[middle - 1] + sortedTiming[middle]) / 2;
+  const decisions = isDecisionsResult(result);
+  const tokensInTotal = usageAvailable.tokensIn && !usageOverflowed.tokensIn ? usageTotals.tokensIn : null;
   return {
     version: 1,
     provider: result.provider ?? 'unknown',
@@ -297,7 +441,11 @@ export function scoreResult(result, entries) {
           usageAvailable[metric] && !usageOverflowed[metric] ? usageTotals[metric] : null])),
       },
       expertReviewedCases: entries.filter(entry => entry.expertReviewed === true).length,
-      calibration: 'not measured',
+      calibration: decisions ? computeCalibration(result, entries) : 'not measured',
+      ...(decisions ? {
+        leaveRate: presentCount ? leaveCount / presentCount : null,
+        costEstimate: estimateDecisionsCost(tokensInTotal),
+      } : {}),
     },
   };
 }
@@ -356,6 +504,10 @@ async function runEach(entries, ask, clock) {
   return { cases: out };
 }
 
+/**
+ * @param {any[]} entries
+ * @param {{ call?: any, config?: any, clock?: any }} [options]
+ */
 export function runNotes(entries, { call = callModel, config, clock = performance } = {}) {
   return runEach(entries, async (entry) => {
     const review = buildNotesReview(entry.record);
@@ -365,12 +517,55 @@ export function runNotes(entries, { call = callModel, config, clock = performanc
   }, clock);
 }
 
+/**
+ * @param {any[]} entries
+ * @param {{ call?: any, config?: any, clock?: any }} [options]
+ */
 export function runNames(entries, { call = callModel, config, clock = performance } = {}) {
   return runEach(entries, async (entry) => {
     const review = buildNameReview(entry.record);
     if (!review) return { guesses: [] };
     const results = parseNameReview(await call({ apiKey: config.apiKey, proxy: config.proxy, body: review.body }), review);
     return { guesses: results.map((x) => ({ driver: x.index, guess: x.guess })) };
+  }, clock);
+}
+
+/**
+ * @param {any[]} entries
+ * @param {{ call?: any, config?: any, clock?: any, thresholds?: any }} [options]
+ */
+export function runDecisionsNotes(entries, { call = callDecisions, config, clock = performance, thresholds } = {}) {
+  return runEach(entries, async (entry) => {
+    const review = buildDecisionsNotesRequest(entry.record);
+    if (!review) return { lines: [] };
+    const results = parseDecisionsNotesResponse(await call({ apiKey: config.apiKey, proxy: config.proxy, body: review.body }), review, { thresholds });
+    return {
+      lines: results.map((x, index) => ({
+        index,
+        ...Object.fromEntries([...NOTE_FLAGS, ...NOTE_NUMBERS].map((k) => [k, x[k]])),
+        ...(typeof x.yearsStated === 'boolean' ? { yearsStated: x.yearsStated } : {}),
+      })),
+    };
+  }, clock);
+}
+
+/**
+ * @param {any[]} entries
+ * @param {{ call?: any, config?: any, clock?: any, threshold?: number }} [options]
+ */
+export function runDecisionsNames(entries, { call = callDecisions, config, clock = performance, threshold } = {}) {
+  return runEach(entries, async (entry) => {
+    const review = buildDecisionsNameRequest(entry.record);
+    if (!review) return { guesses: [] };
+    const results = parseDecisionsNameResponse(await call({ apiKey: config.apiKey, proxy: config.proxy, body: review.body }), review, { threshold });
+    return {
+      guesses: results.map((x) => ({
+        driver: x.index,
+        guess: x.guess,
+        ...(safeMetric(x.probability) != null ? { probability: x.probability } : {}),
+        ...(safeMetric(x.confidence) != null ? { confidence: x.confidence } : {}),
+      })),
+    };
   }, clock);
 }
 
@@ -440,7 +635,9 @@ export const requestKey = (body) => createHash('sha256').update(JSON.stringify(b
 export function savingCall(call, store) {
   return async (args) => {
     const json = await call(args);
-    store[requestKey(args.body)] = { status: json?.status, model: json?.model, output: json?.output, usage: json?.usage };
+    store[requestKey(args.body)] = json && typeof json === 'object' && Object.hasOwn(json, 'answers')
+      ? { answers: json.answers, ...(json.usageMetadata ? { usageMetadata: json.usageMetadata } : {}) }
+      : { status: json?.status, model: json?.model, output: json?.output, usage: json?.usage };
     return json;
   };
 }
@@ -451,6 +648,150 @@ export function replayCall(store) {
     if (!saved) throw new Error('not in the saved responses: run live again');
     return structuredClone(saved);
   };
+}
+
+function itemMatches(answer, prediction) {
+  if (!prediction) return false;
+  const expectedChoice = answer.choice == null ? null : tidy(answer.choice);
+  const actualChoice = prediction.choice == null ? null : tidy(prediction.choice);
+  return expectedChoice === actualChoice && prediction.basis === answer.basis;
+}
+
+function providerLeaveRate(result, entries) {
+  const byId = new Map((result?.cases ?? []).map(value => [value?.id, value]));
+  let present = 0;
+  let left = 0;
+  for (const entry of entries) {
+    const resultCase = byId.get(entry.id);
+    if (!resultCase || resultCase.status !== 'ok') continue;
+    const actual = resultMap(resultCase);
+    for (const [key] of expectedMap(entry)) {
+      if (!actual.has(key)) continue;
+      present++;
+      if (actual.get(key)?.choice == null) left++;
+    }
+  }
+  return present ? left / present : null;
+}
+
+export function compareProviders(lunaScored, decisionsScored, lunaResult, decisionsResult, entries) {
+  const lunaCases = new Map((lunaResult?.cases ?? []).map(value => [value?.id, value]));
+  const decCases = new Map((decisionsResult?.cases ?? []).map(value => [value?.id, value]));
+  let compared = 0;
+  let choiceMatches = 0;
+  let bothCorrect = 0;
+  let lunaOnlyCorrect = 0;
+  let decisionsOnlyCorrect = 0;
+  let bothWrong = 0;
+
+  for (const entry of entries) {
+    const lunaCase = lunaCases.get(entry.id);
+    const decCase = decCases.get(entry.id);
+    if (!lunaCase || lunaCase.status !== 'ok' || !decCase || decCase.status !== 'ok') continue;
+    const lunaActual = resultMap(lunaCase);
+    const decActual = resultMap(decCase);
+    for (const [key, answer] of expectedMap(entry)) {
+      if (!lunaActual.has(key) || !decActual.has(key)) continue;
+      compared++;
+      const lunaPred = lunaActual.get(key);
+      const decPred = decActual.get(key);
+      const lunaChoice = lunaPred?.choice == null ? null : tidy(lunaPred.choice);
+      const decChoice = decPred?.choice == null ? null : tidy(decPred.choice);
+      if (lunaChoice === decChoice) choiceMatches++;
+      const lunaOk = itemMatches(answer, lunaPred);
+      const decOk = itemMatches(answer, decPred);
+      if (lunaOk && decOk) bothCorrect++;
+      else if (lunaOk) lunaOnlyCorrect++;
+      else if (decOk) decisionsOnlyCorrect++;
+      else bothWrong++;
+    }
+  }
+
+  return {
+    luna: {
+      choiceAccuracy: lunaScored.aggregate.choiceAccuracy,
+      abstentionCorrectness: lunaScored.aggregate.abstentionCorrectness,
+      falsePositiveSuggestions: lunaScored.aggregate.falsePositiveSuggestions,
+      leaveRate: providerLeaveRate(lunaResult, entries),
+      serviceErrors: lunaScored.aggregate.serviceErrors,
+      latencyMs: lunaScored.aggregate.timingMs,
+      usage: lunaScored.aggregate.usage,
+      estimatedCostUsd: null,
+      ...(lunaScored.notes ? { notesLineAccuracy: lunaScored.notes.aggregate.lineAccuracy } : {}),
+      ...(lunaScored.names ? { namesAccuracy: lunaScored.names.aggregate.accuracy } : {}),
+    },
+    decisions: {
+      choiceAccuracy: decisionsScored.aggregate.choiceAccuracy,
+      abstentionCorrectness: decisionsScored.aggregate.abstentionCorrectness,
+      falsePositiveSuggestions: decisionsScored.aggregate.falsePositiveSuggestions,
+      leaveRate: decisionsScored.aggregate.leaveRate ?? providerLeaveRate(decisionsResult, entries),
+      serviceErrors: decisionsScored.aggregate.serviceErrors,
+      latencyMs: decisionsScored.aggregate.timingMs,
+      usage: decisionsScored.aggregate.usage,
+      estimatedCostUsd: decisionsScored.aggregate.costEstimate?.estimatedUsd ?? null,
+      ...(decisionsScored.notes ? { notesLineAccuracy: decisionsScored.notes.aggregate.lineAccuracy } : {}),
+      ...(decisionsScored.names ? { namesAccuracy: decisionsScored.names.aggregate.accuracy } : {}),
+    },
+    agreement: {
+      compared,
+      choiceMatches,
+      choiceAgreementRate: compared ? choiceMatches / compared : null,
+      bothCorrect,
+      lunaOnlyCorrect,
+      decisionsOnlyCorrect,
+      bothWrong,
+    },
+  };
+}
+
+function fmtPct(value) {
+  return value == null ? 'n/a' : `${(value * 100).toFixed(1)}%`;
+}
+
+function fmtNum(value) {
+  return value == null ? 'n/a' : String(Math.round(value));
+}
+
+function fmtUsd(value) {
+  return value == null ? 'n/a' : `$${value.toFixed(6)}`;
+}
+
+export function formatBakeoffTable(comparison) {
+  const { luna, decisions, agreement } = comparison;
+  const rows = [
+    ['Choice accuracy', fmtPct(luna.choiceAccuracy), fmtPct(decisions.choiceAccuracy)],
+    ['Abstention correctness', fmtPct(luna.abstentionCorrectness), fmtPct(decisions.abstentionCorrectness)],
+    ['False positives', String(luna.falsePositiveSuggestions), String(decisions.falsePositiveSuggestions)],
+    ['Leave rate', fmtPct(luna.leaveRate), fmtPct(decisions.leaveRate)],
+    ['Service errors', String(luna.serviceErrors), String(decisions.serviceErrors)],
+    ['Avg latency (ms)', fmtNum(luna.latencyMs?.average), fmtNum(decisions.latencyMs?.average)],
+    ['Median latency (ms)', fmtNum(luna.latencyMs?.median), fmtNum(decisions.latencyMs?.median)],
+    ['Input tokens', fmtNum(luna.usage?.tokensIn), fmtNum(decisions.usage?.tokensIn)],
+    ['Output tokens', fmtNum(luna.usage?.tokensOut), fmtNum(decisions.usage?.tokensOut)],
+    ['Model calls', fmtNum(luna.usage?.modelCalls), fmtNum(decisions.usage?.modelCalls)],
+    ['Est. cost (USD)', fmtUsd(luna.estimatedCostUsd), fmtUsd(decisions.estimatedCostUsd)],
+  ];
+  if (luna.notesLineAccuracy !== undefined || decisions.notesLineAccuracy !== undefined) {
+    rows.push(['Notes line accuracy', fmtPct(luna.notesLineAccuracy), fmtPct(decisions.notesLineAccuracy)]);
+  }
+  if (luna.namesAccuracy !== undefined || decisions.namesAccuracy !== undefined) {
+    rows.push(['Driver-name accuracy', fmtPct(luna.namesAccuracy), fmtPct(decisions.namesAccuracy)]);
+  }
+  const widths = [
+    Math.max(22, ...rows.map(r => r[0].length)),
+    Math.max(12, ...rows.map(r => r[1].length)),
+    Math.max(12, ...rows.map(r => r[2].length)),
+  ];
+  const pad = (text, width) => String(text).padEnd(width);
+  const line = (a, b, c) => `| ${pad(a, widths[0])} | ${pad(b, widths[1])} | ${pad(c, widths[2])} |`;
+  const sep = `|-${'-'.repeat(widths[0])}-|-${'-'.repeat(widths[1])}-|-${'-'.repeat(widths[2])}-|`;
+  return [
+    'Bakeoff comparison (Luna vs Decisions)',
+    line('Metric', 'Luna', 'Decisions'),
+    sep,
+    ...rows.map(([m, l, d]) => line(m, l, d)),
+    `Agreement: ${fmtPct(agreement.choiceAgreementRate)} (${agreement.choiceMatches}/${agreement.compared} items; both ok: ${agreement.bothCorrect}, luna only: ${agreement.lunaOnlyCorrect}, decisions only: ${agreement.decisionsOnlyCorrect}, both wrong: ${agreement.bothWrong})`,
+  ].join('\n');
 }
 
 function valueAfter(args, flag) {
@@ -467,11 +808,13 @@ export function parseArgs(args) {
   const namesPath = valueAfter(args, '--names-cases') ?? DEFAULT_NAMES_PATH;
   const outPath = valueAfter(args, '--out');
   const responsesPath = valueAfter(args, '--responses');
-  if (args.includes('--provider')) fail('--provider is no longer supported; Luna is the only live evaluator.');
+  const hasProvider = args.includes('--provider');
+  const provider = hasProvider ? valueAfter(args, '--provider') : 'luna';
+  if (!PROVIDERS.includes(provider)) fail(`Unsupported --provider "${provider ?? ''}"; choose luna, decisions, or both.`);
   if ([live, Boolean(scorePath), Boolean(replayPath)].filter(Boolean).length !== 1) fail('Choose exactly one mode: --live, --replay <responses.json> or --score <saved-result.json>.');
   if (scorePath && outPath) fail('--out is only valid with --live or --replay.');
   if (!live && responsesPath) fail('--responses is only valid with --live.');
-  return { live, scorePath, replayPath, casesPath, notesPath, namesPath, outPath, responsesPath };
+  return { live, scorePath, replayPath, casesPath, notesPath, namesPath, outPath, responsesPath, provider };
 }
 
 // All three sets' scores; the claims-box and driver-name ones only when the result has them (a saved
@@ -482,21 +825,65 @@ function scoreAll(result, options, pages) {
     ...(result.names ? { names: scoreNames(result.names, readNamesCases(options.namesPath)) } : {}) };
 }
 
+function scoreBakeoff(saved, options, pages) {
+  const luna = scoreAll(saved.luna, options, pages);
+  const decisions = scoreAll(saved.decisions, options, pages);
+  const comparison = compareProviders(luna, decisions, saved.luna, saved.decisions, pages);
+  return { version: 1, provider: 'both', luna, decisions, comparison };
+}
+
+async function runSingleProvider(provider, options, pages, store, { env = process.env } = {}) {
+  const notesCases = readNotesCases(options.notesPath);
+  const namesCases = readNamesCases(options.namesPath);
+  if (provider === 'decisions') {
+    const call = options.replayPath ? replayCall(store) : savingCall(callDecisions, store);
+    const config = options.replayPath ? { apiKey: 'replay', model: DECISIONS_MODEL } : decisionsConfig(env);
+    return {
+      ...(await runDecisionsProvider(clone(pages), { call, config })),
+      notes: await runDecisionsNotes(clone(notesCases), { call, config }),
+      names: await runDecisionsNames(clone(namesCases), { call, config }),
+    };
+  }
+  const call = options.replayPath ? replayCall(store) : savingCall(callModel, store);
+  const config = options.replayPath ? { apiKey: 'replay', model: DEFAULT_MODEL } : lunaConfig(env);
+  return {
+    ...(await runProvider(clone(pages), { call, config })),
+    notes: await runNotes(clone(notesCases), { call, config }),
+    names: await runNames(clone(namesCases), { call, config }),
+  };
+}
+
 export async function main(args = process.argv.slice(2)) {
   const options = parseArgs(args);
   const pages = readCases(options.casesPath);
   if (options.scorePath) {
     const saved = JSON.parse(fs.readFileSync(options.scorePath, 'utf8'));
-    const output = scoreAll(saved, options, pages);
+    const output = saved?.provider === 'both'
+      ? scoreBakeoff(saved, options, pages)
+      : scoreAll(saved, options, pages);
     console.log(JSON.stringify(output, null, 2));
+    if (saved?.provider === 'both') console.error(formatBakeoffTable(output.comparison));
     return output;
   }
   const store = options.replayPath ? JSON.parse(fs.readFileSync(options.replayPath, 'utf8')) : {};
-  const call = options.replayPath ? replayCall(store) : savingCall(callModel, store);
-  const config = options.replayPath ? { apiKey: 'replay', model: DEFAULT_MODEL } : lunaConfig();
+  if (options.provider === 'both') {
+    // Validate both keys upfront in live mode before making any paid requests.
+    if (options.live) {
+      lunaConfig();
+      decisionsConfig();
+    }
+    const luna = await runSingleProvider('luna', options, pages, store);
+    const decisions = await runSingleProvider('decisions', options, pages, store);
+    const result = { version: 1, provider: 'both', luna, decisions };
+    if (options.outPath) fs.writeFileSync(options.outPath, JSON.stringify(result, null, 2));
+    if (options.responsesPath) fs.writeFileSync(options.responsesPath, JSON.stringify(store, null, 2));
+    const output = scoreBakeoff(result, options, pages);
+    console.log(JSON.stringify(output, null, 2));
+    console.error(formatBakeoffTable(output.comparison));
+    return output;
+  }
   // Each run receives a fresh clone of the same synthetic case data.
-  const result = { ...(await runProvider(clone(pages), { call, config })),
-    notes: await runNotes(readNotesCases(options.notesPath), { call, config }), names: await runNames(readNamesCases(options.namesPath), { call, config }) };
+  const result = await runSingleProvider(options.provider, options, pages, store);
   if (options.outPath) fs.writeFileSync(options.outPath, JSON.stringify(result, null, 2));
   if (options.responsesPath) fs.writeFileSync(options.responsesPath, JSON.stringify(store, null, 2));
   const output = scoreAll(result, options, pages);
