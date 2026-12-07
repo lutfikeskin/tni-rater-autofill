@@ -14421,9 +14421,35 @@ test('refreshTab injects into a tab that stays loading once its top frame has pa
   assert.equal(await r.tick(), false);
   assert.equal(r.injected(), 0);
 
+  // A navigation not yet committed: the top frame is still the page being left ('complete'), so it
+  // is not read; once the new page commits, its own state decides.
+  r = rig(['complete', 'interactive']);
+  await r.h.refreshTab();
+  r.h.openTab({ ...quoteTab(1), status: 'loading', pendingUrl: 'https://www.foragentsonly.com/next' });
+  await r.tick();
+  assert.equal(r.reads.length, 0, 'the page being left is not read');
+  assert.equal(r.injected(), 0);
+  r.h.openTab({ ...quoteTab(1), status: 'loading' });
+  r.h.context.chrome.scripting.executeScript = async (opts) => { r.reads.push(opts); return [{ result: 'interactive' }]; };
+  await r.tick();
+  assert.equal(r.injected(), 1, 'the committed page is read and injected');
+
+  // A read that doesn't answer in time counts as still loading: the poll goes on.
+  r = rig(['loading']);
+  r.h.context.chrome.scripting.executeScript = () => new Promise(() => {});
+  await r.h.refreshTab();
+  await r.tick();
+  const bound = r.h.scheduled.find((t) => t.ms === 1500);
+  assert.ok(bound, 'the read is bounded');
+  bound.fn();
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  assert.equal(r.injected(), 0);
+  assert.equal(await r.tick(), true, 'asked again after an unanswered read');
+
   // The panel moving to another tab ends the poll: nothing goes into the old one.
   r = rig(['interactive']);
   await r.h.refreshTab();
+  assert.ok(r.h.scheduled.some((t) => t.ms === 1000), 'a poll was started');
   r.h.state.tab = { ...r.h.state.tab, id: 7 };
   await r.tick();
   assert.equal(r.reads.length, 0, 'no read of a tab no longer followed');

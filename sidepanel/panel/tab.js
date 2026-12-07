@@ -172,6 +172,9 @@ async function checkTopFrame(tabId, poll, tries, wait) {
   try {
     const tab = await chrome.tabs.get(tabId);
     if (!current() || tab.status !== 'loading') return;
+    // A navigation not yet committed (`pendingUrl`): the top frame still holds the page being left,
+    // whose 'complete' says nothing of the next one. Asked again next time.
+    if (tab.pendingUrl) return wait(tries);
     let timer;
     const answer = await Promise.race([
       chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, injectImmediately: true, func: () => document.readyState }),
