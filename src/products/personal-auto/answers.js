@@ -13,6 +13,9 @@ export const RIDESHARE_OR_DELIVERY = /\b(uber|lyft|rideshare|ride[\s-]*share|tnc
 /** Notes mentioning SR-22, FR-44, or a state financial-responsibility filing. */
 export const SR22_NOTES = /\b(sr[\s-]*22|fr[\s-]*44|state\s+filing)\b/i;
 
+/** Notes mentioning military service (a driver's active duty is No unless the notes say otherwise). */
+export const MILITARY_NOTES = /\b(military|armed forces|army|navy|naval|air force|marines?|coast guard|national guard|active\s*duty|deployed|deployment)\b/i;
+
 /** License box or notes mentioning an excluded driver. */
 export const EXCLUDED_WORD = /\bexclud(?:e|ed|ing)\b/i;
 

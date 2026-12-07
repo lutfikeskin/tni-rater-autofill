@@ -344,24 +344,88 @@ test('Progressive PA prior BI limits match both Set A (State Minimum wording) an
     return /** @type {any} */ (buildPlan(rec, progressivePa, {}).find((s) => 'selector' in s && s.selector === sel));
   };
 
+  const ABOVE = 'Greater than State Minimum, Less than 100/300 or 100 CSL';
+  const MID = 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL';
+  const TOP = 'Greater than or Equal to 250/500 or 300 CSL';
+  const B_LOW = 'Less than or Equal to 25/50 or 60 CSL';
+  const B_HIGH = 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL';
+  // TNI, 2026-12-07: State Minimum is always worded; any numbered limit is above it (30/60 and 50/100 alike).
   for (const [limit, wantA, wantB] of [
-    ['25/50', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Less than or Equal to 25/50 or 60 CSL'],
-    ['25/50/25', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Less than or Equal to 25/50 or 60 CSL'],
-    ['$25,000/$50,000/$25,000', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Less than or Equal to 25/50 or 60 CSL'],
-    ['50/100', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL'],
-    ['50/100/50', 'Greater than State Minimum, Less than 100/300 or 100 CSL', 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL'],
-    ['100/300', 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL', 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL'],
-    ['250/500', 'Greater than or Equal to 250/500 or 300 CSL', 'Greater than or Equal to 250/500 or 300 CSL'],
-    ['300/500', 'Greater than or Equal to 250/500 or 300 CSL', 'Greater than or Equal to 250/500 or 300 CSL'],
-    ['60k CSL', null, 'Less than or Equal to 25/50 or 60 CSL'],
-    ['100k CSL', 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL', 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL'],
-    ['300k CSL', 'Greater than or Equal to 250/500 or 300 CSL', 'Greater than or Equal to 250/500 or 300 CSL'],
+    ['25/50', ABOVE, B_LOW],
+    ['25/50/25', ABOVE, B_LOW],
+    ['$25,000/$50,000/$25,000', ABOVE, B_LOW],
+    ['15/30', ABOVE, B_LOW],
+    ['30/60', ABOVE, B_HIGH],
+    ['50/100', ABOVE, B_HIGH],
+    ['50/100/50', ABOVE, B_HIGH],
+    ['99/299', ABOVE, B_HIGH],
+    ['100/250', ABOVE, B_HIGH],
+    ['100/300', MID, MID],
+    ['100/300/100', MID, MID],
+    ['$100K/$300K', MID, MID],
+    ['249/500', MID, MID],
+    ['250/500', TOP, TOP],
+    ['300/500', TOP, TOP],
+    ['$500K/$1M', TOP, TOP],
+    ['60 CSL', ABOVE, B_LOW],
+    ['60k CSL', ABOVE, B_LOW],
+    ['61 CSL', ABOVE, B_HIGH],
+    ['99 CSL', ABOVE, B_HIGH],
+    ['100 CSL', MID, MID],
+    ['100k CSL', MID, MID],
+    ['299 CSL', MID, MID],
+    ['300 CSL', TOP, TOP],
+    ['1000 CSL', TOP, TOP],
+    ['1,000,000 CSL', TOP, TOP],
+    ['$1M CSL', TOP, TOP],
+    ['$1M', TOP, TOP],
+    ['1M', TOP, TOP],
     ['State Minimum', 'State Minimum Limits', null],
-    ['15/30', null, 'Less than or Equal to 25/50 or 60 CSL'],
+    ['state minimum limits', 'State Minimum Limits', null],
   ]) {
     const step = stepFor(limit);
     assert.equal(step.source, 'derived', limit);
     assert.equal(matchOption(SET_A, step)?.text ?? null, wantA, `Set A for "${limit}"`);
     assert.equal(matchOption(SET_B, step)?.text ?? null, wantB, `Set B for "${limit}"`);
   }
+});
+
+test('Progressive PA prior BI limits that do not parse are left to the agent with a note, never a guessed tier', () => {
+  const sel = '#AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_BodilyInjuryLimits';
+  for (const limit of ['garbage', 'full coverage', '25-50', '50/25', '1/2/3/4', '100/300 CSL', '$/50', 'Minimum']) {
+    const rec = baseRecord();
+    rec.priorInsurance[0].limit = limit;
+    const step = /** @type {any} */ (buildPlan(rec, progressivePa, {}).find((x) => 'selector' in x && x.selector === sel));
+    assert.equal(step.source, 'fact', limit);
+    assert.equal(step.value ?? null, null, limit);
+    assert.match(step.note ?? '', /Prior BI limits/, limit);
+  }
+});
+
+test('Household Members: active military duty is No (TNI standard) unless the notes mention military service', () => {
+  const sel = (i) => `input[id^="People_Drivers_List_${i}_Embedded_Questions_List_MilitaryStatus_"]`;
+  const pick = (notes, i) => {
+    const rec = baseRecord();
+    rec.notes.text = notes;
+    return /** @type {any} */ (bySel(buildPlan(rec, progressivePa, {}), sel(i)));
+  };
+  for (const i of [0, 1]) {
+    const std = pick(null, i);
+    assert.deepEqual([std.value, std.source, std.concept, std.tni], [false, 'standard', 'driver.military-gov', 'progressive-pa.military-status']);
+    assert.equal(std.note ?? null, null);
+  }
+  for (const notes of ['Insured is in the Army reserve', 'Spouse is on active duty', 'Husband is deployed overseas', 'National Guard member']) {
+    const step = pick(notes, 0);
+    assert.deepEqual([step.value, step.source], [null, 'fact'], notes);
+    assert.match(step.note, /military service \(".+"\)/, notes);
+  }
+  assert.match(pick('Insured is in the Army reserve', 0).note, /"Army"/);
+  // Not military: an SR-22 note, an occupation, and words that only contain a branch's name.
+  for (const notes of ['Needs SR-22 filing', 'Armyworm damage on the lawn', 'Drove through Normandy once']) {
+    const step = pick(notes, 0);
+    assert.deepEqual([step.value, step.source], [false, 'standard'], notes);
+  }
+  const rec = baseRecord();
+  rec.drivers[0].occupation = 'Army officer';
+  assert.equal(/** @type {any} */ (bySel(buildPlan(rec, progressivePa, {}), sel(0))).value, false, 'notes only, not occupation');
 });

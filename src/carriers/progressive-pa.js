@@ -22,6 +22,7 @@ import {
   EXTRA_RESIDENTS,
   RIDESHARE_OR_DELIVERY,
   SR22_NOTES,
+  MILITARY_NOTES,
   commuteDaysValue,
   commuteMilesValue,
   dashedPhone,
@@ -115,15 +116,33 @@ function nonEmployedStatus(occ) {
   return cat ? PROGRESSIVE_NON_EMPLOYED[cat] : null;
 }
 
-/** @param {string} digits @param {string | undefined} k */
-function priorLimitDollars(digits, k) {
-  const n = Number(String(digits).replace(/,/g, ''));
+/**
+ * One prior-limit amount in dollars: "$1M", "500K", "1,000,000", "300", "1000". A bare number
+ * below 10000 is in thousands (how the intake writes "100/300" and "1000 CSL"); k is thousands, M
+ * millions; 10000 and up is dollars. Anything else is null.
+ * @param {string} text
+ */
+function priorLimitDollars(text) {
+  const m = text.trim().match(/^\$?\s*(\d[\d,]*(?:\.\d+)?)\s*([km])?$/i);
+  if (!m) return null;
+  const n = Number(m[1].replace(/,/g, ''));
   if (!Number.isFinite(n) || n <= 0) return null;
-  return k || n < 1000 ? n * 1000 : n;
+  const unit = m[2]?.toLowerCase();
+  return unit === 'm' ? n * 1_000_000 : unit === 'k' ? n * 1000 : n < 10_000 ? n * 1000 : n;
 }
 
+const PRIOR_BI_ABOVE_MIN = 'Greater than State Minimum, Less than 100/300 or 100 CSL';
+const PRIOR_BI_MID = 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL';
+const PRIOR_BI_TOP = 'Greater than or Equal to 250/500 or 300 CSL';
+const PRIOR_BI_B_LOW = 'Less than or Equal to 25/50 or 60 CSL';
+const PRIOR_BI_B_HIGH = 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL';
+
 /**
- * Map intake prior BI limit to Progressive PA's 4 tiers (supporting both Set A and Set B option wording).
+ * Map intake prior BI limit to Progressive PA's tiers, which the page words two ways: Set A
+ * ("State Minimum Limits", "Greater than State Minimum, ...") and Set B ("Less than or Equal to
+ * 25/50 or 60 CSL", ...). TNI's rule (2026-12-07): the state minimum is always worded, so only
+ * "State Minimum" picks that tier; any numbered limit is above it, whatever it is (30/60 and 50/100
+ * alike). Set A's value is the answer and Set B's tier its alias; the page shows one set.
  * @param {string | null | undefined} limit
  * @returns {{ value: string, aliases: string[] } | null}
  */
@@ -132,44 +151,20 @@ function priorBiTier(limit) {
   if (!s) return null;
   if (/^state\s+minimum\b/i.test(s)) return { value: 'State Minimum Limits', aliases: [] };
 
-  const csl = s.match(/^\$?([\d,]+)\s*(k)?\s*csl$/i);
-  if (csl) {
-    const amount = priorLimitDollars(csl[1], csl[2]);
-    if (!amount) return null;
-    if (amount >= 300000) return { value: 'Greater than or Equal to 250/500 or 300 CSL', aliases: [] };
-    if (amount >= 100000) return { value: 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL', aliases: [] };
-    if (amount > 60000) {
-      return {
-        value: 'Greater than State Minimum, Less than 100/300 or 100 CSL',
-        aliases: ['Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL'],
-      };
-    }
-    return { value: 'Less than or Equal to 25/50 or 60 CSL', aliases: [] };
-  }
+  // A single amount is a combined single limit ("$1M", "300 CSL"); two amounts split per
+  // person/per accident, and a third (property damage) is ignored.
+  const parts = s.replace(/\s*csl$/i, '').split('/');
+  const dollars = parts.map(priorLimitDollars);
+  if (dollars.some((d) => d === null)) return null;
+  const isSplit = parts.length > 1;
+  if (isSplit && (parts.length > 3 || /csl/i.test(s))) return null;
+  const [first = 0, second = 0] = /** @type {number[]} */ (dollars);
+  if (isSplit && second < first) return null;
 
-  const split = s.match(/^\$?([\d,]+)(k)?\s*\/\s*\$?([\d,]+)(k)?(?:\s*\/\s*\$?[\d,]+k?)?$/i);
-  if (split) {
-    const perPerson = priorLimitDollars(split[1], split[2]);
-    const perAcc = priorLimitDollars(split[3], split[4]);
-    if (!perPerson || !perAcc || perAcc < perPerson) return null;
-    if (perPerson >= 250000 && perAcc >= 500000) return { value: 'Greater than or Equal to 250/500 or 300 CSL', aliases: [] };
-    if (perPerson >= 100000 && perAcc >= 300000) return { value: 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL', aliases: [] };
-    if (perPerson > 25000 || (perPerson === 25000 && perAcc > 50000)) {
-      return {
-        value: 'Greater than State Minimum, Less than 100/300 or 100 CSL',
-        aliases: ['Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL'],
-      };
-    }
-    if (perPerson === 25000 && perAcc === 50000) {
-      return {
-        value: 'Greater than State Minimum, Less than 100/300 or 100 CSL',
-        aliases: ['Less than or Equal to 25/50 or 60 CSL'],
-      };
-    }
-    return { value: 'Less than or Equal to 25/50 or 60 CSL', aliases: [] };
-  }
-
-  return null;
+  if (isSplit ? first >= 250_000 && second >= 500_000 : first >= 300_000) return { value: PRIOR_BI_TOP, aliases: [] };
+  if (isSplit ? first >= 100_000 && second >= 300_000 : first >= 100_000) return { value: PRIOR_BI_MID, aliases: [] };
+  const setBLow = isSplit ? first <= 25_000 && second <= 50_000 : first <= 60_000;
+  return { value: PRIOR_BI_ABOVE_MIN, aliases: [setBLow ? PRIOR_BI_B_LOW : PRIOR_BI_B_HIGH] };
 }
 
 /** Map intake prior insurer duration to Progressive PA's 4 bands. @param {string | null | undefined} raw */
@@ -384,6 +379,7 @@ function driverRowRules(i) {
   const psi = `#People_Drivers_List_${i}_ProductSpecificInformation_List_0_Embedded_Questions_List_`;
   const missing = (/** @type {ClientRecord} */ r) => !driverAt(r, i);
   const sr22Flag = (/** @type {ClientRecord} */ r) => SR22_NOTES.test(notesOf(r));
+  const militaryMention = (/** @type {ClientRecord} */ r) => notesOf(r).match(MILITARY_NOTES)?.[0] ?? null;
   return [
     { concept: 'driver.name', steps: ['Household Members'], selector: `${p}FirstName`, name: `Driver ${i + 1}: first name`, source: 'derived', value: (r) => driverFirstMiddle(driverAt(r, i)).first, ignore: missing },
     { concept: 'driver.name', steps: ['Household Members'], selector: `${p}MiddleInitial`, name: `Driver ${i + 1}: middle initial`, optional: true, source: 'derived', value: (r) => driverFirstMiddle(driverAt(r, i)).middle, ignore: (r) => !driverFirstMiddle(driverAt(r, i)).middle },
@@ -462,6 +458,14 @@ function driverRowRules(i) {
       source: (r) => (sr22Flag(r) ? 'fact' : 'standard'),
       value: (r) => (sr22Flag(r) ? null : false),
       note: (r) => (sr22Flag(r) ? 'Notes mention SR-22 / FR-44 / state filing — confirm for this driver.' : null),
+    },
+    {
+      concept: 'driver.military-gov', steps: ['Household Members'], selector: `input[id^="People_Drivers_List_${i}_Embedded_Questions_List_MilitaryStatus_"]`,
+      name: `Driver ${i + 1}: active military duty`, kind: 'bool',
+      tni: 'progressive-pa.military-status', ignore: missing,
+      source: (r) => (militaryMention(r) ? 'fact' : 'standard'),
+      value: (r) => (militaryMention(r) ? null : false),
+      note: (r) => (militaryMention(r) ? `Notes mention military service ("${militaryMention(r)}") — confirm whether this driver is on active military duty.` : null),
     },
     {
       concept: 'driver.year-licensed', steps: ['Household Members'], selector: `${psi}DriverYearsLicensed`, name: `Driver ${i + 1}: years licensed`, kind: 'choice', ignore: missing,
