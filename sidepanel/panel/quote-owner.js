@@ -16,9 +16,12 @@
 //   reach it; noteQuoteTab, noteNewTab). A tab opened from a quote tab shares its quote's owner.
 // Where the carrier's start page also opens an existing quote from its list (GEICO's gateway: the
 // Start Quote button, and a row of its list of quotes, each in a new tab that goes to /quote), the
-// start page's own words decide (`quoteStartClick`): the tab binds only when the agent's last click
-// where the quote was opened was that button (noteQuoteClick), within a minute, once. A quote opened
-// from the list, or by any other way, is no one's (TNI, 2026-12-07: a listed quote may be the last
+// start page's own words decide (`quoteStartClick`): a new tab is started with the intake loaded
+// only when the agent's last click on the tab that opened it, a moment before, was that button
+// (noteQuoteClick, noteNewTab, claimStart: `quoteStarts`, which that one click is used up by). The tab then
+// binds when it reaches a quote, however long that takes and however it bounces through the start
+// page on the way (`quoteResume`), while that intake is still the one loaded. A quote opened from
+// the list, or by any other way, is no one's (TNI, 2026-12-07: a listed quote may be the last
 // client's, and arrival fills wrote limits and coverages into it). Unsure is not bound.
 // A tab first seen on a quote page with neither (open before the panel saw it, or before the intake
 // was loaded) is no one's, and waits for the agent. Off the raters a tab keeps what it had: the agent
@@ -68,54 +71,84 @@ function quotePage(url) {
   return !pages || pages.test(url);
 }
 
-// How long after the agent's click on the start button a quote may open: GEICO took 8 to 20 s to
-// reach /quote from Start Quote (usage events, 2026-10 to 12).
-const START_WITHIN_MS = 60_000;
+// How long after the agent's click on the start button a tab it opened may be created (GEICO's new
+// tab showed its first page 1 s after the click, 8 s at most; usage events, 2026-10 to 12), and how
+// long a click on the tab itself may wait for the tab to go into the quote.
+const NEW_TAB_WITHIN_MS = 20_000;
+const IN_PLACE_WITHIN_MS = 300_000;
 
-// A button the agent clicked on a tab (the recorder's agent_click; text as the page shows it).
-/** @param {number | undefined} tabId @param {string} text */
-function noteQuoteClick(tabId, text) {
+// A button the agent clicked on a tab (the recorder's agent_click; text as the page shows it, `url`
+// the tab's address, which says whose start button it is). Not knowing is not the start button.
+/** @param {number | undefined} tabId @param {string} text @param {string | undefined} [url] */
+function noteQuoteClick(tabId, text, url) {
   if (!Number.isInteger(tabId)) return;
-  state.quoteClicks.set(tabId, { text: String(text ?? ''), at: Date.now() });
+  const product = state.intake ? productOf(state.intake.record) : null;
+  const start = (url ? carrierForUrl(url, { product }) : null)?.quoteStartClick;
+  const clicked = String(text ?? '');
+  state.quoteClicks.set(tabId, { text: clicked, at: Date.now(), start: !!start && start.test(clicked), intakeId: currentIntake() });
+  // A click of the agent's out on the carrier's start page, after the quote went away to it, is
+  // theirs: the quote's evidence no longer holds for the next one.
+  if (state.quoteEntries.has(tabId)) state.quoteResume.delete(tabId);
 }
 
 // Whether the quote this tab just reached was started with the intake loaded. Where the carrier
 // names no start button, reaching the quote from its start page is evidence enough. Where it does,
-// the agent's last click on the tab, or on the tab that opened it, was that button (used up here:
-// one click starts one quote).
-/** @param {number} tabId @param {string} url the quote page reached */
-function quoteStarted(tabId, url) {
+// the tab was opened by the agent's click on it with this intake loaded (`quoteStarts`), or was
+// this intake's quote before and went out to the start page and back with no click of the
+// agent's (`quoteResume`), or the agent's last click on the tab itself was that button (used up
+// here: one click starts one quote). Another intake loaded since: not this one's.
+/** @param {number} tabId @param {string} url the quote page reached @param {string} intakeId */
+function quoteStarted(tabId, url, intakeId) {
   const product = state.intake ? productOf(state.intake.record) : null;
-  const start = carrierForUrl(url, { product })?.quoteStartClick;
-  const opener = state.quoteOpeners.get(tabId);
-  state.quoteOpeners.delete(tabId);
-  if (!start) return true;
-  const from = opener ?? tabId;
-  const click = state.quoteClicks.get(from);
-  if (!click || Date.now() - click.at > START_WITHIN_MS || !start.test(click.text)) return false;
-  state.quoteClicks.delete(from);
+  if (!carrierForUrl(url, { product })?.quoteStartClick) return true;
+  const opened = state.quoteStarts.get(tabId);
+  const returned = state.quoteResume.get(tabId);
+  state.quoteStarts.delete(tabId);
+  state.quoteResume.delete(tabId);
+  const click = state.quoteClicks.get(tabId);
+  const inPlace = !!click?.start && click.intakeId === intakeId && Date.now() - click.at <= IN_PLACE_WITHIN_MS;
+  if (inPlace) state.quoteClicks.delete(tabId);
+  if (opened !== intakeId && returned !== intakeId && !inPlace) return false;
+  state.quoteResume.set(tabId, intakeId);
   return true;
+}
+
+// A new tab's first address came: the agent's last click on the tab that opened it, at most 20 s
+// ago, was the carrier's start button, so the tab starts a quote with the intake loaded at that
+// click (used up: one click, one tab; the intake is kept with the tab until it reaches a quote).
+/** @param {number} tabId */
+function claimStart(tabId) {
+  const opener = state.quoteOpeners.get(tabId);
+  if (opener === undefined) return;
+  state.quoteOpeners.delete(tabId);
+  const click = state.quoteClicks.get(opener);
+  if (!click?.start || Date.now() - click.at > NEW_TAB_WITHIN_MS) return;
+  state.quoteClicks.delete(opener);
+  if (click.intakeId) state.quoteStarts.set(tabId, click.intakeId);
 }
 
 // A tab's address, as Chrome says it (tabs.onUpdated) or as the panel finds the tab (refreshTab).
 /** @param {number | undefined} tabId @param {string | undefined} url */
 function noteQuoteTab(tabId, url) {
   if (!Number.isInteger(tabId) || !url) return;
+  claimStart(tabId);
   const quote = quotePage(url);
   if (quote == null) return;
   if (!quote) {
     // On the carrier's pages outside a quote: the next quote here starts with the intake then loaded.
+    state.startPages.add(tabId);
     if (state.quoteEntries.has(tabId) && !state.quoteOwners.has(tabId)) return;
     state.quoteOwners.delete(tabId);
     state.quoteEntries.add(tabId);
     persist();
     return;
   }
+  state.startPages.delete(tabId);
   if (!state.quoteEntries.has(tabId)) return;
   // Into a quote from there: it was started with the intake loaded now (none: no one's).
   state.quoteEntries.delete(tabId);
   const intakeId = currentIntake();
-  if (intakeId && quoteStarted(tabId, url)) state.quoteOwners.set(tabId, intakeId);
+  if (intakeId && quoteStarted(tabId, url, intakeId)) state.quoteOwners.set(tabId, intakeId);
   persist();
 }
 
@@ -129,9 +162,13 @@ function noteNewTab(tab) {
   const id = tab?.id;
   if (!Number.isInteger(id) || state.quoteOwners.has(id) || state.quoteEntries.has(id)) return;
   const opener = tab.openerTabId;
-  const owner = opener === undefined ? undefined : state.quoteOwners.get(opener);
+  // Whether the agent's click on the start button opened it is told when its first address comes
+  // (claimStart), which may be after the click's message reaches the panel.
+  if (opener !== undefined) state.quoteOpeners.set(id, opener);
+  // A start page's tab is no quote's, whatever a fill there bound it to: what it opens inherits nothing.
+  const owner = opener === undefined || state.startPages.has(opener) ? undefined : state.quoteOwners.get(opener);
   if (owner) state.quoteOwners.set(id, owner);
-  else if (opener !== undefined && state.quoteEntries.has(opener)) { state.quoteEntries.add(id); state.quoteOpeners.set(id, opener); }
+  else if (opener !== undefined && state.quoteEntries.has(opener)) state.quoteEntries.add(id);
   else if (!quotePage(tab.pendingUrl || tab.url)) state.quoteEntries.add(id);
   else return;
   persist();
@@ -164,6 +201,9 @@ function forgetQuoteTab(tabId) {
   state.portalTabs.delete(tabId);
   state.quoteClicks.delete(tabId);
   state.quoteOpeners.delete(tabId);
+  state.quoteStarts.delete(tabId);
+  state.quoteResume.delete(tabId);
+  state.startPages.delete(tabId);
   const owned = state.quoteOwners.delete(tabId);
   const entering = state.quoteEntries.delete(tabId);
   if (owned || entering) persist();

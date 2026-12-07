@@ -387,8 +387,11 @@ const state = storeState({
   // automatic fills wait on a quote page whose quote wasn't started with the intake loaded.
   quoteOwners: new Map(),
   quoteEntries: new Set(), // tabs whose next quote starts with the intake loaded when they reach it
-  quoteClicks: new Map(), // tab id -> the agent's last button click there ({ text, at }), the evidence a quote was started (quote-owner.js)
-  quoteOpeners: new Map(), // tab id -> the tab that opened it, while it waits to reach a quote (quote-owner.js)
+  quoteClicks: new Map(), // tab id -> the agent's last button click there ({ text, at, start: it was the carrier's start button, intakeId: the intake loaded then }), the evidence a quote was started (quote-owner.js)
+  quoteOpeners: new Map(), // tab id -> the tab that opened it, until its first address (quote-owner.js)
+  quoteStarts: new Map(), // tab id -> the intake whose start-button click opened the tab, until it reaches a quote (quote-owner.js)
+  quoteResume: new Map(), // tab id -> the intake whose quote the tab was in, while it is out on the carrier's start page and may come back to it (quote-owner.js)
+  startPages: new Set(), // tabs last seen on one of the carrier's pages outside a quote (quote-owner.js)
   portalTabs: new Map(), // tabs a rater's logo opened -> the page it opened (quote-owner.js portalHold)
   viewTabs: new Map(), // tab id -> its order in this quote, for events' `view` (viewOf)
   layoutLatest: null, // the capture asked for last (waiting or queued), which later changes feed

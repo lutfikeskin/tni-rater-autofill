@@ -422,7 +422,7 @@ function onRecorderMessage(msg, sender, sendResponse) {
     log({ type: 'agent_click', carrier, page, view: viewOf(sender.tab.id, page), ...(step ? { step } : {}), text: redactor(redactionTerms(state.intake.record))(String(msg.text ?? '')).slice(0, 60) });
     agentHelperDone(state.tab.carrier, page, step, msg.text);
     // What starts a quote on a carrier's start page is the agent's own click (quote-owner.js).
-    noteQuoteClick(sender.tab.id, String(msg.text ?? ''));
+    noteQuoteClick(sender.tab.id, String(msg.text ?? ''), sender.tab.url ?? (state.tab?.id === sender.tab.id ? state.tab.url : undefined));
     // Only the Yes to GEICO's discard question: "Discard Changes" only asks it, and "No, please don't
     // discard." keeps the form, which would otherwise be filled as the next unit picked.
     if (/^\s*yes\b.*\bdiscard\b/i.test(String(msg.text ?? '')) && Array.isArray(msg.forms)) releaseDiscardedForms(msg.forms);
