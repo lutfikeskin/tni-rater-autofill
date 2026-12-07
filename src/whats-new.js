@@ -8,6 +8,13 @@
 
 /** @type {Record<string, string[]>} version (x.y.z) -> its lines, in the order said */
 const WHATS_NEW = {
+  '0.9.46': [
+    'A quote opened from the GEICO or Progressive list waits for your Fill.',
+    'AI checks notes and driver names faster, and flags quote mismatches.',
+    'Intake now suggests business class and carrier order (advisory only).',
+    'Progressive stops on payment pages and verifies helper clicks.',
+    'GEICO & Progressive Personal Auto: PIP, prior BI, license and unit fixes.',
+  ],
   '0.9.45': [
     'GEICO: Kentucky PIP and Florida Additional PIP keep their presets.',
     'GEICO Kentucky: tax exemption and Armed Forces course fill No.',
