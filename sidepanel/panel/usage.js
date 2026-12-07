@@ -12,7 +12,7 @@ import { releaseDiscardedForms } from './record.js';
 import { noteChangedAfterDone, noteQuoteDone, noteQuoteState, onQuotePage, renderSteps, scheduleAutoFill, scheduleLayout, seedQuoteState, showStopPage, stopPageIsOurs, tabMaps, viewOf } from './coordinator.js';
 import { answeredOnPage, fillPage, unitArrival } from './fill.js';
 import { syncAiBanner } from './assistant.js';
-import { noteQuoteClick } from './quote-owner.js';
+import { noteQuoteClick, quoteOwnerIssue } from './quote-owner.js';
 import { changeScopes, pageEditScopes, tabStep } from './scope.js';
 import { currentReportKey, stopNoteFor } from './report-model.js';
 
@@ -286,11 +286,11 @@ function onRecorderMessage(msg, sender, sendResponse) {
     state.stopScreens?.delete(sender.tab.id);
     // Arriving at a carrier stop page (a new document, a reload, or a move from another page; not
     // its "-Reload" re-render): logged as a fill run that stopped, with the page name only, and
-    // only once the tab is shown to be this intake's quote. A step that is the agent's (stopSteps)
+    // only once the tab is shown to be this intake's quote (not a listed or the last client's: its stop is theirs). A step that is the agent's (stopSteps)
     // is logged as the step arrives (noteStep), and its note shown here too.
     const stopPage = samePage(msg.page);
     if (stopNoteFor(state.tab.carrier, stopPage)) {
-      if (state.tab.carrier.stopPages?.[stopPage] && (!msg.from || samePage(msg.from) !== stopPage) && stopPageIsOurs()) {
+      if (state.tab.carrier.stopPages?.[stopPage] && (!msg.from || samePage(msg.from) !== stopPage) && stopPageIsOurs() && !quoteOwnerIssue(sender.tab.id)) {
         log(...fillEvents([{ fields: 0, blockers: [`stop: ${stopPage}`] }], { carrier, page: stopPage, view: viewOf(sender.tab.id, stopPage), overwrite: false, auto: 'stop', ms: 0, redact: (text) => text }));
       }
       showStopPage();

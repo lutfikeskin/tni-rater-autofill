@@ -8564,6 +8564,19 @@ test('GEICO\'s Add USDOT Number screen: read from its layout\'s buttons, logged 
   assert.equal(stopScreen(geico, ['Add USDOT Number later', 'Skip']), null);
 });
 
+// Session 0d1e3c78 (2026-12-02): a quote opened from GEICO's list is not shown to be this intake's.
+// Its stop screen is still shown to the agent, but is not logged as this intake's fill run.
+test('a stop screen on a quote not shown to be this intake\'s is shown but not logged as its fill run', async () => {
+  const { context, logged } = layoutHarness(() => []);
+  context.state.tab = { id: 1, url: '/quote', carrier: { ...geico, layoutUrl: /./ } };
+  context.knownStep = knownStep;
+  context.quoteOwnerIssue = () => ({ owner: null, intakeId: 'int-p1' });
+  context.buttons = ['Menu', 'Add USDOT Number', 'Skip'];
+  await context.recordLayout('/quote', 'arrived+removed');
+  assert.deepEqual({ ...context.state.stopScreens.get(1) }, { name: 'USDOT Number', page: '/quote' });
+  assert.deepEqual(logged.filter((e) => e.type === 'fill_run'), []);
+});
+
 // W44-04, GEICO IL (TNI, 2026-10-26): after Additional Business Info GEICO showed a page with no step
 // and no questions, only Menu, GEICO's phone number and "Return to GEICO Gateway" (GEICO won't quote
 // the business online), and the panel said nothing. Its layout names it (`stopButtons`, `stopped`):

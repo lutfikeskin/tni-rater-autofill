@@ -787,7 +787,8 @@ function noteStopScreen({ tabId, carrier, page }, step, buttons) {
   const was = state.stopScreens.get(tabId);
   if (name === (was?.name ?? null) && (!name || was.page === page)) return;
   if (name) state.stopScreens.set(tabId, { name, page }); else state.stopScreens.delete(tabId);
-  if (name) usage.log(...fillEvents([{ fields: 0, blockers: [`stop: ${name}`] }], { carrier: carrier.id, page, view: viewOf(tabId, page, carrier), overwrite: false, auto: 'stop', ms: 0, redact: (text) => text, step }));
+  // Not logged as this intake's on a quote that isn't shown to be (quote-owner.js): the stop is another client's.
+  if (name && !quoteOwnerIssue(tabId)) usage.log(...fillEvents([{ fields: 0, blockers: [`stop: ${name}`] }], { carrier: carrier.id, page, view: viewOf(tabId, page, carrier), overwrite: false, auto: 'stop', ms: 0, redact: (text) => text, step }));
   if (tabId === state.tab?.id) renderSite();
 }
 
