@@ -629,8 +629,15 @@ function whenFrameLate(fn) { frameLate = fn; }
 async function framesReady(tabId) {
   let frames;
   try {
-    frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, injectImmediately: true,
+    const probe = chrome.scripting.executeScript({ target: { tabId, allFrames: true }, injectImmediately: true,
       func: () => [document.readyState === 'loading', location.href === 'about:blank'] });
+    // The read itself is bounded too: a page that never answers it would hold the call for good.
+    // Past the bound the callers go on to their own bounded calls (no frame is left out).
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), FRAME_READY_MS); });
+    frames = await Promise.race([probe, late]).finally(() => clearTimeout(timer));
+    if (!frames) { Promise.resolve(probe).catch(() => {}); noteFrameTimeout(tabId, 'frame not ready'); return null; }
   } catch { return null; /* no page to ask: the call itself says why */ }
   const unsure = frames.filter((f) => f.frameId !== 0 && f.documentId && !readyDocs.has(f.documentId) && !stuckDocs.has(f.documentId) && (f.result?.[0] || f.result?.[1]));
   await Promise.all(unsure.map((f) => new Promise((resolve) => {
