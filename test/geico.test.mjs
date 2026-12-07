@@ -2191,8 +2191,8 @@ test('GEICO KY Armed Forces defensive driving course (W50-02): No, unless the no
   }
 });
 
-// TNI, 2026-11-25 (W49-12): Stacked PIP (MN and any state showing it) and Extended PIP (FL) keep
-// GEICO's page preset via pipKept, matching Is Stacked, PIP Options and Excluded Work Loss.
+// Stacked PIP stays as GEICO has it in any state that shows it (TNI, 2026-11-25, W49-12); Extended PIP
+// follows pipPreset (FL, KY, MN, OR) and is the agent's elsewhere.
 test('GEICO Stacked PIP and Extended PIP (W49-12): keep GEICO\'s preset via pipKept', () => {
   const mn = plan(with_({ 'garaging.state': 'MN' }));
   const stackedMn = one(mn, 'Stacked PIP', QC);
@@ -2202,7 +2202,7 @@ test('GEICO Stacked PIP and Extended PIP (W49-12): keep GEICO\'s preset via pipK
   // Any other state that renders Stacked PIP also keeps GEICO's preset.
   assert.equal(one(plan(with_({ 'garaging.state': 'CO' })), 'Stacked PIP', QC).ignore, true);
 
-  // Extended PIP in FL keeps GEICO's preset; outside FL stays a client fact (matching PIP Options).
+  // Extended PIP in FL (and KY, MN, OR) keeps GEICO's preset; elsewhere it stays a client fact (matching PIP Options).
   const fl = plan(with_({ 'garaging.state': 'FL' }));
   const extFl = one(fl, 'Extended PIP', QC);
   assert.deepEqual([extFl.concept, extFl.q, extFl.ask, extFl.control, extFl.ignore, extFl.value, extFl.source, extFl.note],
