@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { carrierForUrl } from '../../src/carriers.js';
 import { state, store } from '../../sidepanel/panel/core.js';
 import { fillPage } from '../../sidepanel/panel/fill.js';
 import { scheduleAutoFill, showOwnerNote } from '../../sidepanel/panel/coordinator.js';
-import { bindQuoteTab, forgetQuoteTab, noteNewTab, noteQuoteTab, openPortal, portalHold, quoteOwnerIssue, restoreQuoteOwners, settleQuoteEntries } from '../../sidepanel/panel/quote-owner.js';
+import { bindQuoteTab, forgetQuoteTab, noteNewTab, noteQuoteClick, noteQuoteTab, openPortal, portalHold, quoteOwnerIssue, restoreQuoteOwners, settleQuoteEntries } from '../../sidepanel/panel/quote-owner.js';
 
 // Audit 2026-11-07 FLOW-03: the agent loads client B while client A's Progressive quote is still open
 // in a tab (to email or print it). Every automatic fill (a page as it opens, a follow-up, a held
@@ -35,6 +35,11 @@ beforeEach(() => {
   document.body.innerHTML = '<button id="pop-out"></button><button id="dock-back"></button><div id="report"></div><div id="past"></div>';
   state.quoteOwners.clear();
   state.quoteEntries.clear();
+  state.quoteClicks.clear();
+  state.quoteOpeners.clear();
+  state.quoteStarts.clear();
+  state.quoteArrivals.clear();
+  state.quoteTabs.clear();
   state.cards = {};
   state.filling = false;
   state.autoPaused = false;
@@ -239,4 +244,291 @@ test('progressive-pa layoutUrl treats /home/ as outside the quote and /Quote/Ind
   // An unstarted tab already on /Quote/Index/ is flagged as an unowned quote page.
   state.tab = { id: 11, url: PA_QUOTE, carrier: carrierForUrl(PA_QUOTE, { product: 'personal-auto' }), background: false, windowId: 1 };
   expect(quoteOwnerIssue(11)).toEqual({ owner: null, intakeId: 'PA-1' });
+});
+
+// GEICO's gateway (2026-12-07, usage events 2026-09-30 to 12-04): the Start Quote button and a row of
+// the gateway's list of quotes each open a new tab that goes /dashboard, /quote, / (the gateway's
+// own page: a bounce), /quote (294 of 312 Start Quote opens, 14 of 14 list opens; the bounce lasts
+// 1 to 11 s with no click). The agent's click is what tells them apart. A listed quote may be the
+// last client's: arrival fills wrote limits, UM/UIM, COMP, COLL, Rental and ERS into it.
+const GATEWAY = 'https://gateway2.geico.com/';
+const GEICO_DASHBOARD = 'https://sales.geico.com/dashboard';
+const GEICO_QUOTE = 'https://sales.geico.com/quote';
+const GEICO_ROOT = 'https://sales.geico.com/';
+const ROW = 'C00L00Q000000 (Commercial) SAMPLE NAME- SAMPLE.NAME@E';
+// What the panel sees of the agent's click on the gateway tab, the new tab and its way into the quote
+// (the pages the new tab shows, in order: the events' sequence by default).
+const openFromGateway = (opener, id, clicked, pages = [GEICO_DASHBOARD, GEICO_QUOTE, GEICO_ROOT, GEICO_QUOTE]) => {
+  noteQuoteTab(opener, GATEWAY);
+  noteQuoteClick(opener, clicked, GATEWAY);
+  noteNewTab({ id, openerTabId: opener, pendingUrl: pages[0] });
+  for (const url of pages) noteQuoteTab(id, url);
+};
+
+test('GEICO: Start Quote binds the new tab to the loaded intake through the whole dashboard, quote, root, quote sequence, so the quote fills as it opens', () => {
+  state.intake = intake('A');
+  openFromGateway(1, 2, 'Start Quote');
+  expect(state.quoteOwners.get(2)).toBe('A');
+  onTab(2, GEICO_QUOTE);
+  expect(quoteOwnerIssue(2)).toBeNull();
+  showOwnerNote();
+  expect(state.cards.owner).toBeNull();
+  // The short sequence (a quote with no bounce) binds too.
+  openFromGateway(1, 3, 'Start Quote', [GEICO_DASHBOARD, GEICO_QUOTE]);
+  expect(state.quoteOwners.get(3)).toBe('A');
+});
+
+// Session 5bc42152: the agent opened a quote from the list; the opening fill wrote 6 answers into it.
+test('GEICO: a quote opened from the list is bound to no intake and nothing fills there by itself', async () => {
+  state.intake = intake('A');
+  openFromGateway(1, 2, ROW);
+  expect(state.quoteOwners.has(2)).toBe(false);
+  onTab(2, GEICO_QUOTE);
+  expect(quoteOwnerIssue(2)).toEqual({ owner: null, intakeId: 'A' });
+  await heldThere('/quote');
+  // The agent's own Fill this page (or the claim) is still theirs to choose.
+  state.cards.owner.actions[0].onClick();
+  expect(state.quoteOwners.get(2)).toBe('A');
+});
+
+// Session bd009d6b: the agent replaced the intake, then opened the previous client's quote from the list.
+test('GEICO: the previous client\'s quote opened from the list after the intake was replaced stays held', async () => {
+  state.intake = intake('A');
+  openFromGateway(5, 6, 'Start Quote');
+  expect(state.quoteOwners.get(6)).toBe('A');
+  state.intake = intake('B');
+  openFromGateway(5, 7, ROW);
+  onTab(7, GEICO_QUOTE);
+  expect(state.quoteOwners.get(6)).toBe('A');
+  expect(quoteOwnerIssue(7)).toEqual({ owner: null, intakeId: 'B' });
+  await heldThere('/quote');
+});
+
+// 8cc245d8: a fill on the gateway tab (its opening fill) bound it to the intake before Start Quote
+// was clicked, and 329 of 335 Start Quote clicks had one. The new tab must still bind, and a listed
+// quote opened from such a gateway tab must not inherit the gateway tab's binding.
+test('GEICO: a gateway tab a fill went through on opens Start Quote tabs that bind and list tabs that do not', () => {
+  state.intake = intake('A');
+  noteQuoteTab(5, GATEWAY);
+  bindQuoteTab(5, 'A');
+  noteQuoteClick(5, 'Start Quote', GATEWAY);
+  noteNewTab({ id: 6, openerTabId: 5, pendingUrl: GEICO_DASHBOARD });
+  for (const url of [GEICO_DASHBOARD, GEICO_QUOTE, GEICO_ROOT, GEICO_QUOTE]) noteQuoteTab(6, url);
+  expect(state.quoteOwners.get(6)).toBe('A');
+  // A listed quote, whatever the new tab shows first (a quote address with no dashboard before it too).
+  noteQuoteClick(5, ROW, GATEWAY);
+  noteNewTab({ id: 7, openerTabId: 5, pendingUrl: GEICO_QUOTE });
+  noteQuoteTab(7, GEICO_QUOTE);
+  expect(state.quoteOwners.has(7)).toBe(false);
+  noteQuoteClick(5, ROW, GATEWAY);
+  noteNewTab({ id: 8, openerTabId: 5, pendingUrl: GEICO_DASHBOARD });
+  for (const url of [GEICO_DASHBOARD, GEICO_QUOTE, GEICO_ROOT, GEICO_QUOTE]) noteQuoteTab(8, url);
+  expect(state.quoteOwners.has(8)).toBe(false);
+});
+
+// 088a27ca, 8cc245d8, 4e42f573: the new tab reached /quote 70 to 272 s after the click.
+test('GEICO: a Start Quote tab that takes minutes to reach the quote still binds; the click opened it', () => {
+  state.intake = intake('A');
+  vi.useFakeTimers();
+  try {
+    noteQuoteTab(1, GATEWAY);
+    noteQuoteClick(1, 'Start Quote', GATEWAY);
+    noteNewTab({ id: 2, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+    noteQuoteTab(2, GEICO_DASHBOARD);
+    vi.advanceTimersByTime(272_000);
+    noteQuoteTab(2, GEICO_QUOTE);
+    expect(state.quoteOwners.get(2)).toBe('A');
+  } finally { vi.useRealTimers(); }
+});
+
+test('GEICO: one click starts one quote, whichever tab of that opener reaches the quote first', () => {
+  state.intake = intake('A');
+  noteQuoteTab(1, GATEWAY);
+  // A listed quote, then Start Quote a few seconds later, on the same gateway tab; the listed one is first in.
+  noteQuoteClick(1, ROW, GATEWAY);
+  noteNewTab({ id: 2, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+  noteQuoteTab(2, GEICO_DASHBOARD);
+  noteQuoteClick(1, 'Start Quote', GATEWAY);
+  noteNewTab({ id: 3, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+  noteQuoteTab(3, GEICO_DASHBOARD);
+  noteQuoteTab(2, GEICO_QUOTE);
+  noteQuoteTab(3, GEICO_QUOTE);
+  expect(state.quoteOwners.has(2)).toBe(false);
+  expect(state.quoteOwners.get(3)).toBe('A');
+  // Used up: another tab the same click didn't open gets none.
+  noteNewTab({ id: 4, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+  noteQuoteTab(4, GEICO_DASHBOARD);
+  noteQuoteTab(4, GEICO_QUOTE);
+  expect(state.quoteOwners.has(4)).toBe(false);
+});
+
+test('GEICO: the list\'s quote number link, a click a while before the tab opened, or another intake loaded since is no evidence', () => {
+  state.intake = intake('A');
+  openFromGateway(1, 2, 'C00L00Q000000');
+  expect(state.quoteOwners.has(2)).toBe(false);
+  vi.useFakeTimers();
+  try {
+    noteQuoteClick(1, 'Start Quote', GATEWAY);
+    vi.advanceTimersByTime(21_000);
+    noteNewTab({ id: 3, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+    noteQuoteTab(3, GEICO_QUOTE);
+    expect(state.quoteOwners.has(3)).toBe(false);
+  } finally { vi.useRealTimers(); }
+  // Start Quote with A loaded, then B loaded before the new tab got to its quote: A's quote.
+  noteQuoteClick(1, 'Start Quote', GATEWAY);
+  noteNewTab({ id: 4, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+  state.intake = intake('B');
+  noteQuoteTab(4, GEICO_DASHBOARD);
+  noteQuoteTab(4, GEICO_QUOTE);
+  expect(state.quoteOwners.has(4)).toBe(false);
+});
+
+test('GEICO: a quote tab reached with no click, or by a new blank tab, is no one\'s; the same tab started in place binds', () => {
+  state.intake = intake('A');
+  noteNewTab({ id: 1, url: 'chrome://newtab/' });
+  noteQuoteTab(1, GEICO_QUOTE);
+  expect(state.quoteOwners.has(1)).toBe(false);
+  // The gateway tab itself going into the quote after the agent's Start Quote.
+  noteQuoteTab(2, GATEWAY);
+  noteQuoteClick(2, 'Start Quote', GATEWAY);
+  noteQuoteTab(2, GEICO_QUOTE);
+  expect(state.quoteOwners.get(2)).toBe('A');
+});
+
+// TNI, 2026-12-07: a bound tab that falls back to the gateway's `/` (or a sign-in after the session
+// expired) and later reaches /quote again waits for the agent's Fill or the claim. The one bounce
+// that binds is the start's own arrival (311 of 325 Start Quote tabs that reached a quote: out
+// 0 to 6 s, back within 11 s, 17.5 s at most after the first /quote, no click).
+test('GEICO: a started tab that falls back to the gateway and reaches the quote again later waits for the agent', () => {
+  vi.useFakeTimers();
+  try {
+    state.intake = intake('A');
+    openFromGateway(1, 2, 'Start Quote', [GEICO_DASHBOARD, GEICO_QUOTE]);
+    expect(state.quoteOwners.get(2)).toBe('A');
+    // The session expires minutes later: the sign-in page, then the gateway, then the quote again.
+    vi.advanceTimersByTime(180_000);
+    noteQuoteTab(2, 'https://sales.geico.com/sessionexpired');
+    noteQuoteTab(2, GEICO_ROOT);
+    noteQuoteTab(2, GEICO_QUOTE);
+    expect(state.quoteOwners.has(2)).toBe(false);
+    expect(quoteOwnerIssue(2)).toEqual({ owner: null, intakeId: 'A' });
+    // The agent's own Fill (the claim) makes it theirs again.
+    bindQuoteTab(2);
+    expect(quoteOwnerIssue(2)).toBeNull();
+  } finally { vi.useRealTimers(); }
+});
+
+test('GEICO: the start\'s own bounce (quote, gateway, quote within seconds, no click) stays this intake\'s; a slow one, one with a click, or another intake loaded does not', () => {
+  vi.useFakeTimers();
+  try {
+    state.intake = intake('A');
+    // 2 s out, back 5 s later: the events' bounce.
+    noteQuoteTab(1, GATEWAY);
+    noteQuoteClick(1, 'Start Quote', GATEWAY);
+    noteNewTab({ id: 2, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+    noteQuoteTab(2, GEICO_DASHBOARD);
+    noteQuoteTab(2, GEICO_QUOTE);
+    vi.advanceTimersByTime(2_000);
+    noteQuoteTab(2, GEICO_ROOT);
+    vi.advanceTimersByTime(5_000);
+    noteQuoteTab(2, GEICO_QUOTE);
+    expect(state.quoteOwners.get(2)).toBe('A');
+    // Used up: a second fall back is not the arrival's.
+    noteQuoteTab(2, GEICO_ROOT);
+    noteQuoteTab(2, GEICO_QUOTE);
+    expect(state.quoteOwners.has(2)).toBe(false);
+    // Out for 40 s after the first quote.
+    noteQuoteClick(1, 'Start Quote', GATEWAY);
+    noteNewTab({ id: 3, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+    noteQuoteTab(3, GEICO_QUOTE);
+    expect(state.quoteOwners.get(3)).toBe('A');
+    vi.advanceTimersByTime(40_000);
+    noteQuoteTab(3, GEICO_ROOT);
+    noteQuoteTab(3, GEICO_QUOTE);
+    expect(state.quoteOwners.has(3)).toBe(false);
+    // An agent's click on the tab while it is out: it may have opened another quote in place.
+    noteQuoteClick(1, 'Start Quote', GATEWAY);
+    noteNewTab({ id: 4, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+    noteQuoteTab(4, GEICO_QUOTE);
+    noteQuoteTab(4, GEICO_ROOT);
+    noteQuoteClick(4, ROW, GEICO_ROOT);
+    noteQuoteTab(4, GEICO_QUOTE);
+    expect(state.quoteOwners.has(4)).toBe(false);
+    // Another intake loaded between the quote and its return.
+    noteQuoteClick(1, 'Start Quote', GATEWAY);
+    noteNewTab({ id: 5, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+    noteQuoteTab(5, GEICO_QUOTE);
+    noteQuoteTab(5, GEICO_ROOT);
+    state.intake = intake('B');
+    noteQuoteTab(5, GEICO_QUOTE);
+    expect(state.quoteOwners.has(5)).toBe(false);
+  } finally { vi.useRealTimers(); }
+});
+
+// Review of #628: the started tab was held "until it reaches a quote", so a listed quote the agent
+// opened in that same tab (before the first quote, or on the gateway after the quote) carried the binding.
+test('GEICO: an agent click on a started tab that opens another quote in place ends what the start showed', () => {
+  state.intake = intake('A');
+  noteQuoteTab(1, GATEWAY);
+  noteQuoteClick(1, 'Start Quote', GATEWAY);
+  noteNewTab({ id: 2, openerTabId: 1, pendingUrl: GEICO_DASHBOARD });
+  noteQuoteTab(2, GEICO_DASHBOARD);
+  expect(state.quoteStarts.get(2)).toBe('A');
+  // On its way (still on the dashboard), the agent clicks a row of the list there; it opens in place.
+  noteQuoteClick(2, ROW, GEICO_DASHBOARD);
+  expect(state.quoteStarts.has(2)).toBe(false);
+  noteQuoteTab(2, GEICO_QUOTE);
+  expect(state.quoteOwners.has(2)).toBe(false);
+});
+
+test('GEICO: after a panel reload the started tab, its bounce and a bound gateway tab\'s list opens are no one\'s', async () => {
+  state.intake = intake('A');
+  noteQuoteTab(5, GATEWAY);
+  bindQuoteTab(5, 'A');
+  noteQuoteClick(5, 'Start Quote', GATEWAY);
+  noteNewTab({ id: 6, openerTabId: 5, pendingUrl: GEICO_DASHBOARD });
+  noteQuoteTab(6, GEICO_DASHBOARD);
+  noteQuoteTab(6, GEICO_QUOTE);
+  expect(state.quoteOwners.get(6)).toBe('A');
+  // A new panel: only what storage.session kept (owners and entries) comes back.
+  for (const m of [state.quoteClicks, state.quoteOpeners, state.quoteStarts, state.quoteArrivals, state.quoteOwners]) m.clear();
+  state.quoteTabs.clear();
+  state.quoteEntries.clear();
+  await restoreQuoteOwners();
+  expect(state.quoteOwners.get(5)).toBe('A');
+  // The bounce of an arrival the old panel saw: not proven any more.
+  noteQuoteTab(6, GEICO_ROOT);
+  noteQuoteTab(6, GEICO_QUOTE);
+  expect(quoteOwnerIssue(6)).toEqual({ owner: null, intakeId: 'A' });
+  // The gateway tab came back bound, but nothing says it is on a quote: a listed quote opened from it
+  // is no one's (and the card has the agent decide).
+  noteQuoteClick(5, ROW, GATEWAY);
+  noteNewTab({ id: 7, openerTabId: 5, pendingUrl: GEICO_DASHBOARD });
+  noteQuoteTab(7, GEICO_DASHBOARD);
+  noteQuoteTab(7, GEICO_QUOTE);
+  expect(state.quoteOwners.has(7)).toBe(false);
+  // A new Start Quote click works as before.
+  noteQuoteClick(5, 'Start Quote', GATEWAY);
+  noteNewTab({ id: 8, openerTabId: 5, pendingUrl: GEICO_DASHBOARD });
+  noteQuoteTab(8, GEICO_DASHBOARD);
+  noteQuoteTab(8, GEICO_QUOTE);
+  expect(state.quoteOwners.get(8)).toBe('A');
+});
+
+test('a carrier with no start button binds a new tab by reaching its quote from the start page (Progressive)', () => {
+  state.intake = intake('A');
+  noteQuoteTab(1, HOME);
+  noteQuoteClick(1, 'Sign In', HOME);
+  noteNewTab({ id: 2, openerTabId: 1, pendingUrl: QUOTE('BusinessOwnerInfo') });
+  noteQuoteTab(2, QUOTE('BusinessOwnerInfo'));
+  expect(state.quoteOwners.get(2)).toBe('A');
+});
+
+test('GEICO: the click\'s message may reach the panel after the new tab was created, before its first address', () => {
+  state.intake = intake('A');
+  noteQuoteTab(1, GATEWAY);
+  noteNewTab({ id: 2, openerTabId: 1 });
+  noteQuoteClick(1, 'Start Quote', GATEWAY);
+  for (const url of [GEICO_DASHBOARD, GEICO_QUOTE, GEICO_ROOT, GEICO_QUOTE]) noteQuoteTab(2, url);
+  expect(state.quoteOwners.get(2)).toBe('A');
 });

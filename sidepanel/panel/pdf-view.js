@@ -11,6 +11,7 @@ import { render, showScreen } from './record.js';
 import { flushPendingTextChanges, pageOf, samePage } from './usage.js';
 import { cancelLayouts, dropReports, holdLayouts, renderSite, resetViews, stopFillFirst, stopPageIsOurs, viewOf } from './coordinator.js';
 import { refreshAnswers, runKit } from './fill.js';
+import { quoteOwnerIssue } from './quote-owner.js';
 import { stopRecording } from './dev-recording.js';
 import { flushSync } from 'react-dom';
 import { refreshDefaults } from './agent-defaults/store.js';
@@ -334,7 +335,7 @@ function noteStep(msg, sender) {
     flushPendingTextChanges();
     state.tabSteps.set(sender.tab.id, step);
   }
-  if (carrier?.stopSteps?.[step] && (moved || (msg.event === 'page_view' && !msg.from)) && !carrier.practice && stopPageIsOurs()) {
+  if (carrier?.stopSteps?.[step] && (moved || (msg.event === 'page_view' && !msg.from)) && !carrier.practice && stopPageIsOurs() && !quoteOwnerIssue(sender.tab.id)) {
     const page = samePage(msg.page) || pageOf(state.tab.url);
     usage.log(...fillEvents([{ fields: 0, blockers: [`stop: ${step}`] }], { carrier: carrier.id, page, view: viewOf(sender.tab.id, page), overwrite: false, auto: 'stop', ms: 0, redact: (text) => text, step }));
   }

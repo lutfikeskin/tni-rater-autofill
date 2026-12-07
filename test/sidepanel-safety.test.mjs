@@ -149,7 +149,7 @@ function extractFunction(name) {
           initialsChanged: 'async () => {}', refreshDefaults: '() => {}', quoteStarting: '() => {}', settingsDefaults: '() => undefined',
           // Whose quote a tab is (quote-owner.js) has its own tests (test/panel/quote-owner.test.jsx):
           // elsewhere every tab is this intake's, unless the harness says otherwise.
-          quoteOwnerIssue: '() => null', portalHold: '() => false', releasePortal: '() => {}', openPortal: 'async () => {}', bindQuoteTab: '() => {}', noteQuoteTab: '() => {}', noteNewTab: '() => {}', settleQuoteEntries: 'async () => {}',
+          quoteOwnerIssue: '() => null', portalHold: '() => false', releasePortal: '() => {}', openPortal: 'async () => {}', bindQuoteTab: '() => {}', noteQuoteTab: '() => {}', noteNewTab: '() => {}', noteQuoteClick: '() => {}', settleQuoteEntries: 'async () => {}',
           // A fill stopped before the intake is replaced or cleared (stopFillFirst) has its own tests:
           // elsewhere none is running.
           stopFillFirst: 'async () => {}',
@@ -8564,6 +8564,19 @@ test('GEICO\'s Add USDOT Number screen: read from its layout\'s buttons, logged 
   assert.equal(stopScreen(geico, ['Add USDOT Number later', 'Skip']), null);
 });
 
+// Session 0d1e3c78 (2026-12-02): a quote opened from GEICO's list is not shown to be this intake's.
+// Its stop screen is still shown to the agent, but is not logged as this intake's fill run.
+test('a stop screen on a quote not shown to be this intake\'s is shown but not logged as its fill run', async () => {
+  const { context, logged } = layoutHarness(() => []);
+  context.state.tab = { id: 1, url: '/quote', carrier: { ...geico, layoutUrl: /./ } };
+  context.knownStep = knownStep;
+  context.quoteOwnerIssue = () => ({ owner: null, intakeId: 'int-p1' });
+  context.buttons = ['Menu', 'Add USDOT Number', 'Skip'];
+  await context.recordLayout('/quote', 'arrived+removed');
+  assert.deepEqual({ ...context.state.stopScreens.get(1) }, { name: 'USDOT Number', page: '/quote' });
+  assert.deepEqual(logged.filter((e) => e.type === 'fill_run'), []);
+});
+
 // W44-04, GEICO IL (TNI, 2026-10-26): after Additional Business Info GEICO showed a page with no step
 // and no questions, only Menu, GEICO's phone number and "Return to GEICO Gateway" (GEICO won't quote
 // the business online), and the panel said nothing. Its layout names it (`stopButtons`, `stopped`):
@@ -13888,6 +13901,24 @@ test('fill-time quote_premium logs once across navigation/tab switch, deduplicat
   const midStopReport = { ...geicoReport, stepKey: 'Quote & Coverages', stopStep: 'Final Quote Details', premium: { total: 66666, termMonths: 12, dueToday: null, payments: null, payment: null } };
   context.logFill(geicoCtx, [midStopReport], [{ frameId: 0, result: midStopReport }], Date.now());
   assert.equal(premiums().length, 3, 'stop step (including mid-fill stopStep with prior stepKey) never logs quote_premium');
+
+  // 6b. A quote not shown to be this intake's (opened from GEICO's list: another client's) logs no
+  //     premium as this intake's, from a fill or from a layout capture; shown to be, it does.
+  const otherCtx = context.fillContext({ tabId: 12, carrier: geico, page: '/quote', tabUrl: '/quote' });
+  const otherReport = { ...geicoReport, premium: readPremium('12 Month Total Premium: $5,000.00\nDue Today $500.00\n10 Additional Payments of $450.00') };
+  context.quoteOwnerIssue = (tabId) => (tabId === 12 ? { owner: null, intakeId: 'int-p1' } : null);
+  context.logFill(otherCtx, [otherReport], [{ frameId: 0, result: otherReport }], Date.now());
+  assert.equal(premiums().length, 3, 'a quote not shown to be this intake\'s logs no quote_premium from a fill');
+  state.tab = { id: 12, url: '/quote', carrier: geico };
+  state.viewTabs.set(12, 2);
+  pageText = '12 Month Total Premium: $5,000.00\nDue Today $500.00\n10 Additional Payments of $450.00';
+  await context.recordLayout('/quote');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(premiums().length, 3, 'nor from a layout capture');
+  context.quoteOwnerIssue = () => null;
+  context.logFill(otherCtx, [otherReport], [{ frameId: 0, result: otherReport }], Date.now());
+  assert.equal(premiums().length, 4, 'once the tab is shown to be this intake\'s, its premium is logged');
+  state.tab = { id: 8, url: '/quote', carrier: geico };
 
   // 7. fillOptions passes carrier.premiumPages to the kit.
   const optsState = { ...state, tab: { id: 8, url: 'https://carrier.test/quote' }, doneSteps: new Set(), doneActions: new Set(), visitedPages: new Set(), filled: new Map(), agentKeys: new Map(), unitForms: {} };
