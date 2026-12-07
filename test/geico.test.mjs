@@ -229,7 +229,7 @@ const STANDARDS = [
   'Driver\'s relationship to the business (Owner, else Employee)', 'Number of employees (the drivers besides the owner)',
   'Years with the current auto insurer (1-3 with a current policy)', 'Liability insurance the business has (None unless the notes say)',
   'Named additional insured or waiver of subrogation (TNI: No)', 'Blanket additional insured by contract (TNI: No)', 'Blanket waiver of subrogation by contract (TNI: No)',
-  'Medical payments (TNI: $5,000; Not Included where GEICO offers no limit)', 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, KY, MN, OR: as GEICO has it)', 'Comprehensive', 'Collision', 'Refrigeration breakdown (Yes with a reefer)',
+  'Medical payments (TNI: $5,000; Not Included where GEICO offers no limit)', 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, IN, KY, MN, OH, OR: as GEICO has it)', 'Comprehensive', 'Collision', 'Refrigeration breakdown (Yes with a reefer)',
   'Business description (For Hire Trucking for an expediter or freight hauler)', 'More about the business (Other For-Hire Trucking for an expediter or freight hauler)',
   'Start quote: Commercial Auto/Trucking (TNI: ticked)',
   // FL live run 4, 2026-10-21 (W43-17, W43-18): GEICO in every state.
@@ -1605,19 +1605,19 @@ test('liability coverage and its limit from the intake; an NTL mention not answe
 // there is personal injury protection available, we always prefer PIP" and Florida's Medical
 // Payments Not Included (2026-10-21). What the page kit does with the lists: test/pagekit.test.mjs.
 const MED = 'Medical payments (TNI: $5,000; Not Included where GEICO offers no limit)';
-const BASIC_PIP = 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, KY, MN, OR: as GEICO has it)';
-const ADD_PIP = 'Additional personal injury protection (FL, KY, MN, OR: as GEICO has it)';
-test('Medical Payments $5,000 wherever GEICO offers it, PIP declined beside it and $2,500 without it; FL, KY, MN, OR keep their PIP (TNI)', () => {
-  // Every state, FL/KY/MN/OR too: $5,000, and Not Included where GEICO's list offers no limit (TX).
-  for (const r of [intake(), with_({ 'garaging.state': 'TX' }), with_({ 'garaging.state': 'FL' }), with_({ 'garaging.state': ' fl ' }), with_({ 'garaging.state': 'MN' }), with_({ 'garaging.state': 'OR' }), blank()]) {
+const BASIC_PIP = 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, IN, KY, MN, OH, OR: as GEICO has it)';
+const ADD_PIP = 'Additional personal injury protection (FL, IN, KY, MN, OH, OR: as GEICO has it)';
+test('Medical Payments $5,000 wherever GEICO offers it, PIP declined beside it and $2,500 without it; FL, IN, KY, MN, OH, OR keep their PIP (TNI)', () => {
+  // Every state, FL/IN/KY/MN/OH/OR too: $5,000, and Not Included where GEICO's list offers no limit (TX).
+  for (const r of [intake(), with_({ 'garaging.state': 'TX' }), with_({ 'garaging.state': 'FL' }), with_({ 'garaging.state': ' fl ' }), with_({ 'garaging.state': 'MN' }), with_({ 'garaging.state': 'OR' }), with_({ 'garaging.state': 'IN' }), with_({ 'garaging.state': 'OH' }), blank()]) {
     const med = one(plan(r), MED);
     assert.deepEqual([med.value, med.source, med.standard, med.kind, med.ignore, med.onlyIf], ['$5,000', 'standard', true, 'choice', false,
       [{ path: null, limit: true, value: null }, { path: null, limit: false, value: 'Not Included' }]], r.garaging.state ?? 'blank');
     assert.match(med.unofferedNote, /doesn't list \$5,000 medical payments/, 'a list without $5,000 is the agent\'s at once');
   }
-  // Basic PIP outside FL/KY/MN/OR (e.g. OH, IN, TX, DE, KS): I decline where Medical Payments lists a limit,
+  // Basic PIP outside FL/IN/KY/MN/OH/OR (e.g. NE, TX, DE, KS): I decline where Medical Payments lists a limit,
   // else $2,500 (read from the Medical Payments list, or none off the page).
-  for (const state of ['NE', 'TX', 'OH', 'IN', 'DE', 'KS']) {
+  for (const state of ['NE', 'TX', 'DE', 'KS']) {
     const r = state === 'NE' ? intake() : with_({ 'garaging.state': state });
     const p = plan(r);
     const pip = one(p, BASIC_PIP);
@@ -1631,11 +1631,11 @@ test('Medical Payments $5,000 wherever GEICO offers it, PIP declined beside it a
       assert.deepEqual([s.ignore, s.source, s.manualOnly], [false, 'fact', true], `${state}: ${name}`);
     }
   }
-  // FL, KY, MN and OR keep GEICO's Basic, Additional and companion PIP presets, with no source and no
-  // agent prompt: KY's Basic and Additional by W50-01, MN and OR by W51-05, KY's PIP Options, Excluded
-  // Work Loss and Extended PIP by the maintainer's 2026-12-07 decision. Medical Payments stays $5,000
+  // FL, IN, KY, MN, OH and OR keep GEICO's Basic, Additional and companion PIP presets, with no source and
+  // no agent prompt: KY's Basic and Additional by W50-01, MN and OR by W51-05, KY's PIP Options, Excluded
+  // Work Loss and Extended PIP, and IN and OH, by the maintainer's 2026-12-07 decisions. Medical Payments stays $5,000
   // and Stacked uninsured motorist is kept in FL only.
-  for (const state of ['FL', 'KY', 'MN', 'OR']) {
+  for (const state of ['FL', 'IN', 'KY', 'MN', 'OH', 'OR']) {
     const p = plan(with_({ 'garaging.state': state }));
     for (const name of [BASIC_PIP, ADD_PIP, 'PIP options', 'Excluded work loss', 'Extended PIP']) {
       const s = one(p, name, QC);
@@ -2192,7 +2192,7 @@ test('GEICO KY Armed Forces defensive driving course (W50-02): No, unless the no
 });
 
 // Stacked PIP stays as GEICO has it in any state that shows it (TNI, 2026-11-25, W49-12); Extended PIP
-// follows pipPreset (FL, KY, MN, OR) and is the agent's elsewhere.
+// follows pipPreset (FL, IN, KY, MN, OH, OR) and is the agent's elsewhere.
 test('GEICO Stacked PIP and Extended PIP (W49-12): keep GEICO\'s preset via pipKept', () => {
   const mn = plan(with_({ 'garaging.state': 'MN' }));
   const stackedMn = one(mn, 'Stacked PIP', QC);
@@ -2202,7 +2202,7 @@ test('GEICO Stacked PIP and Extended PIP (W49-12): keep GEICO\'s preset via pipK
   // Any other state that renders Stacked PIP also keeps GEICO's preset.
   assert.equal(one(plan(with_({ 'garaging.state': 'CO' })), 'Stacked PIP', QC).ignore, true);
 
-  // Extended PIP in FL (and KY, MN, OR) keeps GEICO's preset; elsewhere it stays a client fact (matching PIP Options).
+  // Extended PIP in FL (and IN, KY, MN, OH, OR) keeps GEICO's preset; elsewhere it stays a client fact (matching PIP Options).
   const fl = plan(with_({ 'garaging.state': 'FL' }));
   const extFl = one(fl, 'Extended PIP', QC);
   assert.deepEqual([extFl.concept, extFl.q, extFl.ask, extFl.control, extFl.ignore, extFl.value, extFl.source, extFl.note],

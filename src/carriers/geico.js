@@ -825,10 +825,12 @@ const florida = (r) => garagingIs(r, 'FL');
 const kentucky = (r) => garagingIs(r, 'KY');
 const minnesota = (r) => garagingIs(r, 'MN');
 const oregon = (r) => garagingIs(r, 'OR');
+const indiana = (r) => garagingIs(r, 'IN');
+const ohio = (r) => garagingIs(r, 'OH');
 // The states whose Basic PIP, Additional PIP and companion PIP lists (PIP Options, Excluded Work Loss,
-// Extended PIP) stay as GEICO has them: FL, KY, MN and OR. TNI's W51-05 decision covers MN and OR; the
-// maintainer's 2026-12-07 decision keeps KY's companion lists too, with no warning to the agent.
-const pipPreset = (r) => florida(r) || kentucky(r) || minnesota(r) || oregon(r);
+// Extended PIP) stay as GEICO has them: FL, IN, KY, MN, OH and OR. TNI's W51-05 decision covers MN and OR;
+// the maintainer's 2026-12-07 decisions keep KY's companion lists, and IN and OH, with no warning to the agent.
+const pipPreset = (r) => florida(r) || indiana(r) || kentucky(r) || minnesota(r) || ohio(r) || oregon(r);
 /** @param {string} name @param {true | ((r: any) => boolean)} [kept] */
 const pipKept = (name, kept = pipPreset) => (kept === true
   ? { ignore: true, emptyNote: `GEICO left ${name} empty: pick it yourself.` }
@@ -1568,15 +1570,15 @@ export const geico = {
         unofferedNote: 'GEICO doesn\'t list $5,000 medical payments here: pick it yourself (TNI takes $5,000 medical payments wherever GEICO offers them).',
         std: { id: 'medPay', write: usd, name: (a) => `Medical payments (TNI: ${usd(a)}; Not Included where GEICO offers no limit)`,
           unofferedNote: (a) => `GEICO doesn't list ${usd(a)} medical payments here: pick it yourself (TNI takes ${usd(a)} medical payments wherever GEICO offers them).` } },
-      { concept: 'coverage.pip', q: 'BasicPip', ask: 'Basic Personal Injury Protection', control: 'select', tni: 'geico.medpay-pip', name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, KY, MN, OR: as GEICO has it)', kind: 'choice',
+      { concept: 'coverage.pip', q: 'BasicPip', ask: 'Basic Personal Injury Protection', control: 'select', tni: 'geico.medpay-pip', name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, IN, KY, MN, OH, OR: as GEICO has it)', kind: 'choice',
         ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'standard'), value: (r) => (pipPreset(r) ? null : '$2,500'),
         onlyIf: (r) => (pipPreset(r) ? null : [{ path: MED_PATH, limit: true, value: 'I decline' }, { path: MED_PATH, limit: false }]),
         unofferedNote: 'GEICO doesn\'t offer the basic personal injury protection answer TNI takes here (I decline beside medical payments, else $2,500): pick it yourself.',
         emptyNote: (r) => (pipPreset(r) ? 'GEICO left basic personal injury protection empty: pick it yourself.' : null) },
       // Additional PIP and the companion lists below (PIP Options, Excluded Work Loss, Extended PIP) stay as
       // GEICO has them in FL, KY (W50-01 for Basic and Additional; the 2026-12-07 decision for the companion
-      // lists), MN and OR (W51-05); elsewhere (DE, KS, OH, IN, TX, NE) they are the agent's.
-      { concept: 'coverage.pip', q: 'AdditionalPip', ask: 'Additional Personal Injury Protection', control: 'select', name: 'Additional personal injury protection (FL, KY, MN, OR: as GEICO has it)',
+      // lists), MN and OR (W51-05), and IN and OH (the maintainer, 2026-12-07); elsewhere (DE, KS, TX, NE) they are the agent's.
+      { concept: 'coverage.pip', q: 'AdditionalPip', ask: 'Additional Personal Injury Protection', control: 'select', name: 'Additional personal injury protection (FL, IN, KY, MN, OH, OR: as GEICO has it)',
         ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'fact'), emptyNote: 'GEICO left additional personal injury protection empty: pick it yourself.' },
       { concept: 'coverage.pip', q: 'PipOptions', ask: 'PIP Options', control: 'select', name: 'PIP options', ...pipKept('the PIP options') },
       { concept: 'coverage.pip', q: 'ExcludedWorkLoss', ask: 'Excluded Work Loss', control: 'select', name: 'Excluded work loss', ...pipKept('excluded work loss') },
