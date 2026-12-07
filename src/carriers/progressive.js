@@ -642,18 +642,19 @@ export const progressive = {
     // different address" chosen (its boxes may be empty), and done once the page says the address
     // was verified (pressed at most once; a page verified before Fill isn't pressed).
     { id: 'verifyAddress', tni: 'progressive.home-address', page: 'MoreAboutBusiness', text: '^verify address$', after: ['progressive.q58'], afterValue: ['progressive.q58', '^(?!enter a different)'], immediate: true, label: 'Verify Address',
-      unlessSelector: '[fieldref="PrimaryBusinessAddressOutputNonShredded.VerifyAddressSuccessMessage"]' },
+      unlessSelector: '[fieldref="PrimaryBusinessAddressOutputNonShredded.VerifyAddressSuccessMessage"]',
+      verify: { appears: '[fieldref="PrimaryBusinessAddressOutputNonShredded.VerifyAddressSuccessMessage"]' } },
     // Vehicle summary: "Add a Vehicle" for a vehicle not entered yet (its VIN lookup not done).
     // The vehicles found by the USDOT lookup are listed there too; ours is added with Add Vehicle,
     // which sits in the "Add" menu.
     // The side panel moves the active vehicle to the next one not added yet (vehicleList below);
     // once all are added nothing is left on the page and its Continue is clicked.
-    { id: 'addVehicle', page: 'VehicleSummary', text: '^add (a |another )?vehicle$|^add another$', opener: '^add$', unlessActions: ['lookupVin:vehicle'], scope: 'vehicle' },
+    { id: 'addVehicle', page: 'VehicleSummary', text: '^add (a |another )?vehicle$|^add another$', opener: '^add$', unlessActions: ['lookupVin:vehicle'], loads: true, quietMs: 250, verify: { page: 'MostCommonVehicles' }, label: 'Add Vehicle', scope: 'vehicle' },
     // Driver list: Add for each intake driver not entered yet (the side panel moves the active
     // driver, see driverList), then Continue.
     // A driver counts once the list comes back from its page; Add Driver opened and left holds
     // Continue with a note, like a trailer.
-    { id: 'addDriver', page: 'DriverSummary', text: '^add (a |another )?driver$|^add another$', opener: '^add$', unlessActions: ['driverEntered'], scope: 'driver', label: 'Driver', doneWhen: (r, a) => [`driverEntered:${a.drivers ?? 0}`], unfinished: 'Add Driver was opened, but this intake driver was never entered: add them (Add → Add Driver) before Continue.' },
+    { id: 'addDriver', page: 'DriverSummary', text: '^add (a |another )?driver$|^add another$', opener: '^add$', unlessActions: ['driverEntered'], loads: true, quietMs: 250, verify: { page: 'AddDriver' }, scope: 'driver', label: 'Driver', doneWhen: (r, a) => [`driverEntered:${a.drivers ?? 0}`], unfinished: 'Add Driver was opened, but this intake driver was never entered: add them (Add → Add Driver) before Continue.' },
     // Some states (IN, OH, KY, AZ) show the business type as a box with a Search next to it, which
     // opens the business type list (BECAPopup). That page is waited for (`loads`, verified by the
     // page it opens): the popup came 2.6 s after the click, its first request 0.3 s after it, and
@@ -673,7 +674,9 @@ export const progressive = {
     { id: 'businessTypePopupContinue', page: 'BECAPopup', text: '^continue$', within: BECA_POPUP, moveOn: true, after: ['progressive.q36'], whenClear: true, verify: 'gone', label: 'Business type: Continue', when: (r) => !!popupBusinessType(r), inFrame: true },
     // Two tiles matching (two reefer tiles) means it's the agent's pick.
     // A page of tiles: picked even where the page shows no field (onBlankPage; the MD layout has none).
-    { id: 'vehicleTile', page: 'MostCommonVehicles', text: vehicleTile, unique: true, onBlankPage: true, label: 'Vehicle type', missing: vehicleTileNote, scope: 'vehicle' },
+    // Verified by opening AddVehicle (`loads: true, verify: { page }`): a click Progressive drops
+    // invalidates `doneActions` and leaves a Needs-you item so Fill this page retries it.
+    { id: 'vehicleTile', page: 'MostCommonVehicles', text: vehicleTile, unique: true, onBlankPage: true, loads: true, quietMs: 250, verify: { page: 'AddVehicle' }, label: 'Vehicle type', missing: vehicleTileNote, scope: 'vehicle' },
     // Done once the decoded vehicle shows (year, make, model, the safety boxes): same again.
     // Already decoded for the VIN on the page (the agent looked it up before Fill): done.
     { id: 'lookupVin', page: 'AddVehicle', text: '^look ?up( vin)?$', after: ['vehicles[].vin'], immediate: true, scope: 'vehicle', verify: 'revealed', shownBy: { all: ['vehicles[].year', 'vehicles[].make', 'vehicles[].model'], answered: true } },
@@ -681,8 +684,8 @@ export const progressive = {
     // trailer not entered yet (the side panel moves the active trailer, see trailerList), its tile,
     // then its Add Trailer page. When the button can't be found the agent is told, so Continue
     // never leaves an intake trailer out (TN 2026-10-07).
-    { id: 'addTrailer', page: 'VehicleSummary', text: '^add (a |another )?trailer$', opener: '^add$', unlessActions: ['trailerEntered:trailer'], afterActions: (r) => (r.vehicles ?? []).map((_, i) => `lookupVin:${i}`), scope: 'trailer', label: 'Trailer', missing: 'Add the intake\'s trailer yourself (Add → Add Trailer).', doneWhen: (r, a) => [`trailerEntered:${a.trailers ?? 0}`], unfinished: 'Add Trailer was opened, but this intake trailer was never entered: add it (Add → Add Trailer) before Continue.', when: (r) => (r.trailers?.length ?? 0) > 0 },
-    { id: 'trailerTile', page: 'MostCommonTrailers', text: trailerTile, unique: true, label: 'Trailer type', missing: trailerTileNote, scope: 'trailer', when: (r) => (r.trailers?.length ?? 0) > 0 },
+    { id: 'addTrailer', page: 'VehicleSummary', text: '^add (a |another )?trailer$', opener: '^add$', unlessActions: ['trailerEntered:trailer'], afterActions: (r) => (r.vehicles ?? []).map((_, i) => `lookupVin:${i}`), loads: true, quietMs: 250, verify: { page: 'MostCommonTrailers' }, scope: 'trailer', label: 'Trailer', missing: 'Add the intake\'s trailer yourself (Add → Add Trailer).', doneWhen: (r, a) => [`trailerEntered:${a.trailers ?? 0}`], unfinished: 'Add Trailer was opened, but this intake trailer was never entered: add it (Add → Add Trailer) before Continue.', when: (r) => (r.trailers?.length ?? 0) > 0 },
+    { id: 'trailerTile', page: 'MostCommonTrailers', text: trailerTile, unique: true, onBlankPage: true, loads: true, quietMs: 250, verify: { page: 'AddTrailer' }, label: 'Trailer type', missing: trailerTileNote, scope: 'trailer', when: (r) => (r.trailers?.length ?? 0) > 0 },
     // Non-trucking liability, once it is Yes (the form's Non-Trucking or the agent's; a claims-box
     // mention alone never clicks it): the link under the liability coverage that opens the NTL
     // section. First in this list, so it comes before cargo. Done only when the link is gone
@@ -700,7 +703,7 @@ export const progressive = {
       missing: (r) => `NTL quote with cargo or general liability: the filler adds NTL with the intake's limit and the permanent lease Yes. Cargo, general liability${ntlInterchange(r)}, the bill plan, Recalculate and Print are yours. Continue yourself when it is done.` },
     // The NTL section closes with its own Done with this coverage, once its limit is in (the
     // maintainer, 2026-10-26, live run: the agent clicked it). The only Done on an NTL-only quote.
-    { id: 'doneNtl', page: 'CoveragesRates', waitRequired: true, text: '^done with this coverage$', afterActions: ['addNtl'], after: [NTL_LIMIT], label: 'Non-trucking liability: Done with this coverage', when: ntlOnly },
+    { id: 'doneNtl', page: 'CoveragesRates', waitRequired: true, text: '^done with this coverage$', afterActions: ['addNtl'], after: [NTL_LIMIT], verify: 'gone', label: 'Non-trucking liability: Done with this coverage', when: ntlOnly },
     { id: 'ntlDecide', page: 'CoveragesRates', label: 'Non-trucking liability', when: ntlUndecided,
       missing: () => 'The claims box mentions NTL and Non-trucking liability isn\'t answered: set it to Yes or No on the Intake step, then fill this page again.' },
     { id: 'ntlStillAdded', page: 'CoveragesRates', afterActions: ['addNtl'], resolvedBy: ADD_NTL, label: 'Non-trucking liability', when: (r) => r.coverage.ntl !== true,
@@ -721,7 +724,7 @@ export const progressive = {
     // answers the section instead of ending at 250 ms with blockers waiting on Done (#585; live
     // recordings 20261119-1859-d8b2 for cargo and 20261104-1707-f7c2 for cargo, GL and interchange).
     { id: 'openCargo', page: 'CoveragesRates', heldBy: NTL_HOLD, text: '^\\+$', near: 'motor truck cargo', unless: ['progressive.q2150', 'progressive.q216F'], unlessSelector: `${CARGO_SECTION}, ${COMMODITY_ROW}`, loads: true, quietMs: 250, verify: 'revealed', label: 'Motor truck cargo', when: (r) => r.coverage.cargo === true && notNtl(r) },
-    { id: 'addCargoCommodity', page: 'CoveragesRates', heldBy: NTL_HOLD, text: '^add( another)?( a)? commodity$', afterActions: ['openCargo'], unlessSelector: COMMODITY_ROW, when: (r) => r.coverage.cargo === true && notNtl(r) },
+    { id: 'addCargoCommodity', page: 'CoveragesRates', heldBy: NTL_HOLD, text: '^add( another)?( a)? commodity$', afterActions: ['openCargo'], unlessSelector: COMMODITY_ROW, loads: true, quietMs: 250, verify: { appears: COMMODITY_ROW }, label: 'Add a commodity', when: (r) => r.coverage.cargo === true && notNtl(r) },
     // OK (2026-10-07): the commodity was chosen but Done didn't show until the agent chose it again
     // (the category's reload still under way): with no Done, the commodity is chosen again, once.
     { id: 'doneCargo', page: 'CoveragesRates', heldBy: NTL_HOLD, text: '^done with this coverage$', nudge: 'progressive.q216B', afterActions: ['addCargoCommodity'], after: ['progressive.q216A', 'progressive.q216B'], afterAny: ['progressive.q216F', 'progressive.q2150'], verify: { closed: 'cargo' }, unlessActions: ['openGl'], when: (r) => r.coverage.cargo === true && notNtl(r) },
@@ -745,7 +748,7 @@ export const progressive = {
     // limit (`verify: { closed: 'interchange' }`). No tile for the intake's trailers: the agent's pick, said on the
     // number of non-owned trailers (interchangeConfirm).
     { id: 'openInterchange', page: 'CoveragesRates', heldBy: NTL_HOLD, text: '^\\+$', near: 'trailer interchange', unless: [INTERCHANGE_LIMIT, 'progressive.q21BE'], afterActions: (r) => (r.coverage.ntl === true ? ['doneNtl'] : [...(r.coverage.cargo ? ['doneCargo'] : []), ...(glRequested(r) ? ['doneGl'] : [])]), loads: true, quietMs: 250, verify: 'revealed', label: 'Trailer interchange', missing: 'The intake asks for trailer interchange: add it with "+" in the Trailer Interchange row, then fill this page again.', when: interchangeOurs },
-    { id: 'interchangeTile', page: 'CoveragesRates', heldBy: NTL_HOLD, text: interchangeTile, unique: true, afterActions: ['openInterchange'], afterAny: ['progressive.q21C0', NON_OWNED_COUNT], unless: [INTERCHANGE_LIMIT, 'progressive.q21E5'], when: (r) => interchangeOurs(r) && !!interchangeTile(r) },
+    { id: 'interchangeTile', page: 'CoveragesRates', heldBy: NTL_HOLD, text: interchangeTile, unique: true, afterActions: ['openInterchange'], afterAny: ['progressive.q21C0', NON_OWNED_COUNT], unless: [INTERCHANGE_LIMIT, 'progressive.q21E5'], loads: true, quietMs: 250, verify: 'revealed', label: 'Trailer interchange type', when: (r) => interchangeOurs(r) && !!interchangeTile(r) },
     { id: 'doneInterchange', page: 'CoveragesRates', heldBy: NTL_HOLD, waitRequired: true, text: '^done with this coverage$', afterActions: ['openInterchange'], after: [INTERCHANGE_LIMIT, 'progressive.q21E5'], verify: { closed: 'interchange' }, when: interchangeOurs },
     // Rates, as TNI agents work it (the maintainer, 2026-10-23): once cargo and GL are added,
     // Recalculate and wait for the new premium, open the bill plan options and pick automatic
@@ -758,7 +761,7 @@ export const progressive = {
     // Recalculate only when the rates say they're out of date (needsRecalculation).
     { id: 'recalculate', page: 'CoveragesRates', heldBy: NTL_HOLD, waitRequired: true, text: '^recalculate$', afterActions: ratesAfterActions, after: ratesAfter, afterAny: ratesAfterAny, needsRecalculation: true, verify: 'premium', when: ratesOurs },
     // The bill plan once the premium is current (needsPremium: Recalculate done, or not needed).
-    { id: 'billPlan', page: 'CoveragesRates', heldBy: NTL_HOLD, waitRequired: true, needsPremium: true, text: '^(view )?bill(ing)?( plan)? options?$', afterActions: ratesAfterActions, after: ratesAfter, afterAny: ratesAfterAny, when: ratesOurs },
+    { id: 'billPlan', page: 'CoveragesRates', heldBy: NTL_HOLD, waitRequired: true, needsPremium: true, text: '^(view )?bill(ing)?( plan)? options?$', afterActions: ratesAfterActions, after: ratesAfter, afterAny: ratesAfterAny, loads: true, quietMs: 250, verify: { page: 'ChangePaymentPlan' }, label: 'View bill plan options', when: ratesOurs },
     // Back from the bill plan, Recalculate again only if it's there (the rates out of date: the
     // maintainer, 2026-10-23), else straight to Print, Email, Fax. It follows the bill plan, which
     // waited for a resolved limit, and doesn't re-check it (as Print, below).
@@ -767,7 +770,7 @@ export const progressive = {
     // current, so back from the bill plan the button itself is the signal. It doesn't re-check the
     // liability limit: back from the bill plan, the reloaded Rates page failed that check on a
     // limit that was fine (FL and NJ runs: Print, Email, Fax never ran).
-    { id: 'print', page: 'CoveragesRates', heldBy: NTL_HOLD, waitRequired: true, text: PRINT_EMAIL_FAX, afterActions: ['billPlan'], afterPages: ['ChangePaymentPlan'], when: ratesOurs },
+    { id: 'print', page: 'CoveragesRates', heldBy: NTL_HOLD, waitRequired: true, text: PRINT_EMAIL_FAX, afterActions: ['billPlan'], afterPages: ['ChangePaymentPlan'], loads: true, quietMs: 250, verify: { page: 'PrintEmailFax' }, label: 'Print, Email, Fax', when: ratesOurs },
     // Print/Send is the agent's (TNI 2026-10-07): Progressive opens the quote PDF in a new window
     // from that click, and Chrome only lets a page open one right after the person's own click, so
     // ours went through without a PDF. The Print page is filled; the panel asks for the click.
