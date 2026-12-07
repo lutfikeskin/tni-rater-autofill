@@ -725,6 +725,7 @@ function progressivePaActions() {
       after: [`vehicles[${idx}].vin`],
       when: (r) => !!vehicleAt(r, idx)?.vin,
       unlessSelector: `.vin-input.verified #ProductsAA_Vehicles_List_${idx}_Embedded_Questions_List_Vin`,
+      verify: { appears: `.vin-input.verified #ProductsAA_Vehicles_List_${idx}_Embedded_Questions_List_Vin` },
       label: `Verify VIN for vehicle ${idx + 1}`,
       missing: `Click the VIN verify icon on vehicle ${idx + 1} to decode Year/Make/Model.`,
     })),

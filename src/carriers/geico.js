@@ -1119,9 +1119,10 @@ export const geico = {
     // Quote & Coverages (TNI, FL live run 4, 2026-10-21). Motor Truck Cargo is a card under
     // "Optional 12 Mo. GEICO Commercial Policy Add-Ons", collapsed until its chevron is opened; its
     // questions show one at a time after each answer (W43-16). Opened when the intake asks for cargo,
-    // clicked once: its chevron toggles, so a second click (a retry of a slow card) would close it.
+    // clicked once (`loads: true` never double-toggles a slow card) and verified by `.expanded`.
     { id: 'openCargo', steps: [COVERAGES], token: 'editIcon', within: CARGO_CARD, label: 'Motor Truck Cargo',
-      when: (r) => r.coverage?.cargo === true, unlessSelector: `${CARGO_CARD}.expanded` },
+      when: (r) => r.coverage?.cargo === true, unlessSelector: `${CARGO_CARD}.expanded`,
+      loads: true, quietMs: 250, verify: { appears: `${CARGO_CARD}.expanded` } },
     // Trailer Interchange and Motor Truck General Liability, the same way, when the intake asks for
     // them (TNI, 2026-10-28: on an FL run the fill set the coverages, clicked Recalculate, View More
     // Payment Plans and Print Quote Proposal, and never opened either; the agent opened both by their
@@ -1130,9 +1131,11 @@ export const geico = {
     // (GEICO not offering it) is said, and Recalculate is the agent's.
     { id: 'openInterchange', steps: [COVERAGES], token: 'editIcon', within: INTERCHANGE_CARD, label: 'Trailer Interchange',
       when: interchangeRequested, unlessSelector: INTERCHANGE_CARD.replace(/^li/, 'li.expanded'),
+      loads: true, quietMs: 250, verify: { appears: INTERCHANGE_CARD.replace(/^li/, 'li.expanded') },
       missing: 'The intake asks for trailer interchange, and this page shows no Trailer Interchange card to open: add it or leave it yourself; Recalculate is yours.' },
     { id: 'openGl', steps: [COVERAGES], token: 'editIcon', within: GL_CARD, label: 'Motor Truck General Liability',
       when: glRequested, unlessSelector: `${GL_CARD}.expanded`,
+      loads: true, quietMs: 250, verify: { appears: `${GL_CARD}.expanded` },
       missing: 'The intake asks for general liability, and this page shows no Motor Truck General Liability card to open: add it or leave it yourself; Recalculate is yours.' },
     // Then, once nothing on the step is left for the agent (`whenClear`): Recalculate while the rates
     // are out of date, once a quote (TNI, 2026-10-21, W43-31). After each Recalculate the fill clicked
@@ -1165,7 +1168,9 @@ export const geico = {
     // agent's own Recalculate; the fill took it as rated and stopped without a word.
     { id: 'recalculate', steps: [COVERAGES], text: '^recalculate$', waitRequired: true, needsRecalculation: true, verify: 'premium', whenClear: true,
       quietMs: 2000, once: true, keepAnswers: true, ratedBy: '[id^="Id_GivePayPlanV2_"]', afterActions: sectionsOpened, after: sectionLimits },
-    { id: 'morePayPlans', steps: [COVERAGES], text: '^view more payment plans$', needsPremium: true, whenClear: true, afterActions: sectionsOpened, after: sectionLimits },
+    { id: 'morePayPlans', steps: [COVERAGES], text: '^view more payment plans$', needsPremium: true, whenClear: true,
+      loads: true, quietMs: 250, verify: { appears: 'gds-radio-button-group[id^="Id_GivePayPlanV2_"] gds-radio-button:not(.hide)' },
+      label: 'View More Payment Plans', afterActions: sectionsOpened, after: sectionLimits },
     { id: 'printProposal', steps: [COVERAGES], text: '^print quote proposal$', needsPremium: true, whenClear: true, afterActions: sectionsOpened,
       after: (r) => ['geico.qGivePayPlanV2', ...sectionLimits(r)], kitClick: true },
   ],

@@ -7096,7 +7096,11 @@ function recalcPage({ redraw = () => {}, rows = [], plans = true } = {}) {
   const more = addButton(h, 'View More Payment Plans');
   const page = { h, comp, coll, ers, recalc, more, recalcs: 0, clickedAt: null };
   recalc.onclick = () => { page.recalcs++; page.clickedAt = clock.Date.now(); if (plans) rate(h); else h.document.body.innerText = RATED; redraw(page); };
-  more.onclick = () => { more._clicked = (more._clicked ?? 0) + 1; };
+  const showMorePlans = (doc) => {
+    const group = doc.querySelector('gds-radio-button-group[id^="Id_GivePayPlanV2_"]');
+    if (group) group.append(new FakeNode('gds-radio-button', { attrs: { value: 'GEICO_PP_11Pay' } }));
+  };
+  more.onclick = () => { more._clicked = (more._clicked ?? 0) + 1; showMorePlans(h.document); };
   const rules = ['COMP', 'COLL', 'ERS', ...rows].map((suffix) => ({ q: suffix, selector: `[id$="_${suffix}"]`, steps: ['Quote & Coverages'], name: suffix, kind: 'choice', source: 'standard',
     value: () => (suffix === 'ERS' ? 'I accept this coverage' : suffix === 'FT' ? 'Not Included' : '$1,000 deductible') }));
   page.plan = buildPlan(geicoRecord(), { id: 'synthetic', useGenericRules: false, rules, actions: geico.actions.filter((a) => ['recalculate', 'morePayPlans'].includes(a.id)) });
@@ -7146,7 +7150,12 @@ test('GEICO\'s Recalculate: answers kept, the fill goes on; never clicked again 
   // of date again): answered, and Recalculate not due again in this fill.
   const later = recalcPage({ rows: ['FT'] });
   const ft = new SelectNode(['', 'Not Included', '$500 deductible'], { id: `Id_${randomUUID()}_11114_FT`, value: '' });
-  later.more.onclick = () => { later.more._clicked = 1; later.h.document.body.append(ft); later.h.document.body.innerText = STALE; };
+  later.more.onclick = () => {
+    later.more._clicked = 1;
+    later.h.document.querySelector('gds-radio-button-group[id^="Id_GivePayPlanV2_"]')?.append(new FakeNode('gds-radio-button', { attrs: { value: 'GEICO_PP_11Pay' } }));
+    later.h.document.body.append(ft);
+    later.h.document.body.innerText = STALE;
+  };
   const after = await later.h.kit.fill(later.plan, { maxRounds: 12 });
   assert.deepEqual(plain(after.filled.map((x) => x.key)), ['cov:FT#1']);
   assert.equal(later.recalcs, 1);
@@ -7689,8 +7698,11 @@ test('GEICO\'s Print Quote Proposal is clicked by the kit, View More Payment Pla
   const h = harness({ adapter: 'geico', pathname: '/quote' });
   geicoBar(h, 'Quote & Coverages');
   h.document.body.append(new SelectNode(['9 Payments', '11 Payments'], { id: `Id_${randomUUID()}_11114_PAY`, value: '11 Payments' }));
+  const payGroup = gdsRadios('GivePayPlanV2', 52525, null, [['GEICO_PP_1Pay', 'Pay In Full']], { checked: 0 }).group;
+  h.document.body.append(payGroup);
   h.document.body.innerText = RATED;
   const more = addButton(h, 'View More Payment Plans');
+  more.onclick = () => { payGroup.append(new FakeNode('gds-radio-button', { attrs: { value: 'GEICO_PP_11Pay' } })); };
   const print = addButton(h, 'Print Quote Proposal');
   const clicks = pressTaker(h, { more, print }, 'page');
   const rules = [{ q: 'GivePayPlanV2', selector: '[id$="_PAY"]', steps: ['Quote & Coverages'], name: 'pay plan', kind: 'choice', source: 'standard', value: () => '11 Payments' }];
@@ -7768,7 +7780,10 @@ function payPlanPage({ installments, inFull = true, checked = null }) {
   h.document.body.innerText = RATED;
   const more = addButton(h, 'View More Payment Plans');
   const print = addButton(h, 'Print Quote Proposal');
-  more.onclick = () => { more._clicked = true; };
+  more.onclick = () => {
+    more._clicked = true;
+    groups[0].group.append(new FakeNode('gds-radio-button', { attrs: { value: 'GEICO_PP_Extra' } }));
+  };
   print.onclick = () => { print._clicked = true; };
   const carrier = { ...geico, rules: geico.rules.filter((r) => r.field === 'GivePayPlanV2'), actions: geico.actions.filter((a) => ['morePayPlans', 'printProposal'].includes(a.id)) };
   return { h, groups, more, print, plan: buildPlan({ ...geicoRecord(), operations: { businessClass: 'Expediter' } }, carrier, {}) };
@@ -12624,4 +12639,27 @@ test('settledAt shortcut does not skip the 400 ms start settle on blank tile pag
     assert.equal(starts.at(-1).quietMs, 400, 'hidden tab takes the full 400 ms start settle');
     assert.ok(starts.at(-1).ms >= 400, `hidden tab waited (${starts.at(-1).ms} ms), not 0 ms via since`);
   }
+});
+
+test('GEICO card chevron (openGl): a click that fails to expand clicks once, never double-toggles, invalidates doneActions, and retries on Fill this page', async () => {
+  const p = glCardPage();
+  let chevronClicks = 0;
+  let shouldExpand = false;
+  const original = p.icon.onclick;
+  p.icon.onclick = () => {
+    chevronClicks++;
+    if (shouldExpand) original();
+  };
+  const missed = await p.h.kit.fill(p.plan, { maxRounds: 8, replaceChoices: true, loadResultMs: 600 });
+  assert.equal(chevronClicks, 1, 'loads: true clicks toggle chevron once and never double-toggles');
+  assert.equal(missed.actions.length, 0);
+  assert.deepEqual(plain(missed.invalidatedActions), ['openGl']);
+  assert.equal(missed.noData.length, 1);
+  assert.equal(missed.noData[0].label, 'Motor Truck General Liability');
+
+  // Fill this page retries openGl and expands the card cleanly.
+  shouldExpand = true;
+  const retried = await p.h.kit.fill(p.plan, { maxRounds: 20, replaceChoices: true, loadResultMs: 600 });
+  assert.equal(chevronClicks, 2);
+  assert.deepEqual(plain(retried.actions.map((x) => x.id)), ['openGl', 'recalculate']);
 });
