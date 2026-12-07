@@ -14413,12 +14413,37 @@ test('refreshTab injects into a tab that stays loading once its top frame has pa
   assert.equal(r.injected(), 0);
   assert.equal(await r.tick(), false);
 
-  // A read that throws (the tab went) ends the poll.
+  // A read refused for a moment (a navigation committing) is asked again: the next one injects.
   r = rig(['loading']);
-  r.h.context.chrome.scripting.executeScript = async () => { throw new Error('No tab'); };
+  let refused = 0;
+  r.h.context.chrome.scripting.executeScript = async (opts) => {
+    r.reads.push(opts);
+    if (r.reads.length === 1) { refused += 1; throw new Error('Frame with ID 0 was removed.'); }
+    return [{ result: 'interactive' }];
+  };
   await r.h.refreshTab();
   await r.tick();
-  assert.equal(await r.tick(), false);
+  assert.equal(refused, 1);
+  assert.equal(r.injected(), 0, 'not on the refused read');
+  assert.equal(await r.tick(), true, 'asked again after a refused read');
+  assert.equal(r.injected(), 1, 'the next read injects');
+
+  // A read refused every time still stops at the limit.
+  r = rig(['loading']);
+  r.h.context.chrome.scripting.executeScript = async (opts) => { r.reads.push(opts); throw new Error('Cannot access contents of the page'); };
+  await r.h.refreshTab();
+  let refusedTicks = 0;
+  while (await r.tick()) refusedTicks += 1;
+  assert.equal(refusedTicks, 30);
+  assert.equal(r.injected(), 0);
+
+  // The tab gone (tabs.get refused) ends the poll.
+  r = rig(['interactive']);
+  await r.h.refreshTab();
+  r.h.context.chrome.tabs.get = async () => { throw new Error('No tab with id: 1'); };
+  await r.tick();
+  assert.equal(r.reads.length, 0, 'no read of a tab that is gone');
+  assert.equal(await r.tick(), false, 'the poll ended');
   assert.equal(r.injected(), 0);
 
   // A navigation not yet committed: the top frame is still the page being left ('complete'), so it

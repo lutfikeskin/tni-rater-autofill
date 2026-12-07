@@ -164,29 +164,29 @@ function injectRecorder(tabId, status) {
 }
 
 // One look at a loading tab: still followed, still loading, and is its top frame's document past
-// parsing? A read that doesn't answer counts as still loading; one that throws (the tab went) ends it.
+// parsing? A read that doesn't answer, or is refused, counts as still loading: Chrome refuses one
+// for a moment while a navigation commits (a frame removed, a page not yet its own), and a tab that
+// never says 'complete' would get no recorder after it (LOADING_POLL_LIMIT bounds the retries). Only
+// the tab itself gone (tabs.get refused) ends it.
 /** @param {number} tabId @param {number} poll @param {number} tries @param {(tries: number) => void} wait */
 async function checkTopFrame(tabId, poll, tries, wait) {
   const current = () => poll === loadingPoll && state.tab?.id === tabId;
   if (!current()) return;
-  try {
-    const tab = await chrome.tabs.get(tabId);
-    if (!current() || tab.status !== 'loading') return;
-    // A navigation not yet committed (`pendingUrl`): the top frame still holds the page being left,
-    // whose 'complete' says nothing of the next one. Asked again next time.
-    if (tab.pendingUrl) return wait(tries);
-    let timer;
-    const answer = await Promise.race([
-      chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, injectImmediately: true, func: () => document.readyState }),
-      new Promise((resolve) => { timer = setTimeout(() => resolve(null), LOADING_READ_MS); }),
-    ]).finally(() => clearTimeout(timer));
-    if (!current()) return;
-    const readyState = Array.isArray(answer) ? answer[0]?.result : 'loading';
-    if (readyState === 'loading' || readyState == null) return wait(tries);
-    ensureRecorder();
-  } catch {
-    // The tab is gone, or the page refused the read: nothing to wait for.
-  }
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || !current() || tab.status !== 'loading') return;
+  // A navigation not yet committed (`pendingUrl`): the top frame still holds the page being left,
+  // whose 'complete' says nothing of the next one. Asked again next time.
+  if (tab.pendingUrl) { wait(tries); return; }
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const answer = await Promise.race([
+    chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, injectImmediately: true, func: () => document.readyState }),
+    new Promise((resolve) => { timer = setTimeout(() => resolve(null), LOADING_READ_MS); }),
+  ]).catch(() => null).finally(() => clearTimeout(timer));
+  if (!current()) return;
+  const readyState = Array.isArray(answer) ? answer[0]?.result : 'loading';
+  if (readyState === 'loading' || readyState == null) { wait(tries); return; }
+  ensureRecorder();
 }
 
 // Another rater's tab in front while the panel keeps the quote tab (refreshTab): said above the
