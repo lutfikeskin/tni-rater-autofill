@@ -359,7 +359,7 @@
       const own = oneLine([...(el.labels ?? [])].map((l) => l.textContent).join(' ') || el.getAttribute('aria-label') || '');
       const radioOwn = el.type === 'radio' ? '' : own;
       const name = dataName(control) || refName(control);
-      labels.set(key, captionOf(control) || legendFor(control) || radioOwn || textBefore(el) || radioOwn
+      labels.set(key, captionOf(control) || legendFor(control) || radioOwn || textBefore(el)
         || el.placeholder || (name ? humanize(name) : own || el.name) || '');
     }
     return labels.get(key);

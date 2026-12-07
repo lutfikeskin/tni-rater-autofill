@@ -235,9 +235,14 @@ export function legendWords(radios) {
   return part ? oneLine(words(part)) : '';
 }
 
-export function radioGroupLabel(radios, optionTexts) {
+/**
+ * A radio group's question text. By default the carrier's own clean caption wins (it strips the
+ * required `*`); `raw` skips it and reads the page's own text, which keeps the `*` for `isRequired`.
+ * @param {HTMLInputElement[]} radios @param {string[]} optionTexts @param {boolean} [raw]
+ */
+export function radioGroupLabel(radios, optionTexts, raw = false) {
   const first = radios[0];
-  const ownCaption = adapter().caption?.(first);
+  const ownCaption = raw ? '' : adapter().caption?.(first);
   if (ownCaption) return oneLine(ownCaption).slice(0, 160);
   const holder = legendHolder(radios);
   if (holder) return slotText(holder, 'legend').slice(0, 160);
@@ -316,6 +321,8 @@ export function collectControls() {
   const out = [];
   /** @type {Map<string, PageControl>} */
   const groups = new Map();
+  /** @type {Map<PageControl, string>} */
+  const rawLabels = new Map();
   const hidden = [];
   for (const el of deepQueryAll(document, CONTROL_SELECTOR)) {
     const hEl = /** @type {HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement} */ (el);
@@ -354,14 +361,17 @@ export function collectControls() {
       const host = radioHost(r);
       return { el: r, widget: item, host, text: a.optionText(item) || oneLine([...(r.labels ?? [])].map(textOutsideControls).join(' ')) || slotText(host, 'label') || r.value, value: r.value };
     });
-    g.label = a.label(g.widget, 'radio') ?? radioGroupLabel(g.radios, g.options.map((o) => o.text));
+    const optionTexts = g.options.map((o) => o.text);
+    g.label = a.label(g.widget, 'radio') ?? radioGroupLabel(g.radios, optionTexts);
+    // The displayed label is the clean caption; "required" reads the page's own text, `*` included.
+    rawLabels.set(g, a.label(g.widget, 'radio') ?? radioGroupLabel(g.radios, optionTexts, true));
     g.q = a.question(g.widget, g.el) ?? (String(/** @type {HTMLInputElement} */ (g.el).name).match(/^[a-z]+_([0-9A-F]+)/)?.[1] ?? null);
     g.ref = g.radios.map(fieldRef).find(Boolean) ?? null;
   }
   for (const c of out) {
     c.text = squash(c.label);
     c.hint = humanize(dataName(c.el) || /** @type {HTMLInputElement} */ (c.el).name || c.el.id || '');
-    c.required = a.required(c.widget) || isRequired(c.el, c.label);
+    c.required = a.required(c.widget) || isRequired(c.el, rawLabels.get(c) ?? c.label);
   }
   const rowVehicle = new Map();
   for (const c of out) {

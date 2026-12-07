@@ -942,3 +942,17 @@ test('People.Drivers.MilitaryStatus without nested <label> uses .question-label 
     orphanPage.close();
   }
 });
+
+test('a required radio group keeps required=true while its label is the clean caption (quote.html Named Operator Policy)', () => {
+  const page = loadPage(readFixture('quote.html'));
+  try {
+    withKitGlobals(page, () => {
+      const group = collectControls().find((c) => c.kind === 'radio' && c.ref === 'ProductsAA.NamedOperatorIndicator');
+      assert.ok(group, 'Named Operator Policy radio group');
+      assert.equal(group.label, 'Named Operator Policy', 'displayed label stays clean');
+      assert.equal(group.required, true, 'the page marks the question with *');
+    });
+  } finally {
+    page.close();
+  }
+});
