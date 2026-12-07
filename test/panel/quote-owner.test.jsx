@@ -14,8 +14,10 @@ const QUOTE = (page) => `https://clpolicy.foragentsonly.com/Express/Default.aspx
 const HOME = 'https://www.foragentsonly.com/home/';
 const intake = (intakeId) => ({ intakeId, record: { drivers: [], vehicles: [], trailers: [] }, warnings: [], done: [], agentEdited: [] });
 const onTab = (id, url) => { state.tab = { id, url, carrier: carrierForUrl(url), background: false, windowId: 1 }; };
-// A quote the intake loaded now starts on the tab: from Progressive's home page into the quote.
-const startQuote = (id) => { noteQuoteTab(id, HOME); noteQuoteTab(id, QUOTE('BusinessOwnerInfo')); };
+const START = 'Add Products to Quote';
+// A quote the intake loaded now starts on the tab: the agent's Add Products to Quote on Progressive's
+// home page, and the tab goes into the quote (a tab opened for it is `openFromHome` below).
+const startQuote = (id) => { noteQuoteTab(id, HOME); noteQuoteClick(id, START, HOME); noteQuoteTab(id, QUOTE('BusinessOwnerInfo')); };
 
 // Nothing fills by itself on the tab in front: the opening fill and a follow-up don't start.
 async function heldThere(page) {
@@ -128,6 +130,11 @@ test('a carrier\'s pages outside a quote are no one\'s and wait for the next quo
   onTab(1, HOME);
   expect(state.quoteOwners.has(1)).toBe(false);
   expect(quoteOwnerIssue(1)).toBeNull();
+  // Going into the quote from there with no start button clicked is no one's; Add Products to Quote starts B's.
+  noteQuoteTab(1, QUOTE('BusinessOwnerInfo'));
+  expect(state.quoteOwners.has(1)).toBe(false);
+  noteQuoteTab(1, HOME);
+  noteQuoteClick(1, START, HOME);
   noteQuoteTab(1, QUOTE('BusinessOwnerInfo'));
   expect(state.quoteOwners.get(1)).toBe('B');
   // A closed tab is forgotten.
@@ -140,17 +147,18 @@ test('a new tab: from the home page or blank it starts its quote with the intake
   startQuote(1);
   noteQuoteTab(2, HOME);
   state.intake = intake('B');
-  // Progressive's home page opens the quote in a new tab.
+  // Progressive's home page opens the quote in a new tab, after the agent's Add Products to Quote.
+  noteQuoteClick(2, START, HOME);
   noteNewTab({ id: 3, openerTabId: 2, pendingUrl: QUOTE('BusinessOwnerInfo') });
   noteQuoteTab(3, QUOTE('BusinessOwnerInfo'));
   expect(state.quoteOwners.get(3)).toBe('B');
   // A tab A's quote opens (its proposal) is A's quote's.
   noteNewTab({ id: 4, openerTabId: 1, pendingUrl: QUOTE('Print') });
   expect(state.quoteOwners.get(4)).toBe('A');
-  // A new blank tab the agent opens and starts a quote in.
+  // A new blank tab the agent opens and goes into a quote in by itself: no start button was clicked.
   noteNewTab({ id: 7, url: 'chrome://newtab/' });
   noteQuoteTab(7, QUOTE('BusinessOwnerInfo'));
-  expect(state.quoteOwners.get(7)).toBe('B');
+  expect(state.quoteOwners.has(7)).toBe(false);
   // A closed tab restored on a quote page.
   noteNewTab({ id: 8, pendingUrl: QUOTE('AddVehicle') });
   noteQuoteTab(8, QUOTE('AddVehicle'));
@@ -515,13 +523,123 @@ test('GEICO: after a panel reload the started tab, its bounce and a bound gatewa
   expect(state.quoteOwners.get(8)).toBe('A');
 });
 
-test('a carrier with no start button binds a new tab by reaching its quote from the start page (Progressive)', () => {
+test('a carrier with no start button binds a new tab by reaching its quote from the start page (AmWINS)', () => {
+  const LINES = 'https://myagency.amwinsadmittedplacement.com/commerciallines';
+  const APPLICATION = 'https://myagency.amwinsadmittedplacement.com/application/businessauto/123/insured';
+  state.intake = intake('A');
+  noteQuoteTab(1, LINES);
+  noteQuoteClick(1, 'New Application', LINES);
+  noteNewTab({ id: 2, openerTabId: 1, pendingUrl: APPLICATION });
+  noteQuoteTab(2, APPLICATION);
+  expect(state.quoteOwners.get(2)).toBe('A');
+});
+
+// Progressive's home page (2026-12-07, usage events 2026-09-30 to 12-04): Add Products to Quote opens
+// the quote in a new tab 3 to 26 s later (272 starts), and a row of the quote search's results opens
+// an existing quote in a new tab 2 to 10 s after the click. The quote opened from the list may be the
+// last client's: its arrival fill answered into it.
+const SEARCH = 'https://www.foragentsonly.com/newbusiness/quotesearch/Results';
+const SEARCH_ROW = 'SAMPLE, CLIENT';
+const openFromHome = (opener, id, clicked, pages = [QUOTE('BusinessOwnerInfo')]) => {
+  noteQuoteTab(opener, HOME);
+  noteQuoteClick(opener, clicked, HOME);
+  noteNewTab({ id, openerTabId: opener, pendingUrl: pages[0] });
+  for (const url of pages) noteQuoteTab(id, url);
+};
+
+test('Progressive: Add Products to Quote binds the new tab to the loaded intake, so the quote fills as it opens', () => {
+  state.intake = intake('A');
+  openFromHome(1, 2, START);
+  expect(state.quoteOwners.get(2)).toBe('A');
+  onTab(2, QUOTE('BusinessOwnerInfo'));
+  expect(quoteOwnerIssue(2)).toBeNull();
+  // The agent's own click has the words as the page shows them.
+  openFromHome(1, 3, ' add products to quote ');
+  expect(state.quoteOwners.get(3)).toBe('A');
+});
+
+test('Progressive: a quote opened from the quote search\'s list is bound to no intake and nothing fills there by itself', async () => {
+  state.intake = intake('A');
+  // The agent opened the search from a home tab; the search's own tab is an entry of the home's.
+  noteQuoteTab(1, HOME);
+  noteQuoteTab(4, SEARCH);
+  noteQuoteClick(4, SEARCH_ROW, SEARCH);
+  noteNewTab({ id: 5, openerTabId: 4, pendingUrl: QUOTE('BusinessOwnerInfo') });
+  noteQuoteTab(5, QUOTE('BusinessOwnerInfo'));
+  expect(state.quoteOwners.has(5)).toBe(false);
+  onTab(5, QUOTE('BusinessOwnerInfo'));
+  expect(quoteOwnerIssue(5)).toEqual({ owner: null, intakeId: 'A' });
+  await heldThere('BusinessOwnerInfo');
+  // The agent's own Fill this page (or the claim) is still theirs to choose.
+  state.cards.owner.actions[0].onClick();
+  expect(state.quoteOwners.get(5)).toBe('A');
+  // The same from the home page's own tab (a click that is not the start button).
+  openFromHome(1, 6, 'View recent quotes');
+  expect(state.quoteOwners.has(6)).toBe(false);
+});
+
+// A search tab a fill went through on, or one an earlier start left bound, must not hand its binding on.
+test('Progressive: a list quote opened from a tab that was bound earlier is no one\'s, and the next Add Products to Quote binds', () => {
   state.intake = intake('A');
   noteQuoteTab(1, HOME);
-  noteQuoteClick(1, 'Sign In', HOME);
-  noteNewTab({ id: 2, openerTabId: 1, pendingUrl: QUOTE('BusinessOwnerInfo') });
-  noteQuoteTab(2, QUOTE('BusinessOwnerInfo'));
-  expect(state.quoteOwners.get(2)).toBe('A');
+  bindQuoteTab(1, 'A');
+  openFromHome(1, 2, SEARCH_ROW);
+  expect(state.quoteOwners.has(2)).toBe(false);
+  openFromHome(1, 3, START);
+  expect(state.quoteOwners.get(3)).toBe('A');
+});
+
+// The log has no start that went out to the home page or the sign-in and back within a minute of its
+// quote (5 of 272 reached a non-quote page, 95 to 276 s later), so Progressive declares no bounce.
+test('Progressive: a started tab that goes back to the home page or the sign-in and into the quote again waits for the agent, however soon', () => {
+  vi.useFakeTimers();
+  try {
+    state.intake = intake('A');
+    openFromHome(1, 2, START);
+    expect(state.quoteOwners.get(2)).toBe('A');
+    vi.advanceTimersByTime(3_000);
+    noteQuoteTab(2, HOME);
+    vi.advanceTimersByTime(4_000);
+    noteQuoteTab(2, QUOTE('BusinessOwnerInfo'));
+    expect(state.quoteOwners.has(2)).toBe(false);
+    expect(quoteOwnerIssue(2)).toEqual({ owner: null, intakeId: 'A' });
+    bindQuoteTab(2);
+    expect(quoteOwnerIssue(2)).toBeNull();
+    // The sign-in, 2 minutes later.
+    vi.advanceTimersByTime(120_000);
+    noteQuoteTab(2, 'https://www.foragentsonly.com/Login/');
+    noteQuoteTab(2, QUOTE('BusinessOwnerInfo'));
+    expect(state.quoteOwners.has(2)).toBe(false);
+  } finally { vi.useRealTimers(); }
+});
+
+test('Progressive: one Add Products to Quote starts one quote, a slow tab or another intake loaded since is no evidence, an in-place start binds', () => {
+  state.intake = intake('A');
+  openFromHome(1, 2, START);
+  // Used up: another tab the same click didn't open gets none.
+  noteNewTab({ id: 3, openerTabId: 1, pendingUrl: QUOTE('BusinessOwnerInfo') });
+  noteQuoteTab(3, QUOTE('BusinessOwnerInfo'));
+  expect(state.quoteOwners.has(3)).toBe(false);
+  // A click a while (21 s) before the tab's first address.
+  vi.useFakeTimers();
+  try {
+    noteQuoteClick(1, START, HOME);
+    vi.advanceTimersByTime(21_000);
+    noteNewTab({ id: 4, openerTabId: 1, pendingUrl: QUOTE('BusinessOwnerInfo') });
+    noteQuoteTab(4, QUOTE('BusinessOwnerInfo'));
+    expect(state.quoteOwners.has(4)).toBe(false);
+  } finally { vi.useRealTimers(); }
+  // B loaded between the click and the tab's quote.
+  noteQuoteClick(1, START, HOME);
+  noteNewTab({ id: 5, openerTabId: 1, pendingUrl: QUOTE('BusinessOwnerInfo') });
+  state.intake = intake('B');
+  noteQuoteTab(5, QUOTE('BusinessOwnerInfo'));
+  expect(state.quoteOwners.has(5)).toBe(false);
+  // The same tab started in place (4 of 299 starts opened no tab).
+  noteQuoteTab(6, HOME);
+  noteQuoteClick(6, START, HOME);
+  noteQuoteTab(6, QUOTE('BusinessOwnerInfo'));
+  expect(state.quoteOwners.get(6)).toBe('B');
 });
 
 test('GEICO: the click\'s message may reach the panel after the new tab was created, before its first address', () => {

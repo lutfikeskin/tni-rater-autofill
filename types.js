@@ -391,7 +391,8 @@
  * @property {string} [pageAdapter]  the carrier's page adapter (src/content/carriers/<carrier>.js: how its own widgets hold values, name questions and show the page busy), injected before the fill engine; none for plain HTML forms
  * @property {RegExp | null} [autoFillUrl]  null on a practice page
  * @property {RegExp | null} [layoutUrl]
- * @property {RegExp} [quoteStartClick]  the text of the button that starts a new quote, where the carrier also lets an agent open an existing one from a list in the same place (GEICO's gateway): a tab binds to the loaded intake on reaching the quote only after the agent's own click on it (quote-owner.js); without it, reaching a quote from a start page is evidence enough
+ * @property {RegExp} [quoteStartClick]  the text of the button that starts a new quote, where the carrier also lets an agent open an existing one from a list in the same place (GEICO's gateway, Progressive's quote search): a tab binds to the loaded intake on reaching the quote only after the agent's own click on it (quote-owner.js); without it, reaching a quote from a start page is evidence enough
+ * @property {boolean} [quoteStartBounce]  with `quoteStartClick`: the carrier's own start goes out of the quote to its start page and back within seconds (GEICO's gateway `/`), so a started tab binds again on that return, once, within 30 s of first binding and with no click of the agent's between (quote-owner.js); absent, a tab that left the quote waits for the agent's Fill
  * @property {RegExp} [fillOnDraw]
  * @property {string[]} [layoutSteps]
  * @property {QuoteStep[]} [quoteSteps]

@@ -15,7 +15,8 @@
 //   is loaded (`state.quoteEntries`: tabs whose next quote starts with the intake loaded when they
 //   reach it; noteQuoteTab, noteNewTab). A tab opened from a quote tab shares its quote's owner.
 // Where the carrier's start page also opens an existing quote from its list (GEICO's gateway: the
-// Start Quote button, and a row of its list of quotes, each in a new tab that goes to /quote), the
+// Start Quote button, and a row of its list of quotes, each in a new tab that goes to /quote;
+// Progressive's home: Add Products to Quote, and a row of the quote search's results), the
 // start page's own words decide (`quoteStartClick`): a new tab is started with the intake loaded
 // only when the agent's last click on the tab that opened it, a moment before, was that button
 // (noteQuoteClick, noteNewTab, claimStart: `quoteStarts`, which that one click is used up by). The tab then
@@ -28,7 +29,8 @@
 // exception is the start's own arrival: the quote opens, GEICO bounces the tab off to its `/` and
 // back within seconds (311 of the 325 Start Quote tabs that reached a quote, 2 to 17 s after it,
 // no click between), which binds again only in `ARRIVAL_BOUNCE_MS` of the tab first binding, with
-// no click of the agent's on the tab since and the same intake loaded (`quoteArrivals`). Unsure is
+// no click of the agent's on the tab since and the same intake loaded (`quoteArrivals`), and only
+// where the carrier declares it (`quoteStartBounce`: Progressive's start has no bounce). Unsure is
 // not bound; all of this is in memory only, so a panel reloaded in between leaves the tab no one's.
 // A tab first seen on a quote page with neither (open before the panel saw it, or before the intake
 // was loaded) is no one's, and waits for the agent. Off the raters a tab keeps what it had: the agent
@@ -113,7 +115,8 @@ function noteQuoteClick(tabId, text, url) {
 /** @param {number} tabId @param {string} url the quote page reached @param {string} intakeId */
 function quoteStarted(tabId, url, intakeId) {
   const product = state.intake ? productOf(state.intake.record) : null;
-  if (!carrierForUrl(url, { product })?.quoteStartClick) return true;
+  const carrier = carrierForUrl(url, { product });
+  if (!carrier?.quoteStartClick) return true;
   const opened = state.quoteStarts.get(tabId);
   const arrival = state.quoteArrivals.get(tabId);
   state.quoteStarts.delete(tabId);
@@ -123,7 +126,7 @@ function quoteStarted(tabId, url, intakeId) {
   if (inPlace) state.quoteClicks.delete(tabId);
   const bounced = arrival?.intakeId === intakeId && Date.now() - arrival.at <= ARRIVAL_BOUNCE_MS;
   if (opened !== intakeId && !inPlace && !bounced) return false;
-  if (!bounced) state.quoteArrivals.set(tabId, { intakeId, at: Date.now() });
+  if (!bounced && carrier.quoteStartBounce) state.quoteArrivals.set(tabId, { intakeId, at: Date.now() });
   return true;
 }
 
