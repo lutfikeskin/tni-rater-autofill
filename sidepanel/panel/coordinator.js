@@ -659,6 +659,9 @@ const premiumsSeen = new Map();
 function noteFillPremium(ctx, frames, results) {
   if (ctx.carrier.practice) return;
   if (frames.some((f) => f?.stopStep)) return;
+  // A quote not shown to be this intake's (opened from the carrier's list, or the last client's) has
+  // another client's premium: never logged as this intake's.
+  if (quoteOwnerIssue(ctx.tabId)) return;
   const session = ctx.ids?.session ?? usage.currentSession()?.id;
   if (!session) return;
   const top = results?.find?.((r) => r.frameId === 0)?.result;
@@ -715,7 +718,8 @@ async function captureLayout(job, reason) {
     const buttons = [...new Set(results.map((r) => r.result).filter(Boolean).flatMap((f) => f.buttons ?? []))];
     noteStopScreen(job, step, buttons);
     // The premium the page quotes, logged when it changed (src/premium.js; not awaited).
-    if (premiumHere(carrier, page, step)) notePremium({ key: `${job.session}|${tabId}|${carrier.id}`, step: step ?? null, seen: premiumsSeen,
+    // Not on a quote that isn't shown to be this intake's (quote-owner.js): its premium is another client's.
+    if (premiumHere(carrier, page, step) && !quoteOwnerIssue(tabId)) notePremium({ key: `${job.session}|${tabId}|${carrier.id}`, step: step ?? null, seen: premiumsSeen,
       read: async () => (await chrome.scripting.executeScript({ target: { tabId }, func: () => document.body?.innerText ?? '' }))[0]?.result,
       log: (e) => { if (!jobCurrent(job)) return false; usage.log({ carrier: carrier.id, page, view: viewOf(tabId, page, carrier), ...e }); return true; } });
     // What the page said about the answers (validation, errors, help), as pagekit's capture reads

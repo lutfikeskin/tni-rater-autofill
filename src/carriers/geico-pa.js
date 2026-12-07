@@ -1266,6 +1266,9 @@ export const geicoPa = {
   pageAdapter: 'src/content/carriers/geico-pa.js',
   autoFillUrl: FILLED,
   fillOnDraw: GATEWAY,
+  // The gateway starts a quote with this button and opens an existing one from its list of quotes:
+  // only a quote the agent started binds to the intake loaded (TNI, 2026-12-07; quote-owner.js).
+  quoteStartClick: /^\s*start quote\s*$/i,
   layoutUrl: /^https?:\/\/[^/]+\/quote(?:[/?#]|$)/i,
   layoutSteps: [
     POLICYHOLDER,
