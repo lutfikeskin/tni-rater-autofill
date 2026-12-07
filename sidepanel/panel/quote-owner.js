@@ -161,7 +161,9 @@ function noteQuoteTab(tabId, url) {
     return;
   }
   state.quoteTabs.add(tabId);
-  if (!state.quoteEntries.has(tabId)) return;
+  // Not entering a quote: what a start click showed of the tab is no one's evidence any more, and is
+  // never kept for a later arrival.
+  if (!state.quoteEntries.has(tabId)) { state.quoteStarts.delete(tabId); return; }
   // Into a quote from there: it was started with the intake loaded now (none: no one's).
   state.quoteEntries.delete(tabId);
   const intakeId = currentIntake();
@@ -206,10 +208,13 @@ async function settleQuoteEntries(urlOf) {
 }
 
 // A fill with this intake went through on the tab (the agent's, or an automatic one on a tab that is
-// already this intake's), or the agent said the tab's quote is this client's.
+// already this intake's), or the agent said the tab's quote is this client's. A fill on a start page
+// outside a quote (GEICO's gateway, which fills as it draws) binds nothing: the tab stays waiting for
+// the next quote, and what it opens or goes into is judged when it gets there.
 /** @param {number} tabId @param {string | null} [intakeId] */
 function bindQuoteTab(tabId, intakeId = currentIntake()) {
   if (!Number.isInteger(tabId) || !intakeId || state.quoteOwners.get(tabId) === intakeId) return;
+  if (tabId === state.tab?.id && quotePage(state.tab?.url) === false) return;
   state.quoteOwners.set(tabId, intakeId);
   state.quoteEntries.delete(tabId);
   persist();
