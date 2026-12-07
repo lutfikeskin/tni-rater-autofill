@@ -209,6 +209,8 @@ function extractFunction(name) {
         if (/\bflushSync\(/.test(source)) source += '\nvar flushSync = globalThis.flushSync ?? ((fn) => fn());';
         // refreshTab's count of its calls (the latest wins), module-level in tab.js.
         if (/\btabRefreshes\b/.test(source) && !/let tabRefreshes =/.test(source)) source += '\nvar tabRefreshes = 0;';
+        // The recorder's poll on a loading tab (tab.js), the same way.
+        if (/\bloadingPoll\b/.test(source) && !/let loadingPoll =/.test(source)) source += '\nvar loadingPoll = 0, loadingTimer = null;';
         for (const map of ['rowNodes', 'whereTimers']) {
           if (new RegExp(`\\b${map}\\b`).test(source) && !new RegExp(`const ${map} =`).test(source)) source += `\nvar ${map} = globalThis.${map} ?? new WeakMap();`;
         }
@@ -225,7 +227,9 @@ function extractFunction(name) {
 const HELPERS_START = SIDEPANEL.indexOf('const samePage =');
 const HELPERS_END = SIDEPANEL.indexOf('\n\n// Watch the rater tab', HELPERS_START);
 const PAGE_HELPERS = SIDEPANEL.slice(HELPERS_START, HELPERS_END);
-const FUNCTIONS = ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'showHeldNote', 'quoteHere', 'backToQuote', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
+// The recorder's wait on a loading tab (tab.js): its constants and its poll's two module-level variables.
+const LOADING_POLL_CONSTANTS = [...SIDEPANEL.matchAll(/^const (LOADING_POLL_MS|LOADING_POLL_LIMIT|LOADING_READ_MS) = \d+;$/gm)].map((m) => m[0]).join('\n');
+const FUNCTIONS = `${LOADING_POLL_CONSTANTS}\n` + ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'checkTopFrame', 'showHeldNote', 'quoteHere', 'backToQuote', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
 
 function harness() {
   const state = {
@@ -13638,7 +13642,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
 
 test('real flush paths (page_view, noteStep, fillPage, pickUnit, refreshTab, tabs.onRemoved, agent_click, recording stop), no-op drop and practice suppression', async () => {
   const h = textCoalesceHarness({
-    extraFns: ['reportKey', 'stepScope', 'fillPage', 'pickUnit', 'refreshTab', 'tabInView', 'quoteUnderWay', 'showHeldNote'],
+    extraFns: ['reportKey', 'stepScope', 'fillPage', 'pickUnit', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'tabInView', 'quoteUnderWay', 'showHeldNote'],
     overrides: {
       inExtension: true,
       popped: false,
@@ -14340,11 +14344,166 @@ test('refreshTab injects the recorder once the tab has loaded, not while it is l
   }
 });
 
+// A tab says 'loading' while any frame loads, so one with an iframe that never loads never says
+// 'complete'. The panel asks the top frame's document instead, every second, for a while.
+test('refreshTab injects into a tab that stays loading once its top frame has parsed, polling until then', async () => {
+  const rig = (readyStates, { held = false } = {}) => {
+    const h = harness();
+    h.state.intake = { record: {} };
+    let injected = 0;
+    h.context.ensureRecorder = async () => { injected += 1; };
+    const reads = [];
+    h.context.chrome.scripting.executeScript = async (opts) => { reads.push(opts); return [{ result: readyStates.length > 1 ? readyStates.shift() : readyStates[0] }]; };
+    const ran = new Set();
+    // Run the poll's next timer (the ones at LOADING_POLL_MS), as the clock would.
+    const tick = async () => {
+      const next = h.scheduled.find((t) => t.ms === 1000 && !ran.has(t) && !h.cleared.includes(t.handle));
+      if (!next) return false;
+      ran.add(next);
+      next.fn();
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      return true;
+    };
+    if (held) {
+      h.state.tab = { ...quoteTab(1, 'AddVehicle'), carrier: { id: 'progressive', name: 'Progressive' }, windowId: 1 };
+      h.state.autoPages = new Set(['AddVehicle']);
+      h.state.filled = new Map([['vin', { path: 'vehicles[0].vin', shown: '1FT' }]]);
+      h.openTab({ ...quoteTab(1, 'AddDriver'), windowId: 1, status: 'loading' });
+      h.openTab(geicoTab(2));
+      h.setActiveTab(geicoTab(2));
+    } else {
+      h.openTab({ ...quoteTab(1), status: 'loading' });
+      h.setActiveTab({ ...quoteTab(1), status: 'loading' });
+    }
+    return { h, tick, reads, injected: () => injected };
+  };
+
+  for (const held of [false, true]) {
+    const label = held ? 'held' : 'followed';
+    // The top frame is parsing for two reads, then interactive; the tab says loading throughout.
+    let r = rig(['loading', 'loading', 'interactive'], { held });
+    await r.h.refreshTab();
+    assert.equal(r.injected(), 0, `${label}: not at once`);
+    assert.equal(r.reads.length, 0, `${label}: the first read is a second away`);
+    await r.tick(); await r.tick();
+    assert.equal(r.injected(), 0, `${label}: not while the top frame is parsing`);
+    await r.tick();
+    assert.equal(r.injected(), 1, `${label}: once it is interactive`);
+    assert.equal(JSON.stringify(r.reads[0].target), JSON.stringify({ tabId: 1, frameIds: [0] }));
+    assert.equal(r.reads[0].injectImmediately, true, 'the read waits on nothing');
+    assert.equal(await r.tick(), false, `${label}: the poll ended`);
+    assert.equal(r.injected(), 1, `${label}: exactly once`);
+  }
+
+  // A top frame that never leaves 'loading': no injection, and the polling stops at the limit.
+  let r = rig(['loading']);
+  await r.h.refreshTab();
+  let ticks = 0;
+  while (await r.tick()) ticks += 1;
+  assert.equal(ticks, 30);
+  assert.equal(r.reads.length, 30);
+  assert.equal(r.injected(), 0);
+
+  // The tab says complete between reads: its own update injects, the poll does not.
+  r = rig(['loading']);
+  await r.h.refreshTab();
+  r.h.openTab({ ...quoteTab(1), status: 'complete' });
+  await r.tick();
+  assert.equal(r.reads.length, 0);
+  assert.equal(r.injected(), 0);
+  assert.equal(await r.tick(), false);
+
+  // A read refused for a moment (a navigation committing) is asked again: the next one injects.
+  r = rig(['loading']);
+  let refused = 0;
+  r.h.context.chrome.scripting.executeScript = async (opts) => {
+    r.reads.push(opts);
+    if (r.reads.length === 1) { refused += 1; throw new Error('Frame with ID 0 was removed.'); }
+    return [{ result: 'interactive' }];
+  };
+  await r.h.refreshTab();
+  await r.tick();
+  assert.equal(refused, 1);
+  assert.equal(r.injected(), 0, 'not on the refused read');
+  assert.equal(await r.tick(), true, 'asked again after a refused read');
+  assert.equal(r.injected(), 1, 'the next read injects');
+
+  // A read refused every time still stops at the limit.
+  r = rig(['loading']);
+  r.h.context.chrome.scripting.executeScript = async (opts) => { r.reads.push(opts); throw new Error('Cannot access contents of the page'); };
+  await r.h.refreshTab();
+  let refusedTicks = 0;
+  while (await r.tick()) refusedTicks += 1;
+  assert.equal(refusedTicks, 30);
+  assert.equal(r.injected(), 0);
+
+  // The tab gone (tabs.get refused) ends the poll.
+  r = rig(['interactive']);
+  await r.h.refreshTab();
+  r.h.context.chrome.tabs.get = async () => { throw new Error('No tab with id: 1'); };
+  await r.tick();
+  assert.equal(r.reads.length, 0, 'no read of a tab that is gone');
+  assert.equal(await r.tick(), false, 'the poll ended');
+  assert.equal(r.injected(), 0);
+
+  // A navigation not yet committed: the top frame is still the page being left ('complete'), so it
+  // is not read; once the new page commits, its own state decides.
+  r = rig(['complete', 'interactive']);
+  await r.h.refreshTab();
+  r.h.openTab({ ...quoteTab(1), status: 'loading', pendingUrl: 'https://www.foragentsonly.com/next' });
+  await r.tick();
+  assert.equal(r.reads.length, 0, 'the page being left is not read');
+  assert.equal(r.injected(), 0);
+  r.h.openTab({ ...quoteTab(1), status: 'loading' });
+  r.h.context.chrome.scripting.executeScript = async (opts) => { r.reads.push(opts); return [{ result: 'interactive' }]; };
+  await r.tick();
+  assert.equal(r.injected(), 1, 'the committed page is read and injected');
+
+  // A read that doesn't answer in time counts as still loading: the poll goes on.
+  r = rig(['loading']);
+  r.h.context.chrome.scripting.executeScript = () => new Promise(() => {});
+  await r.h.refreshTab();
+  await r.tick();
+  const bound = r.h.scheduled.find((t) => t.ms === 1500);
+  assert.ok(bound, 'the read is bounded');
+  bound.fn();
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  assert.equal(r.injected(), 0);
+  assert.equal(await r.tick(), true, 'asked again after an unanswered read');
+
+  // The panel moving to another tab ends the poll: nothing goes into the old one.
+  r = rig(['interactive']);
+  await r.h.refreshTab();
+  assert.ok(r.h.scheduled.some((t) => t.ms === 1000), 'a poll was started');
+  r.h.state.tab = { ...r.h.state.tab, id: 7 };
+  await r.tick();
+  assert.equal(r.reads.length, 0, 'no read of a tab no longer followed');
+  assert.equal(r.injected(), 0);
+
+  // A new refreshTab call cancels the poll before it, and a read of the old one that comes back
+  // late does nothing.
+  r = rig(['interactive']);
+  await r.h.refreshTab();
+  const old = r.h.scheduled.find((t) => t.ms === 1000);
+  let release;
+  r.h.context.chrome.scripting.executeScript = () => new Promise((resolve) => { release = () => resolve([{ result: 'interactive' }]); });
+  const pending = old.fn();
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  r.h.setActiveTab({ ...quoteTab(1), status: 'loading' });
+  await r.h.refreshTab();
+  release();
+  await pending;
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  assert.equal(r.injected(), 0, 'the late answer of a cancelled poll injects nothing');
+  assert.equal(r.h.scheduled.filter((t) => t.ms === 1000).length, 2, 'the new call started its own poll');
+});
+
 test('the fill injects the recorder whatever the tab is doing, and only the logging sites clear what gave up', () => {
   const fill = fs.readFileSync(new URL('../sidepanel/panel/fill.js', import.meta.url), 'utf8');
   assert.match(fill, /try \{\n\s*await ensureRecorder\(\);\n\s*await tellRecorder\('pause', tabId\);/, 'the fill\'s own injection is unconditional');
   const tab = fs.readFileSync(new URL('../sidepanel/panel/tab.js', import.meta.url), 'utf8');
-  assert.equal(tab.match(/ensureRecorder\(\)/g).length, 2);
+  assert.equal(tab.match(/ensureRecorder\(\)/g).length, 2, 'tab.js injects in injectRecorder (at once) and in its poll, nowhere else');
+  assert.equal(tab.match(/injectRecorder\(/g).length, 3, 'both branches of refreshTab go through injectRecorder');
   const sites = [];
   for (const f of fs.readdirSync(new URL('../sidepanel/panel/', import.meta.url)).filter((n) => /\.(js|jsx)$/.test(n))) {
     if (/frameTimeouts\.delete/.test(fs.readFileSync(new URL(`../sidepanel/panel/${f}`, import.meta.url), 'utf8'))) sites.push(f);

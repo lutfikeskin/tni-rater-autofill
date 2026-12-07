@@ -44,6 +44,8 @@ function quoteUnderWay() {
 let tabRefreshes = 0;
 async function refreshTab() {
   const call = ++tabRefreshes;
+  // Whatever this call decides about the recorder replaces what an earlier one was waiting for.
+  cancelLoadingPoll();
   const overtaken = () => call !== tabRefreshes;
   if (!inExtension) { state.tab = null; return renderSite(); }
   const tab = await tabInView();
@@ -76,10 +78,7 @@ async function refreshTab() {
       noteFollowed();
       showHeldNote(activeIsRater ? { id: tab.id, carrier: carrierForUrl(tab.url, { product }), windowId: tab.windowId } : null);
       renderSite();
-      // Not while the quote's tab is still loading: Chrome holds the injection until its documents
-      // load, so on a slow page it ran past the bound and was noted as a frame timeout (W51-02). The
-      // 'complete' update comes back here; a fill injects its own.
-      if (quote.status !== 'loading') ensureRecorder();
+      injectRecorder(quote.id, quote.status);
       scheduleLayout(pageOf(state.tab.url), 'arrived');
       return;
     }
@@ -120,12 +119,74 @@ async function refreshTab() {
   // A later call draws the tab, injects the recorder and asks for the layout itself.
   if (overtaken()) return;
   renderSite();
-  // Once the page has loaded, as above: the tab's 'complete' update draws it again and injects.
-  if (tab?.status !== 'loading') ensureRecorder();
+  if (tab) injectRecorder(tab.id, tab.status);
   // A recorder already in the page (the panel was closed or reloaded, or another tab was in
   // front) doesn't announce the page again: ask for its layout, and its quote state, here.
   scheduleLayout(pageOf(state.tab?.url), 'arrived');
   if (state.tab?.carrier?.quoteState) seedQuoteState(state.tab.id, state.tab.carrier, pageOf(state.tab.url));
+}
+
+// The recorder goes into a tab that has loaded at once. Not while the top frame's document is still
+// parsing: Chrome holds an injection until the documents load, so on a slow page it ran past the
+// bound and was noted as a frame timeout (W51-02). A tab says 'loading' while any frame loads, though,
+// and a page whose iframe never loads never says 'complete' (the case `framesReady` leaves frames out
+// for). Chrome injects about 200 ms after the top frame's DOMContentLoaded whatever the iframes do,
+// so while the tab says 'loading' the top frame's `document.readyState` is read every second (at
+// once, never held), and the recorder goes in as soon as it is past 'loading'. The poll stops when
+// the tab is no longer the followed one, no longer says 'loading' (its 'complete' update injects),
+// is gone, or after LOADING_POLL_LIMIT reads; a fill injects its own.
+const LOADING_POLL_MS = 1000;
+const LOADING_POLL_LIMIT = 30;
+const LOADING_READ_MS = 1500;
+let loadingPoll = 0;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let loadingTimer = null;
+
+// Only one poll runs: a newer call (or this) ends the one before it, and a read of its that comes
+// back late finds its number out of date and does nothing.
+function cancelLoadingPoll() {
+  loadingPoll += 1;
+  if (loadingTimer != null) clearTimeout(loadingTimer);
+  loadingTimer = null;
+}
+
+/** @param {number} tabId @param {string | undefined} status the tab's `status` */
+function injectRecorder(tabId, status) {
+  cancelLoadingPoll();
+  if (status !== 'loading') { ensureRecorder(); return; }
+  if (typeof setTimeout !== 'function' || !state.intake || !state.tab?.carrier) return;
+  const poll = loadingPoll;
+  const wait = (/** @type {number} */ tries) => {
+    if (tries >= LOADING_POLL_LIMIT) return;
+    loadingTimer = setTimeout(() => { loadingTimer = null; checkTopFrame(tabId, poll, tries + 1, wait); }, LOADING_POLL_MS);
+  };
+  wait(0);
+}
+
+// One look at a loading tab: still followed, still loading, and is its top frame's document past
+// parsing? A read that doesn't answer, or is refused, counts as still loading: Chrome refuses one
+// for a moment while a navigation commits (a frame removed, a page not yet its own), and a tab that
+// never says 'complete' would get no recorder after it (LOADING_POLL_LIMIT bounds the retries). Only
+// the tab itself gone (tabs.get refused) ends it.
+/** @param {number} tabId @param {number} poll @param {number} tries @param {(tries: number) => void} wait */
+async function checkTopFrame(tabId, poll, tries, wait) {
+  const current = () => poll === loadingPoll && state.tab?.id === tabId;
+  if (!current()) return;
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || !current() || tab.status !== 'loading') return;
+  // A navigation not yet committed (`pendingUrl`): the top frame still holds the page being left,
+  // whose 'complete' says nothing of the next one. Asked again next time.
+  if (tab.pendingUrl) { wait(tries); return; }
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const answer = await Promise.race([
+    chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, injectImmediately: true, func: () => document.readyState }),
+    new Promise((resolve) => { timer = setTimeout(() => resolve(null), LOADING_READ_MS); }),
+  ]).catch(() => null).finally(() => clearTimeout(timer));
+  if (!current()) return;
+  const readyState = Array.isArray(answer) ? answer[0]?.result : 'loading';
+  if (readyState === 'loading' || readyState == null) { wait(tries); return; }
+  ensureRecorder();
 }
 
 // Another rater's tab in front while the panel keeps the quote tab (refreshTab): said above the
