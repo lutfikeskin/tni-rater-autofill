@@ -2255,7 +2255,7 @@ test('back from the bill plan: Recalculate again only when the rates are out of 
     const { h, recalc } = premiumHarness({ recalcResult: 'Total premium amount $12,815.00 per year' });
     // Print, Email, Fax shows in place of Recalculate once the rates are current.
     const out = { h, recalc, print: null };
-    const showPrint = () => { out.print = addButton(h, 'Print, Email, Fax'); out.print.onclick = () => { out.print._clicked = true; }; };
+    const showPrint = () => { out.print = addButton(h, 'Print, Email, Fax'); out.print.onclick = () => { out.print._clicked = true; h.context.location.search = '?pageName=PrintEmailFax'; }; };
     if (stale) {
       const recalculated = recalc.onclick;
       recalc.onclick = () => { recalculated(); showPrint(); };
@@ -2475,10 +2475,10 @@ test('trailer interchange: the tile once the number is in, and Done verified as 
   const tiles = harness({ ext: true, search: '?pageName=CoveragesRates' });
   addInterchangeList(tiles, '21C0', '1');
   const tile = addButton(tiles, 'Dry Freight Trailer');
-  tile.onclick = () => { tile._clicked = true; };
+  tile.onclick = () => { tile._clicked = true; addInterchangeList(tiles, '21DD', ''); };
   const other = addButton(tiles, 'Flatbed Trailer');
   other.onclick = () => { other._clicked = true; };
-  const tilesReport = await tiles.kit.fill(interchangePlan(), { maxRounds: 3 });
+  const tilesReport = await tiles.kit.fill(interchangePlan(), { maxRounds: 4 });
   assert.equal(tile._clicked, true);
   assert.equal(other._clicked, undefined);
   assert.ok(Array.from(tilesReport.actions, (x) => x.id).includes('interchangeTile'));
@@ -3288,7 +3288,7 @@ test('Add Vehicle inside the Add menu: the menu is opened first, then Add Vehicl
   const addVehicle = addButton(h, 'Add Vehicle');
   addVehicle._visible = false;
   add.onclick = () => { addVehicle._visible = true; add._opened = (add._opened ?? 0) + 1; };
-  addVehicle.onclick = () => { addVehicle._clicked = true; };
+  addVehicle.onclick = () => { addVehicle._clicked = true; h.context.location.search = '?pageName=MostCommonVehicles'; };
   const record = { applicant: {}, garaging: {}, operations: {}, drivers: [], vehicles: [{ type: 'Van', vin: '1FTBR3X87MKA12345' }], priorInsurance: [], coverage: {}, claims: {} };
   const report = await h.kit.fill(buildPlan(record, progressive), { maxRounds: 4 });
   assert.equal(add._opened, 1);
@@ -10084,7 +10084,7 @@ test('progress says what the fill waits on, and nothing while it answers', async
   assert.equal(seen[0].phase, null, 'answering');
   assert.equal(h.kit.progress(), null, 'the fill is over');
   // Each long wait names itself before it begins.
-  assert.match(CURSOR_SOURCE, /phase\('reading'\);[^]{0,300}try \{\s+const fresh = [^\n]*pageBusy\(\)[^\n]*\n\s+settled = await settle\(\{ quietMs: fresh \? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: true \}\);\s+\} catch \(e\) \{ releaseEditGuard\(\); clearTimeout\(budget\); if \(running === thisFill\) running = null; throw e; \}\s+phase\(null\);/);
+  assert.match(CURSOR_SOURCE, /phase\('reading'\);[^]{0,400}try \{\s+const sig = signature\(\);[^]{0,500}const fresh = [^\n]*pageBusy\(\)[^\n]*\n\s+settled = await settle\(\{ quietMs: fresh \? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: !!sig && visible \}\);\s+\} catch \(e\) \{ releaseEditGuard\(\); clearTimeout\(budget\); if \(running === thisFill\) running = null; throw e; \}\s+phase\(null\);/);
   assert.match(CURSOR_SOURCE, /phase\('premium'\);\s+const until = Date\.now\(\) \+ LOAD_MS;/);
   assert.match(CURSOR_SOURCE, /phase\(hold && confirmed == null \? 'waiting' : 'continue'\);\s+if \(serverBacked\) await settle/);
   assert.match(CURSOR_SOURCE, /if \(thisRound\.helperClicked\) phase\('helper', state\.pendingAction\?\.label \?\? state\.report\.actions\.at\(-1\)\?\.text \?\? null\);/);
@@ -12473,5 +12473,155 @@ test('openDownloadInPanel returns same-origin target=_blank link URLs instead of
     const report = await h.kit.fill([printStep], { openDownloadInPanel: true });
     assert.equal(report.openDocumentUrl, undefined, `${label}: must not set openDocumentUrl`);
     assert.equal(clicked, 1, `${label}: must fall back to pressButton`);
+  }
+});
+
+test('MostCommonVehicles vehicleTile: an unverified click invalidates doneActions, shows Needs you without notDrawn, and retries on Fill this page', async () => {
+  const h = harness({ ext: true, search: '?pageName=MostCommonVehicles' });
+  let clicks = 0;
+  let shouldNavigate = false;
+  addButton(h, 'Cargo Van').onclick = () => {
+    clicks++;
+    if (shouldNavigate) h.context.location.search = '?pageName=AddVehicle';
+  };
+  const vinStep = { id: 'vin', path: 'vehicles[0].vin', kind: 'text', value: '1FTBR3X87MKA12345', pages: ['AddVehicle', 'MostCommonVehicles'], label: '^vin$' };
+  const tile = {
+    id: 'action:vehicleTile:0', kind: 'action', action: 'vehicleTile:0', baseAction: 'vehicleTile',
+    path: 'action.vehicleTile', name: 'Click vehicleTile', pages: ['MostCommonVehicles'],
+    text: '^Cargo Van$', unique: true, onBlankPage: true, loads: true, quietMs: 250,
+    verify: { page: 'AddVehicle' }, label: 'Vehicle type', missing: 'Pick the vehicle yourself.',
+    after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+  };
+
+  // First fill: Progressive drops the click and stays on MostCommonVehicles.
+  const missed = await h.kit.fill([vinStep, tile], { maxRounds: 4, loadResultMs: 600 });
+  assert.equal(clicks, 1, 'loads: true clicks once and never blind-retries within the same fill');
+  assert.equal(missed.actions.length, 0, 'unverified click is dropped from report.actions');
+  assert.deepEqual(plain(missed.invalidatedActions), ['vehicleTile:0'], 'invalidatedActions clears doneActions');
+  assert.equal(missed.noData.length, 1, 'surfaces a Needs you item for the agent');
+  assert.equal(missed.noData[0].label, 'Vehicle type');
+  assert.match(missed.noData[0].note, /Clicked once, but the page never showed what it opens/i);
+  assert.equal(missed.notDrawn, undefined, 'page with an unverified-helper blocker must not be flagged notDrawn');
+
+  // Second fill (Fill this page): because doneActions was invalidated, the tile is retried and succeeds.
+  shouldNavigate = true;
+  const doneActions = []; // panel deleted invalidated vehicleTile:0
+  const retried = await h.kit.fill([vinStep, tile], { maxRounds: 4, doneActions, loadResultMs: 600 });
+  assert.equal(clicks, 2, 'Fill this page clicks the tile again');
+  assert.equal(retried.navigatedTo, 'AddVehicle');
+  assert.deepEqual(Array.from(retried.actions, (a) => a.id), ['vehicleTile:0']);
+  assert.equal(retried.noData.length, 0);
+  assert.equal(retried.blockers.length, 0);
+});
+
+test('MostCommonVehicles vehicleTile: waits for a delayed navigation without double-clicking', async () => {
+  const h = harness({ ext: true, search: '?pageName=MostCommonVehicles' });
+  let clicks = 0;
+  addButton(h, 'Cargo Van').onclick = () => {
+    clicks++;
+    // Progressive navigates ~800 ms after the click (after the 250 ms round settle ends).
+    h.context.setTimeout(() => { h.context.location.search = '?pageName=AddVehicle'; }, 800);
+  };
+  const tile = {
+    id: 'action:vehicleTile:0', kind: 'action', action: 'vehicleTile:0', baseAction: 'vehicleTile',
+    path: 'action.vehicleTile', name: 'Click vehicleTile', pages: ['MostCommonVehicles'],
+    text: '^Cargo Van$', unique: true, onBlankPage: true, loads: true, quietMs: 250,
+    verify: { page: 'AddVehicle' }, label: 'Vehicle type', missing: 'Pick the vehicle yourself.',
+    after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+  };
+  const report = await h.kit.fill([tile], { maxRounds: 4, loadResultMs: 2000 });
+  assert.equal(clicks, 1, 'waits through delayed navigation instead of clicking twice');
+  assert.equal(report.navigatedTo, 'AddVehicle');
+  assert.deepEqual(Array.from(report.actions, (a) => a.id), ['vehicleTile:0']);
+  assert.equal(report.noData.length, 0);
+});
+
+test('loads: true with verify.appears waits for a delayed selector, clicks once, and invalidates when it never appears', async () => {
+  const makeAction = () => ({
+    id: 'action:addCargoCommodity', kind: 'action', action: 'addCargoCommodity', baseAction: 'addCargoCommodity',
+    path: 'action.addCargoCommodity', name: 'Click addCargoCommodity', pages: ['CoveragesRates'],
+    text: '^add a commodity$', loads: true, quietMs: 250, verify: { appears: '[fieldref="CommodityRow"]' },
+    label: 'Add a commodity',
+    after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+  });
+
+  // 1. Selector appears ~600 ms after click: waited for and verified without double-clicking.
+  {
+    const h = harness({ ext: true, search: '?pageName=CoveragesRates' });
+    let clicks = 0;
+    addButton(h, 'Add a commodity').onclick = () => {
+      clicks++;
+      h.context.setTimeout(() => {
+        h.document.body.append(new FakeNode('div', { attrs: { fieldref: 'CommodityRow' } }));
+      }, 600);
+    };
+    const report = await h.kit.fill([makeAction()], { maxRounds: 4, loadResultMs: 2000 });
+    assert.equal(clicks, 1);
+    assert.deepEqual(Array.from(report.actions, (a) => a.id), ['addCargoCommodity']);
+    assert.equal(report.noData.length, 0);
+  }
+
+  // 2. Selector never appears: clicked once, invalidated, and reported as Needs you.
+  {
+    const h = harness({ ext: true, search: '?pageName=CoveragesRates' });
+    let clicks = 0;
+    addButton(h, 'Add a commodity').onclick = () => { clicks++; };
+    const report = await h.kit.fill([makeAction()], { maxRounds: 4, loadResultMs: 600 });
+    assert.equal(clicks, 1);
+    assert.equal(report.actions.length, 0);
+    assert.deepEqual(plain(report.invalidatedActions), ['addCargoCommodity']);
+    assert.equal(report.noData.length, 1);
+    assert.equal(report.noData[0].label, 'Add a commodity');
+  }
+});
+
+test('settledAt shortcut does not skip the 400 ms start settle on blank tile pages or hidden tabs', async () => {
+  // 1. Blank tile page (MostCommonVehicles opened by addVehicle): no fields => full 400 ms start wait.
+  {
+    const h = harness({ ext: true, search: '?pageName=VehicleSummary' });
+    h.context.CustomEvent = class { constructor(type, init = {}) { Object.assign(this, { type, detail: init.detail }); } };
+    const said = [];
+    const seen = new Set();
+    h.document.addEventListener('rater-trace', (e) => { if (!seen.has(e)) { seen.add(e); said.push(JSON.parse(e.detail)); } });
+    addButton(h, 'Add Vehicle').onclick = () => {
+      h.context.location.search = '?pageName=MostCommonVehicles';
+      addButton(h, 'Cargo Van');
+    };
+    const addVeh = {
+      id: 'action:addVehicle:0', kind: 'action', action: 'addVehicle:0', baseAction: 'addVehicle',
+      path: 'action.addVehicle', name: 'Click addVehicle', pages: ['VehicleSummary'],
+      text: '^add vehicle$', loads: true, quietMs: 250, verify: { page: 'MostCommonVehicles' },
+      after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+    };
+    assert.equal((await h.kit.fill([addVeh], { maxRounds: 4, trace: true })).navigatedTo, 'MostCommonVehicles');
+    await h.kit.fill([], { maxRounds: 2, trace: true });
+    const starts = said.filter((x) => x.what === 'wait' && x.why === 'start');
+    assert.equal(starts.at(-1).quietMs, 400, 'blank tile page takes the full 400 ms start settle');
+    assert.ok(starts.at(-1).ms >= 400, `start wait actually waited (${starts.at(-1).ms} ms), not 0 ms via since`);
+  }
+
+  // 2. Hidden tab on a page with fields opened by a helper: still takes the full 400 ms start wait.
+  {
+    const h = harness({ ext: true, search: '?pageName=MostCommonVehicles' });
+    h.context.CustomEvent = class { constructor(type, init = {}) { Object.assign(this, { type, detail: init.detail }); } };
+    const said = [];
+    const seen = new Set();
+    h.document.addEventListener('rater-trace', (e) => { if (!seen.has(e)) { seen.add(e); said.push(JSON.parse(e.detail)); } });
+    addButton(h, 'Cargo Van').onclick = () => {
+      h.context.location.search = '?pageName=AddVehicle';
+      addExtText(h, 'c', '2BA1');
+    };
+    const tile = {
+      id: 'action:vehicleTile:0', kind: 'action', action: 'vehicleTile:0', baseAction: 'vehicleTile',
+      path: 'action.vehicleTile', name: 'Click vehicleTile', pages: ['MostCommonVehicles'],
+      text: '^Cargo Van$', onBlankPage: true, loads: true, quietMs: 250, verify: { page: 'AddVehicle' },
+      after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+    };
+    assert.equal((await h.kit.fill([tile], { maxRounds: 4, trace: true })).navigatedTo, 'AddVehicle');
+    h.document.visibilityState = 'hidden';
+    await h.kit.fill([], { maxRounds: 2, trace: true });
+    const starts = said.filter((x) => x.what === 'wait' && x.why === 'start');
+    assert.equal(starts.at(-1).quietMs, 400, 'hidden tab takes the full 400 ms start settle');
+    assert.ok(starts.at(-1).ms >= 400, `hidden tab waited (${starts.at(-1).ms} ms), not 0 ms via since`);
   }
 });

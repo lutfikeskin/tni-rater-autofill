@@ -539,8 +539,13 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
   // check as in the wait: either way the fill lets go as it throws (CodeRabbit on #478).
   let settled;
   try {
-    const fresh = !!left && serverBacked && Date.now() - left.at < SETTLED_FRESH_MS && !pageBusy() && currentPage() === left.page && signature() === left.sig;
-    settled = await settle({ quietMs: fresh ? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: true });
+    const sig = signature();
+    // Blank/tile-only pages (no fields: MostCommonVehicles, MostCommonTrailers) and hidden tabs
+    // (where Chrome suspends rAF and throttles timers) take the full 400 ms start settle rather
+    // than reusing the previous page's quiet window, so post-render tile wiring finishes first.
+    const visible = typeof document.visibilityState !== 'string' || document.visibilityState !== 'hidden';
+    const fresh = !!left && serverBacked && visible && Date.now() - left.at < SETTLED_FRESH_MS && !pageBusy() && currentPage() === left.page && !!left.sig && sig === left.sig;
+    settled = await settle({ quietMs: fresh ? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: !!sig && visible });
   } catch (e) { releaseEditGuard(); clearTimeout(budget); if (running === thisFill) running = null; throw e; }
   phase(null);
   // Stopped while the page settled: nothing was done.
@@ -1450,24 +1455,27 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     // when the wait above had ended, and "Ok, start quote." followed while the popup loaded; AZ
     // live recording, 2026-11-05).
     const opens = state.pendingAction?.verify?.page ?? null;
-    if (loads && (state.pendingAction?.verify === 'revealed' || opens)) {
+    const appears = state.pendingAction?.verify?.appears ?? null;
+    if (loads && (state.pendingAction?.verify === 'revealed' || opens || appears)) {
       const until = Date.now() + loadResultMs;
       let dirty = true;
       const mo = new MutationObserver(() => { dirty = true; });
       mo.observe(document.body, { subtree: true, childList: true });
+      let waited = false;
       try {
         // Stopped meanwhile (the agent's Stop, or an edit): the wait ends there, and the fill with it
         // (CodeRabbit review of #290: otherwise it held the panel up to `loadResultMs`).
         for (let tick = 0; Date.now() < until && !state.report.halted; tick++) {
-          if ((dirty || tick % 5 === 0) && (opens ? currentPage() === opens : revealedNow(state.pendingAction))) break;
+          if ((dirty || tick % 5 === 0) && (opens ? currentPage() === opens : appears ? deepQueryAll(document, appears).length > (state.pendingAction.before ?? 0) : revealedNow(state.pendingAction))) break;
           dirty = false;
+          waited = true;
           await pause(200);
         }
       } finally {
         mo.disconnect();
       }
       if (state.report.halted) { delete state.report.premium; traceEnd(state.pendingAction); break; }
-      if (!await settle({ quietMs: 250, maxMs: LOAD_MS, why: 'load' })) { delete state.report.premium; stalled(LOAD_HALT); break; }
+      if (waited && !await settle({ quietMs: 250, maxMs: LOAD_MS, why: 'load' })) { delete state.report.premium; stalled(LOAD_HALT); break; }
     }
     // One that rates the quote on a page that isn't ExtJS (GEICO's Recalculate) shows nothing
     // busy at first: GEICO's loader shows only 3 s into a load. GEICO rated the fill's click 13 to
@@ -2466,7 +2474,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     // the page wasn't drawn, so the panel took the top frame's held Continue for "No questions found"
     // and filled the page once more (live recording, 2026-10-24). On a page the plan has questions for,
     // only a tile pick is done while it shows none (clickNextAction, W44-03).
-    const notDrawn = !state.report.fields && !state.report.actions.length && (state.topPage == null || state.topPage === startPage) && plan.some((s) => s.pages?.includes(startPage));
+    const notDrawn = !state.report.fields && !state.report.actions.length && !state.report.blockers.length && (state.topPage == null || state.topPage === startPage) && plan.some((s) => s.pages?.includes(startPage));
     // The panel tries such a page again in a moment, and says nothing of it yet (W43-42).
     if (notDrawn && !state.report.halted) state.report.notDrawn = true;
     // Continue only on a page or step the carrier lists (`pages`, `steps`: the maintainer,
