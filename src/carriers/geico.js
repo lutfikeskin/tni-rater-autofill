@@ -823,11 +823,18 @@ const MED_PAY = usd(STANDARDS.medPay);
 const MED_PATH = 'geico.qMedicalPayments';
 const florida = (r) => garagingIs(r, 'FL');
 const kentucky = (r) => garagingIs(r, 'KY');
-// The states whose Basic and Additional PIP stay as GEICO has them.
-const pipPreset = (r) => florida(r) || kentucky(r);
-const pipKept = (name, always = false) => (always
+const minnesota = (r) => garagingIs(r, 'MN');
+const oregon = (r) => garagingIs(r, 'OR');
+const indiana = (r) => garagingIs(r, 'IN');
+const ohio = (r) => garagingIs(r, 'OH');
+// The states whose Basic PIP, Additional PIP and companion PIP lists (PIP Options, Excluded Work Loss,
+// Extended PIP) stay as GEICO has them: FL, IN, KY, MN, OH and OR. TNI's W51-05 decision covers MN and OR;
+// the maintainer's 2026-12-07 decisions keep KY's companion lists, and IN and OH, with no warning to the agent.
+const pipPreset = (r) => florida(r) || indiana(r) || kentucky(r) || minnesota(r) || ohio(r) || oregon(r);
+/** @param {string} name @param {true | ((r: any) => boolean)} [kept] */
+const pipKept = (name, kept = pipPreset) => (kept === true
   ? { ignore: true, emptyNote: `GEICO left ${name} empty: pick it yourself.` }
-  : { ignore: florida, source: (r) => (florida(r) ? null : 'fact'), emptyNote: `GEICO left ${name} empty: pick it yourself.` });
+  : { ignore: kept, source: (r) => (kept(r) ? null : 'fact'), emptyNote: `GEICO left ${name} empty: pick it yourself.` });
 
 // Refrigeration breakdown: the intake's Yes or No. Left blank, TNI's standard (2026-10-21): Yes when
 // the intake lists a reefer (a refrigerated vehicle or trailer), else No. An intake No with a reefer
@@ -1048,6 +1055,11 @@ export const geico = {
   // The Start New Quote window opens over a gateway page already drawn: its first fill runs when
   // its questions show (the recorder's new_fields), as on arriving at a page. The gateway only.
   fillOnDraw: GATEWAY,
+  // The gateway starts a quote with this button and opens an existing one from its list of quotes:
+  // only a quote the agent started binds to the intake loaded (TNI, 2026-12-07; quote-owner.js).
+  quoteStartClick: /^\s*start quote\s*$/i,
+  // Its start's own bounce through the gateway's `/` and back within seconds (quote-owner.js).
+  quoteStartBounce: true,
   // One address for every step: the step is read from the progress bar (pagekit stepKey) and named
   // in layouts, fill and field-change events only when it is one of these (src/usage.js knownStep).
   layoutSteps: STEPS,
@@ -1554,8 +1566,8 @@ export const geico = {
       // Property damage liability and UMPD stay the agent's (W43-33).
       { concept: 'coverage.liability', q: 'PropertyDamage', ask: 'Property Damage Liability (PD)', control: 'select', name: 'Property damage liability', source: 'fact' },
       { concept: 'coverage.umpd', q: 'UninsuredMotoristPd', ask: 'Uninsured Motorist Property Damage (UMPD)', control: 'select', name: 'Uninsured motorist property damage', source: 'fact' },
-      // FL: one choice each, kept as GEICO has them (pipKept).
-      { concept: 'coverage.um', q: 'Stacked', ask: 'Is Stacked', control: 'select', name: 'Stacked uninsured motorist', ...pipKept('stacked uninsured motorist') },
+      // FL: kept as GEICO has it (pipKept with florida).
+      { concept: 'coverage.um', q: 'Stacked', ask: 'Is Stacked', control: 'select', name: 'Stacked uninsured motorist', ...pipKept('stacked uninsured motorist', florida) },
       // Medical Payments $5,000, Not Included where GEICO lists no limit; Basic PIP declined beside
       // medical payments, $2,500 without (TNI, 2026-10-26, W44-26; above). The page kit reads the lists.
       { concept: 'coverage.medpay', q: 'MedicalPayments', ask: 'Medical Payments (MED)', control: 'select', tni: 'geico.medpay-pip', name: `Medical payments (TNI: ${MED_PAY}; Not Included where GEICO offers no limit)`, kind: 'choice',
@@ -1563,14 +1575,15 @@ export const geico = {
         unofferedNote: 'GEICO doesn\'t list $5,000 medical payments here: pick it yourself (TNI takes $5,000 medical payments wherever GEICO offers them).',
         std: { id: 'medPay', write: usd, name: (a) => `Medical payments (TNI: ${usd(a)}; Not Included where GEICO offers no limit)`,
           unofferedNote: (a) => `GEICO doesn't list ${usd(a)} medical payments here: pick it yourself (TNI takes ${usd(a)} medical payments wherever GEICO offers them).` } },
-      { concept: 'coverage.pip', q: 'BasicPip', ask: 'Basic Personal Injury Protection', control: 'select', tni: 'geico.medpay-pip', name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, KY: as GEICO has it)', kind: 'choice',
+      { concept: 'coverage.pip', q: 'BasicPip', ask: 'Basic Personal Injury Protection', control: 'select', tni: 'geico.medpay-pip', name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, IN, KY, MN, OH, OR: as GEICO has it)', kind: 'choice',
         ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'standard'), value: (r) => (pipPreset(r) ? null : '$2,500'),
         onlyIf: (r) => (pipPreset(r) ? null : [{ path: MED_PATH, limit: true, value: 'I decline' }, { path: MED_PATH, limit: false }]),
         unofferedNote: 'GEICO doesn\'t offer the basic personal injury protection answer TNI takes here (I decline beside medical payments, else $2,500): pick it yourself.',
         emptyNote: (r) => (pipPreset(r) ? 'GEICO left basic personal injury protection empty: pick it yourself.' : null) },
-      // KY (W50-01, above) and FL (as its other PIP lists; TNI, 2026-12-04) as GEICO has it; elsewhere
-      // (DE, KS) the agent's, as the other PIP lists.
-      { concept: 'coverage.pip', q: 'AdditionalPip', ask: 'Additional Personal Injury Protection', control: 'select', name: 'Additional personal injury protection (FL, KY: as GEICO has it)',
+      // Additional PIP and the companion lists below (PIP Options, Excluded Work Loss, Extended PIP) stay as
+      // GEICO has them in FL, KY (W50-01 for Basic and Additional; the 2026-12-07 decision for the companion
+      // lists), MN and OR (W51-05), and IN and OH (the maintainer, 2026-12-07); elsewhere (DE, KS, TX, NE) they are the agent's.
+      { concept: 'coverage.pip', q: 'AdditionalPip', ask: 'Additional Personal Injury Protection', control: 'select', name: 'Additional personal injury protection (FL, IN, KY, MN, OH, OR: as GEICO has it)',
         ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'fact'), emptyNote: 'GEICO left additional personal injury protection empty: pick it yourself.' },
       { concept: 'coverage.pip', q: 'PipOptions', ask: 'PIP Options', control: 'select', name: 'PIP options', ...pipKept('the PIP options') },
       { concept: 'coverage.pip', q: 'ExcludedWorkLoss', ask: 'Excluded Work Loss', control: 'select', name: 'Excluded work loss', ...pipKept('excluded work loss') },

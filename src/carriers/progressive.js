@@ -599,6 +599,11 @@ export const progressive = {
   pageAdapter: 'src/content/carriers/progressive.js',
   // Only the quote flow is filled automatically (not the home or quote-search pages).
   autoFillUrl: /\/Express\/Default\.aspx/i,
+  // The home page starts a quote with this button (a new tab) and opens an existing one from the
+  // quote search's list (also a new tab): only a quote the agent started binds to the intake loaded
+  // (TNI, 2026-12-07; quote-owner.js). The start has no bounce through the home page of its own:
+  // a started tab that goes back to it or to the sign-in waits for the agent's Fill.
+  quoteStartClick: /^\s*add products to quote\s*$/i,
   // The quote's state is picked on the home page (never filled there): the panel warns when it
   // isn't the intake's garaging state (src/quote-state.js).
   quoteState: { pages: ['/home/'], key: 'QuoteStateList' },
