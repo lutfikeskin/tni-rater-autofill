@@ -825,8 +825,9 @@ const florida = (r) => garagingIs(r, 'FL');
 const kentucky = (r) => garagingIs(r, 'KY');
 const minnesota = (r) => garagingIs(r, 'MN');
 const oregon = (r) => garagingIs(r, 'OR');
-// The states whose Basic, Additional and companion PIP lists stay as GEICO has them (FL, KY, MN, OR;
-// MN and OR added TNI, 2026-12-06, W51-05).
+// The states whose Basic PIP, Additional PIP and companion PIP lists (PIP Options, Excluded Work Loss,
+// Extended PIP) stay as GEICO has them: FL, KY, MN and OR. TNI's W51-05 decision covers MN and OR; the
+// maintainer's 2026-12-07 decision keeps KY's companion lists too, with no warning to the agent.
 const pipPreset = (r) => florida(r) || kentucky(r) || minnesota(r) || oregon(r);
 /** @param {string} name @param {true | ((r: any) => boolean)} [kept] */
 const pipKept = (name, kept = pipPreset) => (kept === true
@@ -1572,8 +1573,9 @@ export const geico = {
         onlyIf: (r) => (pipPreset(r) ? null : [{ path: MED_PATH, limit: true, value: 'I decline' }, { path: MED_PATH, limit: false }]),
         unofferedNote: 'GEICO doesn\'t offer the basic personal injury protection answer TNI takes here (I decline beside medical payments, else $2,500): pick it yourself.',
         emptyNote: (r) => (pipPreset(r) ? 'GEICO left basic personal injury protection empty: pick it yourself.' : null) },
-      // KY (W50-01), FL, MN and OR (W51-05; TNI, 2026-12-06) keep Basic, Additional and companion PIP lists
-      // as GEICO has them; elsewhere (DE, KS, OH, IN, TX) they are the agent's.
+      // Additional PIP and the companion lists below (PIP Options, Excluded Work Loss, Extended PIP) stay as
+      // GEICO has them in FL, KY (W50-01 for Basic and Additional; the 2026-12-07 decision for the companion
+      // lists), MN and OR (W51-05); elsewhere (DE, KS, OH, IN, TX, NE) they are the agent's.
       { concept: 'coverage.pip', q: 'AdditionalPip', ask: 'Additional Personal Injury Protection', control: 'select', name: 'Additional personal injury protection (FL, KY, MN, OR: as GEICO has it)',
         ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'fact'), emptyNote: 'GEICO left additional personal injury protection empty: pick it yourself.' },
       { concept: 'coverage.pip', q: 'PipOptions', ask: 'PIP Options', control: 'select', name: 'PIP options', ...pipKept('the PIP options') },

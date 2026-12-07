@@ -1631,8 +1631,10 @@ test('Medical Payments $5,000 wherever GEICO offers it, PIP declined beside it a
       assert.deepEqual([s.ignore, s.source, s.manualOnly], [false, 'fact', true], `${state}: ${name}`);
     }
   }
-  // FL, KY, MN and OR keep GEICO's Basic, Additional and companion PIP presets (W50-01, W51-05), while
-  // Medical Payments stays $5,000 and Stacked uninsured motorist remains FL-only.
+  // FL, KY, MN and OR keep GEICO's Basic, Additional and companion PIP presets, with no source and no
+  // agent prompt: KY's Basic and Additional by W50-01, MN and OR by W51-05, KY's PIP Options, Excluded
+  // Work Loss and Extended PIP by the maintainer's 2026-12-07 decision. Medical Payments stays $5,000
+  // and Stacked uninsured motorist is kept in FL only.
   for (const state of ['FL', 'KY', 'MN', 'OR']) {
     const p = plan(with_({ 'garaging.state': state }));
     for (const name of [BASIC_PIP, ADD_PIP, 'PIP options', 'Excluded work loss', 'Extended PIP']) {
