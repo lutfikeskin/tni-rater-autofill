@@ -27,6 +27,16 @@
  */
 
 /**
+ * Normalized US address held on `record.garaging` (shared by Layer 1 and Layer 2).
+ * @typedef {object} GaragingAddress
+ * @property {string | null} street
+ * @property {string | null} unit
+ * @property {string | null} city
+ * @property {string | null} state
+ * @property {string | null} zip
+ */
+
+/**
  * The client record normalizeIntake (src/normalize.js) makes from the intake: `product`,
  * `applicant`, `garaging`, `operations`, `vehicles`, `trailers`, `drivers`, `coverage`,
  * `priorInsurance`, `claims`, `notes`, … Typed loosely for now: its paths are read everywhere,

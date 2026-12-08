@@ -25,7 +25,7 @@
 //   Payment Type) are agent-only stopSteps (nothing is filled or clicked there).
 
 import { STATES } from '../states.js';
-import { streetLine, streetParts, unitParts, zip5 } from '../shared/address.js';
+import { streetLine, streetParts, unitParts, zip5, zipNote } from '../shared/address.js';
 import {
   EXCLUDED_WORD,
   INCIDENT_NOTES,
@@ -70,9 +70,6 @@ const GATEWAY_PRODUCT = 'input[name="lob-selection"]';
 const STOP_NOTE = 'This step is yours: nothing is filled or clicked. The quote stops at Quote Summary.';
 const COMMERCIAL_STOP_NOTE = 'This tab is a Commercial Auto quote, but a Personal Auto intake is loaded.';
 const MAX_UNIT_LENGTH = 6;
-
-/** @param {ClientRecord} r */
-const zipNote = (r) => (r?.garaging?.zip && !zip5(r) ? `The intake's ZIP "${String(r.garaging.zip).trim().slice(0, 60)}" isn't a 5-digit ZIP: enter it yourself.` : null);
 
 /**
  * GEICO PA's `GiveUnitNumber` (`Apt #`) enforces `maxlength="6"`. Strip prefixes like "Apt ",
@@ -696,7 +693,7 @@ function policyholderRules() {
     {
       concept: 'business.address', steps: [POLICYHOLDER], field: 'GiveStreet',
       name: 'Residential street address (with suggestion)', path: 'garaging.street', kind: 'address-suggest',
-      source: 'derived', value: streetLine, fallback: (r) => streetParts(r).street, checkNumber: true,
+      source: 'derived', value: (r) => streetLine(r), fallback: (r) => streetParts(r).street, checkNumber: true,
     },
     { concept: 'business.address', steps: [POLICYHOLDER], field: 'GiveCity', name: 'City (populated by address lookup)', ignore: true },
     {

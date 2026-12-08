@@ -9,9 +9,9 @@ import { clean } from './parse.js';
 // street when no stronger type follows it.
 const PLACE_SUFFIX = new Set(['ridge', 'rdg', 'point', 'pt', 'crossing', 'bend', 'pass', 'path', 'walk', 'crescent', 'cres', 'hollow', 'holw',
   'landing', 'lndg', 'trace', 'trce', 'hill', 'hills', 'glen', 'park']);
-const STREET_SUFFIX = new Set(['st', 'street', 'ave', 'av', 'avenue', 'rd', 'road', 'dr', 'drive', 'ln', 'lane', 'ct', 'court', 'cir', 'ci', 'circle', 'blvd', 'boulevard', 'way', 'pl', 'place', 'ter', 'terrace', 'pkwy', 'parkway', 'hwy', 'highway', 'trl', 'trail', 'loop', 'sq', 'pike', 'tpke', 'cv', 'cove', 'xing', 'plz', 'aly', 'row', 'run',
-  // W45-03 (an agent's VA address lost its city): street types the split didn't know.
-  ...PLACE_SUFFIX, 'ext', 'route', 'rte', 'rt']);
+const CORE_STREET_SUFFIX = new Set(['st', 'street', 'ave', 'av', 'avenue', 'rd', 'road', 'dr', 'drive', 'ln', 'lane', 'ct', 'court', 'cir', 'ci', 'circle', 'blvd', 'boulevard', 'way', 'pl', 'place', 'ter', 'terrace', 'pkwy', 'parkway', 'hwy', 'highway', 'trl', 'trail', 'loop', 'sq', 'pike', 'tpke', 'cv', 'cove', 'xing', 'plz', 'aly', 'row', 'run',
+  'ext', 'route', 'rte', 'rt']);
+const STREET_SUFFIX = new Set([...CORE_STREET_SUFFIX, ...PLACE_SUFFIX]);
 const DIRECTIONAL = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west']);
 const UNIT_WORD = /^(apt|apartment|unit|ste|suite|lot|bldg|building|rm|room|trlr|#)\.?$/i;
 // The states written out ("North Carolina"), longest first, as one alternation, built on first use.
@@ -146,7 +146,7 @@ export function parseAddress(raw) {
  * The garaging address box, split, with what the agent should check about the split: the same for
  * every product's intake. `checks`: [code, record path, message] (the intake's check items).
  * @param {unknown} box  the box as the form holds it
- * @returns {{ garaging: { street: string|null, unit: string|null, city: string|null, state: string|null, zip: string|null }, checks: [string, string, string][] }}
+ * @returns {{ garaging: GaragingAddress, checks: [string, string, string][] }}
  */
 export function readGaraging(box) {
   /** @type {[string, string, string][]} */
@@ -175,10 +175,10 @@ export function readGaraging(box) {
   return { garaging: parts, checks };
 }
 
-/** @import { ClientRecord } from '../../types.js' */
+/** @import { ClientRecord, GaragingAddress } from '../../types.js' */
 
 /**
- * @typedef {ClientRecord | { garaging?: { street?: string | null, unit?: string | null, city?: string | null, state?: string | null, zip?: string | null } } | null | undefined} AddressRecord
+ * @typedef {ClientRecord | { garaging?: Partial<GaragingAddress> } | null | undefined} AddressRecord
  */
 
 /**
@@ -188,6 +188,27 @@ export function readGaraging(box) {
  */
 export function zip5(r) {
   return String(r?.garaging?.zip ?? '').trim().match(/^(\d{5})(?:-?\d{4})?$/)?.[1] ?? null;
+}
+
+/**
+ * ZIP value for 5-digit carrier inputs: normalized 5-digit ZIP when parseable, else trimmed raw
+ * ZIP (so carrier/plan validation can flag malformed ZIPs rather than treating them as blank).
+ * @param {AddressRecord} r
+ * @returns {string | null}
+ */
+export function zipValue(r) {
+  const raw = String(r?.garaging?.zip ?? '').trim();
+  return zip5(r) ?? (raw || null);
+}
+
+/**
+ * Agent note when the intake has a ZIP that isn't a 5-digit US ZIP (or ZIP+4).
+ * @param {AddressRecord} r
+ * @returns {string | null}
+ */
+export function zipNote(r) {
+  const raw = String(r?.garaging?.zip ?? '').trim();
+  return raw && !zip5(r) ? `The intake's ZIP "${raw.slice(0, 60)}" isn't a 5-digit ZIP: enter it yourself.` : null;
 }
 
 const UNIT_TYPES = /** @type {Record<string, string>} */ ({
@@ -228,13 +249,43 @@ export function unitParts(r) {
 }
 
 /**
- * One-line address formatted for carrier autocomplete (street without trailing unit, city, state,
- * and 5-digit ZIP when available).
+ * Street with unit combined ("100 Example St Apt 204") for carriers with a single street box.
  * @param {AddressRecord} r
  * @returns {string | null}
  */
-export function streetLine(r) {
+export function streetWithUnit(r) {
+  const { street, unit } = streetParts(r);
+  return [street, unit].filter(Boolean).join(' ') || null;
+}
+
+/**
+ * One-line address formatted for carrier autocomplete (`street, city, ST ZIP`).
+ * Set `includeUnit: true` when the carrier's autocomplete expects the unit on line 1.
+ * @param {AddressRecord} r
+ * @param {{ includeUnit?: boolean }} [options]
+ * @returns {string | null}
+ */
+export function streetLine(r, options) {
+  const includeUnit = !!options?.includeUnit;
   const g = r?.garaging ?? {};
+  const { street, unit } = streetParts(r);
+  const first = includeUnit ? [street, unit].filter(Boolean).join(' ') : street;
+  return first ? [first, g.city, [g.state, zip5(r) ?? g.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null;
+}
+
+/**
+ * Tokens `[houseNumber, ...coreStreetWords, zip5]` for matching a carrier's USDOT/prefill record
+ * against the intake address (strips directional/street-type suffixes and trailing units).
+ * @param {AddressRecord} r
+ * @returns {string[] | null}
+ */
+export function streetMatchTokens(r) {
   const { street } = streetParts(r);
-  return street ? [street, g.city, [g.state, zip5(r) ?? g.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null;
+  const m = String(street ?? '').trim().match(/^(\d+[a-z]?)\s+(.+)$/i);
+  const name = (m?.[2] ?? '').split(/[\s.,]+/).filter((w) => {
+    const k = w.toLowerCase();
+    return k && !DIRECTIONAL.has(k) && !CORE_STREET_SUFFIX.has(k);
+  });
+  const zip = zip5(r);
+  return m && name.length && zip ? [m[1], ...name, zip] : null;
 }

@@ -40,6 +40,7 @@ import { filingsIntent } from '../answers/filings.js';
 import { EXPEDITER, FREIGHT_HAULER, isExpediter, isFreightHauler, isGeneralFreightHauler } from '../answers/classes.js';
 import { STANDARDS, usd, usdK } from '../standards.js';
 import { garagingIs } from '../answers/state.js';
+import { streetLine, streetParts, zipValue } from '../shared/address.js';
 import { recentModel, vehicleValueNote, vehicleFinancing, vehicleFinancingNote, trailerFinancing, trailerFinancingNote } from '../answers/vehicles.js';
 import { incidentRowNote } from '../answers/claims.js';
 import { defensiveMention, militaryCourse } from '../answers/courses.js';
@@ -480,13 +481,6 @@ const INTERCHANGE_LIMIT = 'progressive.q21DD';
 // Non-Owned Trailer Physical Damage's own number of non-owned trailers (its section added alone).
 const NON_OWNED_COUNT = 'progressive.qNP21EB';
 
-// The whole address on one line, for address boxes that offer the carrier's own suggestions.
-const oneLineAddress = (r) => {
-  const g = r.garaging ?? {};
-  if (!g.street) return null;
-  return [[g.street, g.unit].filter(Boolean).join(' '), g.city, [g.state, g.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-};
-
 const PRINT_EMAIL_FAX = '^print(,? ?[/,]? ?e-?mail)?(,? ?[/,]? ?(and |or )?fax)?$';
 // The link under the liability coverage that opens the Non-Trucking Liability section.
 const ADD_NTL = '^add non-?trucking liability( instead)?\\??$';
@@ -519,7 +513,7 @@ const SAFE_LABEL_RULES = [
   { concept: 'business.address', path: 'garaging.street', label: '(street|garaging|mailing|physical|business)? ?address( line)?( 1)?$|^street', not: 'e ?mail|web|\\bip\\b|2|city|state|zip' },
   { concept: 'business.address', path: 'garaging.unit', label: 'address (line )?2|\\bapt\\b|apartment|suite|\\bunit (number|no)\\b|^unit$', ignore: (r) => !r.garaging?.unit },
   { concept: 'business.address', path: 'garaging.city', label: '\\bcity\\b' },
-  { concept: 'business.address', path: 'garaging.zip', label: '\\bzip|postal' },
+  { concept: 'business.address', path: 'garaging.zip', label: '\\bzip|postal', source: 'derived', value: zipValue },
   { concept: 'operations.radius', path: 'operations.radius', label: 'radius|miles from (garag|home)' },
   { concept: 'operations.hazmat-placard', path: 'operations.hazPlacard', label: 'placard', kind: 'bool', source: hazPlacardSource, tni: 'general.hazmat-placard', value: hazPlacard, note: hazPlacardNote },
   { concept: 'operations.personal-use', path: 'operations.personalUse', label: 'personal use' },
@@ -900,15 +894,15 @@ export const progressive = {
       // "Enter a different address", "2A9" when there's no choice at all): the whole address,
       // then Progressive's first suggestion, which fills ZIP and city. The ZIP/city rules then
       // check what it filled against the intake.
-      { concept: 'owner.home-address', q: '2AA', source: 'derived', label: '^business owner home address input', name: 'Owner home address (with suggestion)', kind: 'address-suggest', value: oneLineAddress },
-      { concept: 'owner.home-address', q: '2A9', source: 'derived', ask: 'Home Address', name: 'Owner home address (with suggestion)', kind: 'address-suggest', value: oneLineAddress },
-      { concept: 'owner.home-address', q: '2AE', ask: 'ZIP Code', askAfter: 'Home Address', path: 'garaging.zip', name: 'Owner home ZIP' },
+      { concept: 'owner.home-address', q: '2AA', source: 'derived', label: '^business owner home address input', name: 'Owner home address (with suggestion)', kind: 'address-suggest', value: (r) => streetLine(r, { includeUnit: true }) },
+      { concept: 'owner.home-address', q: '2A9', source: 'derived', ask: 'Home Address', name: 'Owner home address (with suggestion)', kind: 'address-suggest', value: (r) => streetLine(r, { includeUnit: true }) },
+      { concept: 'owner.home-address', q: '2AE', ask: 'ZIP Code', askAfter: 'Home Address', path: 'garaging.zip', name: 'Owner home ZIP', source: 'derived', value: zipValue },
       { concept: 'owner.home-address', q: '2B0', ask: 'City', askAfter: 'Home Address', path: 'garaging.city', name: 'Owner home city' },
       // Business address boxes, when there's no registered address to pick.
       // Business street with Google's address suggestions, like the home address box: the whole
       // address, then the first suggestion, which fills ZIP and city (checked by their rules).
-      { concept: 'business.address', q: '27E', source: 'derived', field: 'PrimaryBusinessAddressOutputNonShredded.StreetAddressDup', ask: 'Street Address', name: 'Business address (with suggestion)', kind: 'address-suggest', value: oneLineAddress, fallback: (r) => r.garaging?.street ?? null },
-      { concept: 'business.address', q: '284', field: 'PrimaryBusinessAddressInput.ZipCode', ask: 'Zip Code', askAfter: 'Street Address', path: 'garaging.zip', name: 'Business ZIP' },
+      { concept: 'business.address', q: '27E', source: 'derived', field: 'PrimaryBusinessAddressOutputNonShredded.StreetAddressDup', ask: 'Street Address', name: 'Business address (with suggestion)', kind: 'address-suggest', value: (r) => streetLine(r, { includeUnit: true }), fallback: (r) => streetParts(r).street },
+      { concept: 'business.address', q: '284', field: 'PrimaryBusinessAddressInput.ZipCode', ask: 'Zip Code', askAfter: 'Street Address', path: 'garaging.zip', name: 'Business ZIP', source: 'derived', value: zipValue },
       { concept: 'business.address', q: '286', field: 'PrimaryBusinessAddressInput.City', ask: 'City', askAfter: 'Street Address', path: 'garaging.city', name: 'Business city' },
       // Search-style business type (IN, OH, KY; TNI, 2026-10-28): the result list (BECAPopup q36)
       // gets General Freight Trucking, or For Hire Trucking when the list doesn't have it, for an
@@ -985,9 +979,9 @@ export const progressive = {
       { concept: 'owner.name', q: '1B82', field: 'NoHitCredit.Suffix', ask: 'Suffix', optional: true, name: 'Owner suffix (NoHit, optional)', ignore: true },
       // The street line only: Progressive keeps the suite/unit (Business Owner Info's line 2) apart,
       // and the street plus unit read as a different address on every quote with a unit.
-      { concept: 'owner.home-address', q: '1B84', source: 'derived', field: 'CurrentAddress.Address1', ask: 'Home Address', name: 'Owner home address (NoHit)', value: (r) => r.garaging?.street ?? null },
+      { concept: 'owner.home-address', q: '1B84', source: 'derived', field: 'CurrentAddress.Address1', ask: 'Home Address', name: 'Owner home address (NoHit)', value: (r) => streetParts(r).street },
       { concept: 'owner.home-address', q: '1B85', field: 'CurrentAddress.City', ask: 'City', path: 'garaging.city', name: 'Owner home city (NoHit)' },
-      { concept: 'owner.home-address', q: '1B89', field: 'CurrentAddress.ZipCode', ask: 'Zip Code', path: 'garaging.zip', name: 'Owner home ZIP (NoHit)' },
+      { concept: 'owner.home-address', q: '1B89', field: 'CurrentAddress.ZipCode', ask: 'Zip Code', path: 'garaging.zip', name: 'Owner home ZIP (NoHit)', source: 'derived', value: zipValue },
       { concept: 'owner.dob', q: '1B8B', source: 'derived', field: 'NoHitCredit.DOB', ask: 'Date of Birth', name: 'Owner date of birth (NoHit)', kind: 'date', clientFact: true, value: (r) => owner(r).dob, note: ownerDobNote },
       { concept: 'owner.ssn', q: '1B8D', field: 'NoHitCredit.SSN', ask: 'Social Security Number', name: 'Social Security Number (never filled; the agent enters one only if the client gave it)', ignore: true },
     ]),
@@ -1112,7 +1106,7 @@ export const progressive = {
       // No ZIP on the intake: whatever ZIP Progressive put here is left, not asked (TNI, 2026-10-20:
       // "We verified the address through the DOT, so we dont need to see this question every
       // time"); a field still empty after the fill is the agent's, and an intake ZIP still fills.
-      { concept: 'vehicle.garaging', q: '2B92', field: 'RiskInput.PrimaryZIP', ask: 'Zip code where the vehicle is located', path: 'garaging.zip', ignore: noIntakeZip, emptyNote: vehicleZipNote },
+      { concept: 'vehicle.garaging', q: '2B92', field: 'RiskInput.PrimaryZIP', ask: 'Zip code where the vehicle is located', path: 'garaging.zip', source: 'derived', value: zipValue, ignore: noIntakeZip, emptyNote: vehicleZipNote },
       // "Unlimited" / long haul becomes 501 miles, which picks "More than 500 miles".
       { concept: 'operations.radius', q: '2B9D', source: 'derived', field: 'RiskInput.Radius', ask: 'Farthest one-way distance this vehicle typically travels (90% or more of the time)', name: 'Farthest one-way distance', kind: 'int', value: radiusMiles },
       { concept: 'operations.personal-use', q: '2C05', source: 'derived', field: 'BCBTUVehQuestions.V01Use', ask: 'Is this vehicle used for business, personal or both?', name: 'Business / personal use', kind: 'choice', value: (r) => (r.operations.personalUse === false ? 'Business Only' : r.operations.personalUse ? 'Business & Personal' : null) },
@@ -1153,7 +1147,7 @@ export const progressive = {
       // which takes the intake's make, this trailer's.
       { concept: 'trailer.make', q: '2A2B', field: 'RiskInput.MakeCode', ask: 'Make', path: 'trailers[].make', kind: 'choice', unofferedNote: TRAILER_MAKE_UNOFFERED },
       { concept: 'trailer.make', q: '2A2C', field: 'RiskInput.OtherMake', ask: 'Enter Trailer Make', path: 'trailers[].make', name: 'Trailer make, typed (shown after Make: Not Listed)' },
-      { concept: 'trailer.garaging', q: '2A61', field: 'RiskInput.PrimaryZIP', ask: 'Zip code where the vehicle is located', path: 'garaging.zip', name: 'Trailer ZIP', ignore: noIntakeZip, emptyNote: vehicleZipNote },
+      { concept: 'trailer.garaging', q: '2A61', field: 'RiskInput.PrimaryZIP', ask: 'Zip code where the vehicle is located', path: 'garaging.zip', name: 'Trailer ZIP', source: 'derived', value: zipValue, ignore: noIntakeZip, emptyNote: vehicleZipNote },
       { concept: 'operations.radius', q: '2A65', source: 'derived', field: 'RiskInput.Radius', ask: 'Farthest one-way distance this trailer travels for work', name: 'Trailer farthest one-way distance (as the vehicle)', kind: 'int', value: radiusMiles },
       { concept: 'trailer.loan-lease', q: '2AD0', source: 'derived', clientFact: true, field: 'RiskInput.OwnLeaseIndicator', ask: 'Is there a loan/lease on this trailer?', name: 'Trailer loan / lease (from the trailer ownership)', kind: 'choice', value: trailerLoanLease, note: trailerFinancingNote },
       { concept: 'coverage.comp-coll', q: '2AEE', tni: 'progressive.trailers', source: 'standard', field: 'RiskInput.CompCollIndicator', ask: 'Does the customer need Comprehensive or Collision coverage to protect this trailer in an accident or loss?', name: 'Trailer comprehensive / collision (standard: Yes)', kind: 'bool', value: () => true },

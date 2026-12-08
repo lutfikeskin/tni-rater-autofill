@@ -58,7 +58,7 @@ import { filingsIntent } from '../answers/filings.js';
 import { phoneNote } from '../answers/contact.js';
 import { isLongHaul, parseRadius, cdlStandard, cdlAnswer, ntlNoDotFilings, ntlUndecided, ntlDotFilingsHold, ntlHeld as held, ntlHoldOr as holdOr, insurerTenure, tenureBand } from '../normalize.js';
 import { vinUnreadable } from '../shared/parse.js';
-import { streetLine, streetParts, unitParts, zip5 } from '../shared/address.js';
+import { streetLine, streetMatchTokens, streetParts, unitParts, zip5, zipNote } from '../shared/address.js';
 import { otherNotes, noPriorInsurance, noProofOfPrior, priorPolicyExpired, companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, untypedCarrierPolicy, priorInsuranceAssumed, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, haulsGeneralFreight, haulsCarParts, carPartsMixed, carPartsMixedNote, CARS } from '../util.js';
 import { glRequested, glAnswer, GL_OIL_GAS, interchangeRequested, interchangeUnrequested, INTERCHANGE_TRAILERS, interchangeLimitPick, interchangeLimitNote, interchangeLimitRaised,
   interchangeLimitSource, interchangeTrailerType, interchangeTypeSaid } from '../util.js';
@@ -135,10 +135,6 @@ const NOT_ARMED_FORCES = 'GEICO asks here about a defensive driving course that 
 const armedForcesNote = (r) => (militaryCourse(r) ? `The intake's notes mention a military defensive driving course (${quote(militaryCourse(r), 80)}): answer it yourself.` : null);
 
 // --- Business ----------------------------------------------------------------------------------
-
-// GEICO's ZIP boxes take 5 digits: a ZIP+4 is cut to its ZIP (12345-6789), anything else is the
-// agent's. A different ZIP already on the page (the gateway's, GEICO's own) is kept and flagged.
-const zipNote = (r) => (r.garaging?.zip && !zip5(r) ? `The intake's ZIP ${quote(r.garaging.zip)} isn't a 5-digit ZIP: enter it yourself.` : null);
 
 // "Does the customer have a USDOT Number registered to themselves or their business?" Yes with a
 // number; No only when the intake says none is coming within 60 days and there is no MC number;
@@ -365,15 +361,7 @@ const streetNote = (r) => (r.garaging?.street ? null : 'The intake has no street
 // What GEICO's USDOT record must show to be the client's business (W43-24): the intake's house
 // number, every word of its street's name (each word up to a unit, such as Apt or Suite, that isn't a
 // direction or a street type: "Avenue of the Americas" is of, the and Americas, never "of" alone)
-// and ZIP. None without all three.
-const STREET_WORDS_SKIPPED = /^(?:n|s|e|w|ne|nw|se|sw|north|south|east|west|st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|ct|court|hwy|highway|pkwy|parkway|pl|place|ter|terrace|cir|circle)$/i;
-const recordWords = (r) => {
-  const m = String(r.garaging?.street ?? '').trim().match(/^(\d+[a-z]?)\s+(.+)$/i);
-  const street = m?.[2].split(/\s*(?:#|\b(?:apt|apartment|suite|ste|unit)\b)/i)[0] ?? '';
-  const name = street.split(/[\s.,]+/).filter((w) => w && !STREET_WORDS_SKIPPED.test(w));
-  const zip = zip5(r);
-  return m && name.length && zip ? [m[1], ...name, zip] : null;
-};
+// and ZIP (shared streetMatchTokens in src/shared/address.js). None without all three.
 const RECORD_NOTE = 'Check GEICO\'s USDOT record against the client\'s business, then answer it yourself.';
 
 // The unit ("Apt 5", "Suite 200", "#12", "Lot 7", "Trlr 3", "Apt A"), as GEICO's Unit Number and Unit
@@ -398,7 +386,7 @@ const OWNER_IDENTITY = [
   { concept: 'owner.name', field: 'GiveLastName', ask: 'Business Owner Last Name', name: 'Owner last name', source: 'derived', value: ownerLast, note: (r) => (ownerLast(r)?.length > MAX_NAME ? nameNote(ownerLast(r), 'owner\'s last name') : null) },
   { concept: 'owner.dob', field: 'GiveDateOfBirth', ask: 'Date of Birth', name: 'Owner date of birth', kind: 'date', source: 'derived', clientFact: true, value: (r) => owner(r).dob, note: ownerDobNote },
   { concept: 'business.address', field: 'GiveStreet', path: 'garaging.street', name: 'Business street (GEICO\'s suggestion for the intake\'s address)', kind: 'address-suggest', source: 'derived',
-    value: streetLine, fallback: (r) => streetParts(r).street, checkNumber: true, note: streetNote },
+    value: (r) => streetLine(r), fallback: (r) => streetParts(r).street, checkNumber: true, note: streetNote },
   { concept: 'business.address', field: 'GiveUnitNumber', ask: 'Unit Number', path: 'garaging.unit', name: 'Business unit number', source: 'derived', value: (r) => unitParts(r).number, ignore: noUnit, note: unitNumberNote },
   { concept: 'business.address', field: 'GiveUnitType', ask: 'Unit Type', path: 'garaging.unit', name: 'Business unit type', kind: 'choice', source: 'derived', value: (r) => unitParts(r).type, ignore: noUnit, note: unitTypeNote },
   { concept: 'business.address', field: 'GiveZip', ask: '5-Digit ZIP Code', path: 'garaging.zip', name: 'Business ZIP', source: 'derived', value: zip5, note: zipNote },
@@ -1306,8 +1294,8 @@ export const geico = {
       // Yes when the record (the question's text) shows the intake's house number, street and ZIP;
       // otherwise the agent checks it against the client (TNI, FL live run 5, 2026-10-21, W43-24).
       { concept: 'business.usdot-record', field: 'GiveExtendUsDotVerifyBusinessAddress', name: 'USDOT record is the client\'s business (Yes when it shows the intake\'s street and ZIP)', kind: 'bool',
-        source: (r) => (recordWords(r) ? 'derived' : 'attestation'), value: (r) => (recordWords(r) ? true : null), labelHas: recordWords,
-        labelNote: RECORD_NOTE, note: (r) => (recordWords(r) ? null : RECORD_NOTE) },
+        source: (r) => (streetMatchTokens(r) ? 'derived' : 'attestation'), value: (r) => (streetMatchTokens(r) ? true : null), labelHas: streetMatchTokens,
+        labelNote: RECORD_NOTE, note: (r) => (streetMatchTokens(r) ? null : RECORD_NOTE) },
     ]),
 
     // --- Business & Owner Info -----------------------------------------------------------------

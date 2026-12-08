@@ -18,6 +18,7 @@
 // - Premium is read on Coverages and Portfolio.
 
 import { sameCarrier } from '../util.js';
+import { streetLine, streetParts, zipValue } from '../shared/address.js';
 import {
   EXTRA_RESIDENTS,
   RIDESHARE_OR_DELIVERY,
@@ -32,7 +33,6 @@ import {
   insuredDriver,
   isValidLicenseNumber,
   notesOf,
-  oneLineAddress,
   orderedDrivers,
   parseAnnualMiles,
   parseNonEmployedCategory,
@@ -287,12 +287,12 @@ function namedInsuredRules() {
     {
       concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}MailingAddress`,
       name: 'Mailing address line 1 (with suggestion)', path: 'garaging.street', kind: 'address-suggest',
-      source: 'derived', value: oneLineAddress, fallback: (r) => r?.garaging?.street ?? null, checkNumber: true,
+      source: 'derived', value: (r) => streetLine(r), fallback: (r) => streetParts(r).street, checkNumber: true,
     },
-    { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}ApartmentUnit`, name: 'Mailing address line 2', path: 'garaging.unit', optional: true, ignore: (r) => !r?.garaging?.unit },
+    { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}ApartmentUnit`, name: 'Mailing address line 2', path: 'garaging.unit', optional: true, source: 'derived', value: (r) => streetParts(r).unit || null, ignore: (r) => !streetParts(r).unit },
     { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}City`, name: 'Mailing city', path: 'garaging.city' },
     { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}State`, name: 'Mailing state', kind: 'choice', source: 'derived', value: (r) => stateFullName(r?.garaging?.state) },
-    { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}ZipCode`, name: 'Mailing ZIP code', path: 'garaging.zip' },
+    { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}ZipCode`, name: 'Mailing ZIP code', path: 'garaging.zip', source: 'derived', value: zipValue },
     { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}MailingZipType`, name: 'P.O. Box or Military Address checkbox', kind: 'bool', ignore: true },
     {
       concept: 'residence.moved', steps: ['Named Insured'], selector: `#${NI}RecentlyMoved`, name: 'Has the insured moved in the last 2 months?', kind: 'choice',
@@ -334,7 +334,7 @@ function productVehicleRules(i) {
     { concept: 'vehicle.make', steps: ['Products'], selector: `input${p}Make`, name: `Vehicle ${i + 1}: decoded make`, ignore: true },
     { concept: 'vehicle.model', steps: ['Products'], selector: `input${p}Model`, name: `Vehicle ${i + 1}: decoded model`, ignore: true },
     { concept: 'vehicle.type', steps: ['Products'], selector: `input${p}BodyStyle`, name: `Vehicle ${i + 1}: decoded body style`, ignore: true },
-    { concept: 'vehicle.garaging', steps: ['Products'], selector: `${p}GaragingZip`, name: `Vehicle ${i + 1}: garaging ZIP`, path: 'garaging.zip', ignore: missing },
+    { concept: 'vehicle.garaging', steps: ['Products'], selector: `${p}GaragingZip`, name: `Vehicle ${i + 1}: garaging ZIP`, path: 'garaging.zip', source: 'derived', value: zipValue, ignore: missing },
     {
       concept: 'vehicle.ownership-length', steps: ['Products'], selector: `${p}LengthOfOwnership`, name: `Vehicle ${i + 1}: length of ownership`, kind: 'choice',
       tni: 'progressive-pa.ownership-length', ignore: missing,
