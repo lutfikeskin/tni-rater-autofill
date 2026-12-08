@@ -8,21 +8,6 @@ const fmt = (/** @type {number} */ n) => (Number.isFinite(n) ? n.toLocaleString(
 const r1 = (/** @type {number} */ n) => Math.round(n * 10) / 10;
 
 /**
- * Columns, one per value (oldest first), with an optional highlighted last column.
- * @param {{label: string, value: number}[]} points
- * @param {{height?: number, tone?: string, unit?: string}} [opts]
- */
-export function columns(points, { height = 64, tone = 'brand', unit = '' } = {}) {
-  const max = Math.max(1, ...points.map((p) => p.value));
-  const w = 100 / Math.max(1, points.length);
-  const bars = points.map((p, i) => {
-    const h = (p.value / max) * (height - 2);
-    return `<rect class="c-${tone}${i === points.length - 1 ? ' c-now' : ''}" x="${r1(i * w + w * 0.12)}" y="${r1(height - h)}" width="${r1(w * 0.76)}" height="${r1(Math.max(h, p.value ? 1 : 0))}" rx="0.6"><title>${esc(p.label)}: ${fmt(p.value)}${unit}</title></rect>`;
-  }).join('');
-  return `<svg class="chart" viewBox="0 0 100 ${height}" preserveAspectRatio="none" role="img" aria-label="${esc(points.length)} columns, highest ${fmt(max)}${unit}"><line class="c-axis" x1="0" x2="100" y1="${height - 0.5}" y2="${height - 0.5}"/>${bars}</svg>`;
-}
-
-/**
  * Stacked columns: each row's parts on top of each other.
  * @param {{label: string, parts: {name: string, value: number, tone: string}[]}[]} rows
  * @param {{height?: number}} [opts]
