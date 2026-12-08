@@ -93,6 +93,7 @@ function overview() {
     ${card({ span: 3, title: 'Quotes', aside: '<span class="fine">test runs left out</span>', body: `
       <div class="kpi"><div class="kpi-value">${n0(t['24h']?.quotes)}<small>24 h</small></div></div>
       <div class="kpi-row"><div class="kpi"><span class="eyebrow">7 days</span><span class="kpi-value">${n0(week?.quotes)}</span></div><div class="kpi"><span class="eyebrow">30 days</span><span class="kpi-value">${n0(t['30d']?.quotes)}</span></div></div>
+      ${scaleNote(Math.max(0, ...daily.map((/** @type {any} */ d) => d.quotes ?? 0)), 'on the busiest day')}
       ${columns(daily.map((/** @type {any} */ d) => ({ label: d.day, value: d.quotes })), { unit: ' quotes' })}
       <div class="axis-labels"><span>${esc(daily[0]?.day ?? '')}</span><span>per day received, UTC</span><span>${esc(daily.at(-1)?.day ?? '')}</span></div>` })}
     ${card({ span: 3, title: 'Autofill this week', body: `
@@ -121,10 +122,10 @@ function overview() {
         <div class="list-row"><span>Bitrix deals</span><b class="num">${n0(overviewRow?.deals)}</b><span class="sub">${overviewRow?.bitrix_pulled_at ? `pulled ${esc(ago(overviewRow.bitrix_pulled_at))}` : 'not pulled into this warehouse'}</span></div>
         <div class="list-row"><span>Test runs left out</span><b class="num">${n0(overviewRow?.test_runs)}</b><span class="sub">${esc(snap.config.testList ? 'by the test-run list' : 'no test-run list: the maintainer\'s tests count as agents\' work')}</span></div>
       </div>` })}
-    ${card({ span: 7, title: 'Findings', aside: `<span class="fine">${counts.alert} need action · ${counts.watch} worth a look</span>`, body: f.length ? `<div class="findings">${f.map((/** @type {any} */ x) => `
-      <div class="finding" data-level="${esc(x.level)}"><span class="ico">${x.level === 'alert' ? '!' : x.level === 'watch' ? '◆' : 'i'}</span><span>${esc(x.text)}</span><span class="area">${esc(x.area)}</span></div>`).join('')}</div>` : '<p class="empty">Nothing to say: every check is within its limits.</p>',
+    ${card({ span: 7, title: 'Findings', aside: `<span class="counts"><span class="pill bad">${counts.alert} need action</span><span class="pill warn">${counts.watch} worth a look</span></span>`, body: f.length ? findingsBody(f) : '<p class="empty">Nothing to say: every check is within its limits.</p>',
       read: 'Each sentence is built from the numbers on this page, with the counts it rests on. A group under 10 quotes never makes a finding. Alerts follow the daily review\'s thresholds (scripts/lib/daily.mjs ALERTS).' })}
     ${card({ span: 5, title: 'Quotes per week', aside: legend([['good', 'done somewhere'], ['bad', 'declined'], ['muted', 'other']]), body: lastWeeks.length ? `
+      ${scaleNote(Math.max(0, ...lastWeeks.map((/** @type {any} */ r) => r.quotes ?? 0)), 'quotes in the busiest week')}
       ${stackedColumns(lastWeeks.map((/** @type {any} */ r) => ({ label: `Week of ${r.week}`, parts: [
         { name: 'done on a carrier', value: r.done_somewhere, tone: 'good' },
         { name: 'declined on a carrier', value: r.declined_somewhere, tone: 'bad' },
@@ -136,11 +137,25 @@ function overview() {
   </div>`;
 }
 
+/** The findings, grouped by level, most urgent first. */
+function findingsBody(/** @type {any[]} */ f) {
+  const groups = /** @type {[string, string, string][]} */ ([['alert', 'Needs action', '!'], ['watch', 'Worth a look', '◆'], ['info', 'For the record', 'i']]);
+  return `<div class="findings">${groups.map(([level, heading, ico]) => {
+    const items = f.filter((x) => x.level === level);
+    return items.length ? `<div class="finding-group" data-level="${level}"><p class="finding-head">${heading}<span class="num">${items.length}</span></p>${items.map((x) => `
+      <div class="finding" data-level="${level}"><span class="ico" aria-hidden="true">${ico}</span><span>${esc(x.text)}</span><span class="area">${esc(x.area)}</span></div>`).join('')}</div>` : '';
+  }).join('')}</div>`;
+}
+
+/** The largest value a chart is drawn to, shown beside it (the SVGs stretch, so text stays in HTML). */
+const scaleNote = (/** @type {number} */ max, /** @type {string} */ what) => `<div class="chart-scale"><span>${n0(max)} ${esc(what)}</span></div>`;
+
 function funnelBody() {
   const rows = rowsOf('funnel');
   return `${legend([['good', 'done'], ['bad', 'declined'], ['muted', 'stopped']])}
-  ${table(rows, [['carrier', 'Carrier', 'carrier'], ['n', 'Worked', 'n'], ['done_pct', 'Done', 'rate'], ['declined_pct', 'Declined', 'rate'],
-    ['n', '', (/** @type {any} */ _v, /** @type {any} */ r) => barTd(splitBar([{ name: 'done', value: r.done, tone: 'good' }, { name: 'declined', value: r.declined, tone: 'bad' }, { name: 'stopped', value: r.stopped, tone: 'muted' }]))],
+  ${table(rows, [['carrier', 'Carrier', 'carrier'],
+    ['n', 'Outcomes', (/** @type {any} */ _v, /** @type {any} */ r) => barTd(splitBar([{ name: 'done', value: r.done, tone: 'good' }, { name: 'declined', value: r.declined, tone: 'bad' }, { name: 'stopped', value: r.stopped, tone: 'muted' }]))],
+    ['n', 'Worked', 'n'], ['done_pct', 'Done', 'rate'], ['declined_pct', 'Declined', 'rate'],
     ['logins_mid_quote', 'Logins mid-quote', 'n']])}`;
 }
 
@@ -154,7 +169,7 @@ function analytics() {
   const sales = rowsOf('sales')[0];
   const ver = [...rowsOf('versions')].reverse();
   return `<div class="grid">
-    ${analyticCard('weekly', `${stackedColumns(rowsOf('weekly').map((/** @type {any} */ r) => ({ label: `Week of ${r.week}`, parts: [
+    ${analyticCard('weekly', `${scaleNote(Math.max(0, ...rowsOf('weekly').map((/** @type {any} */ r) => r.quotes ?? 0)), 'quotes in the busiest week')}${stackedColumns(rowsOf('weekly').map((/** @type {any} */ r) => ({ label: `Week of ${r.week}`, parts: [
       { name: 'done on a carrier', value: r.done_somewhere, tone: 'good' },
       { name: 'declined', value: r.declined_somewhere, tone: 'bad' },
       { name: 'neither', value: Math.max(0, r.quotes - r.done_somewhere - r.declined_somewhere), tone: 'muted' }] }))).replace('class="chart"', 'class="chart tall"')}
@@ -206,7 +221,8 @@ function usage() {
   return `<div class="grid">
     ${card({ span: 6, title: 'The three windows', body: table(ops.totals, [['window', 'Window'], ['quotes', 'Quotes', 'n'], ['pagesFilled', 'Pages', 'n'], ['answersFilled', 'Answers', 'n'], ['corrected', 'Changed', 'n'], ['byHand', 'By hand', 'n'], ['unfamiliar', 'Unfamiliar', 'n'], ['problems', 'Reports', 'n'], ['testRuns', 'Tests left out', 'n']], { nKey: '_' }),
       read: 'The live usage page\'s numbers (server/dashboard.mjs), on the pulled log: a period is when the server received the events; a page or answer filled again in the same quote counts once. Test runs are left out with the test-run list, its agent: lines included.' })}
-    ${card({ span: 6, title: `When quotes start (${ops.heat?.timeZone ?? ''})`, body: `<div class="heat-wrap"><div class="heat-days">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}</div><div>${heatmap(ops.heat?.byWeekdayHour ?? [])}<div class="axis-labels"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div></div>`,
+    ${card({ span: 6, title: `When quotes start (${ops.heat?.timeZone ?? ''})`, body: `<div class="heat-wrap"><div class="heat-days">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}</div><div>${heatmap(ops.heat?.byWeekdayHour ?? [])}<div class="axis-labels"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div></div>
+      <div class="heat-scale" aria-hidden="true"><span>fewer</span>${[0, 1, 2, 3, 4, 5].map((l) => `<i class="h${l}"></i>`).join('')}<span>more · busiest hour ${n0(Math.max(0, ...(ops.heat?.byWeekdayHour ?? []).flat()))} quotes</span></div>`,
       read: `Quotes started over the last ${ops.heat?.days ?? 30} days, by the agent's clock, in ${ops.heat?.timeZone ?? ''} (--tz changes it).` })}
     ${card({ span: 6, title: 'Fill results this week', body: table(fills, [['carrier', 'Carrier', 'carrier'], ['runs', 'Fills', 'n'], ['filled', 'Filled', 'n'], ['failed', 'Failed', 'n'], ['failedPer100', 'Per 100', 'n'],
       ['failedPer100', '', (/** @type {number} */ v) => barTd(meter((v ?? 0) / maxRate, { tone: (v ?? 0) >= 3 ? 'bad' : 'warn', title: `${v} per 100` }))], ['unknown', 'Unfamiliar', 'n'], ['pageChanged', 'Page changed', 'n']], { nKey: 'runs' }),
@@ -267,9 +283,9 @@ function actions() {
   const groups = /** @type {[string, string, string][]} */ ([['reads', 'Reads only', 'Change nothing.'], ['local', 'Writes this computer', 'server-data or reviews only.'], ['remote', 'Changes something outside', 'Asks you to type a word first.']]);
   const shown = runs.find((/** @type {any} */ r) => r.id === shownRun) ?? runs[0];
   return `<div class="grid">
-    ${groups.map(([reach, title, note]) => card({ span: 4, title, aside: `<span class="fine">${esc(note)}</span>`, tone: reach === 'remote' ? 'warn' : undefined, body: `<div class="actions-list">${snap.actions.filter((/** @type {any} */ a) => a.reach === reach).map((/** @type {any} */ a) => `
+    ${groups.map(([reach, title, note]) => card({ span: 4, title, aside: `<span class="fine">${esc(note)}</span>`, tone: reach === 'remote' ? 'warn' : undefined, body: `<div class="actions-list" data-reach="${reach}">${snap.actions.filter((/** @type {any} */ a) => a.reach === reach).map((/** @type {any} */ a) => `
       <div class="action"><span class="action-title">${esc(a.label)}</span><span class="action-does">${esc(a.does)}</span>
-      <button class="${reach === 'remote' ? 'ghost' : reach === 'local' ? 'tinted' : 'ghost'}" data-run="${esc(a.id)}" data-confirm="${esc(a.confirm ?? '')}" data-label="${esc(a.label)}" data-does="${esc(a.does)}" ${running ? 'disabled' : ''}>${a.confirm ? 'Run…' : 'Run'}</button></div>`).join('')}</div>` })).join('')}
+      <button class="${reach === 'remote' ? 'danger-ghost' : reach === 'local' ? 'tinted' : 'ghost'}" data-run="${esc(a.id)}" data-confirm="${esc(a.confirm ?? '')}" data-label="${esc(a.label)}" data-does="${esc(a.does)}" ${running ? 'disabled' : ''}>${a.confirm ? 'Run…' : 'Run'}</button></div>`).join('')}</div>` })).join('')}
     ${card({ span: 8, title: shown ? `${shown.label} · ${shown.status}` : 'Output', aside: running ? '<button class="ghost" data-stop="1">Stop</button>' : '', tone: shown?.status === 'failed' ? 'bad' : shown?.status === 'ok' ? 'good' : undefined, body: shown ? `<pre class="console" id="console">${consoleHtml(shown.tail)}</pre><p class="fine">Started ${esc(ago(shown.startedAt))}${shown.endedAt ? ` · ended ${esc(ago(shown.endedAt))}` : ''}${shown.code !== null ? ` · exit ${shown.code}` : ''} · step ${shown.step} of ${shown.steps}</p>` : '<p class="empty">Nothing run yet. One action runs at a time.</p>' })}
     ${card({ span: 4, title: 'Runs', body: runs.length ? `<div class="runs">${runs.map((/** @type {any} */ r) => `<button class="run" data-show="${esc(r.id)}"><span class="tag ${r.status === 'ok' ? 'good' : r.status === 'failed' ? 'bad' : r.status === 'running' ? 'warn' : ''}">${esc(r.status)}</span><span>${esc(r.label)}</span><span class="fine">${esc(ago(r.startedAt))}</span></button>`).join('')}</div>` : '<p class="empty">No runs since this server started.</p>' })}
   </div>`;

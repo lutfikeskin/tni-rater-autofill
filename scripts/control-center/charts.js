@@ -39,7 +39,7 @@ export function stackedColumns(rows, { height = 120 } = {}) {
       return h > 0 ? `<rect class="c-${p.tone}" x="${r1(i * w + w * 0.14)}" y="${r1(y)}" width="${r1(w * 0.72)}" height="${r1(h)}"><title>${esc(r.label)} · ${esc(p.name)}: ${fmt(p.value)} of ${fmt(total)}</title></rect>` : '';
     }).join('');
   }).join('');
-  return `<svg class="chart" viewBox="0 0 100 ${height}" preserveAspectRatio="none" role="img" aria-label="Stacked columns"><line class="c-axis" x1="0" x2="100" y1="${height - 0.5}" y2="${height - 0.5}"/>${bars}</svg>`;
+  return `<svg class="chart" viewBox="0 0 100 ${height}" preserveAspectRatio="none" role="img" aria-label="Stacked columns" data-kind="stack"><line class="c-axis" x1="0" x2="100" y1="${height - 0.5}" y2="${height - 0.5}"/>${bars}</svg>`;
 }
 
 /**
@@ -55,7 +55,7 @@ export function splitBar(parts) {
     x += w;
     return out;
   }).join('');
-  return `<svg class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="${esc(parts.map((p) => `${p.name} ${p.value}`).join(', '))}">${rects}</svg>`;
+  return `<svg class="bar" data-kind="split" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="${esc(parts.map((p) => `${p.name} ${p.value}`).join(', '))}">${rects}</svg>`;
 }
 
 /**
