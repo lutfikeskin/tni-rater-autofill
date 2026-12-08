@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="cc-token" content="__CC_TOKEN__">
+  <title>TNI Control Center</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="cc-head">
+    <div class="cc-bar">
+      <div class="brand"><img src="/logo.png" alt=""><span>TNI Control Center</span></div>
+      <p class="cc-ctx" id="ctx" aria-live="polite">Loading…</p>
+      <div class="cc-tools">
+        <span class="fine" id="tz"></span>
+        <button class="ghost" id="refresh" type="button" title="Read the server, the log and the warehouse again">Refresh</button>
+      </div>
+    </div>
+    <div class="rule" id="rule"><span></span></div>
+    <nav class="steps" role="tablist" aria-label="Views" id="tabs">
+      <button class="step" role="tab" id="tab-overview" data-view="overview" aria-selected="true"><span class="step-label">Overview</span><span class="step-note" id="note-overview">…</span></button>
+      <button class="step" role="tab" id="tab-analytics" data-view="analytics" aria-selected="false"><span class="step-label">Analytics</span><span class="step-note" id="note-analytics">…</span></button>
+      <button class="step" role="tab" id="tab-usage" data-view="usage" aria-selected="false"><span class="step-label">Usage</span><span class="step-note" id="note-usage">…</span></button>
+      <button class="step" role="tab" id="tab-server" data-view="server" aria-selected="false"><span class="step-label">Server &amp; repo</span><span class="step-note" id="note-server">…</span></button>
+      <button class="step" role="tab" id="tab-actions" data-view="actions" aria-selected="false"><span class="step-label">Actions</span><span class="step-note" id="note-actions">…</span></button>
+    </nav>
+  </header>
+  <main class="view" id="view" tabindex="-1"></main>
+  <dialog class="popover-dialog" id="confirm">
+    <form method="dialog" class="confirm-form">
+      <p class="popover-title" id="confirm-title"></p>
+      <p class="popover-text" id="confirm-text"></p>
+      <label class="fine" for="confirm-word">Type <b id="confirm-need"></b> to run it</label>
+      <input id="confirm-word" autocomplete="off" spellcheck="false">
+      <div class="popover-actions">
+        <button class="ghost" value="cancel" type="submit">Cancel</button>
+        <button class="danger-solid" id="confirm-go" value="go" type="submit" disabled>Run</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
