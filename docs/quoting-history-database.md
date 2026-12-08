@@ -145,7 +145,7 @@ Four rules shape it.
 | `v_quote_sales` (view) | quote (test runs left out) and its deal: sold after the quote, how soon | `quote_deals`, `deal_stages` |
 | `build_info` | the run that built the file | the commit, whether it had uncommitted changes, the sources, the test-run list, counts, the first and last event, when Bitrix was pulled |
 
-Every column is defined once, in `TABLES` in [warehouse.mjs](../scripts/lib/warehouse.mjs), with a note the file keeps as its comment. In the command line, `DESCRIBE quotes` lists a table's columns, and `SELECT column_name, comment FROM duckdb_columns() WHERE table_name = 'quotes'` gives the notes.
+Every column is defined once, in `TABLES` in [warehouse.mjs](../scripts/lib/warehouse.mjs), with a note the file keeps as its comment. In the command line, `DESCRIBE quotes` lists a table's columns, and `SELECT column_name, comment FROM duckdb_columns() WHERE table_name = 'quotes'` gives the notes. For optional offline analytical enrichment, [warehouse-enrich.mjs](../scripts/lib/warehouse-enrich.mjs) (`enrichWarehouseBatch`, tested in [warehouse-enrich.test.mjs](../test/warehouse-enrich.test.mjs)) provides a pure batch classifier over redacted quote and problem-report rows using `gemini-decision-1` (`cargoSegment`, `riskTier` 0–4, and `problemRootCause`) with dry-run support and zero mutations to the JSONL source of record.
 
 What to know when reading them:
 

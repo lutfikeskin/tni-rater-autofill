@@ -84,9 +84,12 @@ every page, and every intake with a claims box gets an Intake check item to read
 `POST /v1/decisions` mirrors `/v1/luna` for Google's Gemini Decisions API (`gemini-decision-1`,
 `https://generativelanguage.googleapis.com/v1beta/decisions`): it requires `RATER_TOKEN` and the
 per-IP request rate limit, returns 501 when `GEMINI_API_KEY` is unset, adds `x-goog-api-key`,
-validates the request shape (`decisionsRequestError`: fixed `gemini-decision-1` model, at most
-240,000 characters, 1–1,000 `noul`/`choice`/`score` questions, at most 255 options per choice or
-score), enforces daily limits (`RATER_DECISIONS_DAILY_LIMIT`, default 10,000;
+validates the request shape (`decisionsRequestError`: fixed `gemini-decision-1` model, text input up
+to 240,000 characters or a bounded array of up to 16 multimodal parts with `{ text }` or
+`{ inline_data: { mime_type, data } }` limited to `application/pdf`, `image/png`, `image/jpeg`, or
+`image/webp` base64 up to 6,000,000 characters total, 1–1,000 `noul`/`choice`/`score` questions, at
+most 255 options per choice or score), enforces daily limits (`RATER_DECISIONS_DAILY_LIMIT`, default
+10,000;
 `RATER_DECISIONS_DAILY_TOKENS`, default 50,000,000) persisted as counts only in
 `DATA_DIR/decisions/<day>.json`, times out after 35 s (`DECISIONS_TIMEOUT_MS`, 504), maps upstream
 401/403/404 to 424 without echoing upstream error bodies, and never stores or logs request or

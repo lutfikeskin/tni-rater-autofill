@@ -2,6 +2,8 @@
 import * as luna from './luna.js';
 import * as decisions from './decisions.js';
 import * as guardian from './guardian.js';
+import * as router from './router.js';
+import * as multimodal from './multimodal.js';
 
 export const PROVIDERS = Object.freeze({
   luna: {
@@ -26,9 +28,13 @@ export const PROVIDERS = Object.freeze({
     defaultModel: decisions.DECISIONS_MODEL,
     policy: decisions.DECISIONS_POLICY_VERSION,
     suggest: decisions.suggestWithDecisions,
+    verify: decisions.verifyWithDecisions,
     reviewNotes: decisions.reviewNotesWithDecisions,
     reviewDriverNames: decisions.reviewDriverNamesWithDecisions,
     auditQuote: guardian.auditQuoteWithDecisions,
+    routeIntake: router.routeIntakeWithDecisions,
+    auditPdf: multimodal.auditPdfWithDecisions,
+    checkScreenSafety: multimodal.checkScreenSafetyWithDecisions,
     automatic: true,
   },
 });
@@ -49,7 +55,7 @@ const decisionsConfig = (config) => {
 /**
  * @param {Record<string, any>} [saved]
  * @param {{ serverUrl?: string, serverToken?: string }} [server]
- * @returns {{ provider: 'luna', on: boolean, auto: boolean, names: boolean, apiKey: string, proxy: { url: string, token: string } | null, ready: boolean, model: string, decisionsApiKey: string, decisionsProxy: { url: string, token: string } | null, decisionsReady: boolean, decisionsModel: string }}
+ * @returns {{ provider: 'luna', on: boolean, auto: boolean, names: boolean, apiKey: string, proxy: { url: string, token: string } | null, ready: boolean, model: string, decisionsApiKey: string, decisionsProxy: { url: string, token: string } | null, decisionsReady: boolean, decisionsModel: string, multimodalEnabled: boolean }}
  */
 export function settingsFrom(saved = {}, server = {}) {
   // Dedicated Luna settings only: obsolete provider credentials are never reused.
@@ -84,6 +90,7 @@ export function settingsFrom(saved = {}, server = {}) {
     decisionsProxy: { value: decisionsProxy, enumerable: false },
     decisionsReady: { value: !!(decisionsApiKey || decisionsProxy), enumerable: false },
     decisionsModel: { value: decisions.DECISIONS_MODEL, enumerable: false },
+    multimodalEnabled: { value: saved.multimodalEnabled === true, enumerable: false },
   }));
 }
 
@@ -93,5 +100,15 @@ export const reviewDriverNames = (record, config, opts) => luna.reviewDriverName
 
 export const auditQuote = (record, enteredAnswers, context, config, opts) => guardian.auditQuoteWithDecisions(record, enteredAnswers, context, decisionsConfig(config), opts);
 export const suggestWithDecisions = (items, context, config, opts) => decisions.suggestWithDecisions(items, context, decisionsConfig(config), opts);
+export const verifyWithDecisions = (suggestions, context, config, opts) => decisions.verifyWithDecisions(suggestions, context, decisionsConfig(config), opts);
 export const reviewNotesWithDecisions = (record, config, opts) => decisions.reviewNotesWithDecisions(record, decisionsConfig(config), opts);
 export const reviewDriverNamesWithDecisions = (record, config, opts) => decisions.reviewDriverNamesWithDecisions(record, decisionsConfig(config), opts);
+export const routeIntake = (record, config, opts) => router.routeIntakeWithDecisions(record, decisionsConfig(config), opts);
+export const auditPdf = (pdfBase64, record, config, opts) => multimodal.auditPdfWithDecisions(pdfBase64, record, decisionsConfig(config), {
+  multimodalEnabled: config?.multimodalEnabled === true,
+  ...opts,
+});
+export const checkScreenSafety = (imageBase64, mimeType, context, config, opts) => multimodal.checkScreenSafetyWithDecisions(imageBase64, mimeType, context, decisionsConfig(config), {
+  multimodalEnabled: config?.multimodalEnabled === true,
+  ...opts,
+});

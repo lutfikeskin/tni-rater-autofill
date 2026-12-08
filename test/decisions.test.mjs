@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { collectItems, AssistError, LEAVE } from '../src/ai/common.js';
-import { settingsFrom } from '../src/ai/providers.js';
 import {
   DECISIONS_MODEL,
   DECISIONS_API_URL,
@@ -26,8 +25,12 @@ import {
   buildDecisionsNameRequest,
   parseDecisionsNameResponse,
   reviewDriverNamesWithDecisions,
+  buildDecisionsVerifyRequest,
+  parseDecisionsVerifyResponse,
+  verifyWithDecisions,
   decisionsPromptHash,
 } from '../src/ai/decisions.js';
+import { settingsFrom, verifyWithDecisions as verifyViaProvider } from '../src/ai/providers.js';
 
 const baseContext = {
   carrier: 'geico',
@@ -646,4 +649,52 @@ test('proxy 501 sets err.status and disables decisionsReady for that proxy URL f
     resetDecisionsProxyState();
   }
   assert.equal(settingsFrom({}, server).decisionsReady, true);
+});
+
+test('verifyWithDecisions runs independent cross-model noul gates and demotes autoOk on failure', async () => {
+  const proposed = [
+    { ...baseItems[0], id: 'f1', choice: 'No', leave: false, verified: true, autoOk: true, basis: 'intake' },
+    { ...baseItems[0], id: 'f2', key: 'haz2', choice: 'Yes', leave: false, verified: true, autoOk: true, basis: 'intake' },
+    { ...baseItems[0], id: 'f3', key: 'haz3', choice: null, leave: true, verified: false, autoOk: false, basis: 'none' },
+  ];
+  const built = buildDecisionsVerifyRequest(proposed, baseContext);
+  assert.ok(built);
+  assert.equal(built.targets.length, 2);
+  assert.equal(built.body.questions.f1__supported.type, 'noul');
+  assert.equal(built.body.questions.f1__conflicts_with_notes.type, 'noul');
+  assert.equal(built.body.questions.f1__is_unsupported_client_fact.type, 'noul');
+
+  const mockJson = {
+    answers: {
+      f1__supported: { type: 'noul', noul: true, probabilities: { true: 0.94, false: 0.06 }, confidence: 0.94 },
+      f1__conflicts_with_notes: { type: 'noul', noul: false, probabilities: { true: 0.02, false: 0.98 }, confidence: 0.98 },
+      f1__is_unsupported_client_fact: { type: 'noul', noul: false, probabilities: { true: 0.03, false: 0.97 }, confidence: 0.97 },
+      f2__supported: { type: 'noul', noul: true, probabilities: { true: 0.85, false: 0.15 }, confidence: 0.85 },
+      f2__conflicts_with_notes: { type: 'noul', noul: true, probabilities: { true: 0.82, false: 0.18 }, confidence: 0.82 },
+      f2__is_unsupported_client_fact: { type: 'noul', noul: false, probabilities: { true: 0.05, false: 0.95 }, confidence: 0.95 },
+    },
+    usageMetadata: { promptTokenCount: 280, candidatesTokenCount: 0 },
+  };
+
+  const parsed = parseDecisionsVerifyResponse(mockJson, proposed, built);
+  assert.equal(parsed[0].autoOk, true);
+  assert.equal(parsed[0].crossModelVerified, true);
+  assert.equal(parsed[1].autoOk, false);
+  assert.equal(parsed[1].verified, false);
+  assert.equal(parsed[1].crossModelVerified, false);
+  assert.match(parsed[1].crossModelNote, /conflict/i);
+  assert.equal(parsed[2].leave, true);
+
+  const res = await verifyWithDecisions(proposed, baseContext, { apiKey: 'k' }, { call: async () => mockJson });
+  assert.equal(res.verifiedCount, 1);
+  assert.equal(res.demotedCount, 1);
+  assert.equal(res.modelCalls, 1);
+  assert.equal(res.tokensIn, 280);
+
+  // Provider wrapper isolates lunaKey
+  const via = await verifyViaProvider(proposed, baseContext, settingsFrom({ geminiKey: 'gk' }), { call: async () => mockJson });
+  assert.equal(via.verifiedCount, 1);
+
+  // Fail-closed on malformed verification response
+  assert.throws(() => parseDecisionsVerifyResponse({ answers: {} }, proposed, built), AssistError);
 });

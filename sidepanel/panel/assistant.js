@@ -9,15 +9,16 @@ import { redactor } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { collectItems, pseudonymizeChoices, AssistError, assistContextKey, stableJson, pageAnswers } from '../../src/ai/common.js';
 import { claimsTruncated, firstNameOf } from '../../src/ai/luna.js';
-import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions } from '../../src/ai/providers.js';
+import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions, routeIntake, checkScreenSafety } from '../../src/ai/providers.js';
 import { $, traced, aiActionCurrent, aiAnswerOrigin, aiCacheSignature, aiCurrentAnswerPresent, aiDecisionBlocks, aiFingerprint, aiItemFingerprint, aiLiveFieldHash, aiOriginRecord, aiQuestionHash, aiRetiredSignatures, aiSafeText, aiSettledOnPage, aiSnapshotFieldMatches, keepJournal, persistAiPending, persistGuardedEdits, snapshotFingerprint, snapshotHashMatches, snapshotsEqual, state, switchOn } from './core.js';
 import { logSettings, save } from './intake.js';
 import { agentEdit, openKeyForm, openSettings, render, renderSections, toggleDone } from './record.js';
 import { pageOf, tellRecorder } from './usage.js';
 import { announce, noteChangedAfterDone, recount, renderSteps, scheduleAutoFill, scheduleLayout, tabMaps, viewOf } from './coordinator.js';
 import { drawRow, fillPage, resumeHeldFill, runKit } from './fill.js';
-import { aiHolder, guardianHolder } from './ai-view.jsx';
+import { aiHolder, guardianHolder, routerHolder } from './ai-view.jsx';
 import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames, runQuoteAudit } from './guardian.js';
+import { assistPageWithDecisions, runIntakeRouter, runVisualSafetyBrake } from './decisions-assist.js';
 import { needId, setHead } from './report-rows.js';
 import { renderUsage } from './usage-panel.js';
 import { agentEdited, editScope, hasAgentPageEdit, pageEditScope, tabStep } from './scope.js';
@@ -292,10 +293,55 @@ async function reviewDriverGender({ retry = false } = {}) {
   }
 }
 
-// Luna's reviews of a loaded intake: the claims box, and drivers' first names.
+// Quiet, read-only Intake Class & Carrier Appetite Router: runs once per intake when Decisions is ready.
+async function reviewIntakeRouter() {
+  const intake = state.intake;
+  if (!intake || !partsOf(intake.record).aiReviews || intake.routerReview?.done) return;
+  const cfg = await aiSettings();
+  if (!cfg.on || !cfg.decisionsReady || state.intake !== intake) return;
+  let holder = null;
+  const onDismiss = () => { if (holder) { holder.remove(); holder = null; } };
+  const out = await runIntakeRouter({
+    record: intake.record,
+    cfg,
+    routeIntake,
+    isStale: () => state.intake !== intake,
+    onDismiss,
+    onCard: (card) => {
+      if (!card || state.intake !== intake) return;
+      const host = $('warnings');
+      if (!host) return;
+      for (const old of host.querySelectorAll('.router-holder')) old.remove();
+      holder = routerHolder();
+      host.prepend(holder.node);
+      holder.say(card);
+    },
+  });
+  if (out && state.intake === intake) {
+    intake.routerReview = { done: true };
+  }
+}
+
+// Opt-in Visual Safety Brake before risky auto-advance (disabled unless cfg.multimodalEnabled === true).
+async function checkVisualSafety(ctx) {
+  const cfg = await aiSettings();
+  return runVisualSafetyBrake({
+    captureScreenshot: async () => {
+      if (!globalThis.chrome?.tabs?.captureVisibleTab) return null;
+      return globalThis.chrome.tabs.captureVisibleTab(undefined, { format: 'jpeg', quality: 75 });
+    },
+    context: { carrier: ctx?.carrier?.id ?? null, page: ctx?.page ?? null },
+    cfg,
+    checkScreenSafety,
+    isStale: () => !aiActionCurrent(ctx, []),
+  });
+}
+
+// Luna's reviews of a loaded intake: the claims box, drivers' first names, and quiet appetite router.
 function reviewIntake(opts) {
   reviewClaimsBox(opts);
   reviewDriverGender(opts);
+  reviewIntakeRouter().catch(() => {});
 }
 
 // A check card's own buttons (Luna's GL and driver-gender items): set the field as the agent's
@@ -398,7 +444,7 @@ async function runAssist(frames, ctx) {
     return;
   }
   const holder = placed();
-  if (!cfg.ready) {
+  if (!cfg.ready && !cfg.decisionsReady) {
     holder.say({ needsKey: { text: `The AI assistant needs an ${provider.keyLabel}. `, add: () => openSettings('ai-openai-key') } });
     return;
   }
@@ -456,7 +502,13 @@ async function runAssist(frames, ctx) {
     sigs.forEach((sig) => state.aiAsking.set(sig, pending));
     try {
       // Stopped between model calls only for an answer that would be discarded.
-      const result = await suggest(missing.map(named.toSend), context, cfg, { isStale: () => !!discardWhy(), ...lunaTrace(ctx) });
+      const result = await assistPageWithDecisions(
+        missing.map(named.toSend),
+        context,
+        cfg,
+        { suggest, suggestWithDecisions, verifyWithDecisions },
+        { isStale: () => !!discardWhy(), ...lunaTrace(ctx) },
+      );
       const fresh = result.suggestions.map(named.restore);
       // An answer that came too late is still logged (its tokens were spent), with the reason.
       const why = discardWhy();
@@ -1055,4 +1107,4 @@ async function renderAiSettings() {
   renderUsage();
 }
 
-export { aiActs, aiDecisionEvent, aiSettings, applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, pendingAi, remarkAi, renderAiSettings, reviewClaimsBox, reviewDriverGender, reviewIntake, runAssist, syncAiBanner };
+export { aiActs, aiDecisionEvent, aiSettings, applyCheckChoice, checkVisualSafety, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, pendingAi, remarkAi, renderAiSettings, reviewClaimsBox, reviewDriverGender, reviewIntake, reviewIntakeRouter, runAssist, syncAiBanner };

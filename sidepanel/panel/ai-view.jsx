@@ -155,4 +155,23 @@ function guardianHolder() {
   };
 }
 
-export { AiCard, AiHolder, GuardianCard, aiHolder, guardianHolder };
+// Advisory card for the Intake Class & Carrier Appetite Router: silent when null, read-only IssueCard when shown.
+function RouterCard({ card }) {
+  if (!card) return null;
+  return <div className="router-card"><IssueCard {...card} /></div>;
+}
+
+// Quiet holder for Intake Class & Carrier Appetite Router suggestions.
+function routerHolder() {
+  const node = document.createElement('div');
+  node.className = 'router-holder';
+  const root = createRoot(node);
+  return {
+    node,
+    get isConnected() { return node.isConnected; },
+    say(card) { flushSync(() => root.render(<RouterCard card={card} />)); },
+    remove() { root.unmount(); node.remove(); },
+  };
+}
+
+export { AiCard, AiHolder, GuardianCard, RouterCard, aiHolder, guardianHolder, routerHolder };

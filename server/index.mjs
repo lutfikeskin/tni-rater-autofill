@@ -218,6 +218,10 @@ const DECISIONS_QUESTION_FIELDS = new Set(['type', 'instructions', 'criteria']);
 const DECISIONS_QUESTION_TYPES = new Set(['noul', 'choice', 'score']);
 const DECISIONS_NOUL_CRITERIA = new Set(['true_description', 'false_description']);
 export const DECISIONS_MAX_CHARS = 240_000;
+export const DECISIONS_MULTIMODAL_MAX_CHARS = 6_000_000;
+export const DECISIONS_MAX_PARTS = 16;
+export const DECISIONS_MIME_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp']);
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 export const DECISIONS_MAX_QUESTIONS = 1000;
 export const DECISIONS_MAX_OPTIONS = 255;
 export const DECISIONS_TIMEOUT_MS = 35_000;
@@ -232,7 +236,33 @@ export function decisionsRequestError(b) {
   const extra = Object.keys(b).find((k) => !DECISIONS_FIELDS.has(k));
   if (extra) return `${extra} is not allowed`;
   if (b.model !== DECISIONS_MODEL) return `model must be ${DECISIONS_MODEL}`;
-  if (typeof b.input !== 'string' || !b.input.length) return 'input must be non-empty text';
+  let hasInlineData = false;
+  if (typeof b.input === 'string') {
+    if (!b.input.length) return 'input must be non-empty text';
+  } else if (Array.isArray(b.input)) {
+    if (b.input.length < 1 || b.input.length > DECISIONS_MAX_PARTS) return `input parts must have 1..${DECISIONS_MAX_PARTS} items`;
+    for (const part of b.input) {
+      if (!part || typeof part !== 'object' || Array.isArray(part)) return 'input part must be an object';
+      const pKeys = Object.keys(part);
+      if (pKeys.length === 1 && pKeys[0] === 'text') {
+        if (typeof part.text !== 'string' || !part.text.length) return 'input text part must be non-empty text';
+      } else if (pKeys.length === 1 && pKeys[0] === 'inline_data') {
+        const d = part.inline_data;
+        if (!d || typeof d !== 'object' || Array.isArray(d)) return 'inline_data must be an object';
+        const dKeys = Object.keys(d);
+        if (dKeys.length !== 2 || !Object.hasOwn(d, 'mime_type') || !Object.hasOwn(d, 'data')) return 'inline_data must have mime_type and data only';
+        if (typeof d.mime_type !== 'string' || !DECISIONS_MIME_TYPES.has(d.mime_type)) return 'inline_data mime_type is not allowed';
+        if (typeof d.data !== 'string' || !d.data.length) return 'inline_data data must be non-empty base64';
+        if (d.data.length > DECISIONS_MULTIMODAL_MAX_CHARS) return 'request too large';
+        if (d.data.length % 4 !== 0 || !BASE64_RE.test(d.data)) return 'inline_data data must be non-empty base64';
+        hasInlineData = true;
+      } else {
+        return 'input part must contain only text or inline_data';
+      }
+    }
+  } else {
+    return 'input must be non-empty text or an array of parts';
+  }
   if (!b.questions || typeof b.questions !== 'object' || Array.isArray(b.questions)) return 'questions must be an object';
   const entries = Object.entries(b.questions);
   if (entries.length < 1 || entries.length > DECISIONS_MAX_QUESTIONS) return `questions must have 1..${DECISIONS_MAX_QUESTIONS} entries`;
@@ -260,7 +290,8 @@ export function decisionsRequestError(b) {
         || !q.criteria.every((v) => typeof v === 'string' && v.length > 0)) return `score criteria must be 2..${DECISIONS_MAX_OPTIONS} text items`;
     }
   }
-  if (JSON.stringify(b).length > DECISIONS_MAX_CHARS) return 'request too large';
+  const maxChars = hasInlineData ? DECISIONS_MULTIMODAL_MAX_CHARS : DECISIONS_MAX_CHARS;
+  if (JSON.stringify(b).length > maxChars) return 'request too large';
   return null;
 }
 
@@ -1102,7 +1133,7 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (luna && !openaiKey) return done(501, { error: 'Luna is not set up on this server' });
     if (decisions && !geminiKey) return done(501, { error: 'Decisions API is not set up on this server' });
     // In bytes: UTF-8 takes up to 3 per character of the check's count (JSON's length).
-    const maxBody = luna ? LUNA_MAX_CHARS * 3 : decisions ? DECISIONS_MAX_CHARS * 3 : MAX_BODY;
+    const maxBody = luna ? LUNA_MAX_CHARS * 3 : decisions ? DECISIONS_MULTIMODAL_MAX_CHARS : MAX_BODY;
     // Uploads: at most so many requests and bytes from one address, and none while the disk is too
     // full. The extension keeps refused events queued (any answer but 200 and a receipt).
     const ip = clientIp(req);

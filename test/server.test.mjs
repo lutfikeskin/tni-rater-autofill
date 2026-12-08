@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createServer, extensionIdsFrom, startupError, SERVER_HASH, EVENT_FIELDS, PROFILE, lunaRequestError, LUNA_MAX_CHARS, LUNA_TIMEOUT_MS, decisionsRequestError, DECISIONS_MODEL, DECISIONS_MAX_CHARS, DECISIONS_MAX_OPTIONS, DECISIONS_TIMEOUT_MS, DECISIONS_DAILY_LIMIT, DECISIONS_DAILY_TOKENS, decisionsDailyLimitFrom, decisionsDailyTokensFrom, UPLOAD_LIMITS, minFreeBytesFrom, LUNA_DAILY_TOKENS, lunaDailyTokensFrom, SCHEMA_VERSION } from '../server/index.mjs';
+import { createServer, extensionIdsFrom, startupError, SERVER_HASH, EVENT_FIELDS, PROFILE, lunaRequestError, LUNA_MAX_CHARS, LUNA_TIMEOUT_MS, decisionsRequestError, DECISIONS_MODEL, DECISIONS_MAX_CHARS, DECISIONS_MULTIMODAL_MAX_CHARS, DECISIONS_MAX_OPTIONS, DECISIONS_TIMEOUT_MS, DECISIONS_DAILY_LIMIT, DECISIONS_DAILY_TOKENS, decisionsDailyLimitFrom, decisionsDailyTokensFrom, UPLOAD_LIMITS, minFreeBytesFrom, LUNA_DAILY_TOKENS, lunaDailyTokensFrom, SCHEMA_VERSION } from '../server/index.mjs';
 import { MAX_EVENTS, aiAuditEvent } from '../src/usage.js';
 import { buildRequest, MAX_REQUEST_CHARS, TIMEOUT_MS } from '../src/ai/luna.js';
 import { collectItems } from '../src/ai/common.js';
@@ -1746,4 +1746,25 @@ test('ai_audit events are accepted in shape and malformed audit fields are dropp
   assert.ok(rows[1].dropped.includes('error'));
   assert.ok(rows[1].dropped.includes('clientSecret'));
   assert.equal(rows[1].clientSecret, undefined);
+});
+
+test('decisionsRequestError accepts bounded multimodal PDF/image parts and rejects disallowed mime types or invalid base64', () => {
+  const b64 = Buffer.from('synthetic-pdf-or-image-bytes').toString('base64');
+  const base = decisionsBody();
+  for (const mime of ['application/pdf', 'image/png', 'image/jpeg', 'image/webp']) {
+    assert.equal(decisionsRequestError({
+      ...base,
+      input: [{ text: JSON.stringify({ carrier: 'progressive' }) }, { inline_data: { mime_type: mime, data: b64 } }],
+    }), null, mime);
+  }
+  assert.match(decisionsRequestError({ ...base, input: [] }), /1\.\./);
+  assert.match(decisionsRequestError({ ...base, input: [{ text: '' }] }), /non-empty text/);
+  assert.match(decisionsRequestError({ ...base, input: [{ text: 'ok', extra: 1 }] }), /only text or inline_data/);
+  assert.match(decisionsRequestError({ ...base, input: [{ inline_data: { mime_type: 'text/html', data: b64 } }] }), /mime_type is not allowed/);
+  assert.match(decisionsRequestError({ ...base, input: [{ inline_data: { mime_type: 'image/svg+xml', data: b64 } }] }), /mime_type is not allowed/);
+  assert.match(decisionsRequestError({ ...base, input: [{ inline_data: { mime_type: 'application/pdf', data: '' } }] }), /non-empty base64/);
+  assert.match(decisionsRequestError({ ...base, input: [{ inline_data: { mime_type: 'application/pdf', data: 'not!valid!base64' } }] }), /non-empty base64/);
+  assert.match(decisionsRequestError({ ...base, input: [{ inline_data: { mime_type: 'application/pdf', data: b64, extra: true } }] }), /mime_type and data only/);
+  const huge = 'AAAA'.repeat(Math.ceil(DECISIONS_MULTIMODAL_MAX_CHARS / 4));
+  assert.equal(decisionsRequestError({ ...base, input: [{ inline_data: { mime_type: 'application/pdf', data: huge } }] }), 'request too large');
 });
