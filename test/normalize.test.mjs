@@ -768,11 +768,15 @@ test('"No" / "NONE" / "No insurance" without an expiration date is no prior; "no
     const generic = buildPlan(r.record, { name: 'generic', fields: [], useGenericRules: true }, {}).filter((s) => s.path?.startsWith('priorInsurance'));
     assert.ok(generic.length && generic.every((s) => !s.ignore && s.value == null && /no proof of prior/.test(s.note ?? '')), `${carrier}: generic prior questions left to the agent`);
   }
-  // An expiration date means a policy: kept, as is a named carrier without one.
-  const dated = normalizeIntake({ ...raw, ins_type_1: 'Personal Auto', ins_carrier_1: 'no POP', ins_limit_1: 'State Minimum', ins_exp_1: '12/01/2026' }, { today: new Date('2026-10-09') });
-  assert.equal(dated.record.priorInsurance.length, 1);
-  assert.ok(!noPriorInsurance(dated.record.priorInsurance[0]));
-  assert.ok(!noProofOfPrior(dated.record.priorInsurance[0]));
+  // An expiration date makes "None" a dated policy again, whereas "NO POP" stays noProofOfPrior
+  // (so "currently insured?" remains the agent's, while follow-ups use the date; TNI, 2026-12-08).
+  const datedNone = normalizeIntake({ ...raw, ins_type_1: 'Personal Auto', ins_carrier_1: 'None', ins_limit_1: 'State Minimum', ins_exp_1: '12/01/2026' }, { today: new Date('2026-10-09') });
+  assert.equal(datedNone.record.priorInsurance.length, 1);
+  assert.ok(!noPriorInsurance(datedNone.record.priorInsurance[0]));
+  const datedNoPop = normalizeIntake({ ...raw, ins_type_1: 'Personal Auto', ins_carrier_1: 'no POP', ins_limit_1: 'State Minimum', ins_exp_1: '12/01/2026' }, { today: new Date('2026-10-09') });
+  assert.equal(datedNoPop.record.priorInsurance.length, 1);
+  assert.ok(!noPriorInsurance(datedNoPop.record.priorInsurance[0]));
+  assert.ok(noProofOfPrior(datedNoPop.record.priorInsurance[0]));
   const named = normalizeIntake({ ...raw, ins_type_1: 'Personal Auto', ins_carrier_1: 'Nationwide', ins_limit_1: 'State Minimum', ins_exp_1: '' }, { today: new Date('2026-10-09') });
   assert.equal(named.record.priorInsurance[0].carrier, 'Nationwide');
 });
