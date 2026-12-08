@@ -701,12 +701,26 @@
   });
 
   const timer = setInterval(guarded(() => { tellErrors(); tick(); }), TICK_MS);
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let resumeTimer = null;
+  const cancelResume = () => {
+    if (resumeTimer != null) {
+      if (typeof clearTimeout === 'function') clearTimeout(resumeTimer);
+      resumeTimer = null;
+    }
+  };
 
-  const onMessage = guarded((msg) => {
+  const onMessage = guarded((msg, _sender, sendResponse) => {
     if (!isCurrent() || msg?.ra !== 'recorder') return;
     // The agent's edits no panel took go first, so the fill about to begin leaves them alone.
-    if (msg.cmd === 'pause') { sendUnheard(); paused = true; }
-    if (msg.cmd === 'resume') resume();
+    if (msg.cmd === 'pause') { cancelResume(); sendUnheard(); paused = true; sendResponse?.({ ok: true }); }
+    // Acknowledge resume immediately and defer the Shadow DOM snapshot (rebaseline/tick) so
+    // `tellRecorder('resume')` does not time out on slow devices (W51-02).
+    if (msg.cmd === 'resume') {
+      sendResponse?.({ ok: true });
+      cancelResume();
+      resumeTimer = setTimeout(guarded(() => { resumeTimer = null; resume(); }), 0);
+    }
   });
   chrome.runtime.onMessage.addListener(onMessage);
 
@@ -714,6 +728,7 @@
     if (disposed) return;
     disposed = true;
     clearInterval(timer);
+    cancelResume();
     trustedPending.clear();
     trustedImmediate.clear();
     unheard.clear();

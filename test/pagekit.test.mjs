@@ -12663,3 +12663,172 @@ test('GEICO card chevron (openGl): a click that fails to expand clicks once, nev
   assert.equal(chevronClicks, 2);
   assert.deepEqual(plain(retried.actions.map((x) => x.id)), ['openGl', 'recalculate']);
 });
+
+test('agentPressed structural halt: clicking Remove mid-fill halts immediately without overwriting shifted rows or misreporting unreached retries', async () => {
+  const h = harness({ progressive: true, search: '?pageName=HouseholdMembers' });
+  const row0 = makeInput({ id: 'People_Drivers_List_0_FirstName', ariaLabel: 'First Name 1' });
+  const row1 = makeInput({ id: 'People_Drivers_List_1_FirstName', ariaLabel: 'First Name 2' });
+  const row2 = makeInput({ id: 'People_Drivers_List_2_FirstName', ariaLabel: 'First Name 3' });
+  const removeBtn = new FakeNode('button', { textContent: 'Remove' });
+  h.document.body.append(row0, row1, row2, removeBtn);
+
+  // When row0 is filled, the agent clicks Remove, which deletes row2 (control count drops 3 -> 2).
+  let row1Writes = 0;
+  row1.addEventListener('change', () => { row1Writes++; });
+  row0.addEventListener('change', () => {
+    setTimeout(() => {
+      const ev = { type: 'click', target: removeBtn, isTrusted: true, composedPath: () => [removeBtn] };
+      removeBtn.dispatchEvent(ev);
+      row2.remove();
+    }, 30);
+  });
+
+  const report = await h.kit.fill([
+    { id: 'd0', selector: '#People_Drivers_List_0_FirstName', path: 'drivers[0].first', name: 'Driver 1 first', kind: 'text', value: 'Amina' },
+    { id: 'd1', selector: '#People_Drivers_List_1_FirstName', path: 'drivers[1].first', name: 'Driver 2 first', kind: 'text', value: 'Tariq' },
+    { id: 'd2', selector: '#People_Drivers_List_2_FirstName', path: 'drivers[2].first', name: 'Driver 3 first', kind: 'text', value: 'Nadia' },
+  ], { maxRounds: 8 });
+
+  assert.equal(report.halted, true, 'structural drop after agentPressed halts immediately');
+  assert.equal(report.agentPressed, true);
+  assert.match(report.reason ?? '', /clicked a button that changed the page/i);
+  assert.equal(row1Writes, 0, 'must not overwrite shifted rows after Remove');
+  assert.equal(report.failed.filter((x) => x.code === 'answer.not-kept').length, 0);
+});
+
+test('agentPressed + step change during an in-flight answer classifies disappeared field as fill.interrupted instead of field.vanished', async () => {
+  const h = harness({ adapter: 'geico', pathname: '/quote' });
+  const bar = geicoBar(h, 'Business Class & USDOT');
+  const dot = geicoBox('GiveDepartmentOfTransportationNumber', 11, 'What is the customer\'s USDOT number?');
+  const next = gdsButton('Next');
+  h.document.body.append(dot, next.host);
+
+  // Agent clicks Next while the answer is settling, moving the SPA to Business Info and removing the field.
+  dot.addEventListener('change', () => {
+    setTimeout(() => {
+      const ev = { type: 'click', target: next.button, isTrusted: true, composedPath: () => [next.button, next.host] };
+      next.button.dispatchEvent(ev);
+      bar.go('Business Info');
+      dot.remove();
+    }, 30);
+  });
+
+  const report = await h.kit.fill([
+    { id: 'dot', field: 'GiveDepartmentOfTransportationNumber', path: 'applicant.dot', name: 'USDOT number', kind: 'text', value: '1234567' },
+  ], { maxRounds: 6 });
+
+  assert.equal(report.halted, true);
+  assert.equal(report.agentPressed, true);
+  assert.equal(report.failed.length, 1);
+  assert.equal(report.failed[0].code, 'fill.interrupted');
+  assert.equal(report.failed[0].vanished, undefined);
+});
+
+test('finishFill preserves answer.not-kept for applied answers reset before an EDIT_HALT, and skips state.refill on BUTTON_HALT', async () => {
+  const h = harness();
+  const a = new SelectNode(['', 'Yes', 'No'], { id: 'a', value: '' });
+  const b = makeInput({ id: 'b', ariaLabel: 'Field B' });
+  h.document.body.append(a, b);
+
+  // Field A gets cleared on its first attempt (queued into state.refill + keepWait), then an agent edit on B
+  // halts the fill during A's keepWait before A can be retried.
+  let aAttempts = 0;
+  a.addEventListener('change', () => {
+    aAttempts++;
+    if (aAttempts === 1) {
+      a.value = '';
+      setTimeout(() => {
+        b.dispatchEvent({ type: 'pointerdown', target: b, isTrusted: true, composedPath: () => [b] });
+        b.value = 'agent-val';
+        b.dispatchEvent({ type: 'input', target: b, isTrusted: true, composedPath: () => [b] });
+        b.dispatchEvent({ type: 'change', target: b, isTrusted: true, composedPath: () => [b] });
+      }, 300);
+    }
+  });
+
+  const report = await h.kit.fill([
+    { id: 'a', selector: '#a', path: 'x.a', name: 'Field A', kind: 'choice', value: 'Yes' },
+    { id: 'b', selector: '#b', path: 'x.b', name: 'Field B', kind: 'text', value: 'two' },
+  ], { maxRounds: 6 });
+
+  assert.equal(report.halted, true);
+  const notKept = report.failed.filter((x) => x.code === 'answer.not-kept');
+  assert.equal(notKept.length, 1, `reset answer before EDIT_HALT must still report answer.not-kept: ${JSON.stringify(report.failed)}`);
+  assert.equal(notKept[0].key, 'a');
+
+  // By contrast, when a destructive BUTTON_HALT removes a row after an answer entered state.refill,
+  // finishFill drops the stale refill entry instead of blaming the shifted row.
+  const h2 = harness();
+  const r0 = new SelectNode(['', 'Yes', 'No'], { id: 'r0', value: '' });
+  const r1 = makeInput({ id: 'r1', ariaLabel: 'Row 2' });
+  const del = new FakeNode('button', { textContent: 'Remove' });
+  h2.document.body.append(r0, r1, del);
+  let r0Attempts = 0;
+  r0.addEventListener('change', () => {
+    r0Attempts++;
+    if (r0Attempts === 1) {
+      r0.value = '';
+      setTimeout(() => {
+        del.dispatchEvent({ type: 'click', target: del, isTrusted: true, composedPath: () => [del] });
+        r1.remove();
+      }, 250);
+    }
+  });
+  const btnReport = await h2.kit.fill([
+    { id: 'r0', selector: '#r0', path: 'x.r0', name: 'Row 1', kind: 'choice', value: 'Yes' },
+    { id: 'r1', selector: '#r1', path: 'x.r1', name: 'Row 2', kind: 'text', value: 'two' },
+  ], { maxRounds: 6 });
+  assert.equal(btnReport.halted, true);
+  assert.match(btnReport.reason ?? '', /clicked a button that changed the page/i);
+  assert.equal(btnReport.failed.filter((x) => x.code === 'answer.not-kept').length, 0);
+});
+
+test('agentPressed does not halt when an unrelated unmapped control collapses, only when a targeted control disappears', async () => {
+  const h = harness();
+  const a = makeInput({ id: 'a', ariaLabel: 'Targeted A' });
+  const b = makeInput({ id: 'b', ariaLabel: 'Targeted B' });
+  const unrelated = makeInput({ id: 'unrelated', ariaLabel: 'Unrelated optional box' });
+  const toggleBtn = new FakeNode('button', { textContent: 'Hide optional notes' });
+  h.document.body.append(a, b, unrelated, toggleBtn);
+
+  a.addEventListener('change', () => {
+    setTimeout(() => {
+      toggleBtn.dispatchEvent({ type: 'click', target: toggleBtn, isTrusted: true, composedPath: () => [toggleBtn] });
+      unrelated.remove();
+    }, 20);
+  });
+
+  const report = await h.kit.fill([
+    { id: 'a', selector: '#a', path: 'x.a', name: 'Targeted A', kind: 'text', value: 'one' },
+    { id: 'b', selector: '#b', path: 'x.b', name: 'Targeted B', kind: 'text', value: 'two' },
+  ], { maxRounds: 6 });
+
+  assert.equal(report.agentPressed, true);
+  assert.equal(report.halted, false, 'collapsing unrelated non-targeted controls must not halt the fill');
+  assert.equal(b.value, 'two');
+});
+
+test('agreesWith && invalidControl reports answer.invalid cleanly once without retrying 3x as answer.not-kept', async () => {
+  const h = harness({ progressive: true, search: '?pageName=Coverages' });
+  const bipd = new SelectNode(['100/300/100', '25/50/25'], { id: 'bipd', value: '100/300/100' });
+  const other = makeInput({ id: 'other', ariaLabel: 'Other field' });
+  h.document.body.append(bipd, other);
+
+  let bipdChanges = 0;
+  bipd.addEventListener('change', () => {
+    bipdChanges++;
+    // Page keeps 25/50/25, but flags it invalid due to cross-field UM limit mismatch.
+    bipd.setAttribute('aria-invalid', 'true');
+  });
+
+  const report = await h.kit.fill([
+    { id: 'bipd', selector: '#bipd', path: 'coverage.bipd', name: 'BI/PD', kind: 'choice', value: '25/50/25', replace: true },
+    { id: 'other', selector: '#other', path: 'x.other', name: 'Other', kind: 'text', value: 'ok' },
+  ], { maxRounds: 8 });
+
+  assert.equal(bipdChanges, 1, 'must not retry 3x when the page kept the answer but marked it invalid');
+  const bipdFails = report.failed.filter((x) => x.key === 'bipd');
+  assert.equal(bipdFails.length, 1, `expected exactly one answer.invalid entry: ${JSON.stringify(bipdFails)}`);
+  assert.equal(bipdFails[0].code, 'answer.invalid');
+  assert.equal(report.failed.filter((x) => x.code === 'answer.not-kept').length, 0);
+});

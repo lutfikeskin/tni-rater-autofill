@@ -174,3 +174,67 @@ export function readGaraging(box) {
   }
   return { garaging: parts, checks };
 }
+
+/** @import { ClientRecord } from '../../types.js' */
+
+/**
+ * @typedef {ClientRecord | { garaging?: { street?: string | null, unit?: string | null, city?: string | null, state?: string | null, zip?: string | null } } | null | undefined} AddressRecord
+ */
+
+/**
+ * 5-digit US ZIP from `garaging.zip` (cuts ZIP+4 `12345-6789` to `12345`, null otherwise).
+ * @param {AddressRecord} r
+ * @returns {string | null}
+ */
+export function zip5(r) {
+  return String(r?.garaging?.zip ?? '').trim().match(/^(\d{5})(?:-?\d{4})?$/)?.[1] ?? null;
+}
+
+const UNIT_TYPES = /** @type {Record<string, string>} */ ({
+  apt: 'Apartment', apartment: 'Apartment', unit: 'Unit', ste: 'Suite', suite: 'Suite', lot: 'Lot',
+  bldg: 'Building', building: 'Building', rm: 'Room', room: 'Room', trlr: 'Trailer',
+});
+const UNIT_NUMBER = String.raw`(?:[\w-]*\d[\w-]*|[a-z])`;
+const UNIT_TEXT = new RegExp(String.raw`^(?:([a-z]+)(?:\.?\s*#\s*|\.\s*|\s+|(?=\d))|#\s*)?(${UNIT_NUMBER})$`, 'i');
+// A street still ending in its unit, when the intake's address split didn't take it off ("1 Main St
+// Apt A", W43-36): the unit goes to the carrier's unit box, and the street is typed without it, so
+// address autocomplete still matches. Only these kinds, after a house number and a street: a street
+// named like a unit ("1 Unit Rd", "100 Avenue A") stays whole. The intake's own unit wins.
+const STREET_UNIT = new RegExp(String.raw`^(\d\S*\s+.*?\S)[,\s]+((?:apt|apartment|unit|ste|suite)\.?\s*#?\s*${UNIT_NUMBER}|#\s*${UNIT_NUMBER})$`, 'i');
+
+/**
+ * Splits a trailing unit off `garaging.street` when `garaging.unit` is blank.
+ * @param {AddressRecord} r
+ * @returns {{ street: string | null, unit: string }}
+ */
+export function streetParts(r) {
+  const street = String(r?.garaging?.street ?? '').trim();
+  const unit = String(r?.garaging?.unit ?? '').trim();
+  const m = !unit && street.match(STREET_UNIT);
+  return m ? { street: m[1], unit: m[2] } : { street: street || null, unit };
+}
+
+/**
+ * Parses a unit string ("Apt 204", "Unit 12", "Suite 100", "#12", "Apt A") into its prefix word,
+ * canonical type ("Apartment", "Unit", "Suite", ...), and bare unit number ("204", "12", "100", "A").
+ * @param {AddressRecord} r
+ * @returns {{ word: string | null, type: string | null, number: string | null }}
+ */
+export function unitParts(r) {
+  const m = streetParts(r).unit.match(UNIT_TEXT);
+  return m
+    ? { word: m[1] ?? null, type: m[1] ? UNIT_TYPES[m[1].toLowerCase()] ?? null : null, number: m[2] }
+    : { word: null, type: null, number: null };
+}
+
+/**
+ * One-line address formatted for carrier autocomplete (street without trailing unit, city, state,
+ * and 5-digit ZIP when available).
+ * @param {AddressRecord} r
+ * @returns {string | null}
+ */
+export function streetLine(r) {
+  const g = r?.garaging ?? {};
+  const { street } = streetParts(r);
+  return street ? [street, g.city, [g.state, zip5(r) ?? g.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null;
+}

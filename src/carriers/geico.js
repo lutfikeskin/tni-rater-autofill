@@ -58,6 +58,7 @@ import { filingsIntent } from '../answers/filings.js';
 import { phoneNote } from '../answers/contact.js';
 import { isLongHaul, parseRadius, cdlStandard, cdlAnswer, ntlNoDotFilings, ntlUndecided, ntlDotFilingsHold, ntlHeld as held, ntlHoldOr as holdOr, insurerTenure, tenureBand } from '../normalize.js';
 import { vinUnreadable } from '../shared/parse.js';
+import { streetLine, streetParts, unitParts, zip5 } from '../shared/address.js';
 import { otherNotes, noPriorInsurance, noProofOfPrior, priorPolicyExpired, companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, untypedCarrierPolicy, priorInsuranceAssumed, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, haulsGeneralFreight, haulsCarParts, carPartsMixed, carPartsMixedNote, CARS } from '../util.js';
 import { glRequested, glAnswer, GL_OIL_GAS, interchangeRequested, interchangeUnrequested, INTERCHANGE_TRAILERS, interchangeLimitPick, interchangeLimitNote, interchangeLimitRaised,
   interchangeLimitSource, interchangeTrailerType, interchangeTypeSaid } from '../util.js';
@@ -137,7 +138,6 @@ const armedForcesNote = (r) => (militaryCourse(r) ? `The intake's notes mention 
 
 // GEICO's ZIP boxes take 5 digits: a ZIP+4 is cut to its ZIP (12345-6789), anything else is the
 // agent's. A different ZIP already on the page (the gateway's, GEICO's own) is kept and flagged.
-const zip5 = (r) => String(r.garaging?.zip ?? '').trim().match(/^(\d{5})(?:-?\d{4})?$/)?.[1] ?? null;
 const zipNote = (r) => (r.garaging?.zip && !zip5(r) ? `The intake's ZIP ${quote(r.garaging.zip)} isn't a 5-digit ZIP: enter it yourself.` : null);
 
 // "Does the customer have a USDOT Number registered to themselves or their business?" Yes with a
@@ -361,11 +361,6 @@ const ownershipWarn = (r) => companyStructureWarn(r.applicant.name);
 // list had never been seen open). No such suggestion: the street alone is left in the box, for the
 // agent to pick from GEICO's list. A street GEICO already shows (from the USDOT record) is kept
 // when it has the intake's house number, and flagged as differing when not (`checkNumber`).
-const streetLine = (r) => {
-  const g = r.garaging ?? {};
-  const { street } = streetParts(r);
-  return street ? [street, g.city, [g.state, zip5(r) ?? g.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null;
-};
 const streetNote = (r) => (r.garaging?.street ? null : 'The intake has no street: enter the business address yourself.');
 // What GEICO's USDOT record must show to be the client's business (W43-24): the intake's house
 // number, every word of its street's name (each word up to a unit, such as Apt or Suite, that isn't a
@@ -382,30 +377,10 @@ const recordWords = (r) => {
 const RECORD_NOTE = 'Check GEICO\'s USDOT record against the client\'s business, then answer it yourself.';
 
 // The unit ("Apt 5", "Suite 200", "#12", "Lot 7", "Trlr 3", "Apt A"), as GEICO's Unit Number and Unit
-// Type. Its number has a digit, or is one letter (TNI, 2026-10-21, W43-36: GA's "Apt A" was left to
-// the agent, who typed A and picked Apartment). A unit without a number, or without a word naming one
-// of GEICO's kinds ("#12", "Hngr 3"), is the agent's for what it lacks; no unit on the intake leaves
-// both boxes as they are.
-const UNIT_TYPES = { apt: 'Apartment', apartment: 'Apartment', unit: 'Unit', ste: 'Suite', suite: 'Suite', lot: 'Lot',
-  bldg: 'Building', building: 'Building', rm: 'Room', room: 'Room', trlr: 'Trailer' };
-const UNIT_NUMBER = String.raw`(?:[\w-]*\d[\w-]*|[a-z])`;
-const UNIT_TEXT = new RegExp(String.raw`^(?:([a-z]+)(?:\.?\s*#\s*|\.\s*|\s+|(?=\d))|#\s*)?(${UNIT_NUMBER})$`, 'i');
-// A street still ending in its unit, when the intake's address split didn't take it off ("1 Main St
-// Apt A", W43-36): the unit goes to GEICO's boxes, and the street is typed without it, so GEICO's
-// suggestion for the address still matches. Only these kinds, after a house number and a street: a
-// street named like a unit ("1 Unit Rd", "100 Avenue A") stays whole. The intake's own unit wins.
-const STREET_UNIT = new RegExp(String.raw`^(\d\S*\s+.*?\S)[,\s]+((?:apt|apartment|unit|ste|suite)\.?\s*#?\s*${UNIT_NUMBER}|#\s*${UNIT_NUMBER})$`, 'i');
-const streetParts = (r) => {
-  const street = String(r.garaging?.street ?? '').trim();
-  const unit = String(r.garaging?.unit ?? '').trim();
-  const m = !unit && street.match(STREET_UNIT);
-  return m ? { street: m[1], unit: m[2] } : { street: street || null, unit };
-};
+// Type (parsed by shared streetParts / unitParts). A unit without a number, or without a word naming
+// one of GEICO's kinds ("#12", "Hngr 3"), is the agent's for what it lacks; no unit on the intake
+// leaves both boxes as they are.
 const unitText = (r) => streetParts(r).unit;
-const unitParts = (r) => {
-  const m = unitText(r).match(UNIT_TEXT);
-  return m ? { word: m[1] ?? null, type: m[1] ? UNIT_TYPES[m[1].toLowerCase()] ?? null : null, number: m[2] } : { word: null, type: null, number: null };
-};
 const noUnit = (r) => !unitText(r);
 const unitNumberNote = (r) => (unitText(r) && !unitParts(r).number ? `The intake's unit ${quote(unitText(r))} has no number for GEICO's Unit Number box: enter it yourself.` : null);
 const unitTypeNote = (r) => {

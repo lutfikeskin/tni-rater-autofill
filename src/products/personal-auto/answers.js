@@ -19,6 +19,23 @@ export const MILITARY_NOTES = /\b(military|armed forces|army|navy|naval|air forc
 /** License box or notes mentioning an excluded driver. */
 export const EXCLUDED_WORD = /\bexclud(?:e|ed|ing)\b/i;
 
+/** License box mentioning an excluded, unlicensed, permit, or non-DL ID holder. */
+export const NON_LICENSE_WORD = /\b(?:exclud(?:e|ed|ing)|unlicensed|not\s+licensed|non[\s-]*licensed|no\s+(?:driver'?s?\s+)?(?:license|dl)|non[\s-]*driver|does\s*n'?t\s+drive|does\s+not\s+drive|state\s+id|id\s+(?:only|card)|identification|passport|permit|suspended|revoked)\b/i;
+
+/**
+ * True when a driver's licenseNumber looks like a real license number rather than blank,
+ * excluded, unlicensed/non-DL text (e.g. "State ID", "No license", "Permit"), or a digitless
+ * placeholder.
+ * @param {string | null | undefined} lic
+ * @returns {boolean}
+ */
+export function isValidLicenseNumber(lic) {
+  const s = String(lic ?? '').trim();
+  if (!s) return false;
+  if (NON_LICENSE_WORD.test(s)) return false;
+  return /\d/.test(s);
+}
+
 /** Notes mentioning unlisted household residents (roommates, additional residents). */
 export const EXTRA_RESIDENTS = /\b(roommate|additional\s+resident|other\s+resident|lives?\s+in\s+(?:the\s+)?home|unlisted\s+(?:adult|child|kid|resident))\b/i;
 
@@ -66,8 +83,9 @@ export const insuredDriver = (r) => {
 };
 
 /**
- * Drivers ordered so index 0 is the Named Insured, followed by the remaining household members in
- * intake order.
+ * Drivers ordered so index 0 is the Named Insured, followed by a single Spouse at index 1 when the
+ * Named Insured is Married (matching GEICO's auto-spawned Column 2 Spouse slot), then the remaining
+ * household members in intake order.
  * @param {ClientRecord | null | undefined} r
  * @returns {any[]}
  */
@@ -75,7 +93,15 @@ export const orderedDrivers = (r) => {
   const list = r?.drivers ?? [];
   const primary = insuredDriver(r);
   if (!primary) return [];
-  return [primary, ...list.filter((d) => d !== primary)];
+  const rest = list.filter((d) => d !== primary);
+  if (/^married$/i.test(primary.maritalStatus ?? '')) {
+    const spouses = rest.filter((d) => /^spouse$/i.test(d?.relation ?? ''));
+    if (spouses.length === 1) {
+      const spouse = spouses[0];
+      return [primary, spouse, ...rest.filter((d) => d !== spouse)];
+    }
+  }
+  return [primary, ...rest];
 };
 
 /**

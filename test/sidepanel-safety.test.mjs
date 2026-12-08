@@ -10891,12 +10891,14 @@ test('runKit and ensureRecorder fall back to the top frame when allFrames hangs,
   await recContext.ensureRecorder();
   assert.deepEqual(JSON.parse(JSON.stringify(recTargets)), [{ tabId: 4, allFrames: true }, { tabId: 4, frameIds: [0] }]);
   assert.deepEqual(noted, [[4, 'recorder injection']]);
-  // A pause or resume the page doesn't answer in time is noted too, and one it answers isn't.
-  const tellContext = { state: { tab: { id: 4 } }, Promise, setTimeout: (fn) => setTimeout(fn, 5), clearTimeout, noteFrameTimeout: recContext.noteFrameTimeout,
+  // A pause or resume the page doesn't answer in time is noted too (3000 ms bound), and one it answers isn't.
+  const tellDelays = [];
+  const tellContext = { state: { tab: { id: 4 } }, Promise, setTimeout: (fn, ms) => { tellDelays.push(ms); return setTimeout(fn, 5); }, clearTimeout, noteFrameTimeout: recContext.noteFrameTimeout,
     chrome: { tabs: { sendMessage: (tabId, msg) => (msg.cmd === 'pause' ? new Promise(() => {}) : Promise.resolve()) } } };
   vm.runInNewContext(extractFunction('tellRecorder'), tellContext);
   await tellContext.tellRecorder('pause');
   await tellContext.tellRecorder('resume');
+  assert.deepEqual(tellDelays, [3000, 3000]);
   assert.deepEqual(noted.splice(0), [[4, 'recorder injection'], [4, 'recorder pause']]);
 
   // 2. runKit falls back to frameIds: [0] when allFrames: true hangs on kitIn, and pressing Stop

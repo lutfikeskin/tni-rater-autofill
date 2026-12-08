@@ -260,7 +260,7 @@ function tellRecorder(cmd, tabId = state.tab?.id) {
   const p = chrome.tabs.sendMessage(tabId, { ra: 'recorder', cmd }).catch(() => {});
   if (typeof setTimeout !== 'function') return p;
   return new Promise((resolve) => {
-    const timer = setTimeout(() => { noteFrameTimeout(tabId, `recorder ${cmd}`); resolve(undefined); }, 1500);
+    const timer = setTimeout(() => { noteFrameTimeout(tabId, `recorder ${cmd}`); resolve(undefined); }, 3000);
     p.finally(() => { clearTimeout(timer); resolve(undefined); });
   });
 }

@@ -35,6 +35,37 @@
     'PAYMENT TYPE': 'Payment Type',
   };
 
+  // Commercial Auto step names and DOM markers on shared sales.geico.com/quote (session 740e40d3).
+  // None of these appear on Personal Auto, whose document.title is always "GEICO" and whose steps
+  // are listed in STEPS above.
+  const COMMERCIAL_STEPS = new Set([
+    'BUSINESS CLASS & USDOT',
+    'BUSINESS & OWNER INFO',
+    'BUSINESS INFO',
+    'ADDITIONAL BUSINESS INFO',
+    'DRIVERS & INCIDENTS',
+    'QUOTE & COVERAGES',
+    'FINAL QUOTE DETAILS',
+    'MVR & CLUE',
+    'PAYMENT INFORMATION',
+  ]);
+  const COMMERCIAL_MARKERS = [
+    '#summaryPage-AddCommercialVehicle',
+    '[id^="Id_GiveBusinessName_"]',
+    '[name^="Id_GiveBusinessName_"]',
+    '[id^="checkbox-Id_AddFilings_"]',
+    '[id^="Id_AddFilings_"]',
+    '[name^="Id_AddFilings_"]',
+    '[id^="Id_CargoLimit_"]',
+    '[name^="Id_CargoLimit_"]',
+    '[id^="Id_TeamDrivingOrSlipSeatingYesNo_"]',
+    '[name^="Id_TeamDrivingOrSlipSeatingYesNo_"]',
+    '[id^="Id_GiveDriverRelationshipToBusiness_"]',
+    '[name^="Id_GiveDriverRelationshipToBusiness_"]',
+    '[id^="Id_CommercialBusinessInfo"]',
+    '[id^="Id_VehicleOrTrailerCollect"]',
+  ].join(', ');
+
   // Within-column dependency priority inside .ssp-grid tables.
   // - Vehicle Information: Primary Use triggers /api/lookup/AnnualMileage and overwrites Annual
   //   Mileage, so Primary Use (and Commute/Business follow-ups) must run before Annual Mileage.
@@ -90,6 +121,26 @@
 
   /** @param {unknown} s */
   const words = (s) => String(s ?? '').toLowerCase().replace(/['’*]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+  /**
+   * True when the current /quote DOM belongs to GEICO Commercial Auto rather than Personal Auto.
+   * Checks commercial progress-bar / stepper headings, commercial-only field refs/containers, and
+   * commercial step names in document.title (PA always uses document.title === "GEICO").
+   * @returns {boolean}
+   */
+  function isCommercialQuote() {
+    for (const el of document.querySelectorAll('gds-progress-bar[value], gds-vertical-stepper-item')) {
+      if (COMMERCIAL_STEPS.has(cleanText(el).toUpperCase())) return true;
+    }
+    if (document.querySelector(COMMERCIAL_MARKERS)) return true;
+    const title = squash(document.title).toUpperCase();
+    if (title && title !== 'GEICO') {
+      for (const stepName of COMMERCIAL_STEPS) {
+        if (title.includes(stepName)) return true;
+      }
+    }
+    return false;
+  }
 
   /**
    * Climbs out of open shadow roots (e.g. a <gds-radio-button>'s inner radio input) to the host
@@ -325,11 +376,13 @@
       // Field validation messages.
       errors: ['.form-message'],
     },
-    // Every step shares /quote and document.title === "GEICO". Identify the active step from the
-    // unlisted Vehicle Prefill interstitial first, then the sole current vertical stepper item.
+    // Every step shares /quote and document.title === "GEICO". Identify a Commercial Auto quote
+    // first (shared-host wrong-product detector -> stopStep), then the unlisted Vehicle Prefill
+    // interstitial, then the sole current vertical stepper item.
     step: () => {
       try { if (typeof window === 'undefined' || window !== window.top) return undefined; } catch { return undefined; }
       if (typeof location === 'undefined' || !QUOTE_PATH.test(location.pathname)) return undefined;
+      if (isCommercialQuote()) return 'Commercial Auto Quote';
       if (document.querySelector('[id^="Id_AutoVehiclePrefill_"]')) return 'Vehicle Prefill';
       if (!document.querySelector('gds-vertical-stepper-item')) return undefined;
       const current = document.querySelectorAll('gds-vertical-stepper-item[state="current"]');

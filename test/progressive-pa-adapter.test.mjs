@@ -209,6 +209,50 @@ test('adapter create().order reorders multi-column entity grids left-to-right wh
   } finally {
     ni.close();
   }
+
+  // Coverages: UM/UIM BI controls (UMUIM, UMBI, UM, UIM) are hoisted ahead of BIPD in both single-
+  // and multi-vehicle layouts so replace: 'lower' lowers UM/UIM before BIPD narrows it.
+  const singleCovHtml = `<!doctype html><html><body>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_BIPD"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UM"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UIM"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COMP"></select>
+  </body></html>`;
+  const singleCov = loadPage(singleCovHtml);
+  try {
+    const { order } = singleCov.adapter.create();
+    const controls = [...singleCov.document.querySelectorAll('select')].map((el) => ({ el, id: el.id }));
+    assert.deepEqual([...order(controls).map((c) => c.id)], [
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UM',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UIM',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_BIPD',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COMP',
+    ]);
+  } finally {
+    singleCov.close();
+  }
+
+  const multiCovHtml = `<!doctype html><html><body>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_BIPD"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM"></select>
+    <select id="CoveragesAA_Vehicles_List_1_Embedded_Questions_List_UMUIM"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COMP"></select>
+    <select id="CoveragesAA_Vehicles_List_1_Embedded_Questions_List_COMP"></select>
+  </body></html>`;
+  const multiCov = loadPage(multiCovHtml);
+  try {
+    const { order } = multiCov.adapter.create();
+    const controls = [...multiCov.document.querySelectorAll('select')].map((el) => ({ el, id: el.id }));
+    assert.deepEqual([...order(controls).map((c) => c.id)], [
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_BIPD',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COMP',
+      'CoveragesAA_Vehicles_List_1_Embedded_Questions_List_UMUIM',
+      'CoveragesAA_Vehicles_List_1_Embedded_Questions_List_COMP',
+    ]);
+  } finally {
+    multiCov.close();
+  }
 });
 
 test('adapter caption resolves non-_Label aria-labelledby <label> and strips .required-subtext', () => {
