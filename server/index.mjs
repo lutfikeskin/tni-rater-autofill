@@ -59,6 +59,7 @@ import { MIN_DASHBOARD_TOKEN, WINDOWS, eventReader, renderDashboard, summarize, 
 import { MAX_SALES_BYTES, readSales, renderSales, salesPushFrom, storeSales, summarizeSales } from './sales.mjs';
 // agent defaults: everything about them is in that module (removal steps at its top).
 import { AGENT_DEFAULT_FIELDS, AGENT_DEFAULT_RUN_FIELDS, AGENT_DEFAULT_SOURCE, cleanAgentDefaults } from './agent-defaults.mjs';
+import { ADDRESS_MAX_CHARS, ADDRESS_TIMEOUT_MS, addressDailyLimitFrom, createAddressHandler } from './address.mjs';
 // The event contract, shared with the extension (the image copies src/usage-schema.js).
 import { COMMON, EVENT_FIELDS as SHARED_FIELDS, ID_LIKE, LIMIT, PROFILE_UNITS, SCHEMA_VERSION } from '../src/usage-schema.js';
 
@@ -79,6 +80,7 @@ export const SERVER_HASH = crypto.createHash('sha256').update(fs.readFileSync(fi
   .update(fs.readFileSync(new URL('./dashboard.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('./sales.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('./agent-defaults.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./address.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('./privacy.html', import.meta.url)))
   .update(fs.readFileSync(new URL('../src/usage-schema.js', import.meta.url))).digest('hex').slice(0, 12);
 // The log: one JSON object a line (audit 2026-11-07, SRV-11), so Railway's log search can filter by
@@ -104,7 +106,7 @@ export function logLine(fields, level = 'info') {
   else console.log(line);
 }
 // A route for the log and the counters: one of this server's, or `other`, never what was asked.
-const ROUTES = new Set(['/v1/events', '/v1/luna', '/v1/health', '/v1/days', '/v1/export', '/v1/sales', '/dashboard', '/dashboard/sales', '/privacy']);
+const ROUTES = new Set(['/v1/events', '/v1/luna', '/v1/address', '/v1/health', '/v1/days', '/v1/export', '/v1/sales', '/dashboard', '/dashboard/sales', '/privacy']);
 // A refusal's reason as a counter's name: what the server said, without the event's own text (an
 // unknown type's name, quotes inside it included: from the first quote to the last) or numbers,
 // so a client can't make up names of its own.
@@ -413,7 +415,9 @@ const freeSpaceOf = (dir) => () => {
 };
 
 export function createServer({ dataDir, token = '', adminToken = '', openaiKey = '', openaiUrl = 'https://api.openai.com/v1/responses',
-  lunaDailyLimit = LUNA_DAILY_LIMIT, lunaDailyTokens = LUNA_DAILY_TOKENS, lunaTimeoutMs = LUNA_TIMEOUT_MS, fetchImpl = globalThis.fetch, dashboardToken = '', testIntakes = [], dashboardCacheMs = DASHBOARD_CACHE_MS, clock = Date.now,
+  lunaDailyLimit = LUNA_DAILY_LIMIT, lunaDailyTokens = LUNA_DAILY_TOKENS, lunaTimeoutMs = LUNA_TIMEOUT_MS,
+  googleAddressKey = '', googleAddressUrl, addressDailyLimit = addressDailyLimitFrom(undefined), addressTimeoutMs = ADDRESS_TIMEOUT_MS,
+  fetchImpl = globalThis.fetch, dashboardToken = '', testIntakes = [], dashboardCacheMs = DASHBOARD_CACHE_MS, clock = Date.now,
   uploadLimits = UPLOAD_LIMITS, clientIpHeader = '', minFreeBytes = MIN_FREE_MB * MB, freeSpace = freeSpaceOf(dataDir), extensionIds = null } = {}) {
   const eventsDir = path.join(dataDir, 'events');
   fs.mkdirSync(eventsDir, { recursive: true });
@@ -761,6 +765,15 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     done(200, json, { luna: 'answered', ...lunaSaid(), in: used.input, out: used.output, ...(estimated ? { estimated: true } : {}) });
   }
 
+  const handleAddress = createAddressHandler({
+    apiKey: googleAddressKey,
+    dailyLimit: addressDailyLimit,
+    fetchImpl,
+    clock,
+    timeoutMs: addressTimeoutMs,
+    ...(googleAddressUrl ? { apiUrl: googleAddressUrl } : {}),
+  });
+
   // What the server has done since it started, for TNI (admin /v1/health; audit 2026-11-07, SRV-11):
   // requests by route and status, exceptions, events stored, already stored and refused (by the
   // server's own reason, numbers and names left out), stored with a field dropped, and when the
@@ -945,14 +958,22 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       logged(200, { since, until, days: files.length });
       return;
     }
-    if (url.pathname !== '/v1/events' && url.pathname !== '/v1/luna') return done(404, { error: 'not found' });
+    if (url.pathname !== '/v1/events' && url.pathname !== '/v1/luna' && url.pathname !== '/v1/address') return done(404, { error: 'not found' });
     if (req.method !== 'POST') return done(405, { error: 'use POST' });
     if (!authorized(req)) return done(401, { error: 'missing or wrong token' });
     if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return done(415, { error: 'send application/json' });
     const luna = url.pathname === '/v1/luna';
+    const address = url.pathname === '/v1/address';
+    const proxy = luna || address;
     if (luna && !openaiKey) return done(501, { error: 'Luna is not set up on this server' });
+    if (address && !googleAddressKey) {
+      res.writeHead(204, { 'cache-control': 'no-store', ...cors });
+      res.end();
+      logged(204);
+      return;
+    }
     // In bytes: UTF-8 takes up to 3 per character of the check's count (JSON's length).
-    const maxBody = luna ? LUNA_MAX_CHARS * 3 : MAX_BODY;
+    const maxBody = luna ? LUNA_MAX_CHARS * 3 : address ? ADDRESS_MAX_CHARS * 6 : MAX_BODY;
     // Uploads: at most so many requests and bytes from one address, and none while the disk is too
     // full. The extension keeps refused events queued (any answer but 200 and a receipt).
     const ip = clientIp(req);
@@ -960,7 +981,7 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       res.setHeader('retry-after', String(wait));
       return done(429, { error: `too many uploads from this address (${what}); try again in ${wait} s` }, { limit: what, ip, wait });
     };
-    if (!luna) {
+    if (!proxy) {
       const wait = requestLimit(ip, 1);
       if (wait) return tooMany(wait, 'requests');
       if (tooFull()) {
@@ -978,13 +999,14 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     }));
     req.on('end', guarded(req, res, () => {
       if (res.writableEnded) return;
-      if (!luna) {
+      if (!proxy) {
         const wait = byteLimit(ip, size);
         if (wait) return tooMany(wait, 'bytes');
       }
       let body;
       try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return done(400, { error: 'body is not valid JSON' }); }
       if (luna) return askLuna(body, done, res);
+      if (address) return handleAddress(body, done, res);
       if (!Array.isArray(body?.events)) return done(400, { error: 'body.events must be an array' });
       if (body.events.length > MAX_EVENTS_PER_REQUEST) return done(413, { error: `at most ${MAX_EVENTS_PER_REQUEST} events per request` });
       // The request's agent, for events that don't name theirs: in the shape of an event's, or none.
@@ -1034,12 +1056,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (dashboardToken && dashboardToken.length < MIN_DASHBOARD_TOKEN) logLine({ msg: `RATER_DASHBOARD_TOKEN is shorter than ${MIN_DASHBOARD_TOKEN} characters: the dashboard stays off.` }, 'error');
   const extensionIds = extensionIdsFrom(process.env.RATER_EXTENSION_IDS);
   if (extensionIds && !extensionIds.length) logLine({ msg: 'RATER_EXTENSION_IDS has no extension id (32 letters a-p): no extension gets the browser preflight.' }, 'error');
+  const googleAddressKey = process.env.GOOGLE_ADDRESS_KEY || '';
+  const addressDailyLimit = addressDailyLimitFrom(process.env.RATER_ADDRESS_DAILY_LIMIT);
   const server = createServer({ dataDir, token, adminToken: process.env.RATER_ADMIN_TOKEN || '', openaiKey: process.env.OPENAI_API_KEY || '', lunaDailyLimit, lunaDailyTokens,
+    googleAddressKey, addressDailyLimit,
     dashboardToken, testIntakes: testIntakesFrom(process.env.RATER_TEST_INTAKES),
     clientIpHeader: process.env.RATER_CLIENT_IP_HEADER || '', minFreeBytes: minFreeBytesFrom(process.env.RATER_MIN_FREE_MB),
     extensionIds });
   server.listen(port, host, () => {
-    logLine({ msg: `rater usage server on http://${host}:${server.address().port}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`, port: server.address().port });
+    logLine({ msg: `rater usage server on http://${host}:${server.address().port}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)` : ''}${googleAddressKey ? `  (Address on, ${addressDailyLimit} requests a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`, port: server.address().port });
   });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
   // Anything outside a request's guard still stops the server, visibly: a timestamped log line and a

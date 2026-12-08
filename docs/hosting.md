@@ -29,7 +29,7 @@ within hours of approval.
 | Service | `usage-server`, built from `server/Dockerfile` (`RAILWAY_DOCKERFILE_PATH`) |
 | URL | https://usage-server-production.up.railway.app (`/v1/health`) |
 | Storage | volume `usage-data` mounted at `/data` (one JSONL file per day received) |
-| Variables | `RATER_TOKEN` (upload token, also built into the extension; required: with `HOST=0.0.0.0` the server refuses to start without it), `RATER_ADMIN_TOKEN` (reading the logs, and the event count on `/v1/health`), `OPENAI_API_KEY` (TNI's key for Luna, below; without it `/v1/luna` answers 501), optional `RATER_LUNA_DAILY_LIMIT` (default 5000), optional `RATER_LUNA_DAILY_TOKENS` (default 10,000,000), `RATER_DASHBOARD_TOKEN` (the [live usage page](#live-usage-page)'s password; without it the page is off), optional `RATER_TEST_INTAKES` (intake fingerprints the page counts as test runs), optional `RATER_MIN_FREE_MB` (the [disk guard](#upload-limits-and-the-disk-guard), default 500, `0` off), optional `RATER_EXTENSION_IDS` (comma-separated Chrome extension ids, the store item's and the unpacked copy's `cbpjccegchfackokbiogplhdekblkccj`: only their pages get the browser preflight; unset, any extension, as before; set with no valid id, none, said at startup; TNI's extension needs none, its host permission for the server lets its requests through; audit 2026-11-07, SRV-16), `HOST=0.0.0.0`, `DATA_DIR=/data`, `PORT=8787`; the image sets `RATER_CLIENT_IP_HEADER=x-real-ip` |
+| Variables | `RATER_TOKEN` (upload token, also built into the extension; required: with `HOST=0.0.0.0` the server refuses to start without it), `RATER_ADMIN_TOKEN` (reading the logs, and the event count on `/v1/health`), `OPENAI_API_KEY` (TNI's key for Luna, below; without it `/v1/luna` answers 501), optional `RATER_LUNA_DAILY_LIMIT` (default 5000), optional `RATER_LUNA_DAILY_TOKENS` (default 10,000,000), `GOOGLE_ADDRESS_KEY` (optional Google Address Validation API key for `POST /v1/address`, below; without it `/v1/address` answers 204), optional `RATER_ADDRESS_DAILY_LIMIT` (default 2000; `0` disables immediately), `RATER_DASHBOARD_TOKEN` (the [live usage page](#live-usage-page)'s password; without it the page is off), optional `RATER_TEST_INTAKES` (intake fingerprints the page counts as test runs), optional `RATER_MIN_FREE_MB` (the [disk guard](#upload-limits-and-the-disk-guard), default 500, `0` off), optional `RATER_EXTENSION_IDS` (comma-separated Chrome extension ids, the store item's and the unpacked copy's `cbpjccegchfackokbiogplhdekblkccj`: only their pages get the browser preflight; unset, any extension, as before; set with no valid id, none, said at startup; TNI's extension needs none, its host permission for the server lets its requests through; audit 2026-11-07, SRV-16), `HOST=0.0.0.0`, `DATA_DIR=/data`, `PORT=8787`; the image sets `RATER_CLIENT_IP_HEADER=x-real-ip` |
 
 The extension sends to this server by default (`sidepanel/usage-log.js`, `DEFAULT_SERVER` /
 `DEFAULT_TOKEN`); an agent's own Server setting (a local test server) overrides it, and a blank
@@ -80,6 +80,20 @@ has `/v1/luna`, check it (`node scripts/server-check.mjs` says `same`), then rel
 Suggestions are on by default and an extension with no key of its own counts any usage server as
 ready, so a copy released before then asks a server without the route (404) or the key (501) on
 every page, and every intake with a claims box gets an Intake check item to read it by hand.
+
+### Address standardization (`/v1/address`)
+
+The panel also optionally calls `POST /v1/address` (`server/address.mjs`) with the upload token on
+intake load to standardize US garaging addresses via the Google Address Validation API
+(`enableUspsCass: true`). Requests require a 5–300 character `raw` address, are cached in memory
+only (up to 1,000 entries, 24 h TTL, never written to disk), and are capped at
+`RATER_ADDRESS_DAILY_LIMIT` UTC calls a day (default 2,000; `0` disables immediately with 429).
+Upstream calls use a 3 s timeout (`ADDRESS_TIMEOUT_MS`); auth/quota failures map to 424, timeouts to
+504, and raw street/city/ZIP strings are never logged or echoed in errors. Without `GOOGLE_ADDRESS_KEY` the route answers 204 No Content and the extension degrades silently to local Layer 1
+parsing (`src/shared/address.js`). Deploy the server with `GOOGLE_ADDRESS_KEY` set and verify via
+`node scripts/server-check.mjs` before releasing an extension build that calls `/v1/address`; to
+disable without an extension release, set `RATER_ADDRESS_DAILY_LIMIT=0` or remove
+`GOOGLE_ADDRESS_KEY`.
 
 For business analysis, `npm run warehouse` copies the pulled log into a DuckDB file on the
 maintainer's computer (`server-data/warehouse.duckdb`, git-ignored). It runs nothing on Railway and

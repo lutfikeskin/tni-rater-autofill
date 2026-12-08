@@ -37,6 +37,14 @@
  */
 
 /**
+ * Provider-agnostic response from `POST /v1/address` (server/address.mjs -> src/shared/address-verify.js).
+ * @typedef {object} StandardizedAddressResult
+ * @property {'confirmed' | 'missing_unit' | 'unconfirmed_unit' | 'partial' | 'undeliverable'} status
+ * @property {GaragingAddress & { zip4?: string | null }} standardized
+ * @property {{ houseNumber: boolean, streetName: boolean }} changed
+ */
+
+/**
  * The client record normalizeIntake (src/normalize.js) makes from the intake: `product`,
  * `applicant`, `garaging`, `operations`, `vehicles`, `trailers`, `drivers`, `coverage`,
  * `priorInsurance`, `claims`, `notes`, … Typed loosely for now: its paths are read everywhere,

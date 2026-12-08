@@ -6,6 +6,8 @@ import { readIntakeFields, readIntakePlaces } from '../../src/intake.js';
 import { noNumberEdit } from '../../src/normalize.js';
 import { rederive } from '../../src/product-parts.js';
 import { readIntake } from '../../src/intake-forms.js';
+import { mergeStandardizedAddress, streetLine } from '../../src/shared/address.js';
+import { verifyAddress } from '../../src/shared/address-verify.js';
 import { KEPT_WORK_PREFIX, checksOn, keptFresh, keptWorkOf } from '../../src/kept-work.js';
 import { get, set } from '../../src/shared/record-paths.js';
 import { ownerDrivesAnswered } from '../../src/answers/owner.js';
@@ -158,6 +160,7 @@ async function loadFile(file, { reset = false } = {}) {
     render();
     refreshTab();
     reviewIntake();
+    if (!same) verifyIntakeAddress(state.intake, raw);
   } finally {
     state.resetDepth -= 1;
     state.resetting = state.resetDepth > 0;
@@ -324,6 +327,89 @@ async function save() {
 // Vehicle 1, driver 1, trailer 1: where an intake, and a quote tab, starts.
 function firstUnits() {
   return { drivers: 0, vehicles: 0, trailers: 0 };
+}
+
+const PARSE_WARNING_CODES = new Set([
+  'address.no-commas', 'address.no-city', 'address.no-zip', 'address.unparsed', 'address.city-state-joined',
+]);
+
+/**
+ * Apply a Layer 2 `StandardizedAddressResult` to an intake object in-place according to `AGENTS.md`:
+ * never overwrite when the agent edited any `garaging.*` path, retire Layer 1 parse warnings in
+ * place so `done` indices never shift, and surface `address.verify` checks without mutating `garaging`.
+ * @param {any} intake
+ * @param {import('../../types.js').StandardizedAddressResult | null | undefined} verified
+ * @returns {boolean}
+ */
+export function applyVerifiedAddress(intake, verified) {
+  if (!intake?.record || !verified) return false;
+  if ((intake.agentEdited ?? []).some((/** @type {string} */ p) => p.startsWith('garaging.'))) return false;
+  const hasParseWarning = (intake.warnings ?? []).some((/** @type {any} */ w) => w.level === 'check' && PARSE_WARNING_CODES.has(w.code));
+  const outcome = mergeStandardizedAddress(intake.record.garaging, verified, { hasParseWarning });
+  if (outcome.action === 'noop') return false;
+  if (outcome.action === 'apply') {
+    intake.record.garaging = outcome.garaging;
+    let retired = false;
+    intake.warnings = (intake.warnings ?? []).map((/** @type {any} */ w) => {
+      if (w.level === 'check' && w.code === 'address.no-commas') {
+        retired = true;
+        return { ...w, level: 'info', msg: `Resolved by USPS standardization: ${w.msg}` };
+      }
+      return w;
+    });
+    if (!retired && outcome.changed && !intake.warnings.some((/** @type {any} */ w) => w.code === outcome.note.code)) {
+      intake.warnings.push(outcome.note);
+    }
+    return true;
+  }
+  const warnings = [...(intake.warnings ?? [])];
+  const existing = warnings.findIndex((/** @type {any} */ w) => w.code === outcome.check.code);
+  if (existing >= 0) {
+    if (warnings[existing].msg === outcome.check.msg && warnings[existing].level === outcome.check.level) return false;
+    warnings[existing] = outcome.check;
+    intake.done = (intake.done ?? []).filter((/** @type {number} */ d) => d !== existing);
+  } else {
+    warnings.push(outcome.check);
+  }
+  intake.warnings = warnings;
+  return true;
+}
+
+/**
+ * Non-blocking Layer 2 intake address verification: degrades silently to Layer 1 on timeout/error
+ * and skips mutation if the intake was replaced or the agent edited `garaging.*` in the meantime.
+ * @param {any} intake
+ * @param {string | Record<string, unknown> | null | undefined} rawOrText
+ * @param {{ serverConfig?: () => Promise<{ serverUrl?: string, serverToken?: string }>, verify?: typeof verifyAddress, getIntake?: () => any, persist?: () => Promise<void>, redraw?: () => void, syncTab?: () => void }} [deps]
+ * @returns {Promise<boolean>}
+ */
+export async function verifyIntakeAddress(intake, rawOrText, deps = {}) {
+  const rawGaraging = typeof rawOrText === 'string'
+    ? rawOrText.trim()
+    : String(rawOrText?.garaging_address ?? rawOrText?.text_4qjau ?? '').trim() || streetLine(intake?.record, { includeUnit: true }) || '';
+  if (!intake?.intakeId || !rawGaraging) return false;
+  if ((intake.agentEdited ?? []).some((/** @type {string} */ p) => p.startsWith('garaging.'))) return false;
+  const serverConfig = deps.serverConfig ?? (() => usage.serverConfig());
+  const verify = deps.verify ?? verifyAddress;
+  const getIntake = deps.getIntake ?? (() => state.intake);
+  const persist = deps.persist ?? save;
+  const redraw = deps.redraw ?? render;
+  const syncTab = deps.syncTab ?? refreshTab;
+  let verified = null;
+  try {
+    const { serverUrl, serverToken } = await serverConfig();
+    verified = await verify(rawGaraging, intake.record?.garaging, { serverUrl, serverToken });
+  } catch {
+    return false;
+  }
+  if (!verified) return false;
+  const live = getIntake();
+  if (!live || live.intakeId !== intake.intakeId) return false;
+  if (!applyVerifiedAddress(live, verified)) return false;
+  await persist();
+  redraw();
+  if (verified.status === 'confirmed') syncTab();
+  return true;
 }
 
 export { firstUnits, loadFile, logProfile, logSettings, markTestRun, problemContext, profileLater, profileTimer, save };
