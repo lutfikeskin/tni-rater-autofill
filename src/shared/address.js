@@ -13,6 +13,12 @@ const CORE_STREET_SUFFIX = new Set(['st', 'street', 'ave', 'av', 'avenue', 'rd',
   'ext', 'route', 'rte', 'rt']);
 const STREET_SUFFIX = new Set([...CORE_STREET_SUFFIX, ...PLACE_SUFFIX]);
 const DIRECTIONAL = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west']);
+const MATCH_SKIP_WORDS = new Set([
+  'n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west',
+  'st', 'street', 'ave', 'avenue', 'rd', 'road', 'blvd', 'boulevard', 'dr', 'drive',
+  'ln', 'lane', 'way', 'ct', 'court', 'hwy', 'highway', 'pkwy', 'parkway',
+  'pl', 'place', 'ter', 'terrace', 'cir', 'circle',
+]);
 const UNIT_WORD = /^(apt|apartment|unit|ste|suite|lot|bldg|building|rm|room|trlr|#)\.?$/i;
 // The states written out ("North Carolina"), longest first, as one alternation, built on first use.
 let stateNames = null;
@@ -280,11 +286,11 @@ export function streetLine(r, options) {
  * @returns {string[] | null}
  */
 export function streetMatchTokens(r) {
-  const { street } = streetParts(r);
-  const m = String(street ?? '').trim().match(/^(\d+[a-z]?)\s+(.+)$/i);
+  const street = String(r?.garaging?.street ?? '').trim().split(/\s*(?:#|\b(?:apt|apartment|suite|ste|unit)\b)/i)[0].trim();
+  const m = street.match(/^(\d+[a-z]?)\s+(.+)$/i);
   const name = (m?.[2] ?? '').split(/[\s.,]+/).filter((w) => {
     const k = w.toLowerCase();
-    return k && !DIRECTIONAL.has(k) && !CORE_STREET_SUFFIX.has(k);
+    return k && !MATCH_SKIP_WORDS.has(k);
   });
   const zip = zip5(r);
   return m && name.length && zip ? [m[1], ...name, zip] : null;

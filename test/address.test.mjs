@@ -71,5 +71,8 @@ test('zipValue, zipNote, streetWithUnit, and streetMatchTokens share canonical a
   assert.deepEqual(streetMatchTokens({ garaging: { street: '4521 N. Ocean Blvd', zip: '68000' } }), ['4521', 'Ocean', '68000']);
   assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Avenue of the Americas Suite 5', zip: '68000-1234' } }), ['100', 'of', 'the', 'Americas', '68000']);
   assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Oak Ridge Rd Apt 2', zip: '68000' } }), ['100', 'Oak', 'Ridge', '68000']);
+  assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Deer Run', zip: '68000' } }), ['100', 'Deer', 'Run', '68000']);
+  assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Route 9', zip: '68000' } }), ['100', 'Route', '9', '68000']);
+  assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Main St #4B North', zip: '68000' } }), ['100', 'Main', '68000']);
   assert.equal(streetMatchTokens({ garaging: { street: '12 N St', zip: '68000' } }), null);
 });
