@@ -1132,8 +1132,9 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     const decisions = url.pathname === '/v1/decisions';
     if (luna && !openaiKey) return done(501, { error: 'Luna is not set up on this server' });
     if (decisions && !geminiKey) return done(501, { error: 'Decisions API is not set up on this server' });
-    // In bytes: UTF-8 takes up to 3 per character of the check's count (JSON's length).
-    const maxBody = luna ? LUNA_MAX_CHARS * 3 : decisions ? DECISIONS_MULTIMODAL_MAX_CHARS : MAX_BODY;
+    // In bytes: UTF-8 takes up to 3 per character of the check's count (JSON's length); for
+    // /v1/decisions, base64 inline_data is ASCII (1 byte/char) while text parts can be up to 3 bytes/char.
+    const maxBody = luna ? LUNA_MAX_CHARS * 3 : decisions ? DECISIONS_MULTIMODAL_MAX_CHARS + DECISIONS_MAX_CHARS * 3 : MAX_BODY;
     // Uploads: at most so many requests and bytes from one address, and none while the disk is too
     // full. The extension keeps refused events queued (any answer but 200 and a receipt).
     const ip = clientIp(req);

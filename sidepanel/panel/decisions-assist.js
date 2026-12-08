@@ -91,18 +91,37 @@ export async function assistPageWithDecisions(
     const verified = await verifyWithDecisions(suggestions, context, cfg, {
       ...(opts.isStale ? { isStale: opts.isStale } : {}),
     });
+    const verifiedSuggestions = Array.isArray(verified?.suggestions) ? verified.suggestions : suggestions;
+    const demoted = Number.isFinite(verified?.demotedCount)
+      ? verified.demotedCount > 0
+      : verifiedSuggestions.some((s) => s?.crossModelVerified === false);
     return {
       ...primary,
-      suggestions: Array.isArray(verified?.suggestions) ? verified.suggestions : suggestions,
+      suggestions: verifiedSuggestions,
       tokensIn: (primary.tokensIn ?? 0) + (verified?.tokensIn ?? 0),
       tokensOut: (primary.tokensOut ?? 0) + (verified?.tokensOut ?? 0),
       cachedTokens: (primary.cachedTokens ?? 0) + (verified?.cachedTokens ?? 0),
       reasoningTokens: (primary.reasoningTokens ?? 0) + (verified?.reasoningTokens ?? 0),
       cacheWriteTokens: (primary.cacheWriteTokens ?? 0) + (verified?.cacheWriteTokens ?? 0),
       modelCalls: (primary.modelCalls ?? 0) + (verified?.modelCalls ?? 0),
-      crossModelVerified: true,
+      crossModelVerified: !demoted,
     };
   } catch (error) {
+    // Stale discard: preserve combined spent usage and rethrow so runAssist discards and logs tokens.
+    if (error && typeof error === 'object' && /** @type {any} */ (error).code === 'stale') {
+      const err = /** @type {any} */ (error);
+      const u = err.usage && typeof err.usage === 'object' ? err.usage : {};
+      err.usage = {
+        tokensIn: (primary.tokensIn ?? 0) + (u.tokensIn ?? 0),
+        tokensOut: (primary.tokensOut ?? 0) + (u.tokensOut ?? 0),
+        cachedTokens: (primary.cachedTokens ?? 0) + (u.cachedTokens ?? 0),
+        reasoningTokens: (primary.reasoningTokens ?? 0) + (u.reasoningTokens ?? 0),
+        cacheWriteTokens: (primary.cacheWriteTokens ?? 0) + (u.cacheWriteTokens ?? 0),
+        modelCalls: (primary.modelCalls ?? 0) + (u.modelCalls ?? 0),
+      };
+      if (!err.promptHash && primary.promptHash) err.promptHash = primary.promptHash;
+      throw error;
+    }
     // Server has no Decisions key (501/404): keep primary result untouched.
     if (isProxyUnavailableError(error)) return primary;
     // Transient failure on a configured Decisions endpoint: fail closed on auto-select,

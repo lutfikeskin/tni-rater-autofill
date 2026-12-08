@@ -72,6 +72,47 @@ describe('assistPageWithDecisions (cross-model verification & fallback)', () => 
 
     expect(res?.suggestions[0].autoOk).toBe(false);
     expect(res?.suggestions[0].crossModelVerified).toBe(false);
+    expect(res?.crossModelVerified).toBe(false);
+  });
+
+  test('rethrows stale verification error with combined usage so caller discards and logs spent tokens', async () => {
+    const suggest = vi.fn(async () => ({
+      suggestions: [{ id: 'q0', choice: 'No', leave: false, autoOk: true, verified: true }],
+      promptHash: 'abcdef123456',
+      tokensIn: 500,
+      tokensOut: 80,
+      modelCalls: 1,
+    }));
+    const verifyWithDecisions = vi.fn(async () => {
+      const err = new Error('stale context');
+      /** @type {any} */ (err).code = 'stale';
+      /** @type {any} */ (err).usage = { tokensIn: 200, tokensOut: 10, modelCalls: 1 };
+      throw err;
+    });
+
+    let caught = null;
+    try {
+      await assistPageWithDecisions(
+        [sampleItem],
+        sampleContext,
+        { ready: true, decisionsReady: true },
+        { suggest, suggestWithDecisions: vi.fn(), verifyWithDecisions },
+      );
+    } catch (e) {
+      caught = e;
+    }
+
+    expect(caught).not.toBeNull();
+    expect(/** @type {any} */ (caught).code).toBe('stale');
+    expect(/** @type {any} */ (caught).promptHash).toBe('abcdef123456');
+    expect(/** @type {any} */ (caught).usage).toEqual({
+      tokensIn: 700,
+      tokensOut: 90,
+      cachedTokens: 0,
+      reasoningTokens: 0,
+      cacheWriteTokens: 0,
+      modelCalls: 2,
+    });
   });
 
   test('501 from Decisions proxy preserves primary result unchanged', async () => {

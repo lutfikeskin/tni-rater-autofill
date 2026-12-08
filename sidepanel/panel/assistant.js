@@ -9,7 +9,7 @@ import { redactor } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { collectItems, pseudonymizeChoices, AssistError, assistContextKey, stableJson, pageAnswers } from '../../src/ai/common.js';
 import { claimsTruncated, firstNameOf } from '../../src/ai/luna.js';
-import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions, routeIntake, checkScreenSafety } from '../../src/ai/providers.js';
+import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions, routeIntake } from '../../src/ai/providers.js';
 import { $, traced, aiActionCurrent, aiAnswerOrigin, aiCacheSignature, aiCurrentAnswerPresent, aiDecisionBlocks, aiFingerprint, aiItemFingerprint, aiLiveFieldHash, aiOriginRecord, aiQuestionHash, aiRetiredSignatures, aiSafeText, aiSettledOnPage, aiSnapshotFieldMatches, keepJournal, persistAiPending, persistGuardedEdits, snapshotFingerprint, snapshotHashMatches, snapshotsEqual, state, switchOn } from './core.js';
 import { logSettings, save } from './intake.js';
 import { agentEdit, openKeyForm, openSettings, render, renderSections, toggleDone } from './record.js';
@@ -18,7 +18,7 @@ import { announce, noteChangedAfterDone, recount, renderSteps, scheduleAutoFill,
 import { drawRow, fillPage, resumeHeldFill, runKit } from './fill.js';
 import { aiHolder, guardianHolder, routerHolder } from './ai-view.jsx';
 import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames, runQuoteAudit } from './guardian.js';
-import { assistPageWithDecisions, runIntakeRouter, runVisualSafetyBrake } from './decisions-assist.js';
+import { assistPageWithDecisions, runIntakeRouter } from './decisions-assist.js';
 import { needId, setHead } from './report-rows.js';
 import { renderUsage } from './usage-panel.js';
 import { agentEdited, editScope, hasAgentPageEdit, pageEditScope, tabStep } from './scope.js';
@@ -320,21 +320,6 @@ async function reviewIntakeRouter() {
   if (out && state.intake === intake) {
     intake.routerReview = { done: true };
   }
-}
-
-// Opt-in Visual Safety Brake before risky auto-advance (disabled unless cfg.multimodalEnabled === true).
-async function checkVisualSafety(ctx) {
-  const cfg = await aiSettings();
-  return runVisualSafetyBrake({
-    captureScreenshot: async () => {
-      if (!globalThis.chrome?.tabs?.captureVisibleTab) return null;
-      return globalThis.chrome.tabs.captureVisibleTab(undefined, { format: 'jpeg', quality: 75 });
-    },
-    context: { carrier: ctx?.carrier?.id ?? null, page: ctx?.page ?? null },
-    cfg,
-    checkScreenSafety,
-    isStale: () => !aiActionCurrent(ctx, []),
-  });
 }
 
 // Luna's reviews of a loaded intake: the claims box, drivers' first names, and quiet appetite router.
@@ -1107,4 +1092,4 @@ async function renderAiSettings() {
   renderUsage();
 }
 
-export { aiActs, aiDecisionEvent, aiSettings, applyCheckChoice, checkVisualSafety, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, pendingAi, remarkAi, renderAiSettings, reviewClaimsBox, reviewDriverGender, reviewIntake, reviewIntakeRouter, runAssist, syncAiBanner };
+export { aiActs, aiDecisionEvent, aiSettings, applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, pendingAi, remarkAi, renderAiSettings, reviewClaimsBox, reviewDriverGender, reviewIntake, reviewIntakeRouter, runAssist, syncAiBanner };

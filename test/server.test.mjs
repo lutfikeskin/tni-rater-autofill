@@ -1768,3 +1768,24 @@ test('decisionsRequestError accepts bounded multimodal PDF/image parts and rejec
   const huge = 'AAAA'.repeat(Math.ceil(DECISIONS_MULTIMODAL_MAX_CHARS / 4));
   assert.equal(decisionsRequestError({ ...base, input: [{ inline_data: { mime_type: 'application/pdf', data: huge } }] }), 'request too large');
 });
+
+test('/v1/decisions handles multibyte UTF-8 text within char bounds (200) and rejects over-limit payloads cleanly (400)', async () => {
+  const baseBody = decisionsBody();
+  const overhead = JSON.stringify({ ...baseBody, input: '' }).length;
+  const wideOk = { ...baseBody, input: '€'.repeat(DECISIONS_MAX_CHARS - overhead) };
+  assert.equal(JSON.stringify(wideOk).length, DECISIONS_MAX_CHARS);
+  assert.ok(Buffer.byteLength(JSON.stringify(wideOk), 'utf8') > 2 * DECISIONS_MAX_CHARS);
+  const wideOver = { ...baseBody, input: '€'.repeat(DECISIONS_MAX_CHARS - overhead + 1) };
+
+  await withServer({
+    dataDir: tmp(),
+    geminiKey: 'gm-server',
+    fetchImpl: async () => new Response(JSON.stringify({ answers: {} }), { status: 200 }),
+  }, async ({ base }) => {
+    const ask = (b) => fetch(`${base}/v1/decisions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    assert.equal((await ask(wideOk)).status, 200);
+    const overRes = await ask(wideOver);
+    assert.equal(overRes.status, 400);
+    assert.deepEqual(await overRes.json(), { error: 'request too large' });
+  });
+});
