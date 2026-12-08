@@ -197,6 +197,31 @@ test('accepts ai_leave with leaveWhy lowConfidence without dropping it', async (
   assert.equal(saved.dropped, undefined);
 });
 
+// What a group of a Luna page review saw and answered (ai_context): objects kept, text in their place
+// dropped, refs by question id only, and a larger limit than other events, in UTF-8 bytes.
+test('keeps what a Luna review saw and answered, within its own size limit, dropping what is out of shape', async () => {
+  const dataDir = tmp();
+  const request = { carrier: 'progressive', fields: { f1: { label: 'Hazmat?', options: { o0: 'Yes', o1: 'No' } } }, sources: { 'general.hazmat': { basis: 'tni_rule' } } };
+  await withServer({ dataDir }, async ({ post }) => {
+    const r = await (await post({ events: [
+      ev({ type: 'ai_context', model: 'gpt-6-luna', policy: 'luna-evidence-v7', promptHash: '0123456789ab', request, refs: { f1: { q: '7Z', key: 'ref:Haz' } },
+        answer: { decisions: { f1: { option: 'o1' } } }, check: null, error: null }),
+      ev({ type: 'ai_context', request: 'a string', answer: [1], refs: { x1: { q: '7Z' } }, truncated: 'yes', promptHash: 'nope', error: 'e'.repeat(201) }),
+      // Over 32 KB, under its own 96 KiB: kept.
+      ev({ type: 'ai_context', request: { fields: { f1: { label: 'x'.repeat(60 * 1024) } } }, truncated: true }),
+      // Over 96 KiB in UTF-8 bytes (under it in characters): refused.
+      ev({ type: 'ai_context', request: { fields: { f1: { label: 'é'.repeat(50 * 1024) } } } }),
+    ] })).json();
+    assert.equal(r.accepted, 3);
+    assert.deepEqual(r.rejected.map((x) => x.error), ['event too large']);
+  });
+  const [kept, odd, large] = stored(dataDir);
+  assert.deepEqual([kept.request, kept.refs, kept.answer, kept.check, kept.error, kept.promptHash], [request, { f1: { q: '7Z', key: 'ref:Haz' } }, { decisions: { f1: { option: 'o1' } } }, null, null, '0123456789ab']);
+  assert.equal((kept.dropped ?? []).some((k) => ['request', 'refs', 'answer', 'check', 'error', 'promptHash', 'model', 'policy'].includes(k)), false);
+  assert.deepEqual(['request', 'answer', 'refs', 'truncated', 'promptHash', 'error'].map((k) => [odd[k], odd.dropped.includes(k)]), Array(6).fill([undefined, true]));
+  assert.equal(large.truncated, true);
+});
+
 test('token, content type and size checks', async () => {
   await withServer({ dataDir: tmp(), token: 'secret' }, async ({ post, base }) => {
     assert.equal((await post({ events: [ev()] })).status, 401);

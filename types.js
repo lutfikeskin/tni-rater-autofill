@@ -1148,6 +1148,23 @@
  */
 
 /**
+ * @typedef {object} AiContextEvent  sidepanel.js runAssist: what one group of a page review sent Luna and got back, a live eval case (scripts/lib/ai-cases.mjs)
+ * @property {'ai_context'} type
+ * @property {string} carrier
+ * @property {string} [page]
+ * @property {string} [view]
+ * @property {string} [model]
+ * @property {string} [policy]
+ * @property {string} [promptHash]
+ * @property {object | null} request  the request's fields and sources, redacted, the rulebook's own rules by id only (src/ai/luna.js safeCapture); null when too large
+ * @property {Record<string, {q: string | null, key: string | null}>} refs  each request field's question code and control key, to join the quote's changes
+ * @property {object | null} answer  Luna's decisions, redacted; null when the call failed
+ * @property {object | null} check  the evidence check's verdicts, when it ran
+ * @property {string | null} error
+ * @property {true} [truncated]  the request was left out to stay under the server's size limit
+ */
+
+/**
  * The events src/usage.js builds. The panel logs others of its own (sidepanel.js).
  * @typedef {IntakeProfileEvent | CheckDismissedEvent | AgentSettingsEvent | ClientErrorEvent | FieldChangeEvent | FillRunEvent | FillFieldEvent | RecalcLayoutEvent | AiAuditEvent} UsageEvent
  */

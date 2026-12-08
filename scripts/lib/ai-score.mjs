@@ -61,20 +61,17 @@ export function wilson(k, n) {
 const viewOk = (a, b) => !a || !b || a === b;
 
 /**
- * Score every question Luna's page reviews answered or left.
- * @param {any[]} all  usage events in time order (loadEvents)
- * @param {{since?: string|null, excludeSessions?: Set<string>|null, minIntakes?: number, threshold?: number}} opts
- *   since: only questions reviewed from then on (the quote's later events still count);
- *   excludeSessions: test runs (testSessionsOf); minIntakes, threshold: how many intake PDFs and
- *   what share of one answer make a left question a candidate for a rule
+ * Where each quote's questions ended, for the AI's events: each question's changes by the agent or
+ * the page (`lastAfter`: the last one after a time, in a view, by someone), the page's own answer
+ * left standing (`pageFinal`), and an AI event's question as the fill and the agent's changes name it
+ * (`resolve`). Shared with scripts/lib/ai-cases.mjs.
+ * @param {any[]} events  usage events in time order, test runs left out
  */
-export function aiScore(all, { since = null, excludeSessions = null, minIntakes = 3, threshold = 0.9 } = {}) {
-  const events = excludeSessions?.size ? all.filter((e) => !excludeSessions.has(e.session)) : all;
+export function outcomeIndex(events) {
+  const at = (e) => Date.parse(e.t);
   const ids = fieldIdentities(events);
   const qOf = questionOf(events);
   const finals = finalAnswers(events, ids);
-  const at = (e) => Date.parse(e.t);
-  const from = since ? Date.parse(since) : -Infinity;
 
   // The changes to each question of each quote, by the agent or the page, in time order.
   const changes = new Map();
@@ -114,6 +111,22 @@ export function aiScore(all, { since = null, excludeSessions = null, minIntakes 
     const values = [...perSession.values()].filter((a) => a.question === question && a.value != null).map((a) => a.value);
     return values.length && values.every((v) => tidy(v) === tidy(values[0])) ? values[0] : null;
   };
+
+  return { qOf, resolve, lastAfter, pageFinal, at };
+}
+
+/**
+ * Score every question Luna's page reviews answered or left.
+ * @param {any[]} all  usage events in time order (loadEvents)
+ * @param {{since?: string|null, excludeSessions?: Set<string>|null, minIntakes?: number, threshold?: number}} opts
+ *   since: only questions reviewed from then on (the quote's later events still count);
+ *   excludeSessions: test runs (testSessionsOf); minIntakes, threshold: how many intake PDFs and
+ *   what share of one answer make a left question a candidate for a rule
+ */
+export function aiScore(all, { since = null, excludeSessions = null, minIntakes = 3, threshold = 0.9 } = {}) {
+  const events = excludeSessions?.size ? all.filter((e) => !excludeSessions.has(e.session)) : all;
+  const { resolve, lastAfter, pageFinal, at } = outcomeIndex(events);
+  const from = since ? Date.parse(since) : -Infinity;
 
   // One record per quote, question and view: its latest decision, else its latest leave.
   const decided = new Map();

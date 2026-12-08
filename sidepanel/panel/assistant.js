@@ -534,6 +534,9 @@ async function runAssist(frames, ctx) {
     const sigs = missing.map(sigOf);
     const pending = new Promise((resolve) => { answered = resolve; });
     sigs.forEach((sig) => state.aiAsking.set(sig, pending));
+    // What each group of the review saw and answered (ai_context), logged with its ai_suggest.
+    const seen = [];
+    const contexts = (prompt) => (ctx.carrier.practice ? [] : aiContextEvents(seen, ctx, record, { ...logged, policy: provider.policy, promptHash: prompt }));
     try {
       // Stopped between model calls only for an answer that would be discarded.
       const result = await assistPageWithDecisions(
@@ -541,7 +544,7 @@ async function runAssist(frames, ctx) {
         context,
         cfg,
         { suggest, suggestWithDecisions, verifyWithDecisions },
-        { isStale: () => !!discardWhy(), ...lunaTrace(ctx) },
+        { isStale: () => !!discardWhy(), ...lunaTrace(ctx), capture: (x) => seen.push(x) },
       );
       const fresh = result.suggestions.map(named.restore);
       // An answer that came too late is still logged (its tokens were spent), with the reason.
@@ -552,7 +555,7 @@ async function runAssist(frames, ctx) {
         reasoningTokens: result.reasoningTokens, cachedTokens: result.cachedTokens, cacheWriteTokens: result.cacheWriteTokens,
         ...(result.promptHash ? { promptHash: result.promptHash } : {}), ...(why ? { error: `Answer discarded: ${why}.` } : {}) },
         // A discarded answer left nothing to the agent: no ai_leave (CodeRabbit on PR #413).
-        ...(why ? [] : aiLeaveEvents(fresh, ctx, redactor(redactionTerms(record)))));
+        ...(why ? [] : aiLeaveEvents(fresh, ctx, redactor(redactionTerms(record)))), ...contexts(result.promptHash));
       if (why) { dropped(`it answered after ${why}, so nothing was applied`); return; }
       fresh.forEach(x => state.aiCache.set(sigOf(x), {
         ...x, policy: provider.policy, contextKey: ctx.contextKey, contextHash, itemHash: aiItemFingerprint(x), quoteHash: aiFingerprint(ctx.tabUrl),
@@ -562,7 +565,7 @@ async function runAssist(frames, ctx) {
       // Which prompt failed (luna.js suggest: error.promptHash), only as its 12 hex characters, and what
       // a failed or dropped review spent before it stopped (error.usage).
       const prompt = /^[0-9a-f]{12}$/.test(e?.promptHash ?? '') ? { promptHash: e.promptHash } : {};
-      if (!ctx.carrier.practice) usage.log({ ...logged, ms: Date.now() - started, ...prompt, ...spentOf(e), error: redactor(redactionTerms(record))(msg).slice(0, 200) });
+      if (!ctx.carrier.practice) usage.log({ ...logged, ms: Date.now() - started, ...prompt, ...spentOf(e), error: redactor(redactionTerms(record))(msg).slice(0, 200) }, ...contexts(prompt.promptHash));
       if (!stale()) holder.say({ bad: /AI assistant/.test(msg) ? msg : `AI assistant: ${msg}` });
       else dropped(`${staleWhy()} while it was answering, so nothing was applied`);
       return;
@@ -883,6 +886,26 @@ function aiDecisionEvent(x, ctx, decision) {
     // Which TNI rules the pick cites, by id (audit 2026-11-07, AI-07).
     ruleIds: x.ruleIds?.length ? x.ruleIds.slice(0, 12) : undefined,
   };
+}
+
+// What a page review's groups saw and answered (luna.js safeCapture), one ai_context each, as the
+// quote the review began in (`logged`'s session and intake), every string through the intake's
+// redactor as ai_decision's label and choice are. A request too large for the server
+// (90 KiB, under its MAX_CONTEXT_BYTES) goes without it (`truncated`), its answers kept.
+function aiContextEvents(seen, ctx, record, logged) {
+  const maxBytes = 90 * 1024;
+  const redact = redactor(redactionTerms(record));
+  const redactAll = (v) => (typeof v === 'string' ? redact(v) : Array.isArray(v) ? v.map(redactAll)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, redactAll(x)])) : v);
+  const bytes = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
+  return seen.map((x) => {
+    const event = {
+      type: 'ai_context', carrier: ctx.carrier.id, page: ctx.page, view: viewOf(ctx.tabId, ctx.page, ctx.carrier),
+      session: logged.session, intakeId: logged.intakeId, model: logged.model, policy: logged.policy, promptHash: logged.promptHash ?? undefined,
+      request: redactAll(x.request), refs: x.refs, answer: redactAll(x.answer), check: redactAll(x.check), error: x.error ? redact(x.error) : null,
+    };
+    return bytes(event) > maxBytes ? { ...event, request: null, truncated: true } : event;
+  });
 }
 
 // One per question Luna left (audit 2026-11-07, AI-07): which question, why, and the intake field it

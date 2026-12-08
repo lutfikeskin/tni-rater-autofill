@@ -68,7 +68,9 @@ function demoteAutoOk(suggestions) {
  * @param {any} context
  * @param {any} cfg
  * @param {{ suggest: Function, suggestWithDecisions: Function, verifyWithDecisions: Function }} deps
- * @param {{ isStale?: () => boolean, trace?: Function, preferDecisions?: boolean }} [opts]
+ * @param {{ isStale?: () => boolean, trace?: Function, preferDecisions?: boolean, capture?: Function }} [opts]
+ *   capture: luna.js reviewPage's, given to the Luna calls only (the ai_context log; a Decisions
+ *   call has no Luna request to log)
  */
 export async function assistPageWithDecisions(
   items,
@@ -85,6 +87,7 @@ export async function assistPageWithDecisions(
     ...(opts.isStale ? { isStale: opts.isStale } : {}),
     ...(opts.trace ? { trace: opts.trace } : {}),
   };
+  const lunaOpts = { ...callOpts, ...(opts.capture ? { capture: opts.capture } : {}) };
 
   if (opts.preferDecisions && canDecisions) {
     try {
@@ -92,7 +95,7 @@ export async function assistPageWithDecisions(
       return { ...dec, engine: 'decisions' };
     } catch (error) {
       if (!canPrimary) throw error;
-      const fallback = await suggest(items, context, cfg, callOpts);
+      const fallback = await suggest(items, context, cfg, lunaOpts);
       const u = errorUsageOf(error);
       return {
         ...fallback,
@@ -107,7 +110,7 @@ export async function assistPageWithDecisions(
     return { ...dec, engine: 'decisions' };
   }
 
-  const primary = await suggest(items, context, cfg, callOpts);
+  const primary = await suggest(items, context, cfg, lunaOpts);
   const suggestions = Array.isArray(primary?.suggestions) ? primary.suggestions : [];
   const hasAuto = suggestions.some((s) => s && !s.leave && s.autoOk === true);
 

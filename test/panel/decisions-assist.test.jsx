@@ -15,6 +15,24 @@ describe('assistPageWithDecisions (fast Decisions verification & fallback)', () 
   const sampleItem = { id: 'q0', key: 'k1', label: 'Hazmat placards', controlKind: 'radio', options: ['Yes', 'No'] };
   const sampleContext = { carrier: 'progressive', page: 'Operations', record: { operations: { hazmat: false } } };
 
+  test('the ai_context capture goes to the Luna calls only, never to a Decisions call', async () => {
+    const capture = vi.fn();
+    const suggest = vi.fn(async (..._args) => ({ suggestions: [{ id: 'q0', choice: 'No', leave: false, autoOk: false }] }));
+    const suggestWithDecisions = vi.fn(async (..._args) => { throw Object.assign(new Error('Decisions unavailable'), { status: 501 }); });
+    const verifyWithDecisions = vi.fn();
+    const deps = { suggest, suggestWithDecisions, verifyWithDecisions };
+
+    await assistPageWithDecisions([sampleItem], sampleContext, { ready: true }, deps, { capture });
+    expect(suggest.mock.calls[0][3].capture).toBe(capture);
+
+    await assistPageWithDecisions([sampleItem], sampleContext, { ready: true, decisionsReady: true }, deps, { capture, preferDecisions: true });
+    expect(suggestWithDecisions.mock.calls[0][3].capture).toBeUndefined();
+    expect(suggest.mock.calls[1][3].capture).toBe(capture);
+
+    await assistPageWithDecisions([sampleItem], sampleContext, { decisionsReady: true }, { ...deps, suggestWithDecisions: vi.fn(async () => ({ suggestions: [] })) }, { capture });
+    expect(suggest).toHaveBeenCalledTimes(2);
+  });
+
   test('verification agreement preserves autoOk and sums usage counters', async () => {
     const suggest = vi.fn(async () => ({
       suggestions: [{ id: 'q0', choice: 'No', leave: false, autoOk: true, verified: true }],

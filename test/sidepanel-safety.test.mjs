@@ -3480,7 +3480,7 @@ test('a page without form fields still shows what needs the agent', () => {
   assert.equal(state.reportFor.empty, true);
 });
 
-function assistHarness({ suggest, cfg = {}, record = { vehicles: [] } } = {}) {
+function assistHarness({ suggest, cfg = {}, record = { vehicles: [] }, extra = {} } = {}) {
   const logged = [], rendered = [], applied = [], holders = [];
   // The usage log's quote (usage-log.js currentSession): a test may replace it mid-review.
   const session = { current: { id: 'quote-1', intakeId: 'intake-1' } };
@@ -3508,8 +3508,9 @@ function assistHarness({ suggest, cfg = {}, record = { vehicles: [] } } = {}) {
     AssistError: class extends Error {}, usage: { log: (...events) => logged.push(...events), currentSession: () => session.current },
     renderAi: (...args) => rendered.push(args), applyAi: async (...args) => { applied.push(args); return false; },
     syncAiBanner: () => {}, pendingAi: () => [], pageAnswers, redactor: () => (s) => s, redactionTerms: () => [],
+    viewOf: () => 't1', TextEncoder, ...extra,
   };
-  vm.runInNewContext(extractFunction('aiActionCurrent') + extractFunction('leaveCounts') + extractFunction('spentOf') + extractFunction('lunaTrace') + extractFunction('aiLeaveEvents') + extractFunction('runAssist'), context);
+  vm.runInNewContext(extractFunction('aiActionCurrent') + extractFunction('leaveCounts') + extractFunction('spentOf') + extractFunction('lunaTrace') + extractFunction('aiLeaveEvents') + extractFunction('aiContextEvents') + extractFunction('runAssist'), context);
   const ctx = { tabId: 1, page: 'CoveragesRates', carrier: { id: 'progressive' } };
   return { state, context, ctx, report, logged, rendered, applied, session, holder: () => holders.find((made) => made.node === report.children.at(-1)) };
 }
@@ -3717,6 +3718,43 @@ test('each question Luna left is logged with its code and why, and a decision li
   assert.deepEqual(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', ruleIds: ['general.hazmat-blank'] }, ctx, 'accepted').ruleIds, ['general.hazmat-blank']);
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', ruleIds: [] }, ctx, 'accepted').ruleIds, undefined);
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No' }, ctx, 'accepted').view, 't2:v1', 'its view, as its field changes have (CodeRabbit on PR #413)');
+});
+
+// What each group of a page review saw and answered goes to the log (ai_context), redacted as the
+// decisions are, as the quote the review began in, also when the review failed; a request too large
+// for the server goes without it.
+test('each group Luna reviewed is logged with what it saw and answered, redacted, also when the review fails', async () => {
+  const seen = { request: { carrier: 'progressive', fields: { f1: { label: 'Years with Acme Trucking', options: { o0: 'Yes', o1: 'No' } } } },
+    refs: { f1: { q: '7Z', key: 'ref:Years' } }, answer: { decisions: { f1: { option: 'o1' } } }, check: null, error: null };
+  const answered = { suggestions: [{ key: 'k0', q: '7Z', label: 'Years with Acme Trucking', controlKind: 'radio', leave: true, leaveWhy: 'missing' }], tokensIn: 1, tokensOut: 1, modelCalls: 1, promptHash: '0123456789ab' };
+  const t = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture(seen); return answered; } });
+  t.context.redactor = () => (s) => s.replace('Acme Trucking', '[client]');
+  await t.context.runAssist([{}], t.ctx);
+  assert.deepEqual(t.logged.map((e) => e.type), ['ai_suggest', 'ai_leave', 'ai_context']);
+  const e = t.logged[2];
+  assert.deepEqual([e.carrier, e.page, e.view, e.session, e.intakeId, e.model, e.policy, e.promptHash, e.error], ['progressive', 'CoveragesRates', 't1', 'quote-1', 'intake-1', 'gpt-6-luna', 'synthetic-policy', '0123456789ab', null]);
+  assert.equal(e.request.fields.f1.label, 'Years with [client]');
+  assert.deepEqual({ ...e.refs.f1 }, { q: '7Z', key: 'ref:Years' });
+  assert.equal(e.answer.decisions.f1.option, 'o1');
+  assert.equal(e.truncated, undefined);
+
+  // A failed review logs what its groups saw, with its ai_suggest.
+  const f = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture({ ...seen, answer: null, error: 'timed out' }); throw Object.assign(new f.context.AssistError('The AI assistant timed out.'), { promptHash: 'abcdefabcdef' }); } });
+  await f.context.runAssist([{}], f.ctx);
+  assert.deepEqual(f.logged.map((x) => x.type), ['ai_suggest', 'ai_context']);
+  assert.deepEqual([f.logged[1].error, f.logged[1].promptHash, f.logged[1].answer], ['timed out', 'abcdefabcdef', null]);
+
+  // Too large for the server: its answers go without the request.
+  const big = { ...seen, request: { fields: { f1: { label: 'x'.repeat(100 * 1024), options: { o0: 'Yes' } } } } };
+  const b = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture(big); return answered; } });
+  await b.context.runAssist([{}], b.ctx);
+  const large = b.logged.find((x) => x.type === 'ai_context');
+  assert.deepEqual([large.request, large.truncated, large.answer.decisions.f1.option], [null, true, 'o1']);
+
+  // A practice page logs nothing.
+  const p = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture(seen); return answered; } });
+  await p.context.runAssist([{}], { ...p.ctx, carrier: { id: 'progressive', practice: true } });
+  assert.deepEqual(p.logged, []);
 });
 
 // 2026-10-09 to 10-26: 12 of 58 page reviews ended "The page or intake changed", most on GEICO's

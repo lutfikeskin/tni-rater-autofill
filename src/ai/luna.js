@@ -1,6 +1,7 @@
 // Luna resolves bounded choices; code gates automatic picks and the agent approves them.
 import { AssistError, RequestTooLarge, LEAVE, neverReason, manualOnlyReason, evidenceFor, scopedIntake, rowsFor, entityOf, intakeValue, rulesSent } from './common.js';
 import { sha256Hex } from '../usage.js';
+import { rulebookFor } from './tni-rules.js';
 import { fieldInfo } from '../schema.js';
 import { ntlMention, intakeNotes, NTL_WORDS, NTL_RATES } from '../normalize.js';
 
@@ -445,14 +446,14 @@ export async function suggest(items, context, config, options = {}) {
   }
 }
 
-async function reviewPage(items, context, config, { call: send = callModel, isStale = () => false, trace = null }, prompt) {
+async function reviewPage(items, context, config, { call: send = callModel, isStale = () => false, trace = null, capture = null }, prompt) {
   const call = trace ? traced(send, trace) : send;
   const counters = { tokensIn: 0, tokensOut: 0, modelCalls: 0, reasoningTokens: 0, cachedTokens: 0, cacheWriteTokens: 0 };
   const fresh = () => { if (isStale()) throw new AssistError('The page or intake changed. Run Fill again for fresh suggestions.'); };
   // Counted as soon as a call returns, before it is checked or found stale: its tokens were spent.
   const usage = json => addUsage(counters, json);
   try {
-    return await reviewGroups(items, context, config, { call, fresh, usage, counters, prompt });
+    return await reviewGroups(items, context, config, { call, fresh, usage, counters, prompt, capture: capture ? safeCapture(capture, context.carrier) : null });
   } catch (error) {
     // A review that fails or is dropped still says what it spent (the panel logs it with the error).
     if (error && typeof error === 'object') error.usage = { ...counters };
@@ -471,7 +472,31 @@ function addUsage(counters, json) {
   counters.cacheWriteTokens += count(json?.usage?.input_tokens_details?.cache_write_tokens);
 }
 
-async function reviewGroups(items, context, config, { call, fresh, usage, counters, prompt }) {
+// What one group of a page review saw and answered, for the usage log (ai_context, assistant.js), so
+// a live review can be scored and asked again of another model or prompt (scripts/ai-cases.mjs):
+// `request`, the data the first call sent (what the model saw besides the instructions), its rules as
+// ids only where the build's rulebook states them as sent (the event's commit and promptHash name
+// them; one an agent's own default rewrote keeps its text); `refs`, each question's code and key by
+// its id in the request; `answer` and `check`, both calls' answers as code read them (null when not
+// asked or not read); `error`, why the group stopped. Never stops or changes the review.
+function safeCapture(capture, carrier) {
+  const base = new Map(rulebookFor(carrier).map((rule) => [rule.id, rule.text]));
+  const read = (json) => { try { return json ? responseData(json) : null; } catch { return null; } };
+  return ({ batch, body, json, checked, error }) => {
+    try {
+      const request = JSON.parse(body.input[0].content);
+      for (const [id, source] of Object.entries(request.sources ?? {})) {
+        if (source?.basis === 'tni_rule' && base.get(id) === source.rule) request.sources[id] = { basis: 'tni_rule' };
+      }
+      capture({
+        request, refs: Object.fromEntries(batch.map((x) => [x.id, { q: x.q ?? null, key: x.key ?? null }])),
+        answer: read(json), check: read(checked), error: error ? String(error.message ?? error).slice(0, 200) : null,
+      });
+    } catch { /* the log never stops a review */ }
+  };
+}
+
+async function reviewGroups(items, context, config, { call, fresh, usage, counters, prompt, capture = null }) {
   const suggestions = [];
   let limit = MAX_REQUEST_CHARS, { groups, tooLarge } = requestGroups(items, context, limit);
   // None fits: the review stops before any paid call.
@@ -479,18 +504,28 @@ async function reviewGroups(items, context, config, { call, fresh, usage, counte
   for (const { at } of tooLarge) suggestions[at] = tooLargeLeave(items[at]);
   // One group: its choices, then the evidence check of what it picked, both required.
   const review = async ({ batch, body }) => {
-    fresh();
-    const json = await call({ apiKey: config.apiKey, proxy: config.proxy, body });
-    usage(json);
-    fresh();
-    let parsed = parseResponse(json, batch, body);
-    if (parsed.some(x => !x.leave)) {
-      const checked = await call({ apiKey: config.apiKey, proxy: config.proxy, body: buildVerification(parsed, context, { limit }) });
-      usage(checked);
+    let json = null, checked = null, error = null, asked = false;
+    try {
       fresh();
-      parsed = verifyResponse(checked, parsed);
+      asked = true;
+      json = await call({ apiKey: config.apiKey, proxy: config.proxy, body });
+      usage(json);
+      fresh();
+      let parsed = parseResponse(json, batch, body);
+      if (parsed.some(x => !x.leave)) {
+        checked = await call({ apiKey: config.apiKey, proxy: config.proxy, body: buildVerification(parsed, context, { limit }) });
+        usage(checked);
+        fresh();
+        parsed = verifyResponse(checked, parsed);
+      }
+      return parsed;
+    } catch (e) {
+      error = e;
+      throw e;
+    } finally {
+      // A group never asked (stale before its first call) saw nothing.
+      if (capture && asked) capture({ batch, body, json, checked, error });
     }
-    return parsed;
   };
   // Up to GROUPS_AT_ONCE groups are asked at the same time (audit 2026-11-07, AI-09: one after the
   // other, a page of 3 groups was 6 calls in a row). Each still needs both its calls, results go in
