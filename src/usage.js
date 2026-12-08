@@ -589,3 +589,35 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
   }
   return events;
 }
+
+/**
+ * Value-free usage event for a whole-quote Semantic Guardian audit (`ai_audit`).
+ * Keeps only counts, risk score/confidence, finding codes, token counters, and redacted error text.
+ * @param {{ findings?: Array<{ code?: string }>, checked?: number, riskScore?: number | null, riskConfidence?: number | null, tokensIn?: number | null, tokensOut?: number | null, modelCalls?: number | null, ms?: number | null }} result
+ * @param {{ carrier?: string | null, page?: string | null, view?: string | null, model?: string | null, ms?: number | null, error?: string | null, redact?: (s: string) => string }} [ctx]
+ */
+export function aiAuditEvent(result, { carrier = null, page = null, view = null, model = null, ms = null, error = null, redact = (s) => s } = {}) {
+  const findings = Array.isArray(result?.findings) ? result.findings : [];
+  const codes = [...new Set(findings.map((f) => (typeof f?.code === 'string' ? f.code.trim() : '')).filter((c) => /^[a-z0-9_.-]{1,60}$/i.test(c)))].slice(0, 40);
+  const int = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
+  const riskScore = typeof result?.riskScore === 'number' && Number.isSafeInteger(result.riskScore) && result.riskScore >= 0 && result.riskScore <= 4 ? result.riskScore : null;
+  const riskConfidence = typeof result?.riskConfidence === 'number' && Number.isFinite(result.riskConfidence) && result.riskConfidence >= 0 && result.riskConfidence <= 1 ? result.riskConfidence : null;
+  const elapsed = ms != null ? int(ms) : int(result?.ms);
+  return {
+    type: 'ai_audit',
+    ...(carrier ? { carrier } : {}),
+    ...(page ? { page } : {}),
+    ...(view ? { view } : {}),
+    model: typeof model === 'string' && model ? model.slice(0, 60) : null,
+    ms: elapsed,
+    checked: int(result?.checked),
+    flagged: findings.length,
+    riskScore,
+    riskConfidence,
+    codes,
+    tokensIn: int(result?.tokensIn),
+    tokensOut: int(result?.tokensOut),
+    modelCalls: int(result?.modelCalls),
+    ...(error ? { error: redact(String(error)).slice(0, 200) } : {}),
+  };
+}

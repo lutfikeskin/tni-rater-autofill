@@ -10,6 +10,7 @@
 // GET  /v1/days      (admin token)                      -> { days: [{ day, bytes }] }
 // GET  /v1/export?since=YYYY-MM-DD[&until=YYYY-MM-DD] (admin token) -> the days' JSONL, in order
 // POST /v1/luna     (upload token) a Luna request (src/ai/luna.js)  -> OpenAI's response
+// POST /v1/decisions (upload token) a Decisions request (src/ai/decisions.js) -> OpenAI Decisions response
 // GET  /dashboard   (dashboard token, HTTP Basic) the maintainer's live usage page (server/dashboard.mjs)
 // GET  /dashboard/sales (dashboard token) which quoted clients bought: the last push (server/sales.mjs)
 // PUT  /v1/sales    (admin token) { builtAt, pulledAt, since, rows } from npm run push-sales -> { rows }
@@ -106,7 +107,7 @@ export function logLine(fields, level = 'info') {
   else console.log(line);
 }
 // A route for the log and the counters: one of this server's, or `other`, never what was asked.
-const ROUTES = new Set(['/v1/events', '/v1/luna', '/v1/address', '/v1/health', '/v1/days', '/v1/export', '/v1/sales', '/dashboard', '/dashboard/sales', '/privacy']);
+const ROUTES = new Set(['/v1/events', '/v1/luna', '/v1/decisions', '/v1/address', '/v1/health', '/v1/days', '/v1/export', '/v1/sales', '/dashboard', '/dashboard/sales', '/privacy']);
 // A refusal's reason as a counter's name: what the server said, without the event's own text (an
 // unknown type's name, quotes inside it included: from the first quote to the last) or numbers,
 // so a client can't make up names of its own.
@@ -206,6 +207,75 @@ export function lunaRequestError(b) {
     && Object.keys(b.input[0]).length === 2)) return 'input must be one user message';
   if (b.text?.format?.type !== 'json_schema' || b.text.format.strict !== true) return 'text.format must be a strict json_schema';
   if (JSON.stringify(b).length > LUNA_MAX_CHARS) return 'request too large';
+  return null;
+}
+
+// What /v1/decisions passes on: the fixed OpenAI Decisions model and bounded question contract
+// (src/ai/decisions.js, src/ai/guardian.js, src/ai/router.js), so the server's OPENAI_API_KEY
+// cannot be used for arbitrary models, unknown parameters (such as `store`), or unbounded payloads.
+// Kept here: the deployed server has no src/.
+export const DECISIONS_MODEL = 'gpt-6-luna';
+export const DECISIONS_URL = 'https://api.openai.com/v1/decisions';
+const DECISIONS_FIELDS = new Set(['model', 'input', 'questions']);
+const DECISIONS_QUESTION_TYPES = new Set(['predicate', 'choice', 'score']);
+const DECISIONS_PREDICATE_FIELDS = new Set(['type', 'name', 'instructions']);
+const DECISIONS_CHOICE_FIELDS = new Set(['type', 'name', 'instructions', 'choices']);
+const DECISIONS_SCORE_FIELDS = new Set(['type', 'name', 'instructions', 'levels']);
+export const DECISIONS_MAX_CHARS = 240_000;
+export const DECISIONS_MAX_QUESTIONS = 400;
+export const DECISIONS_MAX_OPTIONS = 255;
+export const DECISIONS_MAX_SCORE_LEVELS = 10;
+export const DECISIONS_TIMEOUT_MS = 35_000;
+export const DECISIONS_DAILY_LIMIT = 10_000;
+export const DECISIONS_DAILY_TOKENS = 50_000_000;
+export const decisionsDailyLimitFrom = (raw) => lunaDailyLimitFrom(raw, DECISIONS_DAILY_LIMIT);
+export const decisionsDailyTokensFrom = (raw) => lunaDailyLimitFrom(raw, DECISIONS_DAILY_TOKENS);
+
+// Why this body may not go to OpenAI Decisions: null when it may.
+export function decisionsRequestError(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return 'body is not an object';
+  const extra = Object.keys(b).find((k) => !DECISIONS_FIELDS.has(k));
+  if (extra) return `${extra} is not allowed`;
+  if (b.model !== DECISIONS_MODEL) return `model must be ${DECISIONS_MODEL}`;
+  if (typeof b.input !== 'string' || !b.input.length) return 'input must be non-empty text';
+  if (!Array.isArray(b.questions) || b.questions.length < 1 || b.questions.length > DECISIONS_MAX_QUESTIONS) {
+    return `questions must be an array of 1..${DECISIONS_MAX_QUESTIONS} items`;
+  }
+  for (const q of b.questions) {
+    if (!q || typeof q !== 'object' || Array.isArray(q)) return 'question must be an object';
+    if (!DECISIONS_QUESTION_TYPES.has(q.type)) return 'question type must be predicate, choice, or score';
+    const allowed = q.type === 'predicate' ? DECISIONS_PREDICATE_FIELDS : q.type === 'choice' ? DECISIONS_CHOICE_FIELDS : DECISIONS_SCORE_FIELDS;
+    const qExtra = Object.keys(q).find((k) => !allowed.has(k));
+    if (qExtra) return `question field ${qExtra} is not allowed`;
+    if (typeof q.name !== 'string' || !q.name.length || q.name.length > 120) return 'question name is invalid';
+    if (typeof q.instructions !== 'string' || !q.instructions.length) return 'question instructions must be non-empty text';
+    if (q.type === 'choice') {
+      if (!Array.isArray(q.choices) || q.choices.length < 2 || q.choices.length > DECISIONS_MAX_OPTIONS) {
+        return `choice choices must have 2..${DECISIONS_MAX_OPTIONS} options`;
+      }
+      for (const c of q.choices) {
+        if (!c || typeof c !== 'object' || Array.isArray(c)) return 'choice option must be an object';
+        const cKeys = Object.keys(c);
+        if (cKeys.length !== 2 || !Object.hasOwn(c, 'value') || !Object.hasOwn(c, 'description')
+          || typeof c.value !== 'string' || !c.value.length || typeof c.description !== 'string') {
+          return 'choice option must have value and description text';
+        }
+      }
+    } else if (q.type === 'score') {
+      if (!Array.isArray(q.levels) || q.levels.length < 2 || q.levels.length > DECISIONS_MAX_SCORE_LEVELS) {
+        return `score levels must have 2..${DECISIONS_MAX_SCORE_LEVELS} items`;
+      }
+      for (const lv of q.levels) {
+        if (!lv || typeof lv !== 'object' || Array.isArray(lv)) return 'score level must be an object';
+        const lvKeys = Object.keys(lv);
+        if (lvKeys.length !== 2 || !Object.hasOwn(lv, 'label') || !Object.hasOwn(lv, 'description')
+          || typeof lv.label !== 'string' || !lv.label.length || typeof lv.description !== 'string') {
+          return 'score level must have label and description text';
+        }
+      }
+    }
+  }
+  if (JSON.stringify(b).length > DECISIONS_MAX_CHARS) return 'request too large';
   return null;
 }
 
@@ -416,6 +486,7 @@ const freeSpaceOf = (dir) => () => {
 
 export function createServer({ dataDir, token = '', adminToken = '', openaiKey = '', openaiUrl = 'https://api.openai.com/v1/responses',
   lunaDailyLimit = LUNA_DAILY_LIMIT, lunaDailyTokens = LUNA_DAILY_TOKENS, lunaTimeoutMs = LUNA_TIMEOUT_MS,
+  decisionsUrl = DECISIONS_URL, decisionsDailyLimit = DECISIONS_DAILY_LIMIT, decisionsDailyTokens = DECISIONS_DAILY_TOKENS, decisionsTimeoutMs = DECISIONS_TIMEOUT_MS,
   googleAddressKey = '', googleAddressUrl, addressDailyLimit = addressDailyLimitFrom(undefined), addressTimeoutMs = ADDRESS_TIMEOUT_MS,
   fetchImpl = globalThis.fetch, dashboardToken = '', testIntakes = [], dashboardCacheMs = DASHBOARD_CACHE_MS, clock = Date.now,
   uploadLimits = UPLOAD_LIMITS, clientIpHeader = '', minFreeBytes = MIN_FREE_MB * MB, freeSpace = freeSpaceOf(dataDir), extensionIds = null } = {}) {
@@ -545,6 +616,16 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (out.type === 'ai_decision' && out.ruleIds !== undefined && !(Array.isArray(out.ruleIds) && out.ruleIds.length <= 12
       && out.ruleIds.every((id) => typeof id === 'string' && id.length <= 80 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id)))) drop('ruleIds');
     if (out.type === 'ai_leave' && out.leaveWhy !== undefined && !AI_LEAVE_WHY.includes(out.leaveWhy)) drop('leaveWhy');
+    if (out.type === 'ai_audit') {
+      if (out.model !== undefined && !(out.model === null || (typeof out.model === 'string' && out.model.length <= 60))) drop('model');
+      for (const k of ['ms', 'checked', 'flagged', 'tokensIn', 'tokensOut', 'modelCalls']) {
+        if (out[k] !== undefined && !(Number.isSafeInteger(out[k]) && out[k] >= 0 && out[k] <= 100_000_000)) drop(k);
+      }
+      if (out.riskScore !== undefined && !(out.riskScore === null || (Number.isSafeInteger(out.riskScore) && out.riskScore >= 0 && out.riskScore <= 4))) drop('riskScore');
+      if (out.riskConfidence !== undefined && !(out.riskConfidence === null || (typeof out.riskConfidence === 'number' && Number.isFinite(out.riskConfidence) && out.riskConfidence >= 0 && out.riskConfidence <= 1))) drop('riskConfidence');
+      if (out.codes !== undefined && !(Array.isArray(out.codes) && out.codes.length <= 40 && out.codes.every((c) => typeof c === 'string' && /^[a-z0-9_.-]{1,60}$/i.test(c)))) drop('codes');
+      if (out.error !== undefined && !(out.error === null || (typeof out.error === 'string' && out.error.length <= 200))) drop('error');
+    }
     if (out.test !== undefined && typeof out.test !== 'boolean') drop('test');
     // A fill's timeline (fill_run, fill_error): at most 40 value-free events of the kit's (TimelineEvent).
     if (out.timeline !== undefined && !validTimeline(out.timeline)) drop('timeline');
@@ -765,6 +846,83 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     done(200, json, { luna: 'answered', ...lunaSaid(), in: used.input, out: used.output, ...(estimated ? { estimated: true } : {}) });
   }
 
+  // OpenAI Decisions today (UTC day): requests and input tokens persisted in DATA_DIR/decisions/<day>.json.
+  // Mirrors /v1/luna: counts only, never stores or logs request or response bodies.
+  const decisionsDir = path.join(dataDir, 'decisions');
+  const decisionsFile = (day) => path.join(decisionsDir, `${day}.json`);
+  const DECISIONS_COUNTS = ['requests', 'inputTokens', 'estimated'];
+  const decisionsDay = { day: '', requests: 0, inputTokens: 0, estimated: 0 };
+  const decisionsToday = () => {
+    const day = new Date().toISOString().slice(0, 10);
+    if (decisionsDay.day === day) return decisionsDay;
+    let saved = {};
+    try { saved = JSON.parse(fs.readFileSync(decisionsFile(day), 'utf8')); } catch (e) {
+      if (e?.code !== 'ENOENT') logLine({ msg: `Decisions usage for ${day} unreadable (${e?.name ?? 'error'}): counting from 0`, decisions: 'usage unreadable', day, error: e?.name ?? 'error' }, 'error');
+    }
+    Object.assign(decisionsDay, { day }, ...DECISIONS_COUNTS.map((k) => ({ [k]: Number.isSafeInteger(saved?.[k]) && saved[k] >= 0 ? saved[k] : 0 })));
+    return decisionsDay;
+  };
+  const saveDecisions = () => {
+    try {
+      fs.mkdirSync(decisionsDir, { recursive: true });
+      const tmp = `${decisionsFile(decisionsDay.day)}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(['day', ...DECISIONS_COUNTS].map((k) => [k, decisionsDay[k]]))));
+      fs.renameSync(tmp, decisionsFile(decisionsDay.day));
+    } catch (e) {
+      logLine({ msg: 'Decisions usage not saved: the count goes on in memory', decisions: 'usage not saved', error: e?.name ?? 'error' }, 'error');
+    }
+  };
+  const decisionsSaid = () => ({ requests: decisionsDay.requests, limit: decisionsDailyLimit, tokens: decisionsDay.inputTokens, budget: decisionsDailyTokens });
+  async function askDecisions(body, done, res) {
+    const problem = decisionsRequestError(body);
+    if (problem) return done(400, { error: problem });
+    const day = decisionsToday();
+    if (day.requests >= decisionsDailyLimit || day.inputTokens >= decisionsDailyTokens) {
+      res.setHeader('retry-after', '3600');
+      return day.requests >= decisionsDailyLimit
+        ? done(429, { error: 'daily Decisions limit reached' }, { decisions: 'limit', ...decisionsSaid() })
+        : done(429, { error: 'daily Decisions token budget reached' }, { decisions: 'budget', ...decisionsSaid() });
+    }
+    day.requests++;
+    saveDecisions();
+    let upstream;
+    const signal = AbortSignal.timeout(decisionsTimeoutMs);
+    const gaveUp = () => done(504, { error: 'OpenAI Decisions did not answer' }, { decisions: 'no answer', error: signal.reason?.name ?? 'error' });
+    try {
+      upstream = await fetchImpl(decisionsUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey}` },
+        body: JSON.stringify(body),
+        signal,
+      });
+    } catch (e) {
+      return done(504, { error: 'OpenAI Decisions did not answer' }, { decisions: 'no answer', error: e?.name ?? 'error' });
+    }
+    if (!upstream.ok) {
+      let code = '';
+      try {
+        const e = (await upstream.json())?.error?.code;
+        if (typeof e === 'string' && /^[a-z0-9_]{1,40}$/i.test(e)) code = e;
+      } catch {
+        if (signal.aborted) return gaveUp();
+      }
+      const status = [401, 403, 404].includes(upstream.status) || code === 'insufficient_quota' ? 424 : upstream.status;
+      const retry = upstream.headers.get('retry-after');
+      if (retry && status !== 424) res.setHeader('retry-after', retry);
+      return done(status, { error: `OpenAI Decisions returned HTTP ${upstream.status}` }, { decisions: 'upstream', upstream: upstream.status, ...(code ? { code } : {}) });
+    }
+    let json;
+    try { json = await upstream.json(); } catch { return signal.aborted ? gaveUp() : done(502, { error: 'OpenAI Decisions sent an unreadable answer' }, { decisions: 'unreadable' }); }
+    const measured = tokenCount(json?.usage?.input_tokens) ?? tokenCount(json?.usage?.total_tokens);
+    const estimated = measured === null;
+    const inputTokens = estimated ? Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS : measured;
+    const now = decisionsToday();
+    now.inputTokens += inputTokens;
+    if (estimated) now.estimated++;
+    saveDecisions();
+    done(200, json, { decisions: 'answered', ...decisionsSaid(), in: inputTokens, ...(estimated ? { estimated: true } : {}) });
+  }
+
   const handleAddress = createAddressHandler({
     apiKey: googleAddressKey,
     dailyLimit: addressDailyLimit,
@@ -798,7 +956,8 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     let freeMB = null;
     try { freeMB = Math.round(freeSpace() / MB); } catch { /* unreadable: null */ }
     const luna = openaiKey ? { ...lunaToday(), limit: lunaDailyLimit, budget: lunaDailyTokens } : null;
-    return { ...metrics, uptimeS: Math.round((Date.now() - Date.parse(metrics.startedAt)) / 1000), disk: { freeMB, guardMB: Math.round(minFreeBytes / MB) }, luna };
+    const decisions = openaiKey ? { ...decisionsToday(), limit: decisionsDailyLimit, budget: decisionsDailyTokens } : null;
+    return { ...metrics, uptimeS: Math.round((Date.now() - Date.parse(metrics.startedAt)) / 1000), disk: { freeMB, guardMB: Math.round(minFreeBytes / MB) }, luna, decisions };
   };
 
   // One request's exception is that request's 500, never the end of the server (audit 2026-11-07,
@@ -958,14 +1117,16 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       logged(200, { since, until, days: files.length });
       return;
     }
-    if (url.pathname !== '/v1/events' && url.pathname !== '/v1/luna' && url.pathname !== '/v1/address') return done(404, { error: 'not found' });
+    if (url.pathname !== '/v1/events' && url.pathname !== '/v1/luna' && url.pathname !== '/v1/decisions' && url.pathname !== '/v1/address') return done(404, { error: 'not found' });
     if (req.method !== 'POST') return done(405, { error: 'use POST' });
     if (!authorized(req)) return done(401, { error: 'missing or wrong token' });
     if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return done(415, { error: 'send application/json' });
     const luna = url.pathname === '/v1/luna';
+    const decisions = url.pathname === '/v1/decisions';
     const address = url.pathname === '/v1/address';
-    const proxy = luna || address;
+    const proxy = luna || decisions || address;
     if (luna && !openaiKey) return done(501, { error: 'Luna is not set up on this server' });
+    if (decisions && !openaiKey) return done(501, { error: 'Decisions API is not set up on this server' });
     if (address && !googleAddressKey) {
       res.writeHead(204, { 'cache-control': 'no-store', ...cors });
       res.end();
@@ -973,7 +1134,7 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       return;
     }
     // In bytes: UTF-8 takes up to 3 per character of the check's count (JSON's length).
-    const maxBody = luna ? LUNA_MAX_CHARS * 3 : address ? ADDRESS_MAX_CHARS * 6 : MAX_BODY;
+    const maxBody = luna ? LUNA_MAX_CHARS * 3 : decisions ? DECISIONS_MAX_CHARS * 3 : address ? ADDRESS_MAX_CHARS * 6 : MAX_BODY;
     // Uploads: at most so many requests and bytes from one address, and none while the disk is too
     // full. The extension keeps refused events queued (any answer but 200 and a receipt).
     const ip = clientIp(req);
@@ -981,10 +1142,10 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       res.setHeader('retry-after', String(wait));
       return done(429, { error: `too many uploads from this address (${what}); try again in ${wait} s` }, { limit: what, ip, wait });
     };
-    if (!proxy) {
+    if (!luna && !address) {
       const wait = requestLimit(ip, 1);
       if (wait) return tooMany(wait, 'requests');
-      if (tooFull()) {
+      if (!decisions && tooFull()) {
         res.setHeader('retry-after', '3600');
         return done(507, { error: 'the server is out of space for uploads; the events stay queued' }, { disk: 'low' });
       }
@@ -1006,6 +1167,7 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       let body;
       try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return done(400, { error: 'body is not valid JSON' }); }
       if (luna) return askLuna(body, done, res);
+      if (decisions) return askDecisions(body, done, res);
       if (address) return handleAddress(body, done, res);
       if (!Array.isArray(body?.events)) return done(400, { error: 'body.events must be an array' });
       if (body.events.length > MAX_EVENTS_PER_REQUEST) return done(413, { error: `at most ${MAX_EVENTS_PER_REQUEST} events per request` });
@@ -1052,6 +1214,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dataDir = path.resolve(process.env.DATA_DIR || 'server-data');
   const lunaDailyLimit = lunaDailyLimitFrom(process.env.RATER_LUNA_DAILY_LIMIT);
   const lunaDailyTokens = lunaDailyTokensFrom(process.env.RATER_LUNA_DAILY_TOKENS);
+  const decisionsDailyLimit = decisionsDailyLimitFrom(process.env.RATER_DECISIONS_DAILY_LIMIT);
+  const decisionsDailyTokens = decisionsDailyTokensFrom(process.env.RATER_DECISIONS_DAILY_TOKENS);
   const dashboardToken = process.env.RATER_DASHBOARD_TOKEN || '';
   if (dashboardToken && dashboardToken.length < MIN_DASHBOARD_TOKEN) logLine({ msg: `RATER_DASHBOARD_TOKEN is shorter than ${MIN_DASHBOARD_TOKEN} characters: the dashboard stays off.` }, 'error');
   const extensionIds = extensionIdsFrom(process.env.RATER_EXTENSION_IDS);
@@ -1059,12 +1223,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const googleAddressKey = process.env.GOOGLE_ADDRESS_KEY || '';
   const addressDailyLimit = addressDailyLimitFrom(process.env.RATER_ADDRESS_DAILY_LIMIT);
   const server = createServer({ dataDir, token, adminToken: process.env.RATER_ADMIN_TOKEN || '', openaiKey: process.env.OPENAI_API_KEY || '', lunaDailyLimit, lunaDailyTokens,
+    decisionsDailyLimit, decisionsDailyTokens,
     googleAddressKey, addressDailyLimit,
     dashboardToken, testIntakes: testIntakesFrom(process.env.RATER_TEST_INTAKES),
     clientIpHeader: process.env.RATER_CLIENT_IP_HEADER || '', minFreeBytes: minFreeBytesFrom(process.env.RATER_MIN_FREE_MB),
     extensionIds });
   server.listen(port, host, () => {
-    logLine({ msg: `rater usage server on http://${host}:${server.address().port}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)` : ''}${googleAddressKey ? `  (Address on, ${addressDailyLimit} requests a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`, port: server.address().port });
+    logLine({ msg: `rater usage server on http://${host}:${server.address().port}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)  (Decisions on, ${decisionsDailyLimit} requests and ${decisionsDailyTokens} tokens a day)` : ''}${googleAddressKey ? `  (Address on, ${addressDailyLimit} requests a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`, port: server.address().port });
   });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
   // Anything outside a request's guard still stops the server, visibly: a timestamped log line and a

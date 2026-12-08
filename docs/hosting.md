@@ -81,6 +81,10 @@ Suggestions are on by default and an extension with no key of its own counts any
 ready, so a copy released before then asks a server without the route (404) or the key (501) on
 every page, and every intake with a claims box gets an Intake check item to read it by hand.
 
+### Decisions proxy (`/v1/decisions`)
+
+The server also proxies `POST /v1/decisions` to OpenAI's Decisions API (`https://api.openai.com/v1/decisions`, model `gpt-6-luna`) using the same `OPENAI_API_KEY` and `RATER_TOKEN` upload token, plus per-IP request rate limiting (`UPLOAD_LIMITS.requests`). Only requests matching `decisionsRequestError` go through: `{ model, input, questions }` only (unknown keys such as `store` are rejected), `model === 'gpt-6-luna'`, non-empty `input` within `DECISIONS_MAX_CHARS` (240,000 characters, with UTF-8 byte headroom on `maxBody`), and 1–400 valid `predicate`, `choice` (2–255 `{ value, description }`), or `score` (2–10 `{ label, description }`) questions. Dedicated UTC daily limits (`RATER_DECISIONS_DAILY_LIMIT`, default 10,000; `RATER_DECISIONS_DAILY_TOKENS`, default 50,000,000; `0` disables immediately with 429) are persisted in `DATA_DIR/decisions/YYYY-MM-DD.json` and exposed in admin `/v1/health` (`metrics.decisions`). Neither request nor response bodies are stored or logged; upstream auth/quota failures map to 424, timeouts (`DECISIONS_TIMEOUT_MS`, 35 s) to 504, and an unset `OPENAI_API_KEY` answers 501.
+
 ### Address standardization (`/v1/address`)
 
 The panel also optionally calls `POST /v1/address` (`server/address.mjs`) with the upload token on

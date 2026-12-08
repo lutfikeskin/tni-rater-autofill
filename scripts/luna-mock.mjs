@@ -49,6 +49,9 @@ try {
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.hostname === 'api.openai.com') {
+      if (url.pathname === '/v1/decisions') {
+        return route.fulfill({ status: 501, json: { error: { message: 'decisions not enabled in luna mock' } } });
+      }
       const body = route.request().postDataJSON(), state = JSON.parse(body.input[0].content);
       if (body.text?.format?.name === 'claims_review') {
         claimsRequests++;

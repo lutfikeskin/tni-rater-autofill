@@ -297,7 +297,7 @@ test('scoring flags false positives and evidence mismatches without exposing cas
   assert.equal(Object.hasOwn(report, 'raw'), false);
 });
 
-test('live mode is explicit and Luna is the only evaluator', () => {
+test('live mode is explicit and defaults to Luna with optional --provider', () => {
   const sets = { casesPath: DEFAULT_CASES_PATH, notesPath: DEFAULT_NOTES_PATH, namesPath: DEFAULT_NAMES_PATH };
   assert.deepEqual(parseArgs(['--score', 'saved.json']), {
     live: false,
@@ -306,6 +306,7 @@ test('live mode is explicit and Luna is the only evaluator', () => {
     ...sets,
     outPath: null,
     responsesPath: null,
+    provider: 'luna',
   });
   assert.deepEqual(parseArgs(['--live', '--out', 'safe.json', '--responses', 'answers.json']), {
     live: true,
@@ -314,12 +315,15 @@ test('live mode is explicit and Luna is the only evaluator', () => {
     ...sets,
     outPath: 'safe.json',
     responsesPath: 'answers.json',
+    provider: 'luna',
   });
   assert.equal(parseArgs(['--replay', 'answers.json']).replayPath, 'answers.json');
+  assert.equal(parseArgs(['--live', '--provider', 'decisions']).provider, 'decisions');
+  assert.equal(parseArgs(['--replay', 'answers.json', '--provider', 'both']).provider, 'both');
   assert.throws(() => parseArgs(['--live', '--replay', 'answers.json']), /exactly one mode/);
   assert.throws(() => parseArgs(['--replay', 'answers.json', '--responses', 'again.json']), /only valid with --live/);
-  assert.throws(() => parseArgs(['--provider', 'legacy']), /no longer supported/i);
-  assert.throws(() => parseArgs(['--live', '--provider', 'legacy']), /no longer supported/i);
+  assert.throws(() => parseArgs(['--provider', 'legacy']), /unsupported --provider/i);
+  assert.throws(() => parseArgs(['--live', '--provider', 'legacy']), /unsupported --provider/i);
 });
 
 test('future expert-reviewed custom case sets are accepted', () => {

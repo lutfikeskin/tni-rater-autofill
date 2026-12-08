@@ -8,8 +8,8 @@ import crypto from 'node:crypto';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createServer, extensionIdsFrom, startupError, SERVER_HASH, EVENT_FIELDS, PROFILE, lunaRequestError, LUNA_MAX_CHARS, LUNA_TIMEOUT_MS, UPLOAD_LIMITS, minFreeBytesFrom, LUNA_DAILY_TOKENS, lunaDailyTokensFrom, SCHEMA_VERSION } from '../server/index.mjs';
-import { MAX_EVENTS } from '../src/usage.js';
+import { createServer, extensionIdsFrom, startupError, SERVER_HASH, EVENT_FIELDS, PROFILE, lunaRequestError, LUNA_MAX_CHARS, LUNA_TIMEOUT_MS, decisionsRequestError, DECISIONS_MODEL, DECISIONS_MAX_CHARS, DECISIONS_MAX_QUESTIONS, DECISIONS_MAX_OPTIONS, DECISIONS_MAX_SCORE_LEVELS, DECISIONS_TIMEOUT_MS, DECISIONS_DAILY_LIMIT, DECISIONS_DAILY_TOKENS, decisionsDailyLimitFrom, decisionsDailyTokensFrom, UPLOAD_LIMITS, minFreeBytesFrom, LUNA_DAILY_TOKENS, lunaDailyTokensFrom, SCHEMA_VERSION } from '../server/index.mjs';
+import { MAX_EVENTS, aiAuditEvent } from '../src/usage.js';
 import { buildRequest, MAX_REQUEST_CHARS, TIMEOUT_MS } from '../src/ai/luna.js';
 import { collectItems } from '../src/ai/common.js';
 import { checkServer } from '../scripts/lib/central.mjs';
@@ -1562,4 +1562,217 @@ test('an event of a newer schema than the server\'s is refused, saying so; this 
     assert.equal(r.accepted, 2);
   });
   assert.deepEqual(stored(dataDir).map((e) => [e.schema, e.dropped]), [[SCHEMA_VERSION, undefined], [undefined, undefined]], 'kept, never in dropped; an older client\'s has none');
+});
+
+const decisionsBody = () => ({
+  model: DECISIONS_MODEL,
+  input: JSON.stringify({ carrier: 'progressive', intake: { coverage: { cargo: true } } }),
+  questions: [
+    {
+      type: 'choice',
+      name: 'q_choice',
+      instructions: 'Pick one.',
+      choices: [
+        { value: 'o0', description: 'Yes' },
+        { value: 'o1', description: 'No' },
+        { value: '__leave__', description: 'Leave' },
+      ],
+    },
+    {
+      type: 'predicate',
+      name: 'q_pred',
+      instructions: 'Is cargo requested?',
+    },
+    {
+      type: 'score',
+      name: 'q_score',
+      instructions: 'Quote risk rubric',
+      levels: [
+        { label: '0', description: 'none' },
+        { label: '1', description: 'low' },
+        { label: '2', description: 'med' },
+        { label: '3', description: 'high' },
+        { label: '4', description: 'critical' },
+      ],
+    },
+  ],
+});
+
+test('decisionsRequestError validates OpenAI Decisions model, payload bounds, and predicate/choice/score question schemas', () => {
+  const valid = decisionsBody();
+  assert.equal(decisionsRequestError(valid), null);
+  assert.match(decisionsRequestError({ ...valid, model: 'gpt-5' }), /model must be/);
+  assert.match(decisionsRequestError({ ...valid, store: false }), /store is not allowed/);
+  assert.match(decisionsRequestError({ ...valid, temperature: 0 }), /temperature is not allowed/);
+  assert.match(decisionsRequestError({ ...valid, input: '' }), /input/);
+  assert.match(decisionsRequestError({ ...valid, input: [{ text: 'no parts' }] }), /input/);
+  assert.match(decisionsRequestError({ ...valid, questions: [] }), /questions must be an array of 1\.\./);
+  assert.match(decisionsRequestError({ ...valid, questions: {} }), /questions must be an array/);
+  const tooManyQ = Array.from({ length: DECISIONS_MAX_QUESTIONS + 1 }, (_, i) => ({ type: 'predicate', name: `q${i}`, instructions: 'ok?' }));
+  assert.match(decisionsRequestError({ ...valid, questions: tooManyQ }), /questions must be an array of 1\.\.400/);
+  assert.match(decisionsRequestError({ ...valid, questions: [{ type: 'text', name: 'q1', instructions: 'hi' }] }), /question type/);
+  assert.match(decisionsRequestError({ ...valid, questions: [{ type: 'predicate', name: 'q1', instructions: 'ok?', extra: 1 }] }), /question field extra is not allowed/);
+  assert.match(decisionsRequestError({ ...valid, questions: [{ type: 'choice', name: 'q1', instructions: 'pick', choices: [{ value: 'only', description: 'one' }] }] }), /2\.\.255 options/);
+  const tooManyOpts = Array.from({ length: DECISIONS_MAX_OPTIONS + 1 }, (_, i) => ({ value: `o${i}`, description: `opt ${i}` }));
+  assert.match(decisionsRequestError({ ...valid, questions: [{ type: 'choice', name: 'q1', instructions: 'pick', choices: tooManyOpts }] }), /2\.\.255 options/);
+  assert.match(decisionsRequestError({ ...valid, questions: [{ type: 'choice', name: 'q1', instructions: 'pick', choices: [{ value: 'a', description: 'a', extra: 1 }, { value: 'b', description: 'b' }] }] }), /choice option/);
+  assert.match(decisionsRequestError({ ...valid, questions: [{ type: 'score', name: 'q1', instructions: 'score', levels: [{ label: '0', description: 'only-one' }] }] }), /score levels/);
+  const tooManyLevels = Array.from({ length: DECISIONS_MAX_SCORE_LEVELS + 1 }, (_, i) => ({ label: String(i), description: `l${i}` }));
+  assert.match(decisionsRequestError({ ...valid, questions: [{ type: 'score', name: 'q1', instructions: 'score', levels: tooManyLevels }] }), /score levels/);
+  assert.equal(decisionsRequestError({ ...valid, input: 'x'.repeat(DECISIONS_MAX_CHARS) }), 'request too large');
+  assert.equal(decisionsDailyLimitFrom(undefined), DECISIONS_DAILY_LIMIT);
+  assert.equal(decisionsDailyLimitFrom('0'), 0);
+  assert.equal(decisionsDailyLimitFrom('bad'), 0);
+  assert.equal(decisionsDailyTokensFrom(undefined), DECISIONS_DAILY_TOKENS);
+  assert.equal(decisionsDailyTokensFrom('1234'), 1234);
+  assert.ok(DECISIONS_TIMEOUT_MS > 0 && DECISIONS_TIMEOUT_MS <= 40_000);
+});
+
+test('/v1/decisions forwards with OPENAI_API_KEY Bearer, enforces token/IP/daily limits, persists counts, and never echoes upstream bodies', async () => {
+  // 501 when OPENAI_API_KEY is unset
+  await withServer({ dataDir: tmp() }, async ({ base }) => {
+    const r = await fetch(`${base}/v1/decisions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(decisionsBody()) });
+    assert.equal(r.status, 501);
+  });
+
+  const dataDir = tmp();
+  const sent = [];
+  let upstreamStatus = 200;
+  let upstreamBody = {
+    model: 'gpt-6-luna',
+    answers: [{ type: 'predicate', name: 'q_pred', probability: 0.95 }],
+    usage: { input_tokens: 400, output_tokens: 0, total_tokens: 400 },
+  };
+  const fetchImpl = async (url, init) => {
+    sent.push({ url, auth: init.headers.authorization, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify(upstreamBody), { status: upstreamStatus });
+  };
+  const opts = { dataDir, token: 'upload', adminToken: 'admin', openaiKey: 'sk-server', decisionsUrl: 'https://decisions.test/v1/decisions', decisionsDailyLimit: 3, fetchImpl };
+
+  await withServer(opts, async ({ base }) => {
+    const ask = (body = decisionsBody(), tok = 'upload') => fetch(`${base}/v1/decisions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${tok}` },
+      body: JSON.stringify(body),
+    });
+    assert.equal((await ask(decisionsBody(), 'wrong')).status, 401);
+    assert.equal((await ask({ ...decisionsBody(), model: 'wrong' })).status, 400);
+    assert.equal((await ask({ ...decisionsBody(), store: false })).status, 400);
+
+    // Valid call forwards with Authorization: Bearer <openaiKey> and returns JSON
+    const ok = await ask();
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).answers[0].probability, 0.95);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, 'https://decisions.test/v1/decisions');
+    assert.equal(sent[0].auth, 'Bearer sk-server');
+
+    // Upstream 403 maps to 424 without echoing upstream error body
+    upstreamStatus = 403;
+    upstreamBody = { error: { code: 'invalid_api_key', message: 'secret-client-leak' } };
+    const refused = await ask();
+    assert.equal(refused.status, 424);
+    assert.doesNotMatch(await refused.text(), /secret-client-leak/);
+
+    // Admin /v1/health exposes decisions metrics
+    const h = await (await fetch(`${base}/v1/health`, { headers: { authorization: 'Bearer admin' } })).json();
+    assert.equal(h.metrics.decisions.requests, 2);
+    assert.equal(h.metrics.decisions.inputTokens, 400);
+    assert.equal(h.metrics.requests['/v1/decisions'][200], 1);
+    assert.equal(h.metrics.requests['/v1/decisions'][424], 1);
+  });
+
+  // Persisted daily file survives restart and holds daily limit
+  const day = new Date().toISOString().slice(0, 10);
+  const usageFile = JSON.parse(fs.readFileSync(path.join(dataDir, 'decisions', `${day}.json`), 'utf8'));
+  assert.deepEqual(usageFile, { day, requests: 2, inputTokens: 400, estimated: 0 });
+  assert.ok(!JSON.stringify(usageFile).includes('progressive'), 'counts only, never request/response content');
+  assert.equal(fs.readdirSync(path.join(dataDir, 'events')).length, 0);
+
+  upstreamStatus = 200;
+  upstreamBody = { model: 'gpt-6-luna', answers: [{ type: 'predicate', name: 'q_pred', probability: 0.1 }] };
+  await withServer(opts, async ({ base }) => {
+    const ask = () => fetch(`${base}/v1/decisions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer upload' },
+      body: JSON.stringify(decisionsBody()),
+    });
+    // 3rd request succeeds (no usage -> estimated)
+    assert.equal((await ask()).status, 200);
+    // 4th request hits daily limit -> 429
+    const limited = await ask();
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get('retry-after'), '3600');
+    assert.deepEqual(await limited.json(), { error: 'daily Decisions limit reached' });
+  });
+});
+
+test('/v1/decisions: UTF-8 headroom, token budget, per-IP rate limit, and 504 timeout', async () => {
+  // Multi-byte UTF-8 input near DECISIONS_MAX_CHARS passes maxBody
+  const baseBody = decisionsBody();
+  const overhead = JSON.stringify({ ...baseBody, input: '' }).length;
+  const wide = { ...baseBody, input: '€'.repeat(DECISIONS_MAX_CHARS - overhead) };
+  assert.equal(JSON.stringify(wide).length, DECISIONS_MAX_CHARS);
+  assert.ok(Buffer.byteLength(JSON.stringify(wide)) > 2 * DECISIONS_MAX_CHARS);
+  await withServer({
+    dataDir: tmp(),
+    openaiKey: 'sk-server',
+    decisionsDailyTokens: 500,
+    fetchImpl: async () => new Response(JSON.stringify({ model: 'gpt-6-luna', answers: [], usage: { input_tokens: 600 } }), { status: 200 }),
+  }, async ({ base }) => {
+    const ask = (b) => fetch(`${base}/v1/decisions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    assert.equal((await ask(wide)).status, 200);
+    // Token budget now exceeded (600 >= 500) -> 429
+    const budgetHit = await ask(baseBody);
+    assert.equal(budgetHit.status, 429);
+    assert.deepEqual(await budgetHit.json(), { error: 'daily Decisions token budget reached' });
+  });
+
+  // Per-IP rate limit applies to /v1/decisions
+  await withServer({
+    dataDir: tmp(),
+    openaiKey: 'sk-server',
+    uploadLimits: { requests: { size: 1, perMinute: 0.01 }, bytes: UPLOAD_LIMITS.bytes },
+    fetchImpl: async () => new Response(JSON.stringify({ model: 'gpt-6-luna', answers: [], usage: { input_tokens: 10 } }), { status: 200 }),
+  }, async ({ base }) => {
+    const ask = () => fetch(`${base}/v1/decisions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(baseBody) });
+    assert.equal((await ask()).status, 200);
+    assert.equal((await ask()).status, 429);
+  });
+
+  // Timeout -> 504
+  await withServer({
+    dataDir: tmp(),
+    openaiKey: 'sk-server',
+    decisionsTimeoutMs: 40,
+    fetchImpl: async (_url, init) => new Promise((_resolve, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason))),
+  }, async ({ base }) => {
+    const res = await fetch(`${base}/v1/decisions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(baseBody) });
+    assert.equal(res.status, 504);
+    assert.deepEqual(await res.json(), { error: 'OpenAI Decisions did not answer' });
+  });
+});
+
+test('ai_audit event is accepted with value-free fields and drops out-of-shape values', async () => {
+  const dataDir = tmp();
+  const audit = aiAuditEvent(
+    { findings: [{ code: 'cov_cargo_missing' }, { code: 'contra_radius' }], checked: 14, riskScore: 2, riskConfidence: 0.87, tokensIn: 1200, tokensOut: 0, modelCalls: 1, ms: 320 },
+    { carrier: 'progressive', page: 'Quote', view: 't1', model: 'gpt-6-luna' },
+  );
+  await withServer({ dataDir }, async ({ post }) => {
+    const res = await (await post({
+      events: [
+        ev({ ...audit, filled: undefined, schema: SCHEMA_VERSION }),
+        ev({ type: 'ai_audit', filled: undefined, schema: SCHEMA_VERSION, model: 'gpt-6-luna', ms: 10, checked: 2, flagged: 1, riskScore: 99, riskConfidence: 2.5, codes: ['bad code with spaces'], error: 'x'.repeat(250) }),
+      ],
+    })).json();
+    assert.equal(res.accepted, 2);
+    assert.deepEqual(res.rejected, []);
+  });
+  const [good, bad] = stored(dataDir);
+  assert.equal(good.type, 'ai_audit');
+  assert.deepEqual(good.codes, ['cov_cargo_missing', 'contra_radius']);
+  assert.equal(good.riskScore, 2);
+  assert.equal(good.dropped, undefined);
+  assert.deepEqual(bad.dropped.sort(), ['codes', 'error', 'riskConfidence', 'riskScore']);
 });
