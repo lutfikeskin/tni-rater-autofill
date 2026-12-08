@@ -141,4 +141,35 @@ test('mergeStandardizedAddress auto-applies safe canonicalization and flags chan
     mergeStandardizedAddress({ street: '100 Elm St', unit: null, city: 'Fort Worth', state: 'TX', zip: '76102' }, std()).action,
     'check',
   );
+  // Changed street name is never bypassed when hasParseWarning is set
+  assert.equal(
+    mergeStandardizedAddress({ street: '100 Elm St Fort', unit: null, city: 'Worth', state: 'TX', zip: '76102' }, std(), { hasParseWarning: true }).action,
+    'check',
+  );
+
+  // 6. Missing city or missing ZIP on intake -> check (never silently fill missing client facts).
+  assert.equal(
+    mergeStandardizedAddress({ street: '100 Main St', unit: null, city: null, state: 'TX', zip: '76102' }, std(), { hasParseWarning: true }).action,
+    'check',
+  );
+  assert.equal(
+    mergeStandardizedAddress({ street: '100 Main St', unit: null, city: 'Fort Worth', state: 'TX', zip: null }, std(), { hasParseWarning: true }).action,
+    'check',
+  );
+
+  // 7. Differing unit -> check on garaging.unit; equivalent unit formatting -> apply.
+  const unitDiff = mergeStandardizedAddress(
+    { street: '100 Main St', unit: 'Apt 4', city: 'Fort Worth', state: 'TX', zip: '76102' },
+    std({ standardized: { unit: 'APT 4B' } }),
+  );
+  assert.equal(unitDiff.action, 'check');
+  if (unitDiff.action === 'check') assert.equal(unitDiff.check.path, 'garaging.unit');
+
+  for (const [curUnit, stdUnit, expectedAction] of [['Apt 4', 'APT 4', 'noop'], ['Suite 200', 'STE 200', 'apply'], ['# 4', 'UNIT 4', 'apply']]) {
+    const unitSame = mergeStandardizedAddress(
+      { street: '100 Main St', unit: curUnit, city: 'Fort Worth', state: 'TX', zip: '76102' },
+      std({ standardized: { unit: stdUnit } }),
+    );
+    assert.equal(unitSame.action, expectedAction, `${curUnit} vs ${stdUnit}`);
+  }
 });

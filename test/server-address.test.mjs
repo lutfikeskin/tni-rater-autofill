@@ -87,6 +87,10 @@ test('parseGoogleValidationResponse maps DPV statuses, units, and changed compon
   assert.equal(parseGoogleValidationResponse(googleFixture({ dpvConfirmation: 'S' }))?.status, 'unconfirmed_unit');
   assert.equal(parseGoogleValidationResponse(googleFixture({ dpvConfirmation: 'N' }))?.status, 'undeliverable');
 
+  assert.equal(parseGoogleValidationResponse(googleFixture({
+    verdict: { hasInferredComponents: true },
+  }))?.status, 'partial');
+
   const changedRoute = parseGoogleValidationResponse(googleFixture({
     addressComponents: [
       { componentType: 'street_number', componentName: { text: '100' }, confirmationLevel: 'CONFIRMED', replaced: true },
@@ -138,9 +142,12 @@ test('POST /v1/address enforces auth, caches responses, enforces daily limit, an
   assert.ok(!/Main St|Elm St|Oak Ave|Fort Worth|Dallas|Austin|76102|75201|78701|secret-key/i.test(joinedLogs));
 });
 
-test('POST /v1/address handles unconfigured 501, dailyLimit 0 kill switch, upstream 424, and timeout 504', async () => {
+test('POST /v1/address handles unconfigured 204, dailyLimit 0 kill switch, upstream 424, and timeout 504', async () => {
   await withServer({ dataDir: tmp(), token: 'tok', googleAddressKey: '' }, async ({ post }) => {
-    assert.equal((await post({ raw: '100 Main St Fort Worth TX 76102' }, { authorization: 'Bearer tok' })).status, 501);
+    const res = await post({ raw: '100 Main St Fort Worth TX 76102' }, { authorization: 'Bearer tok' });
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.equal(await res.text(), '');
   });
 
   await withServer({ dataDir: tmp(), token: 'tok', googleAddressKey: 'k', addressDailyLimit: 0 }, async ({ post }) => {

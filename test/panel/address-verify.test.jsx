@@ -59,6 +59,19 @@ test('applyVerifiedAddress never overwrites when agent edited garaging.* and sur
   expect(unedited.record.garaging.street).toBe('100 Main St');
   expect(unedited.warnings).toHaveLength(1);
   expect(unedited.warnings[0]).toMatchObject({ code: 'address.verify', level: 'check' });
+
+  for (const code of ['address.no-city', 'address.no-zip', 'address.unparsed', 'address.city-state-joined']) {
+    const missing = {
+      intakeId: `i-${code}`,
+      record: { garaging: { street: '100 Main St Fort', unit: null, city: 'Worth', state: 'TX', zip: '76102' } },
+      warnings: [{ code, path: 'garaging.city', level: 'check', msg: 'Needs review' }],
+      done: [],
+      agentEdited: [],
+    };
+    const outcome = applyVerifiedAddress(missing, confirmed());
+    expect(outcome).toBe(true);
+    expect(missing.warnings[0]).toMatchObject({ code, level: 'check', msg: 'Needs review' });
+  }
 });
 
 test('verifyIntakeAddress guards against stale intakes and silent server fallbacks', async () => {

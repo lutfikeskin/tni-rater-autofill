@@ -101,7 +101,6 @@ export function parseGoogleValidationResponse(json) {
   else if (dpv === 'D') status = 'missing_unit';
   else if (dpv === 'S') status = 'unconfirmed_unit';
   else if (dpv === 'Y' && !verdict.hasUnconfirmedComponents && !verdict.hasInferredComponents) status = 'confirmed';
-  else if (dpv === 'Y' && verdict.addressComplete === true && !verdict.hasUnconfirmedComponents) status = 'confirmed';
   else status = 'partial';
 
   /** @type {GaragingAddress & { zip4?: string | null }} */

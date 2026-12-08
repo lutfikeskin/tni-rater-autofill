@@ -966,7 +966,12 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     const address = url.pathname === '/v1/address';
     const proxy = luna || address;
     if (luna && !openaiKey) return done(501, { error: 'Luna is not set up on this server' });
-    if (address && !googleAddressKey) return done(501, { error: 'Address validation is not set up on this server' });
+    if (address && !googleAddressKey) {
+      res.writeHead(204, { 'cache-control': 'no-store', ...cors });
+      res.end();
+      logged(204);
+      return;
+    }
     // In bytes: UTF-8 takes up to 3 per character of the check's count (JSON's length).
     const maxBody = luna ? LUNA_MAX_CHARS * 3 : address ? ADDRESS_MAX_CHARS * 6 : MAX_BODY;
     // Uploads: at most so many requests and bytes from one address, and none while the disk is too

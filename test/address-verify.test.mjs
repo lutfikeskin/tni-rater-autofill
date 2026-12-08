@@ -16,7 +16,14 @@ test('verifyAddress degrades silently to null when unconfigured, non-200, invali
   assert.equal(await verifyAddress('123', null, { serverUrl: 'https://srv.test', serverToken: 't', fetchImpl: countedFetch }), null);
   assert.equal(calls, 0);
 
-  // Non-200 statuses degrade silently
+  // 204 No Content & non-200 statuses degrade silently without reading a JSON body
+  let jsonCalled = false;
+  assert.equal(await verifyAddress('100 Main St Fort Worth TX 76102', null, {
+    serverUrl: 'https://srv.test/',
+    serverToken: 'tok',
+    fetchImpl: async () => /** @type {any} */ ({ status: 204, ok: true, json: async () => { jsonCalled = true; return {}; } }),
+  }), null);
+  assert.equal(jsonCalled, false);
   for (const status of [404, 424, 429, 501, 502, 504]) {
     const out = await verifyAddress('100 Main St Fort Worth TX 76102', null, {
       serverUrl: 'https://srv.test/',

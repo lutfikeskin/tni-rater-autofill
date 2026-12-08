@@ -312,10 +312,22 @@ const coreStreetWords = (/** @type {string | null | undefined} */ street) => {
 
 const houseNumberOf = (/** @type {string | null | undefined} */ street) => String(street ?? '').trim().match(/^(\d+[a-z]?)\b/i)?.[1]?.toLowerCase() ?? null;
 
+const unitsMatch = (/** @type {string | null | undefined} */ a, /** @type {string | null | undefined} */ b) => {
+  const pa = unitParts({ garaging: { unit: a } });
+  const pb = unitParts({ garaging: { unit: b } });
+  if (pa.number && pb.number) {
+    if (pa.number.toLowerCase() !== pb.number.toLowerCase()) return false;
+    return !pa.type || !pb.type || pa.type === pb.type;
+  }
+  const cleanUnit = (/** @type {string | null | undefined} */ u) => String(u ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return cleanUnit(a) === cleanUnit(b);
+};
+
 /**
  * Pure merge policy for Layer 2 address standardization (`AGENTS.md`: never silently invent or
- * overwrite a different street/house number). Auto-applies only confirmed canonicalization;
- * flags missing/unconfirmed units, undeliverable verdicts, or changed street/house numbers as a check.
+ * overwrite a different street/house number/unit, and never silently fill missing city/ZIP).
+ * Auto-applies only confirmed canonicalization; flags missing/unconfirmed units, undeliverable
+ * verdicts, or changed street/house numbers/units as a check.
  * @param {Partial<GaragingAddress> | null | undefined} current
  * @param {StandardizedAddressResult | null | undefined} verified
  * @param {{ hasParseWarning?: boolean }} [options]
@@ -327,8 +339,8 @@ export function mergeStandardizedAddress(current, verified, options) {
 
   const hasParseWarning = !!options?.hasParseWarning;
   const formatted = formatAddressLine(std);
-  /** @param {string} msg @returns {{ action: 'check', check: IntakeWarning }} */
-  const asCheck = (msg) => ({ action: 'check', check: { code: 'address.verify', path: 'garaging.street', level: 'check', msg } });
+  /** @param {string} msg @param {string} [path] @returns {{ action: 'check', check: IntakeWarning }} */
+  const asCheck = (msg, path = 'garaging.street') => ({ action: 'check', check: { code: 'address.verify', path, level: 'check', msg } });
 
   if (verified.status === 'missing_unit') {
     return asCheck(`USPS says "${formatted}" is missing an apartment or unit number. Confirm with the client.`);
@@ -348,21 +360,42 @@ export function mergeStandardizedAddress(current, verified, options) {
   }
 
   const cur = current ?? { street: null, unit: null, city: null, state: null, zip: null };
+  const curZip = zip5({ garaging: cur }) ?? cur.zip ?? null;
+  if (!String(cur.street ?? '').trim() || !String(cur.city ?? '').trim() || !String(curZip ?? '').trim()) {
+    return asCheck(`USPS suggests "${formatted}" instead of the intake address. Confirm before quoting.`);
+  }
+
   const curHouse = houseNumberOf(cur.street);
   const stdHouse = houseNumberOf(std.street);
   if (curHouse && stdHouse && curHouse !== stdHouse) {
     return asCheck(`USPS suggests "${formatted}" instead of the intake address. Confirm before quoting.`);
   }
 
-  if (!hasParseWarning && cur.city && cur.street) {
-    const curWords = coreStreetWords(streetParts({ garaging: cur }).street);
-    const stdWords = coreStreetWords(streetParts({ garaging: std }).street);
-    if (curWords.length && stdWords.length && (curWords.length !== stdWords.length || curWords.some((w, i) => w !== stdWords[i]))) {
+  const curStreetPart = streetParts({ garaging: cur }).street;
+  const stdStreetPart = streetParts({ garaging: std }).street;
+  const curWords = coreStreetWords(curStreetPart);
+  const stdWords = coreStreetWords(stdStreetPart);
+  const wordsMatch = (/** @type {string[]} */ a, /** @type {string[]} */ b) =>
+    a.length === b.length && a.every((w, i) => w === b[i]);
+  const rawWords = (/** @type {string | null | undefined} */ s) => String(s ?? '').trim().split(/[\s.,]+/)
+    .map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean);
+  const coreEqual = curWords.length && stdWords.length
+    ? wordsMatch(curWords, stdWords)
+    : wordsMatch(rawWords(curStreetPart), rawWords(stdStreetPart));
+  if (!coreEqual) {
+    const cityWords = (/** @type {string | null | undefined} */ s) => rawWords(s).filter((k) => !DIRECTIONAL.has(k) && !CORE_STREET_SUFFIX.has(k));
+    const combinedCur = [...curWords, ...cityWords(cur.city)];
+    const combinedStd = [...stdWords, ...cityWords(std.city)];
+    const splitRelocation = hasParseWarning && curWords.length > 0 && stdWords.length > 0 && wordsMatch(combinedCur, combinedStd);
+    if (!splitRelocation) {
       return asCheck(`USPS suggests "${formatted}" instead of the intake address. Confirm before quoting.`);
     }
   }
 
   const preservedUnit = streetParts({ garaging: cur }).unit || null;
+  if (preservedUnit && std.unit && !unitsMatch(preservedUnit, std.unit)) {
+    return asCheck(`USPS suggests unit "${std.unit}" instead of "${preservedUnit}". Confirm before quoting.`, 'garaging.unit');
+  }
   const nextZip = zip5({ garaging: std }) ?? std.zip ?? null;
   /** @type {GaragingAddress} */
   const next = {
@@ -374,7 +407,6 @@ export function mergeStandardizedAddress(current, verified, options) {
   };
   const same = (/** @type {string | null | undefined} */ a, /** @type {string | null | undefined} */ b) =>
     String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
-  const curZip = zip5({ garaging: cur }) ?? cur.zip ?? null;
   const unchanged = same(cur.street, next.street) && same(cur.unit, next.unit)
     && same(cur.city, next.city) && same(cur.state, next.state) && same(curZip, next.zip);
 

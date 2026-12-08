@@ -8,7 +8,7 @@ export const VERIFY_TIMEOUT_MS = 2500;
 
 /**
  * Ask the server to standardize a US garaging address. Never throws; returns null on any error,
- * timeout, or unconfigured/disabled server response (404, 424, 429, 501, 5xx).
+ * timeout, or unconfigured/disabled server response (204, 404, 424, 429, 501, 5xx).
  * @param {string | null | undefined} raw
  * @param {Partial<GaragingAddress> | null | undefined} parsed
  * @param {{ serverUrl?: string, serverToken?: string, fetchImpl?: typeof globalThis.fetch, timeoutMs?: number }} [options]
@@ -34,7 +34,7 @@ export async function verifyAddress(raw, parsed, options) {
       body: JSON.stringify({ raw: text, ...(parsed ? { parsed } : {}) }),
       signal: control.signal,
     });
-    if (!res.ok) return null;
+    if (res.status === 204 || !res.ok) return null;
     const json = await res.json();
     if (!json || typeof json.status !== 'string' || !json.standardized || typeof json.standardized !== 'object') return null;
     return /** @type {StandardizedAddressResult} */ (json);

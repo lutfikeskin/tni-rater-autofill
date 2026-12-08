@@ -351,7 +351,7 @@ export function applyVerifiedAddress(intake, verified) {
     intake.record.garaging = outcome.garaging;
     let retired = false;
     intake.warnings = (intake.warnings ?? []).map((/** @type {any} */ w) => {
-      if (w.level === 'check' && PARSE_WARNING_CODES.has(w.code)) {
+      if (w.level === 'check' && w.code === 'address.no-commas') {
         retired = true;
         return { ...w, level: 'info', msg: `Resolved by USPS standardization: ${w.msg}` };
       }
