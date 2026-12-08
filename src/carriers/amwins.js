@@ -51,6 +51,7 @@
 
 import { isLongHaul, ntlNoDotFilings, ntlDotFilingsHold, ntlHeld as held, ntlHoldOr as holdOr, insurerTenure, tenureBand } from '../normalize.js';
 import { toDate, vinUnreadable } from '../shared/parse.js';
+import { streetWithUnit, zipValue } from '../shared/address.js';
 import { otherNotes, noPriorInsurance, noProofOfPrior, priorPolicyExpired, priorInsuranceAssumed, priorPolicyNotAuto, companyName, companyStructure, companyStructureWarn, companyStructureNote, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, cargoCommodity } from '../util.js';
 import { HAZ_HAUL } from '../util.js';
 import { driverExcluded, ownerRowExcluded, owner, ownerDobNote } from '../answers/owner.js';
@@ -65,7 +66,6 @@ const umK = (/** @type {number} */ a) => (a >= 1_000_000 ? `$${a / 1_000_000}M` 
 
 /** @import { CarrierAction, CarrierConfig, CarrierRule } from '../../types.js' */
 
-const street = (r) => [r.garaging?.street, r.garaging?.unit].filter(Boolean).join(' ') || null;
 const digits = (v) => (v ? String(v).replace(/\D/g, '') || null : null);
 
 // Entity type from the company name, as on Progressive (22D; util.js companyStructure): the last
@@ -590,11 +590,11 @@ export const amwins = {
     { concept: 'business.name', selector: '#name', name: 'Named insured (company, else the owner)', source: 'derived', value: (r) => companyName(r.applicant.name) || ownerFull(r) },
     { concept: 'owner.name', selector: '#ownerName', name: 'Owner full name', source: 'derived', value: ownerFull },
     { concept: 'owner.dob', selector: '#ownerDob', name: 'Owner date of birth', kind: 'date', source: 'derived', clientFact: true, value: (r) => owner(r).dob, note: ownerDobNote },
-    { concept: 'business.address', selector: '#mailingAddress', name: 'Mailing street', source: 'derived', value: street },
+    { concept: 'business.address', selector: '#mailingAddress', name: 'Mailing street', path: 'garaging.street', source: 'derived', value: streetWithUnit },
     { concept: 'business.address', selector: '#mailingCity', path: 'garaging.city' },
     // The list has no blank entry: it starts on Alabama, which isn't an answer.
     { concept: 'business.address', selector: '#mailingState', path: 'garaging.state', replace: true },
-    { concept: 'business.address', selector: '#mailingZip', path: 'garaging.zip' },
+    { concept: 'business.address', selector: '#mailingZip', path: 'garaging.zip', source: 'derived', value: zipValue },
     { concept: 'business.contact', selector: '#businessPhone', name: 'Business phone', source: 'derived', value: (r) => digits(r.applicant.phone) },
     { concept: 'business.structure', selector: '#entityType', name: 'Entity type (from the company name)', kind: 'choice', source: 'derived', clientFact: true, value: entityType, note: entityTypeNote, warn: entityTypeWarn },
     { concept: 'business.years', selector: '#yrsInBusiness', tni: 'amwins.years', name: 'Years in business (standard when blank: New Venture)', kind: 'choice', source: yearsSource, value: yearsInBusiness, note: yearsNote },
@@ -603,10 +603,10 @@ export const amwins = {
     { concept: 'business.contact', tni: 'amwins.contact', name: 'Single contact (standard: Yes)', label: '^is single contact$', kind: 'bool', source: 'standard', value: () => true },
     { concept: 'business.address', tni: 'amwins.named-insured', name: 'Garage address same as mailing (standard)', label: '^same as mailing address', kind: 'bool', source: 'standard', value: () => true },
     // The box doesn't copy the address over: the garage boxes are filled too.
-    { concept: 'vehicle.garaging', selector: dataId('address', '#garagePanel'), name: 'Garage street', source: 'derived', value: street },
+    { concept: 'vehicle.garaging', selector: dataId('address', '#garagePanel'), name: 'Garage street', path: 'garaging.street', source: 'derived', value: streetWithUnit },
     { concept: 'vehicle.garaging', selector: dataId('city', '#garagePanel'), name: 'Garage city', path: 'garaging.city' },
     { concept: 'vehicle.garaging', selector: dataId('state', '#garagePanel'), name: 'Garage state', kind: 'state', source: 'derived', value: (r) => r.garaging?.state ?? null },
-    { concept: 'vehicle.garaging', selector: dataId('zip', '#garagePanel'), name: 'Garage ZIP', path: 'garaging.zip' },
+    { concept: 'vehicle.garaging', selector: dataId('zip', '#garagePanel'), name: 'Garage ZIP', path: 'garaging.zip', source: 'derived', value: zipValue },
     { concept: 'business.class', selector: '#natureOfBusiness', name: 'Nature of business (TRANSPORTATION for expediters / general freight)', kind: 'choice', source: 'derived', value: (r) => (isFreight(r) ? 'TRANSPORTATION' : null), note: freightNote('The nature of business') },
     { concept: 'business.retail-percent', selector: '#retailOrServiceOperationPert', tni: 'amwins.retail-nonprofit', name: 'Retail / service operations % (standard: 0)', source: 'standard', value: () => '0' },
     { concept: 'business.class', selector: '#classCodeAndDescription', name: 'Classification (484122 for expediters / general freight)', kind: 'search-select', source: 'derived', search: classSearch, value: classChoice, note: freightNote('The classification') },

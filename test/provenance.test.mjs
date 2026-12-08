@@ -214,6 +214,7 @@ const READ_INDIRECTLY = {
     'applicant.phone': 'answers/contact.phoneDigits (the three boxes of the primary phone)',
   },
   amwins: {
+    'garaging.unit': 'shared/address.streetWithUnit (appended to #mailingAddress and #garagePanel street)',
     'applicant.applicationDate': 'util.priorPolicyExpired (the disclosure\'s expired-policy flag; how long with the current carrier, round 3, T6)',
     'applicant.ownerDrives': 'util.owner (the owner\'s driver row)',
     'drivers[].excluded': 'util.driverExcluded ("(Excluded)" after the license number)',
@@ -231,8 +232,8 @@ const READ_INDIRECTLY = {
     'trailerInfo.interchangeLimit': 'util.interchangeLimitPick (the intake\'s trailer interchange limit, or the next one up)',
   },
   'geico-pa': {
-    'garaging.city': 'oneLineAddress(r) sends street, city, state and ZIP to GEICO\'s address autocomplete',
-    'garaging.state': 'oneLineAddress(r) sends street, city, state and ZIP to GEICO\'s address autocomplete',
+    'garaging.city': 'streetLine(r) sends street, city, state and ZIP to GEICO\'s address autocomplete',
+    'garaging.state': 'streetLine(r) sends street, city, state and ZIP to GEICO\'s address autocomplete',
     'vehicles[].commuteMiles': 'commuteMilesValue reads vehicles[i].commuteMiles for Commute primary use',
     'vehicles[].commuteDays': 'commuteDaysValue reads vehicles[i].commuteDays for Commute primary use',
     'vehicles[].fullCoverage': 'resolveVehicleDeductible reads vehicles[i].fullCoverage for each vehicle on Quote Summary',

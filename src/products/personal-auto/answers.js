@@ -157,17 +157,6 @@ export function dashedPhone(raw) {
 }
 
 /**
- * One-line garaging address (`street, city, ST ZIP`) for carrier address-autocomplete inputs.
- * @param {ClientRecord | null | undefined} r
- * @returns {string | null}
- */
-export function oneLineAddress(r) {
-  const g = r?.garaging ?? {};
-  if (!g.street) return null;
-  return [g.street, g.city, [g.state, g.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-}
-
-/**
  * Sum explicit duration components ("1 year 6 months", "0 years 6 months", "6 weeks", "45 days")
  * into months, or null if none matched.
  * @param {string} s

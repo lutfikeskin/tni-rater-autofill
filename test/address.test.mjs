@@ -1,7 +1,7 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { streetLine, streetParts, unitParts, zip5 } from '../src/shared/address.js';
+import { streetLine, streetMatchTokens, streetParts, streetWithUnit, unitParts, zip5, zipNote, zipValue } from '../src/shared/address.js';
 
 test('zip5 extracts 5-digit ZIP and normalizes ZIP+4', () => {
   assert.equal(zip5({ garaging: { zip: '37901' } }), '37901');
@@ -42,10 +42,37 @@ test('unitParts strips unit prefixes into type and bare number', () => {
   assert.deepEqual(unitParts({ garaging: { unit: 'Penthouse' } }), { word: null, type: null, number: null });
 });
 
-test('streetLine formats autocomplete line without trailing unit and with 5-digit ZIP', () => {
+test('streetLine formats autocomplete line without trailing unit by default, or with unit when includeUnit is true', () => {
   assert.equal(
     streetLine({ garaging: { street: '100 Example St Apt 204', unit: null, city: 'Knoxville', state: 'TN', zip: '37901-1234' } }),
     '100 Example St, Knoxville, TN 37901',
   );
+  assert.equal(
+    streetLine({ garaging: { street: '100 Example St', unit: 'Apt 204', city: 'Knoxville', state: 'TN', zip: '37901-1234' } }, { includeUnit: true }),
+    '100 Example St Apt 204, Knoxville, TN 37901',
+  );
+  // ActiveUnits passed as second arg by plan.js leaves includeUnit false.
+  assert.equal(
+    streetLine({ garaging: { street: '100 Example St', unit: 'Apt 204', city: 'Knoxville', state: 'TN', zip: '37901' } }, /** @type {any} */ ({ vehicles: 0 })),
+    '100 Example St, Knoxville, TN 37901',
+  );
   assert.equal(streetLine({ garaging: { street: null, city: 'Knoxville', state: 'TN', zip: '37901' } }), null);
+});
+
+test('zipValue, zipNote, streetWithUnit, and streetMatchTokens share canonical address parsing', () => {
+  assert.equal(zipValue({ garaging: { zip: '37901-1234' } }), '37901');
+  assert.equal(zipValue({ garaging: { zip: 'ABCDE' } }), 'ABCDE');
+  assert.equal(zipValue({ garaging: { zip: ' ' } }), null);
+  assert.equal(zipNote({ garaging: { zip: '37901-1234' } }), null);
+  assert.equal(zipNote({ garaging: { zip: 'ABCDE' } }), "The intake's ZIP \"ABCDE\" isn't a 5-digit ZIP: enter it yourself.");
+  assert.equal(streetWithUnit({ garaging: { street: '100 Example St', unit: 'Apt 204' } }), '100 Example St Apt 204');
+  assert.equal(streetWithUnit({ garaging: { street: '100 Example St Apt 204', unit: null } }), '100 Example St Apt 204');
+  assert.equal(streetWithUnit({ garaging: { street: null, unit: null } }), null);
+  assert.deepEqual(streetMatchTokens({ garaging: { street: '4521 N. Ocean Blvd', zip: '68000' } }), ['4521', 'Ocean', '68000']);
+  assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Avenue of the Americas Suite 5', zip: '68000-1234' } }), ['100', 'of', 'the', 'Americas', '68000']);
+  assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Oak Ridge Rd Apt 2', zip: '68000' } }), ['100', 'Oak', 'Ridge', '68000']);
+  assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Deer Run', zip: '68000' } }), ['100', 'Deer', 'Run', '68000']);
+  assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Route 9', zip: '68000' } }), ['100', 'Route', '9', '68000']);
+  assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Main St #4B North', zip: '68000' } }), ['100', 'Main', '68000']);
+  assert.equal(streetMatchTokens({ garaging: { street: '12 N St', zip: '68000' } }), null);
 });
