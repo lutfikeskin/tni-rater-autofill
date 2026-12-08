@@ -100,6 +100,49 @@ test('every analytic runs on a warehouse, and its numbers match the rows the war
   assert.match(r.results.weekly.rows[0].week, /^\d{4}-\d{2}-\d{2}$/);
 });
 
+test('sales 60-day rate counts only quotes whose full 60 days have passed (no recent-winner bias)', async () => {
+  const dir = tmp();
+  const events = history(); // quotes on 2026-11-03: q-a1, q-b2, q-c3
+  // Add an older quote (2026-09-01) that did not sell, and one that did, with Bitrix pulled 2026-11-15:
+  // on 2026-11-15, only the 2026-09-01 quotes are 60 days mature; q-a1 (2026-11-03) sold in 2 days
+  // must count in sold_after_quote but NOT inflate sold_60d_pct.
+  const old = (/** @type {string} */ s, /** @type {string} */ h) => [
+    { id: crypto.randomUUID(), t: '2026-09-01T14:00:00Z', receivedAt: '2026-09-01T14:00:01Z', session: s, v: '0.9.40', channel: 'store', agent: 'AB', install: 'i1', intakeId: hex(h), type: 'intake_loaded', state: 'TX', businessClass: 'Expediter', vehicleTypes: ['Cargo Van'], counts: { drivers: 1, vehicles: 1, trailers: 0 }, coverages: ['autoLiability'] },
+    { id: crypto.randomUUID(), t: '2026-09-01T14:01:00Z', receivedAt: '2026-09-01T14:01:01Z', session: s, v: '0.9.40', channel: 'store', agent: 'AB', install: 'i1', intakeId: hex(h), type: 'page_view', carrier: 'geico', page: 'quote', step: 'Vehicles' },
+  ];
+  events.push(...old('q-old1', 'd4'), ...old('q-old2', 'e5'));
+  fs.mkdirSync(path.join(dir, 'events'));
+  fs.writeFileSync(path.join(dir, 'events', '2026-11-03.jsonl'), events.map((x) => JSON.stringify(x)).join('\n') + '\n');
+  const stored = readEvents([dir]);
+  const loaded = loadEvents([dir], stored);
+  const rows = /** @type {any} */ (warehouseRows(loaded, { testIntakes: [], testAgents: ['ZZ'] }));
+  const deals = [
+    { deal_id: 1, category: 0, stage: 'WON', stage_name: 'Sold', stage_semantics: 'success', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-05T00:00:00Z', closed: true },
+    { deal_id: 2, category: 0, stage: 'NEW', stage_name: 'Open', stage_semantics: 'process', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-05T00:00:00Z', closed: false },
+    { deal_id: 3, category: 0, stage: 'WON', stage_name: 'Sold', stage_semantics: 'success', created_at: '2026-08-30T00:00:00Z', updated_at: '2026-09-10T00:00:00Z', closed: true },
+    { deal_id: 4, category: 0, stage: 'LOSE', stage_name: 'Lost', stage_semantics: 'failure', created_at: '2026-08-30T00:00:00Z', updated_at: '2026-09-10T00:00:00Z', closed: true },
+  ];
+  const deal_stages = [
+    { move_id: 1, deal_id: 1, stage: 'WON', stage_name: 'Sold', stage_semantics: 'success', moved_at: '2026-11-05T14:00:00Z' },
+    { move_id: 2, deal_id: 3, stage: 'WON', stage_name: 'Sold', stage_semantics: 'success', moved_at: '2026-09-10T14:00:00Z' },
+  ];
+  const quote_deals = [
+    { session: 'q-a1', deal_id: 1, matched_by: 'intake_pdf' },
+    { session: 'q-b2', deal_id: 2, matched_by: 'intake_pdf' },
+    { session: 'q-old1', deal_id: 3, matched_by: 'intake_pdf' },
+    { session: 'q-old2', deal_id: 4, matched_by: 'intake_pdf' },
+  ];
+  const file = path.join(dir, 'warehouse.duckdb');
+  await writeWarehouse(file, { events: eventRows(stored), ...rows, deals, deal_stages, deal_intakes: [], quote_deals, build_info: [{ built_at: '2026-11-15T00:00:00Z', commit: 'test', dirty: false, sources: [dir], events: stored.length, quotes: rows.quotes.length, test_quotes: 1, test_list: 'test', first_event: null, last_event: null, bitrix_pulled_at: '2026-11-15T00:00:00Z', bitrix_since: '2026-08-01T00:00:00Z' }] });
+  const r = await runAnalytics(file, { names: ['sales'] });
+  const s = r.results.sales.rows[0];
+  assert.equal(s.on_a_deal, 4);
+  assert.equal(s.sold_after_quote, 2, 'q-a1 (recent) and q-old1 (mature)');
+  assert.equal(s.known_60d, 2, 'only q-old1 and q-old2 are 60 days past quote');
+  assert.equal(s.sold_60d, 1, 'recent winner q-a1 excluded from mature 60d rate');
+  assert.equal(s.sold_60d_pct, 50);
+});
+
 test('a missing warehouse is reported, not thrown; a bad time zone name is refused', async () => {
   const r = await runAnalytics(path.join(tmp(), 'none.duckdb'));
   assert.equal(r.ok, false);

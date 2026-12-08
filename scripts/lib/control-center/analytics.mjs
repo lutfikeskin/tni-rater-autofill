@@ -255,20 +255,21 @@ export const ANALYTICS = {
   },
   sales: {
     title: 'Did the quoted client buy?',
-    read: 'Quotes matched to the Bitrix deal holding their intake PDF. client_before: the deal was sold before the quote (a renewal or re-quote). sold_60d_pct is over the quotes whose 60 days have passed by the last pull (known), never over all: an open quote is unknown, not lost.',
+    read: 'Quotes matched to the Bitrix deal holding their intake PDF. client_before: the deal was sold before the quote (a renewal or re-quote). sold_60d_pct is over new-client quotes whose full 60 days have passed by the last pull (known_60d) — recent sales are excluded from that rate so winners do not skew it.',
     sales: true,
-    sql: `SELECT
+    sql: `WITH b AS (SELECT max(bitrix_pulled_at) AS pulled FROM build_info)
+    SELECT
       (SELECT count(*) FROM v_quotes) AS quotes,
-      count(DISTINCT session) AS on_a_deal,
-      count(DISTINCT deal_id) AS deals,
-      count(DISTINCT session) FILTER (WHERE client_before) AS client_before,
-      count(DISTINCT session) FILTER (WHERE sold_at IS NOT NULL) AS sold_after_quote,
-      count(DISTINCT session) FILTER (WHERE sold_within_60_days IS NOT NULL AND NOT client_before) AS known_60d,
-      count(DISTINCT session) FILTER (WHERE sold_within_60_days AND NOT client_before) AS sold_60d,
-      round(100.0 * count(DISTINCT session) FILTER (WHERE sold_within_60_days AND NOT client_before)
-        / nullif(count(DISTINCT session) FILTER (WHERE sold_within_60_days IS NOT NULL AND NOT client_before), 0), 1) AS sold_60d_pct,
-      median(days_to_sale) AS median_days_to_sale
-    FROM v_quote_sales`,
+      count(DISTINCT s.session) AS on_a_deal,
+      count(DISTINCT s.deal_id) AS deals,
+      count(DISTINCT s.session) FILTER (WHERE s.client_before) AS client_before,
+      count(DISTINCT s.session) FILTER (WHERE s.sold_at IS NOT NULL) AS sold_after_quote,
+      count(DISTINCT s.session) FILTER (WHERE NOT s.client_before AND b.pulled >= s.started_at + INTERVAL 60 DAY) AS known_60d,
+      count(DISTINCT s.session) FILTER (WHERE NOT s.client_before AND b.pulled >= s.started_at + INTERVAL 60 DAY AND s.sold_within_60_days) AS sold_60d,
+      round(100.0 * count(DISTINCT s.session) FILTER (WHERE NOT s.client_before AND b.pulled >= s.started_at + INTERVAL 60 DAY AND s.sold_within_60_days)
+        / nullif(count(DISTINCT s.session) FILTER (WHERE NOT s.client_before AND b.pulled >= s.started_at + INTERVAL 60 DAY), 0), 1) AS sold_60d_pct,
+      median(s.days_to_sale) AS median_days_to_sale
+    FROM v_quote_sales s CROSS JOIN b`,
   },
   salesByCarrier: {
     title: 'Sales by the carriers a quote reached',

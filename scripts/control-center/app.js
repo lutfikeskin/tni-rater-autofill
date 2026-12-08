@@ -189,7 +189,8 @@ function analytics() {
     ${analyticCard('sales', sales && sales.on_a_deal ? `
       <div class="kpi-row">
         <div class="kpi"><span class="eyebrow">On a deal</span><span class="kpi-value">${n0(sales.on_a_deal)}<small>of ${n0(sales.quotes)}</small></span></div>
-        <div class="kpi"><span class="eyebrow">Sold in 60 days</span><span class="kpi-value">${pct(sales.sold_60d_pct)}<small>${n0(sales.sold_60d)} of ${n0(sales.known_60d)} known</small></span></div>
+        <div class="kpi"><span class="eyebrow">Sold after quote</span><span class="kpi-value">${n0(sales.sold_after_quote)}<small>all matched</small></span></div>
+        <div class="kpi"><span class="eyebrow">Sold in 60 days</span><span class="kpi-value">${pct(sales.sold_60d_pct)}<small>${n0(sales.sold_60d)} of ${n0(sales.known_60d)} mature</small></span></div>
         <div class="kpi"><span class="eyebrow">Median days to sale</span><span class="kpi-value">${n0(sales.median_days_to_sale)}</span></div>
         <div class="kpi"><span class="eyebrow">Already clients</span><span class="kpi-value">${n0(sales.client_before)}</span></div>
       </div>` : '<p class="empty">No Bitrix deals in this warehouse. Actions → Pull Bitrix deals, then Rebuild warehouse.</p>', 6)}
