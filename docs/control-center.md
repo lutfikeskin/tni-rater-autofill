@@ -74,7 +74,7 @@ The thresholds are in the code beside each sentence.
 `lookup()` and `quoteRecord()` in [lookup.mjs](../scripts/lib/control-center/lookup.mjs) read one quote's records from the warehouse. They are for a quote the tool may have got wrong. The web page's **Quote lookup** view takes any of these:
 
 - The intake PDF itself. The page hashes it with SHA-256 (`crypto.subtle`) and sends only the hash. The file never leaves the page. A PDF saved again (printed, re-exported) has another hash and won't match.
-- That SHA-256, a Bitrix deal id, a usage session id, a fill run id, or a problem report's event id or the 8-character reference the panel showed the agent.
+- That SHA-256, a Bitrix deal id, a usage session id, a fill run id, or a problem report's event id or the 8-character reference the panel showed the agent. A reference made only of digits reads as a deal id; when it also names a problem report, the page says so and opens that report's quote on a click.
 
 It lists the quotes found, with test runs marked. Otherwise it says the intake was loaded but never taken to a carrier, sits only on a Bitrix deal, or isn't in the warehouse. In that case it gives when the warehouse was built, because a quote newer than the build isn't in it until **Refresh everything**. For one quote it shows:
 

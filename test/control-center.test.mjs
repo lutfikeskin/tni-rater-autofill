@@ -115,6 +115,8 @@ test('sales 60-day rate counts only quotes whose full 60 days have passed (no re
   ];
   events.push(...old('q-old1', 'd4'), ...old('q-old2', 'e5'));
   // An intake loaded and never taken to a carrier: no quote.
+  // A problem report whose reference is all digits, like a deal id (deal 20481937 below).
+  events.push({ id: '20481937-0000-4000-8000-0000000000c3', t: '2026-11-04T13:00:00Z', receivedAt: '2026-11-04T13:00:01Z', session: 'q-c3', v: '0.9.40', channel: 'store', agent: 'AB', install: 'i1', intakeId: hex('c3'), type: 'problem_report', carrier: 'progressive', page: 'BusinessOwnerInfo', text: 'Radius' });
   events.push({ id: crypto.randomUUID(), t: '2026-11-04T14:00:00Z', receivedAt: '2026-11-04T14:00:01Z', session: 'q-noc', v: '0.9.40', channel: 'store', agent: 'AB', install: 'i1', intakeId: hex('f6'), type: 'intake_loaded', state: 'TX', businessClass: 'Expediter', vehicleTypes: [], counts: {}, coverages: [] });
   fs.mkdirSync(path.join(dir, 'events'));
   fs.writeFileSync(path.join(dir, 'events', '2026-11-03.jsonl'), events.map((x) => JSON.stringify(x)).join('\n') + '\n');
@@ -138,6 +140,7 @@ test('sales 60-day rate counts only quotes whose full 60 days have passed (no re
     { session: 'q-old2', deal_id: 4, matched_by: 'intake_pdf' },
   ];
   const file = path.join(dir, 'warehouse.duckdb');
+  deals.push({ deal_id: 20481937, category: 0, stage: 'NEW', stage_name: 'Open', stage_semantics: 'process', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-05T00:00:00Z', closed: false });
   deals.push({ deal_id: 5, category: 0, stage: 'NEW', stage_name: 'Open', stage_semantics: 'process', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-05T00:00:00Z', closed: false });
   const deal_intakes = [{ deal_id: 1, file_id: 11, intake_id: hex('a1') }, { deal_id: 5, file_id: 51, intake_id: hex('a7') }];
   await writeWarehouse(file, { events: eventRows(stored), ...rows, deals, deal_stages, deal_intakes, quote_deals, build_info: [{ built_at: '2026-11-15T00:00:00Z', commit: 'test', dirty: false, sources: [dir], events: stored.length, quotes: rows.quotes.length, test_quotes: 1, test_list: 'test', first_event: null, last_event: null, bitrix_pulled_at: '2026-11-15T00:00:00Z', bitrix_since: '2026-08-01T00:00:00Z' }] });
@@ -161,6 +164,10 @@ test('sales 60-day rate counts only quotes whose full 60 days have passed (no re
   const noc = await lookup(file, hex('f6'));
   assert.deepEqual([noc.status, noc.loaded.map((/** @type {any} */ l) => l.session)], ['loaded', ['q-noc']]);
   assert.equal((await lookup(file, '99')).status, 'unseen');
+  assert.equal(d1.also, null, 'a short deal id is no report reference');
+  // An 8-digit query that is both a deal id and a problem report's reference: the deal, and the report named beside it.
+  const both = await lookup(file, '20481937');
+  assert.deepEqual([both.matched, both.status, both.deals.map((/** @type {any} */ d) => d.deal_id), both.also], ['deal', 'on-deal', [20481937], { matched: 'problem report', session: 'q-c3' }]);
   const rec = await quoteRecord(file, 'q-a1');
   assert.deepEqual(rec.sales.map((/** @type {any} */ x) => [x.deal_id, x.client_before, !!x.sold_at]), [[1, false, true]]);
   assert.deepEqual(rec.stages.map((/** @type {any} */ x) => x.stage_name), ['Sold']);

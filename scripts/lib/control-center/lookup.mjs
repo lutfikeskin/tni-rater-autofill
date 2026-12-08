@@ -76,6 +76,7 @@ async function withWarehouse(file, fn) {
  * The quotes a query names, and what to say when there are none.
  * status: found (quotes, test runs marked), loaded (the intake was loaded but never taken to a
  * carrier), on-deal (the PDF is on a Bitrix deal but no quote used it), unseen (not in this warehouse).
+ * also: the problem report an 8-digit query names besides the deal it was read as.
  * @param {string} file  the warehouse
  * @param {unknown} q
  */
@@ -120,8 +121,15 @@ export async function lookup(file, q) {
         }
       }
     }
+    // An all-digit report reference reads as a deal id: when it also names a problem report, say so.
+    /** @type {{matched: string, session: string} | null} */
+    let also = null;
+    if (kind.kind === 'deal' && matched === 'deal' && /^\d{8}$/.test(kind.value)) {
+      const report = (await read(`SELECT session FROM events WHERE type = 'problem_report' AND starts_with(lower(id), $1) AND session IS NOT NULL ORDER BY t DESC LIMIT 1`, [kind.value]))[0];
+      if (report) also = { matched: 'problem report', session: report.session };
+    }
     const status = quotes.length ? 'found' : loaded.length ? 'loaded' : deals.length ? 'on-deal' : 'unseen';
-    return { query: kind, matched, status, quotes, deals, loaded, build };
+    return { query: kind, matched, status, quotes, deals, loaded, also, build };
   });
 }
 

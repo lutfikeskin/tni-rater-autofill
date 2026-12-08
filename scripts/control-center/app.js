@@ -362,7 +362,8 @@ function lookupOut() {
     body = `<p class="read">This warehouse has nothing for ${what}. ${built}</p><p class="fine">A quote from after the build: Actions → Refresh everything, then look again. A PDF saved again has another hash: try its Bitrix deal id.</p>`;
   }
   const deals = r.status === 'found' && r.deals?.length ? `<p class="fine">On Bitrix: ${dealsCell(r.deals)}</p>` : '';
-  return `<div class="grid">${card({ span: 12, title: r.status === 'found' ? 'Quotes' : 'No quote', tone: r.status === 'found' ? undefined : 'warn', body: body + deals })}
+  const also = r.also ? `<p class="read">${what} is also the reference of a problem report, on another quote: <button class="tinted small" data-quote="${esc(r.also.session)}">Open the report's quote</button></p>` : '';
+  return `<div class="grid">${card({ span: 12, title: r.status === 'found' ? 'Quotes' : 'No quote', tone: r.status === 'found' ? undefined : 'warn', body: also + body + deals })}
     ${look.session ? `<div class="span-12" id="record">${recordView()}</div>` : ''}</div>`;
 }
 
