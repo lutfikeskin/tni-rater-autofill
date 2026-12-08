@@ -13,6 +13,7 @@ import { ANALYTICS, runAnalytics } from './analytics.mjs';
 import { readGithub } from './github.mjs';
 import { findings } from './findings.mjs';
 import { actionList, actionRunner } from './actions.mjs';
+import { lookup, quoteRecord } from './lookup.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const DEFAULT_TIME_ZONE = 'America/New_York';
@@ -113,6 +114,10 @@ export function createCenter({ dataDir, tests = null, timeZone = DEFAULT_TIME_ZO
       };
     },
     runner,
+    /** The quotes an intake hash, deal id, session, fill run or problem report id names (lookup.mjs). */
+    lookup: (/** @type {unknown} */ q) => lookup(warehouseFile, q),
+    /** Everything the warehouse holds of one quote. */
+    quote: (/** @type {string} */ session) => quoteRecord(warehouseFile, session),
     /** @param {(part: string) => void} fn */
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };

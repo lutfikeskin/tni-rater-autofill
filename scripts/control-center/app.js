@@ -1,6 +1,8 @@
 // The control center's page (scripts/control-center.mjs serves it): draws the snapshot the server
-// keeps (scripts/lib/control-center/center.mjs) and runs its actions. Every value from the data is
-// escaped (esc) before it reaches the page: labels and report texts come from agents' logs.
+// keeps (scripts/lib/control-center/center.mjs), runs its actions, and looks up one quote's records
+// (scripts/lib/control-center/lookup.mjs). Every value from the data is escaped (esc) before it
+// reaches the page: labels and report texts come from agents' logs. An intake PDF dropped on the
+// Lookup view is hashed here and only its SHA-256 is sent: the file never leaves the page.
 
 import { columns, esc, heatmap, meter, range, sparkline, splitBar, stackedColumns } from './charts.js';
 
@@ -27,6 +29,13 @@ function ago(/** @type {string|null|undefined} */ iso) {
   if (s < 5400) return `${Math.round(s / 60)} min ago`;
   if (s < 172800) return `${Math.round(s / 3600)} h ago`;
   return `${Math.round(s / 86400)} days ago`;
+}
+/** A time in the control center's time zone: "Dec 8, 14:05". */
+function when(/** @type {string|null|undefined} */ iso, { year = false } = {}) {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return '–';
+  return d.toLocaleString('en-US', { timeZone: snap?.timeZone, month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}), hour: '2-digit', minute: '2-digit', hour12: false });
 }
 const dur = (/** @type {number} */ s) => (s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`);
 
@@ -166,7 +175,6 @@ function analytics() {
   const qt = rowsOf('quoteTime');
   const qtMax = Math.max(1, ...qt.map((/** @type {any} */ r) => r.p75_min ?? 0));
   const h = rowsOf('headToHead')[0];
-  const sales = rowsOf('sales')[0];
   const ver = [...rowsOf('versions')].reverse();
   return `<div class="grid">
     ${analyticCard('weekly', `${scaleNote(Math.max(0, ...rowsOf('weekly').map((/** @type {any} */ r) => r.quotes ?? 0)), 'quotes in the busiest week')}${stackedColumns(rowsOf('weekly').map((/** @type {any} */ r) => ({ label: `Week of ${r.week}`, parts: [
@@ -201,15 +209,219 @@ function analytics() {
     ${analyticCard('versions', `${sparkline(ver.map((/** @type {any} */ r) => r.corrected_pct), { label: 'Share of autofilled answers changed, per build' })}
       ${table(rowsOf('versions'), [['version', 'Build'], ['channel', 'Channel'], ['n', 'Quotes', 'n'], ['autofilled', 'Autofilled', 'n'], ['corrected_pct', 'Changed %', 'rate'], ['first_day', 'First quote']])}`, 6)}
     ${analyticCard('agents', table(rowsOf('agents'), [['agent', 'Agent'], ['n', 'Quotes', 'n'], ['done_pct', 'Done', 'rate'], ['corrected_pct', 'Changed %', 'rate'], ['n_on_deal', 'On a deal', 'n'], ['sold_after_quote', 'Sold after', 'n'], ['last_quote', 'Last quote', (/** @type {string} */ v) => `<td>${esc(ago(v))}</td>`]]), 6)}
-    ${analyticCard('sales', sales && sales.on_a_deal ? `
+  </div>`;
+}
+
+function sales() {
+  if (!snap.analytics?.ok) return `<div class="grid">${card({ span: 12, title: 'No warehouse', tone: 'warn', body: `<p class="read">${esc(snap.analytics?.error ?? 'Not read yet.')}</p><p class="fine">Actions → Refresh everything pulls the log and Bitrix and builds it.</p>` })}</div>`;
+  const s = rowsOf('sales')[0];
+  const ov = rowsOf('overview')[0];
+  if (!s?.on_a_deal) return `<div class="grid">${card({ span: 12, title: 'No Bitrix deals in this warehouse', tone: 'warn', body: '<p class="read">Actions → Pull Bitrix deals, then Rebuild warehouse (or Refresh everything).</p>' })}</div>`;
+  const weeks = [...rowsOf('salesWeekly')].reverse();
+  const sold = [...rowsOf('bitrixSold')].reverse();
+  const openRow = (/** @type {string} */ session) => `<td class="act"><button class="ghost small" data-lookup="${esc(session)}" title="This deal's last quote: what was filled, by whom, and its timeline">Records</button></td>`;
+  return `<div class="grid">
+    ${analyticCard('sales', `
       <div class="kpi-row">
-        <div class="kpi"><span class="eyebrow">On a deal</span><span class="kpi-value">${n0(sales.on_a_deal)}<small>of ${n0(sales.quotes)}</small></span></div>
-        <div class="kpi"><span class="eyebrow">Sold after quote</span><span class="kpi-value">${n0(sales.sold_after_quote)}<small>all matched</small></span></div>
-        <div class="kpi"><span class="eyebrow">Sold in 60 days</span><span class="kpi-value">${pct(sales.sold_60d_pct)}<small>${n0(sales.sold_60d)} of ${n0(sales.known_60d)} mature</small></span></div>
-        <div class="kpi"><span class="eyebrow">Median days to sale</span><span class="kpi-value">${n0(sales.median_days_to_sale)}</span></div>
-        <div class="kpi"><span class="eyebrow">Already clients</span><span class="kpi-value">${n0(sales.client_before)}</span></div>
-      </div>` : '<p class="empty">No Bitrix deals in this warehouse. Actions → Pull Bitrix deals, then Rebuild warehouse.</p>', 6)}
-    ${analyticCard('salesByCarrier', rowsOf('salesByCarrier').length ? table(rowsOf('salesByCarrier'), [['carrier', 'Carrier', 'carrier'], ['outcome', 'Outcome'], ['n', 'Quotes', 'n'], ['sold_after_quote', 'Sold after', 'n'], ['sold_pct', 'Sold %', 'rate'], ['median_days_to_sale', 'Median days', 'n']]) : '<p class="empty">Needs the Bitrix tables.</p>', 6)}
+        <div class="kpi"><span class="eyebrow">Quotes on a deal</span><span class="kpi-value">${n0(s.on_a_deal)}<small>of ${n0(s.quotes)} · ${n0(s.deals)} clients</small></span></div>
+        <div class="kpi"><span class="eyebrow">Bought after the quote</span><span class="kpi-value">${n0(s.sold_after_quote)}<small>quotes</small></span></div>
+        <div class="kpi"><span class="eyebrow">Bought within 60 days</span><span class="kpi-value">${pct(s.sold_60d_pct)}<small>${n0(s.sold_60d)} of ${n0(s.known_60d)} whose 60 days passed</small></span></div>
+        <div class="kpi"><span class="eyebrow">Median days to sale</span><span class="kpi-value">${n0(s.median_days_to_sale)}</span></div>
+        <div class="kpi"><span class="eyebrow">Already clients</span><span class="kpi-value">${n0(s.client_before)}<small>renewals, re-quotes</small></span></div>
+      </div>
+      <p class="fine">Bitrix pulled ${esc(ago(ov?.bitrix_pulled_at))}${ov?.bitrix_pulled_at ? ` (${esc(when(ov.bitrix_pulled_at))})` : ''}: a sale after that isn't here yet. Actions → Pull Bitrix deals, then Rebuild warehouse.</p>
+      ${s.known_60d < MIN_N ? `<p class="fine thin">The 60-day rate rests on ${n0(s.known_60d)} clients: too few yet for a finding.</p>` : ''}`, 12)}
+    ${analyticCard('salesWeekly', weeks.length ? `
+      ${scaleNote(Math.max(0, ...weeks.map((/** @type {any} */ r) => r.new_clients ?? 0)), 'new clients in the busiest week')}
+      ${stackedColumns(weeks.map((/** @type {any} */ r) => ({ label: `Week of ${r.week}`, parts: [
+        { name: 'bought after the quote', value: r.sold, tone: 'good' },
+        { name: 'not yet', value: Math.max(0, r.new_clients - r.sold), tone: 'muted' }] }))).replace('class="chart"', 'class="chart tall"')}
+      <div class="axis-labels"><span>${esc(weeks[0]?.week ?? '')}</span><span>week the quote started, ${esc(snap.timeZone)}</span><span>${esc(weeks.at(-1)?.week ?? '')}</span></div>
+      ${legend([['good', 'bought after the quote'], ['muted', 'not yet']])}
+      ${table(rowsOf('salesWeekly').slice(0, 6), [['week', 'Week'], ['new_clients', 'New clients', 'n'], ['sold', 'Bought', 'n'],
+        ['sold', 'Share', (/** @type {number} */ v, /** @type {any} */ r) => `<td class="n rate">${r.new_clients ? pct((100 * v) / r.new_clients) : '–'}</td>`], ['existing_clients', 'Existing clients', 'n']], { nKey: 'new_clients' })}` : '<p class="empty">No quoted deals yet.</p>', 7)}
+    ${analyticCard('salesStages', table(rowsOf('salesStages'), [['stage_name', 'Stage now'],
+      ['kind', 'Kind', (/** @type {string} */ v) => `<td><span class="tag ${v === 'success' ? 'good' : v === 'failure' || v === 'apology' ? 'bad' : ''}">${esc(v === 'success' ? 'sold' : v === 'failure' ? 'lost' : v === 'apology' ? 'canceled' : 'open')}</span></td>`],
+      ['deals', 'Clients', 'n'], ['deals', '', (/** @type {number} */ v) => barTd(meter(v / Math.max(1, ...rowsOf('salesStages').map((/** @type {any} */ r) => r.deals)), { tone: 'brand', title: `${n0(v)} clients` }))]], { nKey: 'deals' }), 5)}
+    ${analyticCard('bitrixSold', sold.length ? `
+      ${scaleNote(Math.max(0, ...sold.map((/** @type {any} */ r) => r.sold ?? 0)), 'policies sold in the busiest week')}
+      ${stackedColumns(sold.map((/** @type {any} */ r) => ({ label: `Week of ${r.week}`, parts: [
+        { name: 'quoted with the tool first', value: r.quoted_by_tool, tone: 'brand' },
+        { name: 'no quote of its PDF', value: Math.max(0, r.sold - r.quoted_by_tool), tone: 'muted' }] }))).replace('class="chart"', 'class="chart tall"')}
+      <div class="axis-labels"><span>${esc(sold[0]?.week ?? '')}</span><span>week sold, ${esc(snap.timeZone)}</span><span>${esc(sold.at(-1)?.week ?? '')}</span></div>
+      ${legend([['brand', 'quoted with the tool first'], ['muted', 'no quote of its PDF']])}` : '<p class="empty">No sales in the pulled weeks.</p>', 6)}
+    ${analyticCard('salesAgents', table(rowsOf('salesAgents'), [['agent', 'Agent'], ['n', 'New clients', 'n'], ['sold', 'Bought', 'n'],
+      ['sold', 'Share', (/** @type {number} */ v, /** @type {any} */ r) => `<td class="n rate">${r.n ? pct((100 * v) / r.n) : '–'}</td>`],
+      ['sold_60d_pct', 'In 60 days', (/** @type {number} */ v, /** @type {any} */ r) => `<td class="n rate${r.known_60d < MIN_N ? ' thin' : ''}"${r.known_60d < MIN_N ? ` title="Over ${n0(r.known_60d)} clients: a hint, not a finding"` : ''}>${pct(v)}</td>`],
+      ['known_60d', 'Of', 'n'], ['median_days_to_sale', 'Median days', 'n']]), 6)}
+    ${analyticCard('salesRecent', table(rowsOf('salesRecent').slice(0, 12), [['deal_id', 'Deal', (/** @type {number} */ v) => `<td class="mono">${esc(v)}</td>`], ['sold_at', 'Sold', (/** @type {string} */ v) => `<td>${esc(when(v))}</td>`],
+      ['agents', 'Agents'], ['carriers', 'Carriers', (/** @type {string} */ v) => `<td>${esc(String(v ?? '–').split(', ').map(carrier).join(', '))}</td>`],
+      ['days_from_first_quote', 'Days', 'n'], ['client_before', 'Client', (/** @type {boolean} */ v) => `<td>${v ? '<span class="tag">renewal</span>' : '<span class="tag good">new</span>'}</td>`], ['session', '', openRow]], { nKey: '_' }), 6)}
+    ${analyticCard('salesByCarrier', table(rowsOf('salesByCarrier'), [['carrier', 'Carrier', 'carrier'], ['outcome', 'Outcome'], ['n', 'Quotes', 'n'], ['sold_after_quote', 'Bought', 'n'], ['sold_pct', 'Share', 'rate'], ['median_days_to_sale', 'Median days', 'n']]), 6)}
+    ${analyticCard('salesOpen', table(rowsOf('salesOpen'), [['deal_id', 'Deal', (/** @type {number} */ v) => `<td class="mono">${esc(v)}</td>`], ['stage_name', 'Stage'],
+      ['last_quote', 'Last quote', (/** @type {string} */ v) => `<td>${esc(when(v))}</td>`], ['days_since_quote', 'Days', 'n'], ['agents', 'Agents'], ['quotes', 'Quotes', 'n'],
+      ['best_premium', 'Best premium', 'money'], ['session', '', openRow]], { nKey: '_' }), 12)}
+  </div>`;
+}
+
+// ——— the quote lookup ———
+// Its state lives here, not in the snapshot: the view is drawn from it, and a live update doesn't
+// redraw it (render skips the view), so a result being read stays put.
+
+/** @type {{q: string, file: string|null, busy: string|null, error: string|null, result: any, record: any, session: string|null, filter: string}} */
+const look = { q: '', file: null, busy: null, error: null, result: null, record: null, session: null, filter: 'all' };
+
+async function sha256(/** @type {File} */ file) {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function runLookup(/** @type {string} */ q, /** @type {string|null} */ file = null) {
+  Object.assign(look, { q, file, busy: 'Searching the warehouse…', error: null, result: null, record: null, session: null, filter: 'all' });
+  drawLookup();
+  try {
+    const result = await api(`/api/lookup?q=${encodeURIComponent(q)}`);
+    if (look.q !== q) return;
+    look.result = result;
+    const first = look.result.quotes.find((/** @type {any} */ x) => x.session === q) ?? (look.result.quotes.length === 1 ? look.result.quotes[0] : null);
+    look.busy = null;
+    if (first) return openQuote(first.session);
+  } catch (e) { look.error = /** @type {Error} */ (e).message; look.busy = null; }
+  drawLookup();
+}
+
+async function openQuote(/** @type {string} */ session) {
+  Object.assign(look, { session, busy: 'Reading the quote\'s records…', record: null, error: null, filter: 'all' });
+  drawLookup();
+  /** @type {any} */
+  let record = null;
+  /** @type {string|null} */
+  let error = null;
+  try { record = await api(`/api/quote/${encodeURIComponent(session)}`); } catch (e) { error = /** @type {Error} */ (e).message; }
+  // Another quote was opened while this one was read: the newer one wins.
+  if (look.session !== session) return;
+  Object.assign(look, { record, error, busy: null });
+  drawLookup();
+  document.getElementById('record')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+function drawLookup() {
+  if (view !== 'lookup') return;
+  const box = document.getElementById('look-out');
+  if (box) box.innerHTML = lookupOut(); else $('#view').innerHTML = lookupView();
+}
+
+const short = (/** @type {string|null|undefined} */ id) => (id ? `${id.slice(0, 12)}…` : '–');
+const outcomeTag = (/** @type {string} */ o) => `<span class="tag ${o === 'done' ? 'good' : o === 'declined' ? 'bad' : ''}">${esc(o ?? '–')}</span>`;
+const carriersCell = (/** @type {any[]|null} */ cs) => (cs ?? []).map((c) => `<span class="chip">${esc(carrier(c.carrier))} ${outcomeTag(c.outcome)}</span>`).join(' ') || '–';
+const dealsCell = (/** @type {any[]|null} */ ds) => (ds ?? []).map((d) => `<span class="chip mono">${esc(d.deal_id)} <span class="tag ${d.stage_semantics === 'success' ? 'good' : d.stage_semantics === 'failure' ? 'bad' : ''}">${esc(d.stage_name)}</span></span>`).join(' ') || '<span class="fine">no deal</span>';
+
+function lookupView() {
+  return `<div class="grid">
+    ${card({ span: 12, title: 'Find a quote\'s records', body: `
+      <form class="lookup" id="look-form" autocomplete="off">
+        <label class="drop" id="drop" for="look-file">
+          <input type="file" id="look-file" accept="application/pdf,.pdf" hidden>
+          <span class="drop-title">Drop the intake PDF here</span>
+          <span class="fine">or click to choose it. It is hashed on this page (SHA-256), and only the hash is looked up: the file goes nowhere.</span>
+        </label>
+        <div class="lookup-or">
+          <label class="fine" for="look-q">or paste an intake SHA-256, a Bitrix deal id, a session or fill run id, or a problem report's reference (8 characters, as the agent saw it)</label>
+          <div class="lookup-row"><input id="look-q" class="mono" spellcheck="false" placeholder="a deal id, a session id, or a report like 1A2B3C4D" value="${esc(look.file ? '' : look.q)}"><button class="tinted" type="submit">Look up</button></div>
+        </div>
+      </form>`,
+      read: 'The warehouse joins a quote to its intake by the PDF\'s SHA-256, the same byte for byte: a PDF saved again (printed, re-exported) has another hash and won\'t match, so try the deal id. Quotes newer than the warehouse\'s build are not in it yet: Refresh everything (Actions) first.' })}
+    <div class="span-12" id="look-out">${lookupOut()}</div>
+  </div>`;
+}
+
+function lookupOut() {
+  if (look.busy && !look.result) return `<p class="empty">${esc(look.busy)}</p>`;
+  if (look.error && !look.result) return card({ span: 12, title: 'Could not look it up', tone: 'bad', body: `<p class="read">${esc(look.error)}</p>` });
+  const r = look.result;
+  if (!r) return '<p class="empty">Nothing looked up yet.</p>';
+  const built = r.build ? `The warehouse was built ${esc(ago(r.build.built_at))} (${esc(when(r.build.built_at))}); its last event is ${esc(when(r.build.last_event))}.` : '';
+  const what = look.file ? `<b>${esc(look.file)}</b> <span class="mono fine">${esc(short(look.q))}</span>` : `<span class="mono">${esc(look.q)}</span>`;
+  let body;
+  if (r.status === 'found') {
+    body = `<p class="read">${r.quotes.length} quote${r.quotes.length === 1 ? '' : 's'} found by ${esc(r.matched)} for ${what}. ${built}</p>
+      ${table(r.quotes, [['started_at', 'Started', (/** @type {string} */ v) => `<td>${esc(when(v, { year: true }))}</td>`], ['agent', 'Agent'], ['version', 'Build'],
+        ['state', 'State'], ['carriers', 'Carriers', (/** @type {any[]} */ v) => `<td>${carriersCell(v)}</td>`], ['deals', 'Bitrix', (/** @type {any[]} */ v) => `<td>${dealsCell(v)}</td>`],
+        ['corrected', 'Changed', 'n'], ['problems', 'Reports', 'n'],
+        ['is_test', '', (/** @type {boolean} */ v) => `<td>${v ? '<span class="tag warn">test run</span>' : ''}</td>`],
+        ['session', '', (/** @type {string} */ v) => `<td class="act"><button class="${v === look.session ? 'tinted' : 'ghost'} small" data-quote="${esc(v)}">${v === look.session ? 'Open' : 'Records'}</button></td>`]], { nKey: '_' })}`;
+  } else if (r.status === 'loaded') {
+    body = `<p class="read">${what} was loaded in the panel but never taken to a carrier's page, so it is no quote: nothing was filled. ${built}</p>
+      ${table(r.loaded, [['loaded_at', 'Loaded', (/** @type {string} */ v) => `<td>${esc(when(v, { year: true }))}</td>`], ['agent', 'Agent'], ['version', 'Build'], ['session', 'Session', (/** @type {string} */ v) => `<td class="mono">${esc(v)}</td>`]], { nKey: '_' })}`;
+  } else if (r.status === 'on-deal') {
+    const chips = r.deals.map((/** @type {any} */ d) => `<span class="chip mono">${esc(d.deal_id)} ${esc(d.stage_name)}</span>`).join(' ');
+    body = r.query.kind === 'deal'
+      ? `<p class="read">Bitrix deal ${chips} has no quote in this warehouse: none of its intake files was quoted with the tool, or the quote used another copy of the PDF. ${built}</p>`
+      : `<p class="read">No quote used ${what}, but it sits on ${r.deals.length === 1 ? 'a Bitrix deal' : `${r.deals.length} Bitrix deals`}: ${chips}. It was quoted by hand, or from another copy of the PDF. ${built}</p>`;
+  } else {
+    body = `<p class="read">This warehouse has nothing for ${what}. ${built}</p><p class="fine">A quote from after the build: Actions → Refresh everything, then look again. A PDF saved again has another hash: try its Bitrix deal id.</p>`;
+  }
+  const deals = r.status === 'found' && r.deals?.length ? `<p class="fine">On Bitrix: ${dealsCell(r.deals)}</p>` : '';
+  return `<div class="grid">${card({ span: 12, title: r.status === 'found' ? 'Quotes' : 'No quote', tone: r.status === 'found' ? undefined : 'warn', body: body + deals })}
+    ${look.session ? `<div class="span-12" id="record">${recordView()}</div>` : ''}</div>`;
+}
+
+const FILTERS = /** @type {[string, string][]} */ ([['all', 'All answers'], ['changed', 'Changed by the agent'], ['left', 'Left to the agent'], ['autofill', 'Autofill\'s'], ['agent', 'The agent\'s']]);
+
+function recordView() {
+  if (look.busy) return `<p class="empty">${esc(look.busy)}</p>`;
+  if (look.error) return card({ span: 12, title: 'Could not read the quote', tone: 'bad', body: `<p class="read">${esc(look.error)}</p>` });
+  const d = look.record;
+  if (!d) return '';
+  const q = d.quote ?? {};
+  const p = d.profile?.profile ?? {};
+  const counts = { changed: d.answers.filter((/** @type {any} */ a) => a.corrected).length, left: d.answers.filter((/** @type {any} */ a) => a.leftToAgent).length };
+  const shown = d.answers.filter((/** @type {any} */ a) => look.filter === 'all' || (look.filter === 'changed' && a.corrected) || (look.filter === 'left' && a.leftToAgent)
+    || (look.filter === 'autofill' && a.by === 'autofill') || (look.filter === 'agent' && a.by === 'agent'));
+  const sale = d.sales?.[0];
+  const yesNo = (/** @type {unknown} */ v) => (v === true ? 'yes' : v === false ? 'no' : '–');
+  const valueTd = (/** @type {any} */ a, /** @type {'filled'|'value'} */ k) => `<td class="${k === 'value' && a.corrected ? 'changed' : ''}">${a.text && a[k] == null ? `<span class="fine">${k === 'value' && a.matches?.length ? `typed · matches ${esc(a.matches.join(', '))}` : 'typed text (not logged)'}</span>` : esc(a[k] ?? '–')}</td>`;
+  return `<div class="grid">
+    ${card({ span: 8, title: `Quote ${short(d.session)}`, aside: `<span class="fine mono" title="Prints the timeline in a terminal">${esc(d.command)}</span>`, tone: q.is_test ? 'warn' : undefined, body: `
+      <div class="kpi-row">
+        <div class="kpi"><span class="eyebrow">Started</span><span class="kpi-value small">${esc(when(q.started_at, { year: true }))}</span></div>
+        <div class="kpi"><span class="eyebrow">Agent</span><span class="kpi-value small">${esc(q.agent ?? '–')}</span></div>
+        <div class="kpi"><span class="eyebrow">Build</span><span class="kpi-value small">${esc(q.version ?? '–')} <small>${esc(q.channel ?? '')}</small></span></div>
+        <div class="kpi"><span class="eyebrow">Answers changed</span><span class="kpi-value small">${n0(counts.changed)}<small>of ${n0(d.answers.length)}</small></span></div>
+      </div>
+      ${q.is_test ? '<p class="fine thin">A test run: left out of every number.</p>' : ''}
+      <div class="list">
+        ${(q.carriers ?? []).map((/** @type {any} */ c) => `<div class="list-row"><span>${esc(carrier(c.carrier))} ${outcomeTag(c.outcome)}</span><b class="num">${money((q.premiums ?? []).find((/** @type {any} */ x) => x.carrier === c.carrier)?.total)}</b><span class="sub">last page ${esc(c.last_page ?? '–')}${c.logins ? ` · ${n0(c.logins)} logins mid-quote` : ''}</span></div>`).join('') || '<p class="empty">No carrier worked.</p>'}
+      </div>
+      <p class="fine mono">session ${esc(d.session)} · intake ${esc(q.intake_id ?? '–')}</p>` })}
+    ${card({ span: 4, title: 'Bitrix', body: sale ? `
+      <div class="list">${d.sales.map((/** @type {any} */ s) => `<div class="list-row"><span class="mono">Deal ${esc(s.deal_id)}</span><b>${esc(s.stage_name)}</b><span class="sub">${s.client_before ? 'already a client before this quote' : 'new client'}${s.sold_at ? ` · bought ${esc(when(s.sold_at))}, ${n0(s.days_to_sale)} days after the quote` : ' · not bought after this quote'}</span></div>`).join('')}</div>
+      ${d.stages.length ? `<h3>Stage history</h3><div class="list">${d.stages.map((/** @type {any} */ s) => `<div class="list-row"><span>${esc(s.stage_name)}</span><span class="fine">${esc(when(s.moved_at, { year: true }))}</span><span class="sub mono">deal ${esc(s.deal_id)}</span></div>`).join('')}</div>` : ''}` : '<p class="empty">Its intake PDF is on no Bitrix deal pulled.</p>' })}
+    ${card({ span: 12, title: 'What the intake said', body: `<div class="facts">
+      ${[['State', q.state], ['Class', q.business_class], ['Drivers', q.drivers], ['Vehicles', q.vehicles], ['Trailers', q.trailers], ['Vehicle types', (d.profile?.vehicle_types ?? []).join(', ')],
+        ['Coverages asked', (d.profile?.requested ?? []).join(', ')], ['Claims', yesNo(d.profile?.has_claims)], ['Radius', p.operations?.radiusMiles != null ? `${p.operations.radiusMiles} mi` : null],
+        ['Years in business', p.business?.yearsInBusiness], ['DOT · MC', p.business ? `${p.business.dot ?? '–'} · ${p.business.mc ?? '–'}` : null], ['Owner drives', yesNo(p.business?.ownerDrives)]]
+        .map(([k, v]) => `<div><span class="eyebrow">${esc(k)}</span><span>${esc(v === null || v === undefined || v === '' ? '–' : v)}</span></div>`).join('')}
+      </div>
+      ${d.profile?.prior?.length ? `<h3>Prior insurance</h3>${table(d.profile.prior, [['type', 'Type'], ['insurer', 'Insurer'], ['policy_limit', 'Limit'], ['expires', 'Expires']], { nKey: '_' })}` : ''}
+      ${d.profile?.profile_source ? '' : '<p class="fine">This quote predates the intake profile: only the summary logged on load.</p>'}` })}
+    ${card({ span: 12, title: 'What was filled', aside: `<div class="seg" role="group" aria-label="Show">${FILTERS.map(([k, label]) => `<button class="${look.filter === k ? 'on' : ''}" data-filter="${k}">${esc(label)}${k === 'changed' ? ` · ${counts.changed}` : k === 'left' ? ` · ${counts.left}` : ''}</button>`).join('')}</div>`, body: shown.length ? `<div class="table-wrap"><table class="answers"><thead><tr><th>Carrier</th><th>Page</th><th>Question</th><th>Autofill put</th><th>Final answer</th><th>By</th><th>Rule</th><th>Note</th></tr></thead><tbody>
+      ${shown.map((/** @type {any} */ a) => `<tr class="${a.corrected ? 'row-changed' : a.leftToAgent ? 'row-left' : ''}"><td>${esc(carrier(a.carrier))}</td><td class="label" title="${esc(a.page)}">${esc(a.step ?? a.page ?? '–')}</td><td class="label" title="${esc(a.label)}">${esc(a.label ?? '–')}</td>
+        ${a.by === 'autofill' || a.corrected ? valueTd(a, 'filled') : '<td class="fine">–</td>'}${valueTd(a, 'value')}
+        <td><span class="tag ${a.by === 'autofill' ? 'blue' : a.by === 'agent' ? 'warn' : ''}">${esc(a.by ?? 'not seen')}</span></td><td>${esc(a.rule ?? '–')}</td>
+        <td>${a.corrected ? `<span class="tag bad">changed</span> ${esc(a.correction ?? '')}` : a.leftToAgent ? '<span class="tag warn">left to the agent</span>' : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="empty">No answers match.</p>',
+      read: 'One row per question and unit, as the weekly review reads the quote (finalAnswers): what autofill put, the answer it ended with, and who gave it. Changed: the agent changed autofill\'s answer. Left to the agent: no rule knew the question, or a required one autofill couldn\'t answer. Typed text is never logged, so a text answer shows only whether it matched the intake.' })}
+    ${card({ span: 6, title: 'What the fill could not do', tone: d.problems.length || d.errors.length ? 'warn' : undefined, body: d.problems.length || d.errors.length ? `<div class="list">
+      ${d.errors.map((/** @type {any} */ e) => `<div class="list-row"><span><span class="tag bad">error</span> ${esc(e.error ?? '')}</span><span class="fine">${esc(when(e.t))}</span><span class="sub">${esc(carrier(e.carrier))} · ${esc(e.page ?? '')}</span></div>`).join('')}
+      ${d.problems.slice(0, 120).map((/** @type {any} */ x) => `<div class="list-row"><span><span class="tag ${x.result === 'failed' ? 'bad' : 'warn'}">${esc(x.result)}</span> ${esc(x.label ?? '?')}</span><span class="fine">${esc(when(x.t))}</span><span class="sub">${esc(carrier(x.carrier))} · ${esc(x.step ?? x.page ?? '')}${x.reason ? ` · ${esc(x.reason)}` : ''}</span></div>`).join('')}
+      </div>` : '<p class="empty">Every field the fill tried, it set.</p>' })}
+    ${card({ span: 6, title: 'Problem reports', tone: d.reports.length ? 'bad' : undefined, body: d.reports.length ? `<div class="list">${d.reports.map((/** @type {any} */ r) => `
+      <div class="list-row"><span>${esc(r.text || '(no text)')}</span><span class="fine">${esc(when(r.t))}</span><span class="sub">${esc(carrier(r.carrier))} · ${esc(r.page ?? '')}${r.run ? ` · its fill: ${n0(r.run.filled)} filled, ${n0(r.run.failed)} failed, ${n0(r.run.leftRequired)} left${r.run.blockers?.length ? `, held by ${esc(r.run.blockers.join('; '))}` : ''}` : ' · no fill on its page in the 5 minutes before'}</span></div>`).join('')}</div>` : '<p class="empty">The agent reported nothing on this quote.</p>' })}
+    ${card({ span: 12, title: 'Timeline', aside: `<span class="fine">${n0(d.timelineTotal)} events${d.timelineTotal > d.timeline.length ? `, first ${n0(d.timeline.length)} shown` : ''}</span>`, body: `<details class="timeline"><summary>Show every page, fill, change and click in order</summary>
+      <div class="table-wrap"><table><thead><tr><th>Time</th><th class="n">+s</th><th>Carrier</th><th>What</th></tr></thead><tbody>
+      ${d.timeline.map((/** @type {any} */ t) => `<tr class="t-${esc(t.type)}"><td class="mono">${esc(when(t.t))}</td><td class="n">${esc(t.gapS.toFixed(1))}</td><td>${esc(carrier(t.carrier))}</td><td class="what">${esc(t.text)}</td></tr>`).join('')}
+      </tbody></table></div></details>` })}
   </div>`;
 }
 
@@ -314,6 +526,9 @@ function head() {
   const alerts = f.filter((/** @type {any} */ x) => x.level === 'alert').length;
   const note = (/** @type {string} */ id, /** @type {string} */ text, /** @type {string} */ state = '') => { $(`#note-${id}`).textContent = text; $(`#tab-${id}`).dataset.state = state; };
   note('overview', alerts ? `${alerts} need action` : `${f.length} findings`, alerts ? 'bad' : f.length ? 'warn' : 'good');
+  const sl = rowsOf('sales')[0];
+  note('sales', sl?.on_a_deal ? `${n0(sl.sold_after_quote)} bought after a quote` : 'no Bitrix', sl?.on_a_deal ? '' : 'warn');
+  note('lookup', look.record ? `quote ${short(look.session)}` : 'by intake PDF');
   note('analytics', snap.analytics?.ok ? `${n0(rowsOf('overview')[0]?.quotes)} quotes` : 'no warehouse', snap.analytics?.ok ? '' : 'warn');
   const week = (ops?.totals ?? []).find((/** @type {any} */ x) => x.window === '7d');
   note('usage', ops ? `${n0(week?.quotes)} quotes this week` : 'no log', ops ? '' : 'warn');
@@ -321,12 +536,17 @@ function head() {
   note('actions', running ? `${running.label}…` : 'idle', running ? 'warn' : '');
 }
 
-const VIEWS = /** @type {Record<string, () => string>} */ ({ overview, analytics, usage, server, actions });
-function render() {
+const VIEWS = /** @type {Record<string, () => string>} */ ({ overview, sales, lookup: lookupView, analytics, usage, server, actions });
+const KEYS = /** @type {Record<string, string>} */ ({ 1: 'overview', 2: 'sales', 3: 'lookup', 4: 'analytics', 5: 'usage', 6: 'server', 7: 'actions' });
+let drawn = '';
+/** Draws the view. A live update (not `fresh`) leaves the Lookup view as it is: its result is the reader's, not the snapshot's. */
+function render(fresh = false) {
   if (!snap) return;
   head();
   if (!VIEWS[view]) view = 'overview';
   for (const tab of document.querySelectorAll('.step')) tab.setAttribute('aria-selected', String(/** @type {HTMLElement} */ (tab).dataset.view === view));
+  if (view === 'lookup' && drawn === 'lookup' && !fresh) return;
+  drawn = view;
   const scroll = window.scrollY;
   const open = [...document.querySelectorAll('details.how[open]')].map((d) => d.closest('.card')?.querySelector('h2')?.textContent);
   $('#view').innerHTML = VIEWS[view]();
@@ -349,9 +569,12 @@ async function load() {
 const soon = () => { clearTimeout(pending); pending = window.setTimeout(load, 400); };
 
 document.addEventListener('click', async (ev) => {
-  const el = /** @type {HTMLElement|null} */ ((/** @type {HTMLElement} */ (ev.target)).closest('[data-view],[data-run],[data-stop],[data-show],#refresh'));
+  const el = /** @type {HTMLElement|null} */ ((/** @type {HTMLElement} */ (ev.target)).closest('[data-view],[data-run],[data-stop],[data-show],[data-lookup],[data-quote],[data-filter],#refresh'));
   if (!el) return;
-  if (el.dataset.view) { view = el.dataset.view; history.replaceState(null, '', `#${view}`); render(); $('#view').focus({ preventScroll: true }); return; }
+  if (el.dataset.view) { view = el.dataset.view; history.replaceState(null, '', `#${view}`); render(true); $('#view').focus({ preventScroll: true }); return; }
+  if (el.dataset.lookup) { view = 'lookup'; history.replaceState(null, '', '#lookup'); render(true); window.scrollTo(0, 0); runLookup(el.dataset.lookup); return; }
+  if (el.dataset.quote) { openQuote(el.dataset.quote); return; }
+  if (el.dataset.filter) { look.filter = el.dataset.filter; drawLookup(); return; }
   if (el.id === 'refresh') { el.setAttribute('disabled', ''); try { await api('/api/refresh', { method: 'POST' }); await load(); } finally { el.removeAttribute('disabled'); } return; }
   if (el.dataset.show) { shownRun = el.dataset.show; const run = await api(`/api/runs/${encodeURIComponent(shownRun)}`); const i = snap.runs.findIndex((/** @type {any} */ r) => r.id === run.id); if (i >= 0) snap.runs[i].tail = run.lines; render(); return; }
   if (el.dataset.stop) { await api('/api/stop', { method: 'POST' }); return; }
@@ -390,9 +613,38 @@ function ask(/** @type {string} */ label, /** @type {string} */ does, /** @type 
 
 document.addEventListener('keydown', (ev) => {
   if (ev.target instanceof HTMLInputElement || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-  const keys = /** @type {Record<string, string>} */ ({ 1: 'overview', 2: 'analytics', 3: 'usage', 4: 'server', 5: 'actions' });
-  if (keys[ev.key]) { view = keys[ev.key]; history.replaceState(null, '', `#${view}`); render(); }
+  if (KEYS[ev.key]) { view = KEYS[ev.key]; history.replaceState(null, '', `#${view}`); render(true); }
 });
+
+// The lookup's form: a pasted id, or a PDF chosen or dropped (hashed here; only the hash is sent).
+document.addEventListener('submit', (ev) => {
+  if (/** @type {HTMLElement} */ (ev.target).id !== 'look-form') return;
+  ev.preventDefault();
+  const q = /** @type {HTMLInputElement} */ ($('#look-q')).value.trim();
+  if (q) runLookup(q);
+});
+async function lookFile(/** @type {File|undefined} */ file) {
+  if (!file) return;
+  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { Object.assign(look, { error: `${file.name} is not a PDF.`, result: null, file: null }); drawLookup(); return; }
+  runLookup(await sha256(file), file.name);
+}
+document.addEventListener('change', (ev) => {
+  const input = /** @type {HTMLInputElement} */ (ev.target);
+  if (input.id === 'look-file') { lookFile(input.files?.[0]); input.value = ''; }
+});
+// A file dragged anywhere on the page is caught, so a drop that misses the zone doesn't open the PDF
+// in the tab; only a drop on the zone is looked up.
+for (const type of ['dragover', 'dragleave', 'drop']) {
+  window.addEventListener(type, (ev) => {
+    const dt = /** @type {DragEvent} */ (ev).dataTransfer;
+    if (!dt || ![...dt.types].includes('Files')) return;
+    ev.preventDefault();
+    const drop = /** @type {HTMLElement|null} */ ((/** @type {HTMLElement} */ (ev.target)).closest?.('#drop'));
+    if (type === 'dragover') dt.dropEffect = drop ? 'copy' : 'none';
+    document.getElementById('drop')?.classList.toggle('over', type === 'dragover' && !!drop);
+    if (type === 'drop' && drop) lookFile(dt.files?.[0]);
+  });
+}
 
 const stream = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
 stream.addEventListener('update', soon);

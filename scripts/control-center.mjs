@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The control center's web page on this computer (docs/control-center.md): the usage server, what
-// agents did, the warehouse's analytics and the maintenance commands, at http://127.0.0.1:8790.
+// agents did, the warehouse's analytics, Bitrix sales, one quote's records, and the maintenance
+// commands, at http://127.0.0.1:8790.
 // It listens on 127.0.0.1 only and holds client data from the warehouse (initials, states,
 // labels): keep it on this computer. The terminal screen is npm run cc:tui.
 //
@@ -90,6 +91,17 @@ export function handler(center, { port, token }) {
     if (req.method === 'GET' && runMatch) {
       const run = center.runner.runs().find((r) => r.id === runMatch[1]);
       return run ? json(200, run) : json(404, { error: 'No such run' });
+    }
+    // The quote lookup: an intake PDF's SHA-256 (the page hashes the file; the file never comes
+    // here), a deal id, or a session, fill run or problem report id; then one quote's records.
+    if (req.method === 'GET' && (url.pathname === '/api/lookup' || url.pathname.startsWith('/api/quote/'))) {
+      try {
+        if (url.pathname === '/api/lookup') return json(200, await center.lookup(url.searchParams.get('q')));
+        return json(200, await center.quote(decodeURIComponent(url.pathname.slice('/api/quote/'.length))));
+      } catch (e) {
+        const status = /** @type {any} */ (e).status;
+        return json(status ?? 500, { error: status ? /** @type {any} */ (e).message : `The warehouse could not be read: ${String(/** @type {any} */ (e)?.message ?? e).split('\n')[0].slice(0, 200)}` });
+      }
     }
     if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
     let body = /** @type {any} */ ({});

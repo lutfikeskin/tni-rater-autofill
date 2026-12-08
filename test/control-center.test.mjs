@@ -18,6 +18,7 @@ import { liveFacts, liveHistory, readLive } from '../scripts/lib/control-center/
 import { checksOf } from '../scripts/lib/control-center/github.mjs';
 import { centerOptions } from '../scripts/lib/control-center/center.mjs';
 import { handler } from '../scripts/control-center.mjs';
+import { lookup, queryKind, quoteRecord } from '../scripts/lib/control-center/lookup.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cc-'));
@@ -37,7 +38,7 @@ function history() {
     for (const [carrier, total] of premiums) {
       e(session, { type: 'page_view', carrier, page: carrier === 'geico' ? 'quote' : 'BusinessOwnerInfo', step: carrier === 'geico' ? 'Vehicles' : undefined }, agent);
       e(session, { type: 'fill_field', carrier, page: carrier === 'geico' ? 'quote' : 'BusinessOwnerInfo', q: '1A', key: 'ref:Radius', label: 'Radius', controlKind: 'select', result: 'filled', shown: '500 miles', source: 'standard', path: 'operations.radiusMiles' }, agent);
-      e(session, { type: 'fill_run', carrier, page: carrier === 'geico' ? 'quote' : 'BusinessOwnerInfo', filled: 1, failed: 0, blockers: 0, blockerList: [] }, agent);
+      e(session, { type: 'fill_run', run: `run-${session}-${carrier}`, carrier, page: carrier === 'geico' ? 'quote' : 'BusinessOwnerInfo', filled: 1, failed: 0, blockers: 0, blockerList: [] }, agent);
       e(session, { type: 'quote_premium', carrier, page: carrier === 'geico' ? 'quote' : 'CoveragesRates', step: carrier === 'geico' ? 'Quote & Coverages' : null, total, termMonths: 12, dueToday: null, payments: null, payment: null }, agent);
     }
   };
@@ -46,6 +47,8 @@ function history() {
   quote('q-c3', 'FL', [['progressive', 5000]]);
   // The agent changed autofill's answer on the FL quote.
   e('q-c3', { type: 'field_change', carrier: 'progressive', page: 'BusinessOwnerInfo', q: '1A', key: 'ref:Radius', label: 'Radius', kind: 'select', by: 'agent', autofilled: true, vsAutofill: 'different', from: '500 miles', to: '300 miles' });
+  // A problem report on the second quote, naming its fill run.
+  e('q-b2', { type: 'problem_report', id: 'c0ffee12-0000-4000-8000-0000000000b2', carrier: 'geico', page: 'quote', run: 'run-q-b2-geico', text: 'Radius looks wrong' });
   // The maintainer's test quote: priced cheaper than anything, so a leak would show.
   quote('q-t9', 'OH', [['geico', 1], ['progressive', 2]], 'ZZ');
   return events;
@@ -111,6 +114,8 @@ test('sales 60-day rate counts only quotes whose full 60 days have passed (no re
     { id: crypto.randomUUID(), t: '2026-09-01T14:01:00Z', receivedAt: '2026-09-01T14:01:01Z', session: s, v: '0.9.40', channel: 'store', agent: 'AB', install: 'i1', intakeId: hex(h), type: 'page_view', carrier: 'geico', page: 'quote', step: 'Vehicles' },
   ];
   events.push(...old('q-old1', 'd4'), ...old('q-old2', 'e5'));
+  // An intake loaded and never taken to a carrier: no quote.
+  events.push({ id: crypto.randomUUID(), t: '2026-11-04T14:00:00Z', receivedAt: '2026-11-04T14:00:01Z', session: 'q-noc', v: '0.9.40', channel: 'store', agent: 'AB', install: 'i1', intakeId: hex('f6'), type: 'intake_loaded', state: 'TX', businessClass: 'Expediter', vehicleTypes: [], counts: {}, coverages: [] });
   fs.mkdirSync(path.join(dir, 'events'));
   fs.writeFileSync(path.join(dir, 'events', '2026-11-03.jsonl'), events.map((x) => JSON.stringify(x)).join('\n') + '\n');
   const stored = readEvents([dir]);
@@ -133,7 +138,9 @@ test('sales 60-day rate counts only quotes whose full 60 days have passed (no re
     { session: 'q-old2', deal_id: 4, matched_by: 'intake_pdf' },
   ];
   const file = path.join(dir, 'warehouse.duckdb');
-  await writeWarehouse(file, { events: eventRows(stored), ...rows, deals, deal_stages, deal_intakes: [], quote_deals, build_info: [{ built_at: '2026-11-15T00:00:00Z', commit: 'test', dirty: false, sources: [dir], events: stored.length, quotes: rows.quotes.length, test_quotes: 1, test_list: 'test', first_event: null, last_event: null, bitrix_pulled_at: '2026-11-15T00:00:00Z', bitrix_since: '2026-08-01T00:00:00Z' }] });
+  deals.push({ deal_id: 5, category: 0, stage: 'NEW', stage_name: 'Open', stage_semantics: 'process', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-05T00:00:00Z', closed: false });
+  const deal_intakes = [{ deal_id: 1, file_id: 11, intake_id: hex('a1') }, { deal_id: 5, file_id: 51, intake_id: hex('a7') }];
+  await writeWarehouse(file, { events: eventRows(stored), ...rows, deals, deal_stages, deal_intakes, quote_deals, build_info: [{ built_at: '2026-11-15T00:00:00Z', commit: 'test', dirty: false, sources: [dir], events: stored.length, quotes: rows.quotes.length, test_quotes: 1, test_list: 'test', first_event: null, last_event: null, bitrix_pulled_at: '2026-11-15T00:00:00Z', bitrix_since: '2026-08-01T00:00:00Z' }] });
   const r = await runAnalytics(file, { names: ['sales'] });
   const s = r.results.sales.rows[0];
   assert.equal(s.on_a_deal, 4);
@@ -141,6 +148,30 @@ test('sales 60-day rate counts only quotes whose full 60 days have passed (no re
   assert.equal(s.known_60d, 2, 'only q-old1 and q-old2 are 60 days past quote');
   assert.equal(s.sold_60d, 1, 'recent winner q-a1 excluded from mature 60d rate');
   assert.equal(s.sold_60d_pct, 50);
+  // The quote lookup by deal: its quotes; a deal no quote used; a PDF on a deal only; a PDF loaded, never quoted.
+  const d1 = await lookup(file, '1');
+  assert.deepEqual([d1.status, d1.matched, d1.quotes.map((/** @type {any} */ q) => q.session), d1.deals[0].stage_name], ['found', 'deal', ['q-a1'], 'Sold']);
+  assert.deepEqual(d1.quotes[0].deals.map((/** @type {any} */ d) => d.deal_id), [1]);
+  const d5 = await lookup(file, '5');
+  assert.deepEqual([d5.status, d5.deals.map((/** @type {any} */ d) => d.deal_id)], ['on-deal', [5]]);
+  const pdf = await lookup(file, hex('a7'));
+  assert.deepEqual([pdf.status, pdf.deals.map((/** @type {any} */ d) => d.deal_id)], ['on-deal', [5]]);
+  const byA1 = await lookup(file, hex('a1'));
+  assert.deepEqual([byA1.status, byA1.deals.map((/** @type {any} */ d) => d.deal_id)], ['found', [1]], 'its quote, and the deal holding the PDF');
+  const noc = await lookup(file, hex('f6'));
+  assert.deepEqual([noc.status, noc.loaded.map((/** @type {any} */ l) => l.session)], ['loaded', ['q-noc']]);
+  assert.equal((await lookup(file, '99')).status, 'unseen');
+  const rec = await quoteRecord(file, 'q-a1');
+  assert.deepEqual(rec.sales.map((/** @type {any} */ x) => [x.deal_id, x.client_before, !!x.sold_at]), [[1, false, true]]);
+  assert.deepEqual(rec.stages.map((/** @type {any} */ x) => x.stage_name), ['Sold']);
+  // The Sales view's queries on the same deals: a client is a deal, and a renewal is kept apart.
+  const v = await runAnalytics(file, { names: ['salesWeekly', 'salesStages', 'salesRecent', 'salesOpen', 'salesAgents', 'bitrixSold'] });
+  for (const [name, x] of Object.entries(v.results)) assert.equal(x.error, undefined, `${name}: ${x.error}`);
+  assert.deepEqual(v.results.salesRecent.rows.map((/** @type {any} */ x) => [x.deal_id, x.session]), [[1, 'q-a1'], [3, 'q-old1']], 'newest sale first, with the quote to open');
+  assert.deepEqual(v.results.salesOpen.rows.map((/** @type {any} */ x) => x.deal_id), [2], 'the open deal quoted within 60 days; the lost and sold ones are not');
+  assert.equal(v.results.salesAgents.rows[0].n, 4);
+  assert.equal(v.results.salesAgents.rows[0].sold, 2);
+  assert.deepEqual(v.results.bitrixSold.rows.map((/** @type {any} */ x) => [x.sold, x.quoted_by_tool]), [[1, 1], [1, 1]]);
 });
 
 test('a missing warehouse is reported, not thrown; a bad time zone name is refused', async () => {
@@ -270,6 +301,57 @@ test('the web page answers this computer only, and runs nothing without its toke
   assert.equal((await call('POST', '/api/actions/deployServer', { 'x-cc-token': token }, '{}')).status, 428);
   assert.equal((await call('POST', '/api/actions/serverCheck', { 'x-cc-token': token, origin: 'http://127.0.0.1:8790' }, '{}')).status, 202);
   assert.deepEqual(runs, ['serverCheck']);
+  // The quote lookup: behind the token, and a bad query is the center's 400, not a 500.
+  center.lookup = async (/** @type {unknown} */ q) => { if (!queryKind(q)) throw Object.assign(new Error('Give an intake'), { status: 400 }); return { status: 'unseen', q }; };
+  center.quote = async (/** @type {string} */ s) => { if (s !== 'q-a1') throw Object.assign(new Error('Not a session id.'), { status: 400 }); return { session: s }; };
+  assert.equal((await call('GET', '/api/lookup?q=424242')).status, 401);
+  assert.equal((await call('GET', '/api/lookup?q=424242', { 'x-cc-token': token })).status, 200);
+  assert.equal((await call('GET', `/api/lookup?q=${encodeURIComponent("x' OR 1=1")}`, { 'x-cc-token': token })).status, 400);
+  assert.equal((await call('GET', '/api/quote/q-a1', { 'x-cc-token': token })).status, 200);
+  assert.equal((await call('GET', '/api/quote/..%2Fetc', { 'x-cc-token': token })).status, 400);
+  center.quote = async () => { throw new Error('IO Error: database is locked\nmore'); };
+  const broken = await call('GET', '/api/quote/q-a1', { 'x-cc-token': token });
+  assert.equal(broken.status, 500);
+  assert.match(JSON.parse(broken.body).error, /^The warehouse could not be read: IO Error: database is locked$/);
+});
+
+test('the quote lookup finds a quote by its intake hash, session, fill run or report, and reads what was filled', async () => {
+  const { file } = await buildWarehouse();
+  assert.deepEqual(queryKind(` ${'A1'.repeat(32)} `), { kind: 'intake', value: 'a1'.repeat(32) });
+  assert.deepEqual(queryKind('424242'), { kind: 'deal', value: '424242' });
+  assert.equal(queryKind('a b'), null);
+  await assert.rejects(lookup(file, "'; DROP TABLE quotes; --"), /intake PDF/);
+
+  const byIntake = await lookup(file, hex('c3'));
+  assert.equal(byIntake.status, 'found');
+  assert.deepEqual(byIntake.quotes.map((/** @type {any} */ q) => q.session), ['q-c3']);
+  assert.equal(byIntake.quotes[0].corrected, 1, 'its one corrected answer');
+  assert.deepEqual(byIntake.quotes[0].carriers.map((/** @type {any} */ c) => c.carrier), ['progressive']);
+  assert.equal(byIntake.quotes[0].premiums[0].total, 5000);
+
+  const test = await lookup(file, 'q-t9');
+  assert.equal(test.quotes[0].is_test, true, 'a test run is found, and marked');
+  assert.equal((await lookup(file, hex('ff'))).status, 'unseen');
+  assert.equal((await lookup(file, 'no-such-session')).status, 'unseen');
+  const byRun = await lookup(file, 'run-q-b2-geico');
+  assert.deepEqual([byRun.matched, byRun.quotes[0]?.session], ['fill run', 'q-b2']);
+  const byReport = await lookup(file, 'c0ffee12-0000-4000-8000-0000000000b2');
+  assert.deepEqual([byReport.matched, byReport.quotes[0]?.session, byReport.quotes[0]?.problems], ['problem report', 'q-b2', 1]);
+  const byRef = await lookup(file, 'C0FFEE12');
+  assert.deepEqual([byRef.matched, byRef.quotes[0]?.session], ['problem report', 'q-b2'], 'the reference the panel showed the agent');
+  assert.equal((await lookup(file, 'a1b2c3d4')).status, 'unseen');
+  const b2 = await quoteRecord(file, 'q-b2');
+  assert.deepEqual(b2.reports.map((/** @type {any} */ r) => [r.text, r.run?.run, r.run?.filled]), [['Radius looks wrong', 'run-q-b2-geico', 1]]);
+
+  const rec = await quoteRecord(file, 'q-c3');
+  const radius = rec.answers.find((/** @type {any} */ a) => a.label === 'Radius');
+  assert.deepEqual([radius.filled, radius.value, radius.by, radius.rule, radius.corrected], ['500 miles', '300 miles', 'agent', 'standard', true]);
+  assert.equal(rec.quote.state, 'FL');
+  assert.ok(rec.timeline.some((/** @type {any} */ t) => t.type === 'field_change'));
+  assert.equal(rec.command, 'npm run session -- q-c3');
+  await assert.rejects(quoteRecord(file, 'nope'), /no quote/);
+  await assert.rejects(quoteRecord(file, '../x'), /Not a session id/);
+  await assert.rejects(lookup(path.join(tmp(), 'none.duckdb'), 'q-a1'), /No warehouse/);
 });
 
 test('the usage server reading: no token, a refusal, a reading, and events per poll across a restart', async () => {
