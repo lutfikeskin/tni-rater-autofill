@@ -191,7 +191,7 @@ function extractFunction(name) {
         // an edit is filed under (changeScopes, unitScope: GEICO's by the forms on screen). The
         // panel's cards come along as data (issueSaid), an intake field's box as data (fieldSaid), and the report's rows as data (report-rows.js,
         // answerOf); drawRow only counts a draw (report-view.jsx draws them, test/panel).
-        for (const helper of ['finishLeftOk', 'itemsLeft', 'tabMaps', 'fillContext', 'staleFill', 'fillCurrent', 'noteStaleFill', 'logFill', 'fillErrorText', 'fillErrorMessage', 'logFillError', 'fillTimeline', 'stepOfResults', 'tabStep', 'stopNoteFor', 'fillSkip', 'fillSkipBy', 'formScoped', 'changeScopes', 'pageEditScope', 'pageEditScopes', 'hasAgentPageEdit', 'unitScope', 'issueSaid', 'fieldSaid', 'answerRecord', 'needRecord', 'needId', 'rowHead', 'rowClass', 'setHead', 'settleRow', 'reopenRow', 'showLive', 'leftOf', 'worthRank', 'listCounts', 'defaultFilter', 'drawRow', 'drawList', 'drawRowNow', 'answerOf', 'answerSource', 'nowSaid', 'optionsSaid', 'needSay', 'stepOf', 'answerSources', 'groupRows', 'choicesOf', 'pdfAvailable', 'scrollBehavior', 'pageMoved', 'notePageMoved', 'noteTabLeft', 'filledReport', 'firstUnits', 'finishingAction', 'fillShown', 'fillingSaid', 'fillShare', 'continuedKey', 'logFieldChanges', 'isCoalescedText', 'formsKeyOf', 'samePendingText', 'shouldFlushBefore']) {
+        for (const helper of ['finishLeftOk', 'itemsLeft', 'tabMaps', 'fillContext', 'staleFill', 'fillCurrent', 'noteStaleFill', 'logFill', 'fillErrorText', 'fillErrorMessage', 'logFillError', 'fillTimeline', 'stepOfResults', 'tabStep', 'stopNoteFor', 'stopPageRefusal', 'fillSkip', 'fillSkipBy', 'formScoped', 'changeScopes', 'pageEditScope', 'pageEditScopes', 'hasAgentPageEdit', 'unitScope', 'issueSaid', 'fieldSaid', 'answerRecord', 'needRecord', 'needId', 'rowHead', 'rowClass', 'setHead', 'settleRow', 'reopenRow', 'showLive', 'leftOf', 'worthRank', 'listCounts', 'defaultFilter', 'drawRow', 'drawList', 'drawRowNow', 'answerOf', 'answerSource', 'nowSaid', 'optionsSaid', 'needSay', 'stepOf', 'answerSources', 'groupRows', 'choicesOf', 'pdfAvailable', 'scrollBehavior', 'pageMoved', 'notePageMoved', 'noteTabLeft', 'filledReport', 'firstUnits', 'finishingAction', 'fillShown', 'fillingSaid', 'fillShare', 'continuedKey', 'logFieldChanges', 'isCoalescedText', 'formsKeyOf', 'samePendingText', 'shouldFlushBefore']) {
           if (name !== helper && new RegExp(`\\b${helper}\\(`).test(source) && !new RegExp(`function ${helper}\\(`).test(source)) source += `\n${extractFunction(helper)}`;
         }
         // Free-text field_change coalescer state (sidepanel/panel/usage.js, #587).
@@ -5411,6 +5411,45 @@ test('a stop page the tab showed before this client was loaded is not said of th
   assert.match(JSON.stringify(t.note()), /already has a commercial auto policy with Progressive/);
 });
 
+test('Progressive payment stopPages refuse fills, show a quiet yours card, and never capture page_layout (W51-03)', async () => {
+  const paymentPages = ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary'];
+  for (const page of paymentPages) {
+    const t = stopHarness(page);
+    t.state.tab.carrier = progressive;
+    await t.context.fillPage({ auto: 'page' });
+    await t.context.fillPage();
+    t.context.scheduleAutoFill(page);
+    await t.context.autoFill(page);
+    assert.deepEqual(t.kits, [], `${page}: kit never runs`);
+    assert.deepEqual(t.timers, [], `${page}: no follow-up fill scheduled`);
+    assert.equal(t.context.aiActionCurrent({ intake: t.state.intake, tabId: 4, tabUrl: t.state.tab.url, page }, []), false, `${page}: Luna not asked`);
+    t.context.showStopPage();
+    const text = JSON.stringify(t.note());
+    assert.match(text, /"tone":"quiet"/, `${page}: quiet card, not red refusal`);
+    assert.match(text, /Payment is yours/, `${page}: shows payment stop note`);
+    assert.doesNotMatch(text, /stopped this quote/, `${page}: never claims carrier refused`);
+
+    // Dock shows phase 'yours', unlike DeclinationNotice which shows 'stopped'.
+    const dockCtx = {
+      state: { tab: { id: 4, url: t.state.tab.url, carrier: progressive }, intake: { record: t.state.intake.record, warnings: [], done: [] }, reports: new Map(), autoPages: new Set(), doneActions: new Set(), stopScreens: new Map(), view: 'page', tabSteps: new Map() },
+      inExtension: true, pageOf: () => page, onQuotePage: () => true, checkShown: () => false,
+      fillShown: () => false, fillingSaid: () => ({}), ratersFor: () => [], ratersSaid: () => '',
+      stateIssue: () => null, defaultsHold: () => false, quoteOwnerIssue: () => null, showReport: () => null,
+      quoteFinished: () => false, pendingAi: () => [], tabStep: () => '',
+    };
+    vm.runInNewContext(extractFunction('dockFor'), dockCtx);
+    const dock = dockCtx.dockFor();
+    assert.equal(dock.phase, 'yours', `${page}: dock phase is yours`);
+
+    // captureLayout skips stopPages before calling runKit or logging page_layout.
+    const lh = layoutHarness(() => [{ q: '1', kind: 'text', label: 'Card number' }]);
+    lh.context.state.tab = { id: 1, url: page, carrier: progressive };
+    await lh.context.recordLayout(page, 'arrived');
+    assert.deepEqual(lh.context.runs, [], `${page}: runKit capture not called`);
+    assert.deepEqual(lh.logged, [], `${page}: zero page_layout events logged`);
+  }
+});
+
 test('pages that are not stop pages are still filled and followed up', async () => {
   const t = stopHarness('BusinessOwnerInfo');
   t.context.scheduleAutoFill('BusinessOwnerInfo');
@@ -8452,11 +8491,11 @@ test('a stop is the carrier\'s stop page or, on a one-address application, a ste
   delete state.tabSteps;
   assert.equal(context.stopNoteFor(geico, '/quote'), null);
   assert.equal(context.stopNoteFor(undefined, '/quote'), null);
-  // Every other check goes through it: only its own lookup, the stop page's arrival log and the
+  // Every other check goes through it: only its own lookup, the stop page's arrival log, the
   // wording of the stop page's card and of the dock (once stopNoteFor said it's a stop; the dock's
-  // with a stop screen marked `stopped`, W44-04) read stopPages.
-  assert.equal((SIDEPANEL.match(/stopPages\?\.\[/g) ?? []).length, 4);
-  assert.match(extractFunction('dockFor'), /if \(stopNoteFor\(carrier, page, step\)\) \{\s+const screen = [^;]+;\s+if \(carrier\.stopPages\?\.\[page\] \|\| carrier\.stopButtons\?\.\[screen\]\?\.stopped\)/);
+  // with a stop screen marked `stopped`, W44-04), and captureLayout skipping stopPages read stopPages.
+  assert.equal((SIDEPANEL.match(/stopPages\?\.\[/g) ?? []).length, 5);
+  assert.match(extractFunction('dockFor'), /if \(stopNoteFor\(carrier, page, step\)\) \{\s+const screen = [^;]+;\s+if \(stopPageRefusal\(carrier\.stopPages\?\.\[page\]\) \|\| carrier\.stopButtons\?\.\[screen\]\?\.stopped\)/);
 });
 
 // The stop harness on GEICO's quote: the tab on `step` (as noteStep heard it).
