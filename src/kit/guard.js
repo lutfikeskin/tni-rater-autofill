@@ -8,6 +8,7 @@ import { closestOwn, withAdapter } from './adapter.js';
 /** @import { FailCode } from '../../types.js' */
 
 export const EDIT_HALT = 'An agent edit interrupted filling. Review before resuming.';
+export const BUTTON_HALT = 'You clicked a button that changed the page during filling. Review before resuming.';
 export const EDIT_HALT_ANSWERS = 'an agent edit interrupted applying the answers; review the page, then request fresh suggestions';
 export const STOP_HALT = 'You stopped the fill. Nothing more was filled or clicked.';
 export const STOP_STEP_HALT = 'This step is yours: nothing is filled or clicked here.';

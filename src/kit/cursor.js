@@ -20,7 +20,7 @@ import {
 } from "./actions.js";
 import { mark, clear } from "./marks.js";
 import { makePager, setFillUnits, getFillUnits, setKnownUnitMarkers, unitFormsNow } from "./units.js";
-import { guardEdits, EDIT_HALT, STOP_HALT, STOP_STEP_HALT, STEP_UNREAD_HALT } from "./guard.js";
+import { guardEdits, EDIT_HALT, BUTTON_HALT, STOP_HALT, STOP_STEP_HALT, STEP_UNREAD_HALT } from "./guard.js";
 import { kitTrace } from "./trace.js";
 import {
   assign, matchOption, holdingCondition, moneyTokens, businessNameKey, uniqueBusinessNames,
@@ -224,6 +224,8 @@ export function resolveItems(report, plan) {
  * @property {boolean} unreadStep
  * @property {boolean} premiumRejected
  * @property {boolean} agentPressed
+ * @property {Set<string> | null} agentPressTargets
+ * @property {boolean} haltedByButton
  */
 /**
  * One round of a fill: what its answering passes (`answerPasses`) and the steps after them change
@@ -444,7 +446,12 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
   state.lastAnswered = null;
   state.judgedTo = Infinity;
   state.provisionalLeft = 0;
-  const halt = (reason) => { state.report.halted = true; state.report.reason = reason; delete state.report.openDocumentUrl; };
+  const halt = (reason) => {
+    state.report.halted = true;
+    state.report.reason = reason;
+    if (reason === BUTTON_HALT) state.haltedByButton = true;
+    delete state.report.openDocumentUrl;
+  };
   // A wait that ended unsettled: the fill halts for it, unless it ended because the fill had stopped
   // already (Stop, or the agent's edit), whose reason stays.
   const stalled = (reason) => { if (!state.report.halted) halt(reason); };
@@ -539,8 +546,13 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
   // check as in the wait: either way the fill lets go as it throws (CodeRabbit on #478).
   let settled;
   try {
-    const fresh = !!left && serverBacked && Date.now() - left.at < SETTLED_FRESH_MS && !pageBusy() && currentPage() === left.page && signature() === left.sig;
-    settled = await settle({ quietMs: fresh ? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: true });
+    const sig = signature();
+    // Blank/tile-only pages (no fields: MostCommonVehicles, MostCommonTrailers) and hidden tabs
+    // (where Chrome suspends rAF and throttles timers) take the full 400 ms start settle rather
+    // than reusing the previous page's quiet window, so post-render tile wiring finishes first.
+    const visible = typeof document.visibilityState !== 'string' || document.visibilityState !== 'hidden';
+    const fresh = !!left && serverBacked && visible && Date.now() - left.at < SETTLED_FRESH_MS && !pageBusy() && currentPage() === left.page && !!left.sig && sig === left.sig;
+    settled = await settle({ quietMs: fresh ? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: !!sig && visible });
   } catch (e) { releaseEditGuard(); clearTimeout(budget); if (running === thisFill) running = null; throw e; }
   phase(null);
   // Stopped while the page settled: nothing was done.
@@ -603,12 +615,30 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
   };
   // A button the agent clicks during the fill (Next, "+", Looks Good) moves the page on their
   // click: this fill clicks no Continue and no helper after it (FL live run 4, 2026-10-21: the
-  // agent's Next, then a fill's, while GEICO still worked on the first).
+  // agent's Next, then a fill's, while GEICO still worked on the first). If the click also causes
+  // a structural/destructive page change (row removed / control count dropped / step changed), the
+  // fill halts immediately so positional selectors do not overwrite shifted rows.
   state.agentPressed = false;
+  state.agentPressTargets = null;
+  state.haltedByButton = false;
+  const agentStructuralChange = (liveControls) => {
+    if (!state.agentPressed) return false;
+    if (stepChanged() || currentPage() !== startPage) return true;
+    if (!state.agentPressTargets?.size) return false;
+    const liveKeys = new Set(liveControls.map(fieldKey));
+    for (const key of state.agentPressTargets) if (!liveKeys.has(key)) return true;
+    return false;
+  };
   const notePress = (event) => {
     if (!event.isTrusted) return;
     const path = event.composedPath?.() ?? [event.target];
-    if (path.some((n) => n?.nodeType === 1 && safeMatches(n, agentPress()) && !n.hasAttribute('aria-expanded'))) state.agentPressed = true;
+    if (path.some((n) => n?.nodeType === 1 && safeMatches(n, agentPress()) && !n.hasAttribute('aria-expanded'))) {
+      state.agentPressed = true;
+      state.agentPressTargets ??= new Set();
+      for (const { step, control } of assign(collectControls(), plan)) {
+        if (!step.ignore) state.agentPressTargets.add(fieldKey(control));
+      }
+    }
   };
   document.addEventListener('click', notePress, true);
   // Whether the registered names a USDOT lookup offers (Progressive's Business Name choice) are
@@ -666,12 +696,12 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     // fill does nothing more, and another step is left to a fill of its own.
     state.stoppedAt = stopStepOn(stopSteps);
     if (state.stoppedAt) { delete state.report.premium; state.report.stopStep = state.stoppedAt; if (!state.report.halted) halt(STOP_STEP_HALT); break; }
-    if (stepChanged()) { delete state.report.premium; break; }
+    if (stepChanged()) { if (state.agentPressed && !state.report.halted) halt(BUTTON_HALT); delete state.report.premium; break; }
     // The page moved on under the fill (the agent's Continue: Progressive draws the next page at
     // the same document): this fill's page is gone, and the next page gets a fill of its own. The
     // fill had read Rates as its next round and clicked Print, Email, Fax as the agent did (live
     // recording, 2026-10-23).
-    if (currentPage() !== startPage) { delete state.report.premium; state.report.navigatedTo = currentPage(); break; }
+    if (currentPage() !== startPage) { if (state.agentPressed && !state.report.halted) halt(BUTTON_HALT); delete state.report.premium; state.report.navigatedTo = currentPage(); break; }
     // The step can't be read, and the fill began there (a step it began on that turns unreadable
     // is the agent's Next mid-redraw: the step changed, above). Nothing is done or read here.
     if (steppedPlan && hasSteps() && stepKey() === '') {
@@ -693,6 +723,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
       }
     }
     const controls = adapter().order?.(collectControls()) ?? collectControls();
+    if (!state.report.halted && agentStructuralChange(controls)) { delete state.report.premium; halt(BUTTON_HALT); break; }
     state.roundControls = controls;
     state.report.fields = Math.max(state.report.fields, controls.length);
     if (thisFill.timeUp()) break;
@@ -746,6 +777,11 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
       // post-DOB invalidation): let that retry run without double-burning retryOnce or adding
       // a duplicate answer.invalid failure.
       if (own && state.refill.has(own.id) && !state.handled.has(own.id)) continue;
+      // Already reported invalid after the page kept the fill's answer: do not retry it again.
+      if (own && state.report.failed.some((x) => x.stepId === own.id && x.code === 'answer.invalid')) {
+        thisRound.invalidLeft.push(c);
+        continue;
+      }
       const ours = !!own && state.handled.get(own.id)?.note !== IDENTITY_NOTE
         && (!(own.keepChoice || own.keepPreset) || state.refill.has(own.id) || state.report.filled.some((x) => x.stepId === own.id));
       if (ours && own.value != null && !own.ignore && !own.note && !own.verifyOnly && retryOnce(own.id)) {
@@ -807,7 +843,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
         if (!here(c)) continue;
         const reason = 'The page marks this answer invalid.';
         const key = fieldKey(c);
-        if (!state.report.failed.some((x) => x.key === key && x.label === c.label && (x.reason === reason || !x.stepId))) state.report.failed.push({ label: c.label, key, q: c.q, controlKind: c.kind, code: 'answer.invalid', reason, ...describe(c) });
+        if (!state.report.failed.some((x) => x.key === key && x.label === c.label && (x.code === 'answer.invalid' || x.reason === reason || !x.stepId))) state.report.failed.push({ label: c.label, key, q: c.q, controlKind: c.kind, code: 'answer.invalid', reason, ...describe(c) });
         mark(c, 'failed', 'the page marks this answer invalid');
       }
       for (const { step, control } of allPairs) {
@@ -1177,16 +1213,30 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
         const tApplied = Date.now();
         if (result.ok && batch) {
           item.timing = { ms: Date.now() - t0, settleMs: 0, ajax: state.ajaxCount - requests0, revealed: 0, removed: 0, changed: 0, batch: true };
+          if (!state.report.halted && agentStructuralChange(collectControls())) halt(BUTTON_HALT);
           if (state.report.halted) result = { ok: false, code: 'fill.interrupted', reason: INTERRUPTED };
           else if (c.el.isConnected === false) result = { ok: false, code: 'answer.not-kept', reason: 'the page did not keep the answer; check it' };
+          else if (invalidControl(c) && agreesWith(step, c)) result = { ok: false, code: 'answer.invalid', reason: 'The page marks this answer invalid.' };
           else if (invalidControl(c) || !agreesWith(step, c)) result = { ok: false, code: 'answer.not-kept', reason: 'the page did not keep the answer; check it' };
         } else if (result.ok) {
           // On a page that waits on its server the redraw lands as its request ends, at most 114 ms later
           // in two Progressive recordings (84 answers, 2026-11-04): 150 ms of quiet, as elsewhere, counted
           // from the page's last change and from its last request's end (`requests`), so a request that
           // ends without a change in the page is still waited after (review of PR 284).
-          const settled = await settle(serverBacked ? { quietMs: 150, requests: () => !state.report.halted, why: 'answer' } : { quietMs: 150, maxMs: 3000, why: 'answer' });
-          const currentControls = collectControls();
+          let settled = await settle(serverBacked ? { quietMs: 150, requests: () => !state.report.halted, why: 'answer' } : { quietMs: 150, maxMs: 3000, why: 'answer' });
+          let currentControls = collectControls();
+          if (!state.report.halted && agentStructuralChange(currentControls)) halt(BUTTON_HALT);
+          let fresh = assign(currentControls, plan).find((p) => p.step.id === step.id)?.control;
+          // When the page kept the answer (`agreesWith`) but marks it invalid (`invalidControl`),
+          // wait once for a transient postback validation to clear (W49-14) without re-applying the
+          // answer; if it stays invalid afterward, report `answer.invalid` once rather than retrying
+          // 3x claiming `answer.not-kept` and emitting a duplicate `answer.invalid`.
+          if (settled && !state.report.halted && fresh && agreesWith(step, fresh) && invalidControl(fresh)) {
+            settled = await settle({ quietMs: RESET_QUIET_MS, maxMs: 15000, requests: () => !state.report.halted, why: 'keep' });
+            currentControls = collectControls();
+            if (!state.report.halted && agentStructuralChange(currentControls)) halt(BUTTON_HALT);
+            fresh = assign(currentControls, plan).find((p) => p.step.id === step.id)?.control;
+          }
           const after = snap(currentControls);
           const mine = `${fieldKey(c)}|${c.label}`;
           item.timing = {
@@ -1195,7 +1245,6 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
             removed: [...before.keys()].filter((k) => !after.has(k)).length,
             changed: [...before.keys()].filter((k) => k !== mine && after.has(k) && after.get(k) !== before.get(k)).length,
           };
-          const fresh = assign(currentControls, plan).find((p) => p.step.id === step.id)?.control;
           if (fresh) {
             judged = fresh;
             // If the carrier swapped the control to an aliased field after filling (e.g. Progressive
@@ -1206,11 +1255,29 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
           // An address box may collapse once a suggestion is picked; the ZIP/city rules check it.
           const accepted = fresh ? !invalidControl(fresh) && agreesWith(step, fresh) : step.kind === 'address-suggest' || summaryAccepted(step, currentControls);
           if (!settled || !accepted || state.report.halted) {
-            const why = !settled ? (state.report.halted ? 'fill.interrupted' : 'page.unsettled') : !fresh ? 'field.vanished' : state.report.halted ? 'fill.interrupted' : 'answer.not-kept';
-            result = { ok: false, code: why, reason: { 'fill.interrupted': INTERRUPTED, 'page.unsettled': 'the page did not settle after the answer', 'field.vanished': 'the field disappeared after the answer; check the page', 'answer.not-kept': 'the page did not keep the answer; check it' }[why],
+            const why = !settled
+              ? (state.report.halted ? 'fill.interrupted' : 'page.unsettled')
+              : state.report.halted
+                ? 'fill.interrupted'
+                : !fresh
+                  ? 'field.vanished'
+                  : agreesWith(step, fresh) && invalidControl(fresh)
+                    ? 'answer.invalid'
+                    : 'answer.not-kept';
+            result = {
+              ok: false,
+              code: why,
+              reason: {
+                'fill.interrupted': INTERRUPTED,
+                'page.unsettled': 'the page did not settle after the answer',
+                'field.vanished': 'the field disappeared after the answer; check the page',
+                'answer.invalid': 'The page marks this answer invalid.',
+                'answer.not-kept': 'the page did not keep the answer; check it',
+              }[why],
               // The page took the question away on this answer (a summary in its place): the item is
               // about the fill's answer, kept with no field (reconcile's `offPage: 'answer'`).
-              ...(settled && !fresh ? { vanished: true } : {}) };
+              ...(settled && !state.report.halted && !fresh ? { vanished: true } : {}),
+            };
           }
         }
         kitTrace('answer', { field: { key: item.key, label: c.label ?? '' }, stepKind: step.kind ?? null, ok: !!result.ok, start: t0, applyMs: tApplied - t0, ...(item.timing ? { timing: item.timing } : {}),
@@ -1450,24 +1517,27 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     // when the wait above had ended, and "Ok, start quote." followed while the popup loaded; AZ
     // live recording, 2026-11-05).
     const opens = state.pendingAction?.verify?.page ?? null;
-    if (loads && (state.pendingAction?.verify === 'revealed' || opens)) {
+    const appears = state.pendingAction?.verify?.appears ?? null;
+    if (loads && (state.pendingAction?.verify === 'revealed' || opens || appears)) {
       const until = Date.now() + loadResultMs;
       let dirty = true;
       const mo = new MutationObserver(() => { dirty = true; });
       mo.observe(document.body, { subtree: true, childList: true });
+      let waited = false;
       try {
         // Stopped meanwhile (the agent's Stop, or an edit): the wait ends there, and the fill with it
         // (CodeRabbit review of #290: otherwise it held the panel up to `loadResultMs`).
         for (let tick = 0; Date.now() < until && !state.report.halted; tick++) {
-          if ((dirty || tick % 5 === 0) && (opens ? currentPage() === opens : revealedNow(state.pendingAction))) break;
+          if ((dirty || tick % 5 === 0) && (opens ? currentPage() === opens : appears ? deepQueryAll(document, appears).length > (state.pendingAction.before ?? 0) : revealedNow(state.pendingAction))) break;
           dirty = false;
+          waited = true;
           await pause(200);
         }
       } finally {
         mo.disconnect();
       }
       if (state.report.halted) { delete state.report.premium; traceEnd(state.pendingAction); break; }
-      if (!await settle({ quietMs: 250, maxMs: LOAD_MS, why: 'load' })) { delete state.report.premium; stalled(LOAD_HALT); break; }
+      if (waited && !await settle({ quietMs: 250, maxMs: LOAD_MS, why: 'load' })) { delete state.report.premium; stalled(LOAD_HALT); break; }
     }
     // One that rates the quote on a page that isn't ExtJS (GEICO's Recalculate) shows nothing
     // busy at first: GEICO's loader shows only 3 s into a load. GEICO rated the fill's click 13 to
@@ -2302,13 +2372,15 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
         state.handled.set(step.id, { status: 'needs', note: step.emptyNote });
         continue;
       }
-      if ((!state.refill.has(step.id) && !state.waitingSince.has(step.id)) || state.handled.has(step.id) || skippedField(control) || agreesWith(step, control)) continue;
+      const inRefill = state.refill.has(step.id) && !state.haltedByButton;
+      const inWaiting = state.waitingSince.has(step.id) && !state.report.halted;
+      if ((!inRefill && !inWaiting) || state.handled.has(step.id) || skippedField(control) || agreesWith(step, control)) continue;
       // One that waited for the page to the end (the fill stopped first) is as unanswered as one the page reset.
-      const reason = state.refill.has(step.id) ? 'the page did not keep the answer; check it' : 'the page was still working on this question; check it';
+      const reason = inRefill ? 'the page did not keep the answer; check it' : 'the page was still working on this question; check it';
       const base = { stepId: step.id, label: control.label, path: step.path, name: step.name, key: fieldKey(control), q: control.q ?? null, controlKind: control.kind };
       // With answers on its unit waiting on it (`needs`): one item for the unit, as in a round.
-      if (state.refill.has(step.id) && holdUnit(step, control, base, reason, 'answer.not-kept', finalPairs)) continue;
-      state.report.failed.push({ ...base, code: state.refill.has(step.id) ? 'answer.not-kept' : 'page.unsettled', reason, ...describe(control) });
+      if (inRefill && holdUnit(step, control, base, reason, 'answer.not-kept', finalPairs)) continue;
+      state.report.failed.push({ ...base, code: inRefill ? 'answer.not-kept' : 'page.unsettled', reason, ...describe(control) });
       state.handled.set(step.id, { status: 'failed', note: `couldn't fill ${step.name}: ${reason.replace(/; check it$/, '')}` });
     }
     // Out of rounds with questions still below the cursor, never judged (it waited on the page to the
@@ -2466,7 +2538,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     // the page wasn't drawn, so the panel took the top frame's held Continue for "No questions found"
     // and filled the page once more (live recording, 2026-10-24). On a page the plan has questions for,
     // only a tile pick is done while it shows none (clickNextAction, W44-03).
-    const notDrawn = !state.report.fields && !state.report.actions.length && (state.topPage == null || state.topPage === startPage) && plan.some((s) => s.pages?.includes(startPage));
+    const notDrawn = !state.report.fields && !state.report.actions.length && !state.report.blockers.length && (state.topPage == null || state.topPage === startPage) && plan.some((s) => s.pages?.includes(startPage));
     // The panel tries such a page again in a moment, and says nothing of it yet (W43-42).
     if (notDrawn && !state.report.halted) state.report.notDrawn = true;
     // Continue only on a page or step the carrier lists (`pages`, `steps`: the maintainer,

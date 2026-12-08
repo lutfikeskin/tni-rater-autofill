@@ -175,7 +175,7 @@ function harness({ realKeys = false, adapter = null } = {}) {
   const listeners = new Map();
   const messageListeners = new Set();
   const timers = new Map();
-  const timeouts = [];
+  const timeouts = new Map();
   let nextTimer = 1;
   let now = 1_000;
   const FakeDate = class extends Date { static now() { return now; } };
@@ -192,7 +192,8 @@ function harness({ realKeys = false, adapter = null } = {}) {
     setInterval(fn) { const id = nextTimer++; timers.set(id, fn); return id; },
     clearInterval(id) { timers.delete(id); },
     // A later task: run by later(), after the page has handled the event.
-    setTimeout(fn) { timeouts.push(fn); return nextTimer++; },
+    setTimeout(fn) { const id = nextTimer++; timeouts.set(id, fn); return id; },
+    clearTimeout(id) { timeouts.delete(id); },
     chrome: {
       runtime: {
         id: 'synthetic-extension',
@@ -227,12 +228,18 @@ function harness({ realKeys = false, adapter = null } = {}) {
     sent,
     panel,
     tick() { for (const fn of timers.values()) fn(); },
-    later() { while (timeouts.length) timeouts.shift()(); },
+    later() {
+      while (timeouts.size) {
+        const [id, fn] = timeouts.entries().next().value;
+        timeouts.delete(id);
+        fn();
+      }
+    },
     // extra: more of the event, such as its composedPath.
     emit(type, target, isTrusted = true, extra = {}) {
       for (const fn of listeners.get(type) ?? []) fn({ type, target, isTrusted, ...extra });
     },
-    message(message) { for (const fn of messageListeners) fn(message); },
+    message(message, sendResponse) { for (const fn of messageListeners) fn(message, {}, sendResponse); },
     append(...controls) { document.body.append(...controls); },
     replace(next, old) { document.body.replaceChild(next, old); },
     advance(ms) { now += ms; },
@@ -505,7 +512,7 @@ test('pause and resume rebaseline the page before recording a later change', () 
   h.message({ ra: 'recorder', cmd: 'pause' });
   field.value = 'while paused';
   h.tick();
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   field.value = 'after resume';
   h.tick();
 
@@ -684,7 +691,7 @@ test('an agent edit while paused is reported as theirs on resume; the extension\
   await Promise.resolve();
   h.tick();
   assert.equal(changes(h).length, 0, 'nothing is reported while paused');
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.deepEqual(changes(h).map((c) => [c.key, c.before, c.after, c.agent]),
     [['field:yrsInBusiness', '', '3', true], ['field:radius', '', '5+', true]]);
   assert.equal(h.sent.filter((m) => m.event === 'new_fields').length, 0, 'the fill answered what it revealed');
@@ -709,7 +716,7 @@ test('an untrusted change while paused, or a trusted one the page replaced, is n
   h.emit('change', years, true);
   years.value = '1'; // a page script changed it after the agent's pick
   await Promise.resolve();
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.equal(h.sent.filter((m) => m.event === 'field_changes').length, 0);
   notes.value = 'after';
   h.tick();
@@ -731,7 +738,7 @@ test('while paused, a trusted change with no gesture before it is the fill\'s ow
   h.emit('input', radius, true);
   h.emit('change', radius, true);
   await Promise.resolve();
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.equal(h.sent.filter((m) => m.event === 'field_changes').length, 0, 'the fill\'s answer is not reported as the agent\'s');
   // With a gesture just before it, the same change while paused is the agent's.
   h.message({ ra: 'recorder', cmd: 'pause' });
@@ -742,7 +749,7 @@ test('while paused, a trusted change with no gesture before it is the fill\'s ow
   h.emit('input', years, true);
   h.emit('change', years, true);
   await Promise.resolve();
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.deepEqual(changes(h).map((c) => [c.key, c.before, c.after, c.agent]), [['field:yrsInBusiness', '', '3', true]]);
 });
 
@@ -771,7 +778,7 @@ test('while paused, a trusted change counts only when the last gesture was on th
   h.emit('input', hazmatNo, true);
   h.emit('change', hazmatNo, true);
   await Promise.resolve();
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.equal(changes(h).length, 1, 'the fill\'s radio click is not reported as the agent\'s');
   // A gesture on the label of a radio in the group, then a change on the radio: the agent's.
   const label = { tagName: 'LABEL', htmlFor: 'hazmatYes', getAttribute: () => null, closest() { return this; } };
@@ -783,7 +790,7 @@ test('while paused, a trusted change counts only when the last gesture was on th
   h.emit('input', hazmatYes, true);
   h.emit('change', hazmatYes, true);
   await Promise.resolve();
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.deepEqual(changes(h).slice(1).map((c) => [c.key, c.before, c.after, c.agent]), [['field:hazmat', 'No', 'Yes', true]]);
 });
 
@@ -894,7 +901,7 @@ test('a combo pick just before the recorder is reinjected is reported, once, as 
   h.emit('pointerdown', limit, true);
   limit.value = '$1,000,000/ $2,000,000 Aggregate';
   vm.runInNewContext(RECORDER, h.context, { filename: 'src/content/recorder.js' });
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   h.tick();
 
   assert.deepEqual(changes(h).map((c) => [c.key, c.before, c.after, c.agent]),
@@ -908,7 +915,7 @@ test('resume while not paused reports what changed since the last poll', () => {
   h.context.__raterRecorder.rebaseline();
   h.emit('pointerdown', limit, true);
   limit.value = '$1,000,000/ $1,000,000 Aggregate';
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.deepEqual(changes(h).map((c) => [c.after, c.agent]), [['$1,000,000/ $1,000,000 Aggregate', true]]);
 });
 
@@ -920,7 +927,7 @@ test('reinjection while paused leaves the fill\'s answers unreported until resum
   h.message({ ra: 'recorder', cmd: 'pause' });
   name.value = 'Example LLC'; // the fill's own answer
   vm.runInNewContext(RECORDER, h.context, { filename: 'src/content/recorder.js' });
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   h.tick();
   assert.equal(changes(h).length, 0);
 });
@@ -990,7 +997,7 @@ test('while paused, a gesture inside a GEICO option counts for its radio; the fi
   show(no, yes);
   h.later();
   assert.equal(changes(h).length, 0, 'nothing is reported while paused');
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.deepEqual(changes(h).map((c) => [c.key, c.before, c.after, c.agent]),
     [['ref:GiveDepartmentOfTransportationNumberStatus', '', 'No', true]], 'the agent\'s pick, not the fill\'s Yes before it');
 });
@@ -1092,7 +1099,7 @@ test('told to resume while not paused, the recorder sends the step on screen aga
   h.tick();
   assert.equal(h.sent.filter((m) => m.event === 'step_shown').length, 1);
   vm.runInNewContext(RECORDER, h.context, { filename: 'src/content/recorder.js' });
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.deepEqual(h.sent.filter((m) => m.event === 'step_shown').map((m) => m.step), ['Vehicles', 'Vehicles']);
   h.tick();
   assert.equal(h.sent.filter((m) => m.event === 'step_shown').length, 2, 'then once again, as before');
@@ -1141,7 +1148,7 @@ test('field changes carry the unit forms on screen as the kit reads them, else n
   h.emit('change', year, true);
   await Promise.resolve();
   forms = [{ list: 'drivers', id: 'Id_GiveDriverRelationshipToBusiness_34002' }];
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   assert.deepEqual([Array.from(last().changes, (c) => [c.after, c.agent]), last().forms], [[['1', true]], forms]);
 });
 
@@ -1167,7 +1174,7 @@ test('a unit list drawn or changed is sent once, by the step on screen', () => {
   lists = '#summaryPage-AddCommercialVehicle:2';
   h.tick();
   assert.equal(shown().length, 1, 'nothing while paused');
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   h.tick();
   assert.equal(shown().length, 2);
   // A kit without it (another build), or one that fails: nothing.
@@ -1205,13 +1212,13 @@ test('an agent edit no panel took is sent again when a panel attaches, once, wit
   // agent's edit again; the page's own change isn't the agent's and isn't kept.
   h.panel.heard = true;
   const sentBefore = h.sent.length;
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   await settled();
   const again = h.sent.slice(sentBefore).filter((m) => m.event === 'field_changes').flatMap((m) => m.changes);
   assert.deepEqual(again.map((c) => [c.key, c.before, c.after, c.agent]), [['field:yrsInBusiness', '', '5+', true]]);
   // Taken now: not sent a third time.
   const taken = h.sent.length;
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   await settled();
   assert.equal(h.sent.slice(taken).filter((m) => m.event === 'field_changes').length, 0);
 });
@@ -1251,7 +1258,7 @@ test('a recorder that replaces another keeps the agent edits the old one held fo
   vm.runInNewContext(RECORDER, h.context, { filename: 'src/content/recorder.js' });
   h.panel.heard = true;
   const sentBefore = h.sent.length;
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
   await settled();
   const again = h.sent.slice(sentBefore).filter((m) => m.event === 'field_changes').flatMap((m) => m.changes);
   assert.deepEqual(again.map((c) => [c.key, c.after, c.agent]), [['field:yrsInBusiness', '3', true]]);
@@ -1305,10 +1312,71 @@ test('an agent edit made while paused on another step is reported with that step
   years.value = '3';
   h.emit('change', years, true);
   await Promise.resolve();
-  h.message({ ra: 'recorder', cmd: 'resume' });
+  h.message({ ra: 'recorder', cmd: 'resume' }); h.later();
 
   const sent = h.sent.filter((m) => m.event === 'field_changes');
   assert.equal(sent.length, 1);
   assert.equal(sent[0].step, 'Vehicles');
   assert.deepEqual(Array.from(sent[0].changes, (c) => [c.key, c.before, c.after, c.agent]), [['field:yrsInBusiness', '', '3', true]]);
+});
+
+test('recorder skips help-icon/sr-only textBefore nodes and prefers fieldKey.ref leaf over viewModel_* name', () => {
+  const h = harness();
+  const helpNode = new Control('help-icon', {});
+  const radio = new Control('input', {
+    type: 'radio',
+    id: 'People_Drivers_List_0_Embedded_Questions_List_MilitaryStatus_Y',
+    name: 'viewModel_Drivers_List_0_Embedded_Questions_List_19',
+    value: 'Y',
+  });
+  radio.labels = [{ textContent: 'Yes', getClientRects: () => [{}] }];
+  h.context.__raterFieldKey = Object.assign(() => 'ref:People.Drivers.MilitaryStatus@1', {
+    version: 5,
+    dataName: () => null,
+    ref: () => 'People.Drivers.MilitaryStatus',
+  });
+  // Inject a preceding text node whose closest() resolves to a help-icon / .sr-only wrapper, plus
+  // verify describe() picks "military status" instead of "viewModel_Drivers_List_0_Embedded_Questions_List_19".
+  h.document.textNodes = [{
+    nodeValue: 'Help Text, for',
+    parentElement: {
+      closest: (sel) => (sel.includes('help-icon') ? helpNode : null),
+    },
+  }];
+  h.append(radio);
+  h.context.__raterRecorder.rebaseline();
+
+  const desc = h.context.__raterRecorder.read.describe(radio);
+  assert.equal(desc.label, 'military status');
+});
+
+test('W51-02: resume acknowledges immediately and defers snapshot/rebaseline via setTimeout; pause cancels pending resume', async () => {
+  const h = harness();
+  const years = select({ id: 'yrsInBusiness' });
+  h.append(years);
+  h.context.__raterRecorder.rebaseline();
+
+  h.message({ ra: 'recorder', cmd: 'pause' });
+  h.emit('pointerdown', years, true);
+  years.value = '3';
+  h.emit('change', years, true);
+  await Promise.resolve();
+
+  const replies = [];
+  h.message({ ra: 'recorder', cmd: 'resume' }, (reply) => replies.push(reply));
+  assert.deepEqual(JSON.parse(JSON.stringify(replies)), [{ ok: true }], 'resume acknowledges synchronously before snapshot runs');
+  assert.equal(changes(h).length, 0, 'rebaseline/snapshot is deferred until setTimeout fires');
+
+  h.later();
+  assert.deepEqual(changes(h).map((c) => [c.key, c.after, c.agent]), [['field:yrsInBusiness', '3', true]]);
+
+  // If pause arrives before the deferred resume timer fires, the pending resume is cancelled.
+  h.message({ ra: 'recorder', cmd: 'pause' });
+  years.value = '5+';
+  h.message({ ra: 'recorder', cmd: 'resume' }, (reply) => replies.push(reply));
+  assert.equal(replies.length, 2);
+  h.message({ ra: 'recorder', cmd: 'pause' });
+  h.later();
+  h.tick();
+  assert.equal(changes(h).length, 1, 'cancelled deferred resume kept the recorder paused');
 });

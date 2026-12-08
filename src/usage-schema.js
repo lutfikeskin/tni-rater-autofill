@@ -16,7 +16,7 @@
 // holds every version's fingerprint and fails until SCHEMA_VERSION is raised and the new version's
 // added, so an extension that sends the new fields waits for a server that keeps them.
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 // Event type -> fields kept. Anything else in an event is dropped (and named in `dropped`).
 // install: a random id for one copy of the extension on one computer (with seq: gaps show loss).
@@ -88,6 +88,8 @@ export const EVENT_FIELDS = {
   ai_decision: ['model', 'policy', 'promptHash', 'probability', 'support', 'evidenceProbability', 'confidence', 'q', 'label', 'controlKind', 'decision', 'choice', 'basis', 'intakePath', 'reason', 'ruleIds'],
   // One per question Luna left: its code and label, why (leaveWhy) and the intake field it maps to.
   ai_leave: ['q', 'label', 'controlKind', 'leaveWhy', 'intakePath'],
+  // Whole-quote Semantic Guardian audit (src/ai/guardian.js): counts, risk score and finding codes only, zero client values.
+  ai_audit: ['model', 'ms', 'checked', 'flagged', 'riskScore', 'riskConfidence', 'codes', 'tokensIn', 'tokensOut', 'modelCalls', 'error'],
   // One per group of questions a page review asked Luna about (src/ai/luna.js safeCapture): what it
   // saw (`request`: the questions with their visible options, the intake as Luna may see it, the
   // page's other answers, the rules by id), each question's code and key by its id there (`refs`),

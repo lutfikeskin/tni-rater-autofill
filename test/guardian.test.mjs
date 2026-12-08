@@ -1,0 +1,177 @@
+// @ts-check
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  GUARDIAN_POLICY_VERSION,
+  GUARDIAN_DEFAULT_THRESHOLD,
+  MAX_GUARDIAN_FIELDS,
+  COVERAGE_CHECKS,
+  CONTRADICTION_CHECKS,
+  RISK_LEVELS,
+  buildGuardianRequest,
+  parseGuardianResponse,
+  auditQuote,
+} from '../src/ai/guardian.js';
+import { auditQuote as providerAuditQuote } from '../src/ai/providers.js';
+import { DECISIONS_MODEL } from '../src/ai/decisions.js';
+import { AssistError } from '../src/ai/common.js';
+
+const sampleRecord = {
+  applicant: { name: 'Midwest Hauling LLC', owner1: 'John Smith', yearsInBusiness: 5 },
+  garaging: { street: '456 Oak Ave', city: 'Chicago', state: 'IL', zip: '60601' },
+  operations: { businessClass: 'For-Hire General Freight', whatHaul: 'Dry goods', hazmat: false },
+  coverage: { liability: '1000000', cargo: '100000', ntl: false, gl: false },
+  drivers: [{ first: 'John', last: 'Smith', cdl: true }],
+  vehicles: [{ year: '2021', make: 'Volvo', type: 'Tractor' }],
+  claims: { text: '' },
+};
+
+const enteredAnswers = [
+  { id: 'cov1', key: 'q_liab', label: 'Combined Single Limit', section: 'Coverage', answer: '$750,000', path: 'coverage.liability' },
+  { id: 'pii1', key: 'q_ssn', label: 'Social Security Number', section: 'Applicant', answer: '123-45-6789' },
+  { id: 'nev1', key: 'q_sign', label: 'E-Sign Authorization', section: 'Binding', answer: 'Yes' },
+];
+
+/**
+ * Build a complete OpenAI Decisions API response for a Guardian request.
+ * @param {ReturnType<typeof buildGuardianRequest>} built
+ * @param {{ overrides?: Record<string, number>, score?: number, scoreConf?: number, model?: string }} [opts]
+ */
+function makeGuardianResponse(built, { overrides = {}, score = 0.2, scoreConf = 0.94, model = DECISIONS_MODEL } = {}) {
+  /** @type {any[]} */
+  const answers = [];
+  for (const q of built.body.questions) {
+    if (q.type === 'predicate') {
+      answers.push({
+        type: 'predicate',
+        name: q.name,
+        probability: overrides[q.name] ?? 0.05,
+      });
+    } else if (q.type === 'score') {
+      answers.push({
+        type: 'score',
+        name: q.name,
+        score,
+        probabilities: RISK_LEVELS.map((l, i) => ({ value: i, label: l.label, probability: i === Math.round(score) ? scoreConf : (1 - scoreConf) / 4 })),
+        confidence: scoreConf,
+      });
+    }
+  }
+  return {
+    model,
+    answers,
+    usage: {
+      input_tokens: 600,
+      input_tokens_details: { cached_tokens: 400, cache_write_tokens: 0 },
+      output_tokens: 24,
+      output_tokens_details: { reasoning_tokens: 0 },
+      total_tokens: 624,
+    },
+  };
+}
+
+test('guardian exports 8 coverage checks, 6 contradiction checks, 5 risk levels, and cap of 40 fields', () => {
+  assert.equal(COVERAGE_CHECKS.length, 8);
+  assert.equal(CONTRADICTION_CHECKS.length, 6);
+  assert.equal(RISK_LEVELS.length, 5);
+  assert.equal(MAX_GUARDIAN_FIELDS, 40);
+  assert.equal(GUARDIAN_DEFAULT_THRESHOLD, 0.75);
+});
+
+test('buildGuardianRequest builds predicate+score OpenAI Decisions request, filters PII/never-list, caps at 40 fields', () => {
+  const built = buildGuardianRequest(sampleRecord, enteredAnswers, { carrier: 'progressive', page: 'Coverage' });
+  assert.equal(built.body.model, DECISIONS_MODEL);
+  assert.equal('store' in built.body, false);
+  assert.equal(built.fields.length, 1, 'SSN and E-Sign must be stripped');
+  assert.equal(built.fields[0].id, 'cov1');
+  assert.equal(built.checkedCount, 8 + 6 + 1);
+  assert.equal(built.body.questions.length, 8 + 6 + 1 + 1);
+
+  // Carrier and rules lead in input for prompt caching.
+  const keys = Object.keys(JSON.parse(built.body.input));
+  assert.equal(keys[0], 'carrier');
+  assert.equal(keys[1], 'rules');
+
+  const scoreQ = built.body.questions.find((q) => q.name === 'quote_risk');
+  assert.ok(scoreQ && scoreQ.type === 'score');
+  assert.equal(scoreQ.levels.length, 5);
+  assert.equal(scoreQ.levels[0].label, 'clean');
+
+  // Verify 40-field cap.
+  const many = Array.from({ length: 55 }, (_, i) => ({ id: `f${i}`, label: `Coverage Option ${i}`, answer: 'Yes' }));
+  const capped = buildGuardianRequest(sampleRecord, many, { carrier: 'progressive' });
+  assert.equal(capped.fields.length, 40);
+});
+
+test('parseGuardianResponse rounds continuous float score to integer 0..4 and surfaces findings >= threshold', () => {
+  const built = buildGuardianRequest(sampleRecord, enteredAnswers, { carrier: 'progressive' });
+
+  // Clean quote with float score 0.3 -> rounds to 0
+  const clean = parseGuardianResponse(makeGuardianResponse(built, { score: 0.3 }), built);
+  assert.equal(clean.clean, true);
+  assert.equal(clean.findings.length, 0);
+  assert.equal(clean.riskScore, 0);
+  assert.equal(clean.policy, GUARDIAN_POLICY_VERSION);
+  assert.equal(clean.advisoryOnly, true);
+
+  // Contradiction with float score 2.7 -> rounds to 3
+  const flagged = parseGuardianResponse(makeGuardianResponse(built, {
+    score: 2.7,
+    overrides: {
+      cov_auto_liability: 0.92,
+      field_cov1__contradicts_intake: 0.88,
+      contradiction_hazmat: 0.6, // below 0.75 default threshold
+    },
+  }), built);
+  assert.equal(flagged.clean, false);
+  assert.equal(flagged.riskScore, 3);
+  assert.equal(flagged.findings.length, 2);
+  assert.equal(flagged.findings[0].code, 'guardian.cov.auto-liability');
+  assert.equal(flagged.findings[1].code, 'guardian.field.contradiction');
+});
+
+test('parseGuardianResponse fails closed on wrong model or out-of-range score', () => {
+  const built = buildGuardianRequest(sampleRecord, enteredAnswers, { carrier: 'progressive' });
+  assert.throws(
+    () => parseGuardianResponse(makeGuardianResponse(built, { model: 'gpt-4o' }), built),
+    AssistError,
+  );
+  assert.throws(
+    () => parseGuardianResponse(makeGuardianResponse(built, { score: 5.1 }), built),
+    AssistError,
+  );
+});
+
+test('auditQuote runs end-to-end and fails closed on staleness', async () => {
+  const built = buildGuardianRequest(sampleRecord, enteredAnswers, { carrier: 'progressive' });
+  const res = await auditQuote(sampleRecord, enteredAnswers, { carrier: 'progressive' }, { apiKey: 'sk-test' }, {
+    call: async () => /** @type {any} */ (makeGuardianResponse(built, { score: 1.4 })),
+  });
+  assert.equal(res.riskScore, 1);
+  assert.equal(res.tokensIn, 600);
+  assert.equal(res.cachedTokens, 400);
+  assert.equal(res.modelCalls, 1);
+
+  await assert.rejects(
+    () => providerAuditQuote(sampleRecord, enteredAnswers, { carrier: 'progressive' }, { decisionsApiKey: 'sk-test' }, {
+      isStale: () => true,
+    }),
+    AssistError,
+  );
+});
+
+test('buildGuardianRequest filters USDOT, DOT #, MC numbers, and unknown-controlKind typed IDs from body.input', () => {
+  const answersWithIds = [
+    { id: 'cov1', key: 'q_liab', label: 'Combined Single Limit', section: 'Coverage', answer: '$1,000,000' },
+    { id: 'dot1', key: 'q_usdot', label: 'USDOT Number', section: 'Business', answer: '3456789' },
+    { id: 'dot2', key: 'q_dot', label: 'DOT #', section: 'Business', answer: '7654321', controlKind: 'select' },
+    { id: 'mc1', key: 'q_mc', label: 'MC Number', section: 'Business', answer: 'MC-998877' },
+    { id: 'tax1', key: 'q_tax', label: 'Tax ID', section: 'Business', answer: '12-3456789' },
+  ];
+  const built = buildGuardianRequest(sampleRecord, answersWithIds, { carrier: 'progressive', page: 'Business' });
+  assert.deepEqual(built.fields.map((f) => f.id), ['cov1']);
+  assert.equal(built.body.input.includes('3456789'), false, 'USDOT must not reach body.input');
+  assert.equal(built.body.input.includes('7654321'), false, 'DOT # must not reach body.input');
+  assert.equal(built.body.input.includes('MC-998877'), false, 'MC Number must not reach body.input');
+  assert.equal(built.body.input.includes('12-3456789'), false, 'Tax ID with unknown controlKind must not reach body.input');
+});

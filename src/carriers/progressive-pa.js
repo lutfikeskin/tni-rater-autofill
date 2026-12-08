@@ -18,10 +18,12 @@
 // - Premium is read on Coverages and Portfolio.
 
 import { sameCarrier } from '../util.js';
+import { streetLine, streetParts, zipValue } from '../shared/address.js';
 import {
   EXTRA_RESIDENTS,
   RIDESHARE_OR_DELIVERY,
   SR22_NOTES,
+  MILITARY_NOTES,
   commuteDaysValue,
   commuteMilesValue,
   dashedPhone,
@@ -29,11 +31,12 @@ import {
   driverFirstMiddle,
   driverLooksExcluded,
   insuredDriver,
+  isValidLicenseNumber,
   notesOf,
-  oneLineAddress,
   orderedDrivers,
   parseAnnualMiles,
   parseNonEmployedCategory,
+  parseSplitLiability,
   parseVehicleUse,
   recentlyMoved,
   resolveVehicleDeductible,
@@ -115,15 +118,72 @@ function nonEmployedStatus(occ) {
   return cat ? PROGRESSIVE_NON_EMPLOYED[cat] : null;
 }
 
-/** Map intake prior BI limit to Progressive PA's 4 tiers. @param {string | null | undefined} limit */
+/**
+ * One prior-limit amount in dollars: "$1M", "500K", "1,000,000", "300", "1000". A bare number
+ * below 10000 is in thousands (how the intake writes "100/300" and "1000 CSL"); k is thousands, M
+ * millions; 10000 and up is dollars. Anything else is null.
+ * @param {string} text
+ */
+function priorLimitDollars(text) {
+  const m = text.trim().match(/^\$?\s*(\d[\d,]*(?:\.\d+)?)\s*([km])?$/i);
+  if (!m) return null;
+  const n = Number(m[1].replace(/,/g, ''));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const unit = m[2]?.toLowerCase();
+  return unit === 'm' ? n * 1_000_000 : unit === 'k' ? n * 1000 : n < 10_000 ? n * 1000 : n;
+}
+
+const PRIOR_BI_STATE_MIN = 'State Minimum Limits';
+const PRIOR_BI_ABOVE_MIN = 'Greater than State Minimum, Less than 100/300 or 100 CSL';
+const PRIOR_BI_MID = 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL';
+const PRIOR_BI_TOP = 'Greater than or Equal to 250/500 or 300 CSL';
+const PRIOR_BI_B_LOW = 'Less than or Equal to 25/50 or 60 CSL';
+const PRIOR_BI_B_HIGH = 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL';
+// IL and NC drop "or 100 CSL" from the middle tier; IA and MD have a 50/100 tier, and IA also a
+// tier between State Minimum and 50/100.
+const PRIOR_BI_MID_NO_CSL = 'Greater than or Equal to 100/300, Less than 250/500 or 300 CSL';
+const PRIOR_BI_50_100 = 'Greater than or Equal to 50/100, Less than 100/300 or 100 CSL';
+const PRIOR_BI_IA_LOW = 'Greater than State Minimum, Less than 50/100';
+
+/**
+ * Map intake prior BI limit to Progressive PA's tiers. The page's list differs by state (events
+ * through 2026-12-04): TX/TN "State Minimum Limits", "Greater than State Minimum, Less than 100/300
+ * or 100 CSL", the 100/300 and 250/500 tiers; KY has no State Minimum option but numeric wording
+ * ("Less than or Equal to 25/50 or 60 CSL", "Greater than 25/50 or 60 CSL, Less than 100/300 ...");
+ * IL/NC have State Minimum, 100/300 (no "or 100 CSL") and 250/500 only; IA adds "Greater than State
+ * Minimum, Less than 50/100" and "Greater than or Equal to 50/100, Less than 100/300 or 100 CSL";
+ * MD has State Minimum, that 50/100 tier, 100/300 and 250/500. The value is the TX/TN wording and
+ * the aliases are the other lists' wording for the same range, in order; a page offers one list, so
+ * the tier is the one option that reads so, and a range the page has no option for is the agent's.
+ * TNI's rules: the state minimum is always worded, so only "State Minimum" picks that tier and any
+ * numbered limit (30/60 and 50/100 alike) is above it (2026-12-07); where the page has no State
+ * Minimum option (KY), "State Minimum" picks the page's lowest option (2026-12-07).
+ * @param {string | null | undefined} limit
+ * @returns {{ value: string, aliases: string[] } | null}
+ */
 function priorBiTier(limit) {
   const s = String(limit ?? '').trim();
   if (!s) return null;
-  if (/^state minimum/i.test(s)) return 'State Minimum Limits';
-  if (/^\$?(?:25k?\/\$?50k?|50k?\/\$?100k?)$/i.test(s)) return 'Greater than State Minimum, Less than 100/300 or 100 CSL';
-  if (/^\$?(?:100k?\/\$?300k?|100k?\s*csl)$/i.test(s)) return 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL';
-  if (/^\$?(?:250k?\/\$?500k?|300k?\s*csl|350k?\s*csl|500k?\s*csl|750k?\s*csl|1,?000,?000\s*csl)$/i.test(s)) return 'Greater than or Equal to 250/500 or 300 CSL';
-  return null;
+  if (/^state\s+minimum\b/i.test(s)) return { value: PRIOR_BI_STATE_MIN, aliases: [PRIOR_BI_B_LOW] };
+
+  // A single amount is a combined single limit ("$1M", "300 CSL"); two amounts split per
+  // person/per accident, and a third (property damage) is ignored.
+  const parts = s.replace(/\s*csl$/i, '').split('/');
+  const dollars = parts.map(priorLimitDollars);
+  if (dollars.some((d) => d === null)) return null;
+  const isSplit = parts.length > 1;
+  if (isSplit && (parts.length > 3 || /csl/i.test(s))) return null;
+  const [first = 0, second = 0] = /** @type {number[]} */ (dollars);
+  if (isSplit && second < first) return null;
+
+  if (isSplit ? first >= 250_000 && second >= 500_000 : first >= 300_000) return { value: PRIOR_BI_TOP, aliases: [] };
+  if (isSplit ? first >= 100_000 && second >= 300_000 : first >= 100_000) return { value: PRIOR_BI_MID, aliases: [PRIOR_BI_MID_NO_CSL] };
+  if (isSplit && first >= 50_000 && second >= 100_000) return { value: PRIOR_BI_ABOVE_MIN, aliases: [PRIOR_BI_B_HIGH, PRIOR_BI_50_100] };
+  const setBLow = isSplit ? first <= 25_000 && second <= 50_000 : first <= 60_000;
+  // A CSL over 60 and under 100 is no 50/100 split (nothing says which side of it): IA's and MD's
+  // 50/100 tiers are not offered for it, so those pages leave it to the agent.
+  const aliases = setBLow ? [PRIOR_BI_B_LOW, PRIOR_BI_IA_LOW] : isSplit ? [PRIOR_BI_B_HIGH, PRIOR_BI_IA_LOW] : [PRIOR_BI_B_HIGH];
+  return { value: PRIOR_BI_ABOVE_MIN, aliases };
 }
 
 /** Map intake prior insurer duration to Progressive PA's 4 bands. @param {string | null | undefined} raw */
@@ -144,6 +204,39 @@ function priorTenureBand(raw) {
   if (/^5\+?\s*years?$|^(?:[5-9]|[1-9]\d)\s*years?$/.test(s)) return '5 years or more';
   return null;
 }
+
+/** @param {ClientRecord} r @param {number} i */
+const hasValidLicenseNumber = (r, i) => isValidLicenseNumber(driverAt(r, i)?.licenseNumber);
+
+/** @param {ClientRecord} r @param {number} i @param {string} label */
+const licenseHoldNote = (r, i, label) => {
+  const raw = String(driverAt(r, i)?.licenseNumber ?? '').trim();
+  return raw
+    ? `Driver ${i + 1}: license box says "${raw}" — confirm ${label}.`
+    : `Driver ${i + 1}: no license number on intake — confirm ${label}.`;
+};
+
+/**
+ * Convert a parsed split BI limit (`'$25,000/$50,000'`) to Progressive PA's short-thousands form
+ * (`'25/50'`), or null when it isn't a clean thousands split.
+ * @param {string | null | undefined} bi
+ * @returns {string | null}
+ */
+function shortSplitBi(bi) {
+  const m = String(bi ?? '').match(/^\$([\d,]+)\/\$([\d,]+)$/);
+  if (!m) return null;
+  const a = Number(m[1].replace(/,/g, ''));
+  const b = Number(m[2].replace(/,/g, ''));
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0 || a % 1000 !== 0 || b % 1000 !== 0) return null;
+  return `${a / 1000}/${b / 1000}`;
+}
+
+const UM_BI_CONTROLS = /** @type {const} */ ([
+  ['UMUIM', 'UM/UIM BI'],
+  ['UMBI', 'UMBI'],
+  ['UM', 'UM'],
+  ['UIM', 'UIM'],
+]);
 
 /** @param {ClientRecord} r @param {number} i @param {'compDeductible' | 'collDeductible'} field */
 function vehicleDeductible(r, i, field) {
@@ -194,12 +287,12 @@ function namedInsuredRules() {
     {
       concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}MailingAddress`,
       name: 'Mailing address line 1 (with suggestion)', path: 'garaging.street', kind: 'address-suggest',
-      source: 'derived', value: oneLineAddress, fallback: (r) => r?.garaging?.street ?? null, checkNumber: true,
+      source: 'derived', value: (r) => streetLine(r), fallback: (r) => streetParts(r).street, checkNumber: true,
     },
-    { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}ApartmentUnit`, name: 'Mailing address line 2', path: 'garaging.unit', optional: true, ignore: (r) => !r?.garaging?.unit },
+    { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}ApartmentUnit`, name: 'Mailing address line 2', path: 'garaging.unit', optional: true, source: 'derived', value: (r) => streetParts(r).unit || null, ignore: (r) => !streetParts(r).unit },
     { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}City`, name: 'Mailing city', path: 'garaging.city' },
     { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}State`, name: 'Mailing state', kind: 'choice', source: 'derived', value: (r) => stateFullName(r?.garaging?.state) },
-    { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}ZipCode`, name: 'Mailing ZIP code', path: 'garaging.zip' },
+    { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}ZipCode`, name: 'Mailing ZIP code', path: 'garaging.zip', source: 'derived', value: zipValue },
     { concept: 'business.address', steps: ['Named Insured'], selector: `#${NI}MailingZipType`, name: 'P.O. Box or Military Address checkbox', kind: 'bool', ignore: true },
     {
       concept: 'residence.moved', steps: ['Named Insured'], selector: `#${NI}RecentlyMoved`, name: 'Has the insured moved in the last 2 months?', kind: 'choice',
@@ -241,7 +334,7 @@ function productVehicleRules(i) {
     { concept: 'vehicle.make', steps: ['Products'], selector: `input${p}Make`, name: `Vehicle ${i + 1}: decoded make`, ignore: true },
     { concept: 'vehicle.model', steps: ['Products'], selector: `input${p}Model`, name: `Vehicle ${i + 1}: decoded model`, ignore: true },
     { concept: 'vehicle.type', steps: ['Products'], selector: `input${p}BodyStyle`, name: `Vehicle ${i + 1}: decoded body style`, ignore: true },
-    { concept: 'vehicle.garaging', steps: ['Products'], selector: `${p}GaragingZip`, name: `Vehicle ${i + 1}: garaging ZIP`, path: 'garaging.zip', ignore: missing },
+    { concept: 'vehicle.garaging', steps: ['Products'], selector: `${p}GaragingZip`, name: `Vehicle ${i + 1}: garaging ZIP`, path: 'garaging.zip', source: 'derived', value: zipValue, ignore: missing },
     {
       concept: 'vehicle.ownership-length', steps: ['Products'], selector: `${p}LengthOfOwnership`, name: `Vehicle ${i + 1}: length of ownership`, kind: 'choice',
       tni: 'progressive-pa.ownership-length', ignore: missing,
@@ -338,6 +431,7 @@ function driverRowRules(i) {
   const psi = `#People_Drivers_List_${i}_ProductSpecificInformation_List_0_Embedded_Questions_List_`;
   const missing = (/** @type {ClientRecord} */ r) => !driverAt(r, i);
   const sr22Flag = (/** @type {ClientRecord} */ r) => SR22_NOTES.test(notesOf(r));
+  const militaryMention = (/** @type {ClientRecord} */ r) => notesOf(r).match(MILITARY_NOTES)?.[0] ?? null;
   return [
     { concept: 'driver.name', steps: ['Household Members'], selector: `${p}FirstName`, name: `Driver ${i + 1}: first name`, source: 'derived', value: (r) => driverFirstMiddle(driverAt(r, i)).first, ignore: missing },
     { concept: 'driver.name', steps: ['Household Members'], selector: `${p}MiddleInitial`, name: `Driver ${i + 1}: middle initial`, optional: true, source: 'derived', value: (r) => driverFirstMiddle(driverAt(r, i)).middle, ignore: (r) => !driverFirstMiddle(driverAt(r, i)).middle },
@@ -396,19 +490,25 @@ function driverRowRules(i) {
     {
       concept: 'driver.license-type', steps: ['Household Members'], selector: `${p}LicenseType`, name: `Driver ${i + 1}: license type`, kind: 'choice',
       tni: 'progressive-pa.license-type-status', ignore: missing,
-      source: (r) => (driverAt(r, i)?.licenseNumber ? 'standard' : 'fact'),
-      value: (r) => (driverAt(r, i)?.licenseNumber ? 'Personal Auto' : null),
-      note: (r) => (driverAt(r, i)?.licenseNumber ? null : `Driver ${i + 1}: no license number on intake — confirm license type.`),
+      source: (r) => (hasValidLicenseNumber(r, i) ? 'standard' : 'fact'),
+      value: (r) => (hasValidLicenseNumber(r, i) ? 'Personal Auto' : null),
+      note: (r) => (hasValidLicenseNumber(r, i) ? null : licenseHoldNote(r, i, 'license type')),
     },
     {
       concept: 'driver.license-status', steps: ['Household Members'], selector: `${p}LicenseStatus`, name: `Driver ${i + 1}: license status`, kind: 'choice',
       tni: 'progressive-pa.license-type-status', ignore: missing,
-      source: (r) => (driverAt(r, i)?.licenseNumber ? 'standard' : 'fact'),
-      value: (r) => (driverAt(r, i)?.licenseNumber ? 'Valid' : null),
-      note: (r) => (driverAt(r, i)?.licenseNumber ? null : `Driver ${i + 1}: no license number on intake — confirm license status.`),
+      source: (r) => (hasValidLicenseNumber(r, i) ? 'standard' : 'fact'),
+      value: (r) => (hasValidLicenseNumber(r, i) ? 'Valid' : null),
+      note: (r) => (hasValidLicenseNumber(r, i) ? null : licenseHoldNote(r, i, 'license status')),
     },
-    { concept: 'driver.license-state', steps: ['Household Members'], selector: `${p}LicenseState`, name: `Driver ${i + 1}: license state`, kind: 'choice', source: 'derived', value: (r) => stateFullName(driverAt(r, i)?.licenseState), ignore: missing },
-    { concept: 'driver.license-number', steps: ['Household Members'], selector: `${p}LicenseNumber`, name: `Driver ${i + 1}: license number`, source: 'derived', trustPage: true, masked: true, value: (r) => driverAt(r, i)?.licenseNumber ?? null, ignore: missing },
+    { concept: 'driver.license-state', steps: ['Household Members'], selector: `${p}LicenseState`, name: `Driver ${i + 1}: license state`, kind: 'choice', replace: true, source: 'derived', value: (r) => stateFullName(driverAt(r, i)?.licenseState), ignore: missing },
+    {
+      concept: 'driver.license-number', steps: ['Household Members'], selector: `${p}LicenseNumber`, name: `Driver ${i + 1}: license number`,
+      trustPage: true, masked: true, ignore: missing,
+      source: (r) => (hasValidLicenseNumber(r, i) ? 'derived' : 'fact'),
+      value: (r) => (hasValidLicenseNumber(r, i) ? driverAt(r, i)?.licenseNumber ?? null : null),
+      note: (r) => (hasValidLicenseNumber(r, i) ? null : licenseHoldNote(r, i, 'license number')),
+    },
     {
       concept: 'driver.sr22', steps: ['Household Members'], selector: `input[id^="People_Drivers_List_${i}_Embedded_Questions_List_StateFiling_"]`,
       name: `Driver ${i + 1}: state filing (SR-22 / FR-44)`, kind: 'bool',
@@ -416,6 +516,14 @@ function driverRowRules(i) {
       source: (r) => (sr22Flag(r) ? 'fact' : 'standard'),
       value: (r) => (sr22Flag(r) ? null : false),
       note: (r) => (sr22Flag(r) ? 'Notes mention SR-22 / FR-44 / state filing — confirm for this driver.' : null),
+    },
+    {
+      concept: 'driver.military-gov', steps: ['Household Members'], selector: `input[id^="People_Drivers_List_${i}_Embedded_Questions_List_MilitaryStatus_"]`,
+      name: `Driver ${i + 1}: active military duty`, kind: 'bool',
+      tni: 'progressive-pa.military-status', ignore: missing,
+      source: (r) => (militaryMention(r) ? 'fact' : 'standard'),
+      value: (r) => (militaryMention(r) ? null : false),
+      note: (r) => (militaryMention(r) ? `Notes mention military service ("${militaryMention(r)}") — confirm whether this driver is on active military duty.` : null),
     },
     {
       concept: 'driver.year-licensed', steps: ['Household Members'], selector: `${psi}DriverYearsLicensed`, name: `Driver ${i + 1}: years licensed`, kind: 'choice', ignore: missing,
@@ -481,7 +589,8 @@ function additionalDetailsRules() {
       concept: 'prior.limit', steps: ['Additional Details'], selector: `#${ADP}BodilyInjuryLimits`, name: 'Prior bodily injury limits', kind: 'choice',
       ignore: (r) => prior(r)?.currentlyInsured === false,
       source: (r) => (priorBiTier(prior(r)?.limit) ? 'derived' : 'fact'),
-      value: (r) => priorBiTier(prior(r)?.limit),
+      value: (r) => priorBiTier(prior(r)?.limit)?.value ?? null,
+      choiceAliases: (r) => priorBiTier(prior(r)?.limit)?.aliases ?? [],
       note: (r) => (priorBiTier(prior(r)?.limit) ? null : `Prior BI limits "${prior(r)?.limit ?? 'blank'}": pick the matching Progressive tier.`),
     },
     {
@@ -547,6 +656,35 @@ function coverageVehicleRules(i) {
   const missing = (/** @type {ClientRecord} */ r) => !vehicleAt(r, i);
   return [
     { concept: 'coverage.liability', steps: ['Coverages'], selector: `${p}veh_liab`, name: `Vehicle ${i + 1}: liability display`, ignore: true },
+    // TNI standard (2026-12-08): lower UMUIM/UMBI/UM/UIM to match requested BI only when
+    // Progressive's current limit strictly exceeds requested BI (never raises, never turns None
+    // into coverage). Placed ahead of BIPD so UM/UIM lowers before BIPD narrows it.
+    ...UM_BI_CONTROLS.flatMap(([code, label]) => /** @type {CarrierRule[]} */ ([
+      {
+        concept: 'coverage.um', steps: ['Coverages'], selector: `select${p}${code}`,
+        name: `Vehicle ${i + 1}: ${label} (lower to match BI when higher)`,
+        replace: 'lower',
+        kind: (r) => (parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'state-min' ? 'pick-not' : 'choice'),
+        ignore: (r) => {
+          if (missing(r)) return true;
+          const k = parseSplitLiability(r?.coverage?.liabilityLimit).kind;
+          return k !== 'split' && k !== 'state-min';
+        },
+        source: 'derived',
+        value: (r) => {
+          const parsed = parseSplitLiability(r?.coverage?.liabilityLimit);
+          if (parsed.kind === 'split') return shortSplitBi(parsed.bi) ?? parsed.bi;
+          if (parsed.kind === 'state-min') return { not: '^(?:please select|select|i decline|none)$' };
+          return null;
+        },
+        choiceAliases: (r) => {
+          const parsed = parseSplitLiability(r?.coverage?.liabilityLimit);
+          if (parsed.kind !== 'split' || !parsed.bi) return [];
+          return shortSplitBi(parsed.bi) ? [parsed.bi] : [];
+        },
+      },
+      { concept: 'coverage.um', steps: ['Coverages'], selector: `input${p}${code}`, name: `Vehicle ${i + 1}: ${label} display`, ignore: true },
+    ])),
     {
       concept: 'coverage.liability', steps: ['Coverages'], selector: `select${p}BIPD`, name: `Vehicle ${i + 1}: BI/PD liability limit`,
       kind: (r) => (/^state minimum/i.test(r?.coverage?.liabilityLimit ?? '') ? 'pick-not' : 'choice'),
@@ -562,8 +700,7 @@ function coverageVehicleRules(i) {
       note: (r) => (r?.coverage?.liabilityLimit ? null : 'Requested liability limit is blank on the intake.'),
     },
     { concept: 'coverage.liability', steps: ['Coverages'], selector: `input${p}BIPD`, name: `Vehicle ${i + 1}: BI/PD display`, ignore: true },
-    // D20 & D21: Leave Progressive's defaults untouched for UMBI, UMPD, MEDPAY, RENT, ROADSD, PVP, Custom Parts, PAYOFF.
-    { concept: 'coverage.um', steps: ['Coverages'], selector: `${p}UMBI`, name: `Vehicle ${i + 1}: UMBI (keep Progressive default)`, ignore: true },
+    // D20 & D21: Leave Progressive's defaults untouched for UMPD, MEDPAY, RENT, ROADSD, Custom Parts, PAYOFF.
     { concept: 'coverage.umpd', steps: ['Coverages'], selector: `${p}UMPD`, name: `Vehicle ${i + 1}: UMPD (keep Progressive default)`, ignore: true },
     { concept: 'coverage.medpay', steps: ['Coverages'], selector: `${p}MEDPAY`, name: `Vehicle ${i + 1}: Medical Payment (keep Progressive default)`, ignore: true },
     {
@@ -657,6 +794,7 @@ function progressivePaActions() {
       after: [`vehicles[${idx}].vin`],
       when: (r) => !!vehicleAt(r, idx)?.vin,
       unlessSelector: `.vin-input.verified #ProductsAA_Vehicles_List_${idx}_Embedded_Questions_List_Vin`,
+      verify: { appears: `.vin-input.verified #ProductsAA_Vehicles_List_${idx}_Embedded_Questions_List_Vin` },
       label: `Verify VIN for vehicle ${idx + 1}`,
       missing: `Click the VIN verify icon on vehicle ${idx + 1} to decode Year/Make/Model.`,
     })),

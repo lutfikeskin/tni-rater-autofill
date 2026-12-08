@@ -209,6 +209,50 @@ test('adapter create().order reorders multi-column entity grids left-to-right wh
   } finally {
     ni.close();
   }
+
+  // Coverages: UM/UIM BI controls (UMUIM, UMBI, UM, UIM) are hoisted ahead of BIPD in both single-
+  // and multi-vehicle layouts so replace: 'lower' lowers UM/UIM before BIPD narrows it.
+  const singleCovHtml = `<!doctype html><html><body>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_BIPD"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UM"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UIM"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COMP"></select>
+  </body></html>`;
+  const singleCov = loadPage(singleCovHtml);
+  try {
+    const { order } = singleCov.adapter.create();
+    const controls = [...singleCov.document.querySelectorAll('select')].map((el) => ({ el, id: el.id }));
+    assert.deepEqual([...order(controls).map((c) => c.id)], [
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UM',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UIM',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_BIPD',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COMP',
+    ]);
+  } finally {
+    singleCov.close();
+  }
+
+  const multiCovHtml = `<!doctype html><html><body>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_BIPD"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM"></select>
+    <select id="CoveragesAA_Vehicles_List_1_Embedded_Questions_List_UMUIM"></select>
+    <select id="CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COMP"></select>
+    <select id="CoveragesAA_Vehicles_List_1_Embedded_Questions_List_COMP"></select>
+  </body></html>`;
+  const multiCov = loadPage(multiCovHtml);
+  try {
+    const { order } = multiCov.adapter.create();
+    const controls = [...multiCov.document.querySelectorAll('select')].map((el) => ({ el, id: el.id }));
+    assert.deepEqual([...order(controls).map((c) => c.id)], [
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_BIPD',
+      'CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COMP',
+      'CoveragesAA_Vehicles_List_1_Embedded_Questions_List_UMUIM',
+      'CoveragesAA_Vehicles_List_1_Embedded_Questions_List_COMP',
+    ]);
+  } finally {
+    multiCov.close();
+  }
 });
 
 test('adapter caption resolves non-_Label aria-labelledby <label> and strips .required-subtext', () => {
@@ -894,6 +938,64 @@ test('recorder emits exactly one step_shown and no page_view when aria-current m
       { event: 'step_shown', page: '/Quote/Index/', step: 'Products' },
     ]);
     assert.equal(pageViews.length, 0);
+  } finally {
+    page.close();
+  }
+});
+
+test('People.Drivers.MilitaryStatus without nested <label> uses .question-label (stripping help-icon) and falls back via fieldRef', () => {
+  const html = `<!doctype html><html><body>
+    <a class="navigation-link" aria-current="step">HOUSEHOLD MEMBERS</a>
+    <question property="MilitaryStatus" class="box-row question">
+      <div class="question-label">Is Jordan on active military duty? <help-icon>Help Text, for</help-icon></div>
+      <input type="radio" id="People_Drivers_List_0_Embedded_Questions_List_MilitaryStatus_Y" name="viewModel_Drivers_List_0_Embedded_Questions_List_19" value="Y">
+      <label for="People_Drivers_List_0_Embedded_Questions_List_MilitaryStatus_Y">Yes</label>
+      <input type="radio" id="People_Drivers_List_0_Embedded_Questions_List_MilitaryStatus_N" name="viewModel_Drivers_List_0_Embedded_Questions_List_19" value="N">
+      <label for="People_Drivers_List_0_Embedded_Questions_List_MilitaryStatus_N">No</label>
+    </question>
+  </body></html>`;
+  const page = loadPage(html, { url: 'https://www.foragentsonly.com/Quote/Index/' });
+  try {
+    const qRadio = page.document.getElementById('People_Drivers_List_0_Embedded_Questions_List_MilitaryStatus_Y');
+    assert.equal(page.adapter.shared.caption(qRadio), 'Is Jordan on active military duty?');
+    assert.equal(page.recorder.read.describe(qRadio).label, 'Is Jordan on active military duty?');
+    withKitGlobals(page, () => {
+      const qCtrl = collectControls().find((c) => c.ref === 'People.Drivers.MilitaryStatus');
+      assert.equal(qCtrl?.label, 'Is Jordan on active military duty?');
+    });
+  } finally {
+    page.close();
+  }
+
+  // Outside <question> with no preceding text, adapter caption stays '' and both kit and recorder
+  // fall back to the fieldRef leaf ("military status") instead of the opaque Angular viewModel_<n> name.
+  const orphanHtml = `<!doctype html><html><body>
+    <input type="radio" id="People_Drivers_List_1_Embedded_Questions_List_MilitaryStatus_Y" name="viewModel_Drivers_List_1_Embedded_Questions_List_20" value="Y">
+    <input type="radio" id="People_Drivers_List_1_Embedded_Questions_List_MilitaryStatus_N" name="viewModel_Drivers_List_1_Embedded_Questions_List_20" value="N">
+  </body></html>`;
+  const orphanPage = loadPage(orphanHtml, { url: 'https://www.foragentsonly.com/Quote/Index/' });
+  try {
+    const orphanRadio = orphanPage.document.getElementById('People_Drivers_List_1_Embedded_Questions_List_MilitaryStatus_Y');
+    assert.equal(orphanPage.adapter.shared.caption(orphanRadio), '');
+    assert.equal(orphanPage.recorder.read.describe(orphanRadio).label, 'military status');
+    withKitGlobals(orphanPage, () => {
+      const orphanCtrl = collectControls().find((c) => c.ref === 'People.Drivers.MilitaryStatus');
+      assert.equal(orphanCtrl?.label, 'military status');
+    });
+  } finally {
+    orphanPage.close();
+  }
+});
+
+test('a required radio group keeps required=true while its label is the clean caption (quote.html Named Operator Policy)', () => {
+  const page = loadPage(readFixture('quote.html'));
+  try {
+    withKitGlobals(page, () => {
+      const group = collectControls().find((c) => c.kind === 'radio' && c.ref === 'ProductsAA.NamedOperatorIndicator');
+      assert.ok(group, 'Named Operator Policy radio group');
+      assert.equal(group.label, 'Named Operator Policy', 'displayed label stays clean');
+      assert.equal(group.required, true, 'the page marks the question with *');
+    });
   } finally {
     page.close();
   }

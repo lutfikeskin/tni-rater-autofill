@@ -172,6 +172,7 @@
         const escaped = String(el.id).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
         label = doc.querySelector?.(`label[for="${escaped}"]`) ?? null;
       }
+      if (!label) label = el.closest?.('question')?.querySelector?.('.question-label') ?? null;
       return labelText(label);
     },
     // Angular Material calendar inputs are typed dates; flag them so the recorder logs each change.
@@ -200,20 +201,73 @@
     return Number.isFinite(n) && n > 0 ? n : null;
   }
 
+  const UM_BEFORE_BIPD = /^CoveragesAA\.Vehicles\.(?:UMUIM|UMBI|UM|UIM)$/;
+  const IS_BIPD = /^CoveragesAA\.Vehicles\.BIPD$/;
+
+  /**
+   * Within each column, move UM/UIM BI controls (`UMUIM`, `UMBI`, `UM`, `UIM`) ahead of `BIPD` so
+   * `replace: 'lower'` lowers UM/UIM before `BIPD` lowers and triggers `BI/UMUIM: Invalid Limit
+   * Combination` (which otherwise clears UM/UIM to blank).
+   * @param {any[]} controls
+   */
+  function orderUmBeforeBipd(controls) {
+    /** @type {Map<number | null, number>} */
+    const bipdAt = new Map();
+    for (let i = 0; i < controls.length; i++) {
+      const ref = refOf(controls[i]?.el);
+      if (ref && IS_BIPD.test(ref)) {
+        const col = columnOf(controls[i]?.el);
+        if (!bipdAt.has(col)) bipdAt.set(col, i);
+      }
+    }
+    if (!bipdAt.size) return controls;
+    /** @type {Map<number | null, any[]>} */
+    const hoisted = new Map();
+    const moved = new Set();
+    for (let i = 0; i < controls.length; i++) {
+      const ref = refOf(controls[i]?.el);
+      if (!ref || !UM_BEFORE_BIPD.test(ref)) continue;
+      const col = columnOf(controls[i]?.el);
+      const bIdx = bipdAt.get(col);
+      if (bIdx == null || i < bIdx) continue;
+      moved.add(i);
+      const list = hoisted.get(col) ?? [];
+      list.push(controls[i]);
+      hoisted.set(col, list);
+    }
+    if (!moved.size) return controls;
+    const result = [];
+    for (let i = 0; i < controls.length; i++) {
+      if (moved.has(i)) continue;
+      const ref = refOf(controls[i]?.el);
+      if (ref && IS_BIPD.test(ref)) {
+        const col = columnOf(controls[i]?.el);
+        const list = hoisted.get(col);
+        if (list) {
+          result.push(...list);
+          hoisted.delete(col);
+        }
+      }
+      result.push(controls[i]);
+    }
+    return result;
+  }
+
   /**
    * Progressive PA renders multiple vehicles/drivers side-by-side in one grid (row-first DOM
    * order: Field 1 for Veh 1..4, then Field 2 for Veh 1..4). When 2+ columns are present, reorder
    * controls column-first (page-level before grid -> Column 1 top-to-bottom -> Column 2 -> ... ->
-   * page-level after grid) so filling works left-to-right one vehicle or driver at a time.
+   * page-level after grid) so filling works left-to-right one vehicle or driver at a time. On
+   * Coverages, also hoist UM/UIM BI controls ahead of BIPD within the same column.
    * @param {any[]} controls
    */
   function orderByColumn(controls) {
     if (!Array.isArray(controls) || controls.length < 2) return controls;
     const cols = controls.map((c) => columnOf(c?.el));
     const distinct = new Set(cols.filter((n) => n != null));
-    if (distinct.size < 2) return controls;
+    if (distinct.size < 2) return orderUmBeforeBipd(controls);
     const firstRowIdx = cols.findIndex((n) => n != null);
-    return controls
+    const byCol = controls
       .map((control, index) => ({
         control,
         index,
@@ -221,6 +275,7 @@
       }))
       .sort((a, b) => a.group - b.group || a.index - b.index)
       .map((x) => x.control);
+    return orderUmBeforeBipd(byCol);
   }
 
   // Track same-origin Angular API XHR/fetch requests in flight (MAIN world) so serverBacked waits

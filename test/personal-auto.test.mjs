@@ -7,7 +7,7 @@ import { readIntakeFields } from '../src/intake.js';
 import { detectIntakeForm, readIntake } from '../src/intake-forms.js';
 import { formVersion, FIELDS, OLD_FIELDS } from '../src/products/personal-auto/form.js';
 import { splitLicense, splitNameAndBirth } from '../src/products/personal-auto/read.js';
-import { parseNonEmployedCategory } from '../src/products/personal-auto/answers.js';
+import { parseNonEmployedCategory, isValidLicenseNumber, orderedDrivers } from '../src/products/personal-auto/answers.js';
 import { fieldInfo, partsOf, rederive, sectionsOf } from '../src/product-parts.js';
 import { SECTIONS as COMMERCIAL_SECTIONS } from '../src/schema.js';
 import { carrierForUrl } from '../src/carriers.js';
@@ -281,4 +281,101 @@ test('parseNonEmployedCategory maps unambiguous homemaker and non-employed synon
   assert.equal(parseNonEmployedCategory('Not currently employed'), 'unemployed');
   assert.equal(parseNonEmployedCategory('Home builder'), null);
   assert.equal(parseNonEmployedCategory('Teacher'), null);
+});
+
+test('2-box PA license numbers are cleaned via plainLicense while preserving non-DL/excluded placeholders', () => {
+  const at = (changes) => ok(readIntake({ ...current.raw, ...changes }, { today }));
+  // Formatted 2-box license numbers are cleaned to uppercase alphanumeric and emit license.cleaned info.
+  const formatted = at({ drv_lic_1: 'k12-345-678', drv_lic_2: '123 456 789' });
+  assert.equal(formatted.record.drivers[0].licenseNumber, 'K12345678');
+  assert.equal(formatted.record.drivers[1].licenseNumber, '123456789');
+  assert.ok(formatted.warnings.some((w) => w.level === 'info' && w.code === 'license.cleaned' && w.path === 'drivers[0].licenseNumber'));
+  assert.ok(formatted.warnings.some((w) => w.level === 'info' && w.code === 'license.cleaned' && w.path === 'drivers[1].licenseNumber'));
+
+  // Lowercase without punctuation uppercases silently without license.cleaned noise.
+  const lower = at({ drv_lic_1: 's1234567' });
+  assert.equal(lower.record.drivers[0].licenseNumber, 'S1234567');
+  assert.ok(!lower.warnings.some((w) => w.code === 'license.cleaned'));
+
+  // Excluded, unlicensed, State ID, permit, or digitless placeholders stay verbatim (never cleaned into a DL).
+  for (const placeholder of ['Excluded', 'No license', 'Not licensed', 'State ID', 'State ID 123456', 'Permit #98765', 'S123-4567 (Excluded)', 'Will provide']) {
+    const r = at({ drv_lic_2: placeholder });
+    assert.equal(r.record.drivers[1].licenseNumber, placeholder, placeholder);
+    assert.equal(isValidLicenseNumber(r.record.drivers[1].licenseNumber), false, placeholder);
+    assert.ok(!r.warnings.some((w) => w.code === 'license.cleaned' && w.path === 'drivers[1].licenseNumber'), placeholder);
+  }
+  assert.equal(isValidLicenseNumber('K12345678'), true);
+  assert.equal(isValidLicenseNumber(null), false);
+});
+
+test('intake raises checks for duplicate Spouse drivers or Spouse when Named Insured is not Married', () => {
+  const at = (changes) => ok(readIntake({ ...current.raw, ...changes }, { today }));
+  const codes = (r) => r.warnings.map((w) => `${w.level} ${w.code} ${w.path}`);
+
+  // Single Spouse with Married Named Insured -> clean.
+  const cleanSpouse = at({ drv_marital_1: 'Married', drv_relation_2: 'Spouse' });
+  assert.ok(!cleanSpouse.warnings.some((w) => w.code.startsWith('spouse.')));
+
+  // Duplicate Spouse drivers (>1) -> check spouse.duplicate.
+  const dupSpouse = at({
+    drv_marital_1: 'Married',
+    drv_relation_2: 'Spouse',
+    drv_first_3: 'Taylor',
+    drv_last_3: 'Sample',
+    drv_dob_3: '05/06/1986',
+    drv_relation_3: 'Spouse',
+    drv_lic_3: 'S3333333',
+    drv_state_3: 'TN',
+  });
+  assert.ok(codes(dupSpouse).includes('check spouse.duplicate drivers'));
+  assert.ok(!codes(dupSpouse).some((c) => c.includes('spouse.not-married')));
+
+  // Spouse exists while Named Insured is Widowed (session e4599f95 pattern) -> both checks when >1 Spouse.
+  const widowedWithSpouses = at({
+    drv_marital_1: 'Widowed',
+    drv_relation_2: 'Spouse',
+    drv_first_3: 'Taylor',
+    drv_last_3: 'Sample',
+    drv_dob_3: '05/06/1986',
+    drv_relation_3: 'Spouse',
+    drv_lic_3: 'S3333333',
+    drv_state_3: 'TN',
+  });
+  assert.ok(codes(widowedWithSpouses).includes('check spouse.duplicate drivers'));
+  assert.ok(codes(widowedWithSpouses).includes('check spouse.not-married drivers[0].maritalStatus'));
+
+  // Single Spouse while Named Insured is Single -> spouse.not-married only.
+  const singleWithSpouse = at({ drv_marital_1: 'Single', drv_relation_2: 'Spouse' });
+  assert.ok(codes(singleWithSpouse).includes('check spouse.not-married drivers[0].maritalStatus'));
+  assert.ok(!codes(singleWithSpouse).some((c) => c.includes('spouse.duplicate')));
+});
+
+test('orderedDrivers places a single Spouse at index 1 when Named Insured is Married', () => {
+  const insured = { first: 'Jordan', relation: 'Insured', maritalStatus: 'Married' };
+  const child = { first: 'Casey', relation: 'Child', maritalStatus: 'Single' };
+  const spouse = { first: 'Alex', relation: 'Spouse', maritalStatus: 'Married' };
+  const other = { first: 'Pat', relation: 'Other', maritalStatus: 'Single' };
+
+  // [Insured (Married), Child, Spouse, Other] -> Spouse sorted to index 1.
+  assert.deepEqual(
+    orderedDrivers({ drivers: [insured, child, spouse, other] }).map((d) => d.first),
+    ['Jordan', 'Alex', 'Casey', 'Pat'],
+  );
+  // [Child, Insured (Married), Other, Spouse] -> Insured at 0, Spouse at 1.
+  assert.deepEqual(
+    orderedDrivers({ drivers: [child, insured, other, spouse] }).map((d) => d.first),
+    ['Jordan', 'Alex', 'Casey', 'Pat'],
+  );
+  // Non-Married Named Insured -> intake order preserved after Insured.
+  const widowed = { ...insured, maritalStatus: 'Widowed' };
+  assert.deepEqual(
+    orderedDrivers({ drivers: [widowed, child, spouse] }).map((d) => d.first),
+    ['Jordan', 'Casey', 'Alex'],
+  );
+  // Duplicate Spouse drivers (>1) -> ambiguous, intake order preserved after Insured.
+  const spouse2 = { first: 'Taylor', relation: 'Spouse', maritalStatus: 'Married' };
+  assert.deepEqual(
+    orderedDrivers({ drivers: [insured, child, spouse, spouse2] }).map((d) => d.first),
+    ['Jordan', 'Casey', 'Alex', 'Taylor'],
+  );
 });

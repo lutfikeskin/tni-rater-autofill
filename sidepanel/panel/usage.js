@@ -12,6 +12,7 @@ import { releaseDiscardedForms } from './record.js';
 import { noteChangedAfterDone, noteQuoteDone, noteQuoteState, onQuotePage, renderSteps, scheduleAutoFill, scheduleLayout, seedQuoteState, showStopPage, stopPageIsOurs, tabMaps, viewOf } from './coordinator.js';
 import { answeredOnPage, fillPage, unitArrival } from './fill.js';
 import { syncAiBanner } from './assistant.js';
+import { noteQuoteClick, quoteOwnerIssue } from './quote-owner.js';
 import { changeScopes, pageEditScopes, tabStep } from './scope.js';
 import { currentReportKey, stopNoteFor } from './report-model.js';
 
@@ -259,7 +260,7 @@ function tellRecorder(cmd, tabId = state.tab?.id) {
   const p = chrome.tabs.sendMessage(tabId, { ra: 'recorder', cmd }).catch(() => {});
   if (typeof setTimeout !== 'function') return p;
   return new Promise((resolve) => {
-    const timer = setTimeout(() => { noteFrameTimeout(tabId, `recorder ${cmd}`); resolve(undefined); }, 1500);
+    const timer = setTimeout(() => { noteFrameTimeout(tabId, `recorder ${cmd}`); resolve(undefined); }, 3000);
     p.finally(() => { clearTimeout(timer); resolve(undefined); });
   });
 }
@@ -285,11 +286,11 @@ function onRecorderMessage(msg, sender, sendResponse) {
     state.stopScreens?.delete(sender.tab.id);
     // Arriving at a carrier stop page (a new document, a reload, or a move from another page; not
     // its "-Reload" re-render): logged as a fill run that stopped, with the page name only, and
-    // only once the tab is shown to be this intake's quote. A step that is the agent's (stopSteps)
+    // only once the tab is shown to be this intake's quote (not a listed or the last client's: its stop is theirs). A step that is the agent's (stopSteps)
     // is logged as the step arrives (noteStep), and its note shown here too.
     const stopPage = samePage(msg.page);
     if (stopNoteFor(state.tab.carrier, stopPage)) {
-      if (state.tab.carrier.stopPages?.[stopPage] && (!msg.from || samePage(msg.from) !== stopPage) && stopPageIsOurs()) {
+      if (state.tab.carrier.stopPages?.[stopPage] && (!msg.from || samePage(msg.from) !== stopPage) && stopPageIsOurs() && !quoteOwnerIssue(sender.tab.id)) {
         log(...fillEvents([{ fields: 0, blockers: [`stop: ${stopPage}`] }], { carrier, page: stopPage, view: viewOf(sender.tab.id, stopPage), overwrite: false, auto: 'stop', ms: 0, redact: (text) => text }));
       }
       showStopPage();
@@ -420,6 +421,8 @@ function onRecorderMessage(msg, sender, sendResponse) {
     const step = state.tab.carrier?.layoutSteps ? knownStep(state.tab.carrier, msg.step) : undefined;
     log({ type: 'agent_click', carrier, page, view: viewOf(sender.tab.id, page), ...(step ? { step } : {}), text: redactor(redactionTerms(state.intake.record))(String(msg.text ?? '')).slice(0, 60) });
     agentHelperDone(state.tab.carrier, page, step, msg.text);
+    // What starts a quote on a carrier's start page is the agent's own click (quote-owner.js).
+    noteQuoteClick(sender.tab.id, String(msg.text ?? ''), sender.tab.url ?? (state.tab?.id === sender.tab.id ? state.tab.url : undefined));
     // Only the Yes to GEICO's discard question: "Discard Changes" only asks it, and "No, please don't
     // discard." keeps the form, which would otherwise be filled as the next unit picked.
     if (/^\s*yes\b.*\bdiscard\b/i.test(String(msg.text ?? '')) && Array.isArray(msg.forms)) releaseDiscardedForms(msg.forms);
@@ -442,16 +445,17 @@ function onRecorderMessage(msg, sender, sendResponse) {
 // markers of its own, and an Add Vehicle by hand may be another unit's. Not one its words alone don't
 // name (`near`, `token`, `within`, `opener`, `unique`: Progressive's cargo and general liability
 // "+" read the same), nor one that recalculates (needsRecalculation): whether that is due again
-// follows the rates on the page. Nor one the fill checks after its click (`verify`: cargo's and
-// general liability's Done with this coverage): on a quote asking for only one of them, the agent's
-// Done may be another coverage's, or one Progressive refused, and a fill's own counts only once the
-// check passes.
+// follows the rates on the page. Nor one whose same-page result the fill checks after its click
+// (`verify` other than `{ page }`: cargo's and general liability's Done with this coverage): on a
+// quote asking for only one of them, the agent's Done may be another coverage's, or one Progressive
+// refused, and a fill's own counts only once the check passes. A page-opening helper (`verify.page`,
+// such as View bill plan options or Print, Email, Fax) still counts when the agent clicks it by hand.
 function agentHelperDone(carrier, page, step, text) {
   const words = String(text ?? '').trim();
   if (!carrier?.actions?.length || !state.intake?.record || !words || words.length > 80) return;
   let plan;
   try { plan = planFor(state.intake.record, carrier, state.active); } catch { return; }
-  const done = plan.filter((s) => s.kind === 'action' && s.action === s.baseAction && !s.needsRecalculation && !s.verify && s.text
+  const done = plan.filter((s) => s.kind === 'action' && s.action === s.baseAction && !s.needsRecalculation && (!s.verify || !!s.verify.page) && s.text
     && !s.near && !s.token && !s.within && !s.opener && !s.unique
     && (!s.pages?.length || s.pages.includes(page)) && (!s.steps?.length || (!!step && s.steps.includes(step)))
     && new RegExp(s.text, 'i').test(words));

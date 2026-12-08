@@ -2255,7 +2255,7 @@ test('back from the bill plan: Recalculate again only when the rates are out of 
     const { h, recalc } = premiumHarness({ recalcResult: 'Total premium amount $12,815.00 per year' });
     // Print, Email, Fax shows in place of Recalculate once the rates are current.
     const out = { h, recalc, print: null };
-    const showPrint = () => { out.print = addButton(h, 'Print, Email, Fax'); out.print.onclick = () => { out.print._clicked = true; }; };
+    const showPrint = () => { out.print = addButton(h, 'Print, Email, Fax'); out.print.onclick = () => { out.print._clicked = true; h.context.location.search = '?pageName=PrintEmailFax'; }; };
     if (stale) {
       const recalculated = recalc.onclick;
       recalc.onclick = () => { recalculated(); showPrint(); };
@@ -2475,10 +2475,10 @@ test('trailer interchange: the tile once the number is in, and Done verified as 
   const tiles = harness({ ext: true, search: '?pageName=CoveragesRates' });
   addInterchangeList(tiles, '21C0', '1');
   const tile = addButton(tiles, 'Dry Freight Trailer');
-  tile.onclick = () => { tile._clicked = true; };
+  tile.onclick = () => { tile._clicked = true; addInterchangeList(tiles, '21DD', ''); };
   const other = addButton(tiles, 'Flatbed Trailer');
   other.onclick = () => { other._clicked = true; };
-  const tilesReport = await tiles.kit.fill(interchangePlan(), { maxRounds: 3 });
+  const tilesReport = await tiles.kit.fill(interchangePlan(), { maxRounds: 4 });
   assert.equal(tile._clicked, true);
   assert.equal(other._clicked, undefined);
   assert.ok(Array.from(tilesReport.actions, (x) => x.id).includes('interchangeTile'));
@@ -3288,7 +3288,7 @@ test('Add Vehicle inside the Add menu: the menu is opened first, then Add Vehicl
   const addVehicle = addButton(h, 'Add Vehicle');
   addVehicle._visible = false;
   add.onclick = () => { addVehicle._visible = true; add._opened = (add._opened ?? 0) + 1; };
-  addVehicle.onclick = () => { addVehicle._clicked = true; };
+  addVehicle.onclick = () => { addVehicle._clicked = true; h.context.location.search = '?pageName=MostCommonVehicles'; };
   const record = { applicant: {}, garaging: {}, operations: {}, drivers: [], vehicles: [{ type: 'Van', vin: '1FTBR3X87MKA12345' }], priorInsurance: [], coverage: {}, claims: {} };
   const report = await h.kit.fill(buildPlan(record, progressive), { maxRounds: 4 });
   assert.equal(add._opened, 1);
@@ -7096,7 +7096,11 @@ function recalcPage({ redraw = () => {}, rows = [], plans = true } = {}) {
   const more = addButton(h, 'View More Payment Plans');
   const page = { h, comp, coll, ers, recalc, more, recalcs: 0, clickedAt: null };
   recalc.onclick = () => { page.recalcs++; page.clickedAt = clock.Date.now(); if (plans) rate(h); else h.document.body.innerText = RATED; redraw(page); };
-  more.onclick = () => { more._clicked = (more._clicked ?? 0) + 1; };
+  const showMorePlans = (doc) => {
+    const group = doc.querySelector('gds-radio-button-group[id^="Id_GivePayPlanV2_"]');
+    if (group) group.append(new FakeNode('gds-radio-button', { attrs: { value: 'GEICO_PP_11Pay' } }));
+  };
+  more.onclick = () => { more._clicked = (more._clicked ?? 0) + 1; showMorePlans(h.document); };
   const rules = ['COMP', 'COLL', 'ERS', ...rows].map((suffix) => ({ q: suffix, selector: `[id$="_${suffix}"]`, steps: ['Quote & Coverages'], name: suffix, kind: 'choice', source: 'standard',
     value: () => (suffix === 'ERS' ? 'I accept this coverage' : suffix === 'FT' ? 'Not Included' : '$1,000 deductible') }));
   page.plan = buildPlan(geicoRecord(), { id: 'synthetic', useGenericRules: false, rules, actions: geico.actions.filter((a) => ['recalculate', 'morePayPlans'].includes(a.id)) });
@@ -7146,7 +7150,12 @@ test('GEICO\'s Recalculate: answers kept, the fill goes on; never clicked again 
   // of date again): answered, and Recalculate not due again in this fill.
   const later = recalcPage({ rows: ['FT'] });
   const ft = new SelectNode(['', 'Not Included', '$500 deductible'], { id: `Id_${randomUUID()}_11114_FT`, value: '' });
-  later.more.onclick = () => { later.more._clicked = 1; later.h.document.body.append(ft); later.h.document.body.innerText = STALE; };
+  later.more.onclick = () => {
+    later.more._clicked = 1;
+    later.h.document.querySelector('gds-radio-button-group[id^="Id_GivePayPlanV2_"]')?.append(new FakeNode('gds-radio-button', { attrs: { value: 'GEICO_PP_11Pay' } }));
+    later.h.document.body.append(ft);
+    later.h.document.body.innerText = STALE;
+  };
   const after = await later.h.kit.fill(later.plan, { maxRounds: 12 });
   assert.deepEqual(plain(after.filled.map((x) => x.key)), ['cov:FT#1']);
   assert.equal(later.recalcs, 1);
@@ -7689,8 +7698,11 @@ test('GEICO\'s Print Quote Proposal is clicked by the kit, View More Payment Pla
   const h = harness({ adapter: 'geico', pathname: '/quote' });
   geicoBar(h, 'Quote & Coverages');
   h.document.body.append(new SelectNode(['9 Payments', '11 Payments'], { id: `Id_${randomUUID()}_11114_PAY`, value: '11 Payments' }));
+  const payGroup = gdsRadios('GivePayPlanV2', 52525, null, [['GEICO_PP_1Pay', 'Pay In Full']], { checked: 0 }).group;
+  h.document.body.append(payGroup);
   h.document.body.innerText = RATED;
   const more = addButton(h, 'View More Payment Plans');
+  more.onclick = () => { payGroup.append(new FakeNode('gds-radio-button', { attrs: { value: 'GEICO_PP_11Pay' } })); };
   const print = addButton(h, 'Print Quote Proposal');
   const clicks = pressTaker(h, { more, print }, 'page');
   const rules = [{ q: 'GivePayPlanV2', selector: '[id$="_PAY"]', steps: ['Quote & Coverages'], name: 'pay plan', kind: 'choice', source: 'standard', value: () => '11 Payments' }];
@@ -7768,7 +7780,10 @@ function payPlanPage({ installments, inFull = true, checked = null }) {
   h.document.body.innerText = RATED;
   const more = addButton(h, 'View More Payment Plans');
   const print = addButton(h, 'Print Quote Proposal');
-  more.onclick = () => { more._clicked = true; };
+  more.onclick = () => {
+    more._clicked = true;
+    groups[0].group.append(new FakeNode('gds-radio-button', { attrs: { value: 'GEICO_PP_Extra' } }));
+  };
   print.onclick = () => { print._clicked = true; };
   const carrier = { ...geico, rules: geico.rules.filter((r) => r.field === 'GivePayPlanV2'), actions: geico.actions.filter((a) => ['morePayPlans', 'printProposal'].includes(a.id)) };
   return { h, groups, more, print, plan: buildPlan({ ...geicoRecord(), operations: { businessClass: 'Expediter' } }, carrier, {}) };
@@ -10084,7 +10099,7 @@ test('progress says what the fill waits on, and nothing while it answers', async
   assert.equal(seen[0].phase, null, 'answering');
   assert.equal(h.kit.progress(), null, 'the fill is over');
   // Each long wait names itself before it begins.
-  assert.match(CURSOR_SOURCE, /phase\('reading'\);[^]{0,300}try \{\s+const fresh = [^\n]*pageBusy\(\)[^\n]*\n\s+settled = await settle\(\{ quietMs: fresh \? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: true \}\);\s+\} catch \(e\) \{ releaseEditGuard\(\); clearTimeout\(budget\); if \(running === thisFill\) running = null; throw e; \}\s+phase\(null\);/);
+  assert.match(CURSOR_SOURCE, /phase\('reading'\);[^]{0,400}try \{\s+const sig = signature\(\);[^]{0,500}const fresh = [^\n]*pageBusy\(\)[^\n]*\n\s+settled = await settle\(\{ quietMs: fresh \? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: !!sig && visible \}\);\s+\} catch \(e\) \{ releaseEditGuard\(\); clearTimeout\(budget\); if \(running === thisFill\) running = null; throw e; \}\s+phase\(null\);/);
   assert.match(CURSOR_SOURCE, /phase\('premium'\);\s+const until = Date\.now\(\) \+ LOAD_MS;/);
   assert.match(CURSOR_SOURCE, /phase\(hold && confirmed == null \? 'waiting' : 'continue'\);\s+if \(serverBacked\) await settle/);
   assert.match(CURSOR_SOURCE, /if \(thisRound\.helperClicked\) phase\('helper', state\.pendingAction\?\.label \?\? state\.report\.actions\.at\(-1\)\?\.text \?\? null\);/);
@@ -12474,4 +12489,346 @@ test('openDownloadInPanel returns same-origin target=_blank link URLs instead of
     assert.equal(report.openDocumentUrl, undefined, `${label}: must not set openDocumentUrl`);
     assert.equal(clicked, 1, `${label}: must fall back to pressButton`);
   }
+});
+
+test('MostCommonVehicles vehicleTile: an unverified click invalidates doneActions, shows Needs you without notDrawn, and retries on Fill this page', async () => {
+  const h = harness({ ext: true, search: '?pageName=MostCommonVehicles' });
+  let clicks = 0;
+  let shouldNavigate = false;
+  addButton(h, 'Cargo Van').onclick = () => {
+    clicks++;
+    if (shouldNavigate) h.context.location.search = '?pageName=AddVehicle';
+  };
+  const vinStep = { id: 'vin', path: 'vehicles[0].vin', kind: 'text', value: '1FTBR3X87MKA12345', pages: ['AddVehicle', 'MostCommonVehicles'], label: '^vin$' };
+  const tile = {
+    id: 'action:vehicleTile:0', kind: 'action', action: 'vehicleTile:0', baseAction: 'vehicleTile',
+    path: 'action.vehicleTile', name: 'Click vehicleTile', pages: ['MostCommonVehicles'],
+    text: '^Cargo Van$', unique: true, onBlankPage: true, loads: true, quietMs: 250,
+    verify: { page: 'AddVehicle' }, label: 'Vehicle type', missing: 'Pick the vehicle yourself.',
+    after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+  };
+
+  // First fill: Progressive drops the click and stays on MostCommonVehicles.
+  const missed = await h.kit.fill([vinStep, tile], { maxRounds: 4, loadResultMs: 600 });
+  assert.equal(clicks, 1, 'loads: true clicks once and never blind-retries within the same fill');
+  assert.equal(missed.actions.length, 0, 'unverified click is dropped from report.actions');
+  assert.deepEqual(plain(missed.invalidatedActions), ['vehicleTile:0'], 'invalidatedActions clears doneActions');
+  assert.equal(missed.noData.length, 1, 'surfaces a Needs you item for the agent');
+  assert.equal(missed.noData[0].label, 'Vehicle type');
+  assert.match(missed.noData[0].note, /Clicked once, but the page never showed what it opens/i);
+  assert.equal(missed.notDrawn, undefined, 'page with an unverified-helper blocker must not be flagged notDrawn');
+
+  // Second fill (Fill this page): because doneActions was invalidated, the tile is retried and succeeds.
+  shouldNavigate = true;
+  const doneActions = []; // panel deleted invalidated vehicleTile:0
+  const retried = await h.kit.fill([vinStep, tile], { maxRounds: 4, doneActions, loadResultMs: 600 });
+  assert.equal(clicks, 2, 'Fill this page clicks the tile again');
+  assert.equal(retried.navigatedTo, 'AddVehicle');
+  assert.deepEqual(Array.from(retried.actions, (a) => a.id), ['vehicleTile:0']);
+  assert.equal(retried.noData.length, 0);
+  assert.equal(retried.blockers.length, 0);
+});
+
+test('MostCommonVehicles vehicleTile: waits for a delayed navigation without double-clicking', async () => {
+  const h = harness({ ext: true, search: '?pageName=MostCommonVehicles' });
+  let clicks = 0;
+  addButton(h, 'Cargo Van').onclick = () => {
+    clicks++;
+    // Progressive navigates ~800 ms after the click (after the 250 ms round settle ends).
+    h.context.setTimeout(() => { h.context.location.search = '?pageName=AddVehicle'; }, 800);
+  };
+  const tile = {
+    id: 'action:vehicleTile:0', kind: 'action', action: 'vehicleTile:0', baseAction: 'vehicleTile',
+    path: 'action.vehicleTile', name: 'Click vehicleTile', pages: ['MostCommonVehicles'],
+    text: '^Cargo Van$', unique: true, onBlankPage: true, loads: true, quietMs: 250,
+    verify: { page: 'AddVehicle' }, label: 'Vehicle type', missing: 'Pick the vehicle yourself.',
+    after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+  };
+  const report = await h.kit.fill([tile], { maxRounds: 4, loadResultMs: 2000 });
+  assert.equal(clicks, 1, 'waits through delayed navigation instead of clicking twice');
+  assert.equal(report.navigatedTo, 'AddVehicle');
+  assert.deepEqual(Array.from(report.actions, (a) => a.id), ['vehicleTile:0']);
+  assert.equal(report.noData.length, 0);
+});
+
+test('loads: true with verify.appears waits for a delayed selector, clicks once, and invalidates when it never appears', async () => {
+  const makeAction = () => ({
+    id: 'action:addCargoCommodity', kind: 'action', action: 'addCargoCommodity', baseAction: 'addCargoCommodity',
+    path: 'action.addCargoCommodity', name: 'Click addCargoCommodity', pages: ['CoveragesRates'],
+    text: '^add a commodity$', loads: true, quietMs: 250, verify: { appears: '[fieldref="CommodityRow"]' },
+    label: 'Add a commodity',
+    after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+  });
+
+  // 1. Selector appears ~600 ms after click: waited for and verified without double-clicking.
+  {
+    const h = harness({ ext: true, search: '?pageName=CoveragesRates' });
+    let clicks = 0;
+    addButton(h, 'Add a commodity').onclick = () => {
+      clicks++;
+      h.context.setTimeout(() => {
+        h.document.body.append(new FakeNode('div', { attrs: { fieldref: 'CommodityRow' } }));
+      }, 600);
+    };
+    const report = await h.kit.fill([makeAction()], { maxRounds: 4, loadResultMs: 2000 });
+    assert.equal(clicks, 1);
+    assert.deepEqual(Array.from(report.actions, (a) => a.id), ['addCargoCommodity']);
+    assert.equal(report.noData.length, 0);
+  }
+
+  // 2. Selector never appears: clicked once, invalidated, and reported as Needs you.
+  {
+    const h = harness({ ext: true, search: '?pageName=CoveragesRates' });
+    let clicks = 0;
+    addButton(h, 'Add a commodity').onclick = () => { clicks++; };
+    const report = await h.kit.fill([makeAction()], { maxRounds: 4, loadResultMs: 600 });
+    assert.equal(clicks, 1);
+    assert.equal(report.actions.length, 0);
+    assert.deepEqual(plain(report.invalidatedActions), ['addCargoCommodity']);
+    assert.equal(report.noData.length, 1);
+    assert.equal(report.noData[0].label, 'Add a commodity');
+  }
+});
+
+test('settledAt shortcut does not skip the 400 ms start settle on blank tile pages or hidden tabs', async () => {
+  // 1. Blank tile page (MostCommonVehicles opened by addVehicle): no fields => full 400 ms start wait.
+  {
+    const h = harness({ ext: true, search: '?pageName=VehicleSummary' });
+    h.context.CustomEvent = class { constructor(type, init = {}) { Object.assign(this, { type, detail: init.detail }); } };
+    const said = [];
+    const seen = new Set();
+    h.document.addEventListener('rater-trace', (e) => { if (!seen.has(e)) { seen.add(e); said.push(JSON.parse(e.detail)); } });
+    addButton(h, 'Add Vehicle').onclick = () => {
+      h.context.location.search = '?pageName=MostCommonVehicles';
+      addButton(h, 'Cargo Van');
+    };
+    const addVeh = {
+      id: 'action:addVehicle:0', kind: 'action', action: 'addVehicle:0', baseAction: 'addVehicle',
+      path: 'action.addVehicle', name: 'Click addVehicle', pages: ['VehicleSummary'],
+      text: '^add vehicle$', loads: true, quietMs: 250, verify: { page: 'MostCommonVehicles' },
+      after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+    };
+    assert.equal((await h.kit.fill([addVeh], { maxRounds: 4, trace: true })).navigatedTo, 'MostCommonVehicles');
+    await h.kit.fill([], { maxRounds: 2, trace: true });
+    const starts = said.filter((x) => x.what === 'wait' && x.why === 'start');
+    assert.equal(starts.at(-1).quietMs, 400, 'blank tile page takes the full 400 ms start settle');
+    assert.ok(starts.at(-1).ms >= 400, `start wait actually waited (${starts.at(-1).ms} ms), not 0 ms via since`);
+  }
+
+  // 2. Hidden tab on a page with fields opened by a helper: still takes the full 400 ms start wait.
+  {
+    const h = harness({ ext: true, search: '?pageName=MostCommonVehicles' });
+    h.context.CustomEvent = class { constructor(type, init = {}) { Object.assign(this, { type, detail: init.detail }); } };
+    const said = [];
+    const seen = new Set();
+    h.document.addEventListener('rater-trace', (e) => { if (!seen.has(e)) { seen.add(e); said.push(JSON.parse(e.detail)); } });
+    addButton(h, 'Cargo Van').onclick = () => {
+      h.context.location.search = '?pageName=AddVehicle';
+      addExtText(h, 'c', '2BA1');
+    };
+    const tile = {
+      id: 'action:vehicleTile:0', kind: 'action', action: 'vehicleTile:0', baseAction: 'vehicleTile',
+      path: 'action.vehicleTile', name: 'Click vehicleTile', pages: ['MostCommonVehicles'],
+      text: '^Cargo Van$', onBlankPage: true, loads: true, quietMs: 250, verify: { page: 'AddVehicle' },
+      after: [], afterAny: [], unless: [], unlessActions: [], afterActions: [], afterPages: [], heldBy: [], doneWhen: [], settledByPages: [],
+    };
+    assert.equal((await h.kit.fill([tile], { maxRounds: 4, trace: true })).navigatedTo, 'AddVehicle');
+    h.document.visibilityState = 'hidden';
+    await h.kit.fill([], { maxRounds: 2, trace: true });
+    const starts = said.filter((x) => x.what === 'wait' && x.why === 'start');
+    assert.equal(starts.at(-1).quietMs, 400, 'hidden tab takes the full 400 ms start settle');
+    assert.ok(starts.at(-1).ms >= 400, `hidden tab waited (${starts.at(-1).ms} ms), not 0 ms via since`);
+  }
+});
+
+test('GEICO card chevron (openGl): a click that fails to expand clicks once, never double-toggles, invalidates doneActions, and retries on Fill this page', async () => {
+  const p = glCardPage();
+  let chevronClicks = 0;
+  let shouldExpand = false;
+  const original = p.icon.onclick;
+  p.icon.onclick = () => {
+    chevronClicks++;
+    if (shouldExpand) original();
+  };
+  const missed = await p.h.kit.fill(p.plan, { maxRounds: 8, replaceChoices: true, loadResultMs: 600 });
+  assert.equal(chevronClicks, 1, 'loads: true clicks toggle chevron once and never double-toggles');
+  assert.equal(missed.actions.length, 0);
+  assert.deepEqual(plain(missed.invalidatedActions), ['openGl']);
+  assert.equal(missed.noData.length, 1);
+  assert.equal(missed.noData[0].label, 'Motor Truck General Liability');
+
+  // Fill this page retries openGl and expands the card cleanly.
+  shouldExpand = true;
+  const retried = await p.h.kit.fill(p.plan, { maxRounds: 20, replaceChoices: true, loadResultMs: 600 });
+  assert.equal(chevronClicks, 2);
+  assert.deepEqual(plain(retried.actions.map((x) => x.id)), ['openGl', 'recalculate']);
+});
+
+test('agentPressed structural halt: clicking Remove mid-fill halts immediately without overwriting shifted rows or misreporting unreached retries', async () => {
+  const h = harness({ progressive: true, search: '?pageName=HouseholdMembers' });
+  const row0 = makeInput({ id: 'People_Drivers_List_0_FirstName', ariaLabel: 'First Name 1' });
+  const row1 = makeInput({ id: 'People_Drivers_List_1_FirstName', ariaLabel: 'First Name 2' });
+  const row2 = makeInput({ id: 'People_Drivers_List_2_FirstName', ariaLabel: 'First Name 3' });
+  const removeBtn = new FakeNode('button', { textContent: 'Remove' });
+  h.document.body.append(row0, row1, row2, removeBtn);
+
+  // When row0 is filled, the agent clicks Remove, which deletes row2 (control count drops 3 -> 2).
+  let row1Writes = 0;
+  row1.addEventListener('change', () => { row1Writes++; });
+  row0.addEventListener('change', () => {
+    setTimeout(() => {
+      const ev = { type: 'click', target: removeBtn, isTrusted: true, composedPath: () => [removeBtn] };
+      removeBtn.dispatchEvent(ev);
+      row2.remove();
+    }, 30);
+  });
+
+  const report = await h.kit.fill([
+    { id: 'd0', selector: '#People_Drivers_List_0_FirstName', path: 'drivers[0].first', name: 'Driver 1 first', kind: 'text', value: 'Amina' },
+    { id: 'd1', selector: '#People_Drivers_List_1_FirstName', path: 'drivers[1].first', name: 'Driver 2 first', kind: 'text', value: 'Tariq' },
+    { id: 'd2', selector: '#People_Drivers_List_2_FirstName', path: 'drivers[2].first', name: 'Driver 3 first', kind: 'text', value: 'Nadia' },
+  ], { maxRounds: 8 });
+
+  assert.equal(report.halted, true, 'structural drop after agentPressed halts immediately');
+  assert.equal(report.agentPressed, true);
+  assert.match(report.reason ?? '', /clicked a button that changed the page/i);
+  assert.equal(row1Writes, 0, 'must not overwrite shifted rows after Remove');
+  assert.equal(report.failed.filter((x) => x.code === 'answer.not-kept').length, 0);
+});
+
+test('agentPressed + step change during an in-flight answer classifies disappeared field as fill.interrupted instead of field.vanished', async () => {
+  const h = harness({ adapter: 'geico', pathname: '/quote' });
+  const bar = geicoBar(h, 'Business Class & USDOT');
+  const dot = geicoBox('GiveDepartmentOfTransportationNumber', 11, 'What is the customer\'s USDOT number?');
+  const next = gdsButton('Next');
+  h.document.body.append(dot, next.host);
+
+  // Agent clicks Next while the answer is settling, moving the SPA to Business Info and removing the field.
+  dot.addEventListener('change', () => {
+    setTimeout(() => {
+      const ev = { type: 'click', target: next.button, isTrusted: true, composedPath: () => [next.button, next.host] };
+      next.button.dispatchEvent(ev);
+      bar.go('Business Info');
+      dot.remove();
+    }, 30);
+  });
+
+  const report = await h.kit.fill([
+    { id: 'dot', field: 'GiveDepartmentOfTransportationNumber', path: 'applicant.dot', name: 'USDOT number', kind: 'text', value: '1234567' },
+  ], { maxRounds: 6 });
+
+  assert.equal(report.halted, true);
+  assert.equal(report.agentPressed, true);
+  assert.equal(report.failed.length, 1);
+  assert.equal(report.failed[0].code, 'fill.interrupted');
+  assert.equal(report.failed[0].vanished, undefined);
+});
+
+test('finishFill preserves answer.not-kept for applied answers reset before an EDIT_HALT, and skips state.refill on BUTTON_HALT', async () => {
+  const h = harness();
+  const a = new SelectNode(['', 'Yes', 'No'], { id: 'a', value: '' });
+  const b = makeInput({ id: 'b', ariaLabel: 'Field B' });
+  h.document.body.append(a, b);
+
+  // Field A gets cleared on its first attempt (queued into state.refill + keepWait), then an agent edit on B
+  // halts the fill during A's keepWait before A can be retried.
+  let aAttempts = 0;
+  a.addEventListener('change', () => {
+    aAttempts++;
+    if (aAttempts === 1) {
+      a.value = '';
+      setTimeout(() => {
+        b.dispatchEvent({ type: 'pointerdown', target: b, isTrusted: true, composedPath: () => [b] });
+        b.value = 'agent-val';
+        b.dispatchEvent({ type: 'input', target: b, isTrusted: true, composedPath: () => [b] });
+        b.dispatchEvent({ type: 'change', target: b, isTrusted: true, composedPath: () => [b] });
+      }, 300);
+    }
+  });
+
+  const report = await h.kit.fill([
+    { id: 'a', selector: '#a', path: 'x.a', name: 'Field A', kind: 'choice', value: 'Yes' },
+    { id: 'b', selector: '#b', path: 'x.b', name: 'Field B', kind: 'text', value: 'two' },
+  ], { maxRounds: 6 });
+
+  assert.equal(report.halted, true);
+  const notKept = report.failed.filter((x) => x.code === 'answer.not-kept');
+  assert.equal(notKept.length, 1, `reset answer before EDIT_HALT must still report answer.not-kept: ${JSON.stringify(report.failed)}`);
+  assert.equal(notKept[0].key, 'a');
+
+  // By contrast, when a destructive BUTTON_HALT removes a row after an answer entered state.refill,
+  // finishFill drops the stale refill entry instead of blaming the shifted row.
+  const h2 = harness();
+  const r0 = new SelectNode(['', 'Yes', 'No'], { id: 'r0', value: '' });
+  const r1 = makeInput({ id: 'r1', ariaLabel: 'Row 2' });
+  const del = new FakeNode('button', { textContent: 'Remove' });
+  h2.document.body.append(r0, r1, del);
+  let r0Attempts = 0;
+  r0.addEventListener('change', () => {
+    r0Attempts++;
+    if (r0Attempts === 1) {
+      r0.value = '';
+      setTimeout(() => {
+        del.dispatchEvent({ type: 'click', target: del, isTrusted: true, composedPath: () => [del] });
+        r1.remove();
+      }, 250);
+    }
+  });
+  const btnReport = await h2.kit.fill([
+    { id: 'r0', selector: '#r0', path: 'x.r0', name: 'Row 1', kind: 'choice', value: 'Yes' },
+    { id: 'r1', selector: '#r1', path: 'x.r1', name: 'Row 2', kind: 'text', value: 'two' },
+  ], { maxRounds: 6 });
+  assert.equal(btnReport.halted, true);
+  assert.match(btnReport.reason ?? '', /clicked a button that changed the page/i);
+  assert.equal(btnReport.failed.filter((x) => x.code === 'answer.not-kept').length, 0);
+});
+
+test('agentPressed does not halt when an unrelated unmapped control collapses, only when a targeted control disappears', async () => {
+  const h = harness();
+  const a = makeInput({ id: 'a', ariaLabel: 'Targeted A' });
+  const b = makeInput({ id: 'b', ariaLabel: 'Targeted B' });
+  const unrelated = makeInput({ id: 'unrelated', ariaLabel: 'Unrelated optional box' });
+  const toggleBtn = new FakeNode('button', { textContent: 'Hide optional notes' });
+  h.document.body.append(a, b, unrelated, toggleBtn);
+
+  a.addEventListener('change', () => {
+    setTimeout(() => {
+      toggleBtn.dispatchEvent({ type: 'click', target: toggleBtn, isTrusted: true, composedPath: () => [toggleBtn] });
+      unrelated.remove();
+    }, 20);
+  });
+
+  const report = await h.kit.fill([
+    { id: 'a', selector: '#a', path: 'x.a', name: 'Targeted A', kind: 'text', value: 'one' },
+    { id: 'b', selector: '#b', path: 'x.b', name: 'Targeted B', kind: 'text', value: 'two' },
+  ], { maxRounds: 6 });
+
+  assert.equal(report.agentPressed, true);
+  assert.equal(report.halted, false, 'collapsing unrelated non-targeted controls must not halt the fill');
+  assert.equal(b.value, 'two');
+});
+
+test('agreesWith && invalidControl reports answer.invalid cleanly once without retrying 3x as answer.not-kept', async () => {
+  const h = harness({ progressive: true, search: '?pageName=Coverages' });
+  const bipd = new SelectNode(['100/300/100', '25/50/25'], { id: 'bipd', value: '100/300/100' });
+  const other = makeInput({ id: 'other', ariaLabel: 'Other field' });
+  h.document.body.append(bipd, other);
+
+  let bipdChanges = 0;
+  bipd.addEventListener('change', () => {
+    bipdChanges++;
+    // Page keeps 25/50/25, but flags it invalid due to cross-field UM limit mismatch.
+    bipd.setAttribute('aria-invalid', 'true');
+  });
+
+  const report = await h.kit.fill([
+    { id: 'bipd', selector: '#bipd', path: 'coverage.bipd', name: 'BI/PD', kind: 'choice', value: '25/50/25', replace: true },
+    { id: 'other', selector: '#other', path: 'x.other', name: 'Other', kind: 'text', value: 'ok' },
+  ], { maxRounds: 8 });
+
+  assert.equal(bipdChanges, 1, 'must not retry 3x when the page kept the answer but marked it invalid');
+  const bipdFails = report.failed.filter((x) => x.key === 'bipd');
+  assert.equal(bipdFails.length, 1, `expected exactly one answer.invalid entry: ${JSON.stringify(bipdFails)}`);
+  assert.equal(bipdFails[0].code, 'answer.invalid');
+  assert.equal(report.failed.filter((x) => x.code === 'answer.not-kept').length, 0);
 });

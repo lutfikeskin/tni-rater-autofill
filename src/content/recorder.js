@@ -322,7 +322,7 @@
     for (let i = 0; i < 12 && w.previousNode(); i++) {
       const p = w.currentNode.parentElement;
       // Skip other fields' answers, validation messages and bare numbers (ZIPs, dates).
-      if (!p || p.closest('script, style, option, label, button, [role=alert], [class*="error"], [class*="invalid"], [class*="boxLabel"], [class*="cb-label"]')) continue;
+      if (!p || p.closest('script, style, option, label, button, [role=alert], [class*="error"], [class*="invalid"], [class*="boxLabel"], [class*="cb-label"], [aria-hidden="true"], .sr-only, .visually-hidden, help-icon, [class*="help-text"]')) continue;
       const t = oneLine(w.currentNode.nodeValue);
       if (t.length > 2 && !/^[\d\s/().,$-]+$/.test(t) && !/^(mm\/dd\/yyyy|continue|back|next)$/i.test(t)) return t.slice(0, 160);
     }
@@ -348,15 +348,19 @@
   const dataName = (el) => {
     try { return globalThis.__raterFieldKey?.dataName?.(el) ?? null; } catch { return null; }
   };
+  const refName = (el) => {
+    try { return globalThis.__raterFieldKey?.ref?.(el)?.split('.').pop() ?? null; } catch { return null; }
+  };
 
   const labels = new Map();
   // el: the field, or a radio's group; control: the field's own control (a radio of the group).
   function labelFor(key, el, control = el) {
     if (!labels.has(key)) {
       const own = oneLine([...(el.labels ?? [])].map((l) => l.textContent).join(' ') || el.getAttribute('aria-label') || '');
-      const name = dataName(control);
-      labels.set(key, captionOf(control) || legendFor(control) || (el.type === 'radio' ? '' : own) || textBefore(el) || own
-        || el.placeholder || (name ? humanize(name) : el.name) || '');
+      const radioOwn = el.type === 'radio' ? '' : own;
+      const name = dataName(control) || refName(control);
+      labels.set(key, captionOf(control) || legendFor(control) || radioOwn || textBefore(el)
+        || el.placeholder || (name ? humanize(name) : own || el.name) || '');
     }
     return labels.get(key);
   }
@@ -697,12 +701,26 @@
   });
 
   const timer = setInterval(guarded(() => { tellErrors(); tick(); }), TICK_MS);
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let resumeTimer = null;
+  const cancelResume = () => {
+    if (resumeTimer != null) {
+      if (typeof clearTimeout === 'function') clearTimeout(resumeTimer);
+      resumeTimer = null;
+    }
+  };
 
-  const onMessage = guarded((msg) => {
+  const onMessage = guarded((msg, _sender, sendResponse) => {
     if (!isCurrent() || msg?.ra !== 'recorder') return;
     // The agent's edits no panel took go first, so the fill about to begin leaves them alone.
-    if (msg.cmd === 'pause') { sendUnheard(); paused = true; }
-    if (msg.cmd === 'resume') resume();
+    if (msg.cmd === 'pause') { cancelResume(); sendUnheard(); paused = true; sendResponse?.({ ok: true }); }
+    // Acknowledge resume immediately and defer the Shadow DOM snapshot (rebaseline/tick) so
+    // `tellRecorder('resume')` does not time out on slow devices (W51-02).
+    if (msg.cmd === 'resume') {
+      sendResponse?.({ ok: true });
+      cancelResume();
+      resumeTimer = setTimeout(guarded(() => { resumeTimer = null; resume(); }), 0);
+    }
   });
   chrome.runtime.onMessage.addListener(onMessage);
 
@@ -710,6 +728,7 @@
     if (disposed) return;
     disposed = true;
     clearInterval(timer);
+    cancelResume();
     trustedPending.clear();
     trustedImmediate.clear();
     unheard.clear();
