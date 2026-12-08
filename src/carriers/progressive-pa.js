@@ -30,11 +30,13 @@ import {
   driverFirstMiddle,
   driverLooksExcluded,
   insuredDriver,
+  isValidLicenseNumber,
   notesOf,
   oneLineAddress,
   orderedDrivers,
   parseAnnualMiles,
   parseNonEmployedCategory,
+  parseSplitLiability,
   parseVehicleUse,
   recentlyMoved,
   resolveVehicleDeductible,
@@ -202,6 +204,39 @@ function priorTenureBand(raw) {
   if (/^5\+?\s*years?$|^(?:[5-9]|[1-9]\d)\s*years?$/.test(s)) return '5 years or more';
   return null;
 }
+
+/** @param {ClientRecord} r @param {number} i */
+const hasValidLicenseNumber = (r, i) => isValidLicenseNumber(driverAt(r, i)?.licenseNumber);
+
+/** @param {ClientRecord} r @param {number} i @param {string} label */
+const licenseHoldNote = (r, i, label) => {
+  const raw = String(driverAt(r, i)?.licenseNumber ?? '').trim();
+  return raw
+    ? `Driver ${i + 1}: license box says "${raw}" — confirm ${label}.`
+    : `Driver ${i + 1}: no license number on intake — confirm ${label}.`;
+};
+
+/**
+ * Convert a parsed split BI limit (`'$25,000/$50,000'`) to Progressive PA's short-thousands form
+ * (`'25/50'`), or null when it isn't a clean thousands split.
+ * @param {string | null | undefined} bi
+ * @returns {string | null}
+ */
+function shortSplitBi(bi) {
+  const m = String(bi ?? '').match(/^\$([\d,]+)\/\$([\d,]+)$/);
+  if (!m) return null;
+  const a = Number(m[1].replace(/,/g, ''));
+  const b = Number(m[2].replace(/,/g, ''));
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0 || a % 1000 !== 0 || b % 1000 !== 0) return null;
+  return `${a / 1000}/${b / 1000}`;
+}
+
+const UM_BI_CONTROLS = /** @type {const} */ ([
+  ['UMUIM', 'UM/UIM BI'],
+  ['UMBI', 'UMBI'],
+  ['UM', 'UM'],
+  ['UIM', 'UIM'],
+]);
 
 /** @param {ClientRecord} r @param {number} i @param {'compDeductible' | 'collDeductible'} field */
 function vehicleDeductible(r, i, field) {
@@ -455,19 +490,25 @@ function driverRowRules(i) {
     {
       concept: 'driver.license-type', steps: ['Household Members'], selector: `${p}LicenseType`, name: `Driver ${i + 1}: license type`, kind: 'choice',
       tni: 'progressive-pa.license-type-status', ignore: missing,
-      source: (r) => (driverAt(r, i)?.licenseNumber ? 'standard' : 'fact'),
-      value: (r) => (driverAt(r, i)?.licenseNumber ? 'Personal Auto' : null),
-      note: (r) => (driverAt(r, i)?.licenseNumber ? null : `Driver ${i + 1}: no license number on intake — confirm license type.`),
+      source: (r) => (hasValidLicenseNumber(r, i) ? 'standard' : 'fact'),
+      value: (r) => (hasValidLicenseNumber(r, i) ? 'Personal Auto' : null),
+      note: (r) => (hasValidLicenseNumber(r, i) ? null : licenseHoldNote(r, i, 'license type')),
     },
     {
       concept: 'driver.license-status', steps: ['Household Members'], selector: `${p}LicenseStatus`, name: `Driver ${i + 1}: license status`, kind: 'choice',
       tni: 'progressive-pa.license-type-status', ignore: missing,
-      source: (r) => (driverAt(r, i)?.licenseNumber ? 'standard' : 'fact'),
-      value: (r) => (driverAt(r, i)?.licenseNumber ? 'Valid' : null),
-      note: (r) => (driverAt(r, i)?.licenseNumber ? null : `Driver ${i + 1}: no license number on intake — confirm license status.`),
+      source: (r) => (hasValidLicenseNumber(r, i) ? 'standard' : 'fact'),
+      value: (r) => (hasValidLicenseNumber(r, i) ? 'Valid' : null),
+      note: (r) => (hasValidLicenseNumber(r, i) ? null : licenseHoldNote(r, i, 'license status')),
     },
-    { concept: 'driver.license-state', steps: ['Household Members'], selector: `${p}LicenseState`, name: `Driver ${i + 1}: license state`, kind: 'choice', source: 'derived', value: (r) => stateFullName(driverAt(r, i)?.licenseState), ignore: missing },
-    { concept: 'driver.license-number', steps: ['Household Members'], selector: `${p}LicenseNumber`, name: `Driver ${i + 1}: license number`, source: 'derived', trustPage: true, masked: true, value: (r) => driverAt(r, i)?.licenseNumber ?? null, ignore: missing },
+    { concept: 'driver.license-state', steps: ['Household Members'], selector: `${p}LicenseState`, name: `Driver ${i + 1}: license state`, kind: 'choice', replace: true, source: 'derived', value: (r) => stateFullName(driverAt(r, i)?.licenseState), ignore: missing },
+    {
+      concept: 'driver.license-number', steps: ['Household Members'], selector: `${p}LicenseNumber`, name: `Driver ${i + 1}: license number`,
+      trustPage: true, masked: true, ignore: missing,
+      source: (r) => (hasValidLicenseNumber(r, i) ? 'derived' : 'fact'),
+      value: (r) => (hasValidLicenseNumber(r, i) ? driverAt(r, i)?.licenseNumber ?? null : null),
+      note: (r) => (hasValidLicenseNumber(r, i) ? null : licenseHoldNote(r, i, 'license number')),
+    },
     {
       concept: 'driver.sr22', steps: ['Household Members'], selector: `input[id^="People_Drivers_List_${i}_Embedded_Questions_List_StateFiling_"]`,
       name: `Driver ${i + 1}: state filing (SR-22 / FR-44)`, kind: 'bool',
@@ -615,6 +656,35 @@ function coverageVehicleRules(i) {
   const missing = (/** @type {ClientRecord} */ r) => !vehicleAt(r, i);
   return [
     { concept: 'coverage.liability', steps: ['Coverages'], selector: `${p}veh_liab`, name: `Vehicle ${i + 1}: liability display`, ignore: true },
+    // TNI standard (2026-12-08): lower UMUIM/UMBI/UM/UIM to match requested BI only when
+    // Progressive's current limit strictly exceeds requested BI (never raises, never turns None
+    // into coverage). Placed ahead of BIPD so UM/UIM lowers before BIPD narrows it.
+    ...UM_BI_CONTROLS.flatMap(([code, label]) => /** @type {CarrierRule[]} */ ([
+      {
+        concept: 'coverage.um', steps: ['Coverages'], selector: `select${p}${code}`,
+        name: `Vehicle ${i + 1}: ${label} (lower to match BI when higher)`,
+        replace: 'lower',
+        kind: (r) => (parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'state-min' ? 'pick-not' : 'choice'),
+        ignore: (r) => {
+          if (missing(r)) return true;
+          const k = parseSplitLiability(r?.coverage?.liabilityLimit).kind;
+          return k !== 'split' && k !== 'state-min';
+        },
+        source: 'derived',
+        value: (r) => {
+          const parsed = parseSplitLiability(r?.coverage?.liabilityLimit);
+          if (parsed.kind === 'split') return shortSplitBi(parsed.bi) ?? parsed.bi;
+          if (parsed.kind === 'state-min') return { not: '^(?:please select|select|i decline|none)$' };
+          return null;
+        },
+        choiceAliases: (r) => {
+          const parsed = parseSplitLiability(r?.coverage?.liabilityLimit);
+          if (parsed.kind !== 'split' || !parsed.bi) return [];
+          return shortSplitBi(parsed.bi) ? [parsed.bi] : [];
+        },
+      },
+      { concept: 'coverage.um', steps: ['Coverages'], selector: `input${p}${code}`, name: `Vehicle ${i + 1}: ${label} display`, ignore: true },
+    ])),
     {
       concept: 'coverage.liability', steps: ['Coverages'], selector: `select${p}BIPD`, name: `Vehicle ${i + 1}: BI/PD liability limit`,
       kind: (r) => (/^state minimum/i.test(r?.coverage?.liabilityLimit ?? '') ? 'pick-not' : 'choice'),
@@ -630,8 +700,7 @@ function coverageVehicleRules(i) {
       note: (r) => (r?.coverage?.liabilityLimit ? null : 'Requested liability limit is blank on the intake.'),
     },
     { concept: 'coverage.liability', steps: ['Coverages'], selector: `input${p}BIPD`, name: `Vehicle ${i + 1}: BI/PD display`, ignore: true },
-    // D20 & D21: Leave Progressive's defaults untouched for UMBI, UMPD, MEDPAY, RENT, ROADSD, PVP, Custom Parts, PAYOFF.
-    { concept: 'coverage.um', steps: ['Coverages'], selector: `${p}UMBI`, name: `Vehicle ${i + 1}: UMBI (keep Progressive default)`, ignore: true },
+    // D20 & D21: Leave Progressive's defaults untouched for UMPD, MEDPAY, RENT, ROADSD, Custom Parts, PAYOFF.
     { concept: 'coverage.umpd', steps: ['Coverages'], selector: `${p}UMPD`, name: `Vehicle ${i + 1}: UMPD (keep Progressive default)`, ignore: true },
     { concept: 'coverage.medpay', steps: ['Coverages'], selector: `${p}MEDPAY`, name: `Vehicle ${i + 1}: Medical Payment (keep Progressive default)`, ignore: true },
     {

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan } from '../src/plan.js';
-import { matchOption } from '../src/kit/apply.js';
+import { matchOption, exceedsTarget } from '../src/kit/apply.js';
 import { progressivePa } from '../src/carriers/progressive-pa.js';
 import { readPremium, premiumHere } from '../src/premium.js';
 
@@ -293,9 +293,10 @@ test('Additional Details and Coverages map prior insurance, standards, fullCover
   assert.deepEqual(progressivePa.advance?.steps, ['Named Insured', 'Products', 'Household Members', 'Additional Details', 'Coverages']);
   assert.equal(progressivePa.continueRetry, false);
   assert.equal(progressivePa.finishedBy, 'emailPrint');
-  // UMBI/UMPD/MEDPAY/RENT/ROADSD/PVP/PAYOFF, read-only COLL, and all Portfolio checkboxes are ignored cleanly.
-  assert.equal(bySel(plan, '#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMBI').ignore, true);
+  // UMPD/MEDPAY/RENT/ROADSD/PAYOFF, read-only UM/COLL/PVP, and all Portfolio checkboxes are ignored cleanly.
+  assert.equal(bySel(plan, '#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMPD').ignore, true);
   assert.equal(bySel(plan, '#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_MEDPAY').ignore, true);
+  assert.equal(bySel(plan, 'input#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMBI').ignore, true);
   assert.equal(bySel(plan, 'input#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COLL').ignore, true);
   assert.equal(bySel(plan, '[id^="Portfolio_"]').every, true);
 
@@ -450,5 +451,88 @@ test('every clickable Progressive PA helper declares verify, including verifyVin
   for (const idx of [0, 1, 2, 3]) {
     const a = progressivePa.actions.find((x) => x.id === `verifyVin${idx + 1}`);
     assert.deepEqual(a.verify, { appears: `.vin-input.verified #ProductsAA_Vehicles_List_${idx}_Embedded_Questions_List_Vin` });
+  }
+});
+
+test('Household Members: LicenseState replaces garaging-state default; unlicensed/excluded drivers hold LicenseType/Status/Number', () => {
+  const rec = baseRecord();
+  rec.drivers[1].licenseState = 'WI';
+  const plan = buildPlan(rec, progressivePa, {});
+  const licState1 = bySel(plan, '#People_Drivers_List_1_Embedded_Questions_List_LicenseState');
+  assert.equal(licState1.value, 'Wisconsin');
+  assert.equal(licState1.replace, true);
+
+  // Unlicensed / excluded / non-DL placeholders leave LicenseType, LicenseStatus, and LicenseNumber for the agent.
+  for (const rawLic of [null, 'Excluded', 'No license', 'State ID', 'State ID 12345', 'Permit #555', 'Will provide']) {
+    const r = baseRecord();
+    r.drivers[1].licenseNumber = rawLic;
+    const p = buildPlan(r, progressivePa, {});
+    for (const suffix of ['LicenseType', 'LicenseStatus', 'LicenseNumber']) {
+      const step = bySel(p, `#People_Drivers_List_1_Embedded_Questions_List_${suffix}`);
+      assert.equal(step.value, null, `${rawLic} -> ${suffix} value`);
+      assert.equal(step.source, 'fact', `${rawLic} -> ${suffix} source`);
+      assert.ok(step.note, `${rawLic} -> ${suffix} note`);
+    }
+  }
+});
+
+test('Coverages: UMUIM/UMBI/UM/UIM use replace: lower capped to requested BI (and pick-not for State Minimum), never raising or turning None into coverage', () => {
+  const rec = baseRecord();
+  rec.coverage.liabilityLimit = '25/50/25';
+  const plan = buildPlan(rec, progressivePa, {});
+
+  /** Build a minimal mock select control for exceedsTarget/matchOption verification. */
+  const mockSelect = (options, selected) => {
+    const opts = options.map((text, idx) => ({ tagName: 'OPTION', text, value: `v${idx}`, hidden: false, disabled: false, selected: text === selected }));
+    const chosen = opts.filter((o) => o.selected);
+    return /** @type {any} */ ({
+      kind: 'select',
+      el: { tagName: 'SELECT', multiple: false, options: opts, selectedOptions: chosen, selectedIndex: opts.findIndex((o) => o.selected) },
+    });
+  };
+
+  for (const code of ['UMUIM', 'UMBI', 'UM', 'UIM']) {
+    const step = bySel(plan, `select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_${code}`);
+    assert.ok(step, `rule exists for ${code}`);
+    assert.equal(step.replace, 'lower', `${code} replace: lower`);
+    assert.equal(step.source, 'derived', `${code} source: derived`);
+    assert.equal(step.value, '25/50', `${code} short BI value`);
+    assert.deepEqual(step.choiceAliases, ['$25,000/$50,000'], `${code} dollar alias`);
+    assert.equal(bySel(plan, `input#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_${code}`).ignore, true, `${code} display ignored`);
+
+    // Progressive default 100/300 > 25/50 -> exceedsTarget is true (should lower).
+    const opts = ['Select', 'None', '25/50', '50/100', '100/300'];
+    assert.equal(exceedsTarget(step, mockSelect(opts, '100/300')), true, `${code} lowers 100/300 -> 25/50`);
+    // Equal (25/50) -> kept.
+    assert.equal(exceedsTarget(step, mockSelect(opts, '25/50')), false, `${code} keeps equal 25/50`);
+    // Declined (None) -> kept (never turns None into coverage).
+    assert.equal(exceedsTarget(step, mockSelect(opts, 'None')), false, `${code} keeps None`);
+  }
+
+  // Higher requested BI (100/300/100) never raises a lower Progressive default (25/50 or 50/100).
+  const highRec = baseRecord();
+  highRec.coverage.liabilityLimit = '100/300/100';
+  const highPlan = buildPlan(highRec, progressivePa, {});
+  const highUmuim = bySel(highPlan, 'select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM');
+  assert.equal(highUmuim.value, '100/300');
+  assert.equal(exceedsTarget(highUmuim, mockSelect(['Select', 'None', '25/50', '50/100', '100/300'], '50/100')), false);
+
+  // State Minimum uses pick-not with replace: lower (lowers 100/300 to lowest non-None, keeps None).
+  const minRec = baseRecord();
+  minRec.coverage.liabilityLimit = 'State Minimum or less';
+  const minPlan = buildPlan(minRec, progressivePa, {});
+  const minUmuim = bySel(minPlan, 'select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM');
+  assert.equal(minUmuim.kind, 'pick-not');
+  assert.equal(minUmuim.replace, 'lower');
+  assert.equal(exceedsTarget(minUmuim, mockSelect(['Select', 'None', '25/50', '100/300'], '100/300')), true);
+  assert.equal(exceedsTarget(minUmuim, mockSelect(['Select', 'None', '25/50', '100/300'], '25/50')), false);
+  assert.equal(exceedsTarget(minUmuim, mockSelect(['Select', 'None', '25/50', '100/300'], 'None')), false);
+
+  // CSL or blank liabilityLimit ignores UM/UIM cap (leaves Progressive default untouched).
+  for (const lim of ['300 CSL', null]) {
+    const r = baseRecord();
+    r.coverage.liabilityLimit = lim;
+    const p = buildPlan(r, progressivePa, {});
+    assert.equal(bySel(p, 'select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM').ignore, true, `lim=${lim}`);
   }
 });
