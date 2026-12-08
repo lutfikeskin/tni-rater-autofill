@@ -228,6 +228,18 @@ test('the action runner runs only its own commands, one at a time, and asks a wo
   assert.match(run.lines[0], /^\$ node scripts\/logs-pull\.mjs --out \/data$/);
   const deploy = runner.start('deployServer', { confirm: 'deploy' });
   assert.equal(deploy.status, 'running');
+
+  // Stopping waits for the process: nothing else starts until it has exited.
+  const deployChild = children.at(-1);
+  deployChild.kill = () => {};
+  assert.equal(runner.stop(), true);
+  assert.equal(deploy.status, 'running', 'still running until the process exits');
+  assert.ok(deploy.lines.some((l) => /may have partly completed/.test(l)), 'a remote step says it may have partly happened');
+  assert.throws(() => runner.start('pull'), /still running/);
+  deployChild.emit('close', 143, null);
+  assert.equal(deploy.status, 'stopped');
+  assert.ok(deploy.endedAt);
+  assert.equal(runner.start('pull').status, 'running', 'the next action starts once it exited');
 });
 
 test('the web page answers this computer only, and runs nothing without its token', async () => {

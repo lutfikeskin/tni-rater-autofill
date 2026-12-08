@@ -68,7 +68,7 @@ The thresholds are in the code beside each sentence.
 
 ## What it runs
 
-`ACTIONS` in [actions.mjs](../scripts/lib/control-center/actions.mjs) is a fixed list of the repository's own scripts. A screen sends only an action's name and never a command line. Only one action runs at a time, because they share `server-data`. Output streams to the screen as it comes. Each action is grouped by what it can change:
+`ACTIONS` in [actions.mjs](../scripts/lib/control-center/actions.mjs) is a fixed list of the repository's own scripts. A screen sends only an action's name and never a command line. Only one action runs at a time, because they share `server-data`. Stopping an action ends its current step, and the rest don't run. The run counts as stopped only once its process has exited, so the next action can't start beside it. A stopped action that changes something outside may have partly completed, and its output says so. Output streams to the screen as it comes. Each action is grouped by what it can change:
 
 | Group | Actions |
 | --- | --- |

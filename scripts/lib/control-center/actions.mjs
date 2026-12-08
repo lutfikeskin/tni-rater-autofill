@@ -140,6 +140,8 @@ export function actionRunner({ dataDir, tests, env = process.env, spawnImpl = sp
   const listeners = new Set();
   /** @type {import('node:child_process').ChildProcess|null} */
   let child = null;
+  // Set by stop(): the run stays running until its process has exited, then ends as stopped.
+  let stopping = false;
   let seq = 0;
   const emit = (/** @type {{run: Run, line?: string, done?: boolean}} */ e) => { for (const l of listeners) l(e); };
   const current = () => runs.find((r) => r.status === 'running') ?? null;
@@ -152,7 +154,8 @@ export function actionRunner({ dataDir, tests, env = process.env, spawnImpl = sp
   function start(name, { confirm } = {}) {
     const spec = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : null;
     if (!spec) throw Object.assign(new Error(`No such action: ${name}`), { status: 404 });
-    if (current()) throw Object.assign(new Error(`${current().label} is still running.`), { status: 409 });
+    const busy = current();
+    if (busy || child) throw Object.assign(new Error(`${busy?.label ?? 'The last action'} is still running.`), { status: 409 });
     if (spec.confirm && confirm !== spec.confirm) throw Object.assign(new Error(`Type "${spec.confirm}" to run ${spec.label}: it changes something outside this computer.`), { status: 428 });
     const argvs = spec.steps({ dataDir, tests });
     /** @type {Run} */
@@ -169,6 +172,7 @@ export function actionRunner({ dataDir, tests, env = process.env, spawnImpl = sp
       run.code = code;
       run.endedAt = new Date().toISOString();
       child = null;
+      stopping = false;
       emit({ run, done: true });
     };
     const next = () => {
@@ -188,12 +192,12 @@ export function actionRunner({ dataDir, tests, env = process.env, spawnImpl = sp
       };
       p.stdout?.on('data', lines('out'));
       p.stderr?.on('data', lines('err'));
-      p.on('error', (e) => { say(`! ${e.message}`); finish('failed', null); });
+      p.on('error', (e) => { say(`! ${e.message}`); finish(stopping ? 'stopped' : 'failed', null); });
       p.on('close', (code, signal) => {
         for (const k of /** @type {const} */ (['out', 'err'])) if (tail[k]) say(tail[k]);
         tail = { out: '', err: '' };
         if (run.status !== 'running') return;
-        if (signal) return finish('stopped', null);
+        if (stopping || signal) return finish('stopped', stopping ? code : null);
         if (code !== 0) return finish('failed', code);
         next();
       });
@@ -204,14 +208,21 @@ export function actionRunner({ dataDir, tests, env = process.env, spawnImpl = sp
 
   return {
     start,
-    /** Stops the running action (its current step; the rest don't run). */
+    /**
+     * Asks the running action to stop (its current step; the rest don't run). The run ends as stopped
+     * only once its process has exited, so no other action can start beside it.
+     */
     stop() {
       const r = current();
       if (!r || !child) return false;
-      r.status = 'stopped';
+      if (stopping) return true;
+      stopping = true;
+      const line = r.reach === 'remote'
+        ? '! Stopping. This step changes something outside this computer and may have partly completed: check it before running it again.'
+        : '! Stopping: waiting for the process to exit.';
+      r.lines.push(line);
+      emit({ run: r, line });
       child.kill('SIGTERM');
-      r.endedAt = new Date().toISOString();
-      emit({ run: r, done: true });
       return true;
     },
     current,
