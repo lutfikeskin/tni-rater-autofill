@@ -39,15 +39,15 @@ export const isDecisionsProxyUnavailable = (url) => Boolean(url && unavailablePr
 export const resetDecisionsProxyState = () => { unavailableProxies.clear(); };
 
 export const DEFAULT_THRESHOLDS = Object.freeze({
-  pickProb: 0.6,
-  confidence: 0.6,
+  pickProb: 0.85,
+  confidence: 0.85,
   margin: 0.15,
-  sufficientProb: 0.6,
+  sufficientProb: 0.85,
   conflictMaxProb: 0.4,
-  autoPickProb: 0.85,
-  autoConfidence: 0.8,
+  autoPickProb: 0.9,
+  autoConfidence: 0.85,
   autoMargin: 0.3,
-  autoSufficientProb: 0.8,
+  autoSufficientProb: 0.85,
   autoConflictMaxProb: 0.2,
   noteNtlProb: 0.5,
   noteGlProb: 0.5,
@@ -56,7 +56,7 @@ export const DEFAULT_THRESHOLDS = Object.freeze({
   noteTrapProb: 0.65,
   verifySupportProb: 0.75,
   verifyMaxRiskProb: 0.25,
-  nameProb: 0.75,
+  nameProb: 0.85,
 });
 
 /** @type {ReadonlyArray<{ key: 'driverExclusion' | 'ownerNotDriving' | 'trailerInterchange' | 'filingsMentioned' | 'priorLapse' | 'ownershipSplit', code: string, path: string, instruction: string, trueDesc: string, falseDesc: string, message: (line: string) => string }>} */
@@ -304,8 +304,8 @@ export function buildDecisionsRequest(items, context, { model = DECISIONS_MODEL 
       type: 'choice',
       instructions: `${desc}. ${BASIS_RULES}`,
       criteria: {
-        intake_fact: 'Structured intake fact (choice, yes/no, number, date, state, or computed value) directly answers this question.',
-        tni_standard: 'An explicit TNI standard rule in the carrier rulebook answers this question.',
+        intake_fact: 'Structured intake fact (including a specific driver, vehicle, or trailer row, choice, yes/no, number, date, state, or computed value) directly answers this question. Choose intake_fact over tni_standard whenever an intake field directly supplies the answer.',
+        tni_standard: 'Only an explicit TNI standard rule in the carrier rulebook answers this question (the intake itself does not directly supply the value).',
         client_text_only: 'The answer rests only on free-text or short text typed by the client (claims box, notes, what they haul, filings text, etc.).',
         none: 'No sufficient evidence in the intake or rulebook, or the question should be left to the agent.',
       },

@@ -511,8 +511,8 @@ test('driver-name review sends first names only, applies threshold, and emits na
     usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 0 },
   };
 
-  // Default threshold 0.75: d0 passes (0.92), d1 downgraded to unclear (0.62 < 0.75).
-  assert.equal(DEFAULT_THRESHOLDS.nameProb, 0.75);
+  // Default threshold 0.85: d0 passes (0.92), d1 downgraded to unclear (0.62 < 0.85).
+  assert.equal(DEFAULT_THRESHOLDS.nameProb, 0.85);
   const parsed = parseDecisionsNameResponse(mockJson, review);
   assert.equal(parsed[0].guess, 'likely_female');
   assert.equal(parsed[1].guess, 'unclear');
