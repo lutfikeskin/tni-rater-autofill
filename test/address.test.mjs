@@ -1,7 +1,7 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { streetLine, streetMatchTokens, streetParts, streetWithUnit, unitParts, zip5, zipNote, zipValue } from '../src/shared/address.js';
+import { mergeStandardizedAddress, streetLine, streetMatchTokens, streetParts, streetWithUnit, unitParts, zip5, zipNote, zipValue } from '../src/shared/address.js';
 
 test('zip5 extracts 5-digit ZIP and normalizes ZIP+4', () => {
   assert.equal(zip5({ garaging: { zip: '37901' } }), '37901');
@@ -75,4 +75,70 @@ test('zipValue, zipNote, streetWithUnit, and streetMatchTokens share canonical a
   assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Route 9', zip: '68000' } }), ['100', 'Route', '9', '68000']);
   assert.deepEqual(streetMatchTokens({ garaging: { street: '100 Main St #4B North', zip: '68000' } }), ['100', 'Main', '68000']);
   assert.equal(streetMatchTokens({ garaging: { street: '12 N St', zip: '68000' } }), null);
+});
+
+test('mergeStandardizedAddress auto-applies safe canonicalization and flags changes/DPV issues as checks', () => {
+  const std = (over = {}) => ({
+    status: /** @type {const} */ ('confirmed'),
+    standardized: { street: '100 MAIN ST', unit: null, city: 'FORT WORTH', state: 'TX', zip: '76102', ...over.standardized },
+    changed: { houseNumber: false, streetName: false, ...over.changed },
+  });
+
+  // 1. Comma-less unparsed split gets standardized cleanly and retires parse warnings.
+  const applySplit = mergeStandardizedAddress(
+    { street: '100 Main St Fort', unit: null, city: 'Worth', state: 'TX', zip: '76102' },
+    std(),
+    { hasParseWarning: true },
+  );
+  assert.equal(applySplit.action, 'apply');
+  if (applySplit.action === 'apply') {
+    assert.deepEqual(applySplit.garaging, { street: '100 MAIN ST', unit: null, city: 'FORT WORTH', state: 'TX', zip: '76102' });
+    assert.equal(applySplit.changed, true);
+  }
+
+  // 2. Preserves client's unit when API returns confirmed without unit.
+  const keepUnit = mergeStandardizedAddress(
+    { street: '100 Main St Apt 204', unit: null, city: 'Fort Worth', state: 'TX', zip: '76102' },
+    std(),
+  );
+  assert.equal(keepUnit.action, 'apply');
+  if (keepUnit.action === 'apply') assert.equal(keepUnit.garaging.unit, 'Apt 204');
+
+  // 3. Identical values without parse warning -> noop; with parse warning -> apply (to retire warning).
+  assert.equal(
+    mergeStandardizedAddress({ street: '100 MAIN ST', unit: null, city: 'FORT WORTH', state: 'TX', zip: '76102' }, std()).action,
+    'noop',
+  );
+  const retireOnly = mergeStandardizedAddress(
+    { street: '100 MAIN ST', unit: null, city: 'FORT WORTH', state: 'TX', zip: '76102' },
+    std(),
+    { hasParseWarning: true },
+  );
+  assert.equal(retireOnly.action, 'apply');
+  if (retireOnly.action === 'apply') assert.equal(retireOnly.changed, false);
+
+  // 4. Missing unit, unconfirmed unit, undeliverable, partial -> check (never overwrite).
+  for (const status of /** @type {const} */ (['missing_unit', 'unconfirmed_unit', 'undeliverable', 'partial'])) {
+    const res = mergeStandardizedAddress({ street: '100 Main St', unit: null, city: 'Fort Worth', state: 'TX', zip: '76102' }, { ...std(), status });
+    assert.equal(res.action, 'check', status);
+    if (res.action === 'check') assert.equal(res.check.code, 'address.verify');
+  }
+
+  // 5. Changed house number or street name -> check (never silently overwrite).
+  assert.equal(
+    mergeStandardizedAddress({ street: '100 Main St', unit: null, city: 'Fort Worth', state: 'TX', zip: '76102' }, std({ changed: { houseNumber: true } })).action,
+    'check',
+  );
+  assert.equal(
+    mergeStandardizedAddress({ street: '100 Main St', unit: null, city: 'Fort Worth', state: 'TX', zip: '76102' }, std({ changed: { streetName: true } })).action,
+    'check',
+  );
+  assert.equal(
+    mergeStandardizedAddress({ street: '102 Main St', unit: null, city: 'Fort Worth', state: 'TX', zip: '76102' }, std()).action,
+    'check',
+  );
+  assert.equal(
+    mergeStandardizedAddress({ street: '100 Elm St', unit: null, city: 'Fort Worth', state: 'TX', zip: '76102' }, std()).action,
+    'check',
+  );
 });
