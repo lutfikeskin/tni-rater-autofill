@@ -224,7 +224,8 @@ export function resolveItems(report, plan) {
  * @property {boolean} unreadStep
  * @property {boolean} premiumRejected
  * @property {boolean} agentPressed
- * @property {number | null} agentPressCount
+ * @property {Set<string> | null} agentPressTargets
+ * @property {boolean} haltedByButton
  */
 /**
  * One round of a fill: what its answering passes (`answerPasses`) and the steps after them change
@@ -445,7 +446,12 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
   state.lastAnswered = null;
   state.judgedTo = Infinity;
   state.provisionalLeft = 0;
-  const halt = (reason) => { state.report.halted = true; state.report.reason = reason; delete state.report.openDocumentUrl; };
+  const halt = (reason) => {
+    state.report.halted = true;
+    state.report.reason = reason;
+    if (reason === BUTTON_HALT) state.haltedByButton = true;
+    delete state.report.openDocumentUrl;
+  };
   // A wait that ended unsettled: the fill halts for it, unless it ended because the fill had stopped
   // already (Stop, or the agent's edit), whose reason stays.
   const stalled = (reason) => { if (!state.report.halted) halt(reason); };
@@ -613,18 +619,25 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
   // a structural/destructive page change (row removed / control count dropped / step changed), the
   // fill halts immediately so positional selectors do not overwrite shifted rows.
   state.agentPressed = false;
-  state.agentPressCount = null;
-  const agentStructuralChange = (liveControls) => state.agentPressed && (
-    stepChanged()
-    || currentPage() !== startPage
-    || (state.agentPressCount != null && liveControls.length < state.agentPressCount)
-  );
+  state.agentPressTargets = null;
+  state.haltedByButton = false;
+  const agentStructuralChange = (liveControls) => {
+    if (!state.agentPressed) return false;
+    if (stepChanged() || currentPage() !== startPage) return true;
+    if (!state.agentPressTargets?.size) return false;
+    const liveKeys = new Set(liveControls.map(fieldKey));
+    for (const key of state.agentPressTargets) if (!liveKeys.has(key)) return true;
+    return false;
+  };
   const notePress = (event) => {
     if (!event.isTrusted) return;
     const path = event.composedPath?.() ?? [event.target];
     if (path.some((n) => n?.nodeType === 1 && safeMatches(n, agentPress()) && !n.hasAttribute('aria-expanded'))) {
       state.agentPressed = true;
-      state.agentPressCount = Math.max(state.agentPressCount ?? 0, collectControls().length);
+      state.agentPressTargets ??= new Set();
+      for (const { step, control } of assign(collectControls(), plan)) {
+        if (!step.ignore) state.agentPressTargets.add(fieldKey(control));
+      }
     }
   };
   document.addEventListener('click', notePress, true);
@@ -2359,13 +2372,15 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
         state.handled.set(step.id, { status: 'needs', note: step.emptyNote });
         continue;
       }
-      if (state.report.halted || (!state.refill.has(step.id) && !state.waitingSince.has(step.id)) || state.handled.has(step.id) || skippedField(control) || agreesWith(step, control)) continue;
+      const inRefill = state.refill.has(step.id) && !state.haltedByButton;
+      const inWaiting = state.waitingSince.has(step.id) && !state.report.halted;
+      if ((!inRefill && !inWaiting) || state.handled.has(step.id) || skippedField(control) || agreesWith(step, control)) continue;
       // One that waited for the page to the end (the fill stopped first) is as unanswered as one the page reset.
-      const reason = state.refill.has(step.id) ? 'the page did not keep the answer; check it' : 'the page was still working on this question; check it';
+      const reason = inRefill ? 'the page did not keep the answer; check it' : 'the page was still working on this question; check it';
       const base = { stepId: step.id, label: control.label, path: step.path, name: step.name, key: fieldKey(control), q: control.q ?? null, controlKind: control.kind };
       // With answers on its unit waiting on it (`needs`): one item for the unit, as in a round.
-      if (state.refill.has(step.id) && holdUnit(step, control, base, reason, 'answer.not-kept', finalPairs)) continue;
-      state.report.failed.push({ ...base, code: state.refill.has(step.id) ? 'answer.not-kept' : 'page.unsettled', reason, ...describe(control) });
+      if (inRefill && holdUnit(step, control, base, reason, 'answer.not-kept', finalPairs)) continue;
+      state.report.failed.push({ ...base, code: inRefill ? 'answer.not-kept' : 'page.unsettled', reason, ...describe(control) });
       state.handled.set(step.id, { status: 'failed', note: `couldn't fill ${step.name}: ${reason.replace(/; check it$/, '')}` });
     }
     // Out of rounds with questions still below the cursor, never judged (it waited on the page to the

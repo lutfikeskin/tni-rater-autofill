@@ -12724,7 +12724,7 @@ test('agentPressed + step change during an in-flight answer classifies disappear
   assert.equal(report.failed[0].vanished, undefined);
 });
 
-test('finishFill skips answer.not-kept for unreached state.refill entries when the fill is already halted', async () => {
+test('finishFill preserves answer.not-kept for applied answers reset before an EDIT_HALT, and skips state.refill on BUTTON_HALT', async () => {
   const h = harness();
   const a = new SelectNode(['', 'Yes', 'No'], { id: 'a', value: '' });
   const b = makeInput({ id: 'b', ariaLabel: 'Field B' });
@@ -12752,8 +12752,60 @@ test('finishFill skips answer.not-kept for unreached state.refill entries when t
   ], { maxRounds: 6 });
 
   assert.equal(report.halted, true);
-  assert.equal(report.failed.filter((x) => x.code === 'answer.not-kept').length, 0,
-    `unreached refill entries must not emit answer.not-kept after halt: ${JSON.stringify(report.failed)}`);
+  const notKept = report.failed.filter((x) => x.code === 'answer.not-kept');
+  assert.equal(notKept.length, 1, `reset answer before EDIT_HALT must still report answer.not-kept: ${JSON.stringify(report.failed)}`);
+  assert.equal(notKept[0].key, 'a');
+
+  // By contrast, when a destructive BUTTON_HALT removes a row after an answer entered state.refill,
+  // finishFill drops the stale refill entry instead of blaming the shifted row.
+  const h2 = harness();
+  const r0 = new SelectNode(['', 'Yes', 'No'], { id: 'r0', value: '' });
+  const r1 = makeInput({ id: 'r1', ariaLabel: 'Row 2' });
+  const del = new FakeNode('button', { textContent: 'Remove' });
+  h2.document.body.append(r0, r1, del);
+  let r0Attempts = 0;
+  r0.addEventListener('change', () => {
+    r0Attempts++;
+    if (r0Attempts === 1) {
+      r0.value = '';
+      setTimeout(() => {
+        del.dispatchEvent({ type: 'click', target: del, isTrusted: true, composedPath: () => [del] });
+        r1.remove();
+      }, 250);
+    }
+  });
+  const btnReport = await h2.kit.fill([
+    { id: 'r0', selector: '#r0', path: 'x.r0', name: 'Row 1', kind: 'choice', value: 'Yes' },
+    { id: 'r1', selector: '#r1', path: 'x.r1', name: 'Row 2', kind: 'text', value: 'two' },
+  ], { maxRounds: 6 });
+  assert.equal(btnReport.halted, true);
+  assert.match(btnReport.reason ?? '', /clicked a button that changed the page/i);
+  assert.equal(btnReport.failed.filter((x) => x.code === 'answer.not-kept').length, 0);
+});
+
+test('agentPressed does not halt when an unrelated unmapped control collapses, only when a targeted control disappears', async () => {
+  const h = harness();
+  const a = makeInput({ id: 'a', ariaLabel: 'Targeted A' });
+  const b = makeInput({ id: 'b', ariaLabel: 'Targeted B' });
+  const unrelated = makeInput({ id: 'unrelated', ariaLabel: 'Unrelated optional box' });
+  const toggleBtn = new FakeNode('button', { textContent: 'Hide optional notes' });
+  h.document.body.append(a, b, unrelated, toggleBtn);
+
+  a.addEventListener('change', () => {
+    setTimeout(() => {
+      toggleBtn.dispatchEvent({ type: 'click', target: toggleBtn, isTrusted: true, composedPath: () => [toggleBtn] });
+      unrelated.remove();
+    }, 20);
+  });
+
+  const report = await h.kit.fill([
+    { id: 'a', selector: '#a', path: 'x.a', name: 'Targeted A', kind: 'text', value: 'one' },
+    { id: 'b', selector: '#b', path: 'x.b', name: 'Targeted B', kind: 'text', value: 'two' },
+  ], { maxRounds: 6 });
+
+  assert.equal(report.agentPressed, true);
+  assert.equal(report.halted, false, 'collapsing unrelated non-targeted controls must not halt the fill');
+  assert.equal(b.value, 'two');
 });
 
 test('agreesWith && invalidControl reports answer.invalid cleanly once without retrying 3x as answer.not-kept', async () => {
