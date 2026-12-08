@@ -80,7 +80,7 @@ An action that changes something outside runs only after its word is typed in th
 
 ## The web page
 
-[control-center.mjs](../scripts/control-center.mjs) serves [scripts/control-center/](../scripts/control-center/) (`index.html`, `app.js`, `charts.js`, `app.css`). The page uses the side panel's design tokens: canvas, surfaces, brand blue, amber, signal red, folder tabs, and button shading. Its charts are plain SVG with a `<title>` on every mark. Keys 1 to 5 switch views.
+[control-center.mjs](../scripts/control-center.mjs) serves [scripts/control-center/](../scripts/control-center/) (`index.html`, `app.js`, `charts.js`, `app.css`). The page has its own dark style rather than the side panel's. Its series colours are blue and orange, and the heat map uses a single blue ramp. Each was checked for colour-blind separation and contrast on the card surface. Green, amber and red only ever mean a state. Findings are grouped by level, and each column chart shows the largest value it is drawn to. The three actions that change something outside have red buttons. Its charts are plain SVG with a `<title>` on every mark. Keys 1 to 5 switch views.
 
 - It listens on `127.0.0.1` only. A request whose `Host` isn't `127.0.0.1:<port>` or `localhost:<port>` is refused, which stops DNS rebinding.
 - Every API call carries the token the server put in the page when it started. Another site can neither read that token nor set the header. A cross-site `Origin` is refused.
