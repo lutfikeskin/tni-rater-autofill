@@ -29,7 +29,7 @@ export const SUPERSEDED_NOTES_CODES = Object.freeze([
  * @typedef {{ id: string, key: string | null, label: string, section: string | null, value: string, path: string | null, source: 'filled' | 'kept' | 'snapshot' }} EnteredAnswer
  * @typedef {{ code: string, category: 'coverage' | 'contradiction' | 'field' | string, severity: 'high' | 'medium' | string, label?: string, fieldId?: string, key?: string, path?: string, answer?: string, probability?: number, confidence?: number, msg: string }} GuardianFinding
  * @typedef {{ findings: GuardianFinding[], riskScore: number | null, riskConfidence: number | null, clean: boolean, checked: number, tokensIn?: number, tokensOut?: number, cachedTokens?: number, reasoningTokens?: number, cacheWriteTokens?: number, modelCalls?: number, ms?: number }} GuardianResult
- * @typedef {{ tone: string, title: string, text: string | null, notes: string[], sections: { heading: string | null, items: string[] }[], compare: [string, string][], actions: { label: string, className: string, onClick: () => void }[], role: string }} GuardianCardData
+ * @typedef {{ tone: string, title: string, text: string | null, notes: string[], sections: { heading: string | null, items: string[] }[], compare: [string, string][], actions: { label: string, className: string, onClick: () => void }[], role?: string }} GuardianCardData
  */
 
 /** @param {unknown} v @returns {string} */
@@ -183,14 +183,35 @@ export function guardianCardFromResult(result, { onDismiss } = {}) {
   return {
     tone: 'warn',
     title,
-    text: 'The AI assistant spotted possible differences between the intake and this quote. Review before continuing.',
-    notes: ['Advisory check only — nothing on the carrier page was changed.'],
+    text: 'The AI assistant spotted possible differences between the intake and this quote. Advisory check only — does not block continuing.',
+    notes: ['Nothing on the carrier page was changed.'],
     sections,
     compare: [],
     actions: typeof onDismiss === 'function'
       ? [{ label: 'Dismiss', className: 'ghost', onClick: onDismiss }]
       : [],
-    role: 'status',
+    role: undefined,
+  };
+}
+
+/**
+ * Quiet, non-blocking advisory card shown when the quote check fails at runtime (non-501).
+ * Omits `role="status"` per `docs/panel-ui.md` (not a live region on a mounted element).
+ * @param {{ onDismiss?: () => void }} [options]
+ * @returns {GuardianCardData}
+ */
+export function guardianUnavailableCard({ onDismiss } = {}) {
+  return {
+    tone: 'info',
+    title: 'Quote check unavailable (advisory only)',
+    text: 'The AI assistant could not run the quote check. Continuing is not blocked.',
+    notes: [],
+    sections: [],
+    compare: [],
+    actions: typeof onDismiss === 'function'
+      ? [{ label: 'Dismiss', className: 'ghost', onClick: onDismiss }]
+      : [],
+    role: undefined,
   };
 }
 
@@ -403,6 +424,7 @@ export async function runQuoteAudit({
     return { result, card };
   } catch (error) {
     const rawMsg = cleanText((/** @type {any} */ (error)?.message ?? error) || 'Quote audit failed.');
+    const isUnconfigured = /** @type {any} */ (error)?.status === 501 || /\b501\b/.test(rawMsg);
     let safeMsg = '';
     try {
       safeMsg = redactor(redactionTerms(record))(rawMsg).slice(0, 200);
@@ -424,7 +446,13 @@ export async function runQuoteAudit({
         error: safeMsg,
       });
     }
-    // Fail-closed and non-blocking: never throw, never surface an error banner or block Continue.
-    return { clean: true, findings: [], card: null, error: safeMsg };
+    // Fail-closed and non-blocking: stay silent when the server has no Decisions key (501);
+    // on transient runtime failures, surface a quiet non-blocking advisory note instead of claiming clean.
+    if (isUnconfigured || isStale?.()) {
+      return { clean: false, unavailable: true, findings: [], card: null, error: safeMsg };
+    }
+    const card = guardianUnavailableCard({ onDismiss });
+    if (typeof onCard === 'function') onCard(card);
+    return { clean: false, unavailable: true, findings: [], card, error: safeMsg };
   }
 }

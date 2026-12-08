@@ -170,11 +170,12 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
     expect(holder.isConnected).toBe(true);
     const cardEl = holder.node.querySelector('.issue.warn');
     expect(cardEl).not.toBeNull();
-    expect(cardEl?.getAttribute('role')).toBe('status');
+    expect(cardEl?.getAttribute('role')).toBeNull();
     expect(holder.node.querySelector('.issue-title')?.textContent).toBe('2 potential mismatches to check');
     expect(holder.node.textContent).toContain('Coverage checks');
     expect(holder.node.textContent).toContain('Underwriting checks');
-    expect(holder.node.textContent).toContain('Advisory check only');
+    expect(holder.node.textContent).toContain('Advisory check only — does not block continuing.');
+    expect(holder.node.textContent).not.toContain('before continuing');
     expect(holder.node.textContent).not.toMatch(/\bLuna\b/);
 
     expect(onLog).toHaveBeenCalledWith(expect.objectContaining({
@@ -190,7 +191,7 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
     expect(holder.isConnected).toBe(false);
   });
 
-  test('errors fail closed without blocking the agent or surfacing an error card, redacting client terms', async () => {
+  test('non-501 runtime errors surface a quiet non-blocking advisory note without claiming clean and redact client terms', async () => {
     const onCard = vi.fn();
     const onLog = vi.fn();
     const auditQuote = vi.fn(async () => {
@@ -207,15 +208,52 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
       onLog,
     });
 
-    expect(out?.clean).toBe(true);
-    expect(out?.card).toBeNull();
+    expect(out?.clean).toBe(false);
+    expect(out?.unavailable).toBe(true);
+    expect(out?.card?.tone).toBe('info');
+    expect(out?.card?.role).toBeUndefined();
+    expect(out?.card?.title).toBe('Quote check unavailable (advisory only)');
     expect(out?.error).toContain('503');
     expect(out?.error).not.toContain('Acme Hauling LLC');
-    expect(onCard).not.toHaveBeenCalled();
+    expect(onCard).toHaveBeenCalledTimes(1);
+    expect(onCard).toHaveBeenCalledWith(expect.objectContaining({
+      tone: 'info',
+      title: 'Quote check unavailable (advisory only)',
+    }));
     expect(onLog).toHaveBeenCalledWith(expect.objectContaining({
       type: 'ai_audit',
       flagged: 0,
       error: expect.not.stringContaining('Acme Hauling LLC'),
+    }));
+  });
+
+  test('501 unconfigured-server errors stay completely silent', async () => {
+    const onCard = vi.fn();
+    const onLog = vi.fn();
+    const auditQuote = vi.fn(async () => {
+      const err = new Error('Decisions proxy not configured (501)');
+      /** @type {any} */ (err).status = 501;
+      throw err;
+    });
+
+    const out = await runQuoteAudit({
+      record: { coverage: { autoLiability: '1000000' } },
+      frames: [{ filled: [{ key: 'k1', label: 'Auto Liability', now: '$1,000,000' }] }],
+      context: { carrier: 'amwins', page: 'Coverages' },
+      cfg: { on: true, decisionsReady: true },
+      auditQuote,
+      onCard,
+      onLog,
+    });
+
+    expect(out?.clean).toBe(false);
+    expect(out?.unavailable).toBe(true);
+    expect(out?.card).toBeNull();
+    expect(onCard).not.toHaveBeenCalled();
+    expect(onLog).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'ai_audit',
+      flagged: 0,
+      error: expect.stringContaining('501'),
     }));
   });
 

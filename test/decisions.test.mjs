@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { collectItems, AssistError, LEAVE } from '../src/ai/common.js';
+import { settingsFrom } from '../src/ai/providers.js';
 import {
   DECISIONS_MODEL,
   DECISIONS_API_URL,
@@ -13,6 +14,8 @@ import {
   MAX_NAMES,
   NOTE_TRAP_DETECTORS,
   callDecisions,
+  isDecisionsProxyUnavailable,
+  resetDecisionsProxyState,
   buildDecisionsRequest,
   parseDecisionsResponse,
   suggestWithDecisions,
@@ -610,4 +613,37 @@ test('callDecisions supports direct x-goog-api-key, proxy Bearer, retries on 429
     }),
     (err) => err instanceof AssistError && /too long/i.test(err.message),
   );
+});
+
+test('proxy 501 sets err.status and disables decisionsReady for that proxy URL for the session', async () => {
+  resetDecisionsProxyState();
+  const sampleBody = { model: DECISIONS_MODEL, input: '{}', questions: {} };
+  const server = { serverUrl: 'https://unconfigured.example', serverToken: 'tok' };
+  const otherServer = { serverUrl: 'https://configured.example', serverToken: 'tok' };
+  const proxyUrl = 'https://unconfigured.example/v1/decisions';
+
+  try {
+    assert.equal(settingsFrom({}, server).decisionsReady, true);
+    assert.equal(isDecisionsProxyUnavailable(proxyUrl), false);
+
+    await assert.rejects(
+      () => callDecisions({
+        proxy: { url: proxyUrl, token: 'tok' },
+        body: sampleBody,
+        fetchImpl: /** @type {any} */ (async () => ({ ok: false, status: 501 })),
+      }),
+      (err) => err instanceof AssistError && /** @type {any} */ (err).status === 501,
+    );
+
+    assert.equal(isDecisionsProxyUnavailable(proxyUrl), true);
+    assert.equal(settingsFrom({}, server).decisionsReady, false);
+    assert.equal(settingsFrom({}, server).decisionsProxy, null);
+    // Direct geminiKey still works even if the proxy returned 501
+    assert.equal(settingsFrom({ geminiKey: 'direct-key' }, server).decisionsReady, true);
+    // A different server URL is unaffected
+    assert.equal(settingsFrom({}, otherServer).decisionsReady, true);
+  } finally {
+    resetDecisionsProxyState();
+  }
+  assert.equal(settingsFrom({}, server).decisionsReady, true);
 });

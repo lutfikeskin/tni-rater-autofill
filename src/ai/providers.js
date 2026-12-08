@@ -61,7 +61,12 @@ export function settingsFrom(saved = {}, server = {}) {
   const decisionsApiKey = saved.geminiKey || '';
   let decisionsProxy = null;
   if (!decisionsApiKey && server.serverUrl) {
-    try { decisionsProxy = { url: new URL('/v1/decisions', server.serverUrl).href, token: server.serverToken || '' }; } catch { /* not a URL: no server */ }
+    try {
+      const url = new URL('/v1/decisions', server.serverUrl).href;
+      if (!decisions.isDecisionsProxyUnavailable(url)) {
+        decisionsProxy = { url, token: server.serverToken || '' };
+      }
+    } catch { /* not a URL: no server */ }
   }
   // Keep Decisions fields non-enumerable so existing Luna settingsFrom callers/tests comparing
   // enumerable keys remain 100% backward-compatible while panel callers read them directly.

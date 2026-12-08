@@ -24,6 +24,17 @@ const UNIT_SAID = { drivers: 'driver', vehicles: 'vehicle', trailers: 'trailer' 
 const BASIS_KEYS = Object.freeze(['intake_fact', 'tni_standard', 'client_text_only', 'none']);
 const BASIS_SET = new Set(BASIS_KEYS);
 const NAME_SET = new Set(NAME_GUESSES);
+/** @type {Set<string>} */
+const unavailableProxies = new Set();
+
+/**
+ * Whether a `/v1/decisions` proxy URL has already returned 501/404 (not configured) in this session.
+ * @param {string | null | undefined} url
+ */
+export const isDecisionsProxyUnavailable = (url) => Boolean(url && unavailableProxies.has(url));
+
+/** Clear remembered unavailable proxy URLs (for tests). */
+export const resetDecisionsProxyState = () => { unavailableProxies.clear(); };
 
 export const DEFAULT_THRESHOLDS = Object.freeze({
   pickProb: 0.6,
@@ -579,6 +590,7 @@ export async function callDecisions({
       }
 
       if (!res.ok && !via.direct) {
+        if (res.status === 501 || res.status === 404) unavailableProxies.add(via.url);
         const notSetUp = "The AI assistant isn't set up on TNI's server yet. Tell TNI, or add your own API key in Settings, under AI assistant.";
         /** @type {Record<number, string>} */
         const proxyErrors = {
@@ -590,7 +602,9 @@ export async function callDecisions({
           501: notSetUp,
           504: 'The AI assistant took too long. Nothing was applied.',
         };
-        throw new AssistError(proxyErrors[res.status] ?? `The AI assistant returned HTTP ${res.status}. Try again shortly.`);
+        const err = new AssistError(proxyErrors[res.status] ?? `The AI assistant returned HTTP ${res.status}. Try again shortly.`);
+        /** @type {any} */ (err).status = res.status;
+        throw err;
       }
 
       if (!res.ok) {
@@ -602,7 +616,9 @@ export async function callDecisions({
           404: "The AI assistant's model is unavailable for this API project.",
           429: 'The AI assistant is rate-limited. Try again shortly.',
         };
-        throw new AssistError(directErrors[res.status] ?? `The AI assistant returned HTTP ${res.status}. Try again shortly.`);
+        const err = new AssistError(directErrors[res.status] ?? `The AI assistant returned HTTP ${res.status}. Try again shortly.`);
+        /** @type {any} */ (err).status = res.status;
+        throw err;
       }
 
       return /** @type {Promise<DecisionsResponseJson>} */ (res.json());
