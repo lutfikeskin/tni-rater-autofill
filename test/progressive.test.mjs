@@ -2604,3 +2604,47 @@ test('TellUsWhatHappened DisputeAccidentDriverAtFault and AdditionalDetails Loan
   assert.ok(!progressive.advance.pages.includes('TellUsWhatHappened'), 'TellUsWhatHappened never auto-advances');
   assert.ok(!progressive.advance.pages.includes('AdditionalDetails'), 'AdditionalDetails never auto-advances');
 });
+
+test('every clickable Progressive helper action declares a verify check so dropped clicks never stick in doneActions', () => {
+  const clickable = progressive.actions.filter((a) => a.text || a.token);
+  const unverified = clickable.filter((a) => !a.verify).map((a) => a.id);
+  assert.deepEqual(unverified, [], 'all clickable Progressive actions must declare verify');
+
+  const byId = new Map(progressive.actions.map((a) => [a.id, a]));
+  assert.deepEqual(byId.get('vehicleTile').verify, { page: 'AddVehicle' });
+  assert.equal(byId.get('vehicleTile').loads, true);
+  assert.deepEqual(byId.get('trailerTile').verify, { page: 'AddTrailer' });
+  assert.equal(byId.get('trailerTile').loads, true);
+  assert.equal(byId.get('trailerTile').onBlankPage, true);
+  assert.deepEqual(byId.get('addVehicle').verify, { page: 'MostCommonVehicles' });
+  assert.equal(byId.get('addVehicle').loads, true);
+  assert.deepEqual(byId.get('addTrailer').verify, { page: 'MostCommonTrailers' });
+  assert.equal(byId.get('addTrailer').loads, true);
+  assert.deepEqual(byId.get('addDriver').verify, { page: 'AddDriver' });
+  assert.equal(byId.get('addDriver').loads, true);
+  assert.deepEqual(byId.get('billPlan').verify, { page: 'ChangePaymentPlan' });
+  assert.equal(byId.get('billPlan').loads, true);
+  assert.deepEqual(byId.get('print').verify, { page: 'PrintEmailFax' });
+  assert.equal(byId.get('print').loads, true);
+  assert.equal(byId.get('doneNtl').verify, 'gone');
+  assert.equal(byId.get('interchangeTile').verify, 'revealed');
+  assert.equal(byId.get('interchangeTile').loads, true);
+  assert.ok(byId.get('verifyAddress').verify?.appears);
+  assert.ok(byId.get('addCargoCommodity').verify?.appears);
+  assert.equal(byId.get('addCargoCommodity').loads, true);
+});
+
+test('every clickable AmWINS helper (except defaultNo) declares a verify check', () => {
+  const clickable = amwins.actions.filter((a) => (a.text || a.token) && a.id !== 'defaultNo');
+  const unverified = clickable.filter((a) => !a.verify).map((a) => a.id);
+  assert.deepEqual(unverified, [], 'all non-defaultNo clickable AmWINS actions declare verify');
+  const byId = new Map(amwins.actions.map((a) => [a.id, a]));
+  assert.equal(byId.get('autoApplication').verify, 'revealed');
+  assert.deepEqual(byId.get('autoApplication').unless, ['amwins.riskState']);
+  assert.deepEqual(byId.get('openApplication').verify, { page: '/application/businessauto' });
+  assert.equal(byId.get('openApplication').loads, true);
+  assert.deepEqual(byId.get('importVins').verify, { appears: '#vehLookupSuccess.show' });
+  for (const index of [1, 2, 3]) {
+    assert.deepEqual(byId.get(`addDriver${index}`).verify, { appears: `#driversPanel > .app-rp-section[data-id="${index}"]` });
+  }
+});

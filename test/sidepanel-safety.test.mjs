@@ -29,6 +29,8 @@ import { quotedCarrierPolicy } from '../src/util.js';
 import { SECTIONS, fieldInfo } from '../src/schema.js';
 import { layoutTransitions } from '../scripts/lib/transitions.mjs';
 import * as realUsageLog from '../sidepanel/usage-log.js';
+import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames } from '../sidepanel/panel/guardian.js';
+import { assistPageWithDecisions } from '../sidepanel/panel/decisions-assist.js';
 import { PANEL_SOURCE } from './panel-source.mjs';
 
 // What the panel says (sidepanel/panel/messages.js) is in every vm context the tests run a panel
@@ -149,7 +151,7 @@ function extractFunction(name) {
           initialsChanged: 'async () => {}', refreshDefaults: '() => {}', quoteStarting: '() => {}', settingsDefaults: '() => undefined',
           // Whose quote a tab is (quote-owner.js) has its own tests (test/panel/quote-owner.test.jsx):
           // elsewhere every tab is this intake's, unless the harness says otherwise.
-          quoteOwnerIssue: '() => null', portalHold: '() => false', releasePortal: '() => {}', openPortal: 'async () => {}', bindQuoteTab: '() => {}', noteQuoteTab: '() => {}', noteNewTab: '() => {}', settleQuoteEntries: 'async () => {}',
+          quoteOwnerIssue: '() => null', portalHold: '() => false', releasePortal: '() => {}', openPortal: 'async () => {}', bindQuoteTab: '() => {}', noteQuoteTab: '() => {}', noteNewTab: '() => {}', noteQuoteClick: '() => {}', settleQuoteEntries: 'async () => {}',
           // A fill stopped before the intake is replaced or cleared (stopFillFirst) has its own tests:
           // elsewhere none is running.
           stopFillFirst: 'async () => {}',
@@ -209,6 +211,8 @@ function extractFunction(name) {
         if (/\bflushSync\(/.test(source)) source += '\nvar flushSync = globalThis.flushSync ?? ((fn) => fn());';
         // refreshTab's count of its calls (the latest wins), module-level in tab.js.
         if (/\btabRefreshes\b/.test(source) && !/let tabRefreshes =/.test(source)) source += '\nvar tabRefreshes = 0;';
+        // The recorder's poll on a loading tab (tab.js), the same way.
+        if (/\bloadingPoll\b/.test(source) && !/let loadingPoll =/.test(source)) source += '\nvar loadingPoll = 0, loadingTimer = null;';
         for (const map of ['rowNodes', 'whereTimers']) {
           if (new RegExp(`\\b${map}\\b`).test(source) && !new RegExp(`const ${map} =`).test(source)) source += `\nvar ${map} = globalThis.${map} ?? new WeakMap();`;
         }
@@ -225,7 +229,9 @@ function extractFunction(name) {
 const HELPERS_START = SIDEPANEL.indexOf('const samePage =');
 const HELPERS_END = SIDEPANEL.indexOf('\n\n// Watch the rater tab', HELPERS_START);
 const PAGE_HELPERS = SIDEPANEL.slice(HELPERS_START, HELPERS_END);
-const FUNCTIONS = ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'showHeldNote', 'quoteHere', 'backToQuote', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
+// The recorder's wait on a loading tab (tab.js): its constants and its poll's two module-level variables.
+const LOADING_POLL_CONSTANTS = [...SIDEPANEL.matchAll(/^const (LOADING_POLL_MS|LOADING_POLL_LIMIT|LOADING_READ_MS) = \d+;$/gm)].map((m) => m[0]).join('\n');
+const FUNCTIONS = `${LOADING_POLL_CONSTANTS}\n` + ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'checkTopFrame', 'showHeldNote', 'quoteHere', 'backToQuote', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
 
 function harness() {
   const state = {
@@ -2395,7 +2401,7 @@ test('reloading an intake drops settled ledger entries without losing unresolved
     readIntake: () => ({ record, warnings: [] }), intakeSummary: async () => ({ intakeId: scope }),
     store: { set: async () => {} }, doneRestored: new Set(['same-intake|1']), pruneAgentRecords: async () => [], testIntakes: { get: async () => [] }, logSettings: async () => {}, platformOf: () => ({ os: null, chrome: null }), uploadNow() {},
     profileTimer: null, logProfile: () => false,
-    save: async () => {}, render() {}, refreshTab() {}, reviewClaimsBox() {}, reviewIntake() {}, dropReports() {}, clientNote() {}, fillsHeld: async () => false };
+    save: async () => {}, render() {}, refreshTab() {}, reviewClaimsBox() {}, reviewIntake() {}, verifyIntakeAddress() {}, dropReports() {}, clientNote() {}, fillsHeld: async () => false };
   vm.runInNewContext(['aiOriginRecord', 'aiCacheSignature', 'aiPendingRecord', 'aiDecisionBlocks',
     'persistAiPending', 'restoreAiPending', 'discardAiSuggestions', 'cancelLayouts', 'holdLayouts', 'resetViews', 'saveViews', 'firstView', 'loadFile', 'keepWork', 'workSaid'].map(extractFunction).join('\n'), context);
   await context.persistAiPending();
@@ -3496,7 +3502,10 @@ function assistHarness({ suggest, cfg = {}, record = { vehicles: [] } } = {}) {
     collectItems: () => ({ items: [{ key: '1FF9', label: '2016 FREIGHTLINER CASCADIA 125' }], blocked: [] }),
     aiSettledOnPage: () => false, aiFingerprint: (v) => JSON.stringify(v), aiItemFingerprint: (x) => `${x.key}|${x.label}`,
     aiCacheSignature: (x) => JSON.stringify(x), runKit: async () => [{ frameId: 0, result: 'snapshot' }],
-    suggest, AssistError: class extends Error {}, usage: { log: (...events) => logged.push(...events), currentSession: () => session.current },
+    suggest, assistPageWithDecisions,
+    suggestWithDecisions: async () => { throw new Error('unexpected decisions suggest'); },
+    verifyWithDecisions: async () => { throw new Error('unexpected decisions verify'); },
+    AssistError: class extends Error {}, usage: { log: (...events) => logged.push(...events), currentSession: () => session.current },
     renderAi: (...args) => rendered.push(args), applyAi: async (...args) => { applied.push(args); return false; },
     syncAiBanner: () => {}, pendingAi: () => [], pageAnswers, redactor: () => (s) => s, redactionTerms: () => [],
   };
@@ -3665,6 +3674,11 @@ test('Luna gets the page’s other answers from the snapshot, and the log counts
   const { leaveMissing, leaveConflict, leaveChose, leaveNoSource, leaveUnverified, leaveTooLarge, leave } = t.logged[0];
   assert.deepEqual({ leave, leaveMissing, leaveConflict, leaveChose, leaveNoSource, leaveUnverified, leaveTooLarge },
     { leave: 5, leaveMissing: 1, leaveConflict: 0, leaveChose: 1, leaveNoSource: 0, leaveUnverified: 2, leaveTooLarge: 1 });
+  // Decisions API lowConfidence leaves count under leaveUnverified without adding unknown ai_suggest fields.
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(t.context.leaveCounts([{ leave: true, leaveWhy: 'lowConfidence' }, { leave: true, leaveWhy: 'unverified' }]))),
+    { leaveMissing: 0, leaveConflict: 0, leaveChose: 0, leaveNoSource: 0, leaveUnverified: 2, leaveTooLarge: 0 },
+  );
   // Audit 2026-11-07, AI-04: which prompt the review got.
   assert.equal(t.logged[0].promptHash, '0123456789ab');
 });
@@ -3884,6 +3898,7 @@ function claimsHarness() {
   class AssistError extends Error {}
   const context = {
     state, AssistError, Date, stableJson, redactor: () => (s) => s, redactionTerms: () => [], claimsTruncated: (text) => /LONG/.test(text ?? ''), intakeNotes,
+    SUPERSEDED_NOTES_CODES, triageNotes, reviewNotesWithDecisions: async () => { throw new Error('unexpected decisions call'); },
     aiSettings: async () => ({ on: !state.offline, apiKey: 'k', ready: true, model: 'gpt-6-luna' }),
     reviewNotes: async (record, cfg, opts) => {
       requests.push({ record, opts, reply: t.reply });
@@ -7767,7 +7782,7 @@ for (const switchTo of ['tab', 'intake', 'entity', 'clear']) for (const transpor
       readIntakeFields: async () => ({ synthetic: true }), readIntakePlaces: async () => null, keepPdf: async () => {}, readIntake: () => ({ record: nextRecord, warnings: [] }),
       intakeSummary: async () => ({ intakeId: nextFingerprint }), pdfjs: {},
       cancelLayouts() {}, holdLayouts() {}, resetViews() {}, discardAiSuggestions() {}, uploadNow() {},
-      store: { set: async () => {} }, render() {}, reviewClaimsBox() {}, reviewIntake() {}, refreshTab() {}, fillsHeld: async () => false,
+      store: { set: async () => {} }, render() {}, reviewClaimsBox() {}, reviewIntake() {}, verifyIntakeAddress() {}, refreshTab() {}, fillsHeld: async () => false,
     });
     const functions = ['aiActionCurrent', 'canonicalSnapshotMetadata', 'canonicalSnapshotFrame', 'canonicalSnapshots',
       'snapshotsEqual', 'snapshotFingerprint', 'snapshotHashMatches', 'aiSnapshotFields', 'aiSnapshotFieldMatches',
@@ -7861,7 +7876,7 @@ test('completed helpers survive actual intake A to B to A loading and panel relo
       profileTimer: null, logProfile: () => false,
       store: { set: async () => {} }, cancelLayouts() {}, holdLayouts() {}, resetViews() {},
       discardAiSuggestions() {}, persistAiPending: async () => {}, restoreAiPending: async () => {},
-      uploadNow() {}, render() {}, reviewClaimsBox() {}, reviewIntake() {},
+      uploadNow() {}, render() {}, reviewClaimsBox() {}, reviewIntake() {}, verifyIntakeAddress() {},
       refreshTab: () => { refreshed = h.refreshTab(); return refreshed; }, fillsHeld: async () => false,
     });
     vm.runInNewContext(['firstView', 'loadFile', 'persistDoneActions', 'persistUnitForms', 'restoreDoneActions'].map(extractFunction).join('\n'), context);
@@ -8190,6 +8205,7 @@ function namesHarness() {
   const context = {
     state, AssistError, Date, get: (obj, path) => path.split(/[.[\]]+/).filter(Boolean).reduce((o, k) => o?.[k], obj),
     firstNameOf: (v) => String(v ?? '').trim().split(/\s+/)[0] || null,
+    triageDriverNames, reviewDriverNamesWithDecisions: async () => { throw new Error('unexpected decisions call'); },
     aiSettings: async () => ({ on: !state.offline, names: !state.namesOff, apiKey: state.noKey ? '' : 'k', ready: !state.noKey, model: 'gpt-6-luna' }),
     reviewDriverNames: async (record, cfg) => {
       requests.push({ record: structuredClone(record), cfg });
@@ -8562,6 +8578,19 @@ test('GEICO\'s Add USDOT Number screen: read from its layout\'s buttons, logged 
   assert.equal(other.context.state.stopScreens.size, 0);
   assert.equal(stopScreen(geico, ['  Add   USDOT Number ']), 'USDOT Number');
   assert.equal(stopScreen(geico, ['Add USDOT Number later', 'Skip']), null);
+});
+
+// Session 0d1e3c78 (2026-12-02): a quote opened from GEICO's list is not shown to be this intake's.
+// Its stop screen is still shown to the agent, but is not logged as this intake's fill run.
+test('a stop screen on a quote not shown to be this intake\'s is shown but not logged as its fill run', async () => {
+  const { context, logged } = layoutHarness(() => []);
+  context.state.tab = { id: 1, url: '/quote', carrier: { ...geico, layoutUrl: /./ } };
+  context.knownStep = knownStep;
+  context.quoteOwnerIssue = () => ({ owner: null, intakeId: 'int-p1' });
+  context.buttons = ['Menu', 'Add USDOT Number', 'Skip'];
+  await context.recordLayout('/quote', 'arrived+removed');
+  assert.deepEqual({ ...context.state.stopScreens.get(1) }, { name: 'USDOT Number', page: '/quote' });
+  assert.deepEqual(logged.filter((e) => e.type === 'fill_run'), []);
 });
 
 // W44-04, GEICO IL (TNI, 2026-10-26): after Additional Business Info GEICO showed a page with no step
@@ -10327,7 +10356,7 @@ test('a profile still waiting when another intake is loaded goes to its own quot
     $: () => ({}), pdfjs: {}, readIntakeFields: async () => ({ synthetic: true }), readIntakePlaces: async () => null, keepPdf: async () => {},
     readIntake: () => ({ record: records[loading], warnings: [] }), intakeSummary: async () => ({ intakeId: loading }),
     store: { set: async () => {} }, pruneAgentRecords: async () => [], testIntakes: { get: async () => [] }, logSettings: async () => {}, platformOf: () => ({ os: null, chrome: null }), uploadNow() {},
-    save: async () => {}, render() {}, refreshTab() {}, reviewClaimsBox() {}, reviewIntake() {}, dropReports() {}, clientNote() {},
+    save: async () => {}, render() {}, refreshTab() {}, reviewClaimsBox() {}, reviewIntake() {}, verifyIntakeAddress() {}, dropReports() {}, clientNote() {},
     PROFILE_DELAY: 15_000, profileTimer: null, intakeProfile, redactor, redactionTerms, fillsHeld: async () => false,
     setTimeout: (fn) => { timers.set(timers.size + 1, fn); return timers.size; }, clearTimeout: (id) => timers.delete(id) };
   vm.runInNewContext(['aiOriginRecord', 'aiCacheSignature', 'aiPendingRecord', 'aiDecisionBlocks', 'persistAiPending', 'restoreAiPending',
@@ -10572,7 +10601,7 @@ test('loading another client\'s intake stops and saves the recording, redacted w
     $: () => ({}), pdfjs: {}, readIntakeFields: async () => ({ synthetic: true }), readIntakePlaces: async () => null, keepPdf: async () => {},
     readIntake: () => ({ record: records[loading], warnings: [] }), intakeSummary: async () => ({ intakeId: loading }),
     store: { set: async () => {} }, pruneAgentRecords: async () => [], testIntakes: { get: async () => [] }, logSettings: async () => {}, platformOf: () => ({ os: null, chrome: null }), uploadNow() {},
-    save: async () => {}, render() {}, refreshTab() {}, reviewClaimsBox() {}, reviewIntake() {}, dropReports() {}, clientNote() {},
+    save: async () => {}, render() {}, refreshTab() {}, reviewClaimsBox() {}, reviewIntake() {}, verifyIntakeAddress() {}, dropReports() {}, clientNote() {},
     PROFILE_DELAY: 15_000, profileTimer: null, intakeProfile: () => null, redactor, redactionTerms, logProfile() {}, profileLater() {}, fillsHeld: async () => false,
     stopRecording: async (why) => { stopped.push([why, state.intake?.record.garaging.state]); state.recording = null; },
     setTimeout: () => 1, clearTimeout() {} };
@@ -10610,7 +10639,7 @@ function intakeChangeHarness({ fillEndMs = 15000 } = {}) {
     $: () => ({}), pdfjs: {}, readIntakeFields: async () => ({ synthetic: true }), readIntakePlaces: async () => null, keepPdf: async () => {}, forgetPdf: async () => {},
     readIntake: () => ({ record: { garaging: { state: 'FL' }, drivers: [], vehicles: [], trailers: [] }, warnings: [] }), intakeSummary: async () => ({ intakeId: 'b' }),
     store: { set: async () => {}, remove: async () => {} }, pruneAgentRecords: async () => [], clearAgentKeys: async () => {}, testIntakes: { get: async () => [] }, logSettings: async () => {},
-    platformOf: () => ({ os: null, chrome: null }), uploadNow() {}, save: async () => {}, render() {}, renderSite() {}, renderSteps() {}, refreshTab() {}, reviewIntake() {}, dropReports() {}, clientNote() {},
+    platformOf: () => ({ os: null, chrome: null }), uploadNow() {}, save: async () => {}, render() {}, renderSite() {}, renderSteps() {}, refreshTab() {}, reviewIntake() {}, verifyIntakeAddress() {}, dropReports() {}, clientNote() {},
     profileTimer: null, logProfile() {}, stopRecording: async () => {}, worldFor: () => 'ISOLATED', fillsHeld: async () => false, holdFills: async () => true, releaseFills: async () => {}, FILLS_HELD_NOTE: 'held',
     chrome: { scripting: { executeScript: async ({ target }, ...rest) => { seen.stops.push([target.tabId, target.allFrames, state.intake === intakeA, state.resetting]); ends(); return []; } } } };
   // The stop goes with its run id (`args`), as Stop's does.
@@ -10874,12 +10903,14 @@ test('runKit and ensureRecorder fall back to the top frame when allFrames hangs,
   await recContext.ensureRecorder();
   assert.deepEqual(JSON.parse(JSON.stringify(recTargets)), [{ tabId: 4, allFrames: true }, { tabId: 4, frameIds: [0] }]);
   assert.deepEqual(noted, [[4, 'recorder injection']]);
-  // A pause or resume the page doesn't answer in time is noted too, and one it answers isn't.
-  const tellContext = { state: { tab: { id: 4 } }, Promise, setTimeout: (fn) => setTimeout(fn, 5), clearTimeout, noteFrameTimeout: recContext.noteFrameTimeout,
+  // A pause or resume the page doesn't answer in time is noted too (3000 ms bound), and one it answers isn't.
+  const tellDelays = [];
+  const tellContext = { state: { tab: { id: 4 } }, Promise, setTimeout: (fn, ms) => { tellDelays.push(ms); return setTimeout(fn, 5); }, clearTimeout, noteFrameTimeout: recContext.noteFrameTimeout,
     chrome: { tabs: { sendMessage: (tabId, msg) => (msg.cmd === 'pause' ? new Promise(() => {}) : Promise.resolve()) } } };
   vm.runInNewContext(extractFunction('tellRecorder'), tellContext);
   await tellContext.tellRecorder('pause');
   await tellContext.tellRecorder('resume');
+  assert.deepEqual(tellDelays, [3000, 3000]);
   assert.deepEqual(noted.splice(0), [[4, 'recorder injection'], [4, 'recorder pause']]);
 
   // 2. runKit falls back to frameIds: [0] when allFrames: true hangs on kitIn, and pressing Stop
@@ -13394,6 +13425,7 @@ test('session boundaries (loadFile, clearClient, newQuote) and copyUsage keep pe
       uploadNow() {},
       refreshTab() {},
       reviewIntake() {},
+      verifyIntakeAddress() {},
       refreshDefaults() {},
       platformOf: () => ({ os: 'Windows', chrome: 140 }),
       File: class FakeFile { constructor(parts, name, opts) { this.name = name; this.type = opts?.type ?? ''; this.arrayBuffer = async () => new Uint8Array([1, 2, 3]).buffer; } },
@@ -13625,7 +13657,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
 
 test('real flush paths (page_view, noteStep, fillPage, pickUnit, refreshTab, tabs.onRemoved, agent_click, recording stop), no-op drop and practice suppression', async () => {
   const h = textCoalesceHarness({
-    extraFns: ['reportKey', 'stepScope', 'fillPage', 'pickUnit', 'refreshTab', 'tabInView', 'quoteUnderWay', 'showHeldNote'],
+    extraFns: ['reportKey', 'stepScope', 'fillPage', 'pickUnit', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'tabInView', 'quoteUnderWay', 'showHeldNote'],
     overrides: {
       inExtension: true,
       popped: false,
@@ -13888,6 +13920,24 @@ test('fill-time quote_premium logs once across navigation/tab switch, deduplicat
   const midStopReport = { ...geicoReport, stepKey: 'Quote & Coverages', stopStep: 'Final Quote Details', premium: { total: 66666, termMonths: 12, dueToday: null, payments: null, payment: null } };
   context.logFill(geicoCtx, [midStopReport], [{ frameId: 0, result: midStopReport }], Date.now());
   assert.equal(premiums().length, 3, 'stop step (including mid-fill stopStep with prior stepKey) never logs quote_premium');
+
+  // 6b. A quote not shown to be this intake's (opened from GEICO's list: another client's) logs no
+  //     premium as this intake's, from a fill or from a layout capture; shown to be, it does.
+  const otherCtx = context.fillContext({ tabId: 12, carrier: geico, page: '/quote', tabUrl: '/quote' });
+  const otherReport = { ...geicoReport, premium: readPremium('12 Month Total Premium: $5,000.00\nDue Today $500.00\n10 Additional Payments of $450.00') };
+  context.quoteOwnerIssue = (tabId) => (tabId === 12 ? { owner: null, intakeId: 'int-p1' } : null);
+  context.logFill(otherCtx, [otherReport], [{ frameId: 0, result: otherReport }], Date.now());
+  assert.equal(premiums().length, 3, 'a quote not shown to be this intake\'s logs no quote_premium from a fill');
+  state.tab = { id: 12, url: '/quote', carrier: geico };
+  state.viewTabs.set(12, 2);
+  pageText = '12 Month Total Premium: $5,000.00\nDue Today $500.00\n10 Additional Payments of $450.00';
+  await context.recordLayout('/quote');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(premiums().length, 3, 'nor from a layout capture');
+  context.quoteOwnerIssue = () => null;
+  context.logFill(otherCtx, [otherReport], [{ frameId: 0, result: otherReport }], Date.now());
+  assert.equal(premiums().length, 4, 'once the tab is shown to be this intake\'s, its premium is logged');
+  state.tab = { id: 8, url: '/quote', carrier: geico };
 
   // 7. fillOptions passes carrier.premiumPages to the kit.
   const optsState = { ...state, tab: { id: 8, url: 'https://carrier.test/quote' }, doneSteps: new Set(), doneActions: new Set(), visitedPages: new Set(), filled: new Map(), agentKeys: new Map(), unitForms: {} };
@@ -14266,4 +14316,251 @@ test('showReport strips data-search-hide before stashing nodes, and showNextNeed
   assert.equal(snState.filter, 'needs', 'showNextNeed switches from All to Needs');
   assert.deepEqual([screens, steps, scrolled, focused], [1, 1, 1, 1]);
   assert.deepEqual(opened, [needRec, true]);
+});
+
+// W51-02: the panel's tab-update reinjection waited on a page still loading. Chrome holds an
+// executeScript made without injectImmediately until the documents load, so on a slow page it ran
+// past the 2.5 s bound and was noted as a "recorder injection" frame timeout with nothing hung.
+test('refreshTab injects the recorder once the tab has loaded, not while it is loading (W51-02)', async () => {
+  const calls = (h) => { let n = 0; h.context.ensureRecorder = async () => { n += 1; }; return () => n; };
+  // The normal branch: the active tab is the quote's tab.
+  let h = harness();
+  h.state.intake = { record: {} };
+  let injected = calls(h);
+  h.setActiveTab({ ...quoteTab(1), status: 'loading' });
+  await h.refreshTab();
+  assert.equal(injected(), 0, 'no injection while the tab loads');
+  assert.equal(h.state.tab.id, 1, 'the tab is followed all the same');
+  h.setActiveTab({ ...quoteTab(1), status: 'complete' });
+  await h.refreshTab();
+  assert.equal(injected(), 1, 'the update that says complete injects, once');
+  // A same-document address change (pushState, hash) arrives complete: it injects again.
+  await h.refreshTab();
+  assert.equal(injected(), 2);
+  // A tab object without a status (a mock) still injects.
+  h = harness(); h.state.intake = { record: {} }; injected = calls(h);
+  h.setActiveTab(quoteTab(1));
+  await h.refreshTab();
+  assert.equal(injected(), 1);
+  // The held branch: another rater is in front, the quote's tab is the one looked up.
+  for (const [status, count] of [['loading', 0], ['complete', 1], [undefined, 1]]) {
+    h = harness();
+    h.state.intake = { record: {} };
+    h.state.tab = { ...quoteTab(1, 'AddVehicle'), carrier: { id: 'progressive', name: 'Progressive' }, windowId: 1 };
+    h.state.autoPages = new Set(['AddVehicle']);
+    h.state.filled = new Map([['vin', { path: 'vehicles[0].vin', shown: '1FT' }]]);
+    injected = calls(h);
+    h.openTab({ ...quoteTab(1, 'AddDriver'), windowId: 1, status });
+    h.openTab(geicoTab(2));
+    h.setActiveTab(geicoTab(2));
+    await h.refreshTab();
+    assert.equal(h.state.tab.background, true, 'held');
+    assert.equal(injected(), count, `held quote tab ${status}`);
+  }
+});
+
+// A tab says 'loading' while any frame loads, so one with an iframe that never loads never says
+// 'complete'. The panel asks the top frame's document instead, every second, for a while.
+test('refreshTab injects into a tab that stays loading once its top frame has parsed, polling until then', async () => {
+  const rig = (readyStates, { held = false } = {}) => {
+    const h = harness();
+    h.state.intake = { record: {} };
+    let injected = 0;
+    h.context.ensureRecorder = async () => { injected += 1; };
+    const reads = [];
+    h.context.chrome.scripting.executeScript = async (opts) => { reads.push(opts); return [{ result: readyStates.length > 1 ? readyStates.shift() : readyStates[0] }]; };
+    const ran = new Set();
+    // Run the poll's next timer (the ones at LOADING_POLL_MS), as the clock would.
+    const tick = async () => {
+      const next = h.scheduled.find((t) => t.ms === 1000 && !ran.has(t) && !h.cleared.includes(t.handle));
+      if (!next) return false;
+      ran.add(next);
+      next.fn();
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      return true;
+    };
+    if (held) {
+      h.state.tab = { ...quoteTab(1, 'AddVehicle'), carrier: { id: 'progressive', name: 'Progressive' }, windowId: 1 };
+      h.state.autoPages = new Set(['AddVehicle']);
+      h.state.filled = new Map([['vin', { path: 'vehicles[0].vin', shown: '1FT' }]]);
+      h.openTab({ ...quoteTab(1, 'AddDriver'), windowId: 1, status: 'loading' });
+      h.openTab(geicoTab(2));
+      h.setActiveTab(geicoTab(2));
+    } else {
+      h.openTab({ ...quoteTab(1), status: 'loading' });
+      h.setActiveTab({ ...quoteTab(1), status: 'loading' });
+    }
+    return { h, tick, reads, injected: () => injected };
+  };
+
+  for (const held of [false, true]) {
+    const label = held ? 'held' : 'followed';
+    // The top frame is parsing for two reads, then interactive; the tab says loading throughout.
+    let r = rig(['loading', 'loading', 'interactive'], { held });
+    await r.h.refreshTab();
+    assert.equal(r.injected(), 0, `${label}: not at once`);
+    assert.equal(r.reads.length, 0, `${label}: the first read is a second away`);
+    await r.tick(); await r.tick();
+    assert.equal(r.injected(), 0, `${label}: not while the top frame is parsing`);
+    await r.tick();
+    assert.equal(r.injected(), 1, `${label}: once it is interactive`);
+    assert.equal(JSON.stringify(r.reads[0].target), JSON.stringify({ tabId: 1, frameIds: [0] }));
+    assert.equal(r.reads[0].injectImmediately, true, 'the read waits on nothing');
+    assert.equal(await r.tick(), false, `${label}: the poll ended`);
+    assert.equal(r.injected(), 1, `${label}: exactly once`);
+  }
+
+  // A top frame that never leaves 'loading': no injection, and the polling stops at the limit.
+  let r = rig(['loading']);
+  await r.h.refreshTab();
+  let ticks = 0;
+  while (await r.tick()) ticks += 1;
+  assert.equal(ticks, 30);
+  assert.equal(r.reads.length, 30);
+  assert.equal(r.injected(), 0);
+
+  // The tab says complete between reads: its own update injects, the poll does not.
+  r = rig(['loading']);
+  await r.h.refreshTab();
+  r.h.openTab({ ...quoteTab(1), status: 'complete' });
+  await r.tick();
+  assert.equal(r.reads.length, 0);
+  assert.equal(r.injected(), 0);
+  assert.equal(await r.tick(), false);
+
+  // A read refused for a moment (a navigation committing) is asked again: the next one injects.
+  r = rig(['loading']);
+  let refused = 0;
+  r.h.context.chrome.scripting.executeScript = async (opts) => {
+    r.reads.push(opts);
+    if (r.reads.length === 1) { refused += 1; throw new Error('Frame with ID 0 was removed.'); }
+    return [{ result: 'interactive' }];
+  };
+  await r.h.refreshTab();
+  await r.tick();
+  assert.equal(refused, 1);
+  assert.equal(r.injected(), 0, 'not on the refused read');
+  assert.equal(await r.tick(), true, 'asked again after a refused read');
+  assert.equal(r.injected(), 1, 'the next read injects');
+
+  // A read refused every time still stops at the limit.
+  r = rig(['loading']);
+  r.h.context.chrome.scripting.executeScript = async (opts) => { r.reads.push(opts); throw new Error('Cannot access contents of the page'); };
+  await r.h.refreshTab();
+  let refusedTicks = 0;
+  while (await r.tick()) refusedTicks += 1;
+  assert.equal(refusedTicks, 30);
+  assert.equal(r.injected(), 0);
+
+  // The tab gone (tabs.get refused) ends the poll.
+  r = rig(['interactive']);
+  await r.h.refreshTab();
+  r.h.context.chrome.tabs.get = async () => { throw new Error('No tab with id: 1'); };
+  await r.tick();
+  assert.equal(r.reads.length, 0, 'no read of a tab that is gone');
+  assert.equal(await r.tick(), false, 'the poll ended');
+  assert.equal(r.injected(), 0);
+
+  // A navigation not yet committed: the top frame is still the page being left ('complete'), so it
+  // is not read; once the new page commits, its own state decides.
+  r = rig(['complete', 'interactive']);
+  await r.h.refreshTab();
+  r.h.openTab({ ...quoteTab(1), status: 'loading', pendingUrl: 'https://www.foragentsonly.com/next' });
+  await r.tick();
+  assert.equal(r.reads.length, 0, 'the page being left is not read');
+  assert.equal(r.injected(), 0);
+  r.h.openTab({ ...quoteTab(1), status: 'loading' });
+  r.h.context.chrome.scripting.executeScript = async (opts) => { r.reads.push(opts); return [{ result: 'interactive' }]; };
+  await r.tick();
+  assert.equal(r.injected(), 1, 'the committed page is read and injected');
+
+  // A read that doesn't answer in time counts as still loading: the poll goes on.
+  r = rig(['loading']);
+  r.h.context.chrome.scripting.executeScript = () => new Promise(() => {});
+  await r.h.refreshTab();
+  await r.tick();
+  const bound = r.h.scheduled.find((t) => t.ms === 1500);
+  assert.ok(bound, 'the read is bounded');
+  bound.fn();
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  assert.equal(r.injected(), 0);
+  assert.equal(await r.tick(), true, 'asked again after an unanswered read');
+
+  // The panel moving to another tab ends the poll: nothing goes into the old one.
+  r = rig(['interactive']);
+  await r.h.refreshTab();
+  assert.ok(r.h.scheduled.some((t) => t.ms === 1000), 'a poll was started');
+  r.h.state.tab = { ...r.h.state.tab, id: 7 };
+  await r.tick();
+  assert.equal(r.reads.length, 0, 'no read of a tab no longer followed');
+  assert.equal(r.injected(), 0);
+
+  // A new refreshTab call cancels the poll before it, and a read of the old one that comes back
+  // late does nothing.
+  r = rig(['interactive']);
+  await r.h.refreshTab();
+  const old = r.h.scheduled.find((t) => t.ms === 1000);
+  let release;
+  r.h.context.chrome.scripting.executeScript = () => new Promise((resolve) => { release = () => resolve([{ result: 'interactive' }]); });
+  const pending = old.fn();
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  r.h.setActiveTab({ ...quoteTab(1), status: 'loading' });
+  await r.h.refreshTab();
+  release();
+  await pending;
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  assert.equal(r.injected(), 0, 'the late answer of a cancelled poll injects nothing');
+  assert.equal(r.h.scheduled.filter((t) => t.ms === 1000).length, 2, 'the new call started its own poll');
+});
+
+test('the fill injects the recorder whatever the tab is doing, and only the logging sites clear what gave up', () => {
+  const fill = fs.readFileSync(new URL('../sidepanel/panel/fill.js', import.meta.url), 'utf8');
+  assert.match(fill, /try \{\n\s*await ensureRecorder\(\);\n\s*await tellRecorder\('pause', tabId\);/, 'the fill\'s own injection is unconditional');
+  const tab = fs.readFileSync(new URL('../sidepanel/panel/tab.js', import.meta.url), 'utf8');
+  assert.equal(tab.match(/ensureRecorder\(\)/g).length, 2, 'tab.js injects in injectRecorder (at once) and in its poll, nowhere else');
+  assert.equal(tab.match(/injectRecorder\(/g).length, 3, 'both branches of refreshTab go through injectRecorder');
+  const sites = [];
+  for (const f of fs.readdirSync(new URL('../sidepanel/panel/', import.meta.url)).filter((n) => /\.(js|jsx)$/.test(n))) {
+    if (/frameTimeouts\.delete/.test(fs.readFileSync(new URL(`../sidepanel/panel/${f}`, import.meta.url), 'utf8'))) sites.push(f);
+  }
+  assert.deepEqual(sites.sort(), ['coordinator.js', 'fill.js']);
+});
+
+test('a recorder injection that hangs on a loaded tab is still noted', async () => {
+  const noted = [];
+  const context = {
+    state: { intake: {}, tab: { id: 4, carrier: { id: 'amwins' } }, filling: true, recording: null },
+    inExtension: true, tellRecorder: async () => {}, framesReady: async () => null,
+    noteFrameTimeout: (tabId, what) => { noted.push([tabId, what]); },
+    Promise, setTimeout: (fn) => setTimeout(fn, 5), clearTimeout,
+    chrome: { scripting: { executeScript: ({ target }) => (target.allFrames ? new Promise(() => {}) : Promise.resolve([{ frameId: 0 }])) } },
+  };
+  vm.runInNewContext(extractFunction('ensureRecorder'), context);
+  await context.ensureRecorder();
+  assert.deepEqual(noted, [[4, 'recorder injection']]);
+});
+
+test('framesReady: a first read that never answers is bounded, noted as "frame not ready", and the callers go on', async () => {
+  const noted = [];
+  const context = {
+    Promise, readyDocs: new Set(), stuckDocs: new Set(), FRAME_READY_MS: 40, setTimeout, clearTimeout, frameLate: null,
+    noteFrameTimeout: (tabId, what) => { noted.push([tabId, what]); },
+    chrome: { scripting: { executeScript: () => new Promise(() => {}) } },
+  };
+  vm.runInNewContext(extractFunction('framesReady'), context);
+  const before = Date.now();
+  assert.equal(await context.framesReady(3), null, 'every frame is called as one, by the caller\'s own bounded call');
+  assert.ok(Date.now() - before < 1000, 'returns within the bound');
+  assert.deepEqual(noted, [[3, 'frame not ready']]);
+  // A probe that rejects after the bound leaves nothing unhandled.
+  let reject;
+  context.chrome.scripting.executeScript = () => new Promise((_, r) => { reject = r; });
+  assert.equal(await context.framesReady(3), null);
+  reject(new Error('Frame was removed'));
+  await new Promise((r) => setTimeout(r, 10));
+  // A healthy page: no note, no wait.
+  context.chrome.scripting.executeScript = () => Promise.resolve([{ frameId: 0, documentId: 'd0', result: [false, false] }]);
+  noted.length = 0;
+  assert.equal(await context.framesReady(3), null);
+  assert.deepEqual(noted, []);
 });

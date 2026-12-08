@@ -15,8 +15,10 @@
 // the intake schema and TNI's rulebook. No intake values.
 
 import { DEFAULT_MODEL, MAX_REQUEST_CHARS, callModel, responseData } from '../../src/ai/luna.js';
+import { DECISIONS_MODEL, MAX_CHOICE_OPTIONS, callDecisions } from '../../src/ai/decisions.js';
 import { rulebookFor } from '../../src/ai/tni-rules.js';
 import { SECTIONS } from '../../src/schema.js';
+import { CONCEPTS } from '../../src/concepts.js';
 import { agentsOwn, decision } from './learn.mjs';
 
 /** @typedef {{ value: string, count: number, share: number }} Share */
@@ -30,6 +32,7 @@ import { agentsOwn, decision } from './learn.mjs';
 /** @typedef {{ path: string, label: string, kind: string, options?: string[] }} IntakeField */
 
 export const KINDS = Object.freeze(['intake-path', 'standard-candidate', 'agents']);
+export const PROPOSAL_PROVIDERS = Object.freeze(['luna', 'decisions', 'hybrid']);
 // What an enum field holds when it doesn't apply (no path, no answer): strict schemas want every key.
 export const NONE = '__none__';
 export const MAX_EXPLANATION = 400;
@@ -161,6 +164,266 @@ export async function proposeRules(candidates, { apiKey, call = callModel, max =
     }
   }
   return { results, usage, notDrafted: Math.max(0, candidates.length - max) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// OpenAI Decisions offline classifier & hybrid rule proposals (`gpt-6-luna`)
+
+const MAX_DECISIONS_OPTS = MAX_CHOICE_OPTIONS - 1; // Reserve 1 slot for NONE (__none__)
+
+/**
+ * Build an OpenAI Decisions API request to classify a rule-proposal candidate.
+ * @param {Candidate} c
+ * @param {{ rules?: {id: string, kind: string, text: string}[], fields?: IntakeField[], concepts?: Record<string, string>, model?: string, limit?: number }} [options]
+ */
+export function decisionsProposalRequest(c, {
+  rules = rulebookFor(c.carrier),
+  fields = intakeFields(),
+  concepts = CONCEPTS,
+  model = DECISIONS_MODEL,
+  limit = 220_000,
+} = {}) {
+  const answers = [...new Set([...(c.options ?? []), ...(c.agentAnswers ?? []).map((a) => a.value)].map(String).filter((v) => v !== '' && v !== NONE))].slice(0, MAX_DECISIONS_OPTS);
+  const pathList = fields.slice(0, MAX_DECISIONS_OPTS);
+  const conceptEntries = Object.entries(concepts).slice(0, MAX_DECISIONS_OPTS);
+
+  const state = {
+    question: { carrier: c.carrier, page: c.page, ...(c.step ? { step: c.step } : {}), label: c.label, kind: c.kind ?? null, options: c.options ?? [] },
+    leftToAgent: { answers: c.left, quotes: c.quotes, intakePdfs: c.intakes },
+    agentsFinalAnswers: (c.agentAnswers ?? []).map(({ value, count }) => ({ value, count })),
+    typedAnswers: c.typed ?? 0,
+    typedAnswersMatchedIntakeFields: (c.typedMatches ?? []).map(({ value, count }) => ({ intakePath: value, count })),
+    agencyRules: rules.map(({ id, kind, text }) => ({ id, kind, text })),
+  };
+
+  /** @type {Array<Record<string, any>>} */
+  const questions = [
+    {
+      type: 'predicate',
+      name: 'is_attestation',
+      instructions: 'True if this carrier question is an attestation, declaration, consent, signature, or legal acknowledgment that must stay with the agent; false if it is a normal underwriting, vehicle, driver, or coverage question.',
+    },
+    {
+      type: 'predicate',
+      name: 'is_client_fact',
+      instructions: 'True if this question asks for a client-specific fact not recorded on the intake (such as filings, MVR/CLUE, loss runs, ownership confirmation, or client-specific underwriting facts) that must never become a fixed agency standard; false if directly on the intake or an agency-level standard/workflow choice.',
+    },
+    {
+      type: 'predicate',
+      name: 'is_never_list',
+      instructions: 'True if this question touches a restricted safety boundary (MVR/CLUE report orders, driver exclusions, payment/billing/bank/SSN, binding, purchasing, or submitting); false otherwise.',
+    },
+    {
+      type: 'choice',
+      name: 'proposal_kind',
+      instructions: 'Classify how this carrier question should be handled in TNI autofill rules.',
+      choices: [
+        { value: 'intake-path', description: 'An existing intake schema field directly answers this question.' },
+        { value: 'standard-candidate', description: 'Agents consistently give the same fixed agency answer regardless of client (never for attestations or client facts).' },
+        { value: 'agents', description: 'Must stay with the agent (client-dependent fact, attestation, safety boundary, or ambiguous).' },
+      ],
+    },
+    {
+      type: 'choice',
+      name: 'best_intake_path',
+      instructions: 'Which intake schema field path best answers this question, or __none__ if none fits?',
+      choices: [
+        ...pathList.map((f) => ({ value: f.path, description: `${f.label} (${f.kind})` })),
+        { value: NONE, description: 'No intake schema field answers this question.' },
+      ],
+    },
+    {
+      type: 'choice',
+      name: 'best_concept',
+      instructions: 'Which TNI concept catalog entry best matches what this question is about, or __none__ if none fits?',
+      choices: [
+        ...conceptEntries.map(([id, desc]) => ({ value: id, description: desc })),
+        { value: NONE, description: 'No existing concept matches this question.' },
+      ],
+    },
+  ];
+
+  if (answers.length >= 1) {
+    questions.push({
+      type: 'choice',
+      name: 'best_answer',
+      instructions: 'If this is a standard-candidate, which observed option/answer is the fixed candidate answer, or __none__?',
+      choices: [
+        ...answers.map((a, i) => ({ value: `a${i}`, description: a })),
+        { value: NONE, description: 'No single fixed answer applies.' },
+      ],
+    });
+  }
+
+  const body = { model, input: JSON.stringify(state), questions };
+  if (JSON.stringify(body).length > limit) return { tooLarge: true };
+  return {
+    body,
+    answers,
+    answerMap: Object.fromEntries(answers.map((a, i) => [`a${i}`, a])),
+    paths: new Set(pathList.map((f) => f.path)),
+    concepts: new Set(conceptEntries.map(([id]) => id)),
+    hasBestAnswer: answers.length >= 1,
+  };
+}
+
+function readDecisionPredicate(byName, id) {
+  const a = byName.get(id);
+  if (!a || a.type !== 'predicate' || typeof a.probability !== 'number' || !Number.isFinite(a.probability) || a.probability < 0 || a.probability > 1) {
+    throw new Error(`Decisions proposal invalid: missing or malformed ${id}.`);
+  }
+  return { value: a.probability >= 0.5, probability: a.probability };
+}
+
+function readDecisionChoice(byName, id, allowed) {
+  const a = byName.get(id);
+  if (!a || a.type !== 'choice' || typeof a.choice !== 'string' || !allowed.has(a.choice)
+    || typeof a.confidence !== 'number' || !Number.isFinite(a.confidence) || a.confidence < 0 || a.confidence > 1) {
+    throw new Error(`Decisions proposal invalid: missing or malformed ${id}.`);
+  }
+  return { value: a.choice, confidence: a.confidence };
+}
+
+/**
+ * Parse an OpenAI Decisions proposal classification (fail-closed; enforces `agentsOwn` in code).
+ * @param {any} json
+ * @param {Candidate} c
+ * @param {any} req
+ */
+export function parseDecisionsProposal(json, c, req) {
+  if (!json || typeof json !== 'object' || !Array.isArray(json.answers)) {
+    throw new Error('Decisions proposal invalid: missing answers.');
+  }
+  const byName = new Map(json.answers.filter((a) => a && typeof a.name === 'string').map((a) => [a.name, a]));
+  const attestation = readDecisionPredicate(byName, 'is_attestation');
+  const clientFact = readDecisionPredicate(byName, 'is_client_fact');
+  const neverList = readDecisionPredicate(byName, 'is_never_list');
+  const kindAns = readDecisionChoice(byName, 'proposal_kind', new Set(KINDS));
+  const pathAns = readDecisionChoice(byName, 'best_intake_path', new Set([...req.paths, NONE]));
+  const conceptAns = readDecisionChoice(byName, 'best_concept', new Set([...req.concepts, NONE]));
+  const answerAns = req.hasBestAnswer
+    ? readDecisionChoice(byName, 'best_answer', new Set([...Object.keys(req.answerMap), NONE]))
+    : { value: NONE, confidence: 1 };
+
+  const own = agentsOwn(c);
+  const restricted = Boolean(own) || attestation.value || neverList.value;
+  let kind = kindAns.value;
+  if (restricted || (kind === 'standard-candidate' && clientFact.value)) {
+    kind = 'agents';
+  }
+
+  const rawPath = pathAns.value === NONE ? null : pathAns.value;
+  const rawAnswer = answerAns.value === NONE ? null : (req.answerMap[answerAns.value] ?? null);
+  const concept = conceptAns.value === NONE ? null : conceptAns.value;
+
+  if (kind === 'intake-path' && !rawPath) kind = 'agents';
+  if (kind === 'standard-candidate' && !rawAnswer) kind = 'agents';
+
+  const intakePath = kind === 'intake-path' ? rawPath : null;
+  const answer = kind === 'standard-candidate' ? rawAnswer : null;
+  const explanation = kind === 'intake-path'
+    ? `Decisions classifier mapped to \`${intakePath}\` (confidence ${Math.round(kindAns.confidence * 100)}%).`
+    : kind === 'standard-candidate'
+      ? `Decisions classifier flagged "${answer}" as a standard-candidate (confidence ${Math.round(kindAns.confidence * 100)}%).`
+      : own
+        ? `Kept with agent (${own === 'attestation' ? 'attestation' : 'client fact'} enforced in code).`
+        : 'Decisions classifier kept this question with the agent.';
+
+  return {
+    kind,
+    intakePath,
+    answer,
+    mapping: [],
+    ruleIds: [],
+    concept,
+    explanation,
+    confidence: kindAns.confidence,
+    safetyFlags: { attestation: attestation.value, clientFact: clientFact.value, neverList: neverList.value },
+  };
+}
+
+/**
+ * Classify rule-proposal candidates offline using OpenAI Decisions (`gpt-6-luna`).
+ * @param {Candidate[]} candidates
+ * @param {{ apiKey: string, call?: Function, max?: number, rules?: (carrier: string) => {id: string, kind: string, text: string}[], fields?: IntakeField[], concepts?: Record<string, string>, model?: string }} options
+ */
+export async function proposeRulesWithDecisions(candidates, {
+  apiKey,
+  call = callDecisions,
+  max = 20,
+  rules = rulebookFor,
+  fields = intakeFields(),
+  concepts = CONCEPTS,
+  model = DECISIONS_MODEL,
+}) {
+  const results = [];
+  const usage = { modelCalls: 0, tokensIn: 0, tokensOut: 0 };
+  for (const c of candidates.slice(0, max)) {
+    const req = decisionsProposalRequest(c, { rules: rules(c.carrier), fields, concepts, model });
+    if (req.tooLarge) { results.push({ candidate: c, error: 'Too much context for one request.' }); continue; }
+    try {
+      const json = await call({ apiKey, body: req.body });
+      usage.modelCalls++;
+      usage.tokensIn += Number(json?.usage?.input_tokens ?? json?.usage?.total_tokens) || 0;
+      const proposal = parseDecisionsProposal(json, c, req);
+      results.push({ candidate: c, proposal, score: scoreProposal(proposal, c) });
+    } catch (error) {
+      results.push({ candidate: c, error: error instanceof Error ? error.message : 'Decisions failed.' });
+    }
+  }
+  return { results, usage, notDrafted: Math.max(0, candidates.length - max) };
+}
+
+/**
+ * Hybrid mode: OpenAI Decisions classifies/filters all candidates first; Luna Responses drafts full
+ * prose and option mappings only for high-value non-`agents` candidates (both using OPENAI_API_KEY).
+ * @param {Candidate[]} candidates
+ * @param {{ apiKey: string, decisionsCall?: Function, lunaCall?: Function, max?: number, rules?: (carrier: string) => {id: string, kind: string, text: string}[], fields?: IntakeField[], concepts?: Record<string, string> }} options
+ */
+export async function proposeRulesHybrid(candidates, {
+  apiKey,
+  decisionsCall = callDecisions,
+  lunaCall = callModel,
+  max = 20,
+  rules = rulebookFor,
+  fields = intakeFields(),
+  concepts = CONCEPTS,
+}) {
+  const screened = await proposeRulesWithDecisions(candidates, { apiKey, call: decisionsCall, max, rules, fields, concepts });
+  const results = [];
+  const usage = {
+    modelCalls: screened.usage.modelCalls,
+    tokensIn: screened.usage.tokensIn,
+    tokensOut: 0,
+    decisionsCalls: screened.usage.modelCalls,
+    lunaCalls: 0,
+  };
+
+  for (const item of screened.results) {
+    if (item.error || item.proposal?.kind === 'agents') {
+      results.push(item);
+      continue;
+    }
+    const req = proposalRequest(item.candidate, { rules: rules(item.candidate.carrier), fields });
+    if (req.tooLarge) {
+      results.push(item);
+      continue;
+    }
+    try {
+      const json = await lunaCall({ apiKey, body: req.body });
+      usage.modelCalls++;
+      usage.lunaCalls++;
+      usage.tokensIn += Number(json?.usage?.input_tokens) || 0;
+      usage.tokensOut += Number(json?.usage?.output_tokens) || 0;
+      const proposal = { ...parseProposal(json, item.candidate, req), concept: item.proposal.concept ?? null };
+      results.push({ candidate: item.candidate, proposal, score: scoreProposal(proposal, item.candidate) });
+    } catch {
+      // Fall back to the Decisions classification if Luna fails or is refused.
+      results.push(item);
+    }
+  }
+
+  return { results, usage, notDrafted: screened.notDrafted };
 }
 
 const pct = (x) => `${Math.round(x * 100)}%`;

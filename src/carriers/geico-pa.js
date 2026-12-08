@@ -25,6 +25,7 @@
 //   Payment Type) are agent-only stopSteps (nothing is filled or clicked there).
 
 import { STATES } from '../states.js';
+import { streetLine, streetParts, unitParts, zip5, zipNote } from '../shared/address.js';
 import {
   EXCLUDED_WORD,
   INCIDENT_NOTES,
@@ -35,7 +36,6 @@ import {
   driverLooksExcluded,
   insuredDriver,
   notesOf,
-  oneLineAddress,
   orderedDrivers,
   parseAnnualMiles,
   parseNonEmployedCategory,
@@ -68,11 +68,28 @@ const GATEWAY_OFF = ['/quote'];
 const GATEWAY_PRODUCT = 'input[name="lob-selection"]';
 
 const STOP_NOTE = 'This step is yours: nothing is filled or clicked. The quote stops at Quote Summary.';
+const COMMERCIAL_STOP_NOTE = 'This tab is a Commercial Auto quote, but a Personal Auto intake is loaded.';
+const MAX_UNIT_LENGTH = 6;
 
-/** @param {ClientRecord} r */
-const zip5 = (r) => String(r?.garaging?.zip ?? '').trim().match(/^(\d{5})(?:-?\d{4})?$/)?.[1] ?? null;
-/** @param {ClientRecord} r */
-const zipNote = (r) => (r?.garaging?.zip && !zip5(r) ? `The intake's ZIP "${String(r.garaging.zip).trim().slice(0, 60)}" isn't a 5-digit ZIP: enter it yourself.` : null);
+/**
+ * GEICO PA's `GiveUnitNumber` (`Apt #`) enforces `maxlength="6"`. Strip prefixes like "Apt ",
+ * "Unit ", "Suite " via shared `unitParts(r).number`; never silently truncate if the bare unit
+ * number itself exceeds 6 characters (leave to the agent with a clear note).
+ * @param {ClientRecord} r
+ * @returns {{ value: string | null, source: 'derived' | 'fact', note: string | null }}
+ */
+function geicoPaUnitNumber(r) {
+  const raw = streetParts(r).unit;
+  if (!raw) return { value: null, source: 'derived', note: null };
+  const { number } = unitParts(r);
+  if (!number) {
+    return { value: null, source: 'fact', note: `The intake's unit "${raw.slice(0, 60)}" has no number for GEICO's Apt # box: enter it yourself.` };
+  }
+  if (number.length > MAX_UNIT_LENGTH) {
+    return { value: null, source: 'fact', note: `The intake's unit number "${number.slice(0, 60)}" is longer than GEICO's ${MAX_UNIT_LENGTH}-character Apt # box: enter it yourself.` };
+  }
+  return { value: number, source: 'derived', note: null };
+}
 /** @param {ClientRecord} r @param {number} i */
 const hasValidLicenseNumber = (r, i) => {
   const lic = String(driverAt(r, i)?.licenseNumber ?? '').trim();
@@ -422,6 +439,47 @@ export function geicoAnnualMileageBand(raw) {
 }
 
 /**
+ * Build the `GiveAnnualMileage` choice step: prefers the exact 1,000-mile band from the intake,
+ * and when GEICO prunes lower bands below its dynamic commute floor (TNI standard, approved
+ * 2026-12-08), `pick-not` falls back to GEICO's lowest offered mileage band.
+ * @param {number | string | null | undefined} raw
+ * @returns {{ kind: 'pick-not' | 'choice', value: { not: string, prefer: string } | null, source: 'derived' | 'fact' }}
+ */
+export function geicoAnnualMileageChoice(raw) {
+  const band = geicoAnnualMileageBand(raw);
+  if (!band) return { kind: 'choice', value: null, source: 'fact' };
+  const escaped = band.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return {
+    kind: 'pick-not',
+    value: { not: '^(?:please\\s+select|select)$', prefer: `^${escaped}$` },
+    source: 'derived',
+  };
+}
+
+/**
+ * GEICO PA never offers "Spouse" in `GiveRelationshipToInsured` (options are Child, Civil Union
+ * Partner, Other, Parent; GEICO auto-spawns Column 2 as Spouse only when Driver 1 is Married).
+ * Leave "Spouse" (or "Insured" / blank) with the agent so it never fails `option.no-match`.
+ * @param {string | null | undefined} relation
+ * @param {number} row
+ * @returns {{ value: string | null, source: 'derived' | 'fact', note: string | null }}
+ */
+function geicoRelationshipChoice(relation, row) {
+  const rel = String(relation ?? '').trim();
+  if (/^spouse$/i.test(rel)) {
+    return {
+      value: null,
+      source: 'fact',
+      note: `Driver ${row}: intake lists "Spouse", which GEICO's relationship list doesn't offer — confirm Named Insured's marital status and driver relationships.`,
+    };
+  }
+  if (rel && !/^insured$/i.test(rel)) {
+    return { value: rel, source: 'derived', note: null };
+  }
+  return { value: null, source: 'fact', note: `Driver ${row}: confirm relationship to insured.` };
+}
+
+/**
  * Map intake `drivers[i].education` to GEICO PA's 12 Education Level choices.
  * `Some College` and `Currently in College` have no 1-to-1 GEICO option and stay with the agent (D12).
  * @param {string | null | undefined} edu
@@ -594,10 +652,16 @@ function gatewayRules() {
     ...[
       ['input[name="header-search-type"]', 'Gateway: policy or quote search', false],
       ['#search-input-id', 'Gateway: search box', false],
+      ['#dashboard-usdot', 'Gateway: commercial USDOT number (ignored on Personal Auto)', false],
+      ['#start-quote-usdot', 'Gateway: commercial USDOT number, Search Products (ignored on Personal Auto)', false],
       [GATEWAY_PRODUCT, 'Gateway: another product (never ticked)', true],
       ['[id^="alerts-pref"]', 'Gateway: alerts settings', false],
     ].map(/** @param {[string, string, boolean]} row @returns {CarrierRule} */ ([selector, name, every]) => ({
-      concept: selector === GATEWAY_PRODUCT ? 'quote.product' : 'quote.navigation',
+      concept: selector === GATEWAY_PRODUCT
+        ? 'quote.product'
+        : selector === '#dashboard-usdot' || selector === '#start-quote-usdot'
+          ? 'business.usdot'
+          : 'quote.navigation',
       notPages: GATEWAY_OFF, selector, name, q: 'gatewayDashboard', ignore: true, every,
     })),
   ];
@@ -629,7 +693,7 @@ function policyholderRules() {
     {
       concept: 'business.address', steps: [POLICYHOLDER], field: 'GiveStreet',
       name: 'Residential street address (with suggestion)', path: 'garaging.street', kind: 'address-suggest',
-      source: 'derived', value: oneLineAddress, fallback: (r) => r?.garaging?.street ?? null, checkNumber: true,
+      source: 'derived', value: (r) => streetLine(r), fallback: (r) => streetParts(r).street, checkNumber: true,
     },
     { concept: 'business.address', steps: [POLICYHOLDER], field: 'GiveCity', name: 'City (populated by address lookup)', ignore: true },
     {
@@ -638,7 +702,14 @@ function policyholderRules() {
       source: (r) => (zip5(r) ? 'derived' : 'fact'), value: zip5,
       note: (r) => zipNote(r) ?? (zip5(r) ? null : 'Garaging ZIP is blank on the intake.'),
     },
-    { concept: 'business.address', steps: [POLICYHOLDER], field: 'GiveUnitNumber', name: 'Apt #', path: 'garaging.unit', optional: true, ignore: (r) => !r?.garaging?.unit },
+    {
+      concept: 'business.address', steps: [POLICYHOLDER], field: 'GiveUnitNumber',
+      name: 'Apt #', path: 'garaging.unit', optional: true,
+      ignore: (r) => !streetParts(r).unit,
+      source: (r) => geicoPaUnitNumber(r).source,
+      value: (r) => geicoPaUnitNumber(r).value,
+      note: (r) => geicoPaUnitNumber(r).note,
+    },
     {
       concept: 'residence.ownership', steps: [POLICYHOLDER], field: 'GiveOwnOrRent',
       name: 'Do you own or rent your home?', kind: 'choice',
@@ -847,14 +918,17 @@ function vehicleColumnRules(i) {
       name: `Vehicle ${row}: type of business use`, kind: 'choice', ignore: missing,
       source: 'fact', note: `Vehicle ${row}: select the specific type of business use.`,
     },
-    // D9: Replace GEICO's auto-estimated mileage when the intake gives annual miles (adapter orders
-    // Primary Use before Annual Mileage); keep GEICO's estimate untouched when blank on the intake.
+    // D9 + commute-floor clamp (TNI standard, approved 2026-12-08): Replace GEICO's auto-estimated
+    // mileage when the intake gives annual miles (adapter orders Primary Use before Annual Mileage),
+    // clamping up to GEICO's lowest offered band via pick-not when Commute prunes lower bands; keep
+    // GEICO's estimate untouched when blank on the intake.
     {
       concept: 'vehicle.annual-mileage', steps: [VEHICLES], field: 'GiveAnnualMileage', row,
-      name: `Vehicle ${row}: estimated annual mileage`, kind: 'choice', replace: true,
+      name: `Vehicle ${row}: estimated annual mileage`, replace: true,
+      kind: (r) => geicoAnnualMileageChoice(vehicleAt(r, i)?.annualMiles).kind,
       ignore: (r) => missing(r) || vehicleAt(r, i)?.annualMiles == null || vehicleAt(r, i)?.annualMiles === '',
-      source: (r) => (geicoAnnualMileageBand(vehicleAt(r, i)?.annualMiles) ? 'derived' : 'fact'),
-      value: (r) => geicoAnnualMileageBand(vehicleAt(r, i)?.annualMiles),
+      source: (r) => geicoAnnualMileageChoice(vehicleAt(r, i)?.annualMiles).source,
+      value: (r) => geicoAnnualMileageChoice(vehicleAt(r, i)?.annualMiles).value,
       note: (r) => (geicoAnnualMileageBand(vehicleAt(r, i)?.annualMiles) ? null : `Vehicle ${row}: annual mileage "${vehicleAt(r, i)?.annualMiles}" couldn't be mapped to GEICO's 1,000-mile bands.`),
     },
   ];
@@ -887,9 +961,9 @@ function driverColumnRules(i) {
     ...(i > 0 ? [/** @type {CarrierRule} */ ({
       concept: 'driver.relationship', steps: [DRIVERS], field: 'GiveRelationshipToInsured', row,
       name: `Driver ${row}: relationship to insured`, kind: 'choice', ignore: missing,
-      source: (r) => (driverAt(r, i)?.relation && !/^insured$/i.test(driverAt(r, i)?.relation ?? '') ? 'derived' : 'fact'),
-      value: (r) => (driverAt(r, i)?.relation && !/^insured$/i.test(driverAt(r, i)?.relation ?? '') ? driverAt(r, i)?.relation : null),
-      note: (r) => (driverAt(r, i)?.relation && !/^insured$/i.test(driverAt(r, i)?.relation ?? '') ? null : `Driver ${row}: confirm relationship to insured.`),
+      source: (r) => geicoRelationshipChoice(driverAt(r, i)?.relation, row).source,
+      value: (r) => geicoRelationshipChoice(driverAt(r, i)?.relation, row).value,
+      note: (r) => geicoRelationshipChoice(driverAt(r, i)?.relation, row).note,
     })] : []),
     {
       concept: 'driver.education', steps: [DRIVERS], field: 'GiveEducationLevel', row,
@@ -1266,6 +1340,11 @@ export const geicoPa = {
   pageAdapter: 'src/content/carriers/geico-pa.js',
   autoFillUrl: FILLED,
   fillOnDraw: GATEWAY,
+  // The gateway starts a quote with this button and opens an existing one from its list of quotes:
+  // only a quote the agent started binds to the intake loaded (TNI, 2026-12-07; quote-owner.js).
+  quoteStartClick: /^\s*start quote\s*$/i,
+  // Its start's own bounce through the gateway's `/` and back within seconds (quote-owner.js).
+  quoteStartBounce: true,
   layoutUrl: /^https?:\/\/[^/]+\/quote(?:[/?#]|$)/i,
   layoutSteps: [
     POLICYHOLDER,
@@ -1312,6 +1391,7 @@ export const geicoPa = {
     'Communication Options': STOP_NOTE,
     'Payment Plan': STOP_NOTE,
     'Payment Type': STOP_NOTE,
+    'Commercial Auto Quote': COMMERCIAL_STOP_NOTE,
   },
   display: {
     logo: 'assets/raters/geico.gif',

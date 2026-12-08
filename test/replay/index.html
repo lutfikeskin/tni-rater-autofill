@@ -160,6 +160,15 @@
       }
       if (row && window.replay.fields.some((f) => f.showAfter === row)) window.replay.roundTrip();
       if (!row && lookupOf(text)) window.replay.lookup(lookupOf(text));
+      // Clicking a tile on MostCommonVehicles / MostCommonTrailers navigates straight to AddVehicle /
+      // AddTrailer on Progressive (no Continue button on the tile page).
+      const tileTarget = !row && !/^(continue|next page)/i.test(text)
+        ? ({ MostCommonVehicles: 'AddVehicle', MostCommonTrailers: 'AddTrailer' })[window.replay.page] ?? null : null;
+      if (tileTarget) {
+        const u = new URL(location.href);
+        u.searchParams.set('pageName', tileTarget);
+        history.replaceState(null, '', u);
+      }
     };
 
     // The page's lookup buttons show their result after a round trip, as the carrier's do (a

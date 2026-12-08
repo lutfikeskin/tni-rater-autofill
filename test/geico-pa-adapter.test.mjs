@@ -719,6 +719,47 @@ test('Vehicle Prefill: step detection with 0 current stepper items, prefill:AddV
   }
 });
 
+test('shared-host wrong-product detector identifies Commercial Auto /quote pages without false positives on PA', () => {
+  const cases = [
+    [
+      'commercial horizontal progress bar (Additional Business Info)',
+      '<html><head><title>GEICO</title></head><body><gds-progress-bar value="50">Additional Business Info</gds-progress-bar></body></html>',
+    ],
+    [
+      'commercial vertical stepper (Business Info / Quote & Coverages)',
+      '<html><head><title>GEICO</title></head><body><gds-vertical-stepper><gds-vertical-stepper-item state="current">Quote &amp; Coverages</gds-vertical-stepper-item></gds-vertical-stepper></body></html>',
+    ],
+    [
+      'commercial-only field ref (AddFilings)',
+      '<html><head><title>GEICO</title></head><body><input type="checkbox" id="checkbox-Id_AddFilings_22-MCS90"></body></html>',
+    ],
+    [
+      'commercial-only container (#summaryPage-AddCommercialVehicle)',
+      '<html><head><title>GEICO</title></head><body><div id="summaryPage-AddCommercialVehicle"></div></body></html>',
+    ],
+    [
+      'commercial document.title (Drivers & Incidents)',
+      '<html><head><title>Drivers &amp; Incidents - GEICO</title></head><body></body></html>',
+    ],
+  ];
+  for (const [label, html] of cases) {
+    const page = loadPage(html);
+    try {
+      assert.equal(page.adapter.shared.step(), 'Commercial Auto Quote', label);
+    } finally {
+      page.close();
+    }
+  }
+
+  // Personal Auto "Select Drivers with Incidents" must never false-positive as Commercial "Drivers & Incidents".
+  const paIncidents = loadPage(readFixture('incidents.html'));
+  try {
+    assert.equal(paIncidents.adapter.shared.step(), 'Select Drivers with Incidents');
+  } finally {
+    paIncidents.close();
+  }
+});
+
 test('all geico-pa HTML fixtures are completely free of client PII', () => {
   const files = fs.readdirSync(FIXTURE_DIR).filter((f) => f.endsWith('.html'));
   assert.ok(files.length >= FIXTURES.length);

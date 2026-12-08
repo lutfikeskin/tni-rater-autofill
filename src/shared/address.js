@@ -9,10 +9,16 @@ import { clean } from './parse.js';
 // street when no stronger type follows it.
 const PLACE_SUFFIX = new Set(['ridge', 'rdg', 'point', 'pt', 'crossing', 'bend', 'pass', 'path', 'walk', 'crescent', 'cres', 'hollow', 'holw',
   'landing', 'lndg', 'trace', 'trce', 'hill', 'hills', 'glen', 'park']);
-const STREET_SUFFIX = new Set(['st', 'street', 'ave', 'av', 'avenue', 'rd', 'road', 'dr', 'drive', 'ln', 'lane', 'ct', 'court', 'cir', 'ci', 'circle', 'blvd', 'boulevard', 'way', 'pl', 'place', 'ter', 'terrace', 'pkwy', 'parkway', 'hwy', 'highway', 'trl', 'trail', 'loop', 'sq', 'pike', 'tpke', 'cv', 'cove', 'xing', 'plz', 'aly', 'row', 'run',
-  // W45-03 (an agent's VA address lost its city): street types the split didn't know.
-  ...PLACE_SUFFIX, 'ext', 'route', 'rte', 'rt']);
+const CORE_STREET_SUFFIX = new Set(['st', 'street', 'ave', 'av', 'avenue', 'rd', 'road', 'dr', 'drive', 'ln', 'lane', 'ct', 'court', 'cir', 'ci', 'circle', 'blvd', 'boulevard', 'way', 'pl', 'place', 'ter', 'terrace', 'pkwy', 'parkway', 'hwy', 'highway', 'trl', 'trail', 'loop', 'sq', 'pike', 'tpke', 'cv', 'cove', 'xing', 'plz', 'aly', 'row', 'run',
+  'ext', 'route', 'rte', 'rt']);
+const STREET_SUFFIX = new Set([...CORE_STREET_SUFFIX, ...PLACE_SUFFIX]);
 const DIRECTIONAL = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west']);
+const MATCH_SKIP_WORDS = new Set([
+  'n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west',
+  'st', 'street', 'ave', 'avenue', 'rd', 'road', 'blvd', 'boulevard', 'dr', 'drive',
+  'ln', 'lane', 'way', 'ct', 'court', 'hwy', 'highway', 'pkwy', 'parkway',
+  'pl', 'place', 'ter', 'terrace', 'cir', 'circle',
+]);
 const UNIT_WORD = /^(apt|apartment|unit|ste|suite|lot|bldg|building|rm|room|trlr|#)\.?$/i;
 // The states written out ("North Carolina"), longest first, as one alternation, built on first use.
 let stateNames = null;
@@ -146,7 +152,7 @@ export function parseAddress(raw) {
  * The garaging address box, split, with what the agent should check about the split: the same for
  * every product's intake. `checks`: [code, record path, message] (the intake's check items).
  * @param {unknown} box  the box as the form holds it
- * @returns {{ garaging: { street: string|null, unit: string|null, city: string|null, state: string|null, zip: string|null }, checks: [string, string, string][] }}
+ * @returns {{ garaging: GaragingAddress, checks: [string, string, string][] }}
  */
 export function readGaraging(box) {
   /** @type {[string, string, string][]} */
@@ -173,4 +179,242 @@ export function readGaraging(box) {
     }
   }
   return { garaging: parts, checks };
+}
+
+/** @import { ClientRecord, GaragingAddress, IntakeWarning, StandardizedAddressResult } from '../../types.js' */
+
+/**
+ * @typedef {ClientRecord | { garaging?: Partial<GaragingAddress> } | null | undefined} AddressRecord
+ */
+
+/**
+ * 5-digit US ZIP from `garaging.zip` (cuts ZIP+4 `12345-6789` to `12345`, null otherwise).
+ * @param {AddressRecord} r
+ * @returns {string | null}
+ */
+export function zip5(r) {
+  return String(r?.garaging?.zip ?? '').trim().match(/^(\d{5})(?:-?\d{4})?$/)?.[1] ?? null;
+}
+
+/**
+ * ZIP value for 5-digit carrier inputs: normalized 5-digit ZIP when parseable, else trimmed raw
+ * ZIP (so carrier/plan validation can flag malformed ZIPs rather than treating them as blank).
+ * @param {AddressRecord} r
+ * @returns {string | null}
+ */
+export function zipValue(r) {
+  const raw = String(r?.garaging?.zip ?? '').trim();
+  return zip5(r) ?? (raw || null);
+}
+
+/**
+ * Agent note when the intake has a ZIP that isn't a 5-digit US ZIP (or ZIP+4).
+ * @param {AddressRecord} r
+ * @returns {string | null}
+ */
+export function zipNote(r) {
+  const raw = String(r?.garaging?.zip ?? '').trim();
+  return raw && !zip5(r) ? `The intake's ZIP "${raw.slice(0, 60)}" isn't a 5-digit ZIP: enter it yourself.` : null;
+}
+
+const UNIT_TYPES = /** @type {Record<string, string>} */ ({
+  apt: 'Apartment', apartment: 'Apartment', unit: 'Unit', ste: 'Suite', suite: 'Suite', lot: 'Lot',
+  bldg: 'Building', building: 'Building', rm: 'Room', room: 'Room', trlr: 'Trailer',
+});
+const UNIT_NUMBER = String.raw`(?:[\w-]*\d[\w-]*|[a-z])`;
+const UNIT_TEXT = new RegExp(String.raw`^(?:([a-z]+)(?:\.?\s*#\s*|\.\s*|\s+|(?=\d))|#\s*)?(${UNIT_NUMBER})$`, 'i');
+// A street still ending in its unit, when the intake's address split didn't take it off ("1 Main St
+// Apt A", W43-36): the unit goes to the carrier's unit box, and the street is typed without it, so
+// address autocomplete still matches. Only these kinds, after a house number and a street: a street
+// named like a unit ("1 Unit Rd", "100 Avenue A") stays whole. The intake's own unit wins.
+const STREET_UNIT = new RegExp(String.raw`^(\d\S*\s+.*?\S)[,\s]+((?:apt|apartment|unit|ste|suite)\.?\s*#?\s*${UNIT_NUMBER}|#\s*${UNIT_NUMBER})$`, 'i');
+
+/**
+ * Splits a trailing unit off `garaging.street` when `garaging.unit` is blank.
+ * @param {AddressRecord} r
+ * @returns {{ street: string | null, unit: string }}
+ */
+export function streetParts(r) {
+  const street = String(r?.garaging?.street ?? '').trim();
+  const unit = String(r?.garaging?.unit ?? '').trim();
+  const m = !unit && street.match(STREET_UNIT);
+  return m ? { street: m[1], unit: m[2] } : { street: street || null, unit };
+}
+
+/**
+ * Parses a unit string ("Apt 204", "Unit 12", "Suite 100", "#12", "Apt A") into its prefix word,
+ * canonical type ("Apartment", "Unit", "Suite", ...), and bare unit number ("204", "12", "100", "A").
+ * @param {AddressRecord} r
+ * @returns {{ word: string | null, type: string | null, number: string | null }}
+ */
+export function unitParts(r) {
+  const m = streetParts(r).unit.match(UNIT_TEXT);
+  return m
+    ? { word: m[1] ?? null, type: m[1] ? UNIT_TYPES[m[1].toLowerCase()] ?? null : null, number: m[2] }
+    : { word: null, type: null, number: null };
+}
+
+/**
+ * Street with unit combined ("100 Example St Apt 204") for carriers with a single street box.
+ * @param {AddressRecord} r
+ * @returns {string | null}
+ */
+export function streetWithUnit(r) {
+  const { street, unit } = streetParts(r);
+  return [street, unit].filter(Boolean).join(' ') || null;
+}
+
+/**
+ * One-line address formatted for carrier autocomplete (`street, city, ST ZIP`).
+ * Set `includeUnit: true` when the carrier's autocomplete expects the unit on line 1.
+ * @param {AddressRecord} r
+ * @param {{ includeUnit?: boolean }} [options]
+ * @returns {string | null}
+ */
+export function streetLine(r, options) {
+  const includeUnit = !!options?.includeUnit;
+  const g = r?.garaging ?? {};
+  const { street, unit } = streetParts(r);
+  const first = includeUnit ? [street, unit].filter(Boolean).join(' ') : street;
+  return first ? [first, g.city, [g.state, zip5(r) ?? g.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null;
+}
+
+/**
+ * Tokens `[houseNumber, ...coreStreetWords, zip5]` for matching a carrier's USDOT/prefill record
+ * against the intake address (strips directional/street-type suffixes and trailing units).
+ * @param {AddressRecord} r
+ * @returns {string[] | null}
+ */
+export function streetMatchTokens(r) {
+  const street = String(r?.garaging?.street ?? '').trim().split(/\s*(?:#|\b(?:apt|apartment|suite|ste|unit)\b)/i)[0].trim();
+  const m = street.match(/^(\d+[a-z]?)\s+(.+)$/i);
+  const name = (m?.[2] ?? '').split(/[\s.,]+/).filter((w) => {
+    const k = w.toLowerCase();
+    return k && !MATCH_SKIP_WORDS.has(k);
+  });
+  const zip = zip5(r);
+  return m && name.length && zip ? [m[1], ...name, zip] : null;
+}
+
+const formatAddressLine = (/** @type {Partial<GaragingAddress>} */ a) => [
+  a.street,
+  a.unit,
+  a.city,
+  [a.state, a.zip].filter(Boolean).join(' '),
+].filter(Boolean).join(', ');
+
+const coreStreetWords = (/** @type {string | null | undefined} */ street) => {
+  const m = String(street ?? '').trim().match(/^\d+[a-z]?\s+(.+)$/i);
+  return (m?.[1] ?? '').split(/[\s.,]+/)
+    .map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, ''))
+    .filter((k) => k && !DIRECTIONAL.has(k) && !CORE_STREET_SUFFIX.has(k));
+};
+
+const houseNumberOf = (/** @type {string | null | undefined} */ street) => String(street ?? '').trim().match(/^(\d+[a-z]?)\b/i)?.[1]?.toLowerCase() ?? null;
+
+const unitsMatch = (/** @type {string | null | undefined} */ a, /** @type {string | null | undefined} */ b) => {
+  const pa = unitParts({ garaging: { unit: a } });
+  const pb = unitParts({ garaging: { unit: b } });
+  if (pa.number && pb.number) {
+    if (pa.number.toLowerCase() !== pb.number.toLowerCase()) return false;
+    return !pa.type || !pb.type || pa.type === pb.type;
+  }
+  const cleanUnit = (/** @type {string | null | undefined} */ u) => String(u ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return cleanUnit(a) === cleanUnit(b);
+};
+
+/**
+ * Pure merge policy for Layer 2 address standardization (`AGENTS.md`: never silently invent or
+ * overwrite a different street/house number/unit, and never silently fill missing city/ZIP).
+ * Auto-applies only confirmed canonicalization; flags missing/unconfirmed units, undeliverable
+ * verdicts, or changed street/house numbers/units as a check.
+ * @param {Partial<GaragingAddress> | null | undefined} current
+ * @param {StandardizedAddressResult | null | undefined} verified
+ * @param {{ hasParseWarning?: boolean }} [options]
+ * @returns {{ action: 'noop' } | { action: 'apply', garaging: GaragingAddress, changed: boolean, note: IntakeWarning } | { action: 'check', check: IntakeWarning }}
+ */
+export function mergeStandardizedAddress(current, verified, options) {
+  const std = verified?.standardized;
+  if (!verified || !std?.street || !std.city || !std.state || !std.zip) return { action: 'noop' };
+
+  const hasParseWarning = !!options?.hasParseWarning;
+  const formatted = formatAddressLine(std);
+  /** @param {string} msg @param {string} [path] @returns {{ action: 'check', check: IntakeWarning }} */
+  const asCheck = (msg, path = 'garaging.street') => ({ action: 'check', check: { code: 'address.verify', path, level: 'check', msg } });
+
+  if (verified.status === 'missing_unit') {
+    return asCheck(`USPS says "${formatted}" is missing an apartment or unit number. Confirm with the client.`);
+  }
+  if (verified.status === 'unconfirmed_unit') {
+    return asCheck(`USPS could not confirm the apartment or unit on "${formatted}". Check the unit number.`);
+  }
+  if (verified.status === 'undeliverable') {
+    return asCheck(`USPS marked the garaging address undeliverable ("${formatted}"). Confirm the street, city and ZIP.`);
+  }
+  if (verified.status !== 'confirmed') {
+    return asCheck(`USPS could only partially verify the address ("${formatted}"). Confirm before quoting.`);
+  }
+
+  if (verified.changed?.houseNumber || verified.changed?.streetName) {
+    return asCheck(`USPS suggests "${formatted}" instead of the intake address. Confirm before quoting.`);
+  }
+
+  const cur = current ?? { street: null, unit: null, city: null, state: null, zip: null };
+  const curZip = zip5({ garaging: cur }) ?? cur.zip ?? null;
+  if (!String(cur.street ?? '').trim() || !String(cur.city ?? '').trim() || !String(curZip ?? '').trim()) {
+    return asCheck(`USPS suggests "${formatted}" instead of the intake address. Confirm before quoting.`);
+  }
+
+  const curHouse = houseNumberOf(cur.street);
+  const stdHouse = houseNumberOf(std.street);
+  if (curHouse && stdHouse && curHouse !== stdHouse) {
+    return asCheck(`USPS suggests "${formatted}" instead of the intake address. Confirm before quoting.`);
+  }
+
+  const curStreetPart = streetParts({ garaging: cur }).street;
+  const stdStreetPart = streetParts({ garaging: std }).street;
+  const curWords = coreStreetWords(curStreetPart);
+  const stdWords = coreStreetWords(stdStreetPart);
+  const wordsMatch = (/** @type {string[]} */ a, /** @type {string[]} */ b) =>
+    a.length === b.length && a.every((w, i) => w === b[i]);
+  const rawWords = (/** @type {string | null | undefined} */ s) => String(s ?? '').trim().split(/[\s.,]+/)
+    .map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean);
+  const coreEqual = curWords.length && stdWords.length
+    ? wordsMatch(curWords, stdWords)
+    : wordsMatch(rawWords(curStreetPart), rawWords(stdStreetPart));
+  if (!coreEqual) {
+    const cityWords = (/** @type {string | null | undefined} */ s) => rawWords(s).filter((k) => !DIRECTIONAL.has(k) && !CORE_STREET_SUFFIX.has(k));
+    const combinedCur = [...curWords, ...cityWords(cur.city)];
+    const combinedStd = [...stdWords, ...cityWords(std.city)];
+    const splitRelocation = hasParseWarning && curWords.length > 0 && stdWords.length > 0 && wordsMatch(combinedCur, combinedStd);
+    if (!splitRelocation) {
+      return asCheck(`USPS suggests "${formatted}" instead of the intake address. Confirm before quoting.`);
+    }
+  }
+
+  const preservedUnit = streetParts({ garaging: cur }).unit || null;
+  if (preservedUnit && std.unit && !unitsMatch(preservedUnit, std.unit)) {
+    return asCheck(`USPS suggests unit "${std.unit}" instead of "${preservedUnit}". Confirm before quoting.`, 'garaging.unit');
+  }
+  const nextZip = zip5({ garaging: std }) ?? std.zip ?? null;
+  /** @type {GaragingAddress} */
+  const next = {
+    street: std.street,
+    unit: std.unit ?? preservedUnit,
+    city: std.city,
+    state: std.state.toUpperCase(),
+    zip: nextZip,
+  };
+  const same = (/** @type {string | null | undefined} */ a, /** @type {string | null | undefined} */ b) =>
+    String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+  const unchanged = same(cur.street, next.street) && same(cur.unit, next.unit)
+    && same(cur.city, next.city) && same(cur.state, next.state) && same(curZip, next.zip);
+
+  if (unchanged && !hasParseWarning) return { action: 'noop' };
+  return {
+    action: 'apply',
+    garaging: next,
+    changed: !unchanged,
+    note: { code: 'address.standardized', path: 'garaging.street', level: 'info', msg: 'Address standardized against USPS.' },
+  };
 }

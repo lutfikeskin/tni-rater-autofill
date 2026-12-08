@@ -119,7 +119,9 @@ test('geico-pa config metadata, stopSteps, world/pressInPage, gateway routing, Q
     'Communication Options',
     'Payment Plan',
     'Payment Type',
+    'Commercial Auto Quote',
   ]);
+  assert.equal(geicoPa.stopSteps?.['Commercial Auto Quote'], 'This tab is a Commercial Auto quote, but a Personal Auto intake is loaded.');
   assert.equal(geicoPa.layoutSteps?.length, 14);
   assert.equal(geicoPa.autoFillUrl?.test('https://sales.geico.com/quote'), true);
   assert.equal(geicoPa.autoFillUrl?.test('https://gateway2.geico.com/'), true);
@@ -143,7 +145,7 @@ test('Policyholder Information maps insured name (first word only, D6), address 
   assert.equal(street.checkNumber, true);
   assert.equal(byField(plan, 'Policyholder Information', 'GiveCity').ignore, true);
   assert.equal(byField(plan, 'Policyholder Information', 'GiveZip').value, '37901');
-  assert.equal(byField(plan, 'Policyholder Information', 'GiveUnitNumber').value, 'Apt 2B');
+  assert.equal(byField(plan, 'Policyholder Information', 'GiveUnitNumber').value, '2B');
   assert.equal(byField(plan, 'Policyholder Information', 'GiveOwnOrRent').value, 'Own');
   assert.equal(byField(plan, 'Policyholder Information', 'GiveEmail').value, 'sample.client@example.com');
   assert.equal(byField(plan, 'Policyholder Information', 'GivePhoneNumber').value, '(555) 010-0142');
@@ -337,7 +339,10 @@ test('Vehicle Information maps VIN/no-VIN (D10), ownership length, commute, mile
   assert.equal(byField(plan, 'Vehicle Information', 'GiveDaysPerWeekCommute', 1).value, '5');
   assert.equal(byField(plan, 'Vehicle Information', 'GiveMilesOneWay', 1).value, '15');
   const miles1 = byField(plan, 'Vehicle Information', 'GiveAnnualMileage', 1);
-  assert.deepEqual([miles1.value, miles1.replace, miles1.ignore], ['12,000 - 12,999', true, false]);
+  assert.deepEqual(
+    [miles1.kind, miles1.value, miles1.replace, miles1.ignore],
+    ['pick-not', { not: '^(?:please\\s+select|select)$', prefer: '^12,000 - 12,999$' }, true, false],
+  );
 
   // Vehicle 2 (row 2): blank annualMiles -> ignore: true (keep GEICO estimate, D9); 2021 + 3+ years -> '2 to 10 years'.
   assert.equal(byField(plan, 'Vehicle Information', 'GiveAnnualMileage', 2).ignore, true);
@@ -410,9 +415,14 @@ test('Driver Information maps education, employment (D12), standards (D11), Marr
   assert.equal(byField(plan, 'Driver Information', 'YesNoDefensiveDriverCourse', 1).source, 'derived');
 
   // Driver 2 (row 2): Some College -> fact; Retired -> Retired Private...; Insure -> Yes (standard).
+  // GiveRelationshipToInsured never emits "Spouse" (GEICO's list only has Child/Civil Union Partner/Other/Parent).
   assert.equal(byField(plan, 'Driver Information', 'GiveEducationLevel', 2).source, 'fact');
   assert.equal(byField(plan, 'Driver Information', 'GiveEmploymentStatus', 2).value, 'Retired Private Company/Organization or Self Employed');
-  assert.equal(byField(plan, 'Driver Information', 'GiveRelationshipToInsured', 2).value, 'Spouse');
+  const rel2 = byField(plan, 'Driver Information', 'GiveRelationshipToInsured', 2);
+  assert.equal(rel2.value, null);
+  assert.equal(rel2.source, 'fact');
+  assert.match(String(rel2.note), /marital status/i);
+  assert.equal(byField(plan, 'Driver Information', 'GiveRelationshipToInsured', 3).value, 'Child');
   const ins2 = byField(plan, 'Driver Information', 'GiveDriverExclusionInsuredYesNo', 2);
   assert.deepEqual([ins2.value, ins2.source, ins2.tni], ['Yes', 'standard', 'geico-pa.driver-insure']);
 
@@ -1485,5 +1495,141 @@ test('PR #603 review regressions: Tennessee Farmers alias, GiveZip ZIP+4, Exclud
   await win.__raterKit.fill(plan, { highlight: false, stepNames: geicoPa.layoutSteps });
   const ageInput = /** @type {HTMLInputElement} */ (dom.window.document.getElementById('Id_GiveAgeFirstLicensed_301'));
   assert.equal(ageInput.value, '16', 'Driver 3 wrapped section receives Driver 3 age (16), not Driver 2 age (18)');
+  dom.window.close();
+});
+
+test('GEICO PA gateway rules ignore commercial USDOT inputs on / and omit them in GATEWAY_OFF', () => {
+  const plan = buildPlan(baseRecord(), geicoPa, {});
+  const byQAndSel = (sel) => plan.find((s) => 'selector' in s && s.selector === sel);
+  for (const sel of ['#dashboard-usdot', '#start-quote-usdot']) {
+    const step = byQAndSel(sel);
+    assert.ok(step && 'ignore' in step, `expected gateway rule for ${sel}`);
+    assert.equal(step.ignore, true);
+    assert.equal(step.concept, 'business.usdot');
+    assert.deepEqual(step.notPages, ['/quote']);
+  }
+});
+
+test('Policyholder GiveUnitNumber strips prefixes, never silently truncates >6 chars, and GiveStreet hardens trailing units and ZIP+4', () => {
+  for (const [unit, want] of [['Apt 204', '204'], ['Unit 12', '12'], ['Suite 100', '100'], ['#4B', '4B'], ['Apt A', 'A']]) {
+    const rec = baseRecord();
+    rec.garaging.unit = unit;
+    const u = byField(buildPlan(rec, geicoPa, {}), 'Policyholder Information', 'GiveUnitNumber');
+    assert.deepEqual([u.value, u.source, u.note, u.ignore], [want, 'derived', null, false], `unit ${unit}`);
+  }
+
+  // Bare unit number > 6 chars: never silently truncated; left to agent as fact with a clear note.
+  const longRec = baseRecord();
+  longRec.garaging.unit = 'Apt 1234567';
+  const longUnit = byField(buildPlan(longRec, geicoPa, {}), 'Policyholder Information', 'GiveUnitNumber');
+  assert.equal(longUnit.value, null);
+  assert.equal(longUnit.source, 'fact');
+  assert.equal(longUnit.manualOnly, true);
+  assert.match(String(longUnit.note), /longer than GEICO's 6-character/i);
+
+  // Unit with no number ("Penthouse"): left to agent as fact.
+  const wordRec = baseRecord();
+  wordRec.garaging.unit = 'Penthouse';
+  const wordUnit = byField(buildPlan(wordRec, geicoPa, {}), 'Policyholder Information', 'GiveUnitNumber');
+  assert.equal(wordUnit.value, null);
+  assert.equal(wordUnit.source, 'fact');
+  assert.match(String(wordUnit.note), /has no number/i);
+
+  // GiveStreet strips trailing unit when garaging.unit is blank and normalizes ZIP+4 to 5 digits.
+  const trailRec = baseRecord();
+  trailRec.garaging.street = '100 Example St Apt 204';
+  trailRec.garaging.unit = null;
+  trailRec.garaging.zip = '37901-4321';
+  const trailPlan = buildPlan(trailRec, geicoPa, {});
+  const street = byField(trailPlan, 'Policyholder Information', 'GiveStreet');
+  assert.equal(street.value, '100 Example St, Knoxville, TN 37901');
+  assert.equal(street.fallback, '100 Example St');
+  assert.equal(byField(trailPlan, 'Policyholder Information', 'GiveUnitNumber').value, '204');
+});
+
+test('GiveAnnualMileage clamps up to GEICO lowest offered band when Commute prunes lower bands (DOM fill)', async () => {
+  const html = `<!doctype html><html><head><title>GEICO</title></head><body>
+    <gds-vertical-stepper><gds-vertical-stepper-item state="current">Vehicle Information</gds-vertical-stepper-item></gds-vertical-stepper>
+    <div class="ssp-grid"><table class="table">
+      <thead><tr><th></th><td>Vehicle 1</td></tr></thead>
+      <tbody>
+        <tr>
+          <td class="row-header">Estimated Annual Mileage</td>
+          <td>
+            <select id="Id_GiveAnnualMileage_101" name="Id_GiveAnnualMileage_101">
+              <option value="">Please Select</option>
+              <option value="7000">7,000 - 7,999</option>
+              <option value="8000">8,000 - 8,999</option>
+              <option value="11000" selected>11,000 - 11,999</option>
+              <option value="30000">30,000+</option>
+            </select>
+          </td>
+        </tr>
+      </tbody>
+    </table></div>
+  </body></html>`;
+
+  // Intake says 6,500 ("6,000 - 6,999"), below GEICO's pruned floor ("7,000 - 7,999"): clamps to "7,000 - 7,999".
+  const recLow = baseRecord();
+  recLow.vehicles = [recLow.vehicles[0]];
+  recLow.vehicles[0].annualMiles = 6500;
+  const clamped = mountGeicoPaDom(html);
+  const clampReport = await clamped.win.__raterKit.fill(buildPlan(recLow, geicoPa, {}), { highlight: false, stepNames: geicoPa.layoutSteps });
+  const selClamped = /** @type {HTMLSelectElement} */ (clamped.dom.window.document.getElementById('Id_GiveAnnualMileage_101'));
+  assert.equal(selClamped.options[selClamped.selectedIndex].textContent, '7,000 - 7,999');
+  assert.equal(clampReport.failed.length, 0, JSON.stringify(clampReport.failed));
+  clamped.dom.window.close();
+
+  // Intake says 8,200 ("8,000 - 8,999"), offered in the list: picks exact "8,000 - 8,999".
+  const recExact = baseRecord();
+  recExact.vehicles = [recExact.vehicles[0]];
+  recExact.vehicles[0].annualMiles = 8200;
+  const exact = mountGeicoPaDom(html);
+  const exactReport = await exact.win.__raterKit.fill(buildPlan(recExact, geicoPa, {}), { highlight: false, stepNames: geicoPa.layoutSteps });
+  const selExact = /** @type {HTMLSelectElement} */ (exact.dom.window.document.getElementById('Id_GiveAnnualMileage_101'));
+  assert.equal(selExact.options[selExact.selectedIndex].textContent, '8,000 - 8,999');
+  assert.equal(exactReport.failed.length, 0, JSON.stringify(exactReport.failed));
+  exact.dom.window.close();
+
+  // Intake says 35,000 ("30,000+"): regex-escaped prefer matches "30,000+".
+  const recHigh = baseRecord();
+  recHigh.vehicles = [recHigh.vehicles[0]];
+  recHigh.vehicles[0].annualMiles = 35000;
+  const high = mountGeicoPaDom(html);
+  const highReport = await high.win.__raterKit.fill(buildPlan(recHigh, geicoPa, {}), { highlight: false, stepNames: geicoPa.layoutSteps });
+  const selHigh = /** @type {HTMLSelectElement} */ (high.dom.window.document.getElementById('Id_GiveAnnualMileage_101'));
+  assert.equal(selHigh.options[selHigh.selectedIndex].textContent, '30,000+');
+  assert.equal(highReport.failed.length, 0, JSON.stringify(highReport.failed));
+  high.dom.window.close();
+});
+
+test('Shared-host wrong-product detector halts on Commercial Auto /quote with stopStep and zero pageChanged noise', async () => {
+  const html = `<!doctype html><html><head><title>Additional Business Info - GEICO</title></head><body>
+    <div id="progressIndicator">
+      <gds-progress-bar value="100">Business Class &amp; USDOT</gds-progress-bar>
+      <gds-progress-bar value="50">Additional Business Info</gds-progress-bar>
+      <gds-progress-bar value="0">Quote &amp; Coverages</gds-progress-bar>
+    </div>
+    <form>
+      <input type="checkbox" id="checkbox-Id_AddFilings_100-MCS90" name="Id_AddFilings_100">
+      <input type="text" id="Id_GiveBusinessName_101" name="Id_GiveBusinessName_101">
+      <input type="text" id="Id_CommercialExtra1_102" name="Id_CommercialExtra1_102">
+      <input type="text" id="Id_CommercialExtra2_103" name="Id_CommercialExtra2_103">
+      <input type="text" id="Id_CommercialExtra3_104" name="Id_CommercialExtra3_104">
+      <input type="text" id="Id_CommercialExtra4_105" name="Id_CommercialExtra4_105">
+    </form>
+  </body></html>`;
+  const { dom, win } = mountGeicoPaDom(html);
+  const report = await win.__raterKit.fill(buildPlan(baseRecord(), geicoPa, {}), {
+    highlight: false,
+    stepNames: geicoPa.layoutSteps,
+    stopSteps: Object.keys(geicoPa.stopSteps ?? {}),
+  });
+  assert.equal(report.halted, true);
+  assert.equal(report.stopStep, 'Commercial Auto Quote');
+  assert.equal(report.stepKey, 'Commercial Auto Quote');
+  assert.equal(report.filled.length, 0);
+  assert.equal(report.unknown.length, 0);
+  assert.ok(!report.pageChanged, 'Commercial Auto tab must not trip pageChanged');
   dom.window.close();
 });

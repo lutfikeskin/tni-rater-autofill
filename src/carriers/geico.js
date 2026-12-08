@@ -58,6 +58,7 @@ import { filingsIntent } from '../answers/filings.js';
 import { phoneNote } from '../answers/contact.js';
 import { isLongHaul, parseRadius, cdlStandard, cdlAnswer, ntlNoDotFilings, ntlUndecided, ntlDotFilingsHold, ntlHeld as held, ntlHoldOr as holdOr, insurerTenure, tenureBand } from '../normalize.js';
 import { vinUnreadable } from '../shared/parse.js';
+import { streetLine, streetMatchTokens, streetParts, unitParts, zip5, zipNote } from '../shared/address.js';
 import { otherNotes, noPriorInsurance, noProofOfPrior, priorPolicyExpired, companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, untypedCarrierPolicy, priorInsuranceAssumed, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, haulsGeneralFreight, haulsCarParts, carPartsMixed, carPartsMixedNote, CARS } from '../util.js';
 import { glRequested, glAnswer, GL_OIL_GAS, interchangeRequested, interchangeUnrequested, INTERCHANGE_TRAILERS, interchangeLimitPick, interchangeLimitNote, interchangeLimitRaised,
   interchangeLimitSource, interchangeTrailerType, interchangeTypeSaid } from '../util.js';
@@ -134,11 +135,6 @@ const NOT_ARMED_FORCES = 'GEICO asks here about a defensive driving course that 
 const armedForcesNote = (r) => (militaryCourse(r) ? `The intake's notes mention a military defensive driving course (${quote(militaryCourse(r), 80)}): answer it yourself.` : null);
 
 // --- Business ----------------------------------------------------------------------------------
-
-// GEICO's ZIP boxes take 5 digits: a ZIP+4 is cut to its ZIP (12345-6789), anything else is the
-// agent's. A different ZIP already on the page (the gateway's, GEICO's own) is kept and flagged.
-const zip5 = (r) => String(r.garaging?.zip ?? '').trim().match(/^(\d{5})(?:-?\d{4})?$/)?.[1] ?? null;
-const zipNote = (r) => (r.garaging?.zip && !zip5(r) ? `The intake's ZIP ${quote(r.garaging.zip)} isn't a 5-digit ZIP: enter it yourself.` : null);
 
 // "Does the customer have a USDOT Number registered to themselves or their business?" Yes with a
 // number; No only when the intake says none is coming within 60 days and there is no MC number;
@@ -361,51 +357,18 @@ const ownershipWarn = (r) => companyStructureWarn(r.applicant.name);
 // list had never been seen open). No such suggestion: the street alone is left in the box, for the
 // agent to pick from GEICO's list. A street GEICO already shows (from the USDOT record) is kept
 // when it has the intake's house number, and flagged as differing when not (`checkNumber`).
-const streetLine = (r) => {
-  const g = r.garaging ?? {};
-  const { street } = streetParts(r);
-  return street ? [street, g.city, [g.state, zip5(r) ?? g.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null;
-};
 const streetNote = (r) => (r.garaging?.street ? null : 'The intake has no street: enter the business address yourself.');
 // What GEICO's USDOT record must show to be the client's business (W43-24): the intake's house
 // number, every word of its street's name (each word up to a unit, such as Apt or Suite, that isn't a
 // direction or a street type: "Avenue of the Americas" is of, the and Americas, never "of" alone)
-// and ZIP. None without all three.
-const STREET_WORDS_SKIPPED = /^(?:n|s|e|w|ne|nw|se|sw|north|south|east|west|st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|ct|court|hwy|highway|pkwy|parkway|pl|place|ter|terrace|cir|circle)$/i;
-const recordWords = (r) => {
-  const m = String(r.garaging?.street ?? '').trim().match(/^(\d+[a-z]?)\s+(.+)$/i);
-  const street = m?.[2].split(/\s*(?:#|\b(?:apt|apartment|suite|ste|unit)\b)/i)[0] ?? '';
-  const name = street.split(/[\s.,]+/).filter((w) => w && !STREET_WORDS_SKIPPED.test(w));
-  const zip = zip5(r);
-  return m && name.length && zip ? [m[1], ...name, zip] : null;
-};
+// and ZIP (shared streetMatchTokens in src/shared/address.js). None without all three.
 const RECORD_NOTE = 'Check GEICO\'s USDOT record against the client\'s business, then answer it yourself.';
 
 // The unit ("Apt 5", "Suite 200", "#12", "Lot 7", "Trlr 3", "Apt A"), as GEICO's Unit Number and Unit
-// Type. Its number has a digit, or is one letter (TNI, 2026-10-21, W43-36: GA's "Apt A" was left to
-// the agent, who typed A and picked Apartment). A unit without a number, or without a word naming one
-// of GEICO's kinds ("#12", "Hngr 3"), is the agent's for what it lacks; no unit on the intake leaves
-// both boxes as they are.
-const UNIT_TYPES = { apt: 'Apartment', apartment: 'Apartment', unit: 'Unit', ste: 'Suite', suite: 'Suite', lot: 'Lot',
-  bldg: 'Building', building: 'Building', rm: 'Room', room: 'Room', trlr: 'Trailer' };
-const UNIT_NUMBER = String.raw`(?:[\w-]*\d[\w-]*|[a-z])`;
-const UNIT_TEXT = new RegExp(String.raw`^(?:([a-z]+)(?:\.?\s*#\s*|\.\s*|\s+|(?=\d))|#\s*)?(${UNIT_NUMBER})$`, 'i');
-// A street still ending in its unit, when the intake's address split didn't take it off ("1 Main St
-// Apt A", W43-36): the unit goes to GEICO's boxes, and the street is typed without it, so GEICO's
-// suggestion for the address still matches. Only these kinds, after a house number and a street: a
-// street named like a unit ("1 Unit Rd", "100 Avenue A") stays whole. The intake's own unit wins.
-const STREET_UNIT = new RegExp(String.raw`^(\d\S*\s+.*?\S)[,\s]+((?:apt|apartment|unit|ste|suite)\.?\s*#?\s*${UNIT_NUMBER}|#\s*${UNIT_NUMBER})$`, 'i');
-const streetParts = (r) => {
-  const street = String(r.garaging?.street ?? '').trim();
-  const unit = String(r.garaging?.unit ?? '').trim();
-  const m = !unit && street.match(STREET_UNIT);
-  return m ? { street: m[1], unit: m[2] } : { street: street || null, unit };
-};
+// Type (parsed by shared streetParts / unitParts). A unit without a number, or without a word naming
+// one of GEICO's kinds ("#12", "Hngr 3"), is the agent's for what it lacks; no unit on the intake
+// leaves both boxes as they are.
 const unitText = (r) => streetParts(r).unit;
-const unitParts = (r) => {
-  const m = unitText(r).match(UNIT_TEXT);
-  return m ? { word: m[1] ?? null, type: m[1] ? UNIT_TYPES[m[1].toLowerCase()] ?? null : null, number: m[2] } : { word: null, type: null, number: null };
-};
 const noUnit = (r) => !unitText(r);
 const unitNumberNote = (r) => (unitText(r) && !unitParts(r).number ? `The intake's unit ${quote(unitText(r))} has no number for GEICO's Unit Number box: enter it yourself.` : null);
 const unitTypeNote = (r) => {
@@ -423,7 +386,7 @@ const OWNER_IDENTITY = [
   { concept: 'owner.name', field: 'GiveLastName', ask: 'Business Owner Last Name', name: 'Owner last name', source: 'derived', value: ownerLast, note: (r) => (ownerLast(r)?.length > MAX_NAME ? nameNote(ownerLast(r), 'owner\'s last name') : null) },
   { concept: 'owner.dob', field: 'GiveDateOfBirth', ask: 'Date of Birth', name: 'Owner date of birth', kind: 'date', source: 'derived', clientFact: true, value: (r) => owner(r).dob, note: ownerDobNote },
   { concept: 'business.address', field: 'GiveStreet', path: 'garaging.street', name: 'Business street (GEICO\'s suggestion for the intake\'s address)', kind: 'address-suggest', source: 'derived',
-    value: streetLine, fallback: (r) => streetParts(r).street, checkNumber: true, note: streetNote },
+    value: (r) => streetLine(r), fallback: (r) => streetParts(r).street, checkNumber: true, note: streetNote },
   { concept: 'business.address', field: 'GiveUnitNumber', ask: 'Unit Number', path: 'garaging.unit', name: 'Business unit number', source: 'derived', value: (r) => unitParts(r).number, ignore: noUnit, note: unitNumberNote },
   { concept: 'business.address', field: 'GiveUnitType', ask: 'Unit Type', path: 'garaging.unit', name: 'Business unit type', kind: 'choice', source: 'derived', value: (r) => unitParts(r).type, ignore: noUnit, note: unitTypeNote },
   { concept: 'business.address', field: 'GiveZip', ask: '5-Digit ZIP Code', path: 'garaging.zip', name: 'Business ZIP', source: 'derived', value: zip5, note: zipNote },
@@ -823,11 +786,18 @@ const MED_PAY = usd(STANDARDS.medPay);
 const MED_PATH = 'geico.qMedicalPayments';
 const florida = (r) => garagingIs(r, 'FL');
 const kentucky = (r) => garagingIs(r, 'KY');
-// The states whose Basic and Additional PIP stay as GEICO has them.
-const pipPreset = (r) => florida(r) || kentucky(r);
-const pipKept = (name, always = false) => (always
+const minnesota = (r) => garagingIs(r, 'MN');
+const oregon = (r) => garagingIs(r, 'OR');
+const indiana = (r) => garagingIs(r, 'IN');
+const ohio = (r) => garagingIs(r, 'OH');
+// The states whose Basic PIP, Additional PIP and companion PIP lists (PIP Options, Excluded Work Loss,
+// Extended PIP) stay as GEICO has them: FL, IN, KY, MN, OH and OR. TNI's W51-05 decision covers MN and OR;
+// the maintainer's 2026-12-07 decisions keep KY's companion lists, and IN and OH, with no warning to the agent.
+const pipPreset = (r) => florida(r) || indiana(r) || kentucky(r) || minnesota(r) || ohio(r) || oregon(r);
+/** @param {string} name @param {true | ((r: any) => boolean)} [kept] */
+const pipKept = (name, kept = pipPreset) => (kept === true
   ? { ignore: true, emptyNote: `GEICO left ${name} empty: pick it yourself.` }
-  : { ignore: florida, source: (r) => (florida(r) ? null : 'fact'), emptyNote: `GEICO left ${name} empty: pick it yourself.` });
+  : { ignore: kept, source: (r) => (kept(r) ? null : 'fact'), emptyNote: `GEICO left ${name} empty: pick it yourself.` });
 
 // Refrigeration breakdown: the intake's Yes or No. Left blank, TNI's standard (2026-10-21): Yes when
 // the intake lists a reefer (a refrigerated vehicle or trailer), else No. An intake No with a reefer
@@ -1048,6 +1018,11 @@ export const geico = {
   // The Start New Quote window opens over a gateway page already drawn: its first fill runs when
   // its questions show (the recorder's new_fields), as on arriving at a page. The gateway only.
   fillOnDraw: GATEWAY,
+  // The gateway starts a quote with this button and opens an existing one from its list of quotes:
+  // only a quote the agent started binds to the intake loaded (TNI, 2026-12-07; quote-owner.js).
+  quoteStartClick: /^\s*start quote\s*$/i,
+  // Its start's own bounce through the gateway's `/` and back within seconds (quote-owner.js).
+  quoteStartBounce: true,
   // One address for every step: the step is read from the progress bar (pagekit stepKey) and named
   // in layouts, fill and field-change events only when it is one of these (src/usage.js knownStep).
   layoutSteps: STEPS,
@@ -1107,9 +1082,10 @@ export const geico = {
     // Quote & Coverages (TNI, FL live run 4, 2026-10-21). Motor Truck Cargo is a card under
     // "Optional 12 Mo. GEICO Commercial Policy Add-Ons", collapsed until its chevron is opened; its
     // questions show one at a time after each answer (W43-16). Opened when the intake asks for cargo,
-    // clicked once: its chevron toggles, so a second click (a retry of a slow card) would close it.
+    // clicked once (`loads: true` never double-toggles a slow card) and verified by `.expanded`.
     { id: 'openCargo', steps: [COVERAGES], token: 'editIcon', within: CARGO_CARD, label: 'Motor Truck Cargo',
-      when: (r) => r.coverage?.cargo === true, unlessSelector: `${CARGO_CARD}.expanded` },
+      when: (r) => r.coverage?.cargo === true, unlessSelector: `${CARGO_CARD}.expanded`,
+      loads: true, quietMs: 250, verify: { appears: `${CARGO_CARD}.expanded` } },
     // Trailer Interchange and Motor Truck General Liability, the same way, when the intake asks for
     // them (TNI, 2026-10-28: on an FL run the fill set the coverages, clicked Recalculate, View More
     // Payment Plans and Print Quote Proposal, and never opened either; the agent opened both by their
@@ -1118,9 +1094,11 @@ export const geico = {
     // (GEICO not offering it) is said, and Recalculate is the agent's.
     { id: 'openInterchange', steps: [COVERAGES], token: 'editIcon', within: INTERCHANGE_CARD, label: 'Trailer Interchange',
       when: interchangeRequested, unlessSelector: INTERCHANGE_CARD.replace(/^li/, 'li.expanded'),
+      loads: true, quietMs: 250, verify: { appears: INTERCHANGE_CARD.replace(/^li/, 'li.expanded') },
       missing: 'The intake asks for trailer interchange, and this page shows no Trailer Interchange card to open: add it or leave it yourself; Recalculate is yours.' },
     { id: 'openGl', steps: [COVERAGES], token: 'editIcon', within: GL_CARD, label: 'Motor Truck General Liability',
       when: glRequested, unlessSelector: `${GL_CARD}.expanded`,
+      loads: true, quietMs: 250, verify: { appears: `${GL_CARD}.expanded` },
       missing: 'The intake asks for general liability, and this page shows no Motor Truck General Liability card to open: add it or leave it yourself; Recalculate is yours.' },
     // Then, once nothing on the step is left for the agent (`whenClear`): Recalculate while the rates
     // are out of date, once a quote (TNI, 2026-10-21, W43-31). After each Recalculate the fill clicked
@@ -1153,7 +1131,9 @@ export const geico = {
     // agent's own Recalculate; the fill took it as rated and stopped without a word.
     { id: 'recalculate', steps: [COVERAGES], text: '^recalculate$', waitRequired: true, needsRecalculation: true, verify: 'premium', whenClear: true,
       quietMs: 2000, once: true, keepAnswers: true, ratedBy: '[id^="Id_GivePayPlanV2_"]', afterActions: sectionsOpened, after: sectionLimits },
-    { id: 'morePayPlans', steps: [COVERAGES], text: '^view more payment plans$', needsPremium: true, whenClear: true, afterActions: sectionsOpened, after: sectionLimits },
+    { id: 'morePayPlans', steps: [COVERAGES], text: '^view more payment plans$', needsPremium: true, whenClear: true,
+      loads: true, quietMs: 250, verify: { appears: 'gds-radio-button-group[id^="Id_GivePayPlanV2_"] gds-radio-button:not(.hide)' },
+      label: 'View More Payment Plans', afterActions: sectionsOpened, after: sectionLimits },
     { id: 'printProposal', steps: [COVERAGES], text: '^print quote proposal$', needsPremium: true, whenClear: true, afterActions: sectionsOpened,
       after: (r) => ['geico.qGivePayPlanV2', ...sectionLimits(r)], kitClick: true },
   ],
@@ -1314,8 +1294,8 @@ export const geico = {
       // Yes when the record (the question's text) shows the intake's house number, street and ZIP;
       // otherwise the agent checks it against the client (TNI, FL live run 5, 2026-10-21, W43-24).
       { concept: 'business.usdot-record', field: 'GiveExtendUsDotVerifyBusinessAddress', name: 'USDOT record is the client\'s business (Yes when it shows the intake\'s street and ZIP)', kind: 'bool',
-        source: (r) => (recordWords(r) ? 'derived' : 'attestation'), value: (r) => (recordWords(r) ? true : null), labelHas: recordWords,
-        labelNote: RECORD_NOTE, note: (r) => (recordWords(r) ? null : RECORD_NOTE) },
+        source: (r) => (streetMatchTokens(r) ? 'derived' : 'attestation'), value: (r) => (streetMatchTokens(r) ? true : null), labelHas: streetMatchTokens,
+        labelNote: RECORD_NOTE, note: (r) => (streetMatchTokens(r) ? null : RECORD_NOTE) },
     ]),
 
     // --- Business & Owner Info -----------------------------------------------------------------
@@ -1554,8 +1534,8 @@ export const geico = {
       // Property damage liability and UMPD stay the agent's (W43-33).
       { concept: 'coverage.liability', q: 'PropertyDamage', ask: 'Property Damage Liability (PD)', control: 'select', name: 'Property damage liability', source: 'fact' },
       { concept: 'coverage.umpd', q: 'UninsuredMotoristPd', ask: 'Uninsured Motorist Property Damage (UMPD)', control: 'select', name: 'Uninsured motorist property damage', source: 'fact' },
-      // FL: one choice each, kept as GEICO has them (pipKept).
-      { concept: 'coverage.um', q: 'Stacked', ask: 'Is Stacked', control: 'select', name: 'Stacked uninsured motorist', ...pipKept('stacked uninsured motorist') },
+      // FL: kept as GEICO has it (pipKept with florida).
+      { concept: 'coverage.um', q: 'Stacked', ask: 'Is Stacked', control: 'select', name: 'Stacked uninsured motorist', ...pipKept('stacked uninsured motorist', florida) },
       // Medical Payments $5,000, Not Included where GEICO lists no limit; Basic PIP declined beside
       // medical payments, $2,500 without (TNI, 2026-10-26, W44-26; above). The page kit reads the lists.
       { concept: 'coverage.medpay', q: 'MedicalPayments', ask: 'Medical Payments (MED)', control: 'select', tni: 'geico.medpay-pip', name: `Medical payments (TNI: ${MED_PAY}; Not Included where GEICO offers no limit)`, kind: 'choice',
@@ -1563,14 +1543,15 @@ export const geico = {
         unofferedNote: 'GEICO doesn\'t list $5,000 medical payments here: pick it yourself (TNI takes $5,000 medical payments wherever GEICO offers them).',
         std: { id: 'medPay', write: usd, name: (a) => `Medical payments (TNI: ${usd(a)}; Not Included where GEICO offers no limit)`,
           unofferedNote: (a) => `GEICO doesn't list ${usd(a)} medical payments here: pick it yourself (TNI takes ${usd(a)} medical payments wherever GEICO offers them).` } },
-      { concept: 'coverage.pip', q: 'BasicPip', ask: 'Basic Personal Injury Protection', control: 'select', tni: 'geico.medpay-pip', name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, KY: as GEICO has it)', kind: 'choice',
+      { concept: 'coverage.pip', q: 'BasicPip', ask: 'Basic Personal Injury Protection', control: 'select', tni: 'geico.medpay-pip', name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, IN, KY, MN, OH, OR: as GEICO has it)', kind: 'choice',
         ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'standard'), value: (r) => (pipPreset(r) ? null : '$2,500'),
         onlyIf: (r) => (pipPreset(r) ? null : [{ path: MED_PATH, limit: true, value: 'I decline' }, { path: MED_PATH, limit: false }]),
         unofferedNote: 'GEICO doesn\'t offer the basic personal injury protection answer TNI takes here (I decline beside medical payments, else $2,500): pick it yourself.',
         emptyNote: (r) => (pipPreset(r) ? 'GEICO left basic personal injury protection empty: pick it yourself.' : null) },
-      // KY (W50-01, above) and FL (as its other PIP lists; TNI, 2026-12-04) as GEICO has it; elsewhere
-      // (DE, KS) the agent's, as the other PIP lists.
-      { concept: 'coverage.pip', q: 'AdditionalPip', ask: 'Additional Personal Injury Protection', control: 'select', name: 'Additional personal injury protection (FL, KY: as GEICO has it)',
+      // Additional PIP and the companion lists below (PIP Options, Excluded Work Loss, Extended PIP) stay as
+      // GEICO has them in FL, KY (W50-01 for Basic and Additional; the 2026-12-07 decision for the companion
+      // lists), MN and OR (W51-05), and IN and OH (the maintainer, 2026-12-07); elsewhere (DE, KS, TX, NE) they are the agent's.
+      { concept: 'coverage.pip', q: 'AdditionalPip', ask: 'Additional Personal Injury Protection', control: 'select', name: 'Additional personal injury protection (FL, IN, KY, MN, OH, OR: as GEICO has it)',
         ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'fact'), emptyNote: 'GEICO left additional personal injury protection empty: pick it yourself.' },
       { concept: 'coverage.pip', q: 'PipOptions', ask: 'PIP Options', control: 'select', name: 'PIP options', ...pipKept('the PIP options') },
       { concept: 'coverage.pip', q: 'ExcludedWorkLoss', ask: 'Excluded Work Loss', control: 'select', name: 'Excluded work loss', ...pipKept('excluded work loss') },

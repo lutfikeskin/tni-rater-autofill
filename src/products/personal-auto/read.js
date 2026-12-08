@@ -10,8 +10,9 @@
 // a driver's relation, occupation and discounts, a vehicle's use, mileage and lienholder).
 
 import { parseAddress, readGaraging } from '../../shared/address.js';
-import { clean, cleanMultiline, parseLicense, splitName, toDate, toInt, toMoney, toPhone, vinProblem, yesNo } from '../../shared/parse.js';
+import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, vinProblem, yesNo } from '../../shared/parse.js';
 import { STATES } from '../../states.js';
+import { isValidLicenseNumber } from './answers.js';
 import { DRIVER_ROWS, LIENHOLDER_ROWS, OLD_FIELDS, VEHICLE_ROWS, fieldsOf } from './form.js';
 
 /** @import { IntakeResult, IntakeWarning } from '../../../types.js' */
@@ -58,6 +59,7 @@ export function splitNameAndBirth(box) {
 export function splitLicense(box) {
   const s = clean(box);
   if (s == null) return { state: null, number: null };
+  if (!isValidLicenseNumber(s)) return { state: null, number: s };
   const lead = parseLicense(s);
   if (lead.state) return { state: lead.state, number: lead.number?.slice(2) ?? null };
   const m = s.match(/^(.*\d.*?)[\s,;:-]+([A-Za-z]{2})\.?$/);
@@ -114,10 +116,15 @@ export function readPersonalAuto(raw, { today = new Date() } = {}) {
       if (one) splitFromOne = one;
     }
     let license = { number: txt(`drv_lic_${n}`), state: clean(fields[`drv_state_${n}`]) };
+    let cleanedLicenseFrom = null;
     const licenseOne = first ? txt(`drv_lic_state_${n}`) : null;
     if (first) {
       const l = splitLicense(licenseOne);
       license = { number: l.number, state: l.state };
+    } else if (license.number && isValidLicenseNumber(license.number)) {
+      const cleaned = plainLicense(license.number);
+      if (cleaned !== license.number.toUpperCase()) cleanedLicenseFrom = license.number;
+      license.number = cleaned;
     }
     const rowFields = [boxes.first, boxes.last, boxes.dob, license.number, txt(`drv_relation_${n}`), txt(`drv_gender_${n}`), txt(`drv_occupation_${n}`)];
     if (!rowFields.some(Boolean)) continue;
@@ -165,6 +172,9 @@ export function readPersonalAuto(raw, { today = new Date() } = {}) {
       }
     } else check('dob.missing', p('dob'), `${who}: no date of birth.`);
     if (!d.licenseNumber) check('license.missing', p('licenseNumber'), `${who}: no driver's license number.`);
+    if (cleanedLicenseFrom) {
+      info('license.cleaned', p('licenseNumber'), `${who}: license number written as "${cleanedLicenseFrom}", entered as ${d.licenseNumber} (letters and digits only).`);
+    }
     if (!d.licenseState) check('license-state.missing', p('licenseState'), `${who}: no license state.`);
     if (d.yearLicensed != null && (d.yearLicensed < 1930 || d.yearLicensed > year)) check('year-licensed.invalid', p('yearLicensed'), `${who}: licensed in ${d.yearLicensed}?`);
     // The first version's one boxes: split here, so the agent confirms the split.
@@ -185,6 +195,16 @@ export function readPersonalAuto(raw, { today = new Date() } = {}) {
   if (insured.length) applicant.name = [insured[0].first, insured[0].last].filter(Boolean).join(' ') || null;
   if (insured.length !== 1 && drivers.length) {
     check('insured.unclear', 'drivers', insured.length ? `${insured.length} drivers are marked Insured: the first is taken as the named insured. Confirm.` : 'No driver is marked Insured: who is the named insured?');
+  }
+  const spouses = drivers.filter((d) => /^spouse$/i.test(d.relation ?? ''));
+  if (spouses.length > 1) {
+    check('spouse.duplicate', 'drivers', `${spouses.length} drivers are marked Spouse. Confirm driver relationships.`);
+  }
+  const primary = insured[0] ?? drivers[0] ?? null;
+  if (spouses.length && primary && !/^married$/i.test(primary.maritalStatus ?? '')) {
+    const primaryIdx = drivers.indexOf(primary);
+    const status = primary.maritalStatus || 'blank';
+    check('spouse.not-married', `drivers[${primaryIdx}].maritalStatus`, `A driver is marked Spouse, but the named insured's marital status is "${status}". Confirm marital status and relationships.`);
   }
 
   // --- Vehicles ------------------------------------------------------------------------------------

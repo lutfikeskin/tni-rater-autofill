@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan } from '../src/plan.js';
+import { matchOption, exceedsTarget } from '../src/kit/apply.js';
 import { progressivePa } from '../src/carriers/progressive-pa.js';
 import { readPremium, premiumHere } from '../src/premium.js';
 
@@ -292,9 +293,10 @@ test('Additional Details and Coverages map prior insurance, standards, fullCover
   assert.deepEqual(progressivePa.advance?.steps, ['Named Insured', 'Products', 'Household Members', 'Additional Details', 'Coverages']);
   assert.equal(progressivePa.continueRetry, false);
   assert.equal(progressivePa.finishedBy, 'emailPrint');
-  // UMBI/UMPD/MEDPAY/RENT/ROADSD/PVP/PAYOFF, read-only COLL, and all Portfolio checkboxes are ignored cleanly.
-  assert.equal(bySel(plan, '#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMBI').ignore, true);
+  // UMPD/MEDPAY/RENT/ROADSD/PAYOFF, read-only UM/COLL/PVP, and all Portfolio checkboxes are ignored cleanly.
+  assert.equal(bySel(plan, '#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMPD').ignore, true);
   assert.equal(bySel(plan, '#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_MEDPAY').ignore, true);
+  assert.equal(bySel(plan, 'input#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMBI').ignore, true);
   assert.equal(bySel(plan, 'input#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_COLL').ignore, true);
   assert.equal(bySel(plan, '[id^="Portfolio_"]').every, true);
 
@@ -318,4 +320,219 @@ test('Additional Details and Coverages map prior insurance, standards, fullCover
   assert.equal(premiumHere(progressivePa, '/Quote/Index/', 'Products'), false);
   assert.equal(readPremium('Total Auto Premium:$2,618.00')?.total, 2618);
   assert.equal(readPremium('Total Premium$2,618.00')?.total, 2618);
+});
+
+test('Progressive PA prior BI limits pick the tier on every option list the page showed (events through 2026-12-04)', () => {
+  const ABOVE = 'Greater than State Minimum, Less than 100/300 or 100 CSL';
+  const MID = 'Greater than or Equal to 100/300 or 100 CSL, Less than 250/500 or 300 CSL';
+  const MID_NO_CSL = 'Greater than or Equal to 100/300, Less than 250/500 or 300 CSL';
+  const TOP = 'Greater than or Equal to 250/500 or 300 CSL';
+  const SM = 'State Minimum Limits';
+  const B_LOW = 'Less than or Equal to 25/50 or 60 CSL';
+  const B_HIGH = 'Greater than 25/50 or 60 CSL, Less than 100/300 or 100 CSL';
+  const T50 = 'Greater than or Equal to 50/100, Less than 100/300 or 100 CSL';
+  const IA_LOW = 'Greater than State Minimum, Less than 50/100';
+  // Option texts only, as the page listed them (a placeholder first, as on the page).
+  const LISTS = {
+    'TX/TN': [SM, ABOVE, MID, TOP],
+    KY: [B_LOW, B_HIGH, MID, TOP],
+    'IL/NC': [SM, MID_NO_CSL, TOP],
+    IA: [SM, IA_LOW, T50, MID, TOP],
+    MD: [SM, T50, MID, TOP],
+  };
+  const toOptions = (texts) => ['Please Select', ...texts].map((text, i) => ({ text, value: `v${i}`, el: /** @type {any} */ (null) }));
+
+  const sel = '#AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_BodilyInjuryLimits';
+  const stepFor = (limit) => {
+    const rec = baseRecord();
+    rec.priorInsurance[0].limit = limit;
+    return /** @type {any} */ (buildPlan(rec, progressivePa, {}).find((s) => 'selector' in s && s.selector === sel));
+  };
+  /** @param {string | null} tx @param {string | null} ky @param {string | null} ilnc @param {string | null} ia @param {string | null} md */
+  const want = (tx, ky, ilnc, ia, md) => ({ 'TX/TN': tx, KY: ky, 'IL/NC': ilnc, IA: ia, MD: md });
+  const SMALL = want(ABOVE, B_LOW, null, IA_LOW, null);
+  const MIDDLE = want(ABOVE, B_HIGH, null, IA_LOW, null);
+  const FIFTY = want(ABOVE, B_HIGH, null, T50, T50);
+  const MIDS = want(MID, MID, MID_NO_CSL, MID, MID);
+  const TOPS = want(TOP, TOP, TOP, TOP, TOP);
+
+  // TNI, 2026-12-07: only "State Minimum" is the State Minimum tier, and where the page has none
+  // (KY) the page's lowest option; any numbered limit (30/60 and 50/100 alike) is above it. null:
+  // the page has no option for that range, so the agent chooses (no near option is taken).
+  /** @type {[string, Record<string, string | null>][]} */
+  const cases = [
+    ['State Minimum', want(SM, B_LOW, SM, SM, SM)],
+    ['state minimum limits', want(SM, B_LOW, SM, SM, SM)],
+    ['25/50', SMALL],
+    ['25/50/25', SMALL],
+    ['$25,000/$50,000/$25,000', SMALL],
+    ['15/30', SMALL],
+    ['30/60', MIDDLE],
+    ['49/99', MIDDLE],
+    ['50/100', FIFTY],
+    ['50/100/50', FIFTY],
+    ['99/299', FIFTY],
+    ['100/250', FIFTY],
+    ['100/300', MIDS],
+    ['100/300/100', MIDS],
+    ['$100K/$300K', MIDS],
+    ['249/500', MIDS],
+    ['250/500', TOPS],
+    ['300/500', TOPS],
+    ['$500K/$1M', TOPS],
+    ['60 CSL', SMALL],
+    ['60k CSL', SMALL],
+    // Over 60 and under 100 CSL is no 50/100 split: IA and MD leave it to the agent.
+    ['61 CSL', want(ABOVE, B_HIGH, null, null, null)],
+    ['99 CSL', want(ABOVE, B_HIGH, null, null, null)],
+    ['100 CSL', MIDS],
+    ['100k CSL', MIDS],
+    ['299 CSL', MIDS],
+    ['300 CSL', TOPS],
+    ['1000 CSL', TOPS],
+    ['1,000,000 CSL', TOPS],
+    ['$1M CSL', TOPS],
+    ['$1M', TOPS],
+    ['1M', TOPS],
+  ];
+  for (const [limit, wanted] of cases) {
+    const step = stepFor(limit);
+    assert.equal(step.source, 'derived', limit);
+    for (const [state, texts] of Object.entries(LISTS)) {
+      assert.equal(matchOption(toOptions(texts), step)?.text ?? null, wanted[state], `${state} list for "${limit}"`);
+    }
+  }
+});
+
+test('Progressive PA prior BI limits that do not parse are left to the agent with a note, never a guessed tier', () => {
+  const sel = '#AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_BodilyInjuryLimits';
+  for (const limit of ['garbage', 'full coverage', '25-50', '50/25', '1/2/3/4', '100/300 CSL', '$/50', 'Minimum']) {
+    const rec = baseRecord();
+    rec.priorInsurance[0].limit = limit;
+    const step = /** @type {any} */ (buildPlan(rec, progressivePa, {}).find((x) => 'selector' in x && x.selector === sel));
+    assert.equal(step.source, 'fact', limit);
+    assert.equal(step.value ?? null, null, limit);
+    assert.match(step.note ?? '', /Prior BI limits/, limit);
+  }
+});
+
+test('Household Members: active military duty is No (TNI standard) unless the notes mention military service', () => {
+  const sel = (i) => `input[id^="People_Drivers_List_${i}_Embedded_Questions_List_MilitaryStatus_"]`;
+  const pick = (notes, i) => {
+    const rec = baseRecord();
+    rec.notes.text = notes;
+    return /** @type {any} */ (bySel(buildPlan(rec, progressivePa, {}), sel(i)));
+  };
+  for (const i of [0, 1]) {
+    const std = pick(null, i);
+    assert.deepEqual([std.value, std.source, std.concept, std.tni], [false, 'standard', 'driver.military-gov', 'progressive-pa.military-status']);
+    assert.equal(std.note ?? null, null);
+  }
+  for (const notes of ['Insured is in the Army reserve', 'Spouse is on active duty', 'Husband is deployed overseas', 'National Guard member']) {
+    const step = pick(notes, 0);
+    assert.deepEqual([step.value, step.source], [null, 'fact'], notes);
+    assert.match(step.note, /military service \(".+"\)/, notes);
+  }
+  assert.match(pick('Insured is in the Army reserve', 0).note, /"Army"/);
+  // Not military: an SR-22 note, an occupation, and words that only contain a branch's name.
+  for (const notes of ['Needs SR-22 filing', 'Armyworm damage on the lawn', 'Drove through Normandy once']) {
+    const step = pick(notes, 0);
+    assert.deepEqual([step.value, step.source], [false, 'standard'], notes);
+  }
+  const rec = baseRecord();
+  rec.drivers[0].occupation = 'Army officer';
+  assert.equal(/** @type {any} */ (bySel(buildPlan(rec, progressivePa, {}), sel(0))).value, false, 'notes only, not occupation');
+});
+
+test('every clickable Progressive PA helper declares verify, including verifyVin1-4', () => {
+  const clickable = progressivePa.actions.filter((a) => a.text || a.token);
+  const unverified = clickable.filter((a) => !a.verify).map((a) => a.id);
+  assert.deepEqual(unverified, [], 'all clickable Progressive PA helpers declare verify');
+  for (const idx of [0, 1, 2, 3]) {
+    const a = progressivePa.actions.find((x) => x.id === `verifyVin${idx + 1}`);
+    assert.deepEqual(a.verify, { appears: `.vin-input.verified #ProductsAA_Vehicles_List_${idx}_Embedded_Questions_List_Vin` });
+  }
+});
+
+test('Household Members: LicenseState replaces garaging-state default; unlicensed/excluded drivers hold LicenseType/Status/Number', () => {
+  const rec = baseRecord();
+  rec.drivers[1].licenseState = 'WI';
+  const plan = buildPlan(rec, progressivePa, {});
+  const licState1 = bySel(plan, '#People_Drivers_List_1_Embedded_Questions_List_LicenseState');
+  assert.equal(licState1.value, 'Wisconsin');
+  assert.equal(licState1.replace, true);
+
+  // Unlicensed / excluded / non-DL placeholders leave LicenseType, LicenseStatus, and LicenseNumber for the agent.
+  for (const rawLic of [null, 'Excluded', 'No license', 'State ID', 'State ID 12345', 'Permit #555', 'Will provide']) {
+    const r = baseRecord();
+    r.drivers[1].licenseNumber = rawLic;
+    const p = buildPlan(r, progressivePa, {});
+    for (const suffix of ['LicenseType', 'LicenseStatus', 'LicenseNumber']) {
+      const step = bySel(p, `#People_Drivers_List_1_Embedded_Questions_List_${suffix}`);
+      assert.equal(step.value, null, `${rawLic} -> ${suffix} value`);
+      assert.equal(step.source, 'fact', `${rawLic} -> ${suffix} source`);
+      assert.ok(step.note, `${rawLic} -> ${suffix} note`);
+    }
+  }
+});
+
+test('Coverages: UMUIM/UMBI/UM/UIM use replace: lower capped to requested BI (and pick-not for State Minimum), never raising or turning None into coverage', () => {
+  const rec = baseRecord();
+  rec.coverage.liabilityLimit = '25/50/25';
+  const plan = buildPlan(rec, progressivePa, {});
+
+  /** Build a minimal mock select control for exceedsTarget/matchOption verification. */
+  const mockSelect = (options, selected) => {
+    const opts = options.map((text, idx) => ({ tagName: 'OPTION', text, value: `v${idx}`, hidden: false, disabled: false, selected: text === selected }));
+    const chosen = opts.filter((o) => o.selected);
+    return /** @type {any} */ ({
+      kind: 'select',
+      el: { tagName: 'SELECT', multiple: false, options: opts, selectedOptions: chosen, selectedIndex: opts.findIndex((o) => o.selected) },
+    });
+  };
+
+  for (const code of ['UMUIM', 'UMBI', 'UM', 'UIM']) {
+    const step = bySel(plan, `select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_${code}`);
+    assert.ok(step, `rule exists for ${code}`);
+    assert.equal(step.replace, 'lower', `${code} replace: lower`);
+    assert.equal(step.source, 'derived', `${code} source: derived`);
+    assert.equal(step.value, '25/50', `${code} short BI value`);
+    assert.deepEqual(step.choiceAliases, ['$25,000/$50,000'], `${code} dollar alias`);
+    assert.equal(bySel(plan, `input#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_${code}`).ignore, true, `${code} display ignored`);
+
+    // Progressive default 100/300 > 25/50 -> exceedsTarget is true (should lower).
+    const opts = ['Select', 'None', '25/50', '50/100', '100/300'];
+    assert.equal(exceedsTarget(step, mockSelect(opts, '100/300')), true, `${code} lowers 100/300 -> 25/50`);
+    // Equal (25/50) -> kept.
+    assert.equal(exceedsTarget(step, mockSelect(opts, '25/50')), false, `${code} keeps equal 25/50`);
+    // Declined (None) -> kept (never turns None into coverage).
+    assert.equal(exceedsTarget(step, mockSelect(opts, 'None')), false, `${code} keeps None`);
+  }
+
+  // Higher requested BI (100/300/100) never raises a lower Progressive default (25/50 or 50/100).
+  const highRec = baseRecord();
+  highRec.coverage.liabilityLimit = '100/300/100';
+  const highPlan = buildPlan(highRec, progressivePa, {});
+  const highUmuim = bySel(highPlan, 'select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM');
+  assert.equal(highUmuim.value, '100/300');
+  assert.equal(exceedsTarget(highUmuim, mockSelect(['Select', 'None', '25/50', '50/100', '100/300'], '50/100')), false);
+
+  // State Minimum uses pick-not with replace: lower (lowers 100/300 to lowest non-None, keeps None).
+  const minRec = baseRecord();
+  minRec.coverage.liabilityLimit = 'State Minimum or less';
+  const minPlan = buildPlan(minRec, progressivePa, {});
+  const minUmuim = bySel(minPlan, 'select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM');
+  assert.equal(minUmuim.kind, 'pick-not');
+  assert.equal(minUmuim.replace, 'lower');
+  assert.equal(exceedsTarget(minUmuim, mockSelect(['Select', 'None', '25/50', '100/300'], '100/300')), true);
+  assert.equal(exceedsTarget(minUmuim, mockSelect(['Select', 'None', '25/50', '100/300'], '25/50')), false);
+  assert.equal(exceedsTarget(minUmuim, mockSelect(['Select', 'None', '25/50', '100/300'], 'None')), false);
+
+  // CSL or blank liabilityLimit ignores UM/UIM cap (leaves Progressive default untouched).
+  for (const lim of ['300 CSL', null]) {
+    const r = baseRecord();
+    r.coverage.liabilityLimit = lim;
+    const p = buildPlan(r, progressivePa, {});
+    assert.equal(bySel(p, 'select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM').ignore, true, `lim=${lim}`);
+  }
 });
