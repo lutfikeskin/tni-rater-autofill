@@ -29,6 +29,8 @@ import { quotedCarrierPolicy } from '../src/util.js';
 import { SECTIONS, fieldInfo } from '../src/schema.js';
 import { layoutTransitions } from '../scripts/lib/transitions.mjs';
 import * as realUsageLog from '../sidepanel/usage-log.js';
+import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames } from '../sidepanel/panel/guardian.js';
+import { assistPageWithDecisions } from '../sidepanel/panel/decisions-assist.js';
 import { PANEL_SOURCE } from './panel-source.mjs';
 
 // What the panel says (sidepanel/panel/messages.js) is in every vm context the tests run a panel
@@ -3500,7 +3502,10 @@ function assistHarness({ suggest, cfg = {}, record = { vehicles: [] } } = {}) {
     collectItems: () => ({ items: [{ key: '1FF9', label: '2016 FREIGHTLINER CASCADIA 125' }], blocked: [] }),
     aiSettledOnPage: () => false, aiFingerprint: (v) => JSON.stringify(v), aiItemFingerprint: (x) => `${x.key}|${x.label}`,
     aiCacheSignature: (x) => JSON.stringify(x), runKit: async () => [{ frameId: 0, result: 'snapshot' }],
-    suggest, AssistError: class extends Error {}, usage: { log: (...events) => logged.push(...events), currentSession: () => session.current },
+    suggest, assistPageWithDecisions,
+    suggestWithDecisions: async () => { throw new Error('unexpected decisions suggest'); },
+    verifyWithDecisions: async () => { throw new Error('unexpected decisions verify'); },
+    AssistError: class extends Error {}, usage: { log: (...events) => logged.push(...events), currentSession: () => session.current },
     renderAi: (...args) => rendered.push(args), applyAi: async (...args) => { applied.push(args); return false; },
     syncAiBanner: () => {}, pendingAi: () => [], pageAnswers, redactor: () => (s) => s, redactionTerms: () => [],
   };
@@ -3669,6 +3674,11 @@ test('Luna gets the page’s other answers from the snapshot, and the log counts
   const { leaveMissing, leaveConflict, leaveChose, leaveNoSource, leaveUnverified, leaveTooLarge, leave } = t.logged[0];
   assert.deepEqual({ leave, leaveMissing, leaveConflict, leaveChose, leaveNoSource, leaveUnverified, leaveTooLarge },
     { leave: 5, leaveMissing: 1, leaveConflict: 0, leaveChose: 1, leaveNoSource: 0, leaveUnverified: 2, leaveTooLarge: 1 });
+  // Decisions API lowConfidence leaves count under leaveUnverified without adding unknown ai_suggest fields.
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(t.context.leaveCounts([{ leave: true, leaveWhy: 'lowConfidence' }, { leave: true, leaveWhy: 'unverified' }]))),
+    { leaveMissing: 0, leaveConflict: 0, leaveChose: 0, leaveNoSource: 0, leaveUnverified: 2, leaveTooLarge: 0 },
+  );
   // Audit 2026-11-07, AI-04: which prompt the review got.
   assert.equal(t.logged[0].promptHash, '0123456789ab');
 });
@@ -3888,6 +3898,7 @@ function claimsHarness() {
   class AssistError extends Error {}
   const context = {
     state, AssistError, Date, stableJson, redactor: () => (s) => s, redactionTerms: () => [], claimsTruncated: (text) => /LONG/.test(text ?? ''), intakeNotes,
+    SUPERSEDED_NOTES_CODES, triageNotes, reviewNotesWithDecisions: async () => { throw new Error('unexpected decisions call'); },
     aiSettings: async () => ({ on: !state.offline, apiKey: 'k', ready: true, model: 'gpt-6-luna' }),
     reviewNotes: async (record, cfg, opts) => {
       requests.push({ record, opts, reply: t.reply });
@@ -8194,6 +8205,7 @@ function namesHarness() {
   const context = {
     state, AssistError, Date, get: (obj, path) => path.split(/[.[\]]+/).filter(Boolean).reduce((o, k) => o?.[k], obj),
     firstNameOf: (v) => String(v ?? '').trim().split(/\s+/)[0] || null,
+    triageDriverNames, reviewDriverNamesWithDecisions: async () => { throw new Error('unexpected decisions call'); },
     aiSettings: async () => ({ on: !state.offline, names: !state.namesOff, apiKey: state.noKey ? '' : 'k', ready: !state.noKey, model: 'gpt-6-luna' }),
     reviewDriverNames: async (record, cfg) => {
       requests.push({ record: structuredClone(record), cfg });
