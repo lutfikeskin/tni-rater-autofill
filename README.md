@@ -159,6 +159,10 @@ duckdb -readonly server-data/warehouse.duckdb
 
 It holds client data and stays on this computer. Its tables and example queries are in [quoting history database](docs/quoting-history-database.md).
 
+### Control center
+
+One screen for the usage server, agents' usage, the warehouse's analytics, GitHub and the maintenance commands, on this computer only: a web page (`npm run cc`, http://127.0.0.1:8790) and a terminal screen (`npm run cc:tui`, Node 24 or later). See [control center](docs/control-center.md).
+
 ### Replay test pages
 
 ```bash
