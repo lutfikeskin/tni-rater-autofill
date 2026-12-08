@@ -107,12 +107,17 @@ function readChoice(answers, qid, criteria, errMsg) {
 /** @param {Record<string, any>} answers @param {string} qid @param {string} errMsg */
 function readNoul(answers, qid, errMsg) {
   const a = answers[qid];
-  if (!isObject(a) || a.type !== 'noul' || typeof a.noul !== 'boolean') {
+  if (!isObject(a) || a.type !== 'noul') {
+    throw new AssistError(errMsg);
+  }
+  const numericNoul = prob(a.noul);
+  if (typeof a.noul !== 'boolean' && numericNoul === null) {
     throw new AssistError(errMsg);
   }
   const confidence = prob(a.confidence);
   if (confidence === null) throw new AssistError(errMsg);
-  let trueProb = null;
+  const noul = typeof a.noul === 'boolean' ? a.noul : /** @type {number} */ (numericNoul) >= 0.5;
+  let trueProb = numericNoul;
   if (a.probabilities !== undefined) {
     if (!isObject(a.probabilities)) throw new AssistError(errMsg);
     for (const v of Object.values(a.probabilities)) {
@@ -125,7 +130,7 @@ function readNoul(answers, qid, errMsg) {
       if (fp !== null) trueProb = Math.max(0, Math.min(1, 1 - fp));
     }
   }
-  return { noul: a.noul, trueProb, confidence };
+  return { noul, trueProb, confidence };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -328,9 +333,9 @@ export async function auditPdfWithDecisions(pdfBase64, record, config = {}, {
   /** @param {unknown} v */
   const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
   const spent = {
-    tokensIn: count(json?.usageMetadata?.promptTokenCount),
-    tokensOut: count(json?.usageMetadata?.candidatesTokenCount),
-    cachedTokens: count(json?.usageMetadata?.cachedContentTokenCount),
+    tokensIn: count(json?.usage?.total_input_tokens ?? json?.usage?.total_tokens ?? json?.usageMetadata?.promptTokenCount),
+    tokensOut: count(json?.usage?.total_output_tokens ?? json?.usageMetadata?.candidatesTokenCount),
+    cachedTokens: count(json?.usage?.cached_tokens ?? json?.usageMetadata?.cachedContentTokenCount),
     reasoningTokens: 0,
     cacheWriteTokens: 0,
     modelCalls: 1,
@@ -545,9 +550,9 @@ export async function checkScreenSafetyWithDecisions(imageBase64, mimeType, cont
     /** @param {unknown} v */
     const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
     spent.modelCalls = 1;
-    spent.tokensIn = count(json?.usageMetadata?.promptTokenCount);
-    spent.tokensOut = count(json?.usageMetadata?.candidatesTokenCount);
-    spent.cachedTokens = count(json?.usageMetadata?.cachedContentTokenCount);
+    spent.tokensIn = count(json?.usage?.total_input_tokens ?? json?.usage?.total_tokens ?? json?.usageMetadata?.promptTokenCount);
+    spent.tokensOut = count(json?.usage?.total_output_tokens ?? json?.usageMetadata?.candidatesTokenCount);
+    spent.cachedTokens = count(json?.usage?.cached_tokens ?? json?.usageMetadata?.cachedContentTokenCount);
 
     if (isStale()) {
       return {

@@ -315,9 +315,9 @@ export async function routeIntakeWithDecisions(record, config = {}, {
   /** @param {unknown} v */
   const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
   const spent = {
-    tokensIn: count(json?.usageMetadata?.promptTokenCount),
-    tokensOut: count(json?.usageMetadata?.candidatesTokenCount),
-    cachedTokens: count(json?.usageMetadata?.cachedContentTokenCount),
+    tokensIn: count(json?.usage?.total_input_tokens ?? json?.usage?.total_tokens ?? json?.usageMetadata?.promptTokenCount),
+    tokensOut: count(json?.usage?.total_output_tokens ?? json?.usageMetadata?.candidatesTokenCount),
+    cachedTokens: count(json?.usage?.cached_tokens ?? json?.usageMetadata?.cachedContentTokenCount),
     reasoningTokens: 0,
     cacheWriteTokens: 0,
     modelCalls: 1,

@@ -344,12 +344,17 @@ export function buildGuardianRequest(record, enteredAnswers, context = {}, { mod
 function readGuardianNoul(answers, qid) {
   const errMsg = 'The AI assistant returned an invalid quote audit response.';
   const a = answers[qid];
-  if (!isObject(a) || a.type !== 'noul' || typeof a.noul !== 'boolean') {
+  if (!isObject(a) || a.type !== 'noul') {
+    throw new AssistError(errMsg);
+  }
+  const numericNoul = prob(a.noul);
+  if (typeof a.noul !== 'boolean' && numericNoul === null) {
     throw new AssistError(errMsg);
   }
   const confidence = prob(a.confidence);
   if (confidence === null) throw new AssistError(errMsg);
-  let trueProb = null;
+  const noul = typeof a.noul === 'boolean' ? a.noul : /** @type {number} */ (numericNoul) >= 0.5;
+  let trueProb = numericNoul;
   if (a.probabilities !== undefined) {
     if (!isObject(a.probabilities)) throw new AssistError(errMsg);
     for (const v of Object.values(a.probabilities)) {
@@ -362,7 +367,7 @@ function readGuardianNoul(answers, qid) {
       if (fp !== null) trueProb = Math.max(0, Math.min(1, 1 - fp));
     }
   }
-  return { noul: a.noul, trueProb, confidence };
+  return { noul, trueProb, confidence };
 }
 
 /**
@@ -372,12 +377,12 @@ function readGuardianNoul(answers, qid) {
 function readRiskScore(answers) {
   const errMsg = 'The AI assistant returned an invalid quote audit response.';
   const a = answers.quote_risk;
-  if (!isObject(a) || a.type !== 'score' || typeof a.score !== 'number' || !Number.isInteger(a.score) || a.score < 0 || a.score > 4) {
+  if (!isObject(a) || a.type !== 'score' || typeof a.score !== 'number' || !Number.isFinite(a.score) || a.score < 0 || a.score > 4) {
     throw new AssistError(errMsg);
   }
   const confidence = prob(a.confidence);
   if (confidence === null) throw new AssistError(errMsg);
-  return { score: a.score, confidence };
+  return { score: Math.round(a.score), rawScore: a.score, confidence };
 }
 
 /**
@@ -490,9 +495,9 @@ export async function auditQuoteWithDecisions(record, enteredAnswers, context = 
   /** @param {unknown} v */
   const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
   const spent = {
-    tokensIn: count(json?.usageMetadata?.promptTokenCount),
-    tokensOut: count(json?.usageMetadata?.candidatesTokenCount),
-    cachedTokens: count(json?.usageMetadata?.cachedContentTokenCount),
+    tokensIn: count(json?.usage?.total_input_tokens ?? json?.usage?.total_tokens ?? json?.usageMetadata?.promptTokenCount),
+    tokensOut: count(json?.usage?.total_output_tokens ?? json?.usageMetadata?.candidatesTokenCount),
+    cachedTokens: count(json?.usage?.cached_tokens ?? json?.usageMetadata?.cachedContentTokenCount),
     reasoningTokens: 0,
     cacheWriteTokens: 0,
     modelCalls: 1,

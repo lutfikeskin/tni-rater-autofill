@@ -636,7 +636,7 @@ export function savingCall(call, store) {
   return async (args) => {
     const json = await call(args);
     store[requestKey(args.body)] = json && typeof json === 'object' && Object.hasOwn(json, 'answers')
-      ? { answers: json.answers, ...(json.usageMetadata ? { usageMetadata: json.usageMetadata } : {}) }
+      ? { answers: json.answers, ...(json.usage ? { usage: json.usage } : {}), ...(json.usageMetadata ? { usageMetadata: json.usageMetadata } : {}) }
       : { status: json?.status, model: json?.model, output: json?.output, usage: json?.usage };
     return json;
   };

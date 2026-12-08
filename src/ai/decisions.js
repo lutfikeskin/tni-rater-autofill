@@ -124,8 +124,8 @@ export const NOTE_TRAP_DETECTORS = Object.freeze([
  * @typedef {{ type: 'score', instructions: string, criteria: string[] }} ScoreQuestion
  * @typedef {ChoiceQuestion | NoulQuestion | ScoreQuestion} DecisionQuestion
  * @typedef {{ model: string, input: string, questions: Record<string, DecisionQuestion> }} DecisionsRequestBody
- * @typedef {{ type: string, choice?: string, noul?: boolean, score?: number, probabilities?: Record<string, number>, confidence: number }} DecisionAnswer
- * @typedef {{ answers: Record<string, DecisionAnswer>, usageMetadata?: { promptTokenCount?: number, candidatesTokenCount?: number, totalTokenCount?: number, cachedContentTokenCount?: number } }} DecisionsResponseJson
+ * @typedef {{ type: string, choice?: string, noul?: boolean | number, score?: number, probabilities?: Record<string, number>, confidence: number }} DecisionAnswer
+ * @typedef {{ answers: Record<string, DecisionAnswer>, usage?: { total_tokens?: number, total_input_tokens?: number, total_output_tokens?: number, cached_tokens?: number }, usageMetadata?: { promptTokenCount?: number, candidatesTokenCount?: number, totalTokenCount?: number, cachedContentTokenCount?: number } }} DecisionsResponseJson
  * @typedef {{ url: string, token?: string }} DecisionsProxy
  * @typedef {{ apiKey?: string, proxy?: DecisionsProxy | null }} DecisionsConfig
  * @typedef {{ tokensIn: number, tokensOut: number, modelCalls: number, reasoningTokens: number, cachedTokens: number, cacheWriteTokens: number }} DecisionsUsage
@@ -367,12 +367,17 @@ function readChoice(answers, qid, allowed, errorMessage) {
  */
 function readNoul(answers, qid, errorMessage) {
   const a = answers[qid];
-  if (!isObject(a) || a.type !== 'noul' || typeof a.noul !== 'boolean') {
+  if (!isObject(a) || a.type !== 'noul') {
+    throw new AssistError(errorMessage);
+  }
+  const numericNoul = prob(a.noul);
+  if (typeof a.noul !== 'boolean' && numericNoul === null) {
     throw new AssistError(errorMessage);
   }
   const confidence = prob(a.confidence);
   if (confidence === null) throw new AssistError(errorMessage);
-  let trueProb = null;
+  const noul = typeof a.noul === 'boolean' ? a.noul : /** @type {number} */ (numericNoul) >= 0.5;
+  let trueProb = numericNoul;
   if (a.probabilities !== undefined) {
     if (!isObject(a.probabilities)) throw new AssistError(errorMessage);
     for (const v of Object.values(a.probabilities)) {
@@ -385,7 +390,7 @@ function readNoul(answers, qid, errorMessage) {
       if (fp !== null) trueProb = Math.max(0, Math.min(1, 1 - fp));
     }
   }
-  return { noul: a.noul, trueProb, confidence };
+  return { noul, trueProb, confidence };
 }
 
 /**
@@ -643,9 +648,9 @@ function addUsage(counters, json) {
   /** @param {unknown} v */
   const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
   counters.modelCalls++;
-  counters.tokensIn += count(json?.usageMetadata?.promptTokenCount);
-  counters.tokensOut += count(json?.usageMetadata?.candidatesTokenCount);
-  counters.cachedTokens += count(json?.usageMetadata?.cachedContentTokenCount);
+  counters.tokensIn += count(json?.usage?.total_input_tokens ?? json?.usage?.total_tokens ?? json?.usageMetadata?.promptTokenCount ?? json?.usageMetadata?.totalTokenCount);
+  counters.tokensOut += count(json?.usage?.total_output_tokens ?? json?.usageMetadata?.candidatesTokenCount);
+  counters.cachedTokens += count(json?.usage?.cached_tokens ?? json?.usageMetadata?.cachedContentTokenCount);
 }
 
 /**
@@ -691,8 +696,8 @@ export async function suggestWithDecisions(items, context, config, {
               call: 'decisions',
               ms: Date.now() - started,
               model,
-              tokensIn: json?.usageMetadata?.promptTokenCount ?? null,
-              tokensOut: json?.usageMetadata?.candidatesTokenCount ?? null,
+              tokensIn: json?.usage?.total_input_tokens ?? json?.usageMetadata?.promptTokenCount ?? null,
+              tokensOut: json?.usage?.total_output_tokens ?? json?.usageMetadata?.candidatesTokenCount ?? null,
               error: callError ? String(/** @type {any} */ (callError).message ?? callError).slice(0, 200) : null,
             });
           } catch { /* recording never stops a review */ }

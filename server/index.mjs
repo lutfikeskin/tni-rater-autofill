@@ -929,7 +929,7 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     let json;
     try { json = await upstream.json(); } catch { return signal.aborted ? gaveUp() : done(502, { error: 'Gemini Decisions sent an unreadable answer' }, { decisions: 'unreadable' }); }
     const meta = json?.usageMetadata;
-    const measured = tokenCount(meta?.promptTokenCount) ?? tokenCount(meta?.totalTokenCount);
+    const measured = tokenCount(json?.usage?.total_input_tokens) ?? tokenCount(json?.usage?.total_tokens) ?? tokenCount(meta?.promptTokenCount) ?? tokenCount(meta?.totalTokenCount);
     const estimated = measured === null;
     const inputTokens = estimated ? Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS : measured;
     const now = decisionsToday();

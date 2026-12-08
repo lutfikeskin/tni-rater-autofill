@@ -106,13 +106,13 @@ export function parseQuoteEnrichResponse(json) {
   if (!cargo || cargo.type !== 'choice' || typeof cargo.choice !== 'string' || !Object.hasOwn(CARGO_SEGMENTS, cargo.choice) || typeof cargo.confidence !== 'number') {
     throw new Error('Warehouse quote enrichment invalid: malformed cargoSegment.');
   }
-  if (!risk || risk.type !== 'score' || !Number.isSafeInteger(risk.score) || risk.score < 0 || risk.score >= RISK_TIER_RUBRIC.length || typeof risk.confidence !== 'number') {
+  if (!risk || risk.type !== 'score' || typeof risk.score !== 'number' || !Number.isFinite(risk.score) || risk.score < 0 || risk.score > RISK_TIER_RUBRIC.length - 1 || typeof risk.confidence !== 'number') {
     throw new Error('Warehouse quote enrichment invalid: malformed riskTier.');
   }
   return {
     cargoSegment: cargo.choice,
     cargoConfidence: cargo.confidence,
-    riskTier: risk.score,
+    riskTier: Math.round(risk.score),
     riskConfidence: risk.confidence,
   };
 }
@@ -199,7 +199,7 @@ export async function enrichWarehouseBatch(
       const { body } = buildQuoteEnrichRequest(row, { model });
       const json = await call({ apiKey, body });
       usage.modelCalls++;
-      usage.tokensIn += Number(json?.usageMetadata?.promptTokenCount ?? json?.usageMetadata?.totalTokenCount) || 0;
+      usage.tokensIn += Number(json?.usage?.total_input_tokens ?? json?.usage?.total_tokens ?? json?.usageMetadata?.promptTokenCount ?? json?.usageMetadata?.totalTokenCount) || 0;
       enrichedQuotes.push({ id, ...parseQuoteEnrichResponse(json) });
     } catch (error) {
       errors.push({ kind: 'quote', id, error: error instanceof Error ? error.message : 'Quote enrichment failed.' });
@@ -212,7 +212,7 @@ export async function enrichWarehouseBatch(
       const { body } = buildProblemEnrichRequest(row, { model });
       const json = await call({ apiKey, body });
       usage.modelCalls++;
-      usage.tokensIn += Number(json?.usageMetadata?.promptTokenCount ?? json?.usageMetadata?.totalTokenCount) || 0;
+      usage.tokensIn += Number(json?.usage?.total_input_tokens ?? json?.usage?.total_tokens ?? json?.usageMetadata?.promptTokenCount ?? json?.usageMetadata?.totalTokenCount) || 0;
       enrichedProblems.push({ id, ...parseProblemEnrichResponse(json) });
     } catch (error) {
       errors.push({ kind: 'problem', id, error: error instanceof Error ? error.message : 'Problem enrichment failed.' });

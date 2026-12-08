@@ -274,10 +274,11 @@ export function decisionsProposalRequest(c, {
 
 function readDecisionNoul(answers, id) {
   const a = answers?.[id];
-  if (!a || a.type !== 'noul' || typeof a.noul !== 'boolean' || typeof a.confidence !== 'number') {
+  const isNum = typeof a?.noul === 'number' && Number.isFinite(a.noul) && a.noul >= 0 && a.noul <= 1;
+  if (!a || a.type !== 'noul' || (typeof a.noul !== 'boolean' && !isNum) || typeof a.confidence !== 'number') {
     throw new Error(`Decisions proposal invalid: missing or malformed ${id}.`);
   }
-  return { value: a.noul, confidence: a.confidence };
+  return { value: typeof a.noul === 'boolean' ? a.noul : a.noul >= 0.5, confidence: a.confidence };
 }
 
 function readDecisionChoice(answers, id, allowed) {
@@ -368,7 +369,7 @@ export async function proposeRulesWithDecisions(candidates, {
     try {
       const json = await call({ apiKey, body: req.body });
       usage.modelCalls++;
-      usage.tokensIn += Number(json?.usageMetadata?.promptTokenCount ?? json?.usageMetadata?.totalTokenCount) || 0;
+      usage.tokensIn += Number(json?.usage?.total_input_tokens ?? json?.usage?.total_tokens ?? json?.usageMetadata?.promptTokenCount ?? json?.usageMetadata?.totalTokenCount) || 0;
       const proposal = parseDecisionsProposal(json, c, req);
       results.push({ candidate: c, proposal, score: scoreProposal(proposal, c) });
     } catch (error) {
