@@ -1145,6 +1145,7 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
   } else if (noPop) {
     record.priorInsurance.push({ ...prior, carrier: carrierAsWritten });
     info('prior.no-pop', 'priorInsurance', `Current insurance says "${carrierAsWritten}" (no proof of prior): doesn't say whether the client has personal or commercial auto insurance, so current-insurance questions are left to you.`);
+    warnings.push(...priorExpiredChecks(record, prior));
   } else if (prior.type || prior.carrier || prior.limit || prior.expiration) {
     record.priorInsurance.push(prior);
     // The current commercial auto policy is with a carrier the panel quotes (TNI, 2026-10-26: answer
@@ -1527,7 +1528,7 @@ const BOX_CHECKS = [
     const prior = r.priorInsurance?.[0];
     if (!prior || prior.expiration == null) return [];
     if (!toDate(prior.expiration)) return [chk('prior-expiration.invalid', 'priorInsurance[0].expiration', `Current policy expiration "${prior.expiration}" isn't a valid date.`)];
-    return noPriorInsurance(prior) || noProofOfPrior(prior) ? [] : priorExpiredChecks(r, prior);
+    return noPriorInsurance(prior) ? [] : priorExpiredChecks(r, prior);
   } },
   // The current policy's boxes together (and the application date, which says whether it has
   // expired): the boxes left blank, and whether proof of prior insurance is still assumed (review
@@ -1545,7 +1546,7 @@ const BOX_CHECKS = [
   // and the check names the date (review of PR #367, CodeRabbit).
   { match: /^applicant\.applicationDate$/, codes: ['prior-expiration.expired'], at: () => 'priorInsurance[0].expiration', run: (r) => {
     const prior = r.priorInsurance?.[0];
-    return !prior || !toDate(prior.expiration) || noPriorInsurance(prior) || noProofOfPrior(prior) ? [] : priorExpiredChecks(r, prior);
+    return !prior || !toDate(prior.expiration) || noPriorInsurance(prior) ? [] : priorExpiredChecks(r, prior);
   } },
 ];
 

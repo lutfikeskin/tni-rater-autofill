@@ -666,7 +666,8 @@ const startBucket = (n) => (!Number.isInteger(n) || n < 0 ? null
 // section, an expired policy, or a GL / cargo / other row is the agent's; "deployed" is never
 // derived.
 const AUTO = /^(commercial|personal)\s+auto$/i;
-const datedAuto = (r) => { const p = prior(r); return !!p && AUTO.test(String(p.type ?? '').trim()) && DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p); };
+const datedAuto = (r) => { const p = prior(r); return !!p && !noProofOfPrior(p) && AUTO.test(String(p.type ?? '').trim()) && DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p); };
+const noPopWithExp = (r) => { const p = prior(r); return noProofOfPrior(p) && DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p); };
 const currentAuto = (r) => {
   const p = prior(r);
   if (!p) return null;
@@ -699,11 +700,11 @@ const employees = (r) => {
 const GEICO_TENURE = (n) => (n <= 3 ? '1-3 Years' : n < 5 ? '3-5 Years' : n < 10 ? '5-10 Years' : '10+ Years');
 const longerTenure = (r) => { const t = insurerTenure(r); return t && t.years > 3 ? t : null; };
 const yearsWithInsurer = (r) => {
-  if (currentAuto(r) !== 'Yes') return null;
+  if (currentAuto(r) !== 'Yes' && !noPopWithExp(r)) return null;
   const t = longerTenure(r);
   return t ? tenureBand(t, GEICO_TENURE) : '1-3 Years';
 };
-const yearsSource = (r) => (!yearsWithInsurer(r) ? 'fact' : longerTenure(r) ? 'derived' : 'standard');
+const yearsSource = (r) => (!yearsWithInsurer(r) ? 'fact' : longerTenure(r) || noPopWithExp(r) ? 'derived' : 'standard');
 const anyPriorBox = (p) => !!p && ['type', 'carrier', 'limit', 'expiration'].some((k) => p[k] != null && String(p[k]).trim() !== '');
 const currentAutoNote = (r) => (currentAuto(r) != null ? null
   : noProofOfPrior(prior(r)) ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior): answer whether the customer has personal or commercial auto insurance yourself.`
@@ -711,9 +712,12 @@ const currentAutoNote = (r) => (currentAuto(r) != null ? null
       : priorPolicyExpired(r, prior(r)) ? 'The intake\'s current policy has expired: answer it yourself.'
         : `The intake's current insurance is ${prior(r).type ? quote(prior(r).type, 30) : 'another kind of policy'}, not an auto policy: answer it yourself.`);
 const yearsNote = (r) => (yearsWithInsurer(r) ? null
-  : currentAuto(r) === 'Yes' ? `The intake's notes give the time with the current insurer (${quote(longerTenure(r)?.line, 80)}), and more than one of GEICO's bands could fit it: pick it yourself.`
-    : currentAutoNote(r) ?? 'The intake shows no current auto policy: answer it yourself.');
-// The current bodily injury limits, from the intake's limit, when there is a current auto policy:
+  : currentAuto(r) === 'Yes' || noPopWithExp(r) ? `The intake's notes give the time with the current insurer (${quote(longerTenure(r)?.line, 80)}), and more than one of GEICO's bands could fit it: pick it yourself.`
+    : noProofOfPrior(prior(r)) && priorPolicyExpired(r, prior(r)) ? 'The intake\'s current policy has expired: answer it yourself.'
+      : noProofOfPrior(prior(r)) ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior) with no expiration date: answer how long they have been with their insurer yourself.`
+        : currentAutoNote(r) ?? 'The intake shows no current auto policy: answer it yourself.');
+// The current bodily injury limits, from the intake's limit, when there is a current auto policy
+// or "NO POP" (if the agent answers Yes to currently insured, proceed as if POP exists; TNI, 2026-12-08):
 // each intake option to GEICO's, exactly. $500K/$1M and Other have no GEICO match; none is "closest".
 const BI_LIMITS = {
   'State Minimum': 'State Minimum',
@@ -726,10 +730,10 @@ const BI_LIMITS = {
   '$750K CSL': '$750,000/$750,000 or $750,000 CSL',
   '$1M CSL': '$1,000,000/$1,000,000 or $1,000,000 CSL',
 };
-const currentBi = (r) => (currentAuto(r) === 'Yes' ? BI_LIMITS[String(prior(r).limit ?? '').trim()] ?? null : null);
+const currentBi = (r) => (currentAuto(r) === 'Yes' || noProofOfPrior(prior(r)) ? BI_LIMITS[String(prior(r)?.limit ?? '').trim()] ?? null : null);
 const currentBiNote = (r) => (currentBi(r) != null ? null
-  : currentAuto(r) === 'Yes' && prior(r).limit ? `The intake's current limit ${quote(prior(r).limit, 30)} has no exact match in GEICO's list: pick it yourself.`
-    : currentAuto(r) === 'Yes' ? 'The intake\'s current insurance has no limit: answer it yourself.'
+  : (currentAuto(r) === 'Yes' || noProofOfPrior(prior(r))) && prior(r)?.limit ? `The intake's current limit ${quote(prior(r).limit, 30)} has no exact match in GEICO's list: pick it yourself.`
+    : currentAuto(r) === 'Yes' || noProofOfPrior(prior(r)) ? 'The intake\'s current insurance has no limit: answer it yourself.'
       : 'The intake has no current auto policy limit GEICO lists: answer it yourself.');
 // "What kind of liability insurance does the customer currently have to cover their business?" GL
 // for a current general liability policy on the intake. You marking that the client has GL

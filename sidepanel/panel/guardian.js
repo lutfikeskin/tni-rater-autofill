@@ -158,18 +158,43 @@ const CATEGORY_HEADING = {
 };
 
 /**
+ * Stable per-quote deduplication key for a Guardian finding.
+ * Coverage and contradiction findings key by their specific code; field findings include key/label
+ * so dismissing one field check does not silence a different field on another page.
+ * @param {GuardianFinding} f
+ * @returns {string}
+ */
+export function guardianFindingKey(f) {
+  const code = cleanText(f?.code);
+  if (f?.category === 'field') {
+    const sub = cleanText(f?.key) || cleanText(f?.label).toLowerCase();
+    return sub ? `${code}:${sub}` : code;
+  }
+  return code;
+}
+
+/**
  * Map a Semantic Guardian audit result into an IssueCard-compatible advisory card,
- * or `null` when the audit is clean (no findings above threshold).
+ * or `null` when the audit is clean (or all findings were already dismissed/shown for this quote).
  * @param {GuardianResult | null | undefined} result
- * @param {{ onDismiss?: () => void }} [options]
+ * @param {{ onDismiss?: () => void, dismissedCodes?: Set<string> | null, shownCodes?: Map<string, string> | null, page?: string | null }} [options]
  * @returns {GuardianCardData | null}
  */
-export function guardianCardFromResult(result, { onDismiss } = {}) {
+export function guardianCardFromResult(result, { onDismiss, dismissedCodes = null, shownCodes = null, page = null } = {}) {
   if (!result || result.clean || !Array.isArray(result.findings) || result.findings.length === 0) {
     return null;
   }
 
-  const findings = result.findings.filter((f) => f && typeof f === 'object' && cleanText(f.msg));
+  const pageKey = cleanText(page);
+  const findings = result.findings.filter((f) => {
+    if (!f || typeof f !== 'object' || !cleanText(f.msg)) return false;
+    const key = guardianFindingKey(f);
+    if (!key) return true;
+    if (dismissedCodes?.has(key)) return false;
+    // Once a finding was shown on a previous page of the same quote, do not repeat it on later pages.
+    if (shownCodes?.has(key) && shownCodes.get(key) !== pageKey) return false;
+    return true;
+  });
   if (!findings.length) return null;
 
   /** @type {Map<string, string[]>} */
@@ -442,8 +467,10 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
  *   auditQuote: Function,
  *   isStale?: () => boolean,
  *   onCard?: (card: GuardianCardData | null) => void,
- *   onDismiss?: () => void,
+ *   onDismiss?: (keys?: string[]) => void,
  *   onLog?: (event: Record<string, any>) => void,
+ *   dismissedCodes?: Set<string> | null,
+ *   shownCodes?: Map<string, string> | null,
  *   origin?: { id?: string | null, intakeId?: string | null } | null,
  *   practice?: boolean,
  * }} params
@@ -459,6 +486,8 @@ export async function runQuoteAudit({
   onCard,
   onDismiss,
   onLog,
+  dismissedCodes = null,
+  shownCodes = null,
   origin = null,
   practice = false,
 }) {
@@ -500,8 +529,27 @@ export async function runQuoteAudit({
     }
 
     if (stale) return null;
-    const card = guardianCardFromResult(result, { onDismiss });
-    if (card && typeof onCard === 'function') onCard(card);
+    const pageKey = cleanText(context?.page);
+    const visibleKeys = findings
+      .filter((f) => f && typeof f === 'object' && cleanText(f.msg))
+      .map((f) => guardianFindingKey(f))
+      .filter((k) => k && !dismissedCodes?.has(k) && (!shownCodes?.has(k) || shownCodes.get(k) === pageKey));
+    const dismissHandler = typeof onDismiss === 'function'
+      ? () => {
+        if (dismissedCodes) for (const k of visibleKeys) dismissedCodes.add(k);
+        onDismiss(visibleKeys);
+      }
+      : undefined;
+    const card = guardianCardFromResult(result, {
+      onDismiss: dismissHandler,
+      dismissedCodes,
+      shownCodes,
+      page: context?.page ?? null,
+    });
+    if (card) {
+      if (shownCodes) for (const k of visibleKeys) if (!shownCodes.has(k)) shownCodes.set(k, pageKey);
+      if (typeof onCard === 'function') onCard(card);
+    }
     return { result, card };
   } catch (error) {
     const err = /** @type {any} */ (error);

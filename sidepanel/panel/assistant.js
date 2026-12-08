@@ -300,6 +300,10 @@ async function reviewDriverGender({ retry = false } = {}) {
 let activeRouterHolder = null;
 let activeRouterIntake = null;
 let activeGuardianHolder = null;
+/** @type {Set<string>} */
+let guardianDismissed = new Set();
+/** @type {Map<string, string>} */
+let guardianShown = new Map();
 
 function clearRouterHolder() {
   if (activeRouterHolder) {
@@ -320,6 +324,8 @@ panelStore.subscribe((next, prev) => {
   if (next.intake !== prev.intake) {
     clearRouterHolder();
     clearGuardianHolder();
+    guardianDismissed = new Set();
+    guardianShown = new Map();
   } else if (next.reportFor !== prev.reportFor && activeGuardianHolder && !activeGuardianHolder.isConnected) {
     clearGuardianHolder();
   }
@@ -421,6 +427,8 @@ async function runGuardian(frames, ctx, cfg, origin) {
     cfg,
     auditQuote,
     isStale,
+    dismissedCodes: guardianDismissed,
+    shownCodes: guardianShown,
     origin,
     practice: !!ctx.carrier?.practice,
     onDismiss,
