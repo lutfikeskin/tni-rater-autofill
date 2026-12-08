@@ -331,9 +331,8 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
     expect(guardianCardFromResult({ clean: true, findings: [], riskScore: 0, riskConfidence: 0.9, checked: 3 })).toBeNull();
   });
 
-  test('dismissed and previously shown findings stay suppressed across later pages of the same quote', async () => {
+  test('a shown but undismissed finding comes back on later pages; a dismissed one stays suppressed', async () => {
     const dismissedCodes = new Set();
-    const shownCodes = new Map();
     const finding = {
       code: 'guardian.contradiction.driver-exclusion',
       category: 'contradiction',
@@ -364,7 +363,6 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
       cfg: { on: true, decisionsReady: true },
       auditQuote,
       dismissedCodes,
-      shownCodes,
       onDismiss: () => {},
       onCard: (card) => {
         cards1.push(card);
@@ -373,20 +371,19 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
     });
     expect(cards1).toHaveLength(1);
 
-    // Navigating to a later page of the same quote suppresses the already-shown contradiction.
+    // The agent didn't dismiss it: a later page (here the final summary) shows it again.
     const cards2 = [];
     await runQuoteAudit({
       record: { drivers: [{ first: 'Sam', last: 'Lee' }] },
       frames: [{ filled: [{ key: 'k-veh', label: 'Vehicle Ownership', now: 'Owned' }] }],
-      context: { carrier: 'progressive', page: 'Vehicles', active: {} },
+      context: { carrier: 'progressive', page: 'Summary', active: {} },
       cfg: { on: true, decisionsReady: true },
       auditQuote,
       dismissedCodes,
-      shownCodes,
       onDismiss: () => {},
       onCard: (card) => cards2.push(card),
     });
-    expect(cards2).toHaveLength(0);
+    expect(cards2).toHaveLength(1);
 
     // Clicking Dismiss suppresses it even on a re-fill of the original page.
     expect(typeof dismissAction).toBe('function');
@@ -399,7 +396,6 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
       cfg: { on: true, decisionsReady: true },
       auditQuote,
       dismissedCodes,
-      shownCodes,
       onDismiss: () => {},
       onCard: (card) => cards3.push(card),
     });

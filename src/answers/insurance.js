@@ -42,10 +42,11 @@ export const currentlyInsuredNote = (r) => (onlyNotAuto(r)
   : onlyNoPop(r)
     ? `The intake's current insurance says "${noPopText(r)}" (no proof of prior): answer whether the customer is currently insured yourself.` : null);
 // Continuous coverage ("more than 1 year"): Yes when currently insured (standard), or for "NO POP"
-// when the intake has a valid, unexpired expiration date (derived; TNI, 2026-12-08). Otherwise the agent's.
+// when the intake has a valid, unexpired expiration date. That second Yes is TNI's standard
+// (2026-12-08): the date alone counts, though it doesn't prove a year of coverage. Otherwise the agent's.
 export const continuousCoverageAnswer = (r) => (currentlyInsured(r) || (onlyNoPop(r) && priorExpirationCurrent(r)) ? true : null);
 export const continuousCoverageSource = (r) => (currentlyInsured(r) ? 'standard'
-  : onlyNoPop(r) && priorExpirationCurrent(r) ? 'derived' : 'attestation');
+  : onlyNoPop(r) && priorExpirationCurrent(r) ? 'standard' : 'attestation');
 export const continuousCoverageNote = (r) => (continuousCoverageAnswer(r) ? null
   : onlyNotAuto(r) ? `The intake's current insurance is ${notAutoType(r)}, not an auto policy, so whether the customer has had continuous coverage is yours to answer.`
     : priorPolicyExpired(r) ? `The intake's current policy expired ${r.priorInsurance[0].expiration}, so whether the customer has had continuous coverage is yours to answer.`
@@ -63,12 +64,15 @@ export const priorLimit = (r) => {
   const limit = String(r.priorInsurance?.[0]?.limit ?? '').trim();
   return limit && !OTHER_LIMIT.test(limit) ? limit : null;
 };
+// A "NO POP" entry whose date has passed: its limit and date aren't a current policy's, so both are the agent's.
+const noPopExpired = (r) => onlyNoPop(r) && priorPolicyExpired(r, r.priorInsurance?.[0]);
 // `key` is the intake's box: 'limit' or 'expiration'.
-export const priorBoxValue = (key) => (r) => (onlyNotAuto(r) ? null : key === 'limit' ? priorLimit(r) : r.priorInsurance?.[0]?.expiration ?? null);
+export const priorBoxValue = (key) => (r) => (onlyNotAuto(r) || noPopExpired(r) ? null : key === 'limit' ? priorLimit(r) : r.priorInsurance?.[0]?.expiration ?? null);
 export const priorBoxIgnored = (r) => !currentlyInsured(r) && !priorUnknown(r);
 // A non-auto policy's limit and date aren't an auto policy's: the box is the agent's (a fact), not the intake's.
-export const priorBoxSource = (r) => (onlyNotAuto(r) ? 'fact' : 'intake');
+export const priorBoxSource = (r) => (onlyNotAuto(r) || noPopExpired(r) ? 'fact' : 'intake');
 export const priorBoxNote = (r, key) => (onlyNotAuto(r) ? `The intake's current insurance is ${notAutoType(r)}, not an auto policy: if the customer has auto insurance, enter its ${key === 'limit' ? 'limit' : 'expiration date'} yourself.`
+  : noPopExpired(r) ? `The intake's current insurance says "${noPopText(r)}" and expired ${r.priorInsurance[0].expiration}: if the customer has auto insurance now, enter its ${key === 'limit' ? 'limit' : 'expiration date'} yourself.`
   : !currentlyInsured(r) && !onlyNoPop(r) ? null
     : key === 'limit' && OTHER_LIMIT.test(String(r.priorInsurance?.[0]?.limit ?? '').trim()) ? 'The intake\'s current insurance limit is "Other", with no amount: answer it yourself.'
       : key === 'limit' && !r.priorInsurance?.[0]?.limit ? 'The intake\'s current insurance has no limit: answer it yourself.'

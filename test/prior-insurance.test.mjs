@@ -180,12 +180,12 @@ test('NO POP follow-ups proceed as if POP exists; continuous coverage / tenure u
   // Progressive
   agents(byQ(dated.record, '81'));
   assert.deepEqual([byQ(dated.record, '81').source, byQ(dated.record, '81').manualOnly], ['fact', true]);
-  assert.deepEqual([byQ(dated.record, '83').value, byQ(dated.record, '83').source], [true, 'derived']);
+  assert.deepEqual([byQ(dated.record, '83').value, byQ(dated.record, '83').source], [true, 'standard'], 'TNI standard, 2026-12-08');
   assert.deepEqual([byQ(dated.record, '95').ignore, byQ(dated.record, '95').value, byQ(dated.record, '95').source], [false, '$100K/$300K', 'intake']);
   assert.deepEqual([byQ(dated.record, '9D').ignore, byQ(dated.record, '9D').value, byQ(dated.record, '9D').source], [false, '12/31/2026', 'intake']);
   // GEICO
   agents(geicoStep(dated.record, GEICO.auto));
-  assert.deepEqual([geicoStep(dated.record, GEICO.years).value, geicoStep(dated.record, GEICO.years).source], ['1-3 Years', 'derived']);
+  assert.deepEqual([geicoStep(dated.record, GEICO.years).value, geicoStep(dated.record, GEICO.years).source], ['1-3 Years', 'standard'], 'TNI standard, 2026-12-08');
   assert.equal(geicoStep(dated.record, GEICO.bi).value, '$100,000/$300,000');
   // AmWINS disclosure still omits NO POP.
   assert.doesNotMatch(disclosure(dated.record), /POP|prior/i);
@@ -210,6 +210,13 @@ test('NO POP follow-ups proceed as if POP exists; continuous coverage / tenure u
   assert.match(byQ(expired.record, '83').note, /expired 01\/15\/2026/i);
   agents(geicoStep(expired.record, GEICO.years));
   assert.match(geicoStep(expired.record, GEICO.years).note, /expired/i);
+  // An expired NO POP entry's limit and date aren't a current policy's: the agent's, on both carriers.
+  for (const q of ['95', '9D']) {
+    assert.deepEqual([byQ(expired.record, q).ignore, byQ(expired.record, q).value, byQ(expired.record, q).source], [false, null, 'fact'], `Progressive ${q}`);
+    assert.match(byQ(expired.record, q).note, /expired 01\/15\/2026/);
+  }
+  assert.equal(geicoStep(expired.record, GEICO.bi).value, null);
+  assert.match(geicoStep(expired.record, GEICO.bi).note, /expired/i);
 });
 
 // The maintainer, 2026-11-07 (audit DATA-02): a policy expired by today's date (the day the intake
