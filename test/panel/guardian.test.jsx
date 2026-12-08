@@ -18,7 +18,7 @@ describe('collectEnteredAnswers', () => {
     const frames = [
       {
         filled: [
-          { key: 'k-al', label: 'Auto Liability Limit', now: '$1,000,000 CSL', path: 'coverage.autoLiability' },
+          { key: 'k-al', label: 'Auto Liability Limit', now: '$1,000,000 CSL', path: 'coverage.autoLiability', controlKind: 'select' },
           { key: 'k-gone', label: 'Old Field', now: 'Yes', gone: true },
           { key: 'k-other', label: 'Other Step Field', now: 'Yes', otherStep: true },
           { key: 'k-blank', label: 'Blank Field', now: '   ' },
@@ -33,19 +33,20 @@ describe('collectEnteredAnswers', () => {
         result: JSON.stringify([
           { page: 'Coverages' },
           [
-            { key: 'k-al', label: 'Auto Liability Limit', section: 'Liability', current: '$1,000,000 CSL' },
-            { key: 'k-haz', label: 'Hazmat Placards', section: 'Operations', current: 'No' },
-            { key: 'k-empty', label: 'Empty Question', current: '' },
+            { key: 'k-al', label: 'Auto Liability Limit', section: 'Liability', kind: 'select', current: '$1,000,000 CSL' },
+            { key: 'k-cargo', label: 'Cargo Limit', section: 'Cargo', kind: 'text', current: '$100,000' },
+            { key: 'k-haz', label: 'Hazmat Placards', section: 'Operations', kind: 'radio', current: 'No' },
+            { key: 'k-empty', label: 'Empty Question', kind: 'text', current: '' },
           ],
         ]),
       },
     ];
 
     const out = collectEnteredAnswers(frames, snapshots);
-    expect(out.map((x) => [x.key, x.label, x.value, x.source])).toEqual([
-      ['k-al', 'Auto Liability Limit', '$1,000,000 CSL', 'filled'],
-      ['k-cargo', 'Cargo Limit', '$100,000', 'kept'],
-      ['k-haz', 'Hazmat Placards', 'No', 'snapshot'],
+    expect(out.map((x) => [x.key, x.label, x.value, x.controlKind, x.source])).toEqual([
+      ['k-al', 'Auto Liability Limit', '$1,000,000 CSL', 'select', 'filled'],
+      ['k-cargo', 'Cargo Limit', '$100,000', 'text', 'kept'],
+      ['k-haz', 'Hazmat Placards', 'No', 'radio', 'snapshot'],
     ]);
   });
 });
@@ -227,33 +228,63 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
     }));
   });
 
-  test('501 unconfigured-server errors stay completely silent', async () => {
+  test('501 and 404 unconfigured-server errors stay completely silent', async () => {
+    for (const status of [501, 404]) {
+      const onCard = vi.fn();
+      const onLog = vi.fn();
+      const auditQuote = vi.fn(async () => {
+        const err = new Error(`Decisions proxy not configured (${status})`);
+        /** @type {any} */ (err).status = status;
+        throw err;
+      });
+
+      const out = await runQuoteAudit({
+        record: { coverage: { autoLiability: '1000000' } },
+        frames: [{ filled: [{ key: 'k1', label: 'Auto Liability', now: '$1,000,000' }] }],
+        context: { carrier: 'amwins', page: 'Coverages' },
+        cfg: { on: true, decisionsReady: true },
+        auditQuote,
+        onCard,
+        onLog,
+      });
+
+      expect(out?.clean).toBe(false);
+      expect(out?.unavailable).toBe(true);
+      expect(out?.card).toBeNull();
+      expect(onCard).not.toHaveBeenCalled();
+      expect(onLog).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'ai_audit',
+        flagged: 0,
+        error: expect.stringContaining(String(status)),
+      }));
+    }
+  });
+
+  test('runtime audit error preserves error.usage token and call counters in ai_audit log', async () => {
     const onCard = vi.fn();
     const onLog = vi.fn();
     const auditQuote = vi.fn(async () => {
-      const err = new Error('Decisions proxy not configured (501)');
-      /** @type {any} */ (err).status = 501;
+      const err = new Error('Malformed audit response after API call');
+      /** @type {any} */ (err).usage = { tokensIn: 640, tokensOut: 18, modelCalls: 1 };
       throw err;
     });
 
-    const out = await runQuoteAudit({
+    await runQuoteAudit({
       record: { coverage: { autoLiability: '1000000' } },
       frames: [{ filled: [{ key: 'k1', label: 'Auto Liability', now: '$1,000,000' }] }],
-      context: { carrier: 'amwins', page: 'Coverages' },
+      context: { carrier: 'progressive', page: 'Coverages' },
       cfg: { on: true, decisionsReady: true },
       auditQuote,
       onCard,
       onLog,
     });
 
-    expect(out?.clean).toBe(false);
-    expect(out?.unavailable).toBe(true);
-    expect(out?.card).toBeNull();
-    expect(onCard).not.toHaveBeenCalled();
+    expect(onCard).toHaveBeenCalledTimes(1);
     expect(onLog).toHaveBeenCalledWith(expect.objectContaining({
       type: 'ai_audit',
-      flagged: 0,
-      error: expect.stringContaining('501'),
+      tokensIn: 640,
+      tokensOut: 18,
+      modelCalls: 1,
     }));
   });
 
@@ -377,6 +408,116 @@ describe('Decisions-first intake triage & fallback', () => {
     expect(reviewNotesWithDecisions).toHaveBeenCalledTimes(1);
     expect(reviewNotes).toHaveBeenCalledTimes(1);
     expect(res?.engine).toBe('fallback');
+  });
+
+  test('triageNotes filters out false-positive ai.years-in-business when parsed years match intakeYears and keeps mismatches', async () => {
+    const today = new Date('2026-06-01T00:00:00Z');
+    const reviewNotes = vi.fn();
+
+    // Matching explicit years (5 === 5) -> filtered out
+    const matchingExplicit = vi.fn(async () => ({
+      warnings: [
+        { line: 'Client has 5 years in business', code: 'ai.years-in-business', path: 'applicant.yearsInBusiness', level: 'check', msg: 'Years stated.' },
+        { line: 'Exclude spouse from policy', code: 'ai.driver-exclusion', path: 'claims.text', level: 'check', msg: 'Driver exclusion noted.' },
+      ],
+      results: [
+        { line: 'Client has 5 years in business', yearsStated: true, businessYears: null, businessSince: null },
+      ],
+      lines: 1,
+      flagged: 2,
+      tokensIn: 160,
+      tokensOut: 0,
+      modelCalls: 1,
+    }));
+    const rMatch = await triageNotes(
+      { applicant: { yearsInBusiness: 5 }, claims: { text: 'Client has 5 years in business' } },
+      { decisionsReady: true, ready: true, model: 'gpt-6-luna' },
+      { reviewNotesWithDecisions: matchingExplicit, reviewNotes, today },
+    );
+    expect(rMatch?.engine).toBe('decisions');
+    expect(rMatch?.warnings.map((w) => w.code)).toEqual(['ai.driver-exclusion']);
+    expect(rMatch?.flagged).toBe(1);
+    expect(reviewNotes).not.toHaveBeenCalled();
+
+    // Matching start year (2026 - 2021 === 5 via yearsExperience) -> filtered out
+    const matchingSince = vi.fn(async () => ({
+      warnings: [
+        { line: 'Established 2021 in FL', code: 'ai.years-in-business', path: 'applicant.yearsInBusiness', level: 'check', msg: 'Years stated.' },
+      ],
+      results: [
+        { line: 'Established 2021 in FL', yearsStated: true, businessYears: null, businessSince: null },
+      ],
+      lines: 1,
+      flagged: 1,
+      tokensIn: 150,
+      tokensOut: 0,
+      modelCalls: 1,
+    }));
+    const rSince = await triageNotes(
+      { applicant: { yearsExperience: 5 }, claims: { text: 'Established 2021 in FL' } },
+      { decisionsReady: true, ready: true, model: 'gpt-6-luna' },
+      { reviewNotesWithDecisions: matchingSince, reviewNotes, today },
+    );
+    expect(rSince?.warnings).toEqual([]);
+    expect(rSince?.flagged).toBe(0);
+
+    // Mismatching years (5 !== 2) -> warning kept
+    const rMismatch = await triageNotes(
+      { applicant: { yearsInBusiness: 2 }, claims: { text: 'Client has 5 years in business' } },
+      { decisionsReady: true, ready: true, model: 'gpt-6-luna' },
+      { reviewNotesWithDecisions: matchingExplicit, reviewNotes, today },
+    );
+    expect(rMismatch?.warnings.map((w) => w.code)).toEqual(['ai.years-in-business', 'ai.driver-exclusion']);
+  });
+
+  test('triageNotes and triageDriverNames preserve error.usage when Decisions fails after spending tokens and falls back', async () => {
+    const failingNotesDec = vi.fn(async () => {
+      const err = new Error('Decisions parse error');
+      /** @type {any} */ (err).usage = { tokensIn: 190, tokensOut: 10, cachedTokens: 20, modelCalls: 1 };
+      throw err;
+    });
+    const notesFallback = vi.fn(async () => ({
+      warnings: [],
+      lines: 1,
+      flagged: 0,
+      tokensIn: 300,
+      tokensOut: 40,
+      cachedTokens: 30,
+      modelCalls: 1,
+    }));
+    const nRes = await triageNotes(
+      { claims: { text: 'No losses' } },
+      { decisionsReady: true, ready: true, model: 'gpt-6-luna' },
+      { reviewNotesWithDecisions: failingNotesDec, reviewNotes: notesFallback },
+    );
+    expect(nRes?.engine).toBe('fallback');
+    expect(nRes?.tokensIn).toBe(490);
+    expect(nRes?.tokensOut).toBe(50);
+    expect(nRes?.cachedTokens).toBe(50);
+    expect(nRes?.modelCalls).toBe(2);
+
+    const failingNamesDec = vi.fn(async () => {
+      const err = new Error('Decisions parse error');
+      /** @type {any} */ (err).usage = { tokensIn: 85, tokensOut: 5, modelCalls: 1 };
+      throw err;
+    });
+    const namesFallback = vi.fn(async () => ({
+      warnings: [],
+      names: 1,
+      flagged: 0,
+      tokensIn: 210,
+      tokensOut: 20,
+      modelCalls: 1,
+    }));
+    const dRes = await triageDriverNames(
+      { drivers: [{ first: 'Maria' }] },
+      { decisionsReady: true, ready: true, model: 'gpt-6-luna' },
+      { reviewDriverNamesWithDecisions: failingNamesDec, reviewDriverNames: namesFallback },
+    );
+    expect(dRes?.engine).toBe('fallback');
+    expect(dRes?.tokensIn).toBe(295);
+    expect(dRes?.tokensOut).toBe(25);
+    expect(dRes?.modelCalls).toBe(2);
   });
 
   test('triageNotes falls back for exact businessYears extraction when yearsStated fires without regex match, keeping trap warnings', async () => {

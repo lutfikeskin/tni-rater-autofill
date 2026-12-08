@@ -16,6 +16,32 @@ function isProxyUnavailableError(err) {
 }
 
 /**
+ * Extract numeric usage counters from an error (`error.usage`) if present.
+ * @param {unknown} err
+ */
+function errorUsageOf(err) {
+  const u = err && typeof err === 'object' ? /** @type {any} */ (err).usage : null;
+  return u && typeof u === 'object' ? u : null;
+}
+
+/**
+ * Sum usage counters from `base` and `extra`, defaulting missing counters to `0`.
+ * @param {any} base
+ * @param {any} extra
+ */
+function sumUsage(base, extra) {
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+  return {
+    tokensIn: num(base?.tokensIn) + num(extra?.tokensIn),
+    tokensOut: num(base?.tokensOut) + num(extra?.tokensOut),
+    cachedTokens: num(base?.cachedTokens) + num(extra?.cachedTokens),
+    reasoningTokens: num(base?.reasoningTokens) + num(extra?.reasoningTokens),
+    cacheWriteTokens: num(base?.cacheWriteTokens) + num(extra?.cacheWriteTokens),
+    modelCalls: num(base?.modelCalls) + num(extra?.modelCalls),
+  };
+}
+
+/**
  * Demote `autoOk` on all suggestions when Decisions verification fails on a configured endpoint
  * (fail-closed: suggestions remain visible for manual agent review, never silently auto-applied).
  * @param {any[]} suggestions
@@ -67,7 +93,12 @@ export async function assistPageWithDecisions(
     } catch (error) {
       if (!canPrimary) throw error;
       const fallback = await suggest(items, context, cfg, callOpts);
-      return { ...fallback, engine: 'fallback' };
+      const u = errorUsageOf(error);
+      return {
+        ...fallback,
+        ...(u ? sumUsage(fallback, u) : {}),
+        engine: 'fallback',
+      };
     }
   }
 
@@ -108,27 +139,21 @@ export async function assistPageWithDecisions(
       crossModelVerified: !demoted,
     };
   } catch (error) {
+    const u = errorUsageOf(error);
     // Stale discard: preserve combined spent usage and rethrow so runAssist discards and logs tokens.
     if (error && typeof error === 'object' && /** @type {any} */ (error).code === 'stale') {
       const err = /** @type {any} */ (error);
-      const u = err.usage && typeof err.usage === 'object' ? err.usage : {};
-      err.usage = {
-        tokensIn: (primary.tokensIn ?? 0) + (u.tokensIn ?? 0),
-        tokensOut: (primary.tokensOut ?? 0) + (u.tokensOut ?? 0),
-        cachedTokens: (primary.cachedTokens ?? 0) + (u.cachedTokens ?? 0),
-        reasoningTokens: (primary.reasoningTokens ?? 0) + (u.reasoningTokens ?? 0),
-        cacheWriteTokens: (primary.cacheWriteTokens ?? 0) + (u.cacheWriteTokens ?? 0),
-        modelCalls: (primary.modelCalls ?? 0) + (u.modelCalls ?? 0),
-      };
+      err.usage = sumUsage(primary, u);
       if (!err.promptHash && primary.promptHash) err.promptHash = primary.promptHash;
       throw error;
     }
     // Server has no Decisions key (501/404): keep primary result untouched.
     if (isProxyUnavailableError(error)) return primary;
     // Transient failure on a configured Decisions endpoint: fail closed on auto-select,
-    // leaving suggestions visible for manual agent approval.
+    // leaving suggestions visible for manual agent approval and preserving any spent tokens.
     return {
       ...primary,
+      ...(u ? sumUsage(primary, u) : {}),
       suggestions: demoteAutoOk(suggestions),
       crossModelVerified: false,
     };

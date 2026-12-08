@@ -184,6 +184,19 @@ test("keeps a decision's cited rule ids and each left question, dropping what is
   assert.deepEqual([odd.leaveWhy, odd.dropped.includes('leaveWhy')], [undefined, true]);
 });
 
+test('accepts ai_leave with leaveWhy lowConfidence without dropping it', async () => {
+  const dataDir = tmp();
+  await withServer({ dataDir }, async ({ post }) => {
+    const r = await (await post({ events: [
+      { id: crypto.randomUUID(), t: new Date().toISOString(), type: 'ai_leave', carrier: 'progressive', page: 'AddVehicle', q: '8A', label: 'Hauls refrigerated goods', controlKind: 'radio', leaveWhy: 'lowConfidence', intakePath: 'operations.whatHaul' },
+    ] })).json();
+    assert.equal(r.accepted, 1);
+  });
+  const [saved] = stored(dataDir);
+  assert.equal(saved.leaveWhy, 'lowConfidence');
+  assert.equal(saved.dropped, undefined);
+});
+
 test('token, content type and size checks', async () => {
   await withServer({ dataDir: tmp(), token: 'secret' }, async ({ post, base }) => {
     assert.equal((await post({ events: [ev()] })).status, 401);

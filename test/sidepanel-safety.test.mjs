@@ -3674,6 +3674,11 @@ test('Luna gets the page’s other answers from the snapshot, and the log counts
   const { leaveMissing, leaveConflict, leaveChose, leaveNoSource, leaveUnverified, leaveTooLarge, leave } = t.logged[0];
   assert.deepEqual({ leave, leaveMissing, leaveConflict, leaveChose, leaveNoSource, leaveUnverified, leaveTooLarge },
     { leave: 5, leaveMissing: 1, leaveConflict: 0, leaveChose: 1, leaveNoSource: 0, leaveUnverified: 2, leaveTooLarge: 1 });
+  // Decisions API lowConfidence leaves count under leaveUnverified without adding unknown ai_suggest fields.
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(t.context.leaveCounts([{ leave: true, leaveWhy: 'lowConfidence' }, { leave: true, leaveWhy: 'unverified' }]))),
+    { leaveMissing: 0, leaveConflict: 0, leaveChose: 0, leaveNoSource: 0, leaveUnverified: 2, leaveTooLarge: 0 },
+  );
   // Audit 2026-11-07, AI-04: which prompt the review got.
   assert.equal(t.logged[0].promptHash, '0123456789ab');
 });

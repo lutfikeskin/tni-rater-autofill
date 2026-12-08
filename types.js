@@ -1124,13 +1124,32 @@
  * @property {string | null} q  the question's code, when it has one
  * @property {string} label  redacted
  * @property {string} [controlKind]
- * @property {'restricted' | 'missing' | 'conflict' | 'chose' | 'noSource' | 'unverified' | 'tooLarge' | null} leaveWhy
+ * @property {'restricted' | 'missing' | 'conflict' | 'chose' | 'noSource' | 'unverified' | 'tooLarge' | 'lowConfidence' | null} leaveWhy
  * @property {string | null} intakePath  the intake field the question maps to, if any
  */
 
 /**
+ * @typedef {object} AiAuditEvent  src/usage.js aiAuditEvent: whole-quote Semantic Guardian audit (counts, risk score and finding codes only, zero client values)
+ * @property {'ai_audit'} type
+ * @property {string} [carrier]
+ * @property {string} [page]
+ * @property {string} [view]
+ * @property {string | null} model
+ * @property {number} ms
+ * @property {number} checked
+ * @property {number} flagged
+ * @property {number | null} riskScore  0-4 risk rubric score, or null
+ * @property {number | null} riskConfidence  0-1 confidence, or null
+ * @property {string[]} codes  finding codes (at most 40)
+ * @property {number} tokensIn
+ * @property {number} tokensOut
+ * @property {number} modelCalls
+ * @property {string} [error]  redacted error text, when the audit failed
+ */
+
+/**
  * The events src/usage.js builds. The panel logs others of its own (sidepanel.js).
- * @typedef {IntakeProfileEvent | CheckDismissedEvent | AgentSettingsEvent | ClientErrorEvent | FieldChangeEvent | FillRunEvent | FillFieldEvent | RecalcLayoutEvent} UsageEvent
+ * @typedef {IntakeProfileEvent | CheckDismissedEvent | AgentSettingsEvent | ClientErrorEvent | FieldChangeEvent | FillRunEvent | FillFieldEvent | RecalcLayoutEvent | AiAuditEvent} UsageEvent
  */
 
 // ---------------------------------------------------------------------------------------------

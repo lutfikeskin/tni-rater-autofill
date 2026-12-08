@@ -7,6 +7,7 @@ import {
   DECISIONS_POLICY_VERSION,
   MAX_QUESTIONS,
   MAX_CHOICE_OPTIONS,
+  MAX_REQUEST_CHARS,
   DEFAULT_THRESHOLDS,
   NOTE_TRAP_DETECTORS,
   isDecisionsProxyUnavailable,
@@ -490,4 +491,208 @@ test('providers.settingsFrom uses single OpenAI key and keeps enumerable Luna sh
   assert.equal(typeof providerReviewNotesWithDecisions, 'function');
   assert.equal(typeof providerReviewDriverNamesWithDecisions, 'function');
   assert.ok(RequestTooLarge.prototype instanceof AssistError);
+});
+
+test('unit row intakePath (drivers[0].cdl, vehicles[1].type) populates evidenceSources, cited, and autoOk', () => {
+  const rec = {
+    ...sampleRecord,
+    vehicles: [
+      { year: '2022', make: 'Freightliner', type: 'Tractor' },
+      { year: '2023', make: 'Kenworth', type: 'Box Truck', vin: '1XKAD49X0PJ123456' },
+    ],
+  };
+  const driverItem = {
+    id: 'f1',
+    key: 'q_cdl',
+    label: 'Does driver hold a commercial driver license?',
+    section: 'Drivers',
+    controlKind: 'radio',
+    options: ['Yes', 'No'],
+    applyable: true,
+    rulePath: 'drivers[0].cdl',
+    current: null,
+  };
+  const vehicleItem = {
+    id: 'f2',
+    key: 'q_veh_type',
+    label: '2023 Kenworth body style',
+    section: 'Vehicles',
+    controlKind: 'select',
+    options: ['Tractor', 'Box Truck'],
+    applyable: true,
+    rulePath: 'vehicles[1].type',
+    current: null,
+  };
+  const built = buildDecisionsRequest([driverItem, vehicleItem], {
+    carrier: 'progressive',
+    page: 'Drivers & Vehicles',
+    record: rec,
+    active: { drivers: 0, vehicles: 0 },
+  });
+
+  assert.equal(built.fields.f1.intakeValue, true);
+  assert.equal(built.fields.f2.intakeValue, 'Box Truck');
+  assert.equal(built.body.input.includes('1XKAD49X0PJ123456'), false, 'VIN must stay stripped from scopedIntake');
+
+  const resp1 = makePageResponse('f1', {
+    pick: 'o0',
+    pickProbs: [
+      { value: 'o0', probability: 0.96 },
+      { value: 'o1', probability: 0.03 },
+      { value: LEAVE, probability: 0.01 },
+    ],
+  });
+  const resp2 = makePageResponse('f2', {
+    pick: 'o1',
+    pickProbs: [
+      { value: 'o1', probability: 0.95 },
+      { value: 'o0', probability: 0.04 },
+      { value: LEAVE, probability: 0.01 },
+    ],
+  });
+  const parsed = parseDecisionsResponse(
+    { model: DECISIONS_MODEL, answers: [...resp1.answers, ...resp2.answers] },
+    [driverItem, vehicleItem],
+    built,
+  );
+
+  assert.equal(parsed[0].choice, 'Yes');
+  assert.deepEqual(parsed[0].evidenceSources, [{ basis: 'intake', path: 'drivers[0].cdl', value: true }]);
+  assert.ok(parsed[0].cited.length === 1);
+  assert.equal(parsed[0].autoOk, true);
+
+  assert.equal(parsed[1].choice, 'Box Truck');
+  assert.deepEqual(parsed[1].evidenceSources, [{ basis: 'intake', path: 'vehicles[1].type', value: 'Box Truck' }]);
+  assert.ok(parsed[1].cited.length === 1);
+  assert.equal(parsed[1].autoOk, true);
+});
+
+test('12-item Progressive batch stays under 240_000 chars and suggestWithDecisions splits oversized batches', async () => {
+  const twelveItems = Array.from({ length: 12 }, (_, i) => ({
+    ...sampleItem,
+    id: `f${i + 1}`,
+    key: `q_item_${i + 1}`,
+    label: `Operations question ${i + 1}?`,
+  }));
+  const built = buildDecisionsRequest(twelveItems, {
+    carrier: 'progressive',
+    page: 'Operations',
+    record: sampleRecord,
+    active: { drivers: 0, vehicles: 0 },
+  });
+  const wireLen = JSON.stringify(built.body).length;
+  assert.ok(wireLen <= MAX_REQUEST_CHARS, `expected ${wireLen} <= ${MAX_REQUEST_CHARS}`);
+  assert.ok(wireLen < 240_000, `expected ${wireLen} < 240_000 (server DECISIONS_MAX_CHARS)`);
+
+  // Adaptive splitting: create 4 items with very long options so all 4 exceed MAX_REQUEST_CHARS together,
+  // but smaller batches succeed.
+  const longOpts = Array.from({ length: 200 }, (_, i) => `Option ${i} ${'x'.repeat(300)}`);
+  const heavyItems = Array.from({ length: 4 }, (_, i) => ({
+    ...sampleItem,
+    id: `h${i + 1}`,
+    key: `q_heavy_${i + 1}`,
+    options: longOpts,
+  }));
+  assert.throws(
+    () => buildDecisionsRequest(heavyItems, { carrier: 'progressive', page: 'Operations', record: sampleRecord }),
+    RequestTooLarge,
+  );
+  /** @type {number[]} */
+  const batchSizes = [];
+  const res = await suggestWithDecisions(heavyItems, {
+    carrier: 'progressive',
+    page: 'Operations',
+    record: sampleRecord,
+  }, { apiKey: 'sk-test' }, {
+    call: async ({ body }) => {
+      const ids = [...new Set(body.questions.map((q) => q.name.split('__')[0]))];
+      batchSizes.push(ids.length);
+      return /** @type {any} */ ({
+        model: DECISIONS_MODEL,
+        answers: ids.flatMap((id) => makePageResponse(id).answers),
+        usage: { input_tokens: 100, output_tokens: 10, total_tokens: 110 },
+      });
+    },
+  });
+  assert.equal(res.suggestions.length, 4);
+  assert.ok(batchSizes.length > 1, 'oversized batch should be adaptively split');
+  assert.equal(batchSizes.reduce((a, b) => a + b, 0), 4);
+});
+
+test('verifyWithDecisions sets err.code === "stale" and err.usage before and after call', async () => {
+  const suggestions = [{ ...sampleItem, choice: 'No', leave: false, autoOk: true, verified: true }];
+
+  // Stale before call
+  await assert.rejects(
+    () => verifyWithDecisions(suggestions, { carrier: 'progressive', record: sampleRecord }, { apiKey: 'sk-test' }, {
+      isStale: () => true,
+      call: async () => { throw new Error('should not call'); },
+    }),
+    (err) => err instanceof AssistError
+      && /** @type {any} */ (err).code === 'stale'
+      && /** @type {any} */ (err).usage?.modelCalls === 0,
+  );
+
+  // Stale after call
+  let calls = 0;
+  await assert.rejects(
+    () => verifyWithDecisions(suggestions, { carrier: 'progressive', record: sampleRecord }, { apiKey: 'sk-test' }, {
+      isStale: () => calls > 0,
+      call: async () => {
+        calls++;
+        return /** @type {any} */ ({
+          model: DECISIONS_MODEL,
+          answers: [
+            { type: 'predicate', name: 'f1__supported', probability: 0.95 },
+            { type: 'predicate', name: 'f1__conflicts_with_notes', probability: 0.05 },
+            { type: 'predicate', name: 'f1__is_unsupported_client_fact', probability: 0.02 },
+          ],
+          usage: { input_tokens: 150, output_tokens: 6, total_tokens: 156 },
+        });
+      },
+    }),
+    (err) => err instanceof AssistError
+      && /** @type {any} */ (err).code === 'stale'
+      && /** @type {any} */ (err).usage?.tokensIn === 150
+      && /** @type {any} */ (err).usage?.modelCalls === 1,
+  );
+});
+
+test('decisionsNotesWarnings suppresses false-positive ai.years-in-business when stated years equal intakeYears', () => {
+  const base = {
+    ntl: false,
+    generalLiability: false,
+    coverageChange: false,
+    yearsStated: true,
+    driverExclusion: false,
+    ownerNotDriving: false,
+    trailerInterchange: false,
+    filingsMentioned: false,
+    priorLapse: false,
+    ownershipSplit: false,
+    businessYears: null,
+    businessSince: null,
+    probabilities: { ntl: 0, generalLiability: 0, coverageChange: 0, yearsStated: 0.95 },
+    confidences: { ntl: 1, generalLiability: 1, coverageChange: 1, yearsStated: 0.95 },
+  };
+
+  // Explicit businessYears === intakeYears -> no warning
+  const matchExplicit = decisionsNotesWarnings([{ ...base, line: 'Operating for 4 years.', businessYears: 4 }], { intakeYears: 4, year: 2026 });
+  assert.equal(matchExplicit.some((w) => w.code === 'ai.years-in-business'), false);
+
+  // Parsed from line text === intakeYears -> no warning
+  const matchParsed = decisionsNotesWarnings([{ ...base, line: 'In business for 4 years.' }], { intakeYears: 4, year: 2026 });
+  assert.equal(matchParsed.some((w) => w.code === 'ai.years-in-business'), false);
+
+  // Parsed start year === intakeYears -> no warning
+  const matchSince = decisionsNotesWarnings([{ ...base, line: 'Business established in 2022.' }], { intakeYears: 4, year: 2026 });
+  assert.equal(matchSince.some((w) => w.code === 'ai.years-in-business'), false);
+
+  // Different years -> emits warning
+  const mismatch = decisionsNotesWarnings([{ ...base, line: 'In business for 7 years.' }], { intakeYears: 4, year: 2026 });
+  assert.equal(mismatch.some((w) => w.code === 'ai.years-in-business'), true);
+
+  // Blank intakeYears -> emits warning
+  const blankIntake = decisionsNotesWarnings([{ ...base, line: 'In business for 4 years.' }], { intakeYears: null, year: 2026 });
+  assert.equal(blankIntake.some((w) => w.code === 'ai.years-in-business'), true);
 });

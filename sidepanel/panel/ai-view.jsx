@@ -147,11 +147,17 @@ function guardianHolder() {
   const node = document.createElement('div');
   node.className = 'guardian-holder';
   const root = createRoot(node);
+  let removed = false;
   return {
     node,
-    get isConnected() { return node.isConnected; },
-    say(card) { flushSync(() => root.render(<GuardianCard card={card} />)); },
-    remove() { root.unmount(); node.remove(); },
+    get isConnected() { return !removed && node.isConnected; },
+    say(card) { if (!removed) flushSync(() => root.render(<GuardianCard card={card} />)); },
+    remove() {
+      if (removed) return;
+      removed = true;
+      root.unmount();
+      node.remove();
+    },
   };
 }
 
@@ -166,11 +172,17 @@ function routerHolder() {
   const node = document.createElement('div');
   node.className = 'router-holder';
   const root = createRoot(node);
+  let removed = false;
   return {
     node,
-    get isConnected() { return node.isConnected; },
-    say(card) { flushSync(() => root.render(<RouterCard card={card} />)); },
-    remove() { root.unmount(); node.remove(); },
+    get isConnected() { return !removed && node.isConnected; },
+    say(card) { if (!removed) flushSync(() => root.render(<RouterCard card={card} />)); },
+    remove() {
+      if (removed) return;
+      removed = true;
+      root.unmount();
+      node.remove();
+    },
   };
 }
 

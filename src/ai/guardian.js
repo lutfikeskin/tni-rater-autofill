@@ -13,7 +13,7 @@ export const GUARDIAN_POLICY_VERSION = 'openai-guardian-v1';
 export const GUARDIAN_DEFAULT_THRESHOLD = 0.75;
 export const MAX_GUARDIAN_FIELDS = 40;
 
-const PRIVATE_FIELD_LABEL = /\b(name|names|address|street|city|zip|phone|e-?mail|birth|dob|vin|licen[cs]e|plate|ssn|fein|ein|policy (number|no|#)|account|routing|password|cvv|card (number|no))\b/i;
+const PRIVATE_FIELD_LABEL = /\b(?:(?:name|names|address|street|city|zip|phone|e-?mail|birth|dob|vin|licen[cs]e|plate|ssn|fein|ein|account|routing|usdot|password|cvv|card (?:number|no))\b|(?:policy|dot|mc) (?:number\b|no\b|#))/i;
 
 /** @type {ReadonlyArray<{ id: string, code: string, label: string, severity: 'high' | 'medium', instruction: string, msg: string }>} */
 export const COVERAGE_CHECKS = Object.freeze([
@@ -192,7 +192,7 @@ function sanitizeEnteredAnswers(enteredAnswers, record) {
     if (!rawLabel || rawAnswer == null || String(rawAnswer).trim() === '') continue;
     const rawSection = entry.section ? String(entry.section).replace(/\s+/g, ' ').trim() : null;
     const checkText = `${rawSection ?? ''} ${rawLabel}`;
-    if (neverReason({ section: rawSection, label: rawLabel, controlKind: entry.controlKind ?? 'select' }) || PRIVATE_FIELD_LABEL.test(checkText)) {
+    if (neverReason({ section: rawSection, label: rawLabel, controlKind: entry.controlKind ?? 'text' }) || PRIVATE_FIELD_LABEL.test(checkText)) {
       continue;
     }
     const label = clip(rawLabel, 120);

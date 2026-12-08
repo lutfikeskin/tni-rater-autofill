@@ -6,6 +6,8 @@ import {
   runIntakeRouter,
 } from '../../sidepanel/panel/decisions-assist.js';
 import { RouterCard, routerHolder } from '../../sidepanel/panel/ai-view.jsx';
+import { mountChecks } from '../../sidepanel/panel/checks-view.jsx';
+import { panelStore } from '../../sidepanel/panel/state-store.js';
 
 afterEach(cleanup);
 
@@ -164,6 +166,48 @@ describe('assistPageWithDecisions (fast Decisions verification & fallback)', () 
     expect(res?.suggestions[0].choice).toBe('No');
     expect(res?.suggestions[0].autoOk).toBe(false);
     expect(res?.crossModelVerified).toBe(false);
+  });
+
+  test('non-stale verification error with error.usage merges spent tokens alongside demoted suggestions', async () => {
+    const suggest = vi.fn(async () => ({
+      suggestions: [{ id: 'q0', choice: 'No', leave: false, autoOk: true, verified: true }],
+      tokensIn: 500,
+      tokensOut: 80,
+      cachedTokens: 100,
+      reasoningTokens: 20,
+      cacheWriteTokens: 10,
+      modelCalls: 1,
+    }));
+    const verifyWithDecisions = vi.fn(async () => {
+      const err = new Error('Malformed JSON after Decisions response');
+      /** @type {any} */ (err).usage = {
+        tokensIn: 240,
+        tokensOut: 12,
+        cachedTokens: 40,
+        reasoningTokens: 5,
+        cacheWriteTokens: 0,
+        modelCalls: 1,
+      };
+      throw err;
+    });
+
+    const res = await assistPageWithDecisions(
+      [sampleItem],
+      sampleContext,
+      { ready: true, decisionsReady: true },
+      { suggest, suggestWithDecisions: vi.fn(), verifyWithDecisions },
+    );
+
+    expect(res?.suggestions[0].choice).toBe('No');
+    expect(res?.suggestions[0].autoOk).toBe(false);
+    expect(res?.suggestions[0].crossModelVerified).toBe(false);
+    expect(res?.crossModelVerified).toBe(false);
+    expect(res?.tokensIn).toBe(740);
+    expect(res?.tokensOut).toBe(92);
+    expect(res?.cachedTokens).toBe(140);
+    expect(res?.reasoningTokens).toBe(25);
+    expect(res?.cacheWriteTokens).toBe(10);
+    expect(res?.modelCalls).toBe(2);
   });
 
   test('transient error whose message mentions 404 without numeric status 404/501 still demotes autoOk', async () => {
@@ -357,5 +401,56 @@ describe('Intake Class & Carrier Appetite Router', () => {
     expect(routerCardFromResult(null)).toBeNull();
     const { container } = render(<RouterCard card={null} />);
     expect(container.childElementCount).toBe(0);
+  });
+
+  test('routerHolder mounted inside #check-view outside #warnings survives Checks focus/all-checks toggles and unmounts cleanly', () => {
+    const checkView = document.createElement('section');
+    checkView.id = 'check-view';
+    document.body.append(checkView);
+    panelStore.setState({
+      checksAll: false,
+      intake: { stats: { filled: 10 } },
+      detailsOpen: false,
+      checks: {
+        title: 'Check the intake',
+        sub: '2 items to check',
+        cards: [
+          { i: 0, done: false, title: 'Years in business', msg: 'Confirm years', lookRight: () => {} },
+          { i: 1, done: false, title: 'Cargo', msg: 'Confirm cargo', lookRight: () => {} },
+        ],
+        cleanup: [],
+        later: () => {},
+      },
+    }, true);
+
+    mountChecks(checkView, {
+      openDetails: () => {},
+      showAll: () => panelStore.setState({ checksAll: true }),
+      showOne: () => panelStore.setState({ checksAll: false }),
+    });
+
+    const holder = routerHolder();
+    checkView.prepend(holder.node);
+    holder.say(routerCardFromResult(sampleRoute, { onDismiss: () => holder.remove() }));
+
+    expect(holder.isConnected).toBe(true);
+    expect(checkView.querySelector('#warnings .router-holder')).toBeNull();
+    expect(checkView.querySelector(':scope > .router-holder')).toBe(holder.node);
+
+    // Toggle focus mode -> full-list mode -> focus mode: router card stays connected.
+    fireEvent.click(/** @type {HTMLButtonElement} */ (checkView.querySelector('#see-all-checks')));
+    expect(holder.isConnected).toBe(true);
+    expect(checkView.querySelector('#one-check-mode')).not.toBeNull();
+    expect(holder.node.textContent).toContain('Recommended carrier order');
+
+    fireEvent.click(/** @type {HTMLButtonElement} */ (checkView.querySelector('#one-check-mode')));
+    expect(holder.isConnected).toBe(true);
+    expect(holder.node.textContent).toContain('Recommended carrier order');
+
+    // Removing unmounts cleanly and is idempotent.
+    holder.remove();
+    holder.remove();
+    expect(holder.isConnected).toBe(false);
+    checkView.remove();
   });
 });

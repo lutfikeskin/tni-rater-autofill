@@ -26,7 +26,7 @@ export const SUPERSEDED_NOTES_CODES = Object.freeze([
 ]);
 
 /**
- * @typedef {{ id: string, key: string | null, label: string, section: string | null, value: string, path: string | null, source: 'filled' | 'kept' | 'snapshot' }} EnteredAnswer
+ * @typedef {{ id: string, key: string | null, label: string, section: string | null, value: string, path: string | null, controlKind: string | null, source: 'filled' | 'kept' | 'snapshot' }} EnteredAnswer
  * @typedef {{ code: string, category: 'coverage' | 'contradiction' | 'field' | string, severity: 'high' | 'medium' | string, label?: string, fieldId?: string, key?: string, path?: string, answer?: string, probability?: number, confidence?: number, msg: string }} GuardianFinding
  * @typedef {{ findings: GuardianFinding[], riskScore: number | null, riskConfidence: number | null, clean: boolean, checked: number, tokensIn?: number, tokensOut?: number, cachedTokens?: number, reasoningTokens?: number, cacheWriteTokens?: number, modelCalls?: number, ms?: number }} GuardianResult
  * @typedef {{ tone: string, title: string, text: string | null, notes: string[], sections: { heading: string | null, items: string[] }[], compare: [string, string][], actions: { label: string, className: string, onClick: () => void }[], role?: string }} GuardianCardData
@@ -72,7 +72,7 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
     const dedupeKey = entry.key ? `k:${entry.key}` : `l:${label.toLowerCase()}`;
     const existing = byId.get(dedupeKey);
     if (existing) {
-      // Prefer explicit fill/kept answers over raw snapshot reads, keeping path/section when known.
+      // Prefer explicit fill/kept answers over raw snapshot reads, keeping path/section/controlKind when known.
       if (existing.source === 'snapshot' && entry.source !== 'snapshot') {
         byId.set(dedupeKey, {
           ...existing,
@@ -81,6 +81,12 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
           value,
           section: entry.section || existing.section,
           path: entry.path || existing.path,
+          controlKind: entry.controlKind || existing.controlKind || null,
+        });
+      } else if (!existing.controlKind && entry.controlKind) {
+        byId.set(dedupeKey, {
+          ...existing,
+          controlKind: entry.controlKind,
         });
       }
       return;
@@ -93,6 +99,7 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
       section: entry.section ? cleanText(entry.section) : null,
       value,
       path: entry.path || null,
+      controlKind: entry.controlKind || null,
       source: entry.source,
     });
   };
@@ -107,6 +114,7 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
         section: item.section ?? null,
         value: item.now ?? item.shown ?? item.value ?? '',
         path: item.path ?? null,
+        controlKind: item.controlKind ?? item.kind ?? null,
         source: 'filled',
       });
     }
@@ -118,6 +126,7 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
         section: item.section ?? null,
         value: item.now ?? item.shown ?? item.value ?? '',
         path: item.path ?? null,
+        controlKind: item.controlKind ?? item.kind ?? null,
         source: 'kept',
       });
     }
@@ -133,6 +142,7 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
         section: field.section ?? null,
         value,
         path: field.rulePath ?? field.path ?? null,
+        controlKind: field.kind ?? field.controlKind ?? null,
         source: 'snapshot',
       });
     }
@@ -282,6 +292,74 @@ function mergeTrapWarnings(primaryWarnings, decisionsWarnings) {
 }
 
 /**
+ * Resolve numeric operating years from a Decisions notes result or line using `parseBusinessYearsFromLine`.
+ * @param {any} item
+ * @param {number} currentYear
+ * @returns {number | null}
+ */
+function resolvedBusinessYears(item, currentYear) {
+  if (!item) return null;
+  if (typeof item.businessYears === 'number' && Number.isFinite(item.businessYears)) return item.businessYears;
+  if (typeof item.businessSince === 'number' && Number.isFinite(item.businessSince)) return currentYear - item.businessSince;
+  const parsed = parseBusinessYearsFromLine(item.line, currentYear);
+  if (!parsed) return null;
+  if (parsed.businessYears != null) return parsed.businessYears;
+  if (parsed.businessSince != null) return currentYear - parsed.businessSince;
+  return null;
+}
+
+/**
+ * Filter out false-positive `ai.years-in-business` warnings whose parsed operating years match the intake.
+ * @param {any} dec
+ * @param {any} record
+ * @param {number} currentYear
+ */
+function filterMatchingYearsWarnings(dec, record, currentYear) {
+  const rawIntake = record?.applicant?.yearsInBusiness ?? record?.applicant?.yearsExperience ?? null;
+  const intakeYears = typeof rawIntake === 'number' && Number.isFinite(rawIntake)
+    ? rawIntake
+    : (typeof rawIntake === 'string' && /^\d+$/.test(rawIntake.trim()) ? Number(rawIntake.trim()) : null);
+  if (intakeYears == null || !Array.isArray(dec?.warnings) || !dec.warnings.length) return dec;
+  const results = Array.isArray(dec?.results) ? dec.results : [];
+  const filtered = dec.warnings.filter((w) => {
+    if (w?.code !== 'ai.years-in-business') return true;
+    const matchedResult = (w.line ? results.find((r) => r?.line === w.line) : null)
+      ?? results.find((r) => r?.yearsStated === true);
+    const parsed = resolvedBusinessYears(
+      matchedResult ?? (w.line ? { line: w.line } : null),
+      currentYear,
+    );
+    return parsed == null || parsed !== intakeYears;
+  });
+  if (filtered.length === dec.warnings.length) return dec;
+  return {
+    ...dec,
+    warnings: filtered,
+    flagged: typeof dec.flagged === 'number'
+      ? Math.max(0, dec.flagged - (dec.warnings.length - filtered.length))
+      : filtered.length,
+  };
+}
+
+/**
+ * Add usage counters from an error (`error.usage`) onto a fallback result so spent tokens are not lost.
+ * @param {any} result
+ * @param {unknown} error
+ */
+function addErrorUsage(result, error) {
+  const u = error && typeof error === 'object' ? /** @type {any} */ (error).usage : null;
+  if (!u || typeof u !== 'object') return result;
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+  const out = { ...result };
+  for (const k of ['tokensIn', 'tokensOut', 'modelCalls', 'cachedTokens', 'reasoningTokens', 'cacheWriteTokens']) {
+    if (u[k] != null || result?.[k] != null) {
+      out[k] = num(result?.[k]) + num(u[k]);
+    }
+  }
+  return out;
+}
+
+/**
  * Run Decisions-first intake notes triage, falling back cleanly to the generative assistant
  * when Decisions is unavailable, errors out, or flags `yearsStated` without a regex-parseable number.
  * @param {any} record
@@ -290,10 +368,11 @@ function mergeTrapWarnings(primaryWarnings, decisionsWarnings) {
  */
 export async function triageNotes(record, cfg, { reviewNotesWithDecisions, reviewNotes, redact, today = new Date() }) {
   const opts = { ...(redact ? { redact } : {}), today };
+  const currentYear = today.getFullYear();
   if (cfg?.decisionsReady) {
     try {
       const dec = await reviewNotesWithDecisions(record, cfg, opts);
-      if (needsYearsExtractionFallback(dec?.results, today.getFullYear()) && cfg?.ready) {
+      if (needsYearsExtractionFallback(dec?.results, currentYear) && cfg?.ready) {
         try {
           const gen = await reviewNotes(record, cfg, opts);
           return {
@@ -308,16 +387,18 @@ export async function triageNotes(record, cfg, { reviewNotesWithDecisions, revie
             model: cfg.model,
             engine: 'fallback',
           };
-        } catch {
-          // If generative fallback fails, keep the valid Decisions review.
-          return { ...dec, model: DECISIONS_MODEL, engine: 'decisions' };
+        } catch (genError) {
+          // If generative fallback fails, keep the valid Decisions review and any spent tokens.
+          const cleaned = filterMatchingYearsWarnings(dec, record, currentYear);
+          return { ...addErrorUsage(cleaned, genError), model: DECISIONS_MODEL, engine: 'decisions' };
         }
       }
-      return { ...dec, model: DECISIONS_MODEL, engine: 'decisions' };
+      const cleaned = filterMatchingYearsWarnings(dec, record, currentYear);
+      return { ...cleaned, model: DECISIONS_MODEL, engine: 'decisions' };
     } catch (error) {
       if (!cfg?.ready) throw error;
       const gen = await reviewNotes(record, cfg, opts);
-      return { ...gen, model: cfg.model, engine: 'fallback' };
+      return { ...addErrorUsage(gen, error), model: cfg.model, engine: 'fallback' };
     }
   }
   if (!cfg?.ready) return null;
@@ -340,7 +421,7 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
     } catch (error) {
       if (!cfg?.ready) throw error;
       const gen = await reviewDriverNames(record, cfg);
-      return { ...gen, model: cfg.model, engine: 'fallback' };
+      return { ...addErrorUsage(gen, error), model: cfg.model, engine: 'fallback' };
     }
   }
   if (!cfg?.ready) return null;
@@ -423,8 +504,11 @@ export async function runQuoteAudit({
     if (card && typeof onCard === 'function') onCard(card);
     return { result, card };
   } catch (error) {
-    const rawMsg = cleanText((/** @type {any} */ (error)?.message ?? error) || 'Quote audit failed.');
-    const isUnconfigured = /** @type {any} */ (error)?.status === 501 || /\b501\b/.test(rawMsg);
+    const err = /** @type {any} */ (error);
+    const rawMsg = cleanText((err?.message ?? error) || 'Quote audit failed.');
+    const isUnconfigured = err?.status === 501 || err?.status === 404 || /\b501\b/.test(rawMsg);
+    const usage = err?.usage && typeof err.usage === 'object' ? err.usage : null;
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
     let safeMsg = '';
     try {
       safeMsg = redactor(redactionTerms(record))(rawMsg).slice(0, 200);
@@ -440,13 +524,13 @@ export async function runQuoteAudit({
         riskScore: null,
         riskConfidence: null,
         codes: [],
-        tokensIn: 0,
-        tokensOut: 0,
-        modelCalls: 0,
+        tokensIn: num(usage?.tokensIn),
+        tokensOut: num(usage?.tokensOut),
+        modelCalls: num(usage?.modelCalls),
         error: safeMsg,
       });
     }
-    // Fail-closed and non-blocking: stay silent when the server has no Decisions key (501);
+    // Fail-closed and non-blocking: stay silent when the server has no Decisions key (501/404);
     // on transient runtime failures, surface a quiet non-blocking advisory note instead of claiming clean.
     if (isUnconfigured || isStale?.()) {
       return { clean: false, unavailable: true, findings: [], card: null, error: safeMsg };

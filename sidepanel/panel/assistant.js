@@ -11,6 +11,7 @@ import { collectItems, pseudonymizeChoices, AssistError, assistContextKey, stabl
 import { claimsTruncated, firstNameOf } from '../../src/ai/luna.js';
 import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions, routeIntake } from '../../src/ai/providers.js';
 import { $, traced, aiActionCurrent, aiAnswerOrigin, aiCacheSignature, aiCurrentAnswerPresent, aiDecisionBlocks, aiFingerprint, aiItemFingerprint, aiLiveFieldHash, aiOriginRecord, aiQuestionHash, aiRetiredSignatures, aiSafeText, aiSettledOnPage, aiSnapshotFieldMatches, keepJournal, persistAiPending, persistGuardedEdits, snapshotFingerprint, snapshotHashMatches, snapshotsEqual, state, switchOn } from './core.js';
+import { panelStore } from './state-store.js';
 import { logSettings, save } from './intake.js';
 import { agentEdit, openKeyForm, openSettings, render, renderSections, toggleDone } from './record.js';
 import { pageOf, tellRecorder } from './usage.js';
@@ -293,14 +294,50 @@ async function reviewDriverGender({ retry = false } = {}) {
   }
 }
 
+// Active imperative React holders for the intake router and post-fill Semantic Guardian.
+// Tracked so each holder's React root is cleanly unmounted before replacement, when the intake
+// changes or is cleared (preventing cross-client persistence), or when a report is replaced.
+let activeRouterHolder = null;
+let activeRouterIntake = null;
+let activeGuardianHolder = null;
+
+function clearRouterHolder() {
+  if (activeRouterHolder) {
+    try { activeRouterHolder.remove(); } catch { /* already unmounted */ }
+    activeRouterHolder = null;
+  }
+  activeRouterIntake = null;
+}
+
+function clearGuardianHolder() {
+  if (activeGuardianHolder) {
+    try { activeGuardianHolder.remove(); } catch { /* already unmounted */ }
+    activeGuardianHolder = null;
+  }
+}
+
+panelStore.subscribe((next, prev) => {
+  if (next.intake !== prev.intake) {
+    clearRouterHolder();
+    clearGuardianHolder();
+  } else if (next.reportFor !== prev.reportFor && activeGuardianHolder && !activeGuardianHolder.isConnected) {
+    clearGuardianHolder();
+  }
+});
+
 // Quiet, read-only Intake Class & Carrier Appetite Router: runs once per intake when Decisions is ready.
 async function reviewIntakeRouter() {
   const intake = state.intake;
+  if (activeRouterIntake !== intake) clearRouterHolder();
   if (!intake || !partsOf(intake.record).aiReviews || intake.routerReview?.done) return;
   const cfg = await aiSettings();
   if (!cfg.on || !cfg.decisionsReady || state.intake !== intake) return;
   let holder = null;
-  const onDismiss = () => { if (holder) { holder.remove(); holder = null; } };
+  const onDismiss = () => {
+    if (activeRouterHolder === holder) clearRouterHolder();
+    else if (holder) holder.remove();
+    holder = null;
+  };
   const out = await runIntakeRouter({
     record: intake.record,
     cfg,
@@ -309,10 +346,15 @@ async function reviewIntakeRouter() {
     onDismiss,
     onCard: (card) => {
       if (!card || state.intake !== intake) return;
-      const host = $('warnings');
+      // Mount outside React-managed #warnings (as a sibling inside #check-view) so toggling
+      // focus/all-checks mode in Checks never destroys the card or leaks its React root.
+      const host = $('check-view') ?? $('warnings')?.parentElement;
       if (!host) return;
+      clearRouterHolder();
       for (const old of host.querySelectorAll('.router-holder')) old.remove();
       holder = routerHolder();
+      activeRouterHolder = holder;
+      activeRouterIntake = intake;
       host.prepend(holder.node);
       holder.say(card);
     },
@@ -324,6 +366,7 @@ async function reviewIntakeRouter() {
 
 // Reviews of a loaded intake: the claims box, drivers' first names, and quiet appetite router.
 function reviewIntake(opts) {
+  if (activeRouterIntake !== state.intake) clearRouterHolder();
   reviewClaimsBox(opts);
   reviewDriverGender(opts);
   reviewIntakeRouter().catch(() => {});
@@ -365,7 +408,11 @@ async function runGuardian(frames, ctx, cfg, origin) {
   if (isStale()) return;
 
   let holder = null;
-  const onDismiss = () => { if (holder) { holder.remove(); holder = null; } };
+  const onDismiss = () => {
+    if (activeGuardianHolder === holder) clearGuardianHolder();
+    else if (holder) holder.remove();
+    holder = null;
+  };
   await runQuoteAudit({
     record,
     frames,
@@ -382,8 +429,10 @@ async function runGuardian(frames, ctx, cfg, origin) {
       if (!card || isStale()) return;
       const report = $('report');
       if (!report) return;
+      clearGuardianHolder();
       for (const old of report.querySelectorAll('.guardian-holder')) old.remove();
       holder = guardianHolder();
+      activeGuardianHolder = holder;
       const head = report.querySelector('.needs-head');
       if (head) head.before(holder.node); else report.prepend(holder.node);
       holder.say(card);
@@ -545,12 +594,20 @@ function spentOf(e) {
   return Object.fromEntries(keys.filter((k) => Number.isFinite(u[k]) && u[k] >= 0).map((k) => [k, u[k]]));
 }
 
-// Why Luna left questions, as counts (luna.js leaveWhy): it said information is missing, saw a
-// conflict, chose to leave, cited nothing usable, its answer failed the evidence check, or the
-// question was too large to ask at all.
+// Why Luna left questions, as counts (luna.js / decisions.js leaveWhy): it said information is
+// missing, saw a conflict, chose to leave, cited nothing usable, its answer failed the evidence
+// or confidence check (`unverified` / `lowConfidence`), or the question was too large to ask at all.
 function leaveCounts(suggestions) {
-  const field = { missing: 'leaveMissing', conflict: 'leaveConflict', chose: 'leaveChose', noSource: 'leaveNoSource', unverified: 'leaveUnverified', tooLarge: 'leaveTooLarge' };
-  const out = Object.fromEntries(Object.values(field).map((k) => [k, 0]));
+  const field = {
+    missing: 'leaveMissing',
+    conflict: 'leaveConflict',
+    chose: 'leaveChose',
+    noSource: 'leaveNoSource',
+    unverified: 'leaveUnverified',
+    lowConfidence: 'leaveUnverified',
+    tooLarge: 'leaveTooLarge',
+  };
+  const out = Object.fromEntries([...new Set(Object.values(field))].map((k) => [k, 0]));
   for (const x of suggestions) if (x.leave && field[x.leaveWhy]) out[field[x.leaveWhy]]++;
   return out;
 }

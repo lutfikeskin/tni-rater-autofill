@@ -16,6 +16,7 @@ export const DECISIONS_POLICY_VERSION = 'openai-decisions-v1';
 export const TIMEOUT_MS = 30_000;
 export const MAX_QUESTIONS = 400;
 export const MAX_CHOICE_OPTIONS = 255;
+export const MAX_REQUEST_CHARS = 220_000;
 export const MAX_NOTE_LINES = 20;
 export const MAX_NAMES = 20;
 
@@ -136,6 +137,30 @@ const isPersonalAuto = (context) => context?.record?.product === 'personal-auto'
 
 /** @param {Record<string, string>} map @returns {ChoiceOption[]} */
 const choicesFromMap = (map) => Object.entries(map).map(([value, description]) => ({ value, description }));
+
+/** @param {string} text @param {number} [max] */
+const compactRuleDesc = (text, max = 60) => {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+};
+
+/**
+ * Look up an intake path in `scopedIntake` output, where unit rows live under flat keys
+ * (`facts['drivers[0]']`, `facts['vehicles[1]']`, `facts['trailers[0]']`).
+ * Preserves `scopedIntake`'s redaction and identifier stripping.
+ * @param {Record<string, any>} facts
+ * @param {string} path
+ */
+function scopedIntakeValue(facts, path) {
+  const unit = UNIT_ROW.exec(path);
+  if (unit) {
+    const row = facts[unit[0]];
+    if (row === undefined) return undefined;
+    const rest = path.slice(unit[0].length).replace(/^\./, '');
+    return rest ? intakeValue(row, rest) : row;
+  }
+  return intakeValue(facts, path);
+}
 
 /** @param {any} item @param {any} context */
 function fieldContext(item, context) {
@@ -333,7 +358,7 @@ export function buildDecisionsRequest(items, context, { model = DECISIONS_MODEL 
   const ruleChunks = [];
   if (rules.length > 0 && rules.length <= MAX_RULE_CHUNK) {
     const choices = [
-      ...rules.map((r) => ({ value: r.id, description: r.text })),
+      ...rules.map((r) => ({ value: r.id, description: compactRuleDesc(r.text, 60) })),
       { value: 'none', description: 'No TNI rulebook entry applies to this question.' },
     ];
     ruleChunks.push({ suffix: '__rule', ids: rules.map((r) => r.id), choices });
@@ -341,7 +366,7 @@ export function buildDecisionsRequest(items, context, { model = DECISIONS_MODEL 
     for (let i = 0; i < rules.length; i += MAX_RULE_CHUNK) {
       const slice = rules.slice(i, i + MAX_RULE_CHUNK);
       const choices = [
-        ...slice.map((r) => ({ value: r.id, description: r.text })),
+        ...slice.map((r) => ({ value: r.id, description: compactRuleDesc(r.text, 60) })),
         { value: 'none', description: 'No TNI rulebook entry in this group applies to this question.' },
       ];
       ruleChunks.push({ suffix: `__rule_${ruleChunks.length}`, ids: slice.map((r) => r.id), choices });
@@ -367,7 +392,7 @@ export function buildDecisionsRequest(items, context, { model = DECISIONS_MODEL 
   for (const item of items) {
     const fctx = fieldContext(item, context);
     const options = Object.fromEntries(item.options.map((label, i) => [`o${i}`, label]));
-    const mappedValue = fctx.intakePath ? intakeValue(facts, fctx.intakePath) : undefined;
+    const mappedValue = fctx.intakePath ? scopedIntakeValue(facts, fctx.intakePath) : undefined;
     fields[item.id] = {
       options,
       intakePath: fctx.intakePath ?? null,
@@ -424,6 +449,9 @@ export function buildDecisionsRequest(items, context, { model = DECISIONS_MODEL 
 
   /** @type {DecisionsRequestBody} */
   const body = { model, input: JSON.stringify(state), questions };
+  if (JSON.stringify(body).length > MAX_REQUEST_CHARS) {
+    throw new RequestTooLarge('This page has too much context for one AI assistant request. Answer it manually.');
+  }
   return { body, fields, facts, ruleChunks, ruleMap, active, carrier: context?.carrier ?? null, model };
 }
 
@@ -702,9 +730,24 @@ export async function suggestWithDecisions(items, context, config, {
   try {
     /** @type {any[]} */
     const suggestions = [];
+    /** @type {any[][]} */
+    const queue = [];
     for (let i = 0; i < items.length; i += BATCH_SIZE) {
-      const batch = items.slice(i, i + BATCH_SIZE);
-      const built = buildDecisionsRequest(batch, context, { model });
+      queue.push(items.slice(i, i + BATCH_SIZE));
+    }
+    while (queue.length) {
+      const batch = /** @type {any[]} */ (queue.shift());
+      let built;
+      try {
+        built = buildDecisionsRequest(batch, context, { model });
+      } catch (e) {
+        if (e instanceof RequestTooLarge && batch.length > 1) {
+          const mid = Math.ceil(batch.length / 2);
+          queue.unshift(batch.slice(0, mid), batch.slice(mid));
+          continue;
+        }
+        throw e;
+      }
       fresh();
       const started = Date.now();
       let json = null;
@@ -908,6 +951,27 @@ export function parseDecisionsNotesResponse(json, { lines, ids }, { thresholds =
   });
 }
 
+/** @param {any} x @param {number} year @returns {number | null} */
+function statedYearsFrom(x, year) {
+  if (typeof x?.businessYears === 'number' && Number.isFinite(x.businessYears)) return x.businessYears;
+  if (typeof x?.businessSince === 'number' && Number.isFinite(x.businessSince)) return year - x.businessSince;
+  const line = String(x?.line ?? '');
+  if (!line || /\b\d{1,2}\s*(?:-|–|—|to)\s*\d{1,2}\s*(?:years?|yrs?)\b/i.test(line)) return null;
+  const yearMatches = [...line.matchAll(/\b(\d{1,2})\s*(?:\+?\s*)?(?:years?|yrs?)\b/gi)];
+  const sinceMatches = [...line.matchAll(/\b(?:since|est\.?|established|started|opened|founded)\s*(?:in\s*)?((?:19|20)\d{2})\b/gi)];
+  /** @type {Set<number>} */
+  const found = new Set();
+  for (const m of yearMatches) {
+    const n = Number(m[1]);
+    if (Number.isFinite(n) && n >= 0 && n <= 120) found.add(n);
+  }
+  for (const m of sinceMatches) {
+    const diff = year - Number(m[1]);
+    if (Number.isFinite(diff) && diff >= 0 && diff <= 120) found.add(diff);
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
 /**
  * Turn parsed Decisions notes results into Intake check items (compatible with `notesWarnings`,
  * plus `yearsStated` and the 6 additional note-trap detectors).
@@ -917,7 +981,12 @@ export function parseDecisionsNotesResponse(json, { lines, ids }, { thresholds =
 export function decisionsNotesWarnings(results, review = {}) {
   /** @type {any[]} */
   const warnings = notesWarnings(results, review);
-  const yearsLine = results.find((x) => x.yearsStated === true);
+  const year = typeof review.year === 'number' ? review.year : new Date().getFullYear();
+  const yearsLine = results.find((x) => {
+    if (x.yearsStated !== true) return false;
+    const stated = statedYearsFrom(x, year);
+    return stated == null || review.intakeYears == null || stated !== review.intakeYears;
+  });
   if (yearsLine && !warnings.some((w) => w.code === 'ai.years-in-business')) {
     warnings.push({
       line: yearsLine.line,
@@ -1244,13 +1313,19 @@ export async function verifyWithDecisions(suggestions, context, config, {
       modelCalls: 0,
     };
   }
-  if (isStale()) throw new AssistError('The page or intake changed. Run Fill again for fresh suggestions.');
-  const json = await call({ apiKey: config?.apiKey, proxy: config?.proxy, body: built.body });
   /** @type {DecisionsUsage} */
   const spent = { tokensIn: 0, tokensOut: 0, modelCalls: 0, reasoningTokens: 0, cachedTokens: 0, cacheWriteTokens: 0 };
+  if (isStale()) {
+    const err = new AssistError('The page or intake changed. Run Fill again for fresh suggestions.');
+    /** @type {any} */ (err).code = 'stale';
+    /** @type {any} */ (err).usage = spent;
+    throw err;
+  }
+  const json = await call({ apiKey: config?.apiKey, proxy: config?.proxy, body: built.body });
   addUsage(spent, json);
   if (isStale()) {
     const err = new AssistError('The page or intake changed. Run Fill again for fresh suggestions.');
+    /** @type {any} */ (err).code = 'stale';
     /** @type {any} */ (err).usage = spent;
     throw err;
   }

@@ -159,3 +159,19 @@ test('auditQuote runs end-to-end and fails closed on staleness', async () => {
     AssistError,
   );
 });
+
+test('buildGuardianRequest filters USDOT, DOT #, MC numbers, and unknown-controlKind typed IDs from body.input', () => {
+  const answersWithIds = [
+    { id: 'cov1', key: 'q_liab', label: 'Combined Single Limit', section: 'Coverage', answer: '$1,000,000' },
+    { id: 'dot1', key: 'q_usdot', label: 'USDOT Number', section: 'Business', answer: '3456789' },
+    { id: 'dot2', key: 'q_dot', label: 'DOT #', section: 'Business', answer: '7654321', controlKind: 'select' },
+    { id: 'mc1', key: 'q_mc', label: 'MC Number', section: 'Business', answer: 'MC-998877' },
+    { id: 'tax1', key: 'q_tax', label: 'Tax ID', section: 'Business', answer: '12-3456789' },
+  ];
+  const built = buildGuardianRequest(sampleRecord, answersWithIds, { carrier: 'progressive', page: 'Business' });
+  assert.deepEqual(built.fields.map((f) => f.id), ['cov1']);
+  assert.equal(built.body.input.includes('3456789'), false, 'USDOT must not reach body.input');
+  assert.equal(built.body.input.includes('7654321'), false, 'DOT # must not reach body.input');
+  assert.equal(built.body.input.includes('MC-998877'), false, 'MC Number must not reach body.input');
+  assert.equal(built.body.input.includes('12-3456789'), false, 'Tax ID with unknown controlKind must not reach body.input');
+});

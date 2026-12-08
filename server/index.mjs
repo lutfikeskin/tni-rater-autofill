@@ -294,8 +294,8 @@ export function startupError({ host, token }) {
 export { COMMON, SCHEMA_VERSION };
 /** @type {Record<string, string[]>} */
 export const EVENT_FIELDS = Object.fromEntries(Object.entries(SHARED_FIELDS).map(([type, fields]) => [type, [...fields]]));
-// Why Luna left a question (src/ai/luna.js leaveWhy).
-const AI_LEAVE_WHY = ['restricted', 'missing', 'conflict', 'chose', 'noSource', 'unverified', 'tooLarge'];
+// Why Luna or Decisions left a question (src/ai/luna.js and src/ai/decisions.js leaveWhy).
+const AI_LEAVE_WHY = ['restricted', 'missing', 'conflict', 'chose', 'noSource', 'unverified', 'tooLarge', 'lowConfidence'];
 for (const [type, fields] of Object.entries(AGENT_DEFAULT_FIELDS)) EVENT_FIELDS[type].push(...fields);
 
 // A quote summary's shape (quote_summary, src/usage-schema.js): its own keys only, text and lists
