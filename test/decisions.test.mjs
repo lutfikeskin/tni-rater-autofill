@@ -11,12 +11,14 @@ import {
   MAX_CHOICE_OPTIONS,
   MAX_NOTE_LINES,
   MAX_NAMES,
+  NOTE_TRAP_DETECTORS,
   callDecisions,
   buildDecisionsRequest,
   parseDecisionsResponse,
   suggestWithDecisions,
   buildDecisionsNotesRequest,
   parseDecisionsNotesResponse,
+  decisionsNotesWarnings,
   reviewNotesWithDecisions,
   buildDecisionsNameRequest,
   parseDecisionsNameResponse,
@@ -379,7 +381,7 @@ test('notes review builds parallel noul detectors, parses flags, and emits compa
   assert.equal(input.formCoverage.ntl, undefined);
   assert.equal(input.formCoverage.gl, undefined);
   assert.equal(input.formCoverage.hasGl, undefined);
-  assert.equal(Object.keys(review.body.questions).length, 16);
+  assert.equal(Object.keys(review.body.questions).length, 4 * (4 + NOTE_TRAP_DETECTORS.length));
 
   const mockJson = {
     answers: {
@@ -428,6 +430,54 @@ test('notes review builds parallel noul detectors, parses flags, and emits compa
 
   // Fail-closed on missing noul answer
   assert.throws(() => parseDecisionsNotesResponse({ answers: {} }, review), AssistError);
+});
+
+test('notes review detects all 6 note-trap flags and emits decisionsNotesWarnings', () => {
+  const record = {
+    coverage: { liability: '$1,000,000' },
+    claims: {
+      text: [
+        'Exclude driver Bob from policy.',
+        'Owner does not drive, dispatches only.',
+        'Needs UIIA trailer interchange.',
+        'Needs MCS-90 filing.',
+        'Prior policy cancelled last month.',
+        'Truck is leased to ABC Carrier.',
+      ].join('\n'),
+    },
+  };
+  const review = buildDecisionsNotesRequest(record);
+  assert.ok(review);
+  assert.equal(review.lines.length, 6);
+
+  /** @type {Record<string, any>} */
+  const answers = {};
+  const trapKeys = NOTE_TRAP_DETECTORS.map((t) => t.key);
+  for (let i = 0; i < 6; i++) {
+    for (const k of ['ntl', 'generalLiability', 'coverageChange', 'yearsStated', ...trapKeys]) {
+      const hit = k === trapKeys[i];
+      answers[`l${i}__${k}`] = {
+        type: 'noul',
+        noul: hit,
+        probabilities: { true: hit ? 0.91 : 0.05, false: hit ? 0.09 : 0.95 },
+        confidence: hit ? 0.91 : 0.95,
+      };
+    }
+  }
+
+  const parsed = parseDecisionsNotesResponse({ answers }, review);
+  assert.equal(parsed[0].driverExclusion, true);
+  assert.equal(parsed[1].ownerNotDriving, true);
+  assert.equal(parsed[2].trailerInterchange, true);
+  assert.equal(parsed[3].filingsMentioned, true);
+  assert.equal(parsed[4].priorLapse, true);
+  assert.equal(parsed[5].ownershipSplit, true);
+
+  const warnings = decisionsNotesWarnings(parsed, review);
+  const codes = warnings.map((w) => w.code);
+  for (const trap of NOTE_TRAP_DETECTORS) {
+    assert.ok(codes.includes(trap.code), `Expected warning code ${trap.code}`);
+  }
 });
 
 test('driver-name review sends first names only, applies threshold, and emits nameWarnings', async () => {

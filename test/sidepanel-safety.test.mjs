@@ -29,6 +29,7 @@ import { quotedCarrierPolicy } from '../src/util.js';
 import { SECTIONS, fieldInfo } from '../src/schema.js';
 import { layoutTransitions } from '../scripts/lib/transitions.mjs';
 import * as realUsageLog from '../sidepanel/usage-log.js';
+import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames } from '../sidepanel/panel/guardian.js';
 import { PANEL_SOURCE } from './panel-source.mjs';
 
 // What the panel says (sidepanel/panel/messages.js) is in every vm context the tests run a panel
@@ -3888,6 +3889,7 @@ function claimsHarness() {
   class AssistError extends Error {}
   const context = {
     state, AssistError, Date, stableJson, redactor: () => (s) => s, redactionTerms: () => [], claimsTruncated: (text) => /LONG/.test(text ?? ''), intakeNotes,
+    SUPERSEDED_NOTES_CODES, triageNotes, reviewNotesWithDecisions: async () => { throw new Error('unexpected decisions call'); },
     aiSettings: async () => ({ on: !state.offline, apiKey: 'k', ready: true, model: 'gpt-6-luna' }),
     reviewNotes: async (record, cfg, opts) => {
       requests.push({ record, opts, reply: t.reply });
@@ -8194,6 +8196,7 @@ function namesHarness() {
   const context = {
     state, AssistError, Date, get: (obj, path) => path.split(/[.[\]]+/).filter(Boolean).reduce((o, k) => o?.[k], obj),
     firstNameOf: (v) => String(v ?? '').trim().split(/\s+/)[0] || null,
+    triageDriverNames, reviewDriverNamesWithDecisions: async () => { throw new Error('unexpected decisions call'); },
     aiSettings: async () => ({ on: !state.offline, names: !state.namesOff, apiKey: state.noKey ? '' : 'k', ready: !state.noKey, model: 'gpt-6-luna' }),
     reviewDriverNames: async (record, cfg) => {
       requests.push({ record: structuredClone(record), cfg });

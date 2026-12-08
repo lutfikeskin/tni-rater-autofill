@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
+import { IssueCard } from './cards-view.jsx';
 
 // A button that puts the AI's answers in (`put`): while they go in it says so and can't be clicked
 // again. `put` returns null when nothing was started (a fill is running: it says so itself).
@@ -134,4 +135,24 @@ function aiHolder() {
   };
 }
 
-export { AiCard, AiHolder, aiHolder };
+// Advisory card for the Semantic Guardian: silent when null, read-only IssueCard when findings exist.
+function GuardianCard({ card }) {
+  if (!card) return null;
+  return <div className="guardian-card"><IssueCard {...card} /></div>;
+}
+
+// A report's quiet holder for Semantic Guardian findings: mounted in #report, removed on dismiss
+// or when a newer report replaces #report.
+function guardianHolder() {
+  const node = document.createElement('div');
+  node.className = 'guardian-holder';
+  const root = createRoot(node);
+  return {
+    node,
+    get isConnected() { return node.isConnected; },
+    say(card) { flushSync(() => root.render(<GuardianCard card={card} />)); },
+    remove() { root.unmount(); node.remove(); },
+  };
+}
+
+export { AiCard, AiHolder, GuardianCard, aiHolder, guardianHolder };

@@ -9,14 +9,15 @@ import { redactor } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { collectItems, pseudonymizeChoices, AssistError, assistContextKey, stableJson, pageAnswers } from '../../src/ai/common.js';
 import { claimsTruncated, firstNameOf } from '../../src/ai/luna.js';
-import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames } from '../../src/ai/providers.js';
+import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions } from '../../src/ai/providers.js';
 import { $, traced, aiActionCurrent, aiAnswerOrigin, aiCacheSignature, aiCurrentAnswerPresent, aiDecisionBlocks, aiFingerprint, aiItemFingerprint, aiLiveFieldHash, aiOriginRecord, aiQuestionHash, aiRetiredSignatures, aiSafeText, aiSettledOnPage, aiSnapshotFieldMatches, keepJournal, persistAiPending, persistGuardedEdits, snapshotFingerprint, snapshotHashMatches, snapshotsEqual, state, switchOn } from './core.js';
 import { logSettings, save } from './intake.js';
 import { agentEdit, openKeyForm, openSettings, render, renderSections, toggleDone } from './record.js';
 import { pageOf, tellRecorder } from './usage.js';
 import { announce, noteChangedAfterDone, recount, renderSteps, scheduleAutoFill, scheduleLayout, tabMaps, viewOf } from './coordinator.js';
 import { drawRow, fillPage, resumeHeldFill, runKit } from './fill.js';
-import { aiHolder } from './ai-view.jsx';
+import { aiHolder, guardianHolder } from './ai-view.jsx';
+import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames, runQuoteAudit } from './guardian.js';
 import { needId, setHead } from './report-rows.js';
 import { renderUsage } from './usage-panel.js';
 import { agentEdited, editScope, hasAgentPageEdit, pageEditScope, tabStep } from './scope.js';
@@ -123,7 +124,7 @@ function ntlPrimaryEdited(intake) {
 function supersedeClaimsItems(intake) {
   const truncated = claimsTruncated(intakeNotes(intake.record));
   intake.warnings.forEach((w, i) => {
-    if (['ai.ntl', 'ai.coverage-change', 'ai.years-in-business', 'ai.gl'].includes(w.code) ||(w.code === 'ai.claims-truncated' && !truncated)) {
+    if (SUPERSEDED_NOTES_CODES.includes(w.code) || (w.code === 'ai.claims-truncated' && !truncated)) {
       if (w.code === 'ai.ntl' && intake.record.claims) intake.record.claims.aiNtl = false;
       intake.warnings[i] = { code: 'ai.claims-superseded', path: w.path, level: 'info', msg: `Earlier AI assistant item, for a claims box or Additional Notes since edited: ${w.msg}` };
     }
@@ -162,7 +163,7 @@ async function reviewClaimsBox({ retry = false } = {}) {
   let again = false;
   try {
     const cfg = await aiSettings();
-    if (!cfg.on || !cfg.ready || state.intake !== intake) return;
+    if (!cfg.on || (!cfg.ready && !cfg.decisionsReady) || state.intake !== intake) return;
     const started = Date.now();
     const read = claimsContext(intake.record);
     // Logged as the quote it began in (as a page review's), also when the intake is replaced
@@ -171,11 +172,17 @@ async function reviewClaimsBox({ retry = false } = {}) {
     const logged = { type: 'ai_suggest', page: 'ClaimsBox', model: cfg.model, session: origin?.id ?? null, intakeId: origin?.intakeId ?? null };
     const failed = intake.warnings.findIndex((w) => w.code === 'ai.claims-review-failed');
     try {
-      const result = await reviewNotes(intake.record, cfg, { redact: redactor(redactionTerms(intake.record)) });
+      const result = await triageNotes(intake.record, cfg, {
+        reviewNotesWithDecisions,
+        reviewNotes,
+        redact: redactor(redactionTerms(intake.record)),
+      });
+      if (!result) return;
+      const usedModel = result.model ?? cfg.model;
       // A replaced intake gets nothing; its quote's log keeps the usage.
       const replaced = state.intake !== intake;
       const changed = !replaced && claimsContext(intake.record) !== read;
-      usage.log({ ...logged, ms: Date.now() - started, items: result.lines, suggested: result.flagged, leave: result.lines - result.flagged,
+      usage.log({ ...logged, model: usedModel, ms: Date.now() - started, items: result.lines, suggested: result.flagged, leave: result.lines - result.flagged,
         tokensIn: result.tokensIn, tokensOut: result.tokensOut, modelCalls: result.modelCalls, reasoningTokens: result.reasoningTokens,
         cachedTokens: result.cachedTokens, cacheWriteTokens: result.cacheWriteTokens,
         ...(replaced ? { error: 'Answer discarded: the intake was replaced.' } : changed ? { error: 'Answer discarded: the claims box or coverages changed.' } : {}) });
@@ -190,7 +197,7 @@ async function reviewClaimsBox({ retry = false } = {}) {
       intake.warnings.push(...result.warnings.filter((w) => !(kept && w.code === 'ai.claims-truncated')));
       // Luna's NTL flag holds Progressive's Rates until the agent answers it, like an NTL mention.
       if (result.warnings.some((w) => w.code === 'ai.ntl') && intake.record.claims) intake.record.claims.aiNtl = true;
-      intake.notesReview = { done: true, model: cfg.model, flagged: result.warnings.length, context: read };
+      intake.notesReview = { done: true, model: usedModel, flagged: result.warnings.length, context: read };
     } catch (e) {
       const msg = e instanceof AssistError ? e.message : 'The claims-box review failed.';
       usage.log({ ...logged, ms: Date.now() - started, ...spentOf(e), error: msg.slice(0, 200) });
@@ -241,18 +248,23 @@ async function reviewDriverGender({ retry = false } = {}) {
   try {
     const cfg = await aiSettings();
     // Its own switch (Check driver names), not Suggest answers: TNI approved it apart (AI-15).
-    if (!cfg.names || !cfg.ready || state.intake !== intake) return;
+    if (!cfg.names || (!cfg.ready && !cfg.decisionsReady) || state.intake !== intake) return;
     const started = Date.now();
     const read = driverNamesContext(intake.record);
     const origin = usage.currentSession();
     const logged = { type: 'ai_suggest', page: 'DriverNames', model: cfg.model, session: origin?.id ?? null, intakeId: origin?.intakeId ?? null };
     const failed = intake.warnings.findIndex((w) => w.code === 'ai.driver-names-failed');
     try {
-      const result = await reviewDriverNames(intake.record, cfg);
+      const result = await triageDriverNames(intake.record, cfg, {
+        reviewDriverNamesWithDecisions,
+        reviewDriverNames,
+      });
+      if (!result) return;
+      const usedModel = result.model ?? cfg.model;
       const replaced = state.intake !== intake;
       const changed = !replaced && driverNamesContext(intake.record) !== read;
       if (result.modelCalls) {
-        usage.log({ ...logged, ms: Date.now() - started, items: result.names, suggested: result.flagged, leave: result.names - result.flagged,
+        usage.log({ ...logged, model: usedModel, ms: Date.now() - started, items: result.names, suggested: result.flagged, leave: result.names - result.flagged,
           tokensIn: result.tokensIn, tokensOut: result.tokensOut, modelCalls: result.modelCalls, reasoningTokens: result.reasoningTokens,
           cachedTokens: result.cachedTokens, cacheWriteTokens: result.cacheWriteTokens,
           ...(replaced ? { error: 'Answer discarded: the intake was replaced.' } : changed ? { error: 'Answer discarded: a driver name changed.' } : {}) });
@@ -262,7 +274,7 @@ async function reviewDriverGender({ retry = false } = {}) {
       if (failed >= 0) intake.warnings[failed] = { code: 'ai.driver-names-reviewed', path: 'drivers', level: 'info', msg: 'The AI assistant checked the drivers\' first names after an earlier failure.' };
       // A driver whose gender the agent set meanwhile keeps it: no item for them.
       intake.warnings.push(...result.warnings.filter((w) => !get(intake.record, w.path)));
-      intake.namesReview = { done: true, model: cfg.model, flagged: result.flagged, context: read };
+      intake.namesReview = { done: true, model: usedModel, flagged: result.flagged, context: read };
     } catch (e) {
       const msg = e instanceof AssistError ? e.message : 'The driver-name check failed.';
       usage.log({ ...logged, ms: Date.now() - started, ...spentOf(e), error: msg.slice(0, 200) });
@@ -306,6 +318,48 @@ async function applyCheckChoice(i, choice) {
   await toggleDone(i, true);
 }
 
+// Quiet, read-only Semantic Guardian audit after a page fill (only when Decisions is ready).
+// Never blocks Continue, never mutates carrier controls, stays silent when clean or on error.
+async function runGuardian(frames, ctx, cfg, origin) {
+  if (!cfg?.on || !cfg?.decisionsReady || !ctx?.intake?.record) return;
+  const record = ctx.intake.record;
+  const active = { ...state.active };
+  const isStale = () => !aiActionCurrent(ctx, [])
+    || ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id);
+  let snapshots = [];
+  try {
+    const snap = await runKit(ctx.tabId, ctx.carrier, () => (globalThis.__raterKit?.decisionSnapshot() ?? null));
+    if (Array.isArray(snap)) snapshots = snap;
+  } catch { /* fall back to fill frames alone */ }
+  if (isStale()) return;
+
+  let holder = null;
+  const onDismiss = () => { if (holder) { holder.remove(); holder = null; } };
+  await runQuoteAudit({
+    record,
+    frames,
+    snapshots,
+    context: { carrier: ctx.carrier?.id ?? null, page: ctx.page ?? null, active },
+    cfg,
+    auditQuote,
+    isStale,
+    origin,
+    practice: !!ctx.carrier?.practice,
+    onDismiss,
+    onLog: (event) => usage.log(event),
+    onCard: (card) => {
+      if (!card || isStale()) return;
+      const report = $('report');
+      if (!report) return;
+      for (const old of report.querySelectorAll('.guardian-holder')) old.remove();
+      holder = guardianHolder();
+      const head = report.querySelector('.needs-head');
+      if (head) head.before(holder.node); else report.prepend(holder.node);
+      holder.say(card);
+    },
+  });
+}
+
 // ctx: { tabId, page, carrier } of the fill these frames came from.
 async function runAssist(frames, ctx) {
   // The quote the review is for: its ai_suggest is logged as that quote's, also when the intake was
@@ -318,6 +372,7 @@ async function runAssist(frames, ctx) {
   ctx = { ...ctx, intake: state.intake, tabUrl: state.tab?.url, contextKey: assistContextKey(record, active, ctx.carrier?.id) };
   const cfg = await aiSettings();
   if (!cfg.on || !record || !aiActionCurrent(ctx, []) || ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id)) return;
+  if (cfg.decisionsReady) runGuardian(frames, ctx, cfg, origin).catch(() => {});
   const provider = PROVIDERS[cfg.provider];
   // Questions the agent (or an applied AI answer) already settled on this page are not asked again.
   const collected = collectItems(frames);

@@ -29,7 +29,7 @@ within hours of approval.
 | Service | `usage-server`, built from `server/Dockerfile` (`RAILWAY_DOCKERFILE_PATH`) |
 | URL | https://usage-server-production.up.railway.app (`/v1/health`) |
 | Storage | volume `usage-data` mounted at `/data` (one JSONL file per day received) |
-| Variables | `RATER_TOKEN` (upload token, also built into the extension; required: with `HOST=0.0.0.0` the server refuses to start without it), `RATER_ADMIN_TOKEN` (reading the logs, and the event count on `/v1/health`), `OPENAI_API_KEY` (TNI's key for Luna, below; without it `/v1/luna` answers 501), optional `RATER_LUNA_DAILY_LIMIT` (default 5000), optional `RATER_LUNA_DAILY_TOKENS` (default 10,000,000), `RATER_DASHBOARD_TOKEN` (the [live usage page](#live-usage-page)'s password; without it the page is off), optional `RATER_TEST_INTAKES` (intake fingerprints the page counts as test runs), optional `RATER_MIN_FREE_MB` (the [disk guard](#upload-limits-and-the-disk-guard), default 500, `0` off), optional `RATER_EXTENSION_IDS` (comma-separated Chrome extension ids, the store item's and the unpacked copy's `cbpjccegchfackokbiogplhdekblkccj`: only their pages get the browser preflight; unset, any extension, as before; set with no valid id, none, said at startup; TNI's extension needs none, its host permission for the server lets its requests through; audit 2026-11-07, SRV-16), `HOST=0.0.0.0`, `DATA_DIR=/data`, `PORT=8787`; the image sets `RATER_CLIENT_IP_HEADER=x-real-ip` |
+| Variables | `RATER_TOKEN` (upload token, also built into the extension; required: with `HOST=0.0.0.0` the server refuses to start without it), `RATER_ADMIN_TOKEN` (reading the logs, and the event count on `/v1/health`), `OPENAI_API_KEY` (TNI's key for Luna, below; without it `/v1/luna` answers 501), optional `RATER_LUNA_DAILY_LIMIT` (default 5000), optional `RATER_LUNA_DAILY_TOKENS` (default 10,000,000), `GEMINI_API_KEY` (TNI's key for `/v1/decisions`, below; without it `/v1/decisions` answers 501), optional `RATER_DECISIONS_DAILY_LIMIT` (default 10,000), optional `RATER_DECISIONS_DAILY_TOKENS` (default 50,000,000), `RATER_DASHBOARD_TOKEN` (the [live usage page](#live-usage-page)'s password; without it the page is off), optional `RATER_TEST_INTAKES` (intake fingerprints the page counts as test runs), optional `RATER_MIN_FREE_MB` (the [disk guard](#upload-limits-and-the-disk-guard), default 500, `0` off), optional `RATER_EXTENSION_IDS` (comma-separated Chrome extension ids, the store item's and the unpacked copy's `cbpjccegchfackokbiogplhdekblkccj`: only their pages get the browser preflight; unset, any extension, as before; set with no valid id, none, said at startup; TNI's extension needs none, its host permission for the server lets its requests through; audit 2026-11-07, SRV-16), `HOST=0.0.0.0`, `DATA_DIR=/data`, `PORT=8787`; the image sets `RATER_CLIENT_IP_HEADER=x-real-ip` |
 
 The extension sends to this server by default (`sidepanel/usage-log.js`, `DEFAULT_SERVER` /
 `DEFAULT_TOKEN`); an agent's own Server setting (a local test server) overrides it, and a blank
@@ -80,6 +80,18 @@ has `/v1/luna`, check it (`node scripts/server-check.mjs` says `same`), then rel
 Suggestions are on by default and an extension with no key of its own counts any usage server as
 ready, so a copy released before then asks a server without the route (404) or the key (501) on
 every page, and every intake with a claims box gets an Intake check item to read it by hand.
+
+`POST /v1/decisions` mirrors `/v1/luna` for Google's Gemini Decisions API (`gemini-decision-1`,
+`https://generativelanguage.googleapis.com/v1beta/decisions`): it requires `RATER_TOKEN` and the
+per-IP request rate limit, returns 501 when `GEMINI_API_KEY` is unset, adds `x-goog-api-key`,
+validates the request shape (`decisionsRequestError`: fixed `gemini-decision-1` model, at most
+240,000 characters, 1–1,000 `noul`/`choice`/`score` questions, at most 255 options per choice or
+score), enforces daily limits (`RATER_DECISIONS_DAILY_LIMIT`, default 10,000;
+`RATER_DECISIONS_DAILY_TOKENS`, default 50,000,000) persisted as counts only in
+`DATA_DIR/decisions/<day>.json`, times out after 35 s (`DECISIONS_TIMEOUT_MS`, 504), maps upstream
+401/403/404 to 424 without echoing upstream error bodies, and never stores or logs request or
+response bodies. Admin `/v1/health` reports the day's counts in `metrics.decisions` (null when
+`GEMINI_API_KEY` is unset).
 
 For business analysis, `npm run warehouse` copies the pulled log into a DuckDB file on the
 maintainer's computer (`server-data/warehouse.duckdb`, git-ignored). It runs nothing on Railway and
