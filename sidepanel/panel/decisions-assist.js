@@ -12,9 +12,7 @@ function cleanText(v) {
 /** @param {unknown} err @returns {boolean} */
 function isProxyUnavailableError(err) {
   const status = /** @type {any} */ (err)?.status;
-  if (status === 501 || status === 404) return true;
-  const msg = cleanText(/** @type {any} */ (err)?.message ?? err);
-  return /\b(501|404)\b/.test(msg);
+  return status === 501 || status === 404;
 }
 
 /**
@@ -90,10 +88,14 @@ export async function assistPageWithDecisions(
     const verified = await verifyWithDecisions(suggestions, context, cfg, {
       ...(opts.isStale ? { isStale: opts.isStale } : {}),
     });
-    const verifiedSuggestions = Array.isArray(verified?.suggestions) ? verified.suggestions : suggestions;
-    const demoted = Number.isFinite(verified?.demotedCount)
-      ? verified.demotedCount > 0
-      : verifiedSuggestions.some((s) => s?.crossModelVerified === false);
+    const hasVerifiedSuggestions = Array.isArray(verified?.suggestions);
+    const verifiedSuggestions = hasVerifiedSuggestions
+      ? verified.suggestions
+      : demoteAutoOk(suggestions);
+    const demoted = !hasVerifiedSuggestions
+      || (Number.isFinite(verified?.demotedCount)
+        ? verified.demotedCount > 0
+        : verifiedSuggestions.some((s) => s?.crossModelVerified === false));
     return {
       ...primary,
       suggestions: verifiedSuggestions,

@@ -26,6 +26,8 @@ const checks = [], errors = [];
 let context, mock, panel, phase = 'startup', requests = 0, mode = 'normal', started, release;
 // The claims-box review (once per intake), counted apart from page questions.
 let claimsRequests = 0;
+// OpenAI Decisions API requests (501 in this Luna-only mock).
+let decisionsRequests = 0;
 // The driver first-name check (once per intake), and what each one sent.
 let namesRequests = 0;
 const namesSent = [];
@@ -50,6 +52,7 @@ try {
     const url = new URL(route.request().url());
     if (url.hostname === 'api.openai.com') {
       if (url.pathname === '/v1/decisions') {
+        decisionsRequests++;
         return route.fulfill({ status: 501, json: { error: { message: 'decisions not enabled in luna mock' } } });
       }
       const body = route.request().postDataJSON(), state = JSON.parse(body.input[0].content);
@@ -724,7 +727,16 @@ try {
       const value = globalThis.__raterKit?.decisionSnapshot?.();
       return { available: typeof globalThis.__raterKit?.decisionSnapshot === 'function', length: value?.length ?? null };
     })),
-    requestCounts: { luna: requests, claimsReview: claimsRequests, driverNames: namesRequests, unexpectedProviderHosts: [...unexpectedProviderHosts] },
+    requestCounts: { luna: requests, claimsReview: claimsRequests, driverNames: namesRequests, decisions: decisionsRequests, unexpectedProviderHosts: [...unexpectedProviderHosts] },
+    intakeReview: await safe(() => panel?.evaluate(async () => {
+      const { intake } = await chrome.storage.session.get('intake');
+      const { usageLog = [] } = await chrome.storage.local.get('usageLog');
+      return {
+        notesReview: intake?.notesReview ?? null,
+        namesReview: intake?.namesReview ?? null,
+        aiSuggest: usageLog.filter((e) => e?.type === 'ai_suggest').slice(-5).map(({ page, model, items, modelCalls, error }) => ({ page, model, items, modelCalls, error })),
+      };
+    })),
     panelReport: (await safe(() => panel?.locator('#report').innerText(), '')).slice(0, 4000),
     pageErrors: errors.slice(-20),
   };

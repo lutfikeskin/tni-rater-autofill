@@ -166,6 +166,59 @@ describe('assistPageWithDecisions (fast Decisions verification & fallback)', () 
     expect(res?.crossModelVerified).toBe(false);
   });
 
+  test('transient error whose message mentions 404 without numeric status 404/501 still demotes autoOk', async () => {
+    const suggest = vi.fn(async () => ({
+      suggestions: [{ id: 'q0', choice: 'No', leave: false, autoOk: true, verified: true }],
+      tokensIn: 500,
+      tokensOut: 80,
+      modelCalls: 1,
+    }));
+    const verifyWithDecisions = vi.fn(async () => {
+      const err = new Error('Transient gateway timeout on request 404');
+      /** @type {any} */ (err).status = 503;
+      throw err;
+    });
+
+    const res = await assistPageWithDecisions(
+      [sampleItem],
+      sampleContext,
+      { ready: true, decisionsReady: true },
+      { suggest, suggestWithDecisions: vi.fn(), verifyWithDecisions },
+    );
+
+    expect(res?.suggestions[0].choice).toBe('No');
+    expect(res?.suggestions[0].autoOk).toBe(false);
+    expect(res?.suggestions[0].crossModelVerified).toBe(false);
+    expect(res?.crossModelVerified).toBe(false);
+  });
+
+  test('missing or non-array verified.suggestions fails closed by demoting autoOk', async () => {
+    const suggest = vi.fn(async () => ({
+      suggestions: [{ id: 'q0', choice: 'No', leave: false, autoOk: true, verified: true }],
+      tokensIn: 500,
+      tokensOut: 80,
+      modelCalls: 1,
+    }));
+    const verifyWithDecisions = vi.fn(async () => ({
+      suggestions: null,
+      tokensIn: 200,
+      tokensOut: 0,
+      modelCalls: 1,
+    }));
+
+    const res = await assistPageWithDecisions(
+      [sampleItem],
+      sampleContext,
+      { ready: true, decisionsReady: true },
+      { suggest, suggestWithDecisions: vi.fn(), verifyWithDecisions },
+    );
+
+    expect(res?.suggestions[0].choice).toBe('No');
+    expect(res?.suggestions[0].autoOk).toBe(false);
+    expect(res?.suggestions[0].crossModelVerified).toBe(false);
+    expect(res?.crossModelVerified).toBe(false);
+  });
+
   test('preferDecisions falls back cleanly to primary assistant on 501/error', async () => {
     const suggestWithDecisions = vi.fn(async () => {
       const err = new Error('501 not configured');
