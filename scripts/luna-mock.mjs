@@ -134,6 +134,14 @@ try {
     autoFollowUps: false, autoPages: false, autoAdvance: true, checkBeforeContinue: false, serverUrl: '', serverToken: '' } }));
   await panel.goto(`chrome-extension://${id}/sidepanel/sidepanel.html`);
   await panel.reload();
+  const waitForPanel = async (fn, arg, { timeout = 30000, polling = 50 } = {}) => {
+    const deadline = Date.now() + timeout;
+    while (true) {
+      if (await panel.evaluate(fn, arg)) return true;
+      if (Date.now() >= deadline) throw new Error(`waitForPanel timed out after ${timeout} ms`);
+      await panel.waitForTimeout(polling);
+    }
+  };
   const openMock = async () => {
     phase = 'open-mock';
     await mock.goto(`${base}/test/fixtures/amwins/application.html`);
@@ -144,7 +152,7 @@ try {
       document.querySelector('.form-tab').append(field);
     });
     await mock.bringToFront();
-    await panel.waitForFunction((prefix) => chrome.tabs.query({ active: true, currentWindow: true })
+    await waitForPanel((prefix) => chrome.tabs.query({ active: true, currentWindow: true })
       .then(([tab]) => tab?.url?.startsWith(prefix)), `${base}/test/fixtures/amwins/`);
     await panel.waitForFunction(() => document.querySelector('#site')?.textContent.includes('AmWINS'));
   };
@@ -165,10 +173,10 @@ try {
     // first, or it would write over the fixture edit below.
     const reviewed = await panel.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); return !!(settings?.aiOn && settings?.lunaKey); });
     if (reviewed) {
-      await panel.waitForFunction(async () => !!(await chrome.storage.session.get('intake')).intake?.notesReview, null, { timeout: 15000 });
+      await waitForPanel(async () => !!(await chrome.storage.session.get('intake')).intake?.notesReview, undefined, { timeout: 15000 });
       verify('a new intake gets one claims-box review', claimsRequests - claimsBefore, 1);
       // And its drivers' first names, also saved before the fixture edit below.
-      await panel.waitForFunction(async () => !!(await chrome.storage.session.get('intake')).intake?.namesReview, null, { timeout: 15000 });
+      await waitForPanel(async () => !!(await chrome.storage.session.get('intake')).intake?.namesReview, undefined, { timeout: 15000 });
       verify('a new intake gets one driver-name check', namesRequests - namesBefore, 1);
     }
     // This controlled fixture fact is synthetic; no customer data or external provider is used.
@@ -182,7 +190,7 @@ try {
     // The panel reload completes before its async tab refresh on some Chromium/Linux runs.
     // Wait for the active fixture and an enabled Fill control, which are the production
     // conditions needed by the following AI request.
-    await panel.waitForFunction((prefix) => chrome.tabs.query({ active: true, currentWindow: true })
+    await waitForPanel((prefix) => chrome.tabs.query({ active: true, currentWindow: true })
       .then(([tab]) => tab?.url?.startsWith(prefix)), `${base}/test/fixtures/amwins/`);
     await panel.locator('#fill:not(:disabled)').waitFor({ state: 'visible' });
     // The reopened panel reads the intake back from storage with its keys in another order. That
@@ -308,7 +316,7 @@ try {
     await panel.locator('#fill-progress').waitFor({ state: 'visible' });
     await dockIdle();
   };
-  const waitSetting = (key, value) => panel.waitForFunction(([k, v]) => chrome.storage.local.get('settings').then(({ settings }) => settings?.[k] === v), [key, value]);
+  const waitSetting = (key, value) => waitForPanel(([k, v]) => chrome.storage.local.get('settings').then(({ settings }) => settings?.[k] === v), [key, value]);
   const installSnapshotVariation = async ({ firstReversed = false } = {}) => {
     await panel.evaluate(({ firstReversed: reverseFirst }) => {
       const scripting = chrome.scripting;
@@ -363,7 +371,7 @@ try {
   verify('legacy settings are purged after migration', ['aiKey', 'jevKey', 'jevModel'].every(key => !Object.hasOwn(migratedSettings, key)), true);
   verify('legacy profile is brought to the latest storage version', await panel.evaluate(async () => (await chrome.storage.local.get('storageVersion')).storageVersion), STORAGE_VERSION);
   await keyboardSelect(mock.locator('#mockLunaChoice'), 'Yes');
-  await panel.waitForFunction(async () => (await chrome.storage.local.get('aiPendingDecisions')).aiPendingDecisions?.some(x => x.key === 'mockLunaChoice' && x.manual) === true);
+  await waitForPanel(async () => (await chrome.storage.local.get('aiPendingDecisions')).aiPendingDecisions?.some(x => x.key === 'mockLunaChoice' && x.manual) === true);
   await panel.reload();
   await fillAndWait();
   verify('manual upgrade correction releases the retired hold', await panel.locator('#ai-approve').isVisible(), false);
@@ -392,11 +400,11 @@ try {
   await panel.locator('#ai-openai-key').fill('synthetic-openai');
   // Saved with Save or Enter, never while typed.
   await panel.locator('#ai-openai-key').press('Enter');
-  await panel.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.lunaKey === 'synthetic-openai');
+  await waitForPanel(async () => (await chrome.storage.local.get('settings')).settings.lunaKey === 'synthetic-openai');
   // The key arrived with this intake open: its claims box is read now, once.
-  await panel.waitForFunction(async () => !!(await chrome.storage.session.get('intake')).intake?.notesReview, null, { timeout: 15000 });
+  await waitForPanel(async () => !!(await chrome.storage.session.get('intake')).intake?.notesReview, undefined, { timeout: 15000 });
   verify('adding the key reviews the open intake\'s claims box', claimsRequests, 1);
-  await panel.waitForFunction(async () => !!(await chrome.storage.session.get('intake')).intake?.namesReview, null, { timeout: 15000 });
+  await waitForPanel(async () => !!(await chrome.storage.session.get('intake')).intake?.namesReview, undefined, { timeout: 15000 });
   verify('adding the key checks the open intake\'s driver first names', namesRequests, 1);
   verify('OpenAI key save stays in the dedicated Luna field', await panel.evaluate(async () =>
     (await chrome.storage.local.get('settings')).settings.lunaKey === 'synthetic-openai'), true);
@@ -460,7 +468,7 @@ try {
   verify('Mark done keeps the Luna approval card', await approve.isVisible(), true);
   verify('agent-dismissed facts leave Continue held for the Luna approval', await mock.evaluate(() => window.__amwinsMock.saves), 0);
   verify('facts left to the agent never reach Luna', agentFactsSent, 0);
-  await panel.waitForFunction(async () => (await chrome.storage.local.get('aiPendingDecisions')).aiPendingDecisions?.length > 0);
+  await waitForPanel(async () => (await chrome.storage.local.get('aiPendingDecisions')).aiPendingDecisions?.length > 0);
   await panel.reload();
   await installSnapshotVariation({ firstReversed: true });
   // Re-scan the unchanged page so the restored pending record gets its approval card rendered;
@@ -494,10 +502,10 @@ try {
   // Waits for the panel's own record of the correction (trusted Tab, recorder, panel, storage), as
   // extension-e2e waits for the recorder's acknowledgment, rather than a fixed 6 s of polls that a
   // slow runner outlasted (audit 2026-11-07, QA-03). On a miss it prints what the chain did keep.
-  const corrected = await panel.waitForFunction(async () => {
+  const corrected = await waitForPanel(async () => {
     const { aiPendingDecisions } = await chrome.storage.local.get('aiPendingDecisions');
     return aiPendingDecisions?.some(x => x.key === 'mockLunaChoice' && x.manual) === true;
-  }, null, { timeout: 30000, polling: 100 }).then(() => true, () => false);
+  }, undefined, { timeout: 30000, polling: 100 }).then(() => true, () => false);
   if (!corrected) {
     const trace = await panel.evaluate(async () => {
       const { aiPendingDecisions = [], agentEditedKeys = [] } = await chrome.storage.local.get(['aiPendingDecisions', 'agentEditedKeys']);
@@ -619,7 +627,7 @@ try {
   const claimsBeforeChoice = claimsRequests;
   await panel.locator('#warnings').screenshot({ path: path.join(out, 'luna-intake-checks.png'), animations: 'disabled' });
   await glCard.getByRole('button', { name: 'Client has GL', exact: true }).click();
-  await panel.waitForFunction(async () => (await chrome.storage.session.get('intake')).intake?.record.coverage.hasGl === true, null, { timeout: 15000 });
+  await waitForPanel(async () => (await chrome.storage.session.get('intake')).intake?.record.coverage.hasGl === true, undefined, { timeout: 15000 });
   // Switch back to one-at-a-time focus mode and step through any earlier checks to verify Luna's
   // choice buttons in FocusCheck as well as in the full list.
   await panel.locator('#one-check-mode').click();
@@ -634,10 +642,10 @@ try {
   verify('the gender item says it is a guess from the name', /guess from the first name only/.test(genderText), true);
   verify('the gender item says the TNI standard', /filled Male \(TNI standard\)/.test(genderText), true);
   await focusCard.getByRole('button', { name: 'Use Female', exact: true }).click();
-  await panel.waitForFunction(async () => {
+  await waitForPanel(async () => {
     const { intake } = await chrome.storage.session.get('intake');
     return intake.record.coverage.hasGl === true && intake.record.drivers[0].gender === 'FEMALE';
-  }, null, { timeout: 15000 });
+  }, undefined, { timeout: 15000 });
   const edited = await savedIntake();
   verify('the buttons are the agent\'s edits', ['coverage.hasGl', 'drivers[0].gender'].every((p) => edited.agentEdited.includes(p)), true);
   verify('Client has GL asks for no GL quote', edited.record.coverage.gl === true, false);
