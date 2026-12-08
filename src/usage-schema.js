@@ -81,7 +81,7 @@ export const EVENT_FIELDS = {
   // leave*: why questions were left, as counts (missing information, a conflict, Luna's own leave,
   // no usable citation, an answer the evidence check refused, a question too large to ask).
   // promptHash: which instructions and rules the review got (src/ai/luna.js promptHash).
-  ai_suggest: ['model', 'ms', 'items', 'suggested', 'leave', 'autoOk', 'blocked', 'error', 'tokensIn', 'tokensOut', 'modelCalls', 'reasoningTokens', 'cachedTokens', 'cacheWriteTokens', 'promptHash',
+  ai_suggest: ['engine', 'model', 'ms', 'items', 'suggested', 'leave', 'autoOk', 'blocked', 'error', 'tokensIn', 'tokensOut', 'modelCalls', 'reasoningTokens', 'cachedTokens', 'cacheWriteTokens', 'promptHash',
     'leaveMissing', 'leaveConflict', 'leaveChose', 'leaveNoSource', 'leaveUnverified', 'leaveTooLarge'],
   // Earlier clients emitted these scores (and categorical confidence); ingestion retains them only.
   // ruleIds: the TNI rules a pick cites, by rulebook id (at most 12).

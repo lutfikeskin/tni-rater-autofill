@@ -3739,6 +3739,13 @@ test('each group Luna reviewed is logged with what it saw and answered, redacted
   assert.equal(e.truncated, undefined);
   assert.equal(e.engine, 'luna');
   assert.equal(e.crossCheck, undefined);
+  assert.equal(t.logged[0].engine, 'luna', 'the page review says which model answered');
+
+  // OpenAI Decisions alone: its review and its groups say so.
+  const alone = assistHarness({ cfg: { ready: false, decisionsReady: true }, extra: { runGuardian: async () => null,
+    suggestWithDecisions: async (items, context, cfg, opts) => { opts.capture({ ...seen, engine: 'decisions', policy: 'openai-decisions-v1' }); return { ...answered, engine: 'decisions' }; } } });
+  await alone.context.runAssist([{}], alone.ctx);
+  assert.deepEqual(alone.logged.filter((x) => x.type !== 'ai_leave').map((x) => [x.type, x.engine]), [['ai_suggest', 'decisions'], ['ai_context', 'decisions']]);
 
   // A Decisions group says so, with its own policy, model and prompt; a Luna group carries the
   // cross-check's verdicts on its picks, never a pick demoted because the check failed to run.

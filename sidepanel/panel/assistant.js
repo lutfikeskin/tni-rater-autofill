@@ -528,8 +528,10 @@ async function runAssist(frames, ctx) {
     // The page's other choice questions and their answers go along as context (redacted, bounded,
     // never typed values): what the agent sees beside the questions left to them.
     const context = { record, carrier: ctx.carrier.id, page: ctx.page, active, pageAnswers: pageAnswers(ctx.snapshots, missing, record) };
+    // Which model answers (decisions-assist.js): Luna when it is set up (OpenAI Decisions may then
+    // cross-check its picks), else Decisions alone.
     const logged = { type: 'ai_suggest', carrier: ctx.carrier.id, page: ctx.page, model: cfg.model, items: missing.length, blocked: blocked.length,
-      session: origin?.id ?? null, intakeId: origin?.intakeId ?? null };
+      engine: cfg.ready || !cfg.decisionsReady ? 'luna' : 'decisions', session: origin?.id ?? null, intakeId: origin?.intakeId ?? null };
     let answered = () => {};
     const sigs = missing.map(sigOf);
     const pending = new Promise((resolve) => { answered = resolve; });
@@ -549,7 +551,7 @@ async function runAssist(frames, ctx) {
       const fresh = result.suggestions.map(named.restore);
       // An answer that came too late is still logged (its tokens were spent), with the reason.
       const why = discardWhy();
-      if (!ctx.carrier.practice) usage.log({ ...logged, ms: Date.now() - started, suggested: fresh.filter(x => !x.leave).length,
+      if (!ctx.carrier.practice) usage.log({ ...logged, ...(result.engine === 'decisions' ? { engine: 'decisions' } : {}), ms: Date.now() - started, suggested: fresh.filter(x => !x.leave).length,
         leave: fresh.filter(x => x.leave).length, autoOk: fresh.filter(x => x.autoOk).length, ...leaveCounts(fresh),
         tokensIn: result.tokensIn, tokensOut: result.tokensOut, modelCalls: result.modelCalls,
         reasoningTokens: result.reasoningTokens, cachedTokens: result.cachedTokens, cacheWriteTokens: result.cacheWriteTokens,

@@ -621,6 +621,8 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (out.type === 'ai_decision' && out.ruleIds !== undefined && !(Array.isArray(out.ruleIds) && out.ruleIds.length <= 12
       && out.ruleIds.every((id) => typeof id === 'string' && id.length <= 80 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id)))) drop('ruleIds');
     if (out.type === 'ai_leave' && out.leaveWhy !== undefined && !AI_LEAVE_WHY.includes(out.leaveWhy)) drop('leaveWhy');
+    // Which model answered a page review or a group of it (none before OpenAI Decisions: Luna).
+    if ((out.type === 'ai_suggest' || out.type === 'ai_context') && out.engine !== undefined && out.engine !== 'luna' && out.engine !== 'decisions') drop('engine');
     if (out.type === 'ai_context') {
       // What Luna saw and answered: objects (or null for a call not made or not read), never text in
       // their place; each question's code and key by its id in the request (f1, f2, …).
@@ -631,7 +633,6 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       if (out.refs !== undefined && !(plain(out.refs) && Object.keys(out.refs).length <= 50 && Object.entries(out.refs).every(([id, r]) => /^f\d{1,3}$/.test(id) && ref(r)))) drop('refs');
       if (out.error !== undefined && !(out.error === null || (typeof out.error === 'string' && out.error.length <= 200))) drop('error');
       if (out.truncated !== undefined && out.truncated !== true) drop('truncated');
-      if (out.engine !== undefined && out.engine !== 'luna' && out.engine !== 'decisions') drop('engine');
       if (out.crossCheck !== undefined && !(plain(out.crossCheck) && Object.keys(out.crossCheck).length <= 50
         && Object.entries(out.crossCheck).every(([id, v]) => /^f\d{1,3}$/.test(id) && typeof v === 'boolean'))) drop('crossCheck');
       if (out.promptHash !== undefined && !(typeof out.promptHash === 'string' && /^[0-9a-f]{12}$/.test(out.promptHash))) drop('promptHash');

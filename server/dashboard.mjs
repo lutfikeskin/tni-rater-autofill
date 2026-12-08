@@ -103,6 +103,96 @@ function breakdown(live, quotes, keyOf) {
   })).sort((a, b) => b.quotes - a.quotes || b.answersFilled - a.answersFilled || a.key.localeCompare(b.key));
 }
 
+// The AI assistant's page reviews, per engine (`engine` on ai_suggest and ai_context; none before
+// OpenAI Decisions: Luna). Reviews, failures, questions asked and suggested (ai_suggest, page
+// reviews only); its picks the agent put in (used, approved or applied automatically) or kept off,
+// and those put in that the agent changed afterwards on the same quote, page, view and question
+// (ai_decision then field_change, as signals.mjs counts them); and the logged groups (ai_context)
+// with their picks scored against the answer the quote kept, as scripts/lib/ai-cases.mjs does: the
+// last change after the review by the agent or the page, else the pick put in and left; matched by
+// question code, or by label where there is none. ai-cases also reads the page's answer left
+// standing from the fill's events and joins GEICO's and AmWINS' questions by their text, so it may
+// score a few more; this is the live view, `npm run ai:cases` the exact one. A test keeps the two
+// in step on the questions both score (test/dashboard.test.mjs).
+const AI_ENGINES = ['luna', 'decisions'];
+const SIDE_REVIEWS = new Set(['ClaimsBox', 'DriverNames']);
+const PUT_IN = new Set(['accepted', 'auto', 'approved']);
+const KEPT_OFF = new Set(['dismissed', 'rejected', 'rejected_confirmed']);
+const LEAVE = '__leave__';
+const tidyText = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+const engineOf = (e) => (e.engine === 'decisions' || e.policy === 'openai-decisions-v1' ? 'decisions' : 'luna');
+const pagePart = (page) => String(page ?? '').split(' › ')[0];
+const viewsMeet = (a, b) => !a || !b || a === b;
+// A question of a quote's page, by its code, else its label.
+const questionKey = (e, q, label) => `${e.session}|${pagePart(e.page)}|${q ? `q:${q}` : `l:${tidyText(label)}`}`;
+
+export function aiSummary(live) {
+  const rows = Object.fromEntries(AI_ENGINES.map((engine) => [engine, {
+    engine, reviews: 0, failed: 0, questions: 0, suggested: 0, putIn: 0, keptOff: 0, changedAfter: 0,
+    groups: 0, truncated: 0, scored: 0, right: 0, leftAnswered: 0,
+  }]));
+  for (const e of live) {
+    if (e.type !== 'ai_suggest' || SIDE_REVIEWS.has(e.page)) continue;
+    const r = rows[engineOf(e)];
+    r.reviews++;
+    if (e.error) { r.failed++; continue; }
+    r.questions += Number(e.items) || 0;
+    r.suggested += Number(e.suggested) || 0;
+  }
+  // The changes to each question, in time order, by the agent or the page.
+  const changes = new Map();
+  for (const e of live) {
+    if (e.type !== 'field_change' || !e.session || (e.by !== 'agent' && e.by !== 'page')) continue;
+    for (const k of new Set([e.q ? questionKey(e, e.q, null) : null, e.label ? questionKey(e, null, e.label) : null].filter(Boolean))) {
+      changes.set(k, [...(changes.get(k) ?? []), e]);
+    }
+  }
+  const lastAfter = (k, t, view, by = null) => {
+    let found = null;
+    for (const c of changes.get(k) ?? []) if (Date.parse(c.t) > t && viewsMeet(view, c.view) && (!by || c.by === by)) found = c;
+    return found;
+  };
+  const decisions = new Map();
+  for (const e of live) {
+    if (e.type !== 'ai_decision' || !e.session || !(PUT_IN.has(e.decision) || KEPT_OFF.has(e.decision))) continue;
+    const r = rows[engineOf(e)];
+    const k = questionKey(e, e.q, e.label);
+    if (PUT_IN.has(e.decision)) {
+      r.putIn++;
+      if (lastAfter(k, Date.parse(e.t), e.view, 'agent')) r.changedAfter++;
+    } else r.keptOff++;
+    decisions.set(k, [...(decisions.get(k) ?? []), e]);
+  }
+  const cross = { agreed: { right: 0, wrong: 0 }, refused: { right: 0, wrong: 0 } };
+  for (const e of live) {
+    if (e.type !== 'ai_context' || !e.session) continue;
+    const r = rows[engineOf(e)];
+    r.groups++;
+    const fields = e.request?.fields;
+    if (!fields || typeof fields !== 'object') { r.truncated++; continue; }
+    const t = Date.parse(e.t);
+    for (const [id, field] of Object.entries(fields)) {
+      const q = e.refs?.[id]?.q ?? null;
+      const k = questionKey(e, q, field?.label);
+      // What the quote kept: Luna's own pick put in and not changed by the agent, else the last change.
+      const putIn = (decisions.get(k) ?? []).find((d) => PUT_IN.has(d.decision) && Date.parse(d.t) >= t - 60_000 && viewsMeet(e.view, d.view));
+      const change = putIn ? lastAfter(k, Date.parse(putIn.t), e.view, 'agent') : lastAfter(k, t, e.view);
+      const value = change ? change.to : putIn?.choice;
+      if (value == null) continue;
+      const want = Object.entries(field?.options ?? {}).find(([, label]) => tidyText(label) === tidyText(value))?.[0];
+      if (!want) continue;
+      const option = e.answer?.decisions?.[id]?.option;
+      if (!option || option === LEAVE) { r.leftAnswered++; continue; }
+      const right = option === want;
+      if (e.crossCheck && typeof e.crossCheck[id] === 'boolean') cross[e.crossCheck[id] ? 'agreed' : 'refused'][right ? 'right' : 'wrong']++;
+      if (e.check?.decisions?.[id]?.supported === false) continue;
+      r.scored++;
+      if (right) r.right++;
+    }
+  }
+  return { engines: AI_ENGINES.map((engine) => rows[engine]), crossCheck: cross };
+}
+
 /**
  * What the page shows.
  * @param {object[]} stored  the stored events (any order), at least the last 30 days received
@@ -169,6 +259,7 @@ export function summarize(stored, { now = Date.now(), window = '7d', includeTest
     activity,
     problems,
     unknown: [...unknown.values()].sort((a, b) => b.last.localeCompare(a.last)).slice(0, LIST_ROWS).map((u) => ({ ...u, quotes: u.quotes.size })),
+    ai: aiSummary(live),
   };
 }
 
@@ -255,6 +346,25 @@ ${rows.map((r) => `<tr><td>${badge(r.key)}</td><td class="w">${bar(r.quotes, max
 </tbody></table></div>`;
 }
 
+const ENGINE_NAMES = { luna: 'Luna', decisions: 'OpenAI Decisions' };
+const pct = (n, of) => (of ? `${Math.round((n / of) * 100)}%` : '–');
+
+function renderAi(ai) {
+  const rows = ai.engines.filter((r) => r.reviews || r.putIn || r.keptOff || r.groups);
+  if (!rows.length) return empty('No AI page reviews in this period.');
+  const cell = (n, of, title) => `<td class="r" title="${esc(title)}">${fmt(n)}${of != null ? ` <span class="muted small">${pct(n, of)}</span>` : ''}</td>`;
+  const table = `<div class="scroll"><table><thead><tr><th>Model</th><th class="r" title="Page reviews">Reviews</th><th class="r">Failed</th><th class="r" title="Questions asked in reviews that answered">Asked</th><th class="r">Suggested</th><th class="r" title="Answers the agent used or approved, or that went in automatically">Put in</th><th class="r" title="Answers put in that the agent changed later">Changed</th><th class="r" title="Answers the agent turned down">Kept off</th><th class="r" title="Groups logged with what the model saw, for evaluation">Logged</th><th class="r" title="Logged picks that match the answer the quote kept">Right</th></tr></thead><tbody>
+${rows.map((r) => `<tr><td class="nowrap"><b>${esc(ENGINE_NAMES[r.engine] ?? r.engine)}</b></td>${cell(r.reviews, null, 'Page reviews (ai_suggest)')}<td class="r">${r.failed ? `<span class="bad">${fmt(r.failed)}</span>` : '0'}</td>${cell(r.questions, null, 'Questions sent in reviews that answered')}${cell(r.suggested, r.questions, 'Questions it suggested an answer for')}${cell(r.putIn, null, 'Its answers the agent used or approved, or that went in automatically')}${cell(r.changedAfter, r.putIn, 'Answers put in that the agent changed later on the same question')}${cell(r.keptOff, null, 'Its answers the agent turned down')}${cell(r.groups, null, `Groups logged with what the model saw (ai_context)${r.truncated ? `; ${r.truncated} without their request (too large)` : ''}`)}${cell(r.right, r.scored, 'Picks that reached the agent and match the answer the quote kept, of those whose quote says')}</tr>`).join('\n')}
+</tbody></table></div>`;
+  const x = ai.crossCheck;
+  const agreed = x.agreed.right + x.agreed.wrong;
+  const refused = x.refused.right + x.refused.wrong;
+  const cross = agreed + refused
+    ? `<p class="help after">OpenAI Decisions double-checked ${plural(agreed + refused, 'of Luna’s picks', 'of Luna’s picks')} whose quote says the answer: it agreed with ${fmt(agreed)} (${pct(x.agreed.right, agreed)} of them right) and refused ${fmt(refused)} (${pct(x.refused.right, refused)} of them were right after all).</p>`
+    : '';
+  return `${table}${cross}`;
+}
+
 function renderShare(rows, nameOf, none) {
   if (!rows.length) return empty(none);
   const max = Math.max(...rows.map((r) => r.quotes));
@@ -330,7 +440,7 @@ table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 tbody tr:last-child td{border-bottom:0}
 th{font-weight:600;color:var(--muted);font-size:12px;white-space:nowrap}
-.r{text-align:right;font-variant-numeric:tabular-nums}.w{min-width:200px}
+.r{text-align:right;font-variant-numeric:tabular-nums}.w{min-width:200px}.nowrap{white-space:nowrap}.help.after{margin:12px 0 0}
 .barred{display:flex;align-items:center;gap:8px}
 .bar{display:inline-block;flex:1;max-width:220px;height:8px;background:var(--track);border-radius:4px;overflow:hidden}
 .bar span{display:block;height:100%;background:var(--accent);border-radius:4px}
@@ -394,6 +504,9 @@ ${card(renderPeople(s.agents, s.now))}</section>
 
 <section class="cols2"><div><h2>Carriers</h2><p class="lead">Quotes that reached each carrier.</p>${card(renderShare(s.carriers, carrierName, 'No carrier pages in this period.'))}</div>
 <div><h2>Extension versions</h2><p class="lead">Quotes per version and install (store, unpacked, source).</p>${card(renderShare(s.builds, (k) => k, 'No events in this period.'))}</div></section>
+
+<section><h2>AI assistant</h2><p class="lead">${PERIOD_NAMES[s.window]}: the page reviews of each model, what agents did with its answers, and how its logged picks compare with the answer each quote kept. The exact count, with the cases to try another model on, is <code>npm run ai:cases</code>.</p>
+${card(renderAi(s.ai))}</section>
 
 <section><h2>Problem reports</h2><p class="lead">Newest first. What the agent wrote, already scrubbed of client details by the panel.</p>
 ${s.problems.length ? `<div class="reports">${s.problems.map((p) => `<div class="card report"><div class="meta">${badge(p.agent)}${testTag(p)}<span>${when(p.t)}</span><span>· ${where(p) || 'no page'}</span><span>· ${esc(p.build)}</span></div>

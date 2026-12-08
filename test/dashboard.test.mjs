@@ -5,9 +5,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from '../server/index.mjs';
-import { summarize, renderDashboard, quoteSessions, testSessions, testIntakesFrom, prepare, eventReader } from '../server/dashboard.mjs';
+import { summarize, renderDashboard, aiSummary, quoteSessions, testSessions, testIntakesFrom, prepare, eventReader } from '../server/dashboard.mjs';
 import { quoteSessions as reviewQuotes } from '../scripts/lib/events.mjs';
 import { signals, testSessionsOf } from '../scripts/lib/signals.mjs';
+import { aiCases } from '../scripts/lib/ai-cases.mjs';
 
 const NOW = Date.parse('2026-11-02T12:00:00Z');
 const ago = (hours) => new Date(NOW - hours * 3600_000).toISOString();
@@ -271,4 +272,66 @@ test('the dashboard reads an event retried after a failed flush once', () => {
   fs.writeFileSync(path.join(dir, '2026-11-06.jsonl'), line({ id: 'a', type: 'problem_report' }) + line({ id: 'b', type: 'intake_loaded' }));
   fs.writeFileSync(path.join(dir, '2026-11-07.jsonl'), line({ id: 'a', type: 'problem_report' }) + line({ id: 'c', type: 'intake_loaded' }) + line({ id: 'c', type: 'intake_loaded' }));
   assert.deepEqual(eventReader(dir)(7, now).map((e) => e.id), ['a', 'b', 'c']);
+});
+
+// AB's quote: a Luna review (one pick put in and kept, one put in and changed, a cross-checked pick)
+// and a Decisions review on CD's quote (a pick the quote matched, one held back by its threshold).
+function aiSample() {
+  n = 0;
+  const ab = { agent: 'AB', session: 's-ab', intakeId: 'aaaa1111', carrier: 'progressive', page: 'Business', view: 't1' };
+  const cd = { agent: 'CD', session: 's-cd', intakeId: 'bbbb2222', carrier: 'progressive', page: 'Business', view: 't2' };
+  const yesNo = { o0: 'Yes', o1: 'No' };
+  const fields = { f1: { label: 'Filings required?', options: yesNo }, f2: { label: 'Tax exempt?', options: yesNo } };
+  const refs = { f1: { q: '1A', key: null }, f2: { q: '2B', key: null } };
+  const pick = (option) => ({ option, sourceIds: [], explanation: '', missingInformation: [], conflicts: [], nextStep: '' });
+  return [
+    ev(2, { ...ab, type: 'intake_loaded' }),
+    ev(1.9, { ...ab, type: 'ai_suggest', engine: 'luna', items: 2, suggested: 2, leave: 0 }),
+    ev(1.9, { ...ab, type: 'ai_context', engine: 'luna', request: { fields }, refs, answer: { decisions: { f1: pick('o1'), f2: pick('o1') } },
+      check: { decisions: { f1: { supported: true, gap: '' }, f2: { supported: true, gap: '' } } }, crossCheck: { f1: true, f2: false } }),
+    ev(1.8, { ...ab, type: 'ai_decision', q: '1A', label: 'Filings required?', decision: 'accepted', choice: 'No', policy: 'luna-evidence-v7' }),
+    ev(1.8, { ...ab, type: 'ai_decision', q: '2B', label: 'Tax exempt?', decision: 'accepted', choice: 'No', policy: 'luna-evidence-v7' }),
+    ev(1.7, { ...ab, type: 'field_change', q: '2B', label: 'Tax exempt?', by: 'agent', from: 'No', to: 'Yes' }),
+    ev(1.2, { ...ab, type: 'ai_suggest', page: 'ClaimsBox', items: 3, suggested: 1 }),
+    ev(30, { ...cd, type: 'intake_loaded' }),
+    ev(29, { ...cd, type: 'ai_suggest', engine: 'decisions', items: 2, suggested: 1, leave: 1 }),
+    ev(29, { ...cd, type: 'ai_suggest', engine: 'decisions', error: 'The AI assistant took too long.' }),
+    ev(29, { ...cd, type: 'ai_context', engine: 'decisions', policy: 'openai-decisions-v1', request: { fields, state: { rules: [] } }, refs,
+      answer: { decisions: { f1: { option: 'o0' }, f2: { option: 'o0' } } }, check: { decisions: { f1: { supported: true, gap: '' }, f2: { supported: false, gap: 'lowConfidence' } } } }),
+    ev(29, { ...cd, type: 'ai_context', engine: 'decisions', request: null, truncated: true }),
+    ev(28, { ...cd, type: 'ai_decision', q: '1A', label: 'Filings required?', decision: 'dismissed', choice: 'Yes', policy: 'openai-decisions-v1' }),
+    ev(27, { ...cd, type: 'field_change', q: '1A', label: 'Filings required?', by: 'agent', from: '', to: 'Yes' }),
+    ev(27, { ...cd, type: 'field_change', q: '2B', label: 'Tax exempt?', by: 'page', from: '', to: 'Yes' }),
+  ];
+}
+
+test('the AI assistant per engine: reviews, what agents did with its answers, and its logged picks against the quotes', () => {
+  const s = summarize(aiSample(), { now: NOW, window: '7d' });
+  const [luna, decisions] = s.ai.engines;
+  assert.deepEqual([luna.engine, luna.reviews, luna.failed, luna.questions, luna.suggested, luna.putIn, luna.changedAfter, luna.keptOff], ['luna', 1, 0, 2, 2, 2, 1, 0]);
+  assert.deepEqual([luna.groups, luna.scored, luna.right], [1, 2, 1]);
+  assert.deepEqual([decisions.engine, decisions.reviews, decisions.failed, decisions.questions, decisions.suggested, decisions.keptOff], ['decisions', 2, 1, 2, 1, 1]);
+  assert.deepEqual([decisions.groups, decisions.truncated, decisions.scored, decisions.right], [2, 1, 1, 1]);
+  assert.deepEqual(s.ai.crossCheck, { agreed: { right: 1, wrong: 0 }, refused: { right: 0, wrong: 1 } });
+  // The last 24 hours hold only AB's Luna review.
+  const day = summarize(aiSample(), { now: NOW, window: '24h' });
+  assert.deepEqual(day.ai.engines.map((r) => r.reviews), [1, 0]);
+
+  const html = renderDashboard(s);
+  assert.match(html, /<h2>AI assistant<\/h2>/);
+  assert.match(html, /OpenAI Decisions double-checked 2 of Luna’s picks/);
+  assert.match(renderDashboard(summarize([], { now: NOW })), /No AI page reviews in this period/);
+});
+
+test('the AI assistant scores the logged picks as npm run ai:cases does, on the questions both score', () => {
+  const events = prepare(aiSample());
+  const ai = aiSummary(events);
+  const { summary } = aiCases(events);
+  for (const engine of ['luna', 'decisions']) {
+    const row = ai.engines.find((r) => r.engine === engine);
+    const exact = summary.engines[engine];
+    assert.deepEqual([row.right, row.scored - row.right, row.leftAnswered], [exact.picked.right, exact.picked.wrong, exact.leftAnswered], engine);
+  }
+  const x = summary.crossCheck;
+  assert.deepEqual(ai.crossCheck, { agreed: { right: x.agreed.right, wrong: x.agreed.wrong }, refused: { right: x.refused.right, wrong: x.refused.wrong } });
 });

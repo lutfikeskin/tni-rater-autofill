@@ -215,7 +215,7 @@ deployed first, as an older server drops unknown fields (and refuses layouts ove
 rather than storing them. The run-identity fields (`run`, `rules`, `settings`, `step` on fill and field-change
 events, [learning](learning.md)) are such a change: deploy the server that keeps them before the
 extension that sends them, or every fill run until then is stored with those names in `dropped`.
-Schema 12's `ai_context` (what a Luna page review saw and answered, [AI assistance](ai-assistant.md)) has its
+Schema 12's `ai_context` (what a page review's model saw and answered, [AI assistance](ai-assistant.md)) has its
 own size limit, 96 KiB of UTF-8 (`MAX_CONTEXT_BYTES`), where other events have 32 KB: deploy the server
 before releasing an extension that sends it, or that extension's events wait on agents' computers until then.
 That server also refuses an event whose run id, rules hash, settings object or step is malformed
@@ -311,6 +311,13 @@ answers 500 and the server keeps running.
   what it means; and a chart of quotes started per day over 30 days (hover a bar for its day).
 - Per agent (initials), per carrier and per version and channel, for the period picked at the top
   (24h, 7d or 30d; 7d by default).
+- The AI assistant per model (Luna, OpenAI Decisions), for the period picked: page reviews and
+  failures, questions asked and suggested, answers the agent put in, changed afterwards or kept
+  off, groups logged for evaluation (`ai_context`), and their picks that match the answer the quote
+  kept; and how many of Luna's picks the Decisions cross-check agreed with and refused, and how
+  many of each were right. Its matching is the live view of `npm run ai:cases` ([AI
+  assistance](ai-assistant.md)): by question code, or label where there is none, without the
+  page's own answers or GEICO's and AmWINS' text join, so the exact count may score a few more.
 - The latest quotes, fills, fill errors and problem reports, newest first; then the problem reports
   with what held Continue, and the questions no rule knew (once per carrier, page and label).
 
