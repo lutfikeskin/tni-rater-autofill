@@ -8,6 +8,11 @@
 
 /** @type {Record<string, string[]>} version (x.y.z) -> its lines, in the order said */
 const WHATS_NEW = {
+  '0.9.47': [
+    'AI quote warnings stay until you dismiss them, and fit each page.',
+    'NO POP: if you answer Yes to currently insured, its limit and date fill.',
+    'NO POP with an unexpired date answers continuous coverage Yes.',
+  ],
   '0.9.46': [
     'A quote opened from the GEICO or Progressive list waits for your Fill.',
     'AI checks notes and driver names faster, and flags quote mismatches.',
