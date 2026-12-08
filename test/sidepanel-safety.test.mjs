@@ -3737,6 +3737,21 @@ test('each group Luna reviewed is logged with what it saw and answered, redacted
   assert.deepEqual({ ...e.refs.f1 }, { q: '7Z', key: 'ref:Years' });
   assert.equal(e.answer.decisions.f1.option, 'o1');
   assert.equal(e.truncated, undefined);
+  assert.equal(e.engine, 'luna');
+  assert.equal(e.crossCheck, undefined);
+
+  // A Decisions group says so, with its own policy, model and prompt; a Luna group carries the
+  // cross-check's verdicts on its picks, never a pick demoted because the check failed to run.
+  const decisionsGroup = { ...seen, engine: 'decisions', policy: 'openai-decisions-v1', model: 'gpt-6-luna-decisions', promptHash: 'fedcba987654' };
+  const lunaGroup = { ...seen, refs: { f1: seen.refs.f1, f2: { q: '8A', key: null }, f3: { q: '9B', key: null } } };
+  const judged = { ...answered, suggestions: [{ ...answered.suggestions[0], id: 'f1', crossModelVerified: true },
+    { id: 'f2', key: 'k2', label: 'Team drivers?', controlKind: 'radio', choice: 'No', crossModelVerified: false, crossModelNote: 'Verification could not confirm support for this pick.' },
+    { id: 'f3', key: 'k3', label: 'Hazmat?', controlKind: 'radio', choice: 'No', crossModelVerified: false }] };
+  const d = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture(decisionsGroup); opts.capture(lunaGroup); return judged; } });
+  await d.context.runAssist([{}], d.ctx);
+  const [dec, luna] = d.logged.filter((x) => x.type === 'ai_context');
+  assert.deepEqual([dec.engine, dec.policy, dec.model, dec.promptHash, dec.crossCheck], ['decisions', 'openai-decisions-v1', 'gpt-6-luna-decisions', 'fedcba987654', undefined]);
+  assert.deepEqual([luna.engine, { ...luna.crossCheck }], ['luna', { f1: true, f2: false }]);
 
   // A failed review logs what its groups saw, with its ai_suggest.
   const f = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture({ ...seen, answer: null, error: 'timed out' }); throw Object.assign(new f.context.AssistError('The AI assistant timed out.'), { promptHash: 'abcdefabcdef' }); } });

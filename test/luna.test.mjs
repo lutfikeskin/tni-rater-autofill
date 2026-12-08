@@ -282,6 +282,7 @@ test('with a capture, each group says what Luna saw and answered, its rules by i
   const result = await suggest(items, context, { apiKey: 'synthetic' }, { call, capture: (x) => seen.push(x) });
   assert.equal(result.suggestions[0].choice, 'No');
   assert.equal(seen.length, 1, 'one group: one capture for both its calls');
+  assert.deepEqual([seen[0].engine, seen[0].policy, seen[0].promptHash], ['luna', POLICY_VERSION, result.promptHash]);
   const [x] = seen;
   assert.equal(x.request.fields.f1.label, 'Hazardous materials requiring placards?');
   assert.deepEqual({ ...x.refs.f1 }, { q: items[0].q ?? null, key: 'haz' });

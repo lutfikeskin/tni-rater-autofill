@@ -90,13 +90,15 @@ export const EVENT_FIELDS = {
   ai_leave: ['q', 'label', 'controlKind', 'leaveWhy', 'intakePath'],
   // Whole-quote Semantic Guardian audit (src/ai/guardian.js): counts, risk score and finding codes only, zero client values.
   ai_audit: ['model', 'ms', 'checked', 'flagged', 'riskScore', 'riskConfidence', 'codes', 'tokensIn', 'tokensOut', 'modelCalls', 'error'],
-  // One per group of questions a page review asked Luna about (src/ai/luna.js safeCapture): what it
-  // saw (`request`: the questions with their visible options, the intake as Luna may see it, the
-  // page's other answers, the rules by id), each question's code and key by its id there (`refs`),
-  // both calls' answers (`answer`, `check`), why it stopped (`error`), and whether the request was
-  // left out for its size (`truncated`). Its labels are redacted as ai_decision's are. Read by
+  // One per group of questions a page review asked a model about (`engine`: luna, src/ai/luna.js
+  // safeCapture; decisions, src/ai/decisions.js decisionsCapture): what it saw (`request`: the
+  // questions with their visible options, the intake as the model may see it, the page's other
+  // answers, the rules by id), each question's code and key by its id there (`refs`), its answers
+  // and the check that let them through (`answer`, `check`), why it stopped (`error`), whether the
+  // request was left out for its size (`truncated`), and on a Luna group the Decisions cross-check's
+  // verdict per pick it judged (`crossCheck`). Its labels are redacted as ai_decision's are. Read by
   // scripts/ai-cases.mjs, to score live reviews and ask them again of another model or prompt.
-  ai_context: ['model', 'policy', 'promptHash', 'request', 'refs', 'answer', 'check', 'error', 'truncated'],
+  ai_context: ['engine', 'model', 'policy', 'promptHash', 'request', 'refs', 'answer', 'check', 'crossCheck', 'error', 'truncated'],
   // The quote summary the agent saved (Save summary: sidepanel/panel/quote-summary.js), whole:
   // every answer of the quote per carrier and page with its source, the agent's overrides, the AI's
   // decisions and what was marked done. It holds client data, as the agent saw it in the panel

@@ -631,6 +631,9 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       if (out.refs !== undefined && !(plain(out.refs) && Object.keys(out.refs).length <= 50 && Object.entries(out.refs).every(([id, r]) => /^f\d{1,3}$/.test(id) && ref(r)))) drop('refs');
       if (out.error !== undefined && !(out.error === null || (typeof out.error === 'string' && out.error.length <= 200))) drop('error');
       if (out.truncated !== undefined && out.truncated !== true) drop('truncated');
+      if (out.engine !== undefined && out.engine !== 'luna' && out.engine !== 'decisions') drop('engine');
+      if (out.crossCheck !== undefined && !(plain(out.crossCheck) && Object.keys(out.crossCheck).length <= 50
+        && Object.entries(out.crossCheck).every(([id, v]) => /^f\d{1,3}$/.test(id) && typeof v === 'boolean'))) drop('crossCheck');
       if (out.promptHash !== undefined && !(typeof out.promptHash === 'string' && /^[0-9a-f]{12}$/.test(out.promptHash))) drop('promptHash');
     }
     if (out.type === 'ai_audit') {
