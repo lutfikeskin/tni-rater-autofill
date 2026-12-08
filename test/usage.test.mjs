@@ -10,6 +10,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readIntakeFields } from '../src/intake.js';
 import { normalizeIntake } from '../src/normalize.js';
 import { redactionTerms } from '../src/plan.js';
+import { sanitizeFieldLabel } from '../src/redaction.js';
 import { intakeSummary, intakeProfile, sha256Hex, matchIntake, compareText, fieldChangeEvent, fillEvents, redactor, rulesHash, RULE_FILES, STEP_MAX, knownStep, clientErrorEvent, agentSettingsEvent, platformOf, checkDismissedEvent } from '../src/usage.js';
 
 const bytes = new Uint8Array(fs.readFileSync(new URL('./fixtures/sample-intake.pdf', import.meta.url)));
@@ -776,4 +777,36 @@ test('fill_field caps options at 250 so 1,600-option controls stay well under 32
     assert.ok(bytes < 20 * 1024, `expected serialized fill_field well under 32 KB, got ${bytes} bytes`);
   }
   assert.deepEqual(small.options, short, 'shorter option lists are preserved untouched');
+});
+
+test('progressive-pa LicenseNumber labels strip driver names and redactionTerms catches truncated long surnames (W51-01)', () => {
+  const longRecord = {
+    ...record,
+    applicant: { ...record.applicant, name: 'Constellation Freight Services LLC', owner1: 'Jordan Longestsurname' },
+    drivers: [{ first: 'Jordan', last: 'Longestsurname', dob: '1980-01-01', licenseNumber: 'D1234567' }],
+  };
+  const r = redactor(redactionTerms(longRecord));
+  const ctx = { carrier: 'progressive-pa', page: '/Quote/Index/', step: 'Household Members', view: 't1', overwrite: false, ms: 1, redact: r };
+
+  // 1. sanitizeFieldLabel strips driver names from Progressive PA LicenseNumber labels while keeping generic labels intact.
+  const [, ppaLic, ppaGeneric] = fillEvents([{
+    filled: [
+      { key: 'ref:People.Drivers.LicenseNumber@2', label: 'License Number: Alex Truncatedname', controlKind: 'text', shown: 'X123' },
+      { key: 'ref:People.Drivers.LicenseNumber', label: 'License Number', controlKind: 'text', shown: 'X123' },
+    ],
+  }], ctx);
+  assert.equal(ppaLic.label, 'License Number');
+  assert.equal(ppaGeneric.label, 'License Number');
+  assert.equal(sanitizeFieldLabel('License Number:Alex Smith', { key: 'ref:People.Drivers.LicenseNumber@2' }), 'License Number');
+  assert.equal(sanitizeFieldLabel('License Number:*Alex Smith', { key: 'ref:People.Drivers.LicenseNumber@2' }), 'License Number');
+  assert.equal(sanitizeFieldLabel('License Number:', { key: 'ref:People.Drivers.LicenseNumber@2' }), 'License Number');
+  assert.equal(sanitizeFieldLabel("Driver's License Number: Alex Smith", { key: 'ref:GiveDriverLicenseNumber' }), "Driver's License Number");
+  assert.equal(sanitizeFieldLabel("Driver's License Number:Alex Smith", { key: 'ref:GiveDriverLicenseNumber' }), "Driver's License Number");
+  assert.equal(sanitizeFieldLabel("Alex Smith's Driver's License Number", { key: 'ref:GiveDriverLicenseNumber' }), "[client]'s Driver's License Number");
+
+  // 2. Truncated 10-char prefix of a long driver surname is redacted; company word prefixes and generic prose are not.
+  assert.equal(r('Driver: Longestsur'), 'Driver: [client]');
+  assert.equal(r('Constellat Logistics'), 'Constellat Logistics');
+  assert.equal(r('constellation'), '[client]');
+  assert.equal(r('misrepresentation'), 'misrepresentation');
 });

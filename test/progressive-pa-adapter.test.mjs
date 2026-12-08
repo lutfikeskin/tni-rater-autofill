@@ -1000,3 +1000,46 @@ test('a required radio group keeps required=true while its label is the clean ca
     page.close();
   }
 });
+
+test('kit collectControls and capture strip entitydetails driver names/sections while preserving required and checkbox labels (W51-01)', () => {
+  const html = readFixture('household-members.html').replace(
+    '</section>\n\n    <section class="driver-card">\n      <h3 id="entitydetailsHM1">Second Test Person</h3>',
+    `</section>\n\n    <section class="driver-card">\n      <h3 id="entitydetailsHM1">Jordan Longestsur</h3>\n      <question property="LicenseNumber" class="box-row question">\n        <div class="left"><div class="question-label"><label id="LicenseNumber_Label" for="People_Drivers_List_1_Embedded_Questions_List_LicenseNumber">License Number <span aria-hidden="true">*</span></label></div></div>\n        <div class="right"><input type="text" id="People_Drivers_List_1_Embedded_Questions_List_LicenseNumber" aria-labelledby="LicenseNumber_Label entitydetailsHM1"></div>\n      </question>`,
+  );
+  const page = loadPage(html, { url: 'https://www.foragentsonly.com/Quote/Index/' });
+  try {
+    withKitGlobals(page, () => {
+      const controls = collectControls();
+      const cap = capture();
+      for (const c of controls) {
+        assert.doesNotMatch(c.label, /Test Person|Jordan|Longestsur/);
+      }
+      for (const fc of cap.controls) {
+        assert.doesNotMatch(fc.label, /Test Person|Jordan|Longestsur/);
+        assert.doesNotMatch(fc.section, /Test Person|Jordan|Longestsur/);
+      }
+      const lic = cap.controls.find((/** @type {any} */ c) => c.ref === 'People.Drivers.LicenseNumber');
+      assert.ok(lic);
+      assert.equal(lic.label, 'License Number');
+      assert.equal(lic.required, true);
+      const gender = cap.controls.find((/** @type {any} */ c) => c.ref === 'People.Drivers.Gender');
+      assert.equal(gender.required, true);
+      const stateFiling = cap.controls.find((/** @type {any} */ c) => c.ref === 'People.Drivers.StateFiling');
+      assert.equal(stateFiling.required, true);
+    });
+  } finally {
+    page.close();
+  }
+
+  // Checkboxes with their own visible <label> (Boat on Additional Details) keep their own label in collectControls().
+  const details = loadPage(readFixture('additional-details.html'), { url: 'https://www.foragentsonly.com/Quote/Index/' });
+  try {
+    withKitGlobals(details, () => {
+      const controls = collectControls();
+      const boat = controls.find((c) => c.ref === 'AdditionalDetails.Boat');
+      assert.equal(boat?.label, 'Boat');
+    });
+  } finally {
+    details.close();
+  }
+});
