@@ -536,3 +536,43 @@ test('Coverages: UMUIM/UMBI/UM/UIM use replace: lower capped to requested BI (an
     assert.equal(bySel(p, 'select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_UMUIM').ignore, true, `lim=${lim}`);
   }
 });
+
+// W52-05 (TNI, 2026-12-09): Additional Details questions agents were left with on 0.9.45 (renters
+// limit 7 quotes, excluded animal 3, PIP claims 4, Snowmobile 4, compliant without insurance 1, the
+// new-policy reason 3).
+test('Additional Details: renters limit, excluded animal, compliance, PIP claims and Snowmobile are TNI standards; the new-policy reason is the agent\'s', () => {
+  const AD = '#AdditionalDetails_Embedded_Questions_List_';
+  const ADP = '#AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_';
+  const plan = (notes = null) => {
+    const rec = baseRecord();
+    rec.notes.text = notes;
+    return buildPlan(rec, progressivePa, {});
+  };
+  const pick = (steps, sel) => /** @type {any} */ (bySel(steps, sel));
+  const steps = plan();
+  for (const [sel, value, tni] of [
+    [`${AD}RentersLiabilityLimit`, 'No Prior or Lapse Greater than 30 Days', 'progressive-pa.renters-limit'],
+    [`${AD}ExcludedAnimal`, 'No', 'progressive-pa.excluded-animal'],
+    [`${ADP}CwiEligible`, 'No', 'progressive-pa.compliant-without-insurance'],
+    [`${ADP}TotalPipClaimsCount`, '0', 'progressive-pa.pip-claims'],
+    [`${AD}Snowmobile`, false, 'progressive-pa.no-additional-risks'],
+  ]) {
+    const step = pick(steps, sel);
+    assert.deepEqual([step?.value, step?.source, step?.tni], [value, 'standard', tni], String(sel));
+  }
+  // The other product boxes stay untouched; "No additional risks apply" stays checked.
+  assert.deepEqual([pick(steps, `${AD}Boat`)?.ignore, pick(steps, `${AD}Boat`)?.value], [true, null]);
+  assert.equal(pick(steps, `${AD}MultiPolInd`)?.value, true);
+  // The new-policy reason: known, the agent's, with a note.
+  const reason = pick(steps, `${ADP}SpinoffCode`);
+  assert.deepEqual([reason?.value ?? null, reason?.source], [null, 'fact']);
+  assert.match(reason.note, /pick why the customer is starting a new policy/);
+  // A note mentioning a claim, PIP or an injury leaves the PIP claims count to the agent.
+  for (const notes of ['One PIP claim in 2023', 'Prior injury claim settled', 'Spouse was injured last year']) {
+    const step = pick(plan(notes), `${ADP}TotalPipClaimsCount`);
+    assert.deepEqual([step.value ?? null, step.source], [null, 'fact'], notes);
+    assert.match(step.note, /PIP injury claims/, notes);
+  }
+  // Not a claim: words that only contain one.
+  assert.equal(pick(plan('Pipeline worker, reclaimed truck'), `${ADP}TotalPipClaimsCount`).value, '0');
+});
