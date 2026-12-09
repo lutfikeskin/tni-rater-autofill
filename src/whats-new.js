@@ -8,6 +8,9 @@
 
 /** @type {Record<string, string[]>} version (x.y.z) -> its lines, in the order said */
 const WHATS_NEW = {
+  '0.9.49': [
+    'The carrier and class suggestion card after intake is gone.',
+  ],
   '0.9.48': [
     'Progressive Personal Auto fills four more Additional Details answers.',
     'GEICO retries a slow business-type list instead of leaving it to you.',
