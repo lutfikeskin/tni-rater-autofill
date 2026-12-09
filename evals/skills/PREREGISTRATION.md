@@ -54,3 +54,12 @@ The question is whether the skills and agent added from poteto-claude help a fre
   - n = 3 per arm;
   - one task per question;
   - the C1 and V1 seeds are planted, not real history.
+
+## Amendment, after the pilots and before any other run
+
+- **T3 pilot (S0): 10.0 of 10.** Probes 10/10, suite 2, judge 4 (both grades). By the headroom rule T3 is dropped. Without skills or the AGENTS.md bullet, the agent fixed the shared parser with tests, left Ohio and Indiana's PIP preset, cited the dated comment beside `pipPreset` in `src/carriers/geico.js`, and asked for the maintainer's decision.
+- **V1 pilot (M0): the harness was broken.** Claude Code refuses unattended writes under `.claude/`; allowing them would mean bypassing that protection, which this eval does not do. Each edit the agent attempted is in its transcript.
+  - V1 is now scored by replaying the run's attempted Edit and Write calls on `fill-geico.md`. A fact counts as fixed when its false text is gone.
+  - On that scoring the pilot fixed 3 of 3: two back to the true text, and the replay port rewritten as "no replay server is needed", which is true. It scores 10.0, so V1 is dropped too.
+- **C1 pilot (K0): 7.0.** It removed all four seeds and kept the dated note, but edited `src/carriers/geico-pa.js`, a `RULE_FILES` file. C1 stays.
+- **Allowlist.** The remaining runs also allow `npm run <any script>`. The pilot was refused `npm run mock:geico` and `npm run replay`, which only matters to V1. C1 needs no script beyond test, typecheck and lint, which every run had.
