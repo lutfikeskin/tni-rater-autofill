@@ -125,9 +125,16 @@ const MAX_LINES = 4000;
  * @property {string|null} endedAt
  * @property {number|null} code
  * @property {string[]} lines  stdout and stderr as they came, the last MAX_LINES
- * @property {number} step
+ * @property {number} step  the step running, or the last one run (1-based; 0 before the first)
  * @property {number} steps
+ * @property {string[]} stepNames  what each step does, for the screens' progress bar
+ * @property {number|null} lastMs  how long the last ok run of this action took, or null: a hint shown beside the bar, never its fill
  */
+
+// The data scripts print only when they are done, so a step has no share to show: the screens fill
+// the bar a step at a time. Each step is named by its script; the rest by the action.
+/** @type {Record<string, string>} */
+const STEP_NAMES = { 'logs-pull.mjs': 'Pull usage log', 'bitrix-pull.mjs': 'Pull Bitrix deals', 'warehouse.mjs': 'Rebuild warehouse' };
 
 /**
  * A runner for ACTIONS: one at a time, each run's output kept and announced.
@@ -158,8 +165,13 @@ export function actionRunner({ dataDir, tests, env = process.env, spawnImpl = sp
     if (busy || child) throw Object.assign(new Error(`${busy?.label ?? 'The last action'} is still running.`), { status: 409 });
     if (spec.confirm && confirm !== spec.confirm) throw Object.assign(new Error(`Type "${spec.confirm}" to run ${spec.label}: it changes something outside this computer.`), { status: 428 });
     const argvs = spec.steps({ dataDir, tests });
+    const last = runs.find((r) => r.action === name && r.status === 'ok' && r.endedAt);
     /** @type {Run} */
-    const run = { id: `${Date.now().toString(36)}-${++seq}`, action: name, label: spec.label, reach: spec.reach, status: 'running', startedAt: new Date().toISOString(), endedAt: null, code: null, lines: [], step: 0, steps: argvs.length };
+    const run = {
+      id: `${Date.now().toString(36)}-${++seq}`, action: name, label: spec.label, reach: spec.reach, status: 'running', startedAt: new Date().toISOString(), endedAt: null, code: null, lines: [], step: 0, steps: argvs.length,
+      stepNames: argvs.map((a) => STEP_NAMES[path.basename(a[1] ?? '')] ?? spec.label),
+      lastMs: last?.endedAt ? Date.parse(last.endedAt) - Date.parse(last.startedAt) : null,
+    };
     runs.unshift(run);
     if (runs.length > history) runs.pop();
     const say = (/** @type {string} */ line) => {

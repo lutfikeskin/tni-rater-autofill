@@ -267,6 +267,22 @@ svg:hover rect:has(> title):hover { opacity: 1; }
 .console { margin: 0; min-height: 300px; max-height: 62vh; overflow: auto; padding: 12px; background: var(--surface-2); color: var(--ink); border-radius: var(--radius-sm); font: 11px/16px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .console .cmd { color: var(--accent-2); font-weight: 600; }
 .console .err { color: var(--bad-ink); }
+/* An action's bar: a segment a step. The scripts print only when a step is done, so the running
+   segment moves without a share. */
+.progress { display: grid; gap: 6px; margin-bottom: 12px; }
+.segs { display: flex; gap: 2px; height: 8px; }
+.seg { position: relative; flex: 1; overflow: hidden; border-radius: 2px; background: var(--line-soft); }
+.seg.done { background: var(--accent); }
+.seg.now { background: var(--accent-soft); }
+.seg.now::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; border-radius: 2px; background: var(--accent); animation: slide 1.3s ease-in-out infinite; }
+.seg.bad { background: var(--bad); }
+.seg.halt { background: var(--line-strong); }
+.progress-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 13px; }
+.progress-meta .fine { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .seg.now::after, .rule.busy > span { animation: none; }
+  .seg.now::after { width: 100%; opacity: 0.45; }
+}
 .runs { display: grid; gap: 2px; }
 .run { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 4px 8px; font-size: 13px; text-align: left; background: none; border: 0; border-radius: var(--radius); }
 .run:hover { background: var(--surface-2); }

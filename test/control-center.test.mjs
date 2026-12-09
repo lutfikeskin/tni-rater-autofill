@@ -255,6 +255,8 @@ test('the action runner runs only its own commands, one at a time, and asks a wo
   assert.throws(() => runner.start('deployServer'), /Type "deploy"/);
   assert.throws(() => runner.start('deployServer', { confirm: 'yes' }), /Type "deploy"/);
   const run = runner.start('refresh');
+  assert.deepEqual(run.stepNames, ['Pull usage log', 'Pull Bitrix deals', 'Rebuild warehouse'], 'each step is named for the bar');
+  assert.equal(run.lastMs, null, 'no earlier run to time it by');
   assert.throws(() => runner.start('pull'), /still running/);
   children[0].stdout.emit('data', Buffer.from('226720 events\npartial'));
   children[0].emit('close', 0, null);
@@ -277,7 +279,33 @@ test('the action runner runs only its own commands, one at a time, and asks a wo
   deployChild.emit('close', 143, null);
   assert.equal(deploy.status, 'stopped');
   assert.ok(deploy.endedAt);
-  assert.equal(runner.start('pull').status, 'running', 'the next action starts once it exited');
+  const pullRun = runner.start('pull');
+  assert.equal(pullRun.status, 'running', 'the next action starts once it exited');
+  assert.equal(pullRun.lastMs, null, 'a failed or stopped run is no time to go by');
+  children.at(-1).emit('close', 0, null);
+  assert.equal(pullRun.status, 'ok');
+  const again = runner.start('pull');
+  assert.equal(again.lastMs, Date.parse(/** @type {string} */ (pullRun.endedAt)) - Date.parse(pullRun.startedAt), 'the last ok run of the same action');
+  assert.deepEqual(again.stepNames, ['Pull usage log']);
+  children.at(-1).emit('close', 0, null);
+});
+
+test('the page\'s event stream says which step a run is on, for its bar', async () => {
+  /** @type {((e: any) => void)|null} */
+  let onRun = null;
+  const center = /** @type {any} */ ({ on: () => () => {}, runner: { on: (/** @type {any} */ fn) => { onRun = fn; return () => {}; } } });
+  const token = 'a'.repeat(48);
+  const handle = handler(center, { port: 8790, token });
+  /** @type {string[]} */
+  const wrote = [];
+  const req = Object.assign(new EventEmitter(), { method: 'GET', url: `/api/events?token=${token}`, headers: { host: '127.0.0.1:8790' } });
+  const res = /** @type {any} */ ({ writeHead: () => {}, write: (/** @type {string} */ m) => { wrote.push(m); }, end: () => {} });
+  await handle(/** @type {any} */ (req), res);
+  /** @type {any} */ (onRun)({ run: { id: 'r1', status: 'running', step: 2, steps: 3 }, line: '$ node scripts/bitrix-pull.mjs' });
+  req.emit('close');
+  const event = wrote.find((m) => m.startsWith('event: run'));
+  assert.ok(event, 'a run event was sent');
+  assert.deepEqual(JSON.parse(event.split('data: ')[1]), { id: 'r1', status: 'running', step: 2, steps: 3, line: '$ node scripts/bitrix-pull.mjs', done: false });
 });
 
 test('the web page answers this computer only, and runs nothing without its token', async () => {
@@ -430,4 +458,15 @@ test('the terminal screen draws the snapshot\'s numbers and runs an outside comm
   app.type('deploy');
   app.press('enter');
   assert.deepEqual(ran, [['deployServer', 'deploy']]);
+
+  // A running action: its bar says the step it is on, and its time; a failed one, where it stopped.
+  const started = new Date(Date.now() - 83_000).toISOString();
+  snap.runs = [{ id: 'r1', action: 'refresh', label: 'Refresh everything', reach: 'local', status: 'running', startedAt: started, endedAt: null, code: null, step: 2, steps: 3, stepNames: ['Pull usage log', 'Pull Bitrix deals', 'Rebuild warehouse'], lastMs: 95_000, tail: ['$ node scripts/bitrix-pull.mjs'] }];
+  app.press('5'); // draws again: the screen redraws on a key or the center's change
+  assert.match(shown(), /Step 2 of 3: Pull Bitrix deals/);
+  assert.match(shown(), /1:2\d · last time 1:35/);
+  assert.match(shown(), /running: Refresh everything 2\/3 · 1:2\d/);
+  snap.runs[0] = { ...snap.runs[0], status: 'failed', code: 1, endedAt: new Date().toISOString() };
+  app.press('5');
+  assert.match(shown(), /Failed at step 2 of 3: Pull Bitrix deals/);
 });

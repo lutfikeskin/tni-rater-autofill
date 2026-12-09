@@ -49,6 +49,8 @@ if (center) {
   center.start().then(redraw);
   // The clock and the live dot: once a second.
   setInterval(() => app?.redraw(), 1000).unref();
+  // While a command runs, its bar's sliding block: about eight frames a second.
+  setInterval(() => { if (snapshot?.runs?.some((/** @type {any} */ r) => r.status === 'running')) app?.redraw(); }, 125).unref();
   const code = await app.done();
   center.stop();
   process.exit(code);

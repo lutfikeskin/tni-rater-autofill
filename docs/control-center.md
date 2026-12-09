@@ -27,6 +27,8 @@ The queries are `ANALYTICS` in [analytics.mjs](../scripts/lib/control-center/ana
 
 `ACTIONS` in [actions.mjs](../scripts/lib/control-center/actions.mjs) is a fixed list of the repository's own scripts, grouped by what they can change. A screen sends only an action's name, never a command line. One action runs at a time, because they share `server-data`. An action that changes something outside runs only after its word is typed, and the runner refuses it without that word too; the scripts keep their own guards (`deploy:server` deploys only origin's default branch, `daily --post` runs only from the main checkout). Nothing in the list reaches a carrier site, and nothing binds, buys, submits, orders reports or signs.
 
+Both screens show a running action as a bar with one segment per step (Refresh everything has three: pull, Bitrix, warehouse). Done steps fill, the running one slides, a failed one turns red and a stopped one gray. The scripts print only when a step ends, so the bar shows no share within a step. Beside it are the step's name, the elapsed time and, as a hint only, how long the last ok run of the same action took.
+
 ## The web page
 
 [control-center.mjs](../scripts/control-center.mjs) serves [scripts/control-center/](../scripts/control-center/) in the TNI Rater design system (the side panel's tokens), light only.
