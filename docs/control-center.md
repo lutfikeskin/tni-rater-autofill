@@ -98,6 +98,8 @@ Typed text is never logged, so a text answer shows only the intake fields it mat
 | Writes this computer | Refresh everything (pull, Bitrix, warehouse), Pull usage log, Pull Bitrix deals, Rebuild warehouse, Weekly review report, Run tests |
 | Changes something outside | Push sales page (`confirm: push`), Daily review post (`post`), Deploy usage server (`deploy`) |
 
+Both screens show a running action as a bar with one segment per step. Refresh everything has three: pull, Bitrix and warehouse. The other actions have one. Finished steps fill; the running step has a block that slides along it; a failed step turns red and a stopped one gray. The scripts print only when a step is done, so the bar shows no percentage within a step. Beside the bar are the step's name, the time elapsed and, from the last successful run of the same action since the screen started, how long it took then. That past time is a hint only and never fills the bar. On the web page the sidebar's Actions line shows the step and the time; on the terminal screen the footer does.
+
 An action that changes something outside runs only after its word is typed in the screen. The runner refuses it without that word too. The scripts keep their own guards: `deploy:server` deploys only origin's default branch as merged, and `daily --post` runs only from the main checkout. Nothing in the list reaches a carrier site, and nothing binds, buys, submits, orders reports or signs.
 
 ## The web page
@@ -118,7 +120,7 @@ An action that changes something outside runs only after its word is typed in th
 - **Analytics**: a list of the queries, with the selected one's note, table, inline bars and chart.
 - **Usage**: the weekday-by-hour heat map, the windows, fill results per carrier, latest activity.
 - **Server**: the server's facts, disk and Luna meters, requests by route, GitHub.
-- **Actions**: the command list, the typed word for actions that change something outside, and the output.
+- **Actions**: the command list, the typed word for actions that change something outside, the running action's bar, and the output.
 
 Motion never shows a number the data doesn't hold. A number that counts up shows its exact value once it is within 0.2% of it, and `motion: false` (the tests) draws values at once.
 

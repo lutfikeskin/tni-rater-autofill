@@ -123,6 +123,28 @@ function splitBar(/** @type {Frame} */ frame, /** @type {number} */ x, /** @type
   }
 }
 
+/** m:ss, or h:mm:ss from an hour. */
+const clock = (/** @type {number} */ ms) => {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+};
+
+/**
+ * Where a run is, as the web page's bar says it: the step running (or the last one run), and a
+ * sentence. The scripts print only when a step is done, so the bar fills a step at a time.
+ */
+function runProgress(/** @type {any} */ r) {
+  const steps = Math.max(1, r.steps ?? 1);
+  const at = Math.max(1, Math.min(steps, r.step ?? 1));
+  const name = r.stepNames?.[at - 1] ?? r.label;
+  const of = steps > 1 ? `step ${at} of ${steps}: ` : '';
+  const text = r.status === 'ok' ? (steps > 1 ? `All ${steps} steps done` : 'Done')
+    : r.status === 'running' ? (steps > 1 ? `Step ${at} of ${steps}: ${name}` : `${name}…`)
+      : `${r.status === 'failed' ? 'Failed' : 'Stopped'} at ${of}${name}`;
+  return { steps, at, text };
+}
+
 /**
  * The screen's own state: what is shown and picked. The snapshot comes from `get()`.
  * @param {{get: () => any, run?: (id: string, confirm?: string) => void, stop?: () => void, refresh?: () => void, quit?: () => void, now?: () => number, motion?: boolean}} io
@@ -182,7 +204,7 @@ export function createScreen(io) {
     let x = r.x + 1;
     for (const [key, what] of keys) { x = text(frame, x, r.y, key, k.key) + 1; x = text(frame, x, r.y, what, k.onBg.muted) + 2; }
     const run = (s?.runs ?? []).find((/** @type {any} */ x) => x.status === 'running');
-    const note = state.message || (run ? `running: ${run.label}…` : s?.ops?.log ? `log pulled ${ago(s.ops.log.pulledAt, now())} · warehouse built ${ago(s.analytics?.results?.overview?.rows?.[0]?.built_at, now())}` : '');
+    const note = state.message || (run ? `running: ${run.label}${run.steps > 1 ? ` ${runProgress(run).at}/${run.steps}` : ''} · ${clock(now() - Date.parse(run.startedAt))}` : s?.ops?.log ? `log pulled ${ago(s.ops.log.pulledAt, now())} · warehouse built ${ago(s.analytics?.results?.overview?.rows?.[0]?.built_at, now())}` : '');
     text(frame, Math.max(x + 2, r.x + r.columns - note.length - 1), r.y, truncate(note, Math.max(0, r.columns - x - 3)), run ? k.onBg.warn : k.onBg.faint);
   }
 
@@ -501,8 +523,46 @@ export function createScreen(io) {
     const run = runs[0];
     const oi = card(frame, outR, run ? `${run.label} · ${run.status}${run.code !== null && run.code !== undefined ? ` · exit ${run.code}` : ''}` : 'Output', run?.status === 'failed' ? 'bad' : run?.status === 'running' ? 'hot' : '');
     if (!run) { text(frame, oi.x + 1, oi.y, 'Nothing run yet. Pick a command and press Enter.', k.muted, oi); return; }
-    const lines = (run.tail ?? []).flatMap((/** @type {string} */ l) => wrap(l || ' ', oi.columns - 2));
-    lines.slice(-oi.rows).forEach((/** @type {string} */ l, i) => text(frame, oi.x + 1, oi.y + i, l, l.startsWith('$ ') ? k.brandBold : /\b(error|failed|refus)/i.test(l) ? k.bad : k.text, oi));
+    progressBar(frame, oi.x + 1, oi.y, oi.columns - 2, run, oi);
+    const out = { x: oi.x, y: oi.y + 3, columns: oi.columns, rows: Math.max(0, oi.rows - 3) };
+    const lines = (run.tail ?? []).flatMap((/** @type {string} */ l) => wrap(l || ' ', out.columns - 2));
+    lines.slice(-out.rows).forEach((/** @type {string} */ l, i) => text(frame, out.x + 1, out.y + i, l, l.startsWith('$ ') ? k.brandBold : /\b(error|failed|refus)/i.test(l) ? k.bad : k.text, out));
+  }
+
+  /**
+   * A run's bar on one row, a segment a step (done ones full, the running one with a block that
+   * slides along it, a failed one red), and on the next its sentence and time.
+   */
+  function progressBar(/** @type {Frame} */ frame, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ width, /** @type {any} */ run, /** @type {Rect} */ clip) {
+    const k = inks(frame);
+    const p = runProgress(run);
+    const gap = p.steps > 1 ? 1 : 0;
+    const segW = Math.max(1, Math.floor((width - gap * (p.steps - 1)) / p.steps));
+    for (let i = 0; i < p.steps; i++) {
+      const n = i + 1;
+      const sx = x + i * (segW + gap);
+      // The last segment takes what the division left, so the bar ends at the card's edge.
+      const w = n === p.steps ? Math.max(1, x + width - sx) : segW;
+      const state = run.status === 'ok' || n < p.at ? 'done' : n > p.at ? 'todo' : run.status === 'running' ? 'now' : run.status === 'failed' ? 'bad' : 'halt';
+      if (state === 'done') text(frame, sx, y, '█'.repeat(w), k.brand, clip);
+      else if (state === 'bad') text(frame, sx, y, '█'.repeat(w), k.bad, clip);
+      else if (state === 'halt') text(frame, sx, y, '█'.repeat(w), k.faint, clip);
+      else {
+        text(frame, sx, y, '─'.repeat(w), k.track, clip);
+        if (state === 'now') {
+          // No share to show: a block slides across the step (still, as tests read it, without motion).
+          const block = Math.max(1, Math.round(w / 4));
+          const travel = w - block;
+          const phase = motion ? (now() % 2000) / 2000 : 0;
+          const at = Math.round((phase < 0.5 ? phase * 2 : 2 - phase * 2) * travel);
+          text(frame, sx + at, y, '█'.repeat(block), k.brand, clip);
+        }
+      }
+    }
+    const end = run.endedAt ? Date.parse(run.endedAt) : now();
+    const time = `${clock(end - Date.parse(run.startedAt))}${run.lastMs ? ` · last time ${clock(run.lastMs)}` : ''}`;
+    text(frame, x, y + 1, truncate(p.text, Math.max(0, width - time.length - 2)), run.status === 'failed' ? k.bad : run.status === 'running' ? k.strong : k.muted, clip);
+    text(frame, x + width - time.length, y + 1, time, k.muted, clip);
   }
 
   const DRAW = { overview, analytics, usage, server, actions };

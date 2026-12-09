@@ -481,8 +481,43 @@ function actions() {
     ${groups.map(([reach, title, note]) => card({ span: 4, title, aside: `<span class="fine">${esc(note)}</span>`, tone: reach === 'remote' ? 'warn' : undefined, body: `<div class="actions-list" data-reach="${reach}">${snap.actions.filter((/** @type {any} */ a) => a.reach === reach).map((/** @type {any} */ a) => `
       <div class="action"><span class="action-title">${esc(a.label)}</span><span class="action-does">${esc(a.does)}</span>
       <button class="${reach === 'remote' ? 'danger-ghost' : reach === 'local' ? 'tinted' : 'ghost'}" data-run="${esc(a.id)}" data-confirm="${esc(a.confirm ?? '')}" data-label="${esc(a.label)}" data-does="${esc(a.does)}" ${running ? 'disabled' : ''}>${a.confirm ? 'Run…' : 'Run'}</button></div>`).join('')}</div>` })).join('')}
-    ${card({ span: 8, title: shown ? `${shown.label} · ${shown.status}` : 'Output', aside: running ? '<button class="ghost" data-stop="1">Stop</button>' : '', tone: shown?.status === 'failed' ? 'bad' : shown?.status === 'ok' ? 'good' : undefined, body: shown ? `<pre class="console" id="console">${consoleHtml(shown.tail)}</pre><p class="fine">Started ${esc(ago(shown.startedAt))}${shown.endedAt ? ` · ended ${esc(ago(shown.endedAt))}` : ''}${shown.code !== null ? ` · exit ${shown.code}` : ''} · step ${shown.step} of ${shown.steps}</p>` : '<p class="empty">Nothing run yet. One action runs at a time.</p>' })}
+    ${card({ span: 8, title: shown ? `${shown.label} · ${shown.status}` : 'Output', aside: running ? '<button class="ghost" data-stop="1">Stop</button>' : '', tone: shown?.status === 'failed' ? 'bad' : shown?.status === 'ok' ? 'good' : undefined, body: shown ? `${progressHtml(shown)}<pre class="console" id="console">${consoleHtml(shown.tail)}</pre><p class="fine">Started ${esc(ago(shown.startedAt))}${shown.endedAt ? ` · ended ${esc(ago(shown.endedAt))}` : ''}${shown.code !== null ? ` · exit ${shown.code}` : ''}</p>` : '<p class="empty">Nothing run yet. One action runs at a time.</p>' })}
     ${card({ span: 4, title: 'Runs', body: runs.length ? `<div class="runs">${runs.map((/** @type {any} */ r) => `<button class="run" data-show="${esc(r.id)}"><span class="tag ${r.status === 'ok' ? 'good' : r.status === 'failed' ? 'bad' : r.status === 'running' ? 'warn' : ''}">${esc(r.status)}</span><span>${esc(r.label)}</span><span class="fine">${esc(ago(r.startedAt))}</span></button>`).join('')}</div>` : '<p class="empty">No runs since this server started.</p>' })}
+  </div>`;
+}
+
+/** m:ss, or h:mm:ss from an hour. */
+const clock = (/** @type {number} */ ms) => {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+};
+const elapsed = (/** @type {any} */ r) => (r.endedAt ? Date.parse(r.endedAt) : Date.now()) - Date.parse(r.startedAt);
+
+/**
+ * Where a run is: the step running (or the last one run), how many are done, and a sentence. The
+ * scripts print only when a step is done, so the bar fills a step at a time and the running one
+ * moves without a share.
+ */
+function runProgress(/** @type {any} */ r) {
+  const steps = Math.max(1, r.steps ?? 1);
+  const at = Math.max(1, Math.min(steps, r.step ?? 1));
+  const name = r.stepNames?.[at - 1] ?? r.label;
+  const of = steps > 1 ? `step ${at} of ${steps}: ` : '';
+  const done = r.status === 'ok' ? steps : at - 1;
+  const text = r.status === 'ok' ? (steps > 1 ? `All ${steps} steps done` : 'Done')
+    : r.status === 'running' ? (steps > 1 ? `Step ${at} of ${steps}: ${name}` : `${name}…`)
+      : `${r.status === 'failed' ? 'Failed' : 'Stopped'} at ${of}${name}`;
+  return { steps, at, done, text };
+}
+
+/** The run's bar, a segment a step, with its sentence and time. */
+function progressHtml(/** @type {any} */ r) {
+  const p = runProgress(r);
+  const seg = (/** @type {number} */ n) => (r.status === 'ok' || n < p.at ? 'done' : n > p.at ? '' : r.status === 'running' ? 'now' : r.status === 'failed' ? 'bad' : 'halt');
+  return `<div class="progress" id="progress" data-id="${esc(r.id)}">
+    <div class="segs" role="progressbar" aria-label="${esc(r.label)}" aria-valuemin="0" aria-valuemax="${p.steps}" aria-valuenow="${p.done}" aria-valuetext="${esc(p.text)}">${Array.from({ length: p.steps }, (_, i) => `<span class="seg ${seg(i + 1)}"></span>`).join('')}</div>
+    <p class="progress-meta"><span>${esc(p.text)}</span><span class="fine"><span id="elapsed">${clock(elapsed(r))}</span>${r.lastMs ? ` · last time ${clock(r.lastMs)}` : ''}</span></p>
   </div>`;
 }
 
@@ -517,8 +552,11 @@ function head() {
   const week = (ops?.totals ?? []).find((/** @type {any} */ x) => x.window === '7d');
   note('usage', ops ? `${n0(week?.quotes)} quotes this week` : 'no log', ops ? '' : 'warn');
   note('server', snap.offline ? 'offline' : live?.status === 'ok' ? (live.match === 'different' ? 'differs: redeploy' : `up ${dur(lf.uptimeS)}`) : live?.status ?? '…', live?.status === 'ok' && live.match !== 'different' ? 'good' : snap.offline ? '' : 'bad');
-  note('actions', running ? `${running.label}…` : 'idle', running ? 'warn' : '');
+  note('actions', actionsNote(running), running ? 'warn' : '');
 }
+
+/** The sidebar's line for Actions: the running one, its step and time. */
+const actionsNote = (/** @type {any} */ r) => (r ? `${r.label}${r.steps > 1 ? ` ${runProgress(r).at}/${r.steps}` : ''} · ${clock(elapsed(r))}` : 'idle');
 
 const VIEWS = /** @type {Record<string, () => string>} */ ({ overview, sales, lookup: lookupView, analytics, usage, server, actions });
 const LABELS = /** @type {Record<string, string>} */ ({ overview: 'Overview', sales: 'Sales', lookup: 'Quote lookup', analytics: 'Analytics', usage: 'Usage', server: 'Server & repo', actions: 'Actions' });
@@ -651,6 +689,13 @@ stream.addEventListener('run', (ev) => {
   const e = JSON.parse(/** @type {MessageEvent} */ (ev).data);
   const run = snap?.runs?.find((/** @type {any} */ r) => r.id === e.id);
   if (!run || e.done) return soon();
+  // A server from before the progress bar sends no step: the bar then waits for the next load.
+  if (typeof e.step === 'number' && e.step !== run.step) {
+    run.step = e.step;
+    const bar = document.getElementById('progress');
+    if (bar && bar.dataset.id === run.id) bar.outerHTML = progressHtml(run);
+    head();
+  }
   if (e.line !== null) {
     run.tail.push(e.line);
     if (run.tail.length > 400) run.tail.shift();
@@ -662,4 +707,14 @@ stream.addEventListener('run', (ev) => {
   }
 });
 setInterval(() => { if (snap) head(); }, 30_000);
+// While an action runs: its time in the sidebar and under its bar, once a second.
+setInterval(() => {
+  const r = (snap?.runs ?? []).find((/** @type {any} */ x) => x.status === 'running');
+  if (!r) return;
+  const n = document.getElementById('note-actions');
+  if (n) n.textContent = actionsNote(r);
+  const bar = document.getElementById('progress');
+  const t = document.getElementById('elapsed');
+  if (t && bar?.dataset.id === r.id) t.textContent = clock(elapsed(r));
+}, 1000);
 load();
