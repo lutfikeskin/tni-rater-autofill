@@ -159,6 +159,9 @@
  *   carrier rule fills with `source: 'standard'` and names in `tni` (test/rulebook.test.mjs);
  *   intake: how an intake answer is read; agent: left to the agent; workflow: buttons, order, stops
  * @property {string} text  what Luna reads
+ * @property {string[]} [rules]  the carrier rules this entry describes, each matched as part of a
+ *   rule's `name` in its carrier (any carrier for the general part); test/rulebook.test.mjs fails
+ *   when one is gone, so a change to the rule comes back to this entry. Not sent to Luna.
  */
 
 /**
