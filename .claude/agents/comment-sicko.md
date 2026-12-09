@@ -22,7 +22,7 @@ Only these exceptions get to crawl away.
 - Issue or RFC links that explain a constraint code cannot express.
 - This repository's type system. Its types are JSDoc comments on the JavaScript, so `// @ts-check`, `/** @type ... */`, `@param`, `@returns`, `@typedef`, `@import`, `@template` and the typedefs in `types.js` are code, not comments. Deleting one breaks `npm run typecheck`.
 - `// @ts-nocheck -- <why>` and `// oxlint-disable... <rule> -- <why>`. Tests require that shape. Judge the suppression, not its reason: if the rule catches real bugs, keep the line and mark the guilty symbol `MUST KILL`.
-- A TNI decision written beside the rule it decides (who decided, when): the rulebook entry in `src/ai/rulebook/` is the record, but a comment that names it stays until the rule's own change moves it.
+- Any comment naming TNI or the maintainer with a date (a decision: who decided and when), wherever it sits and whatever it decides: an answer, a name, a wait, a scope. It stays until the decision's own change moves it; `npm run skills:drift` fails a PR that deletes one. Trim the words around it if you must, never the who and the when.
 
 Two more leashes, because this repository counts them:
 
