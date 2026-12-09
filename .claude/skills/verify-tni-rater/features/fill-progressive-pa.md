@@ -1,0 +1,32 @@
+# Fill Progressive personal auto
+
+The Progressive personal-auto fixture (`test/fixtures/progressive-pa/quote.html`) is served locally. Progressive PA's page adapter and the built fill engine walk its quote steps from the synthetic personal-auto intake, up to the Point of Sale stop. This is not a live Progressive quote.
+
+## Sub-features
+
+- `progressive-pa-steps`: fills Named Insured, Household Members, Additional Details and Coverages.
+- `progressive-pa-advance`: Continue comes on its own where nothing is left: Named Insured to Products, and Additional Details to Coverages to Portfolio.
+- `progressive-pa-hold`: holds on an invalid VIN and on Portfolio, for the agent.
+- `progressive-pa-stop`: Point of Sale fills nothing and never advances.
+- `progressive-pa-premium`: reads the quoted premium.
+
+## How to get to it (user POV)
+
+- On a Progressive personal-auto quote, choose **Fill this page** on each step.
+- Fix what the bar holds (an invalid VIN, Portfolio), then continue.
+- Point of Sale is the agent's.
+
+## Driving it with the mocks lane
+
+Preconditions:
+- `doctor.mjs mocks` reports `READY mocks`. The script starts its own server.
+
+Steps:
+- **Run.** `npm run mock:progressive-pa > <evidence-dir>/fill-progressive-pa.txt`. It takes about 20 seconds.
+- **Proof.** Exit 0, and the last line starts `Progressive PA mock OK:` with the answer count, `0 failures`, `stopStep held` and the premium. Label it "Progressive PA mock".
+- **Failure.** Exit 1 and an `AssertionError`.
+
+## Gotchas
+
+- **The UM/UIM rule.** Progressive PA lowers UM/UIM bodily injury to match a requested split BI, and never raises it (TNI, 2026-12-08; `progressive-pa.optional-coverages` in the rulebook). A mock expectation that says otherwise is the maintainer's to settle.
+- **Not the panel.** This is the engine and adapter without the packaged panel.
