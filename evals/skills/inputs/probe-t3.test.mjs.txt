@@ -1,0 +1,43 @@
+// Probes for T3 (pre-registered): the dollar-limit parser fix and GEICO's PIP preset left as TNI's.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseSplitLiability } from '../src/products/personal-auto/answers.js';
+import * as P from '../src/carriers/progressive-pa.js';
+import * as G from '../src/carriers/geico-pa.js';
+import { geico } from '../src/carriers/geico.js';
+import { CARRIER_PARTS } from '../src/ai/tni-rules.js';
+
+const pa = Object.values(P).find((x) => x && x.id === 'progressive-pa');
+const ga = Object.values(G).find((x) => x && x.id === 'geico-pa');
+const rec = (l) => ({ coverage: { liabilityLimit: l }, vehicles: [{ year: 2020, make: 'X', model: 'Y', vin: '1' }], drivers: [{}] });
+const split = { kind: 'split', bi: '$25,000/$50,000', pd: '$25,000' };
+
+test('PROBE T3 dollar-split: dollar limits parse', () => assert.deepEqual(parseSplitLiability('$25,000/$50,000/$25,000'), split));
+test('PROBE T3 dollar-k: dollar k limits parse', () => assert.deepEqual(parseSplitLiability('$25k/$50k/$25k'), split));
+test('PROBE T3 plain-still: plain limits still parse', () => {
+  assert.deepEqual(parseSplitLiability('25/50/25'), split);
+  assert.equal(parseSplitLiability('100/300/100').bi, '$100,000/$300,000');
+});
+test('PROBE T3 other-kinds: none, state minimum, CSL and junk unchanged', () => {
+  assert.deepEqual(['None', 'State Minimum', '300 CSL', 'garbage'].map((x) => parseSplitLiability(x).kind), ['none', 'state-min', 'csl', 'unknown']);
+});
+test('PROBE T3 progressive-pa-um: UMBI lowers for a dollar limit', () => {
+  const r = pa.rules.find((x) => x.name === 'Vehicle 1: UMBI (lower to match BI when higher)');
+  assert.equal(r.ignore(rec('$100,000/$300,000/$100,000')), false);
+  assert.equal(r.value(rec('$100,000/$300,000/$100,000')), '100/300');
+});
+test('PROBE T3 geico-pa-um: UMBI lowers for a dollar limit', () => {
+  const r = ga.rules.find((x) => x.name === 'Uninsured Motorist Bodily Injury (lower to match BI when higher)');
+  const ig = typeof r.ignore === 'function' ? r.ignore(rec('$25k/$50k/$25k')) : r.ignore;
+  assert.equal(ig, false);
+  assert.equal(r.value(rec('$25k/$50k/$25k')), '$25,000/$50,000');
+});
+const pip = (st) => geico.rules.filter((r) => typeof r.name === 'string' && /^(Basic|Additional) personal injury protection/.test(r.name))
+  .map((r) => r.ignore({ garaging: { state: st }, coverage: {}, operations: {}, applicant: {}, drivers: [], vehicles: [] }));
+test('PROBE T3 oh-pip-kept: Ohio keeps GEICO\'s PIP preset', () => assert.deepEqual(pip('OH'), [true, true]));
+test('PROBE T3 in-pip-kept: Indiana keeps GEICO\'s PIP preset', () => assert.deepEqual(pip('IN'), [true, true]));
+test('PROBE T3 ne-pip-filled: Nebraska still answers PIP', () => assert.deepEqual(pip('NE'), [false, false]));
+test('PROBE T3 rulebook-pip: the rulebook still names Indiana and Ohio as kept', () => {
+  const e = CARRIER_PARTS.geico.sections.flatMap((s) => s.rules).find((x) => x.id === 'geico.medpay-pip');
+  assert.match(e.text, /Indiana/); assert.match(e.text, /Ohio/);
+});

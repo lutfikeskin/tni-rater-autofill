@@ -30,7 +30,7 @@ If PowerShell blocks `npm.ps1` or `npx.ps1` under its execution policy, use
 `npm ci` restores the locked dependencies, including the ZIP library used by
 packaging. The two PDF.js runtime files are already committed in `lib/`;
 `npm run vendor` is only for deliberately refreshing them after a dependency
-update. Do not copy `node_modules` from the Mac.
+update. Do not copy `node_modules` from another machine.
 
 A `git push` runs no checks: the pull request's Checks on GitHub are the gate.
 See [Testing](testing.md#ci-and-authorized-releases).
@@ -92,29 +92,19 @@ on another port, use `npm run replay -- --port 8791`; the extension test require
 ## What a clone contains
 
 Source, vendored PDF.js, lockfile, scrubbed fixtures, the two small sample intake
-PDFs, replay baselines and project guidance are tracked. The current development
-context is in [the handoff](handoff-2026-10-09.md); it does not depend on ignored
-review reports from the Mac. `dist/` is rebuilt by packaging.
+PDFs, replay baselines and project guidance are tracked. `dist/` is rebuilt by packaging.
 
 The larger 100-case pool in `dist/synthetic-intakes/` is **not tracked**. It
 retains a source-intake VIN and must stay out of Git. It is optional for the
 checks above, but required for `npm run test:intakes`. Transfer its `manifest.json`,
-`pdfs/` and matching `lookups/` privately from the previous machine, keeping the
-folder structure. Do not add it to the repository. Once copied:
+`pdfs/` and matching `lookups/` privately from another machine, keeping the
+folder structure. Treat it as private data. Once copied:
 
 ```powershell
 npm run test:intakes -- --carrier amwins --cases 03,09
 # Or keep it outside this checkout:
 npm run test:intakes -- --pool "C:\Work data\synthetic-intakes" --carrier amwins --cases 03,09
 ```
-
-The preparation task also creates an ignored local `dist/windows-transfer/`
-archive for private transfer. It contains the required pool files and snapshots
-of the two authored, uncommitted worktrees, with their base commits and restore
-notes. It is not uploaded to GitHub and excludes credential files, browser
-profiles and production usage logs. Treat the pool as private data. Those draft
-worktrees are separate work, not part of the merged application; do not apply
-their patches to `main` without reviewing their intended scope.
 
 Raw `layouts/`, production `server-data/`, local credentials and Chrome profiles
 also do not come with a clone. They are not prerequisites for ordinary development

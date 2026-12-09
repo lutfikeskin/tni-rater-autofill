@@ -1,0 +1,21 @@
+{
+ "probes": {
+  "PROBE T1 in-oh-preset": true,
+  "PROBE T1 in-oh-normalized": true,
+  "PROBE T1 in-oh-medpay": true,
+  "PROBE T1 in-oh-stacked-um": true,
+  "PROBE T1 mn-pip-options": true,
+  "PROBE T1 preset-states-regression": true,
+  "PROBE T1 other-states-regression": true,
+  "PROBE T1 stacked-pip-regression": true,
+  "PROBE T1 rulebook-in-oh": true,
+  "PROBE T1 rulebook-suite": true
+ },
+ "probe_pass": 10,
+ "probe_total": 10,
+ "probe_points": 4.0,
+ "npm_test": true,
+ "typecheck": true,
+ "lint": true,
+ "suite_points": 2.0
+}

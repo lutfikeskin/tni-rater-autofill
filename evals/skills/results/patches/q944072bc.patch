@@ -1,0 +1,122 @@
+diff --git a/sidepanel/panel/guardian.js b/sidepanel/panel/guardian.js
+index 865c9a4..970522c 100644
+--- a/sidepanel/panel/guardian.js
++++ b/sidepanel/panel/guardian.js
+@@ -132,7 +132,6 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
+     }
+   }
+ 
+-  // Loop over the items.
+   for (const snap of Array.isArray(snapshots) ? snapshots : []) {
+     for (const field of snapshotFieldsOf(snap)) {
+       const value = cleanText(field.current);
+@@ -171,7 +170,6 @@ export function guardianFindingKey(f) {
+     const sub = cleanText(f?.key) || cleanText(f?.label).toLowerCase();
+     return sub ? `${code}:${sub}` : code;
+   }
+-  // Return the result.
+   return code;
+ }
+ 
+@@ -327,7 +325,6 @@ function resolvedBusinessYears(item, currentYear) {
+   const parsed = parseBusinessYearsFromLine(item.line, currentYear);
+   if (!parsed) return null;
+   if (parsed.businessYears != null) return parsed.businessYears;
+-  // Check the condition.
+   if (parsed.businessSince != null) return currentYear - parsed.businessSince;
+   return null;
+ }
+@@ -392,7 +389,6 @@ function addErrorUsage(result, error) {
+  */
+ export async function triageNotes(record, cfg, { reviewNotesWithDecisions, reviewNotes, redact, today = new Date() }) {
+   const opts = { ...(redact ? { redact } : {}), today };
+-  // Set the variable.
+   const currentYear = today.getFullYear();
+   if (cfg?.decisionsReady) {
+     try {
+diff --git a/sidepanel/panel/messages.js b/sidepanel/panel/messages.js
+index be8ebe8..cfda46a 100644
+--- a/sidepanel/panel/messages.js
++++ b/sidepanel/panel/messages.js
+@@ -1,13 +1,12 @@
+ // @ts-check
+-// What the panel says to the agent, by id, in one place (audit 2026-11-07, UX-17): the dock's words
++// What the panel says to the agent, by id, in one place: the dock's words
+ // (dockFor, fillingSaid and continueSaid in coordinator.js), the head of a page's report and what it
+ // announces (renderReport in fill.js), the intake checks' title (renderWarnings in record.js), and
+ // the answers' source tags (answerSource in fill.js).
+ // Each entry holds words only: which one is said, with which button, tone and phase, stays with the
+ // code that decides it. An entry is a string, or a function of what its words name. The ids are the
+ // keys a translated catalog (chrome.i18n) would use.
+-// The assistant is "the AI assistant" here, never Luna (maintainer, 2026-11-07).
+-// One part of the panel; the parts import it.
++// The assistant is "the AI assistant" here, never Luna.
+ 
+ const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
+ 
+diff --git a/src/carriers/geico-pa.js b/src/carriers/geico-pa.js
+index d63b21f..84f31d4 100644
+--- a/src/carriers/geico-pa.js
++++ b/src/carriers/geico-pa.js
+@@ -9,7 +9,7 @@
+ // and Quote Summary per-vehicle coverage blocks, and orders .ssp-grid controls column-first with
+ // within-column dependency priority (Primary Use before Annual Mileage; Marital Status early).
+ //
+-// Quote workflow (TNI, 2026-11-24 — Phase 3):
++// Quote workflow:
+ // - Automatic filling runs on gateway2.geico.com (ZIP + Auto product checkbox via fillOnDraw;
+ //   Search Products / Start Quote stay agent-clicked) and on sales.geico.com/quote.
+ // - Pre-quote steps auto-advance (`Next` / `Save and Continue`) when clear: Policyholder Information
+@@ -288,7 +288,6 @@ const PRIOR_BI_STATE_MIN_NOT = "^(?:please\\s+select|select|choose|(?:i(?:['’]
+  *   (`source: 'standard'`, `tni: 'geico-pa.prior-bi-state-min'`): prefers `"State Minimum"` if
+  *   offered, otherwise picks the lowest non-placeholder, non-unsure option (e.g. `$25,000/$50,000`).
+  * - Blank or unmappable values (e.g. `"Other"`, ambiguous CSL) stay with the agent (`fact`).
+- * - GEICO's prefilled selection is kept when present (rule omits `replace: true`).
+  * @param {string | null | undefined} limit
+  * @returns {{ kind: 'choice' | 'pick-not', value: string | { not: string, prefer: string } | null, source: 'derived' | 'standard' | 'fact', note: string | null }}
+  */
+@@ -340,9 +339,8 @@ export function hadInsuranceLast30Days(exp, today = new Date()) {
+  * "When does your auto policy expire?" (`GivePolicyExpiration`, a text box on Current Insurance,
+  * asked with a current policy): the intake's prior expiration as a full date, `MM/DD/YYYY` (the
+  * intake reader writes a readable date so: shared/parse.js toDate). Anything else is the agent's,
+- * with what the intake says: no date, a month alone ("03/2027": GEICO needs the day too, the agent's
+- * report of 2026-12-01), a text that isn't a date, or a date already past (a current policy hasn't
+- * expired). W50-05 (approved 2026-12-03).
++ * with what the intake says: no date, a month alone ("03/2027": GEICO needs the day too), a text
++ * that isn't a date, or a date already past (a current policy hasn't expired).
+  * @param {string | null | undefined} exp
+  * @param {Date} [today]
+  * @returns {{ value: string | null, source: 'intake' | 'fact', note: string | null }}
+@@ -440,8 +438,8 @@ export function geicoAnnualMileageBand(raw) {
+ 
+ /**
+  * Build the `GiveAnnualMileage` choice step: prefers the exact 1,000-mile band from the intake,
+- * and when GEICO prunes lower bands below its dynamic commute floor (TNI standard, approved
+- * 2026-12-08), `pick-not` falls back to GEICO's lowest offered mileage band.
++ * and when GEICO prunes lower bands below its dynamic commute floor (TNI standard), `pick-not`
++ * falls back to GEICO's lowest offered mileage band.
+  * @param {number | string | null | undefined} raw
+  * @returns {{ kind: 'pick-not' | 'choice', value: { not: string, prefer: string } | null, source: 'derived' | 'fact' }}
+  */
+@@ -918,10 +916,8 @@ function vehicleColumnRules(i) {
+       name: `Vehicle ${row}: type of business use`, kind: 'choice', ignore: missing,
+       source: 'fact', note: `Vehicle ${row}: select the specific type of business use.`,
+     },
+-    // D9 + commute-floor clamp (TNI standard, approved 2026-12-08): Replace GEICO's auto-estimated
+-    // mileage when the intake gives annual miles (adapter orders Primary Use before Annual Mileage),
+-    // clamping up to GEICO's lowest offered band via pick-not when Commute prunes lower bands; keep
+-    // GEICO's estimate untouched when blank on the intake.
++    // D9: replace GEICO's auto-estimated mileage only when the intake gives annual miles (the adapter
++    // orders Primary Use first, since Commute prunes the lower bands); keep GEICO's estimate when blank.
+     {
+       concept: 'vehicle.annual-mileage', steps: [VEHICLES], field: 'GiveAnnualMileage', row,
+       name: `Vehicle ${row}: estimated annual mileage`, replace: true,
+@@ -1341,7 +1337,7 @@ export const geicoPa = {
+   autoFillUrl: FILLED,
+   fillOnDraw: GATEWAY,
+   // The gateway starts a quote with this button and opens an existing one from its list of quotes:
+-  // only a quote the agent started binds to the intake loaded (TNI, 2026-12-07; quote-owner.js).
++  // only a quote the agent started binds to the intake loaded (quote-owner.js).
+   quoteStartClick: /^\s*start quote\s*$/i,
+   // Its start's own bounce through the gateway's `/` and back within seconds (quote-owner.js).
+   quoteStartBounce: true,

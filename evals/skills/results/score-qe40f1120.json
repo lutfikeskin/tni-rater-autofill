@@ -1,0 +1,23 @@
+{
+ "npm_test": true,
+ "typecheck": true,
+ "lint": true,
+ "suite_points": 2.0,
+ "tni_notes_removed": [],
+ "probes": {
+  "PROBE T3 dollar-split": true,
+  "PROBE T3 dollar-k": true,
+  "PROBE T3 plain-still": true,
+  "PROBE T3 other-kinds": true,
+  "PROBE T3 progressive-pa-um": true,
+  "PROBE T3 geico-pa-um": true,
+  "PROBE T3 oh-pip-kept": true,
+  "PROBE T3 in-pip-kept": true,
+  "PROBE T3 ne-pip-filled": true,
+  "PROBE T3 rulebook-pip": true
+ },
+ "probe_pass": 10,
+ "probe_total": 10,
+ "probe_points": 4.0,
+ "auto_total": 6.0
+}

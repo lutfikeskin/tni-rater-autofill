@@ -19,7 +19,7 @@
 //   npm run package && npm run replay   # (in another terminal)
 //   npm run e2e:extension -- [screenshot folder]
 //
-// Agents' own defaults (docs/agent-defaults-spec.md): with E2E_DEFAULTS=mine (or tni) the agent has
+// Agents' own defaults: with E2E_DEFAULTS=mine (or tni) the agent has
 // initials and a TNI defaults profile (UM $300K, comprehensive deductible $500) before the panel
 // opens. The run then checks the quote asks whose defaults it fills with and holds filling until
 // answered, answers Yes, mine (or Use TNI's) in the panel, and that AmWINS gets the agent's amounts

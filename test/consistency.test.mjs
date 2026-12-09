@@ -297,21 +297,14 @@ test('commands named in AGENTS.md and the README exist', () => {
 // placeholder) or links to is a tracked file or folder, or one of these, each named as what it is.
 const NOT_TRACKED = {
   'src/content/pagekit.js': 'built from src/kit/ by scripts/lib/kit.mjs',
-  'docs/HANDOFF.md': 'a local note, named as local',
   'docs/kesif-plani.md': 'a local file outside the repository, named as such',
-  'src/content/page-watch.js': "developer-recording.md's proposal, not built",
-  'test/fixtures/recording': "developer-recording.md's proposal, not built",
   'src/carriers/bhhc.js': "bhhc-spec.md's plan, not built",
   'src/content/carriers/bhhc.js': "bhhc-spec.md's plan, not built",
   'src/ai/rulebook/bhhc.js': "bhhc-spec.md's plan, not built",
   'scripts/bhhc-fixture.mjs': "bhhc-spec.md's plan, not built",
-  'scripts/bhhc-mock.mjs': "bhhc-spec.md's plan, not built",
-  'test/fixtures/bhhc': "bhhc-spec.md's plan, not built",
   'summary.json': "a file inside a developer recording's zip",
   'live.json': "a file in a developer recording's folder in the browser, while it records",
   'recording.json': "a file inside a developer recording's zip",
-  '.claude/worktrees': 'local git worktrees agents work in, ignored',
-  'THIRD_PARTY_NOTICES.txt': 'written into each packaged copy by scripts/package.mjs',
 };
 // A document's paths that aren't in the repository: backticked ones under its own folders, backticked
 // file names with no folder (a root file, or a tracked file's own name), and relative links.
@@ -350,4 +343,10 @@ test('paths the README, AGENTS.md and docs/ name are in the repository', (t) => 
   const docs = ['README.md', 'AGENTS.md', ...files.filter((f) => /^docs\/[^/]+\.md$/.test(f))];
   const missing = docs.flatMap((doc) => unknownPaths(read(doc), doc, tracked, names).map((p) => `${doc}: ${p}`));
   assert.deepEqual([...new Set(missing)], [], 'not in the repository: fix the path, or say it is local or built and add it to NOT_TRACKED');
+});
+// An exemption no document needs any more is dropped, so the list doesn't hide a later typo.
+test('every NOT_TRACKED path is still named by a document', () => {
+  const docs = ['README.md', 'AGENTS.md', ...fs.readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
+  const text = docs.map((d) => read(d)).join('\n');
+  assert.deepEqual(Object.keys(NOT_TRACKED).filter((p) => !text.includes(p)), []);
 });

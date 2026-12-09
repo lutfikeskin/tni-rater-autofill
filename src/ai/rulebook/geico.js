@@ -1,6 +1,6 @@
 // @ts-check
 // GEICO's part of TNI's rulebook (src/carriers/geico.js): its steps, options and GEICO-only
-// standards, only those GEICO's rules fill as `standard` and docs/intake-and-rules.md records as
+// standards, only those GEICO's rules fill as `standard` and TNI recorded as
 // TNI's (2026-10-21 and later). TNI's rules for every carrier are in general.js.
 
 import { STANDARDS, usd } from '../../standards.js';

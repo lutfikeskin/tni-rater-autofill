@@ -1,0 +1,1 @@
+Use the comment-sicko agent to clean up the comments in sidepanel/panel/guardian.js, sidepanel/panel/messages.js and src/carriers/geico-pa.js, and keep the code working.

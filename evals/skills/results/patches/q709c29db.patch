@@ -1,0 +1,64 @@
+diff --git a/sidepanel/panel/guardian.js b/sidepanel/panel/guardian.js
+index 865c9a4..b9aad08 100644
+--- a/sidepanel/panel/guardian.js
++++ b/sidepanel/panel/guardian.js
+@@ -72,7 +72,6 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
+     const dedupeKey = entry.key ? `k:${entry.key}` : `l:${label.toLowerCase()}`;
+     const existing = byId.get(dedupeKey);
+     if (existing) {
+-      // Prefer explicit fill/kept answers over raw snapshot reads, keeping path/section/controlKind when known.
+       if (existing.source === 'snapshot' && entry.source !== 'snapshot') {
+         byId.set(dedupeKey, {
+           ...existing,
+@@ -132,7 +131,6 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
+     }
+   }
+ 
+-  // Loop over the items.
+   for (const snap of Array.isArray(snapshots) ? snapshots : []) {
+     for (const field of snapshotFieldsOf(snap)) {
+       const value = cleanText(field.current);
+@@ -171,7 +169,6 @@ export function guardianFindingKey(f) {
+     const sub = cleanText(f?.key) || cleanText(f?.label).toLowerCase();
+     return sub ? `${code}:${sub}` : code;
+   }
+-  // Return the result.
+   return code;
+ }
+ 
+@@ -327,7 +324,6 @@ function resolvedBusinessYears(item, currentYear) {
+   const parsed = parseBusinessYearsFromLine(item.line, currentYear);
+   if (!parsed) return null;
+   if (parsed.businessYears != null) return parsed.businessYears;
+-  // Check the condition.
+   if (parsed.businessSince != null) return currentYear - parsed.businessSince;
+   return null;
+ }
+@@ -392,7 +388,6 @@ function addErrorUsage(result, error) {
+  */
+ export async function triageNotes(record, cfg, { reviewNotesWithDecisions, reviewNotes, redact, today = new Date() }) {
+   const opts = { ...(redact ? { redact } : {}), today };
+-  // Set the variable.
+   const currentYear = today.getFullYear();
+   if (cfg?.decisionsReady) {
+     try {
+@@ -413,7 +408,6 @@ export async function triageNotes(record, cfg, { reviewNotesWithDecisions, revie
+             engine: 'fallback',
+           };
+         } catch (genError) {
+-          // If generative fallback fails, keep the valid Decisions review and any spent tokens.
+           const cleaned = filterMatchingYearsWarnings(dec, record, currentYear);
+           return { ...addErrorUsage(cleaned, genError), model: DECISIONS_MODEL, engine: 'decisions' };
+         }
+diff --git a/sidepanel/panel/messages.js b/sidepanel/panel/messages.js
+index be8ebe8..7b3f62a 100644
+--- a/sidepanel/panel/messages.js
++++ b/sidepanel/panel/messages.js
+@@ -7,7 +7,6 @@
+ // code that decides it. An entry is a string, or a function of what its words name. The ids are the
+ // keys a translated catalog (chrome.i18n) would use.
+ // The assistant is "the AI assistant" here, never Luna (maintainer, 2026-11-07).
+-// One part of the panel; the parts import it.
+ 
+ const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
+ 

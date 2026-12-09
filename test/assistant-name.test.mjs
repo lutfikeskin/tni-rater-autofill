@@ -1,5 +1,5 @@
-// The panel calls the assistant "AI assistant" and never shows "Luna" (maintainer, 2026-11-07;
-// docs/ai-assistant.md). Code, comments, provider ids and internal names keep Luna: this reads
+// The panel calls the assistant "AI assistant" and never shows "Luna" (maintainer, 2026-11-07).
+// Code, comments, provider ids and internal names keep Luna: this reads
 // only the string literals of the files whose text reaches the agent (the panel, the assistant's
 // errors and check items, and the carriers' notes).
 import test from 'node:test';
