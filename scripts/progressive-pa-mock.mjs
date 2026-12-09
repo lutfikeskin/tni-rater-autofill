@@ -293,6 +293,7 @@ try {
   assert.ok(reasonItem, `the new-policy reason isn't left for the agent: ${JSON.stringify(r4b.noData.map((x) => x.key))}`);
   assert.match(String(reasonItem.note ?? ''), /pick why the customer is starting a new policy/);
   assert.ok(!r4b.advanced, `Additional Details must wait for the agent's new-policy reason: advanced to ${r4b.advanced}`);
+  assert.deepEqual(r4b.blockers, ['needs you: Reason for a new Progressive policy'], 'only the new-policy reason holds Continue');
   assert.equal(await page2.evaluate(() => /** @type {any} */ (globalThis).__raterAdapter.shared.step()), 'Additional Details');
   await page2.close();
 
