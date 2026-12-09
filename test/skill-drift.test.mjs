@@ -6,10 +6,19 @@ import { listSkills, watchedBy, drift, removedNotes, acks } from '../scripts/ski
 
 const scripts = { review: 'node scripts/review.mjs server-data', e2e: 'node scripts/e2e.mjs', lint: 'oxlint' };
 
-test('a skill watches the paths it names and the script behind each npm run, digits included', () => {
-  const text = 'Run `npm run review`, then `npm run e2e`. Read src/kit/ and scripts/lib/daily.mjs. Not src.';
-  assert.deepEqual(watchedBy(text, scripts), ['scripts/e2e.mjs', 'scripts/lib/daily.mjs', 'scripts/review.mjs', 'src/kit/']);
+test('a skill watches the files it names and the script behind each npm run, digits included', () => {
+  const text = 'Run `npm run review`, then `npm run e2e`. Read scripts/lib/daily.mjs and src/kit/drivers/select2.js. Not src.';
+  assert.deepEqual(watchedBy(text, scripts), ['scripts/e2e.mjs', 'scripts/lib/daily.mjs', 'scripts/review.mjs', 'src/kit/drivers/select2.js']);
   assert.deepEqual(watchedBy('`npm run lint` and npm run missing', scripts), []);
+});
+
+test('a folder mention is not watched, so a change inside the folder is not drift; a named file still is', () => {
+  const text = 'Rules live in src/ai/rulebook/ and drivers in src/kit/drivers. Layouts: test/bakeoff/course-*.json. Run `npm run test`. The adapter is src/kit/adapter.js.';
+  const watched = watchedBy(text, { ...scripts, test: 'node --test test/' });
+  assert.deepEqual(watched, ['src/kit/adapter.js']);
+  const skills = [{ name: 'recording-review', root: '.claude/skills/recording-review/', watched }];
+  assert.deepEqual(drift(skills, ['src/ai/rulebook/geico-pa.js', 'src/kit/drivers/select2.js', 'test/bakeoff/course-MD.json']), [], 'folder mentions');
+  assert.deepEqual(drift(skills, ['src/kit/drivers/select2.js', 'src/kit/adapter.js']), [{ skill: 'recording-review', files: ['src/kit/adapter.js'] }], 'named file');
 });
 
 test('skills and agents are found by folder; only their markdown is read', () => {
@@ -19,13 +28,13 @@ test('skills and agents are found by folder; only their markdown is read', () =>
 
 test('a skill is stale when its watched code changed and nothing of it did, unless a commit says so', () => {
   const skills = [
-    { name: 'weekly-review', root: '.claude/skills/weekly-review/', watched: ['scripts/review.mjs', 'src/kit/'] },
+    { name: 'weekly-review', root: '.claude/skills/weekly-review/', watched: ['scripts/review.mjs', 'src/kit/cursor.js'] },
     { name: 'verify-tni-rater', root: '.claude/skills/verify-tni-rater/', watched: ['scripts/e2e.mjs'] },
   ];
   assert.deepEqual(drift(skills, ['scripts/review.mjs', 'src/kit/cursor.js', 'README.md']), [{ skill: 'weekly-review', files: ['scripts/review.mjs', 'src/kit/cursor.js'] }]);
   assert.deepEqual(drift(skills, ['scripts/review.mjs', '.claude/skills/weekly-review/SKILL.md']), [], 'updated with it');
   assert.deepEqual(drift(skills, ['scripts/review.mjs'], new Set(['weekly-review'])), [], 'acknowledged');
-  assert.deepEqual(drift(skills, ['src/kitchen.js']), [], 'a folder watch matches inside the folder only');
+  assert.deepEqual(drift(skills, ['src/kit/cursor.js.map']), [], 'a watched file matches only itself');
 });
 
 const diff = (file, lines) => `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n@@ -1 +1 @@\n${lines.join('\n')}\n`;

@@ -3,9 +3,12 @@
 // touched themselves, and which dated TNI or maintainer notes in comments it deleted.
 //
 // A skill's watch list is read from its own text, so it follows the skill as the skill changes:
-// every repository path it names (scripts/, src/, server/, sidepanel/, test/, preview/) and the
-// script file behind every `npm run <name>` it names. A skill that names no code (the principle
-// skills) can't drift this way. The check flags; it never rewrites a skill.
+// every repository file it names (a path under scripts/, src/, server/, sidepanel/, test/ or
+// preview/ with a file extension) and the script file behind every `npm run <name>` it names.
+// A folder mention (`src/kit/`, `src/ai/rulebook/`) isn't watched: it says where things live,
+// not how they work, and watching it flagged every PR touching anything inside (2026-12-09:
+// all four alarms on PRs #648 and #649 were folder mentions). A skill that names no file (the
+// principle skills) can't drift this way. The check flags; it never rewrites a skill.
 //
 // A flag is cleared by updating the skill, or by a commit in the range saying why it still holds:
 //   Skill-unaffected: weekly-review
@@ -19,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 const CODE_PATH = /(?<![\w./-])((?:scripts|src|server|sidepanel|test|preview)\/[\w./-]*[\w/])/g;
 const NPM_RUN = /npm run ([\w:-]+)/g;
+const FILE = /\/[^/]*\.[A-Za-z0-9]+$/;
 const DATE = /\b20\d\d-\d\d-\d\d\b/;
 const WHO = /\b(?:TNI|maintainer)\b/;
 
@@ -43,22 +47,22 @@ export function listSkills(files) {
   return [...out.values()];
 }
 
+/** @param {string} text  the code files a text names; folders and extensionless paths are left out */
+const filesIn = (text) => [...text.matchAll(CODE_PATH)].map((m) => m[1]).filter((p) => FILE.test(p));
+
 /**
- * The code a skill's text names: paths, and the script files behind the npm scripts it runs.
+ * The code a skill's text names: files, and the script files behind the npm scripts it runs.
  * @param {string} text
  * @param {Record<string, string>} scripts  package.json's scripts
  * @returns {string[]}
  */
 export function watchedBy(text, scripts) {
-  const paths = new Set([...text.matchAll(CODE_PATH)].map((m) => m[1]));
+  const paths = new Set(filesIn(text));
   for (const [, name] of text.matchAll(NPM_RUN)) {
-    for (const m of (scripts[name] ?? '').matchAll(CODE_PATH)) paths.add(m[1]);
+    for (const p of filesIn(scripts[name] ?? '')) paths.add(p);
   }
   return [...paths].sort();
 }
-
-/** @param {string} file @param {string} watched */
-const covers = (file, watched) => file === watched || (watched.endsWith('/') && file.startsWith(watched));
 
 /**
  * Skills whose watched code changed while nothing of the skill did.
@@ -70,7 +74,7 @@ const covers = (file, watched) => file === watched || (watched.endsWith('/') && 
 export function drift(skills, changed, acked = new Set()) {
   return skills.flatMap((s) => {
     if (acked.has(s.name) || changed.some((f) => f.startsWith(s.root))) return [];
-    const files = changed.filter((f) => s.watched.some((w) => covers(f, w)));
+    const files = changed.filter((f) => s.watched.includes(f));
     return files.length ? [{ skill: s.name, files }] : [];
   });
 }
