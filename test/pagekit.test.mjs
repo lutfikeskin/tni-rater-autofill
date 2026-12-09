@@ -9783,8 +9783,10 @@ test('GEICO Search Products: Commercial Auto ticked, every other product known a
 // on it showed, but GEICO never asked for the cargo limit, and the business description set so was
 // refused at Next. A select2 list is picked as the agent picks: opened, the option's text typed in
 // its search box, and the one result reading exactly that clicked. `took` is what GEICO received;
-// `unlisted` options the list never shows (GEICO filtering them out).
-function geicoSelect2(h, select, { unlisted = [] } = {}) {
+// `unlisted` options the list never shows (GEICO filtering them out). A slow page (W52-03): `drops`
+// presses it ignores before one opens the list, `drawsAfter` ms between the list marked open and its
+// dropdown drawn; `presses` counts the presses that reached it.
+function geicoSelect2(h, select, { unlisted = [], drops = 0, drawsAfter = 0 } = {}) {
   select.className = 'select2-hidden-accessible';
   const took = [];
   const typed = [];
@@ -9823,9 +9825,23 @@ function geicoSelect2(h, select, { unlisted = [] } = {}) {
       list.append(li);
     }
   };
+  let presses = 0;
+  let drawing = false;
+  // A press on a list already open (or opening) closes it, as select2 does; typing in a list's own
+  // box only opens it.
+  const press = () => {
+    presses += 1;
+    if (presses <= drops) return;
+    if (dropdown || drawing) { drawing = false; close(); return; }
+    open();
+  };
   const open = () => {
-    if (dropdown) return;
+    if (dropdown || drawing) return;
     container.className = 'select2 select2-container select2-container--open';
+    if (drawsAfter) { drawing = true; clock.setTimeout(() => { if (drawing) { drawing = false; draw(); } }, drawsAfter); return; }
+    draw();
+  };
+  const draw = () => {
     dropdown = new FakeNode('span', { className: 'select2-container select2-container--open' });
     const box = select.multiple ? null : makeInput({ type: 'search', className: 'select2-search__field' });
     if (box) { dropdown.append(box); box.addEventListener('input', () => { typed.push(box.value); show(box.value); }); }
@@ -9834,9 +9850,9 @@ function geicoSelect2(h, select, { unlisted = [] } = {}) {
     show('');
   };
   if (inline) inline.addEventListener('input', () => { typed.push(inline.value); open(); show(inline.value); });
-  selection.addEventListener(select.multiple ? 'click' : 'mousedown', open);
+  selection.addEventListener(select.multiple ? 'click' : 'mousedown', press);
   chips();
-  return { took, typed };
+  return { took, typed, get presses() { return presses; } };
 }
 
 test('GEICO select2 lists: the option typed in its search box and its one result clicked, never set on the hidden list', async () => {
@@ -9878,6 +9894,38 @@ test('GEICO select2 lists: the option typed in its search box and its one result
   report = await h.kit.fill(step('Consumer Goods - Other Consumer Goods'), { maxRounds: 3 });
   assert.deepEqual(plain([geicoSide.took, picked(commodities)]), [[], []]);
   assert.match(report.failed[0]?.reason ?? '', /didn't show "Consumer Goods - Other Consumer Goods" when it was typed/);
+});
+
+// W52-03 (0.9.45, 2026-12-08): on two slow GEICO fills the business description's search box
+// hadn't opened within 3 s ("the list's search box didn't open; pick it yourself"); the next fill
+// picked it. A press the page dropped is made once more; a list select2 already marked open is
+// drawing its dropdown, and a second press would close it, so it is waited for.
+test('a slow select2 list: a dropped press is made once more, a list still drawing is waited for, never pressed shut', async () => {
+  const describe = [{ id: 'desc', field: 'GivePrimaryBusinessDescription', path: 'geico.qGivePrimaryBusinessDescription', name: 'Business description', kind: 'choice', value: 'For Hire Trucking' }];
+  const page = (options) => {
+    const h = harness({ adapter: 'geico', pathname: '/quote' });
+    geicoBar(h, 'Business Class & USDOT');
+    const list = geicoList('GivePrimaryBusinessDescription', 64504, 'Please choose what best describes the customer\'s business.',
+      [{ text: 'Please Select', value: '' }, { text: 'Food Truck', value: '311' }, { text: 'For Hire Trucking', value: '412' }]);
+    return { h, list, side: geicoSelect2(h, list, options) };
+  };
+
+  // The first press dropped: pressed again after 3 s, then picked.
+  let { h, list, side } = page({ drops: 1 });
+  let report = await h.kit.fill(describe, { maxRounds: 3 });
+  assert.deepEqual(plain([side.presses, side.took, list.value, report.failed]), [2, ['For Hire Trucking'], '412', []]);
+
+  // Marked open at once, its dropdown drawn 4.5 s later: one press only, then picked.
+  ({ h, list, side } = page({ drawsAfter: 4500 }));
+  report = await h.kit.fill(describe, { maxRounds: 3 });
+  assert.deepEqual(plain([side.presses, side.took, list.value, report.failed]), [1, ['For Hire Trucking'], '412', []]);
+
+  // Never opens: two presses, nothing picked, and the agent is told.
+  ({ h, list, side } = page({ drops: 99 }));
+  report = await h.kit.fill(describe, { maxRounds: 1 });
+  assert.equal(side.presses, 2);
+  assert.deepEqual(plain([side.took, list.value]), [[], '']);
+  assert.equal(report.failed[0]?.code, 'widget.unavailable');
 });
 
 // W43-37, Progressive Add Driver (FL, 2026-10-22): the form for the driver Progressive already had

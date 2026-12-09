@@ -16,7 +16,7 @@ A field's key ([field-key.js](../src/content/field-key.js)) is what the agent's 
 Reading the page:
 - Controls are read through open shadow roots in page order. Closed roots are read only where Chrome hands them over (`shadowOf` in [dom.js](../src/kit/dom.js), the isolated world only). No carrier closes its roots today.
 - A text box showing only its input mask (`MM/DD/YYYY`, a VIN's underscores) is empty. It is filled, and the mask is never reported as the page's answer.
-- A select2 list is answered the way the agent answers it: the box opened, the option typed, the one exact result clicked. GEICO takes only select2's own pick and ignores a value set on the hidden `<select>`. A list that doesn't show the answer exactly once is the agent's.
+- A select2 list is answered the way the agent answers it: the box opened, the option typed, the one exact result clicked. A slow page can drop the opening press: a box still closed after 3 s is pressed once more, and one select2 already marks open is waited for, never pressed shut (6 s in all, W52-03). GEICO takes only select2's own pick and ignores a value set on the hidden `<select>`. A list that doesn't show the answer exactly once is the agent's.
 - An address with suggestions takes the suggestion with the intake's house number and ZIP. Another town's same street is not it. With no such suggestion, the street is the agent's.
 - A field without a usable label is named by its humanized data-model name, never its render number.
 
