@@ -120,7 +120,9 @@ const PUT_IN = new Set(['accepted', 'auto', 'approved']);
 const KEPT_OFF = new Set(['dismissed', 'rejected', 'rejected_confirmed']);
 const LEAVE = '__leave__';
 const tidyText = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-const engineOf = (e) => (e.engine === 'decisions' || e.policy === 'openai-decisions-v1' ? 'decisions' : 'luna');
+// Builds before schema 13 send no engine: Luna (their ai_decision carries Luna's policy whichever
+// model answered, so it can't tell either).
+const engineOf = (e) => (e.engine === 'decisions' ? 'decisions' : 'luna');
 const pagePart = (page) => String(page ?? '').split(' › ')[0];
 const viewsMeet = (a, b) => !a || !b || a === b;
 // A question of a quote's page, by its code, else its label.

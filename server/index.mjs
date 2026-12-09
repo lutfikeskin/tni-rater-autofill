@@ -621,8 +621,8 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (out.type === 'ai_decision' && out.ruleIds !== undefined && !(Array.isArray(out.ruleIds) && out.ruleIds.length <= 12
       && out.ruleIds.every((id) => typeof id === 'string' && id.length <= 80 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id)))) drop('ruleIds');
     if (out.type === 'ai_leave' && out.leaveWhy !== undefined && !AI_LEAVE_WHY.includes(out.leaveWhy)) drop('leaveWhy');
-    // Which model answered a page review or a group of it (none before OpenAI Decisions: Luna).
-    if ((out.type === 'ai_suggest' || out.type === 'ai_context') && out.engine !== undefined && out.engine !== 'luna' && out.engine !== 'decisions') drop('engine');
+    // Which model answered a page review, a group of it or a pick (none before schema 13: Luna).
+    if ((out.type === 'ai_suggest' || out.type === 'ai_context' || out.type === 'ai_decision') && out.engine !== undefined && out.engine !== 'luna' && out.engine !== 'decisions') drop('engine');
     if (out.type === 'ai_context') {
       // What the model saw and answered: objects (or null for a call not made or not read), never text in
       // their place; each question's code and key by its id in the request (f1, f2, …).

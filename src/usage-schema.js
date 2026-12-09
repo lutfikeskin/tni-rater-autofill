@@ -85,7 +85,7 @@ export const EVENT_FIELDS = {
     'leaveMissing', 'leaveConflict', 'leaveChose', 'leaveNoSource', 'leaveUnverified', 'leaveTooLarge'],
   // Earlier clients emitted these scores (and categorical confidence); ingestion retains them only.
   // ruleIds: the TNI rules a pick cites, by rulebook id (at most 12).
-  ai_decision: ['model', 'policy', 'promptHash', 'probability', 'support', 'evidenceProbability', 'confidence', 'q', 'label', 'controlKind', 'decision', 'choice', 'basis', 'intakePath', 'reason', 'ruleIds'],
+  ai_decision: ['engine', 'model', 'policy', 'promptHash', 'probability', 'support', 'evidenceProbability', 'confidence', 'q', 'label', 'controlKind', 'decision', 'choice', 'basis', 'intakePath', 'reason', 'ruleIds'],
   // One per question Luna left: its code and label, why (leaveWhy) and the intake field it maps to.
   ai_leave: ['q', 'label', 'controlKind', 'leaveWhy', 'intakePath'],
   // Whole-quote Semantic Guardian audit (src/ai/guardian.js): counts, risk score and finding codes only, zero client values.

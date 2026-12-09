@@ -3718,6 +3718,15 @@ test('each question Luna left is logged with its code and why, and a decision li
   assert.deepEqual(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', ruleIds: ['general.hazmat-blank'] }, ctx, 'accepted').ruleIds, ['general.hazmat-blank']);
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', ruleIds: [] }, ctx, 'accepted').ruleIds, undefined);
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No' }, ctx, 'accepted').view, 't2:v1', 'its view, as its field changes have (CodeRabbit on PR #413)');
+  // Which model picked it: kept on the cached pick, whose policy is the provider's whichever answered.
+  assert.deepEqual([...t.context.state.aiCache.values()].map((x) => x.engine), ['luna', 'luna', 'luna']);
+  const dec = assistHarness({ cfg: { ready: false, decisionsReady: true }, extra: { runGuardian: async () => null,
+    suggestWithDecisions: async () => ({ suggestions: [{ key: 'k2', q: '7Y', label: 'Hazmat', controlKind: 'radio', leave: false, choice: 'No', provider: 'decisions', policy: 'openai-decisions-v1' }], tokensIn: 1, tokensOut: 1, modelCalls: 1, engine: 'decisions' }) } });
+  await dec.context.runAssist([{}], dec.ctx);
+  const [pick] = dec.context.state.aiCache.values();
+  assert.equal(pick.engine, 'decisions');
+  assert.equal(context.aiDecisionEvent(pick, ctx, 'accepted').engine, 'decisions');
+  assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', engine: 'other' }, ctx, 'accepted').engine, undefined);
 });
 
 // What each group of a page review saw and answered goes to the log (ai_context), redacted as the

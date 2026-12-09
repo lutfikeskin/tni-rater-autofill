@@ -511,8 +511,10 @@ async function runAssist(frames, ctx) {
         // A discarded answer left nothing to the agent: no ai_leave (CodeRabbit on PR #413).
         ...(why ? [] : aiLeaveEvents(fresh, ctx, redactor(redactionTerms(record)))), ...contexts(result.promptHash, result.suggestions));
       if (why) { dropped(`it answered after ${why}, so nothing was applied`); return; }
+      // Its policy is the provider's (restored picks are retired by it, core.js); which model
+      // answered stays on the pick as `engine`, for its ai_decision.
       fresh.forEach(x => state.aiCache.set(sigOf(x), {
-        ...x, policy: provider.policy, contextKey: ctx.contextKey, contextHash, itemHash: aiItemFingerprint(x), quoteHash: aiFingerprint(ctx.tabUrl),
+        ...x, engine: x.provider === 'decisions' ? 'decisions' : 'luna', policy: provider.policy, contextKey: ctx.contextKey, contextHash, itemHash: aiItemFingerprint(x), quoteHash: aiFingerprint(ctx.tabUrl),
       }));
     } catch (e) {
       const msg = e instanceof AssistError ? e.message : 'The AI assistant could not review this page. Nothing was applied.';
@@ -836,7 +838,7 @@ function aiDecisionEvent(x, ctx, decision) {
     // Its view (tab, vehicle or driver), as the field changes after it have (CodeRabbit on PR #413).
     type: 'ai_decision', carrier: ctx.carrier.id, page: ctx.page, view: viewOf(ctx.tabId, ctx.page, ctx.carrier), q: x.q ?? null, label: redact(x.label), controlKind: x.controlKind,
     decision, choice: x.controlKind !== 'text' && x.choice ? redact(x.choice) : undefined,
-    model: x.model, policy: x.policy, promptHash: x.promptHash ?? undefined, basis: x.basis, intakePath: x.intakePath, reason: x.error ? redact(x.error) : undefined,
+    engine: x.engine === 'decisions' || x.engine === 'luna' ? x.engine : undefined, model: x.model, policy: x.policy, promptHash: x.promptHash ?? undefined, basis: x.basis, intakePath: x.intakePath, reason: x.error ? redact(x.error) : undefined,
     // Which TNI rules the pick cites, by id (audit 2026-11-07, AI-07).
     ruleIds: x.ruleIds?.length ? x.ruleIds.slice(0, 12) : undefined,
   };
