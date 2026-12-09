@@ -9,7 +9,7 @@ import { redactor } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { collectItems, pseudonymizeChoices, AssistError, assistContextKey, stableJson, pageAnswers } from '../../src/ai/common.js';
 import { claimsTruncated, firstNameOf } from '../../src/ai/luna.js';
-import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions, routeIntake } from '../../src/ai/providers.js';
+import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions} from '../../src/ai/providers.js';
 import { $, traced, aiActionCurrent, aiAnswerOrigin, aiCacheSignature, aiCurrentAnswerPresent, aiDecisionBlocks, aiFingerprint, aiItemFingerprint, aiLiveFieldHash, aiOriginRecord, aiQuestionHash, aiRetiredSignatures, aiSafeText, aiSettledOnPage, aiSnapshotFieldMatches, keepJournal, persistAiPending, persistGuardedEdits, snapshotFingerprint, snapshotHashMatches, snapshotsEqual, state, switchOn } from './core.js';
 import { panelStore } from './state-store.js';
 import { logSettings, save } from './intake.js';
@@ -17,9 +17,9 @@ import { agentEdit, openKeyForm, openSettings, render, renderSections, toggleDon
 import { pageOf, tellRecorder } from './usage.js';
 import { announce, noteChangedAfterDone, recount, renderSteps, scheduleAutoFill, scheduleLayout, tabMaps, viewOf } from './coordinator.js';
 import { drawRow, fillPage, resumeHeldFill, runKit } from './fill.js';
-import { aiHolder, guardianHolder, routerHolder } from './ai-view.jsx';
+import { aiHolder, guardianHolder } from './ai-view.jsx';
 import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames, runQuoteAudit } from './guardian.js';
-import { assistPageWithDecisions, runIntakeRouter } from './decisions-assist.js';
+import { assistPageWithDecisions } from './decisions-assist.js';
 import { needId, setHead } from './report-rows.js';
 import { renderUsage } from './usage-panel.js';
 import { agentEdited, editScope, hasAgentPageEdit, pageEditScope, tabStep } from './scope.js';
@@ -294,20 +294,12 @@ async function reviewDriverGender({ retry = false } = {}) {
   }
 }
 
-// Active imperative React holders for the intake router and post-fill Semantic Guardian.
+// Active imperative React holder for the post-fill Semantic Guardian.
 // Tracked so each holder's React root is cleanly unmounted before replacement, when the intake
 // changes or is cleared (preventing cross-client persistence), or when a report is replaced.
-let activeRouterHolder = null;
-let activeRouterIntake = null;
 let activeGuardianHolder = null;
-
-function clearRouterHolder() {
-  if (activeRouterHolder) {
-    try { activeRouterHolder.remove(); } catch { /* already unmounted */ }
-    activeRouterHolder = null;
-  }
-  activeRouterIntake = null;
-}
+/** @type {Set<string>} */
+let guardianDismissed = new Set();
 
 function clearGuardianHolder() {
   if (activeGuardianHolder) {
@@ -318,58 +310,17 @@ function clearGuardianHolder() {
 
 panelStore.subscribe((next, prev) => {
   if (next.intake !== prev.intake) {
-    clearRouterHolder();
     clearGuardianHolder();
+    guardianDismissed = new Set();
   } else if (next.reportFor !== prev.reportFor && activeGuardianHolder && !activeGuardianHolder.isConnected) {
     clearGuardianHolder();
   }
 });
 
-// Quiet, read-only Intake Class & Carrier Appetite Router: runs once per intake when Decisions is ready.
-async function reviewIntakeRouter() {
-  const intake = state.intake;
-  if (activeRouterIntake !== intake) clearRouterHolder();
-  if (!intake || !partsOf(intake.record).aiReviews || intake.routerReview?.done) return;
-  const cfg = await aiSettings();
-  if (!cfg.on || !cfg.decisionsReady || state.intake !== intake) return;
-  let holder = null;
-  const onDismiss = () => {
-    if (activeRouterHolder === holder) clearRouterHolder();
-    else if (holder) holder.remove();
-    holder = null;
-  };
-  const out = await runIntakeRouter({
-    record: intake.record,
-    cfg,
-    routeIntake,
-    isStale: () => state.intake !== intake,
-    onDismiss,
-    onCard: (card) => {
-      if (!card || state.intake !== intake) return;
-      // Mount outside React-managed #warnings (as a sibling inside #check-view) so toggling
-      // focus/all-checks mode in Checks never destroys the card or leaks its React root.
-      const host = $('check-view') ?? $('warnings')?.parentElement;
-      if (!host) return;
-      clearRouterHolder();
-      for (const old of host.querySelectorAll('.router-holder')) old.remove();
-      holder = routerHolder();
-      activeRouterHolder = holder;
-      activeRouterIntake = intake;
-      host.prepend(holder.node);
-      holder.say(card);
-    },
-  });
-  if (out && state.intake === intake) {
-    intake.routerReview = { done: true };
-  }
-}
-
-// Reviews of a loaded intake: the claims box, drivers' first names, and quiet appetite router.
+// Reviews of a loaded intake: the claims box and drivers' first names.
 function reviewIntake(opts) {
-  if (activeRouterIntake !== state.intake) clearRouterHolder();
   reviewClaimsBox(opts);
   reviewDriverGender(opts);
-  reviewIntakeRouter().catch(() => {});
 }
 
 // A check card's own buttons (Luna's GL and driver-gender items): set the field as the agent's
@@ -421,6 +372,7 @@ async function runGuardian(frames, ctx, cfg, origin) {
     cfg,
     auditQuote,
     isStale,
+    dismissedCodes: guardianDismissed,
     origin,
     practice: !!ctx.carrier?.practice,
     onDismiss,
@@ -1184,4 +1136,4 @@ async function renderAiSettings() {
   renderUsage();
 }
 
-export { aiActs, aiDecisionEvent, aiSettings, applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, pendingAi, remarkAi, renderAiSettings, reviewClaimsBox, reviewDriverGender, reviewIntake, reviewIntakeRouter, runAssist, syncAiBanner };
+export { aiActs, aiDecisionEvent, aiSettings, applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, pendingAi, remarkAi, renderAiSettings, reviewClaimsBox, reviewDriverGender, reviewIntake, runAssist, syncAiBanner };

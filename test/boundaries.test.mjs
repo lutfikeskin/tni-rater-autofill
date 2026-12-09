@@ -5,10 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseAst } from 'vite';
 
-// The import rules that keep products apart (docs/architecture.md, "Products and adding a new line
-// of business"): shared parsers know no product, the engine imports no product's code, and one
-// product never imports another's. Checked on the import graph of src/ and sidepanel/, read with a
-// JavaScript parser so a string or a regular expression can't hide an import.
+// The import rules that keep products apart: shared parsers know no product, the engine imports
+// no product's code, and one product never imports another's. Checked on the import graph of src/
+// and sidepanel/, read with a JavaScript parser so a string or a regular expression can't hide an
+// import.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Shared by every product: value parsers, the address split, record paths, the states.

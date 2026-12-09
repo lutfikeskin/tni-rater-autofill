@@ -159,6 +159,9 @@
  *   carrier rule fills with `source: 'standard'` and names in `tni` (test/rulebook.test.mjs);
  *   intake: how an intake answer is read; agent: left to the agent; workflow: buttons, order, stops
  * @property {string} text  what Luna reads
+ * @property {string[]} [rules]  the carrier rules this entry describes, each matched as part of a
+ *   rule's `name` in its carrier (any carrier for the general part); test/rulebook.test.mjs fails
+ *   when one is gone, so a change to the rule comes back to this entry. Not sent to Luna.
  */
 
 /**
@@ -183,7 +186,7 @@
  * @property {string} [path]  a client-record path: the answer, unless `value` gives one
  * @property {(record: ClientRecord, active: ActiveUnits) => any} [value]
  * @property {ClientValue<string | null>} [source]  where its answer comes from: one of src/plan.js
- *   SOURCES (Contract 2, docs/intake-and-rules.md), which test/provenance.test.mjs checks for every rule
+ *   SOURCES (Contract 2), which test/provenance.test.mjs checks for every rule
  * @property {string} [tni]  the id of the TNI rulebook entry that states this answer (src/ai/rulebook/:
  *   general.js or this carrier's part); every rule that can be `standard` has one, which
  *   test/rulebook.test.mjs checks with the entry's kind and part (a function source counts when it
@@ -251,7 +254,7 @@
  * @property {ClientValue<string[]>} [choiceAliases]  other words for the answer, in order, as an option reads; a yes/no answer
  *   takes only Yes, No and these, so they are the step's own value's (Progressive's "Yes, match Motor Truck Cargo limits" only with Yes)
  * @property {StandardMeta} [std]  how this standard rule writes a shared TNI amount (src/standards.js
- *   STANDARD_IDS), for a hook that may replace the amount (docs/agent-defaults-spec.md); nothing at fill
+ *   STANDARD_IDS), for a hook that may replace the amount; nothing at fill
  *   time reads it without one. test/std-metadata.test.mjs holds it to the rule
  * @property {boolean} [matchStart]  a choice is an option reading as the answer or an alias, or beginning with
  *   it, never one that only mentions it further on (Progressive's business type lists: "<name> <description>",
@@ -443,7 +446,7 @@
  * @property {(record: ClientRecord) => number} [omittedDriver]  the intake driver the carrier's quote leaves out (GEICO: the owner's row, the first, when the intake says the owner doesn't drive or marks that row Excluded): never added, never an Add Driver form's, not a row of its driver list; -1 for none
  * @property {{ [page: string]: string | null | ((record: ClientRecord) => string | null) }} [agentPages]
  * @property {{ [page: string]: string }} [warnPages]  agent pages whose note is a yellow warning box with this title, not a line of text (Progressive's NoHit: "Owner not verified", W44-14)
- * @property {{ [page: string]: string }} [stopPages]
+ * @property {{ [page: string]: string | { note: string, stopped?: boolean } }} [stopPages]  pages that stop automatic filling: a string (or `stopped !== false`) is a carrier refusal shown in red; `{ note, stopped: false }` is an agent-only page such as payment, shown in a quiet card and not counted as a refusal
  * @property {{ [step: string]: string }} [stopSteps]
  * @property {{ [name: string]: StopButton }} [stopButtons]
  * @property {{ [step: string]: string }} [stepNotes]
@@ -638,7 +641,7 @@
 
 /**
  * A hook buildPlan calls with each field step and the rule it came from, before the step's resolution
- * is decided; the step it returns is the plan's (docs/agent-defaults-spec.md).
+ * is decided; the step it returns is the plan's.
  * @typedef {(step: Omit<FieldStep, 'resolution'>, rule: CarrierRule, context: { record: ClientRecord, carrier: CarrierConfig | null, active: ActiveUnits }) => Omit<FieldStep, 'resolution'>} StepOverlay
  */
 
@@ -662,7 +665,7 @@
  * @property {string | null} name
  */
 
-// Agents' own defaults (src/agent-defaults/, docs/agent-defaults-spec.md)
+// Agents' own defaults (src/agent-defaults/)
 
 /** An amount a default picks: a limit or deductible, or rental's daily amount and maximum. @typedef {number | { perDay: number, max: number }} DefaultChoice */
 
@@ -1369,12 +1372,12 @@
  * @property {(widget: any) => any} radioGroup  a radio's group widget, or null
  * @property {(group: any) => string} groupKey  one key per radio group widget
  * @property {(widget: any) => { text: string, value: any }[] | null} choices  a widget that holds a list of choices: its options (it is then a select)
- * @property {(widget: any, kind: string) => string | null} label  the question's words, from the widget
+ * @property {(widget: any, kind: string, el?: Element) => string | null} label  the question's words, from the widget
  * @property {(widget: any) => string} optionText  a radio option's words, from its widget
  * @property {(widget: any, el: Element) => string | null} question  the page's own question id (logged; never how a rule finds a field)
  * @property {(widget: any, el: Element) => string | null} row  the row of a repeating question (one per vehicle on Progressive's Rates)
  * @property {() => Map<string, string | null> | null} rowIds  row id -> normalized unit identifier (Progressive CoveragesRates RiskInput.VIN display divs)
- * @property {(widget: any) => boolean} required
+ * @property {(widget: any, el?: Element) => boolean} required
  * @property {(widget: any, el: Element) => any} value  the widget's value
  * @property {(widget: any) => string | null} shown  the text a list widget shows
  * @property {(widget: any, el: Element, isPlaceholder: (text: string) => boolean) => boolean} holds  a list widget holds an answer
@@ -1417,6 +1420,7 @@
  * @property {string[]} [stepBar]  the parts of a step progress bar (GEICO's)
  * @property {string[]} [stepLinks]  the step bar's links: never a helper or a Continue
  * @property {string[]} [otherStep]  a step's own section in a page that holds every step (AmWINS' .form-tab)
+ * @property {string[]} [privateHeadings]  headings carrying client or entity names that sectionOf must skip
  */
 
 // ---------------------------------------------------------------------------------------------

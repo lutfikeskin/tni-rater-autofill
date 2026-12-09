@@ -1,35 +1,38 @@
 # Fill GEICO
 
-Fill GEICO runs the real fill engine on the saved quote fixture with GEICO's `gds-*` behavior mocked. An agent would walk the same steps. The mock is not a live `sales.geico.com` quote.
+The real fill engine and GEICO rules run on the saved one-file quote (`test/fixtures/geico/quote.html`), with GEICO's `gds-*` behaviour mocked. The agent's part is played with trusted clicks and keys. This is not a live `sales.geico.com` quote.
 
 ## Sub-features
 
-- `geico-fill` fills Business Class through Quote and Coverages against expected answers.
-- `geico-agent` keeps trusted corrections the next fill must not overwrite.
-- `geico-stop` fills and clicks nothing on Final Quote Details, MVR and CLUE, and Payment Information.
-- `geico-ssn` never fills the owner's Social Security number.
-- `geico-print` clicks Recalculate once the page is quiet, then Print Quote Proposal, and does not go past it.
+- `geico-fill`: fills Business Class through Quote & Coverages against TNI's expected answers.
+- `geico-units`: adds vehicle 2 and driver 2 itself (the list's "+") and continues only where nothing is left for the agent, never on Quote & Coverages.
+- `geico-agent`: keeps the agent's corrections; the next fill must not overwrite them.
+- `geico-stop`: fills and clicks nothing on Final Quote Details, MVR & CLUE, and Payment Information (GEICO's `stopSteps`).
+- `geico-ssn`: never fills the owner's Social Security number.
+- `geico-print`: on Quote & Coverages, clicks Recalculate once the page is quiet. It then picks the most payments (11 Payments under View More Payment Plans, or the most GEICO offers) and clicks Print Quote Proposal, once each.
+- `geico-slow-select2`: a select2 list whose first press is dropped is pressed once more, and one still drawing its dropdown is waited for, never pressed shut (#648). Both pick the business description.
+- `geico-usdot`, `geico-gateway`: on the "Add USDOT Number / Skip" screen it stops for the agent. The gateway's Start New Quote ZIP carried over from the last quote is replaced.
 
 ## How to get to it (user POV)
 
-- On a GEICO quote tab, choose **Fill this page** (or let Fill pages when they open run).
-- Answer what the bar lists as Need you. Click Recalculate yourself after the fill's Recalculate if GEICO put coverages back.
-- Stop at Print Quote Proposal. Do not open MVR and CLUE (those reports cost the agency).
+- On a GEICO quote tab, choose **Fill this page**, or let "Fill pages when they open" run.
+- Answer what the bar lists as needing you.
+- Stop at Print Quote Proposal. Don't open MVR and CLUE: those reports cost the agency.
 
-## Driving it with the repo harness
+## Driving it with the mocks lane
 
 Preconditions:
+- `doctor.mjs mocks` reports `READY mocks`.
+- No package or replay is needed: the script serves the fixture itself.
 
-- Playwright Chromium is installed. Replay on 8792 is not required.
-- Package is not required for this command.
-
-- **Mock quote.** Run `npm run mock:geico`. Exit 0. Stdout reports the expected answers, the USDOT skip screen, and the gateway ZIP replacement.
-- **Wrong answer.** Any filled Social Security number, a click on a stop step, an overwritten correction, or a request off the machine fails the process (exit 1).
-- **Proof.** Keep the command stdout in `reviews/verify-tni-rater/fill-geico/stdout.txt`. Exit 0 is the pass. There is no panel screenshot. Label the proof `GEICO mock`, never live GEICO.
+Steps:
+- **Run.** `npm run mock:geico > <evidence-dir>/fill-geico.txt`. It takes about 1.5 minutes.
+- **Proof.** Exit 0, and stdout ends `All <n> answers as expected; every needs-you item left for the agent; …`. Label it "GEICO mock".
+- **Failure.** Exit 1 with `<n> problem(s):`, listed in the order they happened. The `## <step>` lines above them say how far the run got; `the run stopped: …` appears only when the run threw.
 
 ## Gotchas
 
-- GEICO is not yet checked live in this repo. A mock pass is mock evidence.
-- The fixture loads only `mock.js`. Network besides the one beat view is refused.
-- `npm run mock:geico -- --headed` is for watching. It is not extra proof.
-- Do not order MVR or CLUE on a live quote to "finish" verification.
+- **Mac and Linux differ.** On macOS a closed list ignores the arrow keys, so there the mock's agent picks a list by typing the option's text (2026-12-09). If a pick fails only on a Mac, look at `choose()` in `scripts/geico-mock.mjs` before the extension.
+- **Slow select2 runs alone.** The `## Slow select2` lines come from their own pages (`?select2=drop`, `?select2=late`), filling only the business description in one round. A later round would press the list again and hide a broken retry. A list that never opens is proved only by `node --test --test-name-pattern="slow select2" test/pagekit.test.mjs` (`fail 0`).
+- **Watching.** `npm run mock:geico -- --headed` is for watching, not extra proof.
+- **Mock evidence only.** A mock pass is mock evidence, whatever live runs GEICO has had.

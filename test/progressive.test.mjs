@@ -1631,13 +1631,25 @@ test('Rates waits for an unanswered NTL mention, and an NTL quote keeps Continue
   assert.ok(!ids(flagged).includes('ntlDecide') && ids(flagged).includes('billPlan'), 'answered No: a normal quote');
 });
 
-test('DeclinationNotice is a stop page: the agent is told the client already has Progressive commercial auto', () => {
+test('DeclinationNotice and payment pages are stop pages, while ChangePaymentPlan still advances (W51-03)', () => {
   const note = progressive.stopPages?.DeclinationNotice;
-  assert.match(note, /already has a commercial auto policy with Progressive/);
-  assert.match(note, /stops here/);
-  // Only that page: the quote pages around it are filled as before.
-  assert.deepEqual(Object.keys(progressive.stopPages), ['DeclinationNotice']);
-  assert.ok(!progressive.actions.some((a) => [].concat(a.page ?? []).includes('DeclinationNotice')), 'no helper button belongs to it');
+  const declText = typeof note === 'string' ? note : note?.note;
+  assert.match(declText, /already has a commercial auto policy with Progressive/);
+  assert.match(declText, /stops here/);
+  const paymentPages = ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary'];
+  assert.deepEqual(Object.keys(progressive.stopPages), ['DeclinationNotice', ...paymentPages]);
+  for (const page of paymentPages) {
+    const entry = progressive.stopPages[page];
+    assert.equal(typeof entry, 'object');
+    assert.equal(entry.stopped, false, `${page} is agent-owned, not a carrier refusal`);
+    assert.match(entry.note, /Payment is yours/);
+    assert.ok(!progressive.advance.pages.includes(page), `${page} must not auto-advance`);
+  }
+  assert.ok(progressive.advance.pages.includes('ChangePaymentPlan'), 'ChangePaymentPlan remains advanceable');
+  assert.equal('ChangePaymentPlan' in progressive.stopPages, false, 'ChangePaymentPlan is not a stop page');
+  for (const page of Object.keys(progressive.stopPages)) {
+    assert.ok(!progressive.actions.some((a) => [].concat(a.page ?? []).includes(page)), `no helper button belongs to ${page}`);
+  }
 });
 
 // TN live run, 2026-10-07: the first intake trailer (a flatbed), added by hand after Vehicle

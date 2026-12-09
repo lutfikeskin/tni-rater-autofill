@@ -330,6 +330,77 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
     expect(guardianCardFromResult(null)).toBeNull();
     expect(guardianCardFromResult({ clean: true, findings: [], riskScore: 0, riskConfidence: 0.9, checked: 3 })).toBeNull();
   });
+
+  test('a shown but undismissed finding comes back on later pages; a dismissed one stays suppressed', async () => {
+    const dismissedCodes = new Set();
+    const finding = {
+      code: 'guardian.contradiction.driver-exclusion',
+      category: 'contradiction',
+      severity: 'high',
+      label: 'Driver exclusion / owner driving',
+      probability: 0.88,
+      confidence: 0.85,
+      msg: 'Driver exclusion or owner-driving answers may contradict the intake or notes. Review driver setup.',
+    };
+    const auditQuote = vi.fn(async () => ({
+      findings: [finding],
+      riskScore: 2,
+      riskConfidence: 0.85,
+      clean: false,
+      checked: 3,
+      tokensIn: 500,
+      tokensOut: 10,
+      modelCalls: 1,
+      ms: 120,
+    }));
+
+    const cards1 = [];
+    let dismissAction = null;
+    await runQuoteAudit({
+      record: { drivers: [{ first: 'Sam', last: 'Lee' }] },
+      frames: [{ filled: [{ key: 'k-drv', label: 'Owner drives', now: 'No' }] }],
+      context: { carrier: 'progressive', page: 'Drivers', active: {} },
+      cfg: { on: true, decisionsReady: true },
+      auditQuote,
+      dismissedCodes,
+      onDismiss: () => {},
+      onCard: (card) => {
+        cards1.push(card);
+        dismissAction = card?.actions?.[0]?.onClick ?? null;
+      },
+    });
+    expect(cards1).toHaveLength(1);
+
+    // The agent didn't dismiss it: a later page (here the final summary) shows it again.
+    const cards2 = [];
+    await runQuoteAudit({
+      record: { drivers: [{ first: 'Sam', last: 'Lee' }] },
+      frames: [{ filled: [{ key: 'k-veh', label: 'Vehicle Ownership', now: 'Owned' }] }],
+      context: { carrier: 'progressive', page: 'Summary', active: {} },
+      cfg: { on: true, decisionsReady: true },
+      auditQuote,
+      dismissedCodes,
+      onDismiss: () => {},
+      onCard: (card) => cards2.push(card),
+    });
+    expect(cards2).toHaveLength(1);
+
+    // Clicking Dismiss suppresses it even on a re-fill of the original page.
+    expect(typeof dismissAction).toBe('function');
+    dismissAction();
+    const cards3 = [];
+    await runQuoteAudit({
+      record: { drivers: [{ first: 'Sam', last: 'Lee' }] },
+      frames: [{ filled: [{ key: 'k-drv', label: 'Owner drives', now: 'No' }] }],
+      context: { carrier: 'progressive', page: 'Drivers', active: {} },
+      cfg: { on: true, decisionsReady: true },
+      auditQuote,
+      dismissedCodes,
+      onDismiss: () => {},
+      onCard: (card) => cards3.push(card),
+    });
+    expect(cards3).toHaveLength(0);
+  });
 });
 
 describe('Decisions-first intake triage & fallback', () => {

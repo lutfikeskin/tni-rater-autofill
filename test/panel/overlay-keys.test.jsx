@@ -4,7 +4,7 @@ import { storeState } from '../../sidepanel/panel/state-store.js';
 import { overlayKey, tabStops } from '../../sidepanel/panel/overlay-keys.js';
 import { Summary } from '../../sidepanel/panel/summary-view.jsx';
 
-// The keyboard over what covers the panel (overlay-keys.js; docs/panel-ui.md, "Over the panel"):
+// The keyboard over what covers the panel (overlay-keys.js):
 // Escape closes the topmost layer open, and Tab stays in a sheet, wrapping at its ends. The layers
 // are given as sidepanel.js gives them (the safety tests check that wiring); here the quote
 // summary's real sheet is one of them.

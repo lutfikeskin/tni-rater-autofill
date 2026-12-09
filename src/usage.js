@@ -280,7 +280,7 @@ export function agentSettingsEvent(saved = {}, { overwrite = false, reason, chan
       aiOn: saved.aiOn !== false, aiAuto: saved.lunaAuto === true, aiNames: saved.lunaNames !== false, aiKey: !!saved.lunaKey,
       uploads: url === '' ? 'off' : url === undefined || url === centralServer ? 'central' : 'other',
     },
-    // The agent's own defaults this quote fills with (docs/agent-defaults-spec.md), once the agent
+    // The agent's own defaults this quote fills with, once the agent
     // answered whose they are: [] for TNI's.
     ...(defaults ? { defaults } : {}),
   };

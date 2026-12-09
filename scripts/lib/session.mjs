@@ -75,16 +75,15 @@ function said(e) {
 }
 
 /**
- * A session's, a fill run's or a problem report's story, as Markdown: the quote it belongs to, in
- * time order (a run: its quote's events from its page view before it to the next page; a report:
- * its quote's, with the join under it). Null when the id names none of them.
+ * The events a session's, a fill run's or a problem report's story tells, in time order (a run: its
+ * quote's events from its page view before it to the next page; a report: its quote's), each with
+ * its line. Null when the id names none of them. The control center draws it as a table.
  * @param {string} id  a usage session id, a fill run's `run`, or a problem report's event id
  * @param {any[]} events  the usage log, in time order
- * @returns {string | null}
  */
-export function sessionStory(id, events) {
-  const report = events.find((e) => e.type === 'problem_report' && e.id === id);
-  const run = events.find((e) => e.type === 'fill_run' && e.run === id);
+export function sessionTimeline(id, events) {
+  const report = events.find((e) => e.type === 'problem_report' && e.id === id) ?? null;
+  const run = events.find((e) => e.type === 'fill_run' && e.run === id) ?? null;
   const session = report?.session ?? run?.session ?? (events.some((e) => e.session === id) ? id : null);
   if (!session) return null;
   let mine = events.filter((e) => e.session === session && TIMELINE.has(e.type)).filter((e) => e.type !== 'fill_field' || RESULTS_TO_SHOW.has(e.result));
@@ -95,15 +94,32 @@ export function sessionStory(id, events) {
     const next = mine.slice(i + 1).findIndex((e) => e.type === 'page_view');
     mine = mine.slice(Math.max(0, from), next < 0 ? undefined : i + 1 + next);
   }
+  let last = mine[0] ? when(mine[0]) : 0;
+  const rows = mine.map((e) => {
+    const row = { t: e.t, gapS: (when(e) - last) / 1000, carrier: e.carrier ?? null, page: e.page ?? null, type: e.type, text: said(e) };
+    last = when(e);
+    return row;
+  });
+  return { session, report, run, events: mine, rows };
+}
+
+/**
+ * A session's, a fill run's or a problem report's story, as Markdown: the quote it belongs to, in
+ * time order (a run: its quote's events from its page view before it to the next page; a report:
+ * its quote's, with the join under it). Null when the id names none of them.
+ * @param {string} id  a usage session id, a fill run's `run`, or a problem report's event id
+ * @param {any[]} events  the usage log, in time order
+ * @returns {string | null}
+ */
+export function sessionStory(id, events) {
+  const tl = sessionTimeline(id, events);
+  if (!tl) return null;
+  const { session, report, run, events: mine, rows } = tl;
   const first = mine[0];
   const out = [`# ${report ? 'Problem report' : run ? 'Fill run' : 'Quote session'} ${id}`, '',
     `Session \`${session}\`${first?.agent ? ` · agent ${first.agent}` : ''}${first?.v ? ` · ${first.v}${first.channel ? ` ${first.channel}` : ''}` : ''} · ${mine.length} events.`, ''];
   if (report) out.push(`Reported at ${clock(report)} on ${report.page ?? '?'}: ${oneLine(report.text, 500)}`, '', ...problemLines(problemJoin(report, events)), '');
   out.push('| Time | +s | Carrier | What |', '| --- | --- | --- | --- |');
-  let last = first ? when(first) : 0;
-  for (const e of mine) {
-    out.push(`| ${clock(e)} | ${((when(e) - last) / 1000).toFixed(1)} | ${e.carrier ?? ''} | ${said(e).replace(/\|/g, '/')} |`);
-    last = when(e);
-  }
+  for (const r of rows) out.push(`| ${clock(r)} | ${r.gapS.toFixed(1)} | ${r.carrier ?? ''} | ${r.text.replace(/\|/g, '/')} |`);
   return `${out.join('\n')}\n`;
 }

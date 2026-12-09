@@ -158,18 +158,39 @@ const CATEGORY_HEADING = {
 };
 
 /**
+ * Stable per-quote key for a Guardian finding, used to remember the ones the agent dismissed.
+ * Coverage and contradiction findings key by their specific code; field findings include key/label
+ * so dismissing one field check does not silence a different field on another page.
+ * @param {GuardianFinding} f
+ * @returns {string}
+ */
+export function guardianFindingKey(f) {
+  const code = cleanText(f?.code);
+  if (f?.category === 'field') {
+    const sub = cleanText(f?.key) || cleanText(f?.label).toLowerCase();
+    return sub ? `${code}:${sub}` : code;
+  }
+  return code;
+}
+
+/**
  * Map a Semantic Guardian audit result into an IssueCard-compatible advisory card,
- * or `null` when the audit is clean (no findings above threshold).
+ * or `null` when the audit is clean (or the agent dismissed every finding for this quote).
+ * A finding the agent saw but did not dismiss shows again on later pages: an unresolved one stays visible.
  * @param {GuardianResult | null | undefined} result
- * @param {{ onDismiss?: () => void }} [options]
+ * @param {{ onDismiss?: () => void, dismissedCodes?: Set<string> | null }} [options]
  * @returns {GuardianCardData | null}
  */
-export function guardianCardFromResult(result, { onDismiss } = {}) {
+export function guardianCardFromResult(result, { onDismiss, dismissedCodes = null } = {}) {
   if (!result || result.clean || !Array.isArray(result.findings) || result.findings.length === 0) {
     return null;
   }
 
-  const findings = result.findings.filter((f) => f && typeof f === 'object' && cleanText(f.msg));
+  const findings = result.findings.filter((f) => {
+    if (!f || typeof f !== 'object' || !cleanText(f.msg)) return false;
+    const key = guardianFindingKey(f);
+    return !key || !dismissedCodes?.has(key);
+  });
   if (!findings.length) return null;
 
   /** @type {Map<string, string[]>} */
@@ -206,7 +227,7 @@ export function guardianCardFromResult(result, { onDismiss } = {}) {
 
 /**
  * Quiet, non-blocking advisory card shown when the quote check fails at runtime (non-501).
- * Omits `role="status"` per `docs/panel-ui.md` (not a live region on a mounted element).
+ * Omits `role="status"` (not a live region on a mounted element).
  * @param {{ onDismiss?: () => void }} [options]
  * @returns {GuardianCardData}
  */
@@ -442,8 +463,9 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
  *   auditQuote: Function,
  *   isStale?: () => boolean,
  *   onCard?: (card: GuardianCardData | null) => void,
- *   onDismiss?: () => void,
+ *   onDismiss?: (keys?: string[]) => void,
  *   onLog?: (event: Record<string, any>) => void,
+ *   dismissedCodes?: Set<string> | null,
  *   origin?: { id?: string | null, intakeId?: string | null } | null,
  *   practice?: boolean,
  * }} params
@@ -459,6 +481,7 @@ export async function runQuoteAudit({
   onCard,
   onDismiss,
   onLog,
+  dismissedCodes = null,
   origin = null,
   practice = false,
 }) {
@@ -500,7 +523,17 @@ export async function runQuoteAudit({
     }
 
     if (stale) return null;
-    const card = guardianCardFromResult(result, { onDismiss });
+    const visibleKeys = findings
+      .filter((f) => f && typeof f === 'object' && cleanText(f.msg))
+      .map((f) => guardianFindingKey(f))
+      .filter((k) => k && !dismissedCodes?.has(k));
+    const dismissHandler = typeof onDismiss === 'function'
+      ? () => {
+        if (dismissedCodes) for (const k of visibleKeys) dismissedCodes.add(k);
+        onDismiss(visibleKeys);
+      }
+      : undefined;
+    const card = guardianCardFromResult(result, { onDismiss: dismissHandler, dismissedCodes });
     if (card && typeof onCard === 'function') onCard(card);
     return { result, card };
   } catch (error) {

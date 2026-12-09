@@ -864,7 +864,7 @@ test('keeps why an answer was given, and a dismissed check, in their shapes only
   assert.deepEqual([dismissed.type, dismissed.label, dismissed.mark], ['check_dismissed', 'Liability', 'check']);
 });
 
-// agent defaults (server/agent-defaults.mjs; docs/agent-defaults-spec.md): the server keeps them
+// agent defaults (server/agent-defaults.mjs): the server keeps them
 // before any build sends them, so the first build that does loses nothing.
 test('keeps an agent default\'s answer source, the agent\'s defaults and their fingerprint, in their shapes only', async () => {
   const dataDir = tmp();

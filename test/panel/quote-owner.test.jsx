@@ -313,7 +313,8 @@ test('GEICO: the previous client\'s quote opened from the list after the intake 
 });
 
 // 8cc245d8: a fill on the gateway tab (its opening fill) bound it to the intake before Start Quote
-// was clicked, and 329 of 335 Start Quote clicks had one. The new tab must still bind, and a listed
+// was clicked, and 329 of 335 Start Quote clicks had one. Such a fill binds nothing now (above); a
+// bound gateway tab is still one a panel restores from an earlier version's storage. The new tab must still bind, and a listed
 // quote opened from such a gateway tab must not inherit the gateway tab's binding.
 test('GEICO: a gateway tab a fill went through on opens Start Quote tabs that bind and list tabs that do not', () => {
   state.intake = intake('A');
@@ -332,6 +333,55 @@ test('GEICO: a gateway tab a fill went through on opens Start Quote tabs that bi
   noteNewTab({ id: 8, openerTabId: 5, pendingUrl: GEICO_DASHBOARD });
   for (const url of [GEICO_DASHBOARD, GEICO_QUOTE, GEICO_ROOT, GEICO_QUOTE]) noteQuoteTab(8, url);
   expect(state.quoteOwners.has(8)).toBe(false);
+});
+
+// Review of #628 (2026-12-07): the gateway's own fill (fillOnDraw, an agent's Fill there) went through
+// on a start page, and bound the gateway tab. A listed quote it then opened in place kept that owner,
+// and a Start Quote tab whose first address was the quote was left unbound.
+test('GEICO: a fill on the gateway in front binds nothing; a listed quote opened in place stays no one\'s, Start Quote in place binds with its bounce', () => {
+  state.intake = intake('A');
+  onTab(1, GATEWAY);
+  noteQuoteTab(1, GATEWAY);
+  bindQuoteTab(1, 'A');
+  expect(state.quoteOwners.has(1)).toBe(false);
+  expect(state.quoteEntries.has(1)).toBe(true);
+  noteQuoteClick(1, ROW, GATEWAY);
+  noteQuoteTab(1, GEICO_QUOTE);
+  expect(state.quoteOwners.has(1)).toBe(false);
+  // Start Quote in place on another gateway tab a fill went through on: bound, and its own bounce kept.
+  onTab(2, GATEWAY);
+  noteQuoteTab(2, GATEWAY);
+  bindQuoteTab(2, 'A');
+  noteQuoteClick(2, 'Start Quote', GATEWAY);
+  noteQuoteTab(2, GEICO_QUOTE);
+  expect(state.quoteOwners.get(2)).toBe('A');
+  noteQuoteTab(2, GEICO_ROOT);
+  noteQuoteTab(2, GEICO_QUOTE);
+  expect(state.quoteOwners.get(2)).toBe('A');
+});
+
+test('GEICO: a Start Quote tab whose first address is the quote binds after a fill on the gateway; a start left unbound keeps nothing', () => {
+  state.intake = intake('A');
+  onTab(1, GATEWAY);
+  noteQuoteTab(1, GATEWAY);
+  bindQuoteTab(1, 'A');
+  noteQuoteClick(1, 'Start Quote', GATEWAY);
+  noteNewTab({ id: 2, openerTabId: 1, pendingUrl: GEICO_QUOTE });
+  noteQuoteTab(2, GEICO_QUOTE);
+  expect(state.quoteOwners.get(2)).toBe('A');
+  expect(state.quoteStarts.has(2)).toBe(false);
+  // A gateway tab still bound (as a panel restored it from an earlier version): its Start Quote tab
+  // that goes straight to the quote is held, and the start's evidence isn't kept for a later arrival.
+  state.tab = null;
+  noteQuoteTab(5, GATEWAY);
+  bindQuoteTab(5, 'A');
+  noteQuoteClick(5, 'Start Quote', GATEWAY);
+  noteNewTab({ id: 6, openerTabId: 5, pendingUrl: GEICO_QUOTE });
+  noteQuoteTab(6, GEICO_QUOTE);
+  expect(state.quoteStarts.has(6)).toBe(false);
+  noteQuoteTab(6, 'https://sales.geico.com/dashboard');
+  noteQuoteTab(6, GEICO_QUOTE);
+  expect(state.quoteOwners.has(6)).toBe(false);
 });
 
 // 088a27ca, 8cc245d8, 4e42f573: the new tab reached /quote 70 to 272 s after the click.

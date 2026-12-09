@@ -30,7 +30,7 @@
 // A `clientFact` rule (USDOT, loan / lease) is the agent's too, never the AI's, when the intake
 // doesn't answer it.
 
-import { companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, priorPolicyExpired, untypedCarrierPolicy, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, cargoCommodity, carPartsMixedNote } from '../util.js';
+import { companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, untypedCarrierPolicy, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, cargoCommodity, carPartsMixedNote } from '../util.js';
 import { ownerDrives, ownerDrivesSource, ownerDrivesWarn, ownerDailyOps, ownerDailyOpsSource, driverExcluded, owner, ownerDobNote } from '../answers/owner.js';
 import { glRequested, glUnrequested, glAnswer, GL_OIL_GAS, interchangeRequested, interchangeUnrequested, INTERCHANGE_TRAILERS, interchangeLimitPick, interchangeLimitRaised,
   interchangeLimitNote as sharedLimitNote, interchangeLimitSource as sharedLimitSource, interchangeTrailerType, interchangeTypeSaid } from '../util.js';
@@ -45,7 +45,7 @@ import { recentModel, vehicleValueNote, vehicleFinancing, vehicleFinancingNote, 
 import { incidentRowNote } from '../answers/claims.js';
 import { defensiveMention, militaryCourse } from '../answers/courses.js';
 import { phoneDigits, phoneNote } from '../answers/contact.js';
-import { currentlyInsured, currentlyInsuredAnswer, currentlyInsuredSource, currentlyInsuredNote, onlyNotAuto, onlyNoPop, notAutoType, noPopText, priorLimit, priorBoxValue, priorBoxIgnored, priorBoxSource, priorBoxNote } from '../answers/insurance.js';
+import { currentlyInsuredAnswer, currentlyInsuredSource, currentlyInsuredNote, continuousCoverageAnswer, continuousCoverageSource, continuousCoverageNote, priorLimit, priorBoxValue, priorBoxIgnored, priorBoxSource, priorBoxNote } from '../answers/insurance.js';
 
 // The intake's current bodily injury limit in Progressive's words: its "State Minimum" is the
 // list's "State Minimum or less" (the maintainer, 2026-11-07), not a fallback match to check.
@@ -829,12 +829,19 @@ export const progressive = {
   // Agent pages whose note is a yellow warning box with this title, not a line of text (TNI,
   // 2026-10-26, W44-14: NoHit should get more attention).
   warnPages: { NoHit: 'Owner not verified' },
-  // Pages where Progressive has stopped the quote. Nothing is filled or clicked there (not even on
-  // Fill this page) and Luna isn't asked: the panel shows the note and the page is the agent's.
+  // Pages where Progressive stops the quote or where payment begins. Nothing is filled or clicked
+  // there (not even on Fill this page) and Luna isn't asked: the panel shows the note and the page
+  // is the agent's.
   // DeclinationNotice follows Business Owner Info when the customer already has a Progressive
   // commercial auto policy (2026-10-05; text and buttons only).
+  // Payment pages (MakePayment, EnterCardInfo, BillingRBS, BillingPaymentsSummary; W51-03) are
+  // agent-owned (`stopped: false`), never carrier refusals, and never upload page layouts.
   stopPages: {
     DeclinationNotice: 'Progressive says this client already has a commercial auto policy with Progressive. The quote stops here: nothing on this page is filled or clicked. Let the client know; what to do next is yours.',
+    MakePayment: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    EnterCardInfo: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    BillingRBS: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    BillingPaymentsSummary: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
   },
   // When a page has nothing left for the agent, its Continue ("Ok, start quote." on page 1) is
   // clicked, only on the pages listed in `pages` (the maintainer, 2026-11-07, audit ENG-01): the
@@ -1000,15 +1007,13 @@ export const progressive = {
       // (the audit of 2026-11-19).
       { concept: 'business.contact', q: '77', field: 'AccountInput.Email', ask: 'Customer Email Address', path: 'applicant.email', name: 'Customer email' },
       { concept: 'prior.currently-insured', tni: 'progressive.currently-insured', q: '81', source: currentlyInsuredSource, field: 'MoreBusinessInput.HasCurrentInsurancePolicy', ask: 'Is the customer currently insured?', name: 'Currently insured', kind: 'bool', value: currentlyInsuredAnswer, note: currentlyInsuredNote },
-      // TNI (2026-10-10; the agent's from 2026-10-09): Yes when the intake shows the customer
-      // currently insured ("more than a year is always Yes"); otherwise the agent's. Yes reveals the
-      // current BI limit (95; live run 2026-10-10: left blank until the agent answered this).
-      { concept: 'prior.continuous', q: '83', tni: 'progressive.continuous-coverage', source: (r) => (currentlyInsured(r) ? 'standard' : 'attestation'), field: 'MoreBusinessInput.HasContinuousCoverage', ask: 'Has the customer had continuous coverage?', name: 'Continuous coverage (Yes when currently insured)', kind: 'bool',
-        value: (r) => (currentlyInsured(r) ? true : null),
-        note: (r) => (currentlyInsured(r) ? null : onlyNotAuto(r) ? `The intake's current insurance is ${notAutoType(r)}, not an auto policy, so whether the customer has had continuous coverage is yours to answer.`
-          : onlyNoPop(r) ? `The intake's current insurance says "${noPopText(r)}" (no proof of prior), so whether the customer has had continuous coverage is yours to answer.`
-            : priorPolicyExpired(r) ? `The intake's current policy expired ${r.priorInsurance[0].expiration}, so whether the customer has had continuous coverage is yours to answer.`
-              : 'The intake shows no current insurance, so whether the customer has had continuous coverage is yours to answer.') },
+      // TNI (2026-10-10; 2026-12-08 for NO POP): Yes when the intake shows the customer currently
+      // insured ("more than a year is always Yes"), or for "NO POP" when a valid, unexpired
+      // expiration date is on the intake; otherwise the agent's. Yes reveals the current BI limit
+      // (95; live run 2026-10-10: left blank until the agent answered this).
+      { concept: 'prior.continuous', q: '83', tni: 'progressive.continuous-coverage', source: continuousCoverageSource, field: 'MoreBusinessInput.HasContinuousCoverage', ask: 'Has the customer had continuous coverage?', name: 'Continuous coverage (Yes when currently insured)', kind: 'bool',
+        value: continuousCoverageAnswer,
+        note: continuousCoverageNote },
       { concept: 'prior.limit', q: '95', field: 'MoreBusinessInput.CurrentLimitsBodilyInjuryCoverage', ask: 'Current Bodily Injury Liability Limit', path: 'priorInsurance[0].limit', kind: 'choice', clientFact: true, source: priorBoxSource, value: priorBoxValue('limit'), choiceAliases: priorLimitAliases,
         ignore: priorBoxIgnored, note: (r) => priorBoxNote(r, 'limit') },
       { concept: 'prior.expiration', q: '9D', field: 'PriorInsurance.ExpirationDate', ask: 'Current Policy Expiration Date', path: 'priorInsurance[0].expiration', clientFact: true, source: priorBoxSource, value: priorBoxValue('expiration'),

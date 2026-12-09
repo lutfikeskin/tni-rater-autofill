@@ -78,14 +78,20 @@ test('guardian exports 8 coverage checks, 6 contradiction checks, 5 risk levels,
   assert.equal(GUARDIAN_DEFAULT_THRESHOLD, 0.75);
 });
 
-test('buildGuardianRequest builds predicate+score OpenAI Decisions request, filters PII/never-list, caps at 40 fields', () => {
+test('buildGuardianRequest builds scoped predicate+score OpenAI Decisions request, filters PII/never-list, caps at 40 fields', () => {
   const built = buildGuardianRequest(sampleRecord, enteredAnswers, { carrier: 'progressive', page: 'Coverage' });
   assert.equal(built.body.model, DECISIONS_MODEL);
   assert.equal('store' in built.body, false);
   assert.equal(built.fields.length, 1, 'SSN and E-Sign must be stripped');
   assert.equal(built.fields[0].id, 'cov1');
-  assert.equal(built.checkedCount, 8 + 6 + 1);
-  assert.equal(built.body.questions.length, 8 + 6 + 1 + 1);
+  assert.equal(built.coverageChecks.length, 8, 'Coverage page includes all 8 coverage checks');
+  assert.equal(
+    built.contradictionChecks.some((c) => c.id === 'contradiction_driver_exclusion'),
+    false,
+    'Coverage page must not ask driver exclusion contradiction',
+  );
+  assert.equal(built.checkedCount, built.coverageChecks.length + built.contradictionChecks.length + 1);
+  assert.equal(built.body.questions.length, built.checkedCount + 1);
 
   // Carrier and rules lead in input for prompt caching.
   const keys = Object.keys(JSON.parse(built.body.input));
@@ -174,4 +180,33 @@ test('buildGuardianRequest filters USDOT, DOT #, MC numbers, and unknown-control
   assert.equal(built.body.input.includes('7654321'), false, 'DOT # must not reach body.input');
   assert.equal(built.body.input.includes('MC-998877'), false, 'MC Number must not reach body.input');
   assert.equal(built.body.input.includes('12-3456789'), false, 'Tax ID with unknown controlKind must not reach body.input');
+});
+
+test('buildGuardianRequest scopes driver-exclusion and coverage checks to relevant pages/fields and skips empty audits', async () => {
+  const vehicleAnswers = [
+    { id: 'v1', key: 'q_own', label: 'Vehicle Ownership', section: 'Vehicles', answer: 'Owned', path: 'vehicles[0].ownership' },
+  ];
+  const onVehicles = buildGuardianRequest(sampleRecord, vehicleAnswers, { carrier: 'progressive', page: 'Vehicles' });
+  assert.equal(onVehicles.coverageChecks.length, 0, 'Vehicles page skips coverage checks');
+  assert.deepEqual(onVehicles.contradictionChecks.map((c) => c.id), ['contradiction_ownership']);
+
+  const driverAnswers = [
+    { id: 'd1', key: 'q_drv', label: 'Does the owner drive?', section: 'Business Owner', answer: 'No', path: 'applicant.ownerDrives' },
+  ];
+  const onOwner = buildGuardianRequest(sampleRecord, driverAnswers, { carrier: 'progressive', page: 'BusinessOwnerInfo' });
+  assert.equal(onOwner.coverageChecks.length, 0);
+  assert.equal(onOwner.contradictionChecks.some((c) => c.id === 'contradiction_driver_exclusion'), true);
+  assert.equal(onOwner.contradictionChecks.some((c) => c.id === 'contradiction_business_class'), false);
+
+  const onDrivers = buildGuardianRequest(sampleRecord, [], { carrier: 'progressive', page: 'Drivers' });
+  assert.deepEqual(onDrivers.contradictionChecks.map((c) => c.id), ['contradiction_driver_exclusion']);
+
+  let calls = 0;
+  const emptyRes = await auditQuote(sampleRecord, [], { carrier: 'progressive', page: 'ContactInfo' }, { apiKey: 'sk-test' }, {
+    call: async () => { calls += 1; throw new Error('should not be called'); },
+  });
+  assert.equal(calls, 0);
+  assert.equal(emptyRes.clean, true);
+  assert.equal(emptyRes.checked, 0);
+  assert.equal(emptyRes.modelCalls, 0);
 });

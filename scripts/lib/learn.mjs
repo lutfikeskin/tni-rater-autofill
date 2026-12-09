@@ -487,7 +487,7 @@ function target(o) {
 // The maintainer's decision on a possible standard (maintainer, 2026-11-07: every suggested TNI
 // standard is decide-only). Only a recorded TNI standard may answer what the intake doesn't
 // (AGENTS.md), so the report asks; the rule is written once the answer is TNI's.
-export const decision = (answer) => `Is "${answer}" TNI's standard here? If so, record it in TNI's rulebook (docs/intake-and-rules.md, src/ai/tni-rules.js) and write its rule with that entry (tni) and a concept; if it depends on the client, map it from the intake or keep it with the agent.`;
+export const decision = (answer) => `Is "${answer}" TNI's standard here? If so, record it in TNI's rulebook (a standard entry in src/ai/rulebook/, saying who decided and when) and write its rule with that entry (tni) and a concept; if it depends on the client, map it from the intake or keep it with the agent.`;
 
 // An attestation or a client fact agents answer the same way: kept with the agent (a note, never
 // filled: plan.js fills no `attestation` or `fact`), or mapped from the intake by hand.

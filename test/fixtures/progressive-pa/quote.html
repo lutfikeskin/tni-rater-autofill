@@ -149,6 +149,19 @@
           <option value="">Select</option><option value="Y">Yes</option><option value="N">No</option>
         </select>
       </question>
+      <!-- #649 (W52-05): the questions below with TNI standards, and the new-policy reason, are drawn as
+           src/carriers/progressive-pa.js and test/progressive-pa.test.mjs describe them: their ids, a
+           <select> answered by option text, and the one answer the code knows. Their live captions,
+           other options and order were never captured. The new-policy reason is drawn here only when
+           Progressive is the prior carrier, as the rule's note says; its options are unknown. -->
+      <div class="spinoff-followup" style="display:none">
+        <question property="SpinoffCode" class="box-row question">
+          <div class="question-label"><label id="SpinoffCode_Label">Reason for a new Progressive policy *</label></div>
+          <select id="AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_SpinoffCode" required>
+            <option value="">Select</option>
+          </select>
+        </question>
+      </div>
       <question property="BodilyInjuryLimits" class="box-row question">
         <div class="question-label"><label id="BodilyInjuryLimits_Label">What were the Bodily Injury limits on your most recent policy? *</label></div>
         <select id="AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_BodilyInjuryLimits" required>
@@ -175,6 +188,18 @@
           <option value="">Select</option><option value="Y">Yes</option><option value="N">No</option>
         </select>
       </question>
+      <question property="CwiEligible" class="box-row question">
+        <div class="question-label"><label id="CwiEligible_Label">Compliant without insurance *</label></div>
+        <select id="AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_CwiEligible" required>
+          <option value="">Select</option><option value="Y">Yes</option><option value="N">No</option>
+        </select>
+      </question>
+      <question property="TotalPipClaimsCount" class="box-row question">
+        <div class="question-label"><label id="TotalPipClaimsCount_Label">PIP injury claims in the last 5 years *</label></div>
+        <select id="AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_TotalPipClaimsCount" required>
+          <option value="">Select</option><option value="0">0</option>
+        </select>
+      </question>
       <question property="PaperlessPreference" class="box-row question">
         <div class="question-label"><label id="PaperlessPreference_Label">Apply Paperless? *</label></div>
         <select id="AdditionalDetails_Embedded_Questions_List_PaperlessPreference" required>
@@ -193,7 +218,20 @@
           <option value="">Select</option><option value="O">Own Home/Condo</option><option value="M">Own Manufactured Home</option><option value="R">Rent</option><option value="X">Other</option>
         </select>
       </question>
+      <question property="RentersLiabilityLimit" class="box-row question">
+        <div class="question-label"><label id="RentersLiabilityLimit_Label">Renters liability limit on the most recent policy *</label></div>
+        <select id="AdditionalDetails_Embedded_Questions_List_RentersLiabilityLimit" required>
+          <option value="">Select</option><option value="N">No Prior or Lapse Greater than 30 Days</option>
+        </select>
+      </question>
+      <question property="ExcludedAnimal" class="box-row question">
+        <div class="question-label"><label id="ExcludedAnimal_Label">Excluded animal on the premises *</label></div>
+        <select id="AdditionalDetails_Embedded_Questions_List_ExcludedAnimal" required>
+          <option value="">Select</option><option value="Y">Yes</option><option value="N">No</option>
+        </select>
+      </question>
       <label><input type="checkbox" id="AdditionalDetails_Embedded_Questions_List_Renters">Renters</label>
+      <label><input type="checkbox" id="AdditionalDetails_Embedded_Questions_List_Snowmobile">Snowmobile</label>
       <label><input type="checkbox" id="AdditionalDetails_Embedded_Questions_List_MultiPolInd">No additional risks apply</label>
       <div><button type="button" id="btnNextAD">COVERAGES/BILL PLANS (submit and move to next step)</button></div>
     </section>
@@ -526,6 +564,11 @@
         recalcHost.style.display = 'none';
         billplanHost.style.display = 'block';
       });
+    });
+    // Additional Details: the new-policy reason is asked only when Progressive is the prior carrier.
+    const priorProg = document.getElementById('AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_PriorCarrierIsProgressive');
+    priorProg.addEventListener('change', () => {
+      document.querySelector('.spinoff-followup').style.display = priorProg.value === 'Y' ? 'block' : 'none';
     });
     window.__emailPrintClicks = 0;
     document.getElementById('email-print-btn').addEventListener('click', () => { window.__emailPrintClicks++; });

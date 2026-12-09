@@ -90,6 +90,23 @@
     return squash(clone.textContent).replace(/[\s*:]+$/, '').trim();
   }
 
+  /** @param {Element | null} node */
+  const hasStar = (node) => /\*/.test(String(node?.textContent ?? ''));
+
+  /** @param {Element | null | undefined} el */
+  function isRequiredQuestion(el) {
+    if (!el) return false;
+    if (hasStar(el.closest?.('question')?.querySelector?.('.question-label') ?? null)) return true;
+    const doc = el.ownerDocument ?? document;
+    const ids = squash(el.getAttribute?.('aria-labelledby')).split(/\s+/).filter(Boolean);
+    for (const id of ids) {
+      const target = doc.getElementById?.(id) ?? null;
+      if (!target || (!id.endsWith('_Label') && target.tagName !== 'LABEL')) continue;
+      if (hasStar(target)) return true;
+    }
+    return false;
+  }
+
   /** @type {PageAdapterShared} */
   const shared = {
     selectors: {
@@ -98,6 +115,8 @@
       busy: ['.ui-blocker-spinner-outer-wrapper'],
       // Step navigation links have no href and must never be clicked as a Continue or helper.
       stepLinks: ['a.navigation-link'],
+      // Entity card headings (driver names, vehicle+VIN) must never be captured as field sections.
+      privateHeadings: ['[id^="entitydetails"]'],
       // Angular Material Smarty address autocomplete options on Named Insured.
       suggestions: ['mat-option', '.mat-mdc-option'],
     },
@@ -362,6 +381,8 @@
     return {
       busy: () => net.inFlight > 0,
       serverBacked: () => true,
+      label: (_widget, _kind, el) => (el ? shared.caption(el) || null : null),
+      required: (_widget, el) => (el ? isRequiredQuestion(el) : false),
       onRequest: (fn) => net.add(fn),
       offRequest: (fn) => net.remove(fn),
       order: orderByColumn,

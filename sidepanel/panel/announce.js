@@ -4,7 +4,7 @@
 // the page, as its words go in is often not read at all, so a note that shows and hides (the client's
 // note, Settings' notes, the dock's paused line, the quote summary's saved line, the footer's report
 // line) carries no live role of its own and says its words here as it shows them (`useAnnounce`, or
-// `announce` from plain code). Docs: docs/panel-ui.md.
+// `announce` from plain code).
 import { useEffect, useRef } from 'react';
 
 // Said within ANNOUNCE_MS of each other, words are read together, in order, each once: the region

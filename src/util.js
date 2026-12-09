@@ -7,13 +7,16 @@ export { STATES } from './states.js';
 // Additional Notes box.
 export const otherNotes = (record) => [record?.claims?.notes, record?.notes?.text].filter(Boolean).join('\n') || null;
 
-// "NO POP" / "No POP" / "No proof of prior" as the carrier, without an expiration date:
+// "NO POP" / "No POP" / "No proof of prior" as the carrier (with or without an expiration date):
 // the client has no proof of prior (often commercial) insurance, which does not rule out current
-// personal or commercial auto insurance (TNI, 2026-11-25, W49-04). Kept on the record so the
-// panel shows it, not assumed as current insurance, not disclosed on AmWINS, and left to the
-// agent (`fact`) on GEICO and Progressive's "currently insured?" questions.
+// personal or commercial auto insurance (TNI, 2026-11-25, W49-04; updated 2026-12-08). Kept on the
+// record so the panel shows it, not assumed as current insurance, not disclosed on AmWINS, and
+// left to the agent (`fact`) on GEICO and Progressive's "currently insured?" questions. If the
+// agent answers Yes on the carrier page, follow-up questions proceed as if POP exists, with
+// continuous coverage / years-with-insurer answered from the expiration date when present and
+// unexpired (otherwise left to the agent).
 export function noProofOfPrior(policy) {
-  return !!policy && /^no\s+(?:p\.?o\.?p\.?|proof\s+of\s+prior)\b/i.test(String(policy.carrier ?? '').trim()) && !policy.expiration;
+  return !!policy && /^no\s+(?:p\.?o\.?p\.?|proof\s+of\s+prior)\b/i.test(String(policy.carrier ?? '').trim());
 }
 
 // "No", "None", "No prior", "No insurance", "N/A" as the carrier, without an expiration date:

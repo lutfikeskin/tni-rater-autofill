@@ -182,6 +182,14 @@ try {
     residents: /** @type {HTMLSelectElement} */ (document.getElementById('AdditionalDetails_Embedded_Questions_List_TotalResidents')).selectedOptions[0]?.text,
     residence: /** @type {HTMLSelectElement} */ (document.getElementById('AdditionalDetails_Embedded_Questions_List_PrimaryResidenceDisplay')).selectedOptions[0]?.text,
     rentersChecked: /** @type {HTMLInputElement} */ (document.getElementById('AdditionalDetails_Embedded_Questions_List_Renters')).checked,
+    // TNI standards (#649, TNI 2026-12-09).
+    rentersLimit: /** @type {HTMLSelectElement} */ (document.getElementById('AdditionalDetails_Embedded_Questions_List_RentersLiabilityLimit')).selectedOptions[0]?.text,
+    excludedAnimal: /** @type {HTMLSelectElement} */ (document.getElementById('AdditionalDetails_Embedded_Questions_List_ExcludedAnimal')).selectedOptions[0]?.text,
+    compliantWithoutInsurance: /** @type {HTMLSelectElement} */ (document.getElementById('AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_CwiEligible')).selectedOptions[0]?.text,
+    pipClaims: /** @type {HTMLSelectElement} */ (document.getElementById('AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_TotalPipClaimsCount')).selectedOptions[0]?.text,
+    snowmobileChecked: /** @type {HTMLInputElement} */ (document.getElementById('AdditionalDetails_Embedded_Questions_List_Snowmobile')).checked,
+    // Progressive isn't the prior carrier here: the new-policy reason isn't asked.
+    newPolicyReasonShown: /** @type {HTMLElement} */ (document.querySelector('.spinoff-followup')).style.display !== 'none',
     noAddlRisksChecked: /** @type {HTMLInputElement} */ (document.getElementById('AdditionalDetails_Embedded_Questions_List_MultiPolInd')).checked,
   }));
   assert.deepEqual(adVals, {
@@ -192,6 +200,12 @@ try {
     residents: '2',
     residence: 'Rent',
     rentersChecked: false,
+    rentersLimit: 'No Prior or Lapse Greater than 30 Days',
+    excludedAnimal: 'No',
+    compliantWithoutInsurance: 'No',
+    pipClaims: '0',
+    snowmobileChecked: false,
+    newPolicyReasonShown: false,
     noAddlRisksChecked: true,
   });
 
@@ -252,9 +266,40 @@ try {
   assert.equal(r7.filled.length, 0);
   assert.equal(r7.halted, true);
 
+  // 4b. Additional Details when Progressive is the prior carrier (a fresh quote page): the reason for a
+  // new policy is asked, and it is the agent's (#649): left empty, with its note, and Continue waits.
+  const page2 = await browser.newPage();
+  page2.on('pageerror', (e) => errors.push(String(e)));
+  await page2.route('**/*', (route) => (route.request().url().startsWith(`http://127.0.0.1:${addr.port}/`) ? route.continue() : route.abort()));
+  await page2.goto(url, { waitUntil: 'domcontentloaded' });
+  await page2.addScriptTag({ content: KIT });
+  await page2.evaluate((s) => /** @type {any} */ (window).__setStep(s), 'Additional Details');
+  const progressivePrior = structuredClone(record);
+  assert.ok(progressivePrior.priorInsurance?.[0], 'the intake has a prior policy');
+  progressivePrior.priorInsurance[0].carrier = 'Progressive';
+  const plan2 = buildPlan(progressivePrior, progressivePa, {});
+  const r4b = await page2.evaluate(
+    ({ p, stopSteps, advance, premiumPages }) => /** @type {any} */ (globalThis).__raterKit.fill(p, { stopSteps, advance, premiumPages }),
+    { p: plan2, stopSteps: Object.keys(progressivePa.stopSteps ?? {}), advance: advanceFor(progressivePa), premiumPages: progressivePa.premiumPages ?? [] },
+  );
+  assert.equal(r4b.failed.length, 0, `Additional Details (Progressive prior) failed: ${JSON.stringify(r4b.failed)}`);
+  assert.equal(r4b.unknown.length, 0, `Additional Details (Progressive prior) unknown: ${JSON.stringify(r4b.unknown)}`);
+  const reason = await page2.evaluate(() => {
+    const sel = /** @type {HTMLSelectElement} */ (document.getElementById('AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_SpinoffCode'));
+    return { priorProg: /** @type {HTMLSelectElement} */ (document.getElementById('AdditionalDetails_ProductSpecificInformation_List_0_Embedded_Questions_List_PriorCarrierIsProgressive')).selectedOptions[0]?.text, shown: !!sel.getClientRects().length, value: sel.value };
+  });
+  assert.deepEqual(reason, { priorProg: 'Yes', shown: true, value: '' }, 'the new-policy reason is asked and left empty');
+  const reasonItem = r4b.noData.find((x) => /SpinoffCode/.test(String(x.key ?? '')));
+  assert.ok(reasonItem, `the new-policy reason isn't left for the agent: ${JSON.stringify(r4b.noData.map((x) => x.key))}`);
+  assert.match(String(reasonItem.note ?? ''), /pick why the customer is starting a new policy/);
+  assert.ok(!r4b.advanced, `Additional Details must wait for the agent's new-policy reason: advanced to ${r4b.advanced}`);
+  assert.deepEqual(r4b.blockers, ['needs you: Reason for a new Progressive policy'], 'only the new-policy reason holds Continue');
+  assert.equal(await page2.evaluate(() => /** @type {any} */ (globalThis).__raterAdapter.shared.step()), 'Additional Details');
+  await page2.close();
+
   assert.deepEqual(errors, [], `Page errors: ${errors.join('; ')}`);
   const totalFilled = [r1, r2, r3, r4, r5].reduce((n, r) => n + r.filled.length, 0);
-  console.log(`Progressive PA mock OK: ${totalFilled} answers across 5 steps, auto-advance verified (Named Insured->Products, Additional Details->Coverages->Portfolio), held on invalid VIN & Portfolio, 0 failures, stopStep held, premium $2,618.`);
+  console.log(`Progressive PA mock OK: ${totalFilled} answers across 5 steps, auto-advance verified (Named Insured->Products, Additional Details->Coverages->Portfolio), held on invalid VIN & Portfolio, new-policy reason left for the agent, 0 failures, stopStep held, premium $2,618.`);
 } finally {
   await browser.close();
   server.close();

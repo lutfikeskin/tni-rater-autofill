@@ -38,11 +38,17 @@ test('every carrier the extension quotes tells the reports each of its pages and
 // marked `stopped`. A stop step or a screen that is the agent's is not.
 test("a carrier's refusal is its stop page or its stopped screen, never the agent's step or screen", () => {
   for (const c of CARRIERS) {
-    for (const page of Object.keys(c.stopPages ?? {})) assert.ok(carrierRefusal(c.id, `stop: ${page}`), `${c.id} ${page}`);
+    for (const [page, entry] of Object.entries(c.stopPages ?? {})) {
+      const refusal = typeof entry === 'string' || entry.stopped !== false;
+      assert.equal(carrierRefusal(c.id, `stop: ${page}`), refusal, `${c.id} ${page}`);
+    }
     for (const step of Object.keys(c.stopSteps ?? {})) assert.equal(carrierRefusal(c.id, `stop: ${step}`), false, `${c.id} ${step}`);
     for (const [name, s] of Object.entries(c.stopButtons ?? {})) assert.equal(carrierRefusal(c.id, `stop: ${name}`), s.stopped === true, `${c.id} ${name}`);
   }
   assert.ok(carrierRefusal('progressive', 'stop: DeclinationNotice'));
+  for (const page of ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary']) {
+    assert.equal(carrierRefusal('progressive', `stop: ${page}`), false, `${page} is agent-owned, not a refusal`);
+  }
   assert.ok(carrierRefusal('geico', 'stop: GEICO referral'));
   assert.equal(carrierRefusal('geico', 'stop: USDOT Number'), false);
   // Another carrier's stop, a blocker that is no stop, or an unknown carrier: no refusal.

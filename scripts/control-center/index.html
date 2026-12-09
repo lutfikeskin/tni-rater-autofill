@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="cc-token" content="__CC_TOKEN__">
+  <title>TNI Control Center</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="side">
+      <div class="brand"><img src="/logo.png" alt=""><span class="brand-name"><b>Control center</b><span class="mono muted" id="tz"></span></span></div>
+      <nav class="steps" role="tablist" aria-label="Views" aria-orientation="vertical" id="tabs">
+        <button class="step" role="tab" id="tab-overview" data-view="overview" aria-selected="true"><span class="step-label">Overview<kbd>1</kbd></span><span class="step-note" id="note-overview">…</span></button>
+        <button class="step" role="tab" id="tab-sales" data-view="sales" aria-selected="false"><span class="step-label">Sales<kbd>2</kbd></span><span class="step-note" id="note-sales">…</span></button>
+        <button class="step" role="tab" id="tab-lookup" data-view="lookup" aria-selected="false"><span class="step-label">Quote lookup<kbd>3</kbd></span><span class="step-note" id="note-lookup">…</span></button>
+        <button class="step" role="tab" id="tab-analytics" data-view="analytics" aria-selected="false"><span class="step-label">Analytics<kbd>4</kbd></span><span class="step-note" id="note-analytics">…</span></button>
+        <button class="step" role="tab" id="tab-usage" data-view="usage" aria-selected="false"><span class="step-label">Usage<kbd>5</kbd></span><span class="step-note" id="note-usage">…</span></button>
+        <button class="step" role="tab" id="tab-server" data-view="server" aria-selected="false"><span class="step-label">Server &amp; repo<kbd>6</kbd></span><span class="step-note" id="note-server">…</span></button>
+        <button class="step" role="tab" id="tab-actions" data-view="actions" aria-selected="false"><span class="step-label">Actions<kbd>7</kbd></span><span class="step-note" id="note-actions">…</span></button>
+      </nav>
+      <div class="side-foot" id="ctx" aria-live="polite">Loading…</div>
+    </aside>
+    <div class="page">
+      <header class="cc-head">
+        <h1 id="view-title">Overview</h1>
+        <form class="find" id="find" role="search" autocomplete="off">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="find-q" class="find-q" spellcheck="false" aria-label="Find a quote" placeholder="Find a quote: drop an intake PDF, or a deal id, session or report ref">
+        </form>
+        <div class="cc-tools">
+          <button class="primary" id="refresh" type="button" title="Read the server, the log and the warehouse again">Refresh</button>
+        </div>
+      </header>
+      <div class="rule" id="rule"><span></span></div>
+      <main class="view" id="view" tabindex="-1"></main>
+    </div>
+  </div>
+  <dialog class="popover-dialog" id="confirm">
+    <form method="dialog" class="confirm-form">
+      <p class="popover-title" id="confirm-title"></p>
+      <p class="popover-text" id="confirm-text"></p>
+      <label class="fine" for="confirm-word">Type <b id="confirm-need"></b> to run it</label>
+      <input id="confirm-word" autocomplete="off" spellcheck="false">
+      <div class="popover-actions">
+        <button class="ghost" value="cancel" type="submit">Cancel</button>
+        <button class="danger-solid" id="confirm-go" value="go" type="submit" disabled>Run</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
