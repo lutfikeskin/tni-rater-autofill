@@ -1,5 +1,5 @@
 // @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
-// Settings → Your defaults (docs/agent-defaults-spec.md, "TNI defaults (basic)" and "Advanced"): the
+// Settings → Your defaults: the
 // agent's own amounts in place of TNI's standards, kept in a profile the agent picks, never under their
 // initials alone. One folded row, as AI's, that says the profile and how many amounts it changes; Per
 // carrier, folded inside, gives each carrier its own: an amount only that carrier sells, TNI's there,
@@ -116,7 +116,7 @@ export function TniDefaults({ act }) {
       <details id="defaults-fold" className="fold">
         <summary className="list-row"><svg className="fold-icon" aria-hidden="true"><use href="#sliders" /></svg><span className="fold-name">Your defaults</span><span id="defaults-summary" className="fold-note">{summaryOf(initials, active)}</span><span className="chev" aria-hidden="true">›</span></summary>
         <div className="card">
-          {/* What it does is a line inside it, not a tooltip keyboard and touch users never see (docs/panel-ui.md, "Tooltips"). */}
+          {/* What it does is a line inside it, not a tooltip keyboard and touch users never see. */}
           <p id="defaults-about" className="fine card-note">{ABOUT_DEFAULTS}</p>
           {!initials ? <p className="fine card-note" role="status">Set your initials above to use your own defaults.</p> : (
             <>

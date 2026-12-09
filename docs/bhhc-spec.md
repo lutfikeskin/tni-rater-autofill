@@ -1,6 +1,6 @@
 # Spec: adding BHHC (Berkshire Hathaway Homestate Companies)
 
-Status: **planned (pre-recon)**. Nothing BHHC-related exists in the repository or `layouts/` yet. This holds the decisions and open questions for BHHC (`id: 'bhhc'`); the steps themselves are [new-carrier.md](new-carrier.md)'s, and the general rules (no invented answers, manual facts and attestations, hard stops, scrubbed fixtures) are [AGENTS.md](../AGENTS.md)'s and [intake and rules](intake-and-rules.md)'s.
+Status: **planned (pre-recon)**. Nothing BHHC-related exists in the repository or `layouts/` yet. This holds the decisions and open questions for BHHC (`id: 'bhhc'`); the steps themselves are [new-carrier.md](new-carrier.md)'s, and the general rules (no invented answers, manual facts and attestations, hard stops, scrubbed fixtures) apply as for every carrier.
 
 ## v1 scope
 

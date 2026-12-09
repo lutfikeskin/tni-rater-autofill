@@ -1,5 +1,5 @@
 // @ts-check
-// Agents' own defaults in the side panel (docs/agent-defaults-spec.md, "Storage"): the profiles the
+// Agents' own defaults in the side panel: the profiles the
 // agent keeps in Settings → Your defaults, the question each quote asks before anything fills, and
 // what the rest of the panel reads of them. The module's rules (src/agent-defaults/) decide what a
 // default changes; this file only keeps the agent's choices and says them.

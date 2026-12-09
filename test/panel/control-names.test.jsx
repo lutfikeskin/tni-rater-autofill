@@ -11,7 +11,7 @@ import { Summary } from '../../sidepanel/panel/summary-view.jsx';
 import { PdfSheet } from '../../sidepanel/panel/pdf-sheet-view.jsx';
 import { Details } from '../../sidepanel/panel/details-view.jsx';
 
-// docs/panel-ui.md, "Names": every control a keyboard or screen-reader user can reach has an
+// Every control a keyboard or screen-reader user can reach has an
 // accessible name (its text, its label, or aria-label on an icon button), as Testing Library
 // computes it. A control drawn hidden isn't asked.
 

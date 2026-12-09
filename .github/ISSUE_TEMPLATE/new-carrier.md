@@ -40,4 +40,4 @@ vehicle types, driver and vehicle counts, coverages, known exceptions.
 - [ ] A mock or replay of the carrier's pages under `test/fixtures/<carrier>/` with its runner in `scripts/` and an `npm run` script
 - [ ] That runner as a job in `.github/workflows/checks.yml`
 - [ ] The supported scenarios and known exceptions tested, including a nearby combination a rule must not reach
-- [ ] `README.md`'s Status and `docs/architecture.md` say what is supported and what is still unverified live
+- [ ] `README.md`'s Status says what is supported and what is still unverified live

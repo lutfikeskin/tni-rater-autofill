@@ -79,7 +79,7 @@ The kit acts on a carrier page the way a script can: it writes through the contr
 
 ## Review and navigation
 
-What the panel draws is in the views under `sidepanel/panel/` and [Panel UI](panel-ui.md). This section holds the rules the fill and the panel keep about what the agent must decide, and what the extension may never do.
+What the panel draws is in the views under `sidepanel/panel/`. This section holds the rules the fill and the panel keep about what the agent must decide, and what the extension may never do.
 
 ### Safety boundaries
 
@@ -164,7 +164,7 @@ Read this before shortening any wait. Each exists for something a page did:
 
 ### Carrier-specific policy the fill applies
 
-These are TNI's answers to the maintainer's questions; [Intake and rules](intake-and-rules.md) owns the rules themselves.
+These are TNI's answers to the maintainer's questions; `src/ai/rulebook/` records them.
 
 - **The client's current carrier is the tab's carrier.** A red card says the carrier may decline or route the quote, and to check with the client. This shows only for a commercial auto policy with that carrier or one of no type, never for AmWINS or no prior insurance. It is no stop. For a policy of no type, the carrier's own question is the agent's; an expired one of no type is No on Progressive.
 - **The owner doesn't drive.** GEICO's owner is left off the driver list only once the agent confirms the intake's "owner doesn't drive", or the intake marks that row Excluded; until then the owner stays a driver. When the owner is the only driver, which driver the quote lists is the agent's.

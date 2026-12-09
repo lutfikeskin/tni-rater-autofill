@@ -62,8 +62,7 @@ function render() {
 // Settings over everything but the header; otherwise the start screen, or the quote in the view its
 // steps picked (step 1's checks, or the page's answers), with the intake PDF in a sheet over it.
 // The dock goes away with Settings. Settings closed with keyboard focus in it, however it closed
-// (Done, Escape, a new intake loaded), gives focus back to its button in the header, not to the page
-// (docs/panel-ui.md, "Over the panel").
+// (Done, Escape, a new intake loaded), gives focus back to its button in the header, not to the page.
 function showScreen() {
   const has = !!state.intake;
   const settings = state.settingsOpen;

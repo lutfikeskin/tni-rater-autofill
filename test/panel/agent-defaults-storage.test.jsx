@@ -4,7 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { expect, test, vi } from 'vitest';
 
-// Agents' own defaults when Chrome's storage refuses a write (docs/agent-defaults-spec.md, phase 5):
+// Agents' own defaults when Chrome's storage refuses a write:
 // the panel and the module follow only what was saved. The panel runs here as in the extension, on a
 // chrome.storage stub whose writes to the keys in `failing` throw.
 const failing = vi.hoisted(() => {

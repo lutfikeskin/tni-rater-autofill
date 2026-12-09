@@ -227,7 +227,7 @@ export function guardianCardFromResult(result, { onDismiss, dismissedCodes = nul
 
 /**
  * Quiet, non-blocking advisory card shown when the quote check fails at runtime (non-501).
- * Omits `role="status"` per `docs/panel-ui.md` (not a live region on a mounted element).
+ * Omits `role="status"` (not a live region on a mounted element).
  * @param {{ onDismiss?: () => void }} [options]
  * @returns {GuardianCardData}
  */

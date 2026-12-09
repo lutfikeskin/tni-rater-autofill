@@ -6,7 +6,7 @@
 // Each entry holds words only: which one is said, with which button, tone and phase, stays with the
 // code that decides it. An entry is a string, or a function of what its words name. The ids are the
 // keys a translated catalog (chrome.i18n) would use.
-// The assistant is "the AI assistant" here, never Luna (maintainer, 2026-11-07; docs/ai-assistant.md).
+// The assistant is "the AI assistant" here, never Luna (maintainer, 2026-11-07).
 // One part of the panel; the parts import it.
 
 const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);

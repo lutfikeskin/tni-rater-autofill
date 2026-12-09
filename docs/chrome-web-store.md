@@ -123,7 +123,7 @@ In the version's PR, add what agents will see differently to `src/whats-new.js` 
 version: one to five short lines in the agent's words. Chrome downloads an approved version within
 a few hours; the panel offers **Reload now** rather than swapping it under an open panel.
 
-Agents' own defaults ([spec](agent-defaults-spec.md)) ship hidden in the store build until TNI's
+Agents' own defaults (`src/agent-defaults/`) ship hidden in the store build until TNI's
 managers approve them: that release's PR sets `RELEASED_TO_AGENTS` to `true` in
 `src/agent-defaults/index.js`.
 

@@ -106,7 +106,7 @@ test('mountCards draws before it returns', () => {
   host.remove();
 });
 
-// docs/panel-ui.md, "Lists": a card's buttons are keyed by their label, not their place, so a card
+// A card's buttons are keyed by their label, not their place, so a card
 // said again with a button gone keeps the agent's focus on the button they were on. Keyed by place,
 // the first button's node took the second's label and the focused one was removed.
 test('a card said again with a button gone keeps focus on the button the agent was on', () => {

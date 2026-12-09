@@ -1,5 +1,5 @@
 // @ts-check
-// Agents' own defaults (docs/agent-defaults-spec.md): the TNI standards an agent may replace, data
+// Agents' own defaults: the TNI standards an agent may replace, data
 // only. An override reaches only the rules whose own `std` names its id (CarrierRule `std`), never
 // everything sharing a `tni` id or concept. Taking an entry out puts that standard back to TNI's
 // everywhere; a stored default whose id isn't here is ignored.

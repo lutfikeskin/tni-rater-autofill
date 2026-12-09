@@ -5,7 +5,7 @@ What each source usually means, what to check before concluding, and which layer
 | Signal | Usually means | Check before concluding | Layer · document |
 | --- | --- | --- | --- |
 | Problem report | The agent's own account; several often share one cause | The build, the fill around it, fixes on `main` since | Any · `docs/corrections.md` |
-| Autofill corrected (`vsAutofill: different`) | Wrong mapping, translation or entity, or one client's legitimate exception | The same correction across different intakes? One client's request is not a rule | Mapping or scoped rule · `docs/intake-and-rules.md` |
+| Autofill corrected (`vsAutofill: different`) | Wrong mapping, translation or entity, or one client's legitimate exception | The same correction across different intakes? One client's request is not a rule | Mapping or scoped rule · `src/carriers/`, `src/ai/rulebook/` |
 | Autofill put back (`vsAutofill: same` from another value) | The carrier overwrote our answer, or undid the agent's edit | Which page and helper ran just before | Browser execution · `docs/browser-filling.md` |
 | `option.no-match` | The carrier changed a list, or a rule's value isn't offered for this state or product | The question's options in recent layouts (`npm run layouts`) | Carrier change or rule value |
 | `answer.not-kept`, `answer.invalid` | Format (ZIP+4, phone, date), a redraw, or a validation rule | The intake's value shape and what the agent typed | Normalizer or execution |
@@ -14,10 +14,10 @@ What each source usually means, what to check before concluding, and which layer
 | `noData` | The intake doesn't hold the answer | A client fact (stays the agent's) or an intake read gap (the PDF had it)? | Intake reading, or an intake form change for the maintainer |
 | Blocker `button: X (waiting for Y)` | A helper's prerequisite never came, so the flow stalls | Did the agent click it by hand? Which page came before? | Browser execution (helpers) |
 | `pageChanged`, `reworded`, `renamed`; new questions, answers or follow-ups | The carrier changed the page or added a branch | A capture now; the layouts before and after; its options and when it shows | Capture, then rule locator and fixtures; Decide for its answer |
-| AI errors by build | A request or context problem in that build | Do newer builds still show it? | AI · `docs/ai-assistant.md` |
+| AI errors by build | A request or context problem in that build | Do newer builds still show it? | AI · `src/ai/` |
 | AI dismissed or rejected | A wrong suggestion, or a question that needs a rule | The evidence it cited; the question's `source` | AI rulebook or prompt, or a rule after a Decide |
 | AI accepted often | A candidate for a plain rule | Only with a TNI standard behind it: acceptance is not correctness | Decide |
-| Intake warnings, fields corrected in the panel | The reader or normalizer misreads a form shape | The raw form value's shape | Intake reading · `docs/intake-and-rules.md` |
+| Intake warnings, fields corrected in the panel | The reader or normalizer misreads a form shape | The raw form value's shape | Intake reading · `src/normalize.js` |
 | Learner: standard, by state, page answer | Agents answer alike | Is it the client's decision (coverage, limits, payment)? | Decide |
 | Learner: mapping | Agents type the same intake field | Does the field mean the same thing? | Fix when it does |
 | Benchmark: kept answers changed or lost | A rule change alters answers agents accepted | Intended (a decision since) or a regression? | Rule · `docs/learning.md` |

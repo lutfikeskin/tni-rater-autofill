@@ -183,7 +183,7 @@
  * @property {string} [path]  a client-record path: the answer, unless `value` gives one
  * @property {(record: ClientRecord, active: ActiveUnits) => any} [value]
  * @property {ClientValue<string | null>} [source]  where its answer comes from: one of src/plan.js
- *   SOURCES (Contract 2, docs/intake-and-rules.md), which test/provenance.test.mjs checks for every rule
+ *   SOURCES (Contract 2), which test/provenance.test.mjs checks for every rule
  * @property {string} [tni]  the id of the TNI rulebook entry that states this answer (src/ai/rulebook/:
  *   general.js or this carrier's part); every rule that can be `standard` has one, which
  *   test/rulebook.test.mjs checks with the entry's kind and part (a function source counts when it
@@ -251,7 +251,7 @@
  * @property {ClientValue<string[]>} [choiceAliases]  other words for the answer, in order, as an option reads; a yes/no answer
  *   takes only Yes, No and these, so they are the step's own value's (Progressive's "Yes, match Motor Truck Cargo limits" only with Yes)
  * @property {StandardMeta} [std]  how this standard rule writes a shared TNI amount (src/standards.js
- *   STANDARD_IDS), for a hook that may replace the amount (docs/agent-defaults-spec.md); nothing at fill
+ *   STANDARD_IDS), for a hook that may replace the amount; nothing at fill
  *   time reads it without one. test/std-metadata.test.mjs holds it to the rule
  * @property {boolean} [matchStart]  a choice is an option reading as the answer or an alias, or beginning with
  *   it, never one that only mentions it further on (Progressive's business type lists: "<name> <description>",
@@ -638,7 +638,7 @@
 
 /**
  * A hook buildPlan calls with each field step and the rule it came from, before the step's resolution
- * is decided; the step it returns is the plan's (docs/agent-defaults-spec.md).
+ * is decided; the step it returns is the plan's.
  * @typedef {(step: Omit<FieldStep, 'resolution'>, rule: CarrierRule, context: { record: ClientRecord, carrier: CarrierConfig | null, active: ActiveUnits }) => Omit<FieldStep, 'resolution'>} StepOverlay
  */
 
@@ -662,7 +662,7 @@
  * @property {string | null} name
  */
 
-// Agents' own defaults (src/agent-defaults/, docs/agent-defaults-spec.md)
+// Agents' own defaults (src/agent-defaults/)
 
 /** An amount a default picks: a limit or deductible, or rental's daily amount and maximum. @typedef {number | { perDay: number, max: number }} DefaultChoice */
 

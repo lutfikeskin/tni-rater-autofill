@@ -29,4 +29,4 @@ If a supposed general fix depends on an unknown insurance answer, complete indep
 
 ## Related code and documentation
 
-Investigation: [review.mjs](../scripts/review.mjs), [events.mjs](../scripts/lib/events.mjs). By cause, see [intake and rules](intake-and-rules.md) (answer semantics), [browser filling](browser-filling.md) (execution), [AI assistance](ai-assistant.md) (AI behavior), or [learning](learning.md) (only when changing how corrections become future candidates or how their evidence is recorded).
+Investigation: [review.mjs](../scripts/review.mjs), [events.mjs](../scripts/lib/events.mjs). By cause, see [browser filling](browser-filling.md) (execution) or [learning](learning.md) (only when changing how corrections become future candidates or how their evidence is recorded).

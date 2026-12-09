@@ -143,7 +143,7 @@ test('Advanced: the test-run mark with an intake, the server boxes on their chan
   expect([advanced.tagName, advanced.open, advanced.querySelector('summary').textContent]).toEqual(['DETAILS', false, 'Advanced, for setup only']);
   const row = $(container, '#test-run-row');
   expect([row.hidden, row.textContent]).toEqual([true, ' This intake is a test run, not a client']);
-  // What it means is said under it, not in a tooltip (docs/panel-ui.md, "Tooltips"), with the row.
+  // What it means is said under it, not in a tooltip, with the row.
   const about = $(container, '#test-run-about');
   expect([row.title, about.hidden, $(container, '#test-run').getAttribute('aria-describedby')]).toEqual(['', true, 'test-run-about']);
   act(() => { state.testRun = false; });

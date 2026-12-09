@@ -1,5 +1,5 @@
 // A standard rule's `std` (CarrierRule `std`): how it writes a shared TNI amount, for a hook that may
-// replace the amount (docs/agent-defaults-spec.md). Nothing reads it without one, so these tests are
+// replace the amount. Nothing reads it without one, so these tests are
 // what keeps it honest: given TNI's amount it gives exactly what the rule gives, in every state where
 // it applies; it sits only on the rules writing that one amount; and the rules that do write a shared
 // amount all carry it.

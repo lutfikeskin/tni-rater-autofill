@@ -223,7 +223,7 @@ function Settings({ act }) {
             <button type="button" id="export-usage" className="ghost small-btn" onClick={() => act.exportLog()}>Export log</button>
             <button type="button" id="clear-usage" ref={askFocus.opener} className="ghost small-btn danger" aria-expanded={!!usageAsk} aria-controls="usage-confirm" onClick={() => act.clearLog()}>Clear log</button>
           </div>
-          {/* Capture's key, said under the buttons, not in a tooltip keyboard and touch users never see (docs/panel-ui.md, "Tooltips"). */}
+          {/* Capture's key, said under the buttons, not in a tooltip keyboard and touch users never see. */}
           <p id="capture-key" className="fine">Capture page layout: Alt+Shift+C while the panel is open.</p>
           {/* Asked before the usage log is deleted (settingsActs clearLog), as the file tools ask. */}
           <div id="usage-confirm" ref={askFocus.group} className="file-confirm" role="group" aria-labelledby="usage-confirm-text" hidden={!usageAsk}>

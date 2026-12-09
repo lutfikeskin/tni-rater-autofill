@@ -32,7 +32,7 @@ git status --short          # no tracked changes before you start
   - agent edits, retained-value checks or review blockers weakened, the never-click or never-advance limits widened, or anything that binds, purchases, submits, orders reports or signs;
   - client data in code, fixtures or the PR body, credentials in code or logs, or raw carrier HTML or PDFs outside the ignored `layouts/`;
   - an exact mapping or calculation handed to the model, or provider request validation, manual review or safe failure removed;
-  - POSIX-only code (Windows is the main platform), stale documents, or a panel view that breaks a rule in `docs/panel-ui.md`;
+  - POSIX-only code (Windows is the main platform), stale documents, or a panel view that fails `test/panel/`;
   - a test loosened, skipped or rewritten to mirror the change, or a baseline accepted (`npm run e2e -- --update`) without the changed pages explained;
   - lint turned off instead of fixed: a new `oxlint-disable` without a `-- <why>` that holds, or `.oxlintrc.json` rules weakened or its `ignorePatterns` widened.
 
