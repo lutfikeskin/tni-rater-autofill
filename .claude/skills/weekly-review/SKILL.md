@@ -7,7 +7,7 @@ description: Review a period of TNI Rater Autofill agents' live runs (usage logs
 
 The outcome is a decision brief: what happened, which earlier fixes held, what to change, and which insurance or workflow questions only the maintainer can answer. The maintainer decides; this skill never implements, releases or deploys.
 
-Read `AGENTS.md` first; its working rules apply throughout.
+Read `AGENTS.md` first.
 
 ## Rules for this review
 

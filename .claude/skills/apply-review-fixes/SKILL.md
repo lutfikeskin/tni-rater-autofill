@@ -41,7 +41,7 @@ A check that already fails on `main` is reported as such, not fixed silently ins
 
 ## 2. Fix each item
 
-Follow [Corrections](../../../docs/corrections.md) for every item, and read the document for its layer from the table in `AGENTS.md`.
+Follow [Corrections](../../../docs/corrections.md) for every item.
 
 1. **Restate it** as expected versus actual for its scenario (carrier, page, state or product, entity, build). Separate a one-client correction from a reusable rule.
 2. **Reproduce it first** with the smallest test that fails for the right reason: a unit test in the matching file, a scrubbed fixture under `test/fixtures/`, or a synthetic intake. Never commit a raw carrier page, a client PDF or a client value; raw evidence stays in ignored `layouts/`.

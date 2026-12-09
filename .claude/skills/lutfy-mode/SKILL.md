@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 # Lutfy mode
 
-Project rules live in `AGENTS.md`; follow it. This skill is how to work with the human on top of it. Use "the user" in this file, not a first name.
+Read `AGENTS.md`; the project's mechanical rules are its tests. This skill is how to work with the human on top of it. Use "the user" in this file, not a first name.
 
 ## Understand first
 
@@ -22,7 +22,7 @@ A live-run problem starts from their recording, usage log, or the quote they jus
 
 An ambiguous owner, name, or business-type match warns and leaves the field empty.
 
-When the user states a TNI answer, encode it as a `standard` rule in [Intake and rules](../../../docs/intake-and-rules.md) and in code. Rewrite a conflicting rule; do not stack a second one on top. Decide each concept once for every carrier: check every question [docs/concepts.md](../../../docs/concepts.md) lists for that concept and change the ones the decision covers (its carrier, product, state and entity: a vehicle's rental standard is not the trailer's), and check a shared answer's callers in other concepts and actions too. Prefer a class-level guard over a per-page patch.
+When the user states a TNI answer, encode it as a `kind: 'standard'` entry in `src/ai/rulebook/` and in code. Rewrite a conflicting rule; do not stack a second one on top. Decide each concept once for every carrier: check every question [docs/concepts.md](../../../docs/concepts.md) lists for that concept and change the ones the decision covers (its carrier, product, state and entity: a vehicle's rental standard is not the trailer's), and check a shared answer's callers in other concepts and actions too. Prefer a class-level guard over a per-page patch.
 
 Keep the current behavior when the user says it is fine; drop a side task they abandon. A change must not conflict with rules or implementations already in place.
 

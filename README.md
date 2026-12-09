@@ -4,7 +4,7 @@ A Chrome extension that reads a client's **TNI Commercial Insurance Quote Applic
 
 The extension fills supported fields, reports unresolved questions, and preserves agent corrections. It can click a carrier's Continue or Save & Continue when that is enabled and no review blockers remain; **it never binds, buys, or submits the application**, never orders reports and never signs. Some carrier defaults replace prefilled choices, so the agent reviews the result: a filled field is not proof of a correct answer.
 
-For development, [AGENTS.md](AGENTS.md) holds the project guidance ([CLAUDE.md](CLAUDE.md) imports it) and routes each kind of change to its document. The [architecture guide](docs/architecture.md) separates implemented behavior from the project's remaining goals and lists known gaps.
+For development, [AGENTS.md](AGENTS.md) holds the project guidance ([CLAUDE.md](CLAUDE.md) imports it).
 
 Starting on a new Windows computer: follow [Windows development](docs/windows-development.md).
 
@@ -25,7 +25,7 @@ Agents' guide to the side panel is [sidepanel/guide.html](sidepanel/guide.html),
 ## Data and privacy
 
 - **Intake.** The loaded intake and the PDF stay in Chrome's session storage, cleared when Chrome closes or the agent clears the client. The agent's corrections and checks are also kept locally for 24 hours so the same PDF reloaded after a restart gets them back.
-- **AI assistant.** On by default through TNI's usage server (which adds TNI's OpenAI key), or with the agent's own key, which stays in this device's extension settings and is never logged. Unresolved choice questions, their options, relevant TNI rules and the active intake facts go to OpenAI; identifier fields are removed and the client's names, dates of birth, address, contact and ID numbers are replaced by `[client]` where they appear as written in the intake. Luna never types free-text answers; report orders, exclusions, signatures, payment fields and typed identifiers stay the agent's; automatic picks hold Continue until the agent approves them. What is sent in clear, the limits and the evaluation: [AI assistance](docs/ai-assistant.md).
+- **AI assistant.** On by default through TNI's usage server (which adds TNI's OpenAI key), or with the agent's own key, which stays in this device's extension settings and is never logged. Unresolved choice questions, their options, relevant TNI rules and the active intake facts go to OpenAI; identifier fields are removed and the client's names, dates of birth, address, contact and ID numbers are replaced by `[client]` where they appear as written in the intake. Luna never types free-text answers; report orders, exclusions, signatures, payment fields and typed identifiers stay the agent's; automatic picks hold Continue until the agent approves them.
 - **Usage log.** While an intake is loaded, the extension records how it is used on quote pages so mappings can improve from real quotes; the panel shows "Recording usage" and Settings explains it. Client names, numbers, addresses, anything typed into text boxes, screenshots, keystrokes and other websites are never recorded, apart from what an agent types into a problem report, the business profile, and a quote summary the agent saves. **Tell agents in writing before rollout**: several states require notice of electronic monitoring of employees. The event reference and the collection limits are in [learning](docs/learning.md).
 
 ## Development
@@ -49,7 +49,7 @@ Use Node.js 22 (also used in CI). [Testing](docs/testing.md) says which checks a
 - **Control center** (`npm run cc`, `npm run cc:tui`): [Control center](docs/control-center.md).
 - **Daily review and releases:** updates reach agents through the Chrome Web Store ([Store release](docs/chrome-web-store.md)); usage logs go to TNI's server and a daily review builds the report (`npm run daily` locally; [Hosting](docs/hosting.md)).
 
-Code layout and where a change goes: [Architecture](docs/architecture.md). Rules and TNI's standard answers: [Intake and rules](docs/intake-and-rules.md). A reported wrong answer or failed fill: [Corrections](docs/corrections.md).
+TNI's standard answers are the `kind: 'standard'` entries in `src/ai/rulebook/`. A reported wrong answer or failed fill: [Corrections](docs/corrections.md).
 
 ## Status
 

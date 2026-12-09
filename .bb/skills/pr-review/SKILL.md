@@ -7,7 +7,7 @@ description: Review a GitHub pull request of TNI Rater Autofill - read the PR an
 
 The outcome is one report per PR: a verdict, the blocking findings first, then what should be fixed, the questions only the maintainer can answer, the checks run with their results, and what remains unverified. Every finding in it was checked against the code; a claim that didn't hold up is listed as dropped. The thread running this skill owns the verdict; a Cursor child is a second opinion.
 
-Read `AGENTS.md` first: its working rules are what a PR here is judged against.
+Read `AGENTS.md` first. A PR here is judged against the tests, typecheck and lint, and the checks below.
 
 ## 1. Pin down the PR
 
@@ -50,7 +50,7 @@ This workspace is checked out at the PR head (<headRefOid>); the changes to revi
 
 If /thermos doesn't run as a command here, follow `<THERMOS>\thermos\SKILL.md` yourself. It runs two passes, each with its own rubric beside it: `<THERMOS>\thermo-nuclear-review\SKILL.md` (bugs, breakage, security) and `<THERMOS>\thermo-nuclear-code-quality-review\SKILL.md` (maintainability). Run both passes, with these files as the rubrics and no other copy; if you can't start subagents, run them one after the other.
 
-Read AGENTS.md at the repository root before judging a finding: its rules are what this PR is judged against.
+Read AGENTS.md at the repository root before judging a finding.
 
 This is a review only. Don't edit files, commit, push, switch branches, or comment on GitHub. You may run a single test file (`node --test test/<file>`) to confirm a finding; don't run `npm run package`, `e2e` or `mock:*`: your parent runs those in this same checkout and will verify and merge both reviews.
 
