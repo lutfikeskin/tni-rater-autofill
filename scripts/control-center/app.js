@@ -4,7 +4,7 @@
 // reaches the page: labels and report texts come from agents' logs. An intake PDF dropped on the
 // Lookup view is hashed here and only its SHA-256 is sent: the file never leaves the page.
 
-import { columns, esc, heatmap, meter, range, sparkline, splitBar, stackedColumns } from './charts.js';
+import { esc, heatmap, meter, range, sparkline, splitBar, stackedColumns } from './charts.js';
 
 const MIN_N = 10; // scripts/lib/control-center/analytics.mjs MIN_N: a rate on fewer is a hint
 const token = document.querySelector('meta[name="cc-token"]')?.getAttribute('content') ?? '';
@@ -48,8 +48,8 @@ async function api(/** @type {string} */ path, /** @type {RequestInit} */ init =
 
 // ——— pieces ———
 
-const card = (/** @type {{title: string, body: string, span?: number, tone?: string, aside?: string, read?: string, sql?: string}} */ c) => `
-  <section class="card span-${c.span ?? 6}"${c.tone ? ` data-tone="${c.tone}"` : ''}>
+const card = (/** @type {{title: string, body: string, span?: number, tone?: string, aside?: string, read?: string, sql?: string, flush?: boolean}} */ c) => `
+  <section class="card span-${c.span ?? 6}${c.flush ? ' flush' : ''}"${c.tone ? ` data-tone="${c.tone}"` : ''}>
     <div class="card-head"><h2>${esc(c.title)}</h2>${c.aside ?? ''}</div>
     ${c.body}
     ${c.read || c.sql ? `<details class="how"><summary>How to read it${c.sql ? ' · SQL' : ''}</summary>${c.read ? `<p class="read">${esc(c.read)}</p>` : ''}${c.sql ? `<pre>${esc(c.sql.replace(/^ {4}/gm, ''))}</pre>` : ''}</details>` : ''}
@@ -89,70 +89,52 @@ function analyticCard(/** @type {string} */ name, /** @type {string} */ body, /*
 function overview() {
   const ops = snap.ops;
   const t = Object.fromEntries((ops?.totals ?? []).map((/** @type {any} */ x) => [x.window, x]));
-  const daily = ops?.daily ?? [];
   const week = t['7d'];
-  const lf = snap.liveFacts;
-  const hist = snap.liveHistory ?? [];
   const w = rowsOf('weekly');
   const lastWeeks = w.slice(-12);
   const f = snap.findings ?? [];
   const counts = { alert: f.filter((/** @type {any} */ x) => x.level === 'alert').length, watch: f.filter((/** @type {any} */ x) => x.level === 'watch').length };
-  const overviewRow = rowsOf('overview')[0];
+  const sl = rowsOf('sales')[0];
+  const info = f.length - counts.alert - counts.watch;
+  const title = counts.alert ? `${counts.alert} need action` : counts.watch ? `${counts.watch} worth a look` : 'Findings';
+  const rest = [counts.alert && counts.watch ? `${counts.watch} worth a look` : '', (counts.alert || counts.watch) && info ? `${info} for the record` : ''].filter(Boolean).join(', ');
+  const restLine = rest ? `and ${rest}` : '';
   return `<div class="grid">
-    ${card({ span: 3, title: 'Quotes', aside: '<span class="fine">test runs left out</span>', body: `
-      <div class="kpi"><div class="kpi-value">${n0(t['24h']?.quotes)}<small>24 h</small></div></div>
-      <div class="kpi-row"><div class="kpi"><span class="eyebrow">7 days</span><span class="kpi-value">${n0(week?.quotes)}</span></div><div class="kpi"><span class="eyebrow">30 days</span><span class="kpi-value">${n0(t['30d']?.quotes)}</span></div></div>
-      ${scaleNote(Math.max(0, ...daily.map((/** @type {any} */ d) => d.quotes ?? 0)), 'on the busiest day')}
-      ${columns(daily.map((/** @type {any} */ d) => ({ label: d.day, value: d.quotes })), { unit: ' quotes' })}
-      <div class="axis-labels"><span>${esc(daily[0]?.day ?? '')}</span><span>per day received, UTC</span><span>${esc(daily.at(-1)?.day ?? '')}</span></div>` })}
-    ${card({ span: 3, title: 'Autofill this week', body: `
-      <div class="kpi"><div class="kpi-value">${n0(week?.answersFilled)}<small>answers filled</small></div></div>
-      <div class="kpi-row">
-        <div class="kpi"><span class="eyebrow">Changed by agents</span><span class="kpi-value">${n0(week?.corrected)} <small>${week?.answersFilled ? pct((100 * week.corrected) / week.answersFilled) : ''}</small></span></div>
-        <div class="kpi"><span class="eyebrow">Pages</span><span class="kpi-value">${n0(week?.pagesFilled)}</span></div>
-      </div>
-      <div class="kpi-row">
-        <div class="kpi"><span class="eyebrow">Unfamiliar questions</span><span class="kpi-value">${n0(week?.unfamiliar)}</span></div>
-        <div class="kpi"><span class="eyebrow">Problem reports</span><span class="kpi-value">${n0(week?.problems)}</span></div>
-      </div>` })}
-    ${card({ span: 3, title: 'Usage server', tone: snap.live && snap.live.status !== 'ok' ? 'bad' : snap.live?.match === 'different' ? 'warn' : undefined, body: lf ? `
-      <div class="kpi"><div class="kpi-value">${n0(snap.live.stored)}<small>events stored</small></div></div>
-      <div class="kpi-row">
-        <div class="kpi"><span class="eyebrow">Up</span><span class="kpi-value">${esc(dur(lf.uptimeS))}</span></div>
-        <div class="kpi"><span class="eyebrow">5xx</span><span class="kpi-value">${n0(lf.errors)}</span></div>
-        <div class="kpi"><span class="eyebrow">Answered in</span><span class="kpi-value">${n0(snap.live.ms)}<small>ms</small></span></div>
-      </div>
-      ${sparkline(hist.map((/** @type {any} */ p) => p.accepted), { label: 'Events accepted between polls' })}
-      <p class="fine">Events accepted per ${Math.round((snap.livePollMs ?? 15000) / 1000)} s poll since this page's server started · last stored ${esc(ago(lf.lastStoredAt))}</p>` : `<p class="read">${snap.offline ? 'Offline: the usage server is not read.' : esc(snap.live?.detail ?? 'Not read yet.')}</p>` })}
-    ${card({ span: 3, title: 'Data on this computer', body: `
-      <div class="list">
-        <div class="list-row"><span>Usage log</span><b class="num">${n0(ops?.log?.days)} days</b><span class="sub">pulled ${esc(ago(ops?.log?.pulledAt))} · last day ${esc(ops?.log?.last ?? '–')}</span></div>
-        <div class="list-row"><span>Warehouse</span><b class="num">${n0(overviewRow?.quotes)} quotes</b><span class="sub">built ${esc(ago(overviewRow?.built_at))}${overviewRow?.dirty ? ' · from uncommitted code' : ''} · ${n0(overviewRow?.with_profile)} with a profile</span></div>
-        <div class="list-row"><span>Bitrix deals</span><b class="num">${n0(overviewRow?.deals)}</b><span class="sub">${overviewRow?.bitrix_pulled_at ? `pulled ${esc(ago(overviewRow.bitrix_pulled_at))}` : 'not pulled into this warehouse'}</span></div>
-        <div class="list-row"><span>Test runs left out</span><b class="num">${n0(overviewRow?.test_runs)}</b><span class="sub">${esc(snap.config.testList ? 'by the test-run list' : 'no test-run list: the maintainer\'s tests count as agents\' work')}</span></div>
-      </div>` })}
-    ${card({ span: 7, title: 'Findings', aside: `<span class="counts"><span class="pill bad">${counts.alert} need action</span><span class="pill warn">${counts.watch} worth a look</span></span>`, body: f.length ? findingsBody(f) : '<p class="empty">Nothing to say: every check is within its limits.</p>',
+    ${kpiCard('Quotes this week', n0(week?.quotes), `${n0(t['30d']?.quotes)} in 30 days · ${n0(week?.testRuns)} test runs left out`)}
+    ${kpiCard('Bought after a quote', sl?.on_a_deal ? n0(sl.sold_after_quote) : '–', sl?.on_a_deal ? `of ${n0(sl.deals)} quoted clients${sl.median_days_to_sale !== null && sl.median_days_to_sale !== undefined ? ` · median ${n0(sl.median_days_to_sale)} day${sl.median_days_to_sale === 1 ? '' : 's'}` : ''}` : 'No Bitrix deals in the warehouse')}
+    ${kpiCard('Answers agents changed', week?.answersFilled ? pct((100 * week.corrected) / week.answersFilled) : '–', `${n0(week?.corrected)} of ${n0(week?.answersFilled)} this week`)}
+    ${kpiCard('Problem reports', n0(week?.problems), `this week · ${n0(t['30d']?.problems)} in 30 days`, week?.problems ? 'warn' : undefined)}
+    ${card({ span: 7, flush: true, title, aside: `<span class="fine">${esc(restLine || 'Most urgent first')}</span>`, body: f.length ? findingsBody(f) : '<p class="empty">Nothing to say: every check is within its limits.</p>',
       read: 'Each sentence is built from the numbers on this page, with the counts it rests on. A group under 10 quotes never makes a finding. Alerts follow the daily review\'s thresholds (scripts/lib/daily.mjs ALERTS).' })}
-    ${card({ span: 5, title: 'Quotes per week', aside: legend([['good', 'done somewhere'], ['bad', 'declined'], ['muted', 'other']]), body: lastWeeks.length ? `
+    ${card({ span: 5, title: 'Quotes per week', body: lastWeeks.length ? `
       ${scaleNote(Math.max(0, ...lastWeeks.map((/** @type {any} */ r) => r.quotes ?? 0)), 'quotes in the busiest week')}
       ${stackedColumns(lastWeeks.map((/** @type {any} */ r) => ({ label: `Week of ${r.week}`, parts: [
         { name: 'done on a carrier', value: r.done_somewhere, tone: 'good' },
         { name: 'declined on a carrier', value: r.declined_somewhere, tone: 'bad' },
         { name: 'neither', value: Math.max(0, r.quotes - r.done_somewhere - r.declined_somewhere), tone: 'muted' },
       ] })), { height: 120 }).replace('class="chart"', 'class="chart tall"')}
-      <div class="axis-labels"><span>${esc(lastWeeks[0]?.week ?? '')}</span><span>last ${lastWeeks.length} weeks, ${esc(snap.timeZone)}</span><span>${esc(lastWeeks.at(-1)?.week ?? '')}</span></div>` : '<p class="empty">No warehouse yet.</p>',
+      <div class="axis-labels"><span>${esc(lastWeeks[0]?.week ?? '')}</span><span>last ${lastWeeks.length} weeks</span><span>${esc(lastWeeks.at(-1)?.week ?? '')}</span></div>
+      ${legend([['good', 'Done somewhere'], ['bad', 'Declined'], ['muted', 'Neither']])}` : '<p class="empty">No warehouse yet.</p>',
       read: 'From the warehouse: a quote both done on one carrier and declined on another counts in both, so a column can top its quotes by a little. Hover a column for its numbers.' })}
     ${analyticCard('funnel', funnelBody(), 12)}
   </div>`;
 }
 
-/** The findings, grouped by level, most urgent first. */
+/** A number card: its label, the number, one line under it. */
+const kpiCard = (/** @type {string} */ label, /** @type {string} */ value, /** @type {string} */ sub, /** @type {string|undefined} */ tone = undefined) => `
+  <section class="card span-3 kpi"${tone ? ` data-tone="${tone}"` : ''}><span class="kpi-label">${esc(label)}</span><span class="kpi-value">${esc(value)}</span><span class="kpi-sub">${esc(sub)}</span></section>`;
+
+/** Where a finding's area is looked into. */
+const AREA_VIEW = /** @type {Record<string, string>} */ ({ usage: 'usage', builds: 'usage', server: 'server', sales: 'sales' });
+
+/** The findings, one line each, most urgent first, with the view to look into. */
 function findingsBody(/** @type {any[]} */ f) {
-  const groups = /** @type {[string, string, string][]} */ ([['alert', 'Needs action', '!'], ['watch', 'Worth a look', '◆'], ['info', 'For the record', 'i']]);
-  return `<div class="findings">${groups.map(([level, heading, ico]) => {
-    const items = f.filter((x) => x.level === level);
-    return items.length ? `<div class="finding-group" data-level="${level}"><p class="finding-head">${heading}<span class="num">${items.length}</span></p>${items.map((x) => `
-      <div class="finding" data-level="${level}"><span class="ico" aria-hidden="true">${ico}</span><span>${esc(x.text)}</span><span class="area">${esc(x.area)}</span></div>`).join('')}</div>` : '';
+  const order = /** @type {Record<string, number>} */ ({ alert: 0, watch: 1, info: 2 });
+  const ico = /** @type {Record<string, string>} */ ({ alert: '!', watch: '!', info: 'i' });
+  const sorted = [...f].sort((x, y) => (order[x.level] ?? 3) - (order[y.level] ?? 3));
+  return `<div class="findings">${sorted.map((x) => {
+    const to = AREA_VIEW[x.area] ?? 'analytics';
+    return `<div class="finding" data-level="${esc(x.level)}"><span class="ico" aria-hidden="true">${ico[x.level] ?? 'i'}</span><span class="text">${esc(x.text)}</span><span class="area">${esc(String(x.area ?? '').replace(/^./, (c) => c.toUpperCase()))}</span><button class="tinted small" type="button" data-view="${to}">See ${esc(LABELS[to].toLowerCase())}</button></div>`;
   }).join('')}</div>`;
 }
 
@@ -513,12 +495,13 @@ function head() {
   const lf = snap.liveFacts;
   const ops = snap.ops;
   const parts = [];
-  if (snap.offline) parts.push('<span><span class="dotmark"></span>offline</span>');
-  else if (live) parts.push(`<span><span class="dotmark ${live.status === 'ok' ? (live.match === 'different' ? 'warn' : 'good live') : 'bad'}"></span>server ${esc(live.status === 'ok' ? (live.match === 'different' ? 'differs from this checkout' : 'up') : live.status)}${lf ? ` · ${n0(lf.errors)} 5xx` : ''}</span>`);
-  if (ops) parts.push(`<span class="sep">last agent event ${esc(ago(ops.lastReceived))}</span>`);
-  if (ops?.log) parts.push(`<span class="sep">log pulled ${esc(ago(ops.log.pulledAt))}</span>`);
-  const built = rowsOf('overview')[0]?.built_at;
-  parts.push(`<span class="sep">warehouse ${built ? `built ${esc(ago(built))}` : 'missing'}</span>`);
+  if (snap.offline) parts.push('<span><span class="dotmark"></span>Offline: no usage server</span>');
+  else if (live) parts.push(`<span><span class="dotmark ${live.status === 'ok' ? (live.match === 'different' ? 'warn' : 'good') : 'bad'}"></span>Usage server ${esc(live.status === 'ok' ? (live.match === 'different' ? 'differs from this checkout' : 'healthy') : live.status)}</span>`);
+  if (ops) parts.push(`<span>Last agent event ${esc(ago(ops.lastReceived))}</span>`);
+  if (ops?.log) parts.push(`<span>Log pulled ${esc(ago(ops.log.pulledAt))}</span>`);
+  const ov = rowsOf('overview')[0];
+  parts.push(`<span>${ov?.built_at ? `Warehouse built ${esc(ago(ov.built_at))}` : 'No warehouse'}</span>`);
+  if (ov?.bitrix_pulled_at) parts.push(`<span>Bitrix pulled ${esc(ago(ov.bitrix_pulled_at))}</span>`);
   $('#ctx').innerHTML = parts.join('');
   $('#tz').textContent = snap.timeZone;
   const running = (snap.runs ?? []).find((/** @type {any} */ r) => r.status === 'running');
@@ -538,6 +521,7 @@ function head() {
 }
 
 const VIEWS = /** @type {Record<string, () => string>} */ ({ overview, sales, lookup: lookupView, analytics, usage, server, actions });
+const LABELS = /** @type {Record<string, string>} */ ({ overview: 'Overview', sales: 'Sales', lookup: 'Quote lookup', analytics: 'Analytics', usage: 'Usage', server: 'Server & repo', actions: 'Actions' });
 const KEYS = /** @type {Record<string, string>} */ ({ 1: 'overview', 2: 'sales', 3: 'lookup', 4: 'analytics', 5: 'usage', 6: 'server', 7: 'actions' });
 let drawn = '';
 /** Draws the view. A live update (not `fresh`) leaves the Lookup view as it is: its result is the reader's, not the snapshot's. */
@@ -546,6 +530,8 @@ function render(fresh = false) {
   head();
   if (!VIEWS[view]) view = 'overview';
   for (const tab of document.querySelectorAll('.step')) tab.setAttribute('aria-selected', String(/** @type {HTMLElement} */ (tab).dataset.view === view));
+  $('#view-title').textContent = LABELS[view];
+  document.title = `${LABELS[view]} · TNI Control Center`;
   if (view === 'lookup' && drawn === 'lookup' && !fresh) return;
   drawn = view;
   const scroll = window.scrollY;
@@ -573,7 +559,7 @@ document.addEventListener('click', async (ev) => {
   const el = /** @type {HTMLElement|null} */ ((/** @type {HTMLElement} */ (ev.target)).closest('[data-view],[data-run],[data-stop],[data-show],[data-lookup],[data-quote],[data-filter],#refresh'));
   if (!el) return;
   if (el.dataset.view) { view = el.dataset.view; history.replaceState(null, '', `#${view}`); render(true); $('#view').focus({ preventScroll: true }); return; }
-  if (el.dataset.lookup) { view = 'lookup'; history.replaceState(null, '', '#lookup'); render(true); window.scrollTo(0, 0); runLookup(el.dataset.lookup); return; }
+  if (el.dataset.lookup) { showLookup(); runLookup(el.dataset.lookup); return; }
   if (el.dataset.quote) { openQuote(el.dataset.quote); return; }
   if (el.dataset.filter) { look.filter = el.dataset.filter; drawLookup(); return; }
   if (el.id === 'refresh') { el.setAttribute('disabled', ''); try { await api('/api/refresh', { method: 'POST' }); await load(); } finally { el.removeAttribute('disabled'); } return; }
@@ -619,11 +605,23 @@ document.addEventListener('keydown', (ev) => {
 
 // The lookup's form: a pasted id, or a PDF chosen or dropped (hashed here; only the hash is sent).
 document.addEventListener('submit', (ev) => {
-  if (/** @type {HTMLElement} */ (ev.target).id !== 'look-form') return;
+  const id = /** @type {HTMLElement} */ (ev.target).id;
+  if (id !== 'look-form' && id !== 'find') return;
   ev.preventDefault();
-  const q = /** @type {HTMLInputElement} */ ($('#look-q')).value.trim();
-  if (q) runLookup(q);
+  const input = /** @type {HTMLInputElement} */ ($(id === 'find' ? '#find-q' : '#look-q'));
+  const q = input.value.trim();
+  if (!q) return;
+  if (id === 'find') { input.value = ''; showLookup(); }
+  runLookup(q);
 });
+/** Switches to the Lookup view, from the header's finder or a Records button. */
+function showLookup() {
+  if (view === 'lookup') return;
+  view = 'lookup';
+  history.replaceState(null, '', '#lookup');
+  render(true);
+  window.scrollTo(0, 0);
+}
 async function lookFile(/** @type {File|undefined} */ file) {
   if (!file) return;
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { Object.assign(look, { error: `${file.name} is not a PDF.`, result: null, file: null }); drawLookup(); return; }
@@ -633,17 +631,17 @@ document.addEventListener('change', (ev) => {
   const input = /** @type {HTMLInputElement} */ (ev.target);
   if (input.id === 'look-file') { lookFile(input.files?.[0]); input.value = ''; }
 });
-// A file dragged anywhere on the page is caught, so a drop that misses the zone doesn't open the PDF
-// in the tab; only a drop on the zone is looked up.
+// A file dragged anywhere on the page is caught, so a drop that misses doesn't open the PDF in the
+// tab; only a drop on the Lookup view's zone or the header's finder is looked up.
 for (const type of ['dragover', 'dragleave', 'drop']) {
   window.addEventListener(type, (ev) => {
     const dt = /** @type {DragEvent} */ (ev).dataTransfer;
     if (!dt || ![...dt.types].includes('Files')) return;
     ev.preventDefault();
-    const drop = /** @type {HTMLElement|null} */ ((/** @type {HTMLElement} */ (ev.target)).closest?.('#drop'));
+    const drop = /** @type {HTMLElement|null} */ ((/** @type {HTMLElement} */ (ev.target)).closest?.('#drop, #find'));
     if (type === 'dragover') dt.dropEffect = drop ? 'copy' : 'none';
-    document.getElementById('drop')?.classList.toggle('over', type === 'dragover' && !!drop);
-    if (type === 'drop' && drop) lookFile(dt.files?.[0]);
+    for (const zone of document.querySelectorAll('#drop, #find')) zone.classList.toggle('over', type === 'dragover' && zone === drop);
+    if (type === 'drop' && drop) { if (drop.id === 'find') showLookup(); lookFile(dt.files?.[0]); }
   });
 }
 
