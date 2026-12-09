@@ -21,8 +21,8 @@ reviews:
     - path: "**/*"
       instructions: |
         Look first, in this order, for: wrong insurance answers (invented client facts, or missing
-        information, explicit No and not applicable treated alike; a `standard` rule that
-        docs/intake-and-rules.md records as TNI's is not invented); weakened safety (anything that
+        information, explicit No and not applicable treated alike; a `standard` rule backed by a
+        `kind: 'standard'` entry in src/ai/rulebook/ is not invented); weakened safety (anything that
         could bind, purchase, submit, order reports or sign; lost agent corrections, answer-retention
         checks or review blockers); client values, raw carrier pages or credentials committed to the
         repository (client data sent to TNI's own server or an AI provider is fine); then

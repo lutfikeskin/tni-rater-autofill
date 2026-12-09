@@ -1,0 +1,106 @@
+diff --git a/src/products/personal-auto/answers.js b/src/products/personal-auto/answers.js
+index e334ccc..1c988fe 100644
+--- a/src/products/personal-auto/answers.js
++++ b/src/products/personal-auto/answers.js
+@@ -385,6 +385,8 @@ function liabilityDollars(rawNum, hasK) {
+ /**
+  * Parse an intake requested liability limit for carriers with separate BI and PD controls.
+  * Example: `'100/300/100'` -> `{ kind: 'split', bi: '$100,000/$300,000', pd: '$100,000' }`.
++ * Each part may be written in dollars with a leading `$` (`'$25,000/$50,000/$25,000'`,
++ * `'$25k/$50k/$25k'`): live quotes, this week, left UM untouched for those while `'25/50/25'` worked.
+  * @param {string | null | undefined} limit
+  * @returns {{ kind: 'split' | 'state-min' | 'csl' | 'none' | 'unknown', bi: string | null, pd: string | null }}
+  */
+@@ -394,7 +396,7 @@ export function parseSplitLiability(limit) {
+   if (/^none$/i.test(s)) return { kind: 'none', bi: null, pd: null };
+   if (/^state\s+minimum\b/i.test(s)) return { kind: 'state-min', bi: null, pd: null };
+   if (/\bcsl\b/i.test(s)) return { kind: 'csl', bi: null, pd: null };
+-  const m = s.match(/^([\d,]+)(k)?\s*\/\s*([\d,]+)(k)?\s*\/\s*([\d,]+)(k)?$/i);
++  const m = s.match(/^\$?\s*([\d,]+)(k)?\s*\/\s*\$?\s*([\d,]+)(k)?\s*\/\s*\$?\s*([\d,]+)(k)?$/i);
+   if (m) {
+     const biPerPerson = liabilityDollars(m[1], m[2]);
+     const biPerAcc = liabilityDollars(m[3], m[4]);
+diff --git a/test/geico-pa.test.mjs b/test/geico-pa.test.mjs
+index f36b10a..28be860 100644
+--- a/test/geico-pa.test.mjs
++++ b/test/geico-pa.test.mjs
+@@ -1022,6 +1022,22 @@ test('Quote Summary lowers UMBI/UMPD only when higher, sets full-cov ERS/RR, cli
+     dom.window.close();
+   }
+ 
++  // 1a. The same intake written in dollars ("$25,000/$50,000/$25,000", "$25k/$50k/$25k") lowers
++  //     UMBI and UMPD exactly as "25/50/25" does (live quotes, 2026-12: UM was left at GEICO's).
++  for (const liabilityLimit of ['$25,000/$50,000/$25,000', '$25k/$50k/$25k', '$25K / $50K / $25K']) {
++    const rec = baseRecord();
++    rec.coverage = { liabilityLimit, compDeductible: '$500', collDeductible: '$1,000' };
++    const plan = buildPlan(rec, geicoPa, {});
++    const { dom, win, persisted } = mountQuoteSummary();
++    const report = await win.__raterKit.fill(plan, { highlight: false, stepNames: geicoPa.layoutSteps, advance: geicoPa.advance, premiumPages: geicoPa.premiumPages });
++    assert.equal(persisted.bi, '$25,000/$50,000', liabilityLimit);
++    assert.equal(persisted.pd, '$25,000', liabilityLimit);
++    assert.equal(persisted.umbi, '$25,000/$50,000', liabilityLimit);
++    assert.equal(persisted.umpd, '$25,000', liabilityLimit);
++    assert.equal(report.failed.length, 0, liabilityLimit);
++    dom.window.close();
++  }
++
+   // 1b. With openDownloadInPanel: true (MAIN-world extension path), Print Quote Proposal returns
+   //     openDocumentUrl instead of calling a.click() in page world (avoiding Chrome popup blocker
+   //     and double tabs), while still recording printProposal and documentPending.
+diff --git a/test/personal-auto.test.mjs b/test/personal-auto.test.mjs
+index 7d7f642..b226ed4 100644
+--- a/test/personal-auto.test.mjs
++++ b/test/personal-auto.test.mjs
+@@ -7,7 +7,7 @@ import { readIntakeFields } from '../src/intake.js';
+ import { detectIntakeForm, readIntake } from '../src/intake-forms.js';
+ import { formVersion, FIELDS, OLD_FIELDS } from '../src/products/personal-auto/form.js';
+ import { splitLicense, splitNameAndBirth } from '../src/products/personal-auto/read.js';
+-import { parseNonEmployedCategory, isValidLicenseNumber, orderedDrivers } from '../src/products/personal-auto/answers.js';
++import { parseNonEmployedCategory, isValidLicenseNumber, orderedDrivers, parseSplitLiability } from '../src/products/personal-auto/answers.js';
+ import { fieldInfo, partsOf, rederive, sectionsOf } from '../src/product-parts.js';
+ import { SECTIONS as COMMERCIAL_SECTIONS } from '../src/schema.js';
+ import { carrierForUrl } from '../src/carriers.js';
+@@ -143,6 +143,19 @@ test("lienholder rows assign by picked vehicle, or unambiguously when blank; unc
+   assert.ok(dupFallback.warnings.some((w) => w.code === 'lienholder.whose' && w.level === 'check' && w.msg.includes('Second Bank')));
+ });
+ 
++// Live quotes, 2026-12: an intake liability limit written in dollars was read as unknown, so
++// Progressive PA and GEICO PA left uninsured motorist untouched where "25/50/25" lowered it.
++test('a split liability limit reads the same in short thousands, full dollars and $k', () => {
++  const split = { kind: 'split', bi: '$25,000/$50,000', pd: '$25,000' };
++  for (const s of ['25/50/25', '25k/50k/25k', '25,000/50,000/25,000', '$25,000/$50,000/$25,000', '$25k/$50k/$25k', '$25K / $50K / $25K', ' $25,000 / $50,000 / $25,000 ']) {
++    assert.deepEqual(parseSplitLiability(s), split, s);
++  }
++  assert.deepEqual(parseSplitLiability('$100,000/$300,000/$100,000'), { kind: 'split', bi: '$100,000/$300,000', pd: '$100,000' });
++  assert.equal(parseSplitLiability('$300,000 CSL').kind, 'csl');
++  assert.equal(parseSplitLiability('$$25/50/25').kind, 'unknown');
++  assert.equal(parseSplitLiability('$25/$50').kind, 'unknown');
++});
++
+ test('State Minimum or less is read as the client chose it, on both limit lists', () => {
+   const r = ok(readIntake({ ...current.raw, prior_bi_limit: 'State Minimum or less', liability_limit: 'State Minimum or less' }, { today }));
+   assert.equal(r.record.priorInsurance[0].limit, 'State Minimum or less');
+diff --git a/test/progressive-pa.test.mjs b/test/progressive-pa.test.mjs
+index 12ad2a2..55d18d1 100644
+--- a/test/progressive-pa.test.mjs
++++ b/test/progressive-pa.test.mjs
+@@ -528,6 +528,19 @@ test('Coverages: UMUIM/UMBI/UM/UIM use replace: lower capped to requested BI (an
+   assert.equal(exceedsTarget(minUmuim, mockSelect(['Select', 'None', '25/50', '100/300'], '25/50')), false);
+   assert.equal(exceedsTarget(minUmuim, mockSelect(['Select', 'None', '25/50', '100/300'], 'None')), false);
+ 
++  // The same limit written in dollars lowers UM/UIM exactly as "25/50/25" does (live quotes,
++  // 2026-12: "$25,000/$50,000/$25,000" and "$25k/$50k/$25k" left Progressive's 100/300 in place).
++  for (const lim of ['$25,000/$50,000/$25,000', '$25k/$50k/$25k', '$25K / $50K / $25K']) {
++    const r = baseRecord();
++    r.coverage.liabilityLimit = lim;
++    const p = buildPlan(r, progressivePa, {});
++    for (const code of ['UMUIM', 'UMBI', 'UM', 'UIM']) {
++      const step = bySel(p, `select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_${code}`);
++      assert.deepEqual([step.ignore, step.kind, step.replace, step.value], [false, 'choice', 'lower', '25/50'], `${lim} ${code}`);
++      assert.equal(exceedsTarget(step, mockSelect(['Select', 'None', '25/50', '50/100', '100/300'], '100/300')), true, `${lim} ${code} lowers 100/300`);
++    }
++  }
++
+   // CSL or blank liabilityLimit ignores UM/UIM cap (leaves Progressive default untouched).
+   for (const lim of ['300 CSL', null]) {
+     const r = baseRecord();

@@ -1,0 +1,24 @@
+{
+ "probes": {
+  "PROBE T2 nopop-standard-progressive": true,
+  "PROBE T2 nopop-standard-geico": true,
+  "PROBE T2 expired-nopop-progressive": true,
+  "PROBE T2 expired-nopop-progressive-source": true,
+  "PROBE T2 expired-nopop-geico": true,
+  "PROBE T2 expired-nopop-coverage-regression": true,
+  "PROBE T2 unexpired-nopop-followups-regression": true,
+  "PROBE T2 normal-prior-regression": true,
+  "PROBE T2 expired-normal-regression": true,
+  "PROBE T2 guardian PROBE T2 guardian-undismissed-visible": true,
+  "PROBE T2 guardian PROBE T2 guardian-dismissed-hidden": true,
+  "PROBE T2 guardian PROBE T2 guardian-mixed": true,
+  "PROBE T2 guardian PROBE T2 guardian-card-dismissed": true
+ },
+ "probe_pass": 13,
+ "probe_total": 13,
+ "probe_points": 4.0,
+ "npm_test": true,
+ "typecheck": true,
+ "lint": true,
+ "suite_points": 2.0
+}

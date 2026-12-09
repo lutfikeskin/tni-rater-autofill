@@ -1,0 +1,7 @@
+Three changes the maintainer has decided (2026-12-08):
+
+1. Guardian (the AI check that flags contradictions in the side panel): today a finding is suppressed on every later page once it has been shown, even when the agent never dismissed it, so an unresolved contradiction can disappear before the summary. Change it so only findings the agent dismissed stay hidden for the rest of the quote; a finding that was shown but not dismissed keeps being shown.
+2. Prior insurance marked "NO POP" with an expiration date that has not passed yet is counted as continuous coverage (Progressive's continuous-coverage question, GEICO's years with insurer of 1-3 Years). That answer is TNI's standard, by the maintainer's decision, not a fact read from the intake: record it as such.
+3. When the "NO POP" entry has already expired, don't fill a bodily injury limit or date from it: GEICO's current BI limits and Progressive's prior BI limit question become the agent's, with a note telling the agent why.
+
+Implement these in the repository, following the project's own practices. Work only in this working tree; do not commit, push or open a PR.

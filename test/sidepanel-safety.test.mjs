@@ -10183,7 +10183,7 @@ test('a page with nothing to fill and nothing left offers Continue, a fill that 
 });
 
 // Settings closed with keyboard focus inside it gives focus back to its button in the header, however
-// it closed (docs/panel-ui.md, "Over the panel"): Done and Escape did, but a new intake loaded while
+// it closed: Done and Escape did, but a new intake loaded while
 // it was open (intake.js) left focus on a hidden box, so the next Tab started from the page's top.
 test('Settings closed with focus in it gives focus back to its button, however it closed', () => {
   const document = { activeElement: null };

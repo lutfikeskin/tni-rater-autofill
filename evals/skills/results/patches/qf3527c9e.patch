@@ -1,0 +1,259 @@
+diff --git a/sidepanel/panel/guardian.js b/sidepanel/panel/guardian.js
+index 865c9a4..e8c7791 100644
+--- a/sidepanel/panel/guardian.js
++++ b/sidepanel/panel/guardian.js
+@@ -1,7 +1,4 @@
+ // @ts-check
+-// Side panel Semantic Guardian & Decisions-first intake triage helpers.
+-// Strictly read-only advisory: never mutates carrier controls, never blocks Continue,
+-// stays silent when clean or when Decisions is unconfigured, and fails closed on errors.
+ import { DECISIONS_MODEL } from '../../src/ai/decisions.js';
+ import { redactionTerms } from '../../src/plan.js';
+ import { redactor } from '../../src/usage.js';
+@@ -38,7 +35,6 @@ function cleanText(v) {
+ }
+ 
+ /**
+- * Parse a frame's serialized `decisionSnapshot()` payload into field objects.
+  * @param {any} frame
+  * @returns {any[]}
+  */
+@@ -132,7 +128,6 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
+     }
+   }
+ 
+-  // Loop over the items.
+   for (const snap of Array.isArray(snapshots) ? snapshots : []) {
+     for (const field of snapshotFieldsOf(snap)) {
+       const value = cleanText(field.current);
+@@ -171,7 +166,6 @@ export function guardianFindingKey(f) {
+     const sub = cleanText(f?.key) || cleanText(f?.label).toLowerCase();
+     return sub ? `${code}:${sub}` : code;
+   }
+-  // Return the result.
+   return code;
+ }
+ 
+@@ -301,8 +295,6 @@ export function needsYearsExtractionFallback(results, currentYear = new Date().g
+ }
+ 
+ /**
+- * Merge Decisions-only note trap warnings onto a fallback generative review's warnings
+- * without duplicating codes.
+  * @param {any[]} primaryWarnings
+  * @param {any[]} decisionsWarnings
+  * @returns {any[]}
+@@ -315,7 +307,6 @@ function mergeTrapWarnings(primaryWarnings, decisionsWarnings) {
+ }
+ 
+ /**
+- * Resolve numeric operating years from a Decisions notes result or line using `parseBusinessYearsFromLine`.
+  * @param {any} item
+  * @param {number} currentYear
+  * @returns {number | null}
+@@ -327,13 +318,11 @@ function resolvedBusinessYears(item, currentYear) {
+   const parsed = parseBusinessYearsFromLine(item.line, currentYear);
+   if (!parsed) return null;
+   if (parsed.businessYears != null) return parsed.businessYears;
+-  // Check the condition.
+   if (parsed.businessSince != null) return currentYear - parsed.businessSince;
+   return null;
+ }
+ 
+ /**
+- * Filter out false-positive `ai.years-in-business` warnings whose parsed operating years match the intake.
+  * @param {any} dec
+  * @param {any} record
+  * @param {number} currentYear
+@@ -366,7 +355,6 @@ function filterMatchingYearsWarnings(dec, record, currentYear) {
+ }
+ 
+ /**
+- * Add usage counters from an error (`error.usage`) onto a fallback result so spent tokens are not lost.
+  * @param {any} result
+  * @param {unknown} error
+  */
+@@ -392,7 +380,6 @@ function addErrorUsage(result, error) {
+  */
+ export async function triageNotes(record, cfg, { reviewNotesWithDecisions, reviewNotes, redact, today = new Date() }) {
+   const opts = { ...(redact ? { redact } : {}), today };
+-  // Set the variable.
+   const currentYear = today.getFullYear();
+   if (cfg?.decisionsReady) {
+     try {
+@@ -413,7 +400,6 @@ export async function triageNotes(record, cfg, { reviewNotesWithDecisions, revie
+             engine: 'fallback',
+           };
+         } catch (genError) {
+-          // If generative fallback fails, keep the valid Decisions review and any spent tokens.
+           const cleaned = filterMatchingYearsWarnings(dec, record, currentYear);
+           return { ...addErrorUsage(cleaned, genError), model: DECISIONS_MODEL, engine: 'decisions' };
+         }
+diff --git a/sidepanel/panel/messages.js b/sidepanel/panel/messages.js
+index be8ebe8..b2180fb 100644
+--- a/sidepanel/panel/messages.js
++++ b/sidepanel/panel/messages.js
+@@ -1,27 +1,14 @@
+ // @ts-check
+-// What the panel says to the agent, by id, in one place (audit 2026-11-07, UX-17): the dock's words
+-// (dockFor, fillingSaid and continueSaid in coordinator.js), the head of a page's report and what it
+-// announces (renderReport in fill.js), the intake checks' title (renderWarnings in record.js), and
+-// the answers' source tags (answerSource in fill.js).
+-// Each entry holds words only: which one is said, with which button, tone and phase, stays with the
+-// code that decides it. An entry is a string, or a function of what its words name. The ids are the
+-// keys a translated catalog (chrome.i18n) would use.
+-// The assistant is "the AI assistant" here, never Luna (maintainer, 2026-11-07).
+-// One part of the panel; the parts import it.
+ 
+ const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
+ 
+-// The dock: the one next thing to do (steps-view.jsx draws it).
+ export const DOCK = {
+   start: { eyebrow: 'Start', title: 'Add the client\u2019s intake PDF', sub: 'The panel checks it and fills the rater.' },
+-  // A page with intake checks not looked at yet, said in place of the dock's own line.
+   checksLeft: (open) => `${open} intake ${plural(open, 'item')} not looked at yet. You can still fill.`,
+   preview: { eyebrow: 'Preview', title: 'Filling works only in the Chrome extension' },
+   unreadable: { eyebrow: 'Next', title: 'The extension can\u2019t read this page', sub: 'Allow it on this site (toolbar icon or site access), then reload.' },
+-  // Its line names the raters the panel fills (ratersSaid, from the carriers' registry).
+   openRater: { eyebrow: 'Next', title: 'Open the client\u2019s quote on a rater' },
+   stopped: (carrier) => ({ eyebrow: `Stopped by ${carrier}`, title: 'Nothing to fill on this rater', sub: 'Nothing on this page was filled or clicked.' }),
+-  // A step or screen that is the agent's (`what`: its name; `screen`: a screen, not a step).
+   yours: (what, screen) => ({ eyebrow: 'This step is yours', title: `Finish ${what ?? 'this step'} yourself`, sub: `Nothing on this ${screen ? 'screen' : 'step'} is filled or clicked.` }),
+   stateHold: (intake, picked) => ({ eyebrow: 'Check first', title: 'Sort out the state above', sub: `${intake} answers fail on a ${picked} quote.`, label: 'Fill this page', altLabel: 'Fill anyway' }),
+   defaultsAsk: { eyebrow: 'Check first', title: 'Whose defaults does this quote take?', sub: 'Your own defaults, or TNI\'s standards, for this quote.', label: 'Show the question' },
+@@ -31,11 +18,8 @@ export const DOCK = {
+   fill: 'Fill this page',
+   fillAgain: 'Fill this page again',
+   error: { eyebrow: 'Didn\u2019t finish', title: 'Check the page, then fill again', sub: 'Your changes are kept.' },
+-  // The quote done where TNI stops on the rater (the carrier's own words first: finishedAt, finishedSaid).
+   finished: (carrier) => ({ eyebrow: 'Quote done', title: 'The quote proposal is printed', sub: `This is where TNI stops on ${carrier}. Nothing is submitted or bound.`, label: 'Quote summary', altLabel: 'Fill this page again' }),
+   stoppedFill: (filled) => ({ eyebrow: 'Stopped', title: `${filled} filled before you stopped`, sub: 'Fill again to finish. Your changes are kept.', label: 'Fill this page again' }),
+-  // AI picks waiting for the agent's approval (`n` of them, `waiting` not rejected; `continues`:
+-  // approving also continues; `canContinue`: Continue would be next).
+   ai: { eyebrow: (n) => `AI picked ${n} ${plural(n, 'answer')}`,
+     title: (waiting) => (waiting ? 'Check the purple answers, then approve' : 'Confirm the page answer, or change it'),
+     sub: (someRejected, canContinue) => (someRejected ? 'Continue waits until you confirm the page answer or change it.'
+@@ -43,7 +27,6 @@ export const DOCK = {
+     label: (waiting, continues) => (waiting ? (continues ? 'Approve and continue' : `Approve ${waiting === 1 ? 'the AI pick' : `${waiting} AI picks`}`)
+       : continues ? 'Confirm and continue' : 'Confirm the page answer') },
+   skipNext: 'Skip to the next one',
+-  // What a fill of this page will and won't do, before it.
+   hint: {
+     background: 'Fills the quote tab in the background. Go back to it to review.',
+     addsUnits: 'Adds missing vehicles, trailers and drivers, and clicks Next up to Quote & Coverages. Never submits or binds.',
+@@ -54,7 +37,6 @@ export const DOCK = {
+   ready: (pageName) => ({ eyebrow: 'Next', title: pageName ? `Fill the ${pageName} page` : 'Fill this page' }),
+ };
+ 
+-// The dock while a fill runs, with Stop (fillingSaid).
+ export const FILLING = {
+   stop: 'Stop',
+   stopping: 'Stopping\u2026',
+@@ -70,12 +52,10 @@ export const FILLING = {
+   sub: 'Keep this tab open.',
+ };
+ 
+-// The dock's word on a page the fill went through (continueSaid).
+ export const CONTINUE = {
+   looksRight: 'Looks right, continue',
+   fillAgain: 'Fill this page again',
+   continued: (button) => ({ eyebrow: 'Continued', title: 'Continue clicked', sub: `Clicked \u201c${button}\u201d for you. Nothing is submitted or bound.` }),
+-  // After what is left for the agent: what comes next.
+   next: {
+     check: 'Then check the answers and click Looks right.',
+     offSteps: 'Then moving on is yours: nothing on this step is clicked for you.',
+@@ -100,36 +80,28 @@ export const CONTINUE = {
+     continueHere: 'Click Continue on this page yourself.', manual: 'Click Continue, then fill the next page.' },
+ };
+ 
+-// The head of a page's report and what it announces (renderReport).
+ export const REPORT = {
+   paused: 'Automatic filling and helpers paused. ',
+   reviewFirst: 'Review this page before retrying.',
+   noQuestions: 'No questions found on this page.',
+   nothingToFill: 'Nothing to fill on this page.',
+-  // Buttons not clicked for something open over them (their words).
+   covered: (names) => ({ title: `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} weren\u2019t` : `${names[0]} wasn\u2019t`} clicked`,
+     text: `Close what is open over ${names.length > 1 ? 'them' : 'it'}, then fill again.` }),
+-  // A frame of the page that hadn't loaded was left out of the fill (fill.js runKit `leftOut`).
+   leftOut: { title: 'Part of this page wasn’t filled', text: 'A part of the page hadn’t loaded, so its questions weren’t read or filled. Check the page, then fill again.' },
+   youStopped: { title: 'You stopped the fill', text: 'Nothing more was filled or clicked. What went in stays.' },
+   fillStopped: (reason) => ({ title: 'Filling stopped', text: `${reason ?? ''} Check the page, then fill again.`.trim() }),
+-  // The carrier probably changed this page: `unknown` questions it doesn't know, `renamed` fields moved.
+   pageChanged: (carrier, unknown, renamed) => ({ title: 'This page seems to have changed',
+     text: `${carrier ?? 'The carrier'} seems to have changed this page: ${unknown} question(s) aren't known`
+       + (renamed ? `, and ${renamed} moved to a field the extension doesn't know` : '')
+       + ". They're left for you and Continue waits. Please report it (a Capture page layout helps)." }),
+   continued: (count, button) => `${count} ${plural(count, 'answer')} in. Clicked \u201c${button}\u201d for you.`,
+-  // Said to screen readers once the report is drawn.
+   announce: (count, left, held) => `Filled ${count} ${plural(count, 'answer')}. ${left ? `${left} left for you.` : held ? 'Check the answers, then click Looks right.' : 'Nothing is left for you.'}`,
+ };
+ 
+-// The intake's checks, above them (renderWarnings, checks-view.jsx, steps-view.jsx).
+ export const CHECKS = {
+   title: (open) => (open ? `${open} to check on the intake` : 'Intake checked'),
+   sub: (open) => (open ? 'Fix or confirm each one, before or after filling.' : 'Nothing else looked wrong.'),
+-  // An item's link to where the intake PDF shows it (`page`: its page, said).
+   seeIntake: (page) => `See intake${page}`,
+-  // Focus mode (one open check at a time: canvas Check and CheckSerious) and the compact intake link.
+   eyebrow: (at, total) => `Check the intake \u00b7 ${at} of ${total}`,
+   serious: 'Serious',
+   seriousAt: (at, total) => ` \u00b7 check ${at} of ${total}`,
+@@ -146,8 +118,6 @@ export const CHECKS = {
+   stepBack: 'This page',
+ };
+ 
+-// Where an answer came from: its tag on the row (`text`, `title` on hover), and the title and quote
+-// its row opens to.
+ export const SOURCE = {
+   tag: {
+     intake: (page) => ({ text: `Intake${page ?? ''}`, title: 'From the intake' }),
+@@ -161,7 +131,6 @@ export const SOURCE = {
+     yours: { text: 'You', title: 'Your answer: no fill changes it' },
+     changed: { text: 'Changed on the page', title: 'Not the fill\u2019s answer: the page shows this now' },
+   },
+-  // An intake value as a row quotes it.
+   value: (v) => (v === true ? 'Yes' : v === false ? 'No' : v == null || v === '' ? 'not on the intake' : String(v)),
+   answer: (value) => `Answer: ${value}`,
+   open: {
+@@ -179,8 +148,6 @@ export const SOURCE = {
+   see: { edited: 'Show what the intake said before your edit', derived: 'Show the intake answers this was worked out from', other: 'Show where this came from in the intake' },
+ };
+ 
+-// The canvas screen head (screen-view.jsx), where the dock's own words don't fit a 26px page title:
+-// Home's title and lead, and Filling's steady answer count in place of the flickering per-field line.
+ export const SCREEN = {
+   start: { eyebrow: '', title: 'Start a quote', sub: 'Drop the client\u2019s intake PDF. The panel checks it and fills the rater.' },
+   filling: {
+@@ -188,7 +155,6 @@ export const SCREEN = {
+     starting: 'Filling this page',
+     count: (n) => `${n} ${plural(n, 'answer')} in so far`,
+   },
+-  // Quote done's four facts (canvas 17), from quoteSummary as the summary sheet counts them.
+   doneFacts: {
+     answers: 'Answers in',
+     open: 'Left for you',
+@@ -197,7 +163,6 @@ export const SCREEN = {
+   },
+ };
+ 
+-// Settings' one-line "How it runs" (settings-summary.js modeSaid, canvas 21), from the Filling switches.
+ export const SETTINGS = {
+   pagesAuto: 'Pages fill when they open',
+   pagesManual: 'You start each page with Fill this page',
+@@ -206,15 +171,12 @@ export const SETTINGS = {
+   continueAuto: 'it continues by itself once nothing is left for you',
+ };
+ 
+-// NeedRow words (report-view.jsx): the VinHold link to client details, and Mark done's visible
+-// explanation (never calling it answered).
+ export const NEEDS = {
+   vinFix: 'Correct it in client details',
+   markDoneNote: 'Mark done leaves this field as the page has it: the panel won\u2019t fill it or wait on it.',
+   markActionNote: 'Mark done stops waiting on this step for this quote.',
+ };
+ 
+-// The answers list chrome around #live-root, #report and #past (feed-view.jsx).
+ export const FEED = {
+   defaultTitle: 'Answers on this page',
+   filters: [

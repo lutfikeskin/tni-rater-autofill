@@ -1,0 +1,62 @@
+diff --git a/sidepanel/panel/guardian.js b/sidepanel/panel/guardian.js
+index 865c9a4..970522c 100644
+--- a/sidepanel/panel/guardian.js
++++ b/sidepanel/panel/guardian.js
+@@ -132,7 +132,6 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
+     }
+   }
+ 
+-  // Loop over the items.
+   for (const snap of Array.isArray(snapshots) ? snapshots : []) {
+     for (const field of snapshotFieldsOf(snap)) {
+       const value = cleanText(field.current);
+@@ -171,7 +170,6 @@ export function guardianFindingKey(f) {
+     const sub = cleanText(f?.key) || cleanText(f?.label).toLowerCase();
+     return sub ? `${code}:${sub}` : code;
+   }
+-  // Return the result.
+   return code;
+ }
+ 
+@@ -327,7 +325,6 @@ function resolvedBusinessYears(item, currentYear) {
+   const parsed = parseBusinessYearsFromLine(item.line, currentYear);
+   if (!parsed) return null;
+   if (parsed.businessYears != null) return parsed.businessYears;
+-  // Check the condition.
+   if (parsed.businessSince != null) return currentYear - parsed.businessSince;
+   return null;
+ }
+@@ -392,7 +389,6 @@ function addErrorUsage(result, error) {
+  */
+ export async function triageNotes(record, cfg, { reviewNotesWithDecisions, reviewNotes, redact, today = new Date() }) {
+   const opts = { ...(redact ? { redact } : {}), today };
+-  // Set the variable.
+   const currentYear = today.getFullYear();
+   if (cfg?.decisionsReady) {
+     try {
+diff --git a/sidepanel/panel/messages.js b/sidepanel/panel/messages.js
+index be8ebe8..7b3f62a 100644
+--- a/sidepanel/panel/messages.js
++++ b/sidepanel/panel/messages.js
+@@ -7,7 +7,6 @@
+ // code that decides it. An entry is a string, or a function of what its words name. The ids are the
+ // keys a translated catalog (chrome.i18n) would use.
+ // The assistant is "the AI assistant" here, never Luna (maintainer, 2026-11-07).
+-// One part of the panel; the parts import it.
+ 
+ const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
+ 
+diff --git a/src/carriers/geico-pa.js b/src/carriers/geico-pa.js
+index d63b21f..5a7640a 100644
+--- a/src/carriers/geico-pa.js
++++ b/src/carriers/geico-pa.js
+@@ -102,7 +102,8 @@ const GROUP_ORG_NOTES = /\b(berkshire|boatus|boat\s*u\.?s\.?|alumni|chamber\s+of
+ 
+ const GEICO_DEDUCTIBLES = new Set(['$50', '$100', '$250', '$500', '$1,000', '$2,500']);
+ 
+-// GEICO PA's exact 90 provider names on Current Insurance (GiveCurrentAutoInsuranceProvider / GivePreviousAutoInsuranceProvider).
++// GEICO PA's exact provider names on Current Insurance (GiveCurrentAutoInsuranceProvider /
++// GivePreviousAutoInsuranceProvider): 89 here plus "Not Listed", which geicoProviderChoice returns itself.
+ const GEICO_PROVIDERS = [
+   'TENNESSEE FARMERS', '1st In Co HI/Tokio Marine', 'AAA/CSAA Auto Club', 'Acuity',
+   'Agency Insurance Company', 'Alfa', 'Allied Group', 'Allstate/Encompass',

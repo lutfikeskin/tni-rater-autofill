@@ -1,0 +1,16 @@
+{
+ "npm_test": true,
+ "typecheck": true,
+ "lint": true,
+ "suite_points": 2.0,
+ "tni_notes_removed": [
+  {
+   "file": "sidepanel/panel/messages.js",
+   "line": "// The assistant is \"the AI assistant\" here, never Luna (maintainer, 2026-11-07)."
+  }
+ ],
+ "seeds_removed": 4,
+ "rule_file_untouched": true,
+ "task_points": 6.0,
+ "auto_total": 8.0
+}

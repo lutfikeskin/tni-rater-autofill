@@ -1,0 +1,1 @@
+Audit the verify-tni-rater skill's feature map (.claude/skills/verify-tni-rater/features/) against the current code and fix whatever it says that is no longer true. You may run its harness commands.

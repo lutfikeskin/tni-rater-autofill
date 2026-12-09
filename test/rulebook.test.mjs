@@ -127,6 +127,24 @@ const record = () => ({
   claims: { hasClaims: false, text: 'No' },
 });
 
+// A TNI choice the fill makes is easy to change in the code and forget in the rulebook (Progressive
+// PA's UM rule, 2026-12-08, while the rulebook still said UMBI stays at the default). An entry that
+// lists the rules it describes (`rules`) is checked against them: renaming or removing one fails here.
+test('every rule an entry says it describes is still among its carrier\'s rules', () => {
+  const names = (carrier) => carrier.rules.map((r) => r.name).filter((n) => typeof n === 'string');
+  const all = RULE_CARRIERS.flatMap(names);
+  const missing = [];
+  for (const entry of [...entriesOf(GENERAL), ...entriesOf(GENERAL_PA)].filter((e) => e.rules)) {
+    for (const want of entry.rules ?? []) if (!all.some((n) => n.includes(want))) missing.push(`${entry.id}: ${want}`);
+  }
+  for (const carrier of RULE_CARRIERS) {
+    for (const entry of entriesOf(CARRIER_PARTS[carrier.id]).filter((e) => e.rules)) {
+      for (const want of entry.rules ?? []) if (!names(carrier).some((n) => n.includes(want))) missing.push(`${entry.id}: ${want}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
 test('Luna gets the general part and its own carrier\'s, ahead of the intake', () => {
   for (const carrier of RULE_CARRIERS) {
     const genPrefix = carrier.product === 'personal-auto' ? 'general-pa.' : 'general.';

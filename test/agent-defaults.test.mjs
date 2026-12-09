@@ -1,5 +1,5 @@
 // @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
-// Agents' own defaults (src/agent-defaults/, docs/agent-defaults-spec.md): the module is switched off,
+// Agents' own defaults (src/agent-defaults/): the module is switched off,
 // so the panel's plans and Luna's rulebook stay the rules' own; its overlay, applied directly, changes
 // only TNI standards, exactly the rules naming the replaced standard, and gives the agent whatever it
 // can't fill safely.
@@ -104,7 +104,9 @@ test('the overlay changes TNI standards only, and exactly the rules naming the r
   for (const c of CARRIERS) {
     const diff = changed(c.id, EVERYTHING);
     const got = [...diff.keys()].map((k) => k.replace(/ \(standard:.*$/, ''));
-    assert.deepEqual(got.sort(), [...expected[c.id]].sort(), c.id);
+    // A standard missing here usually means a carrier exception now covers it in record()'s default
+    // state: move that default to a state with none, rather than dropping the standard from the list.
+    assert.deepEqual(got.sort(), [...expected[c.id]].sort(), `${c.id} in ${record().garaging.state}: a missing standard may be a carrier exception in that state; give record() a default state with none`);
     for (const [k, [before]] of diff) assert.equal(before.source, 'standard', `${c.id} ${k}: only a TNI standard changes`);
   }
   // The rest of GEICO's UM block keeps TNI's answers: its deductible and UM/UIM type carry no amount.

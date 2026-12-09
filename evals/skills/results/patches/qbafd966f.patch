@@ -1,0 +1,80 @@
+diff --git a/sidepanel/panel/guardian.js b/sidepanel/panel/guardian.js
+index 865c9a4..970522c 100644
+--- a/sidepanel/panel/guardian.js
++++ b/sidepanel/panel/guardian.js
+@@ -132,7 +132,6 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
+     }
+   }
+ 
+-  // Loop over the items.
+   for (const snap of Array.isArray(snapshots) ? snapshots : []) {
+     for (const field of snapshotFieldsOf(snap)) {
+       const value = cleanText(field.current);
+@@ -171,7 +170,6 @@ export function guardianFindingKey(f) {
+     const sub = cleanText(f?.key) || cleanText(f?.label).toLowerCase();
+     return sub ? `${code}:${sub}` : code;
+   }
+-  // Return the result.
+   return code;
+ }
+ 
+@@ -327,7 +325,6 @@ function resolvedBusinessYears(item, currentYear) {
+   const parsed = parseBusinessYearsFromLine(item.line, currentYear);
+   if (!parsed) return null;
+   if (parsed.businessYears != null) return parsed.businessYears;
+-  // Check the condition.
+   if (parsed.businessSince != null) return currentYear - parsed.businessSince;
+   return null;
+ }
+@@ -392,7 +389,6 @@ function addErrorUsage(result, error) {
+  */
+ export async function triageNotes(record, cfg, { reviewNotesWithDecisions, reviewNotes, redact, today = new Date() }) {
+   const opts = { ...(redact ? { redact } : {}), today };
+-  // Set the variable.
+   const currentYear = today.getFullYear();
+   if (cfg?.decisionsReady) {
+     try {
+diff --git a/sidepanel/panel/messages.js b/sidepanel/panel/messages.js
+index be8ebe8..d7479a0 100644
+--- a/sidepanel/panel/messages.js
++++ b/sidepanel/panel/messages.js
+@@ -1,13 +1,9 @@
+ // @ts-check
+-// What the panel says to the agent, by id, in one place (audit 2026-11-07, UX-17): the dock's words
+-// (dockFor, fillingSaid and continueSaid in coordinator.js), the head of a page's report and what it
+-// announces (renderReport in fill.js), the intake checks' title (renderWarnings in record.js), and
+-// the answers' source tags (answerSource in fill.js).
++// What the panel says to the agent, by id, in one place.
+ // Each entry holds words only: which one is said, with which button, tone and phase, stays with the
+ // code that decides it. An entry is a string, or a function of what its words name. The ids are the
+ // keys a translated catalog (chrome.i18n) would use.
+-// The assistant is "the AI assistant" here, never Luna (maintainer, 2026-11-07).
+-// One part of the panel; the parts import it.
++// The assistant is "the AI assistant" here, never Luna (maintainer's decision).
+ 
+ const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
+ 
+diff --git a/src/carriers/geico-pa.js b/src/carriers/geico-pa.js
+index d63b21f..7ae9f47 100644
+--- a/src/carriers/geico-pa.js
++++ b/src/carriers/geico-pa.js
+@@ -1,15 +1,9 @@
+ // @ts-check
+-// GEICO Personal Auto on sales.geico.com/quote.
++// GEICO Personal Auto on sales.geico.com/quote: a single-page app whose 14 steps share /quote.
++// What it draws that other carriers don't (steps, rows, ordering) is read by its page adapter,
++// src/content/carriers/geico-pa.js.
+ //
+-// A React + GDS web-components single-page app whose 14 steps share /quote and document.title === "GEICO".
+-// Its page adapter (src/content/carriers/geico-pa.js) reads the active step from the left-drawer
+-// vertical stepper (plus the unlisted Vehicle Prefill interstitial), tracks in-flight /api/lookup/*
+-// and /api/conversation/* XHR/fetch requests in MAIN world, assigns 1-based entity `row` keys across
+-// .ssp-grid tables (Vehicle Information, Driver Information), stacked License History driver sections,
+-// and Quote Summary per-vehicle coverage blocks, and orders .ssp-grid controls column-first with
+-// within-column dependency priority (Primary Use before Annual Mileage; Marital Status early).
+-//
+-// Quote workflow (TNI, 2026-11-24 — Phase 3):
++// Quote workflow:
+ // - Automatic filling runs on gateway2.geico.com (ZIP + Auto product checkbox via fillOnDraw;
+ //   Search Products / Start Quote stay agent-clicked) and on sales.geico.com/quote.
+ // - Pre-quote steps auto-advance (`Next` / `Save and Continue`) when clear: Policyholder Information

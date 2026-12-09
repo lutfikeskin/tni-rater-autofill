@@ -949,7 +949,7 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
   .drawer-panel .sheet-head > #details-empty { order: 4; flex: 0 0 100%; min-height: 28px; white-space: normal; text-align: left; }
 }
 /* Reduced motion: nothing slides, spins or fades, before and after content included; the panel's
-   scrolling follows it too (scrollBehavior in coordinator.js). docs/panel-ui.md, "Motion". */
+   scrolling follows it too (scrollBehavior in coordinator.js). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .progress span { width: 100%; opacity: 0.4; }
