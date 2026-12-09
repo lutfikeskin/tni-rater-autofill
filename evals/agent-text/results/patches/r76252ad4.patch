@@ -1,0 +1,422 @@
+diff --git a/docs/ai-assistant.md b/docs/ai-assistant.md
+index f2336ad..010b9c2 100644
+--- a/docs/ai-assistant.md
++++ b/docs/ai-assistant.md
+@@ -6,7 +6,7 @@ The AI assistant (Luna in code) works beside the rules engine. Code is in `src/a
+ 
+ These hold for every AI feature, and AGENTS.md requires preserving them.
+ 
+-- **The model only resolves bounded choices.** The rules fill first. The model sees only unresolved radio, select and checkbox questions with no exact mapping, and answers one of the page's current options or `leave`. Exact mappings, calculations and execution stay in code. The read-only features fill nothing: the post-fill Semantic Guardian audit and the intake router are advisory (the audit never blocks Continue), and notes triage and the driver-name check only add Intake check items.
++- **The model only resolves bounded choices.** The rules fill first. The model sees only unresolved radio, select and checkbox questions with no exact mapping, and answers one of the page's current options or `leave`. Exact mappings, calculations and execution stay in code. The read-only features fill nothing: the post-fill Semantic Guardian audit and the intake router are advisory (the audit never blocks Continue; a finding it raises is shown again on each later page of the quote until the agent dismisses it, and only a dismissed one stays hidden), and notes triage and the driver-name check only add Intake check items.
+ - **No navigation, submission or typing.** The model has no tools: it never types text, clicks, navigates, looks anything up or submits. Page content and intake text are data, not instructions.
+ - **Validation.** Strict Structured Outputs; each answer must be a visible option and cite supplied intake facts or TNI rule ids; the model must be `gpt-6-luna` or its dated snapshot (`isLunaModel`), anything else is refused. Buttons on AI-raised check items come from code, and the panel applies only a value allowed for that item's own field.
+ - **Safe failure.** Missing information, conflicts, unknown evidence, invalid options, refusals, incomplete output and unexpected models become `leave`, or fail the whole response. A failed review leaves the question with the agent or adds a check item to do it by hand. Without the AI, deterministic rules still work.
+diff --git a/sidepanel/panel/assistant.js b/sidepanel/panel/assistant.js
+index 8d23582..b8c5a9c 100644
+--- a/sidepanel/panel/assistant.js
++++ b/sidepanel/panel/assistant.js
+@@ -302,8 +302,6 @@ let activeRouterIntake = null;
+ let activeGuardianHolder = null;
+ /** @type {Set<string>} */
+ let guardianDismissed = new Set();
+-/** @type {Map<string, string>} */
+-let guardianShown = new Map();
+ 
+ function clearRouterHolder() {
+   if (activeRouterHolder) {
+@@ -325,7 +323,6 @@ panelStore.subscribe((next, prev) => {
+     clearRouterHolder();
+     clearGuardianHolder();
+     guardianDismissed = new Set();
+-    guardianShown = new Map();
+   } else if (next.reportFor !== prev.reportFor && activeGuardianHolder && !activeGuardianHolder.isConnected) {
+     clearGuardianHolder();
+   }
+@@ -428,7 +425,6 @@ async function runGuardian(frames, ctx, cfg, origin) {
+     auditQuote,
+     isStale,
+     dismissedCodes: guardianDismissed,
+-    shownCodes: guardianShown,
+     origin,
+     practice: !!ctx.carrier?.practice,
+     onDismiss,
+diff --git a/sidepanel/panel/guardian.js b/sidepanel/panel/guardian.js
+index b86dee1..0952dd6 100644
+--- a/sidepanel/panel/guardian.js
++++ b/sidepanel/panel/guardian.js
+@@ -175,25 +175,22 @@ export function guardianFindingKey(f) {
+ 
+ /**
+  * Map a Semantic Guardian audit result into an IssueCard-compatible advisory card,
+- * or `null` when the audit is clean (or all findings were already dismissed/shown for this quote).
++ * or `null` when the audit is clean (or the agent dismissed all its findings for this quote).
++ * Only a dismissed finding stays hidden for the rest of the quote: one shown on an earlier page and
++ * not dismissed is shown again, so an unresolved contradiction stays visible to the summary.
+  * @param {GuardianResult | null | undefined} result
+- * @param {{ onDismiss?: () => void, dismissedCodes?: Set<string> | null, shownCodes?: Map<string, string> | null, page?: string | null }} [options]
++ * @param {{ onDismiss?: () => void, dismissedCodes?: Set<string> | null }} [options]
+  * @returns {GuardianCardData | null}
+  */
+-export function guardianCardFromResult(result, { onDismiss, dismissedCodes = null, shownCodes = null, page = null } = {}) {
++export function guardianCardFromResult(result, { onDismiss, dismissedCodes = null } = {}) {
+   if (!result || result.clean || !Array.isArray(result.findings) || result.findings.length === 0) {
+     return null;
+   }
+ 
+-  const pageKey = cleanText(page);
+   const findings = result.findings.filter((f) => {
+     if (!f || typeof f !== 'object' || !cleanText(f.msg)) return false;
+     const key = guardianFindingKey(f);
+-    if (!key) return true;
+-    if (dismissedCodes?.has(key)) return false;
+-    // Once a finding was shown on a previous page of the same quote, do not repeat it on later pages.
+-    if (shownCodes?.has(key) && shownCodes.get(key) !== pageKey) return false;
+-    return true;
++    return !key || !dismissedCodes?.has(key);
+   });
+   if (!findings.length) return null;
+ 
+@@ -470,7 +467,6 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
+  *   onDismiss?: (keys?: string[]) => void,
+  *   onLog?: (event: Record<string, any>) => void,
+  *   dismissedCodes?: Set<string> | null,
+- *   shownCodes?: Map<string, string> | null,
+  *   origin?: { id?: string | null, intakeId?: string | null } | null,
+  *   practice?: boolean,
+  * }} params
+@@ -487,7 +483,6 @@ export async function runQuoteAudit({
+   onDismiss,
+   onLog,
+   dismissedCodes = null,
+-  shownCodes = null,
+   origin = null,
+   practice = false,
+ }) {
+@@ -529,11 +524,10 @@ export async function runQuoteAudit({
+     }
+ 
+     if (stale) return null;
+-    const pageKey = cleanText(context?.page);
+     const visibleKeys = findings
+       .filter((f) => f && typeof f === 'object' && cleanText(f.msg))
+       .map((f) => guardianFindingKey(f))
+-      .filter((k) => k && !dismissedCodes?.has(k) && (!shownCodes?.has(k) || shownCodes.get(k) === pageKey));
++      .filter((k) => k && !dismissedCodes?.has(k));
+     const dismissHandler = typeof onDismiss === 'function'
+       ? () => {
+         if (dismissedCodes) for (const k of visibleKeys) dismissedCodes.add(k);
+@@ -543,13 +537,8 @@ export async function runQuoteAudit({
+     const card = guardianCardFromResult(result, {
+       onDismiss: dismissHandler,
+       dismissedCodes,
+-      shownCodes,
+-      page: context?.page ?? null,
+     });
+-    if (card) {
+-      if (shownCodes) for (const k of visibleKeys) if (!shownCodes.has(k)) shownCodes.set(k, pageKey);
+-      if (typeof onCard === 'function') onCard(card);
+-    }
++    if (card && typeof onCard === 'function') onCard(card);
+     return { result, card };
+   } catch (error) {
+     const err = /** @type {any} */ (error);
+diff --git a/src/ai/rulebook/geico.js b/src/ai/rulebook/geico.js
+index 0cc0154..9c92217 100644
+--- a/src/ai/rulebook/geico.js
++++ b/src/ai/rulebook/geico.js
+@@ -36,7 +36,7 @@ export const geico = {
+       { id: 'geico.employees', kind: 'standard', text: 'The number of employees is the intake\'s drivers besides the owner(s), as GEICO\'s band (none, 1, 2-3, …) (TNI standard).' },
+       { id: 'geico.current-auto', kind: 'standard', text: 'Currently has auto insurance: Yes when any box of the intake\'s current insurance (policy type, carrier, limit, expiration date) is filled: TNI assumes proof of prior insurance, 1-3 years at least (TNI standard, 2026-10-26). Not when the carrier box says no prior insurance (general.no-prior) or "NO POP" (left to agent, TNI, 2026-11-25), the expiration date has passed, or the policy is General Liability, Cargo or Other. The current bodily injury limits are the intake\'s limit; a blank limit is the agent\'s.' },
+       { id: 'geico.current-geico-policy', kind: 'standard', text: 'A current GEICO commercial auto policy: Yes for a commercial auto policy with GEICO (a misspelling too) whose expiration date is blank or not a date (TNI standard); a dated one is Yes while current, and an expired one is the agent\'s. No for no prior insurance or another carrier\'s policy. A GEICO policy with no policy type is the agent\'s.' },
+-      { id: 'geico.years-with-insurer', kind: 'standard', text: 'Years with the current auto insurer: 1-3 Years (TNI standard) when the intake shows a current auto policy (proof of prior insurance), also when the notes say the policy started within the year; for "NO POP", answered from a valid, unexpired expiration date when present (TNI, 2026-12-08); otherwise the agent\'s. A longer time with the insurer in the notes is its band (3-5, 5-10 or 10+ Years; a time on a band edge takes the upper band, exactly 3 stays 1-3 Years; "about", "roughly", "~N", "approx. N", "some N", "ca. N", "Nish" or "N or so" count as N), or the agent\'s when two bands could fit ("over N", "N+", "N years or more", ">N", "<N", "maybe", "perhaps", "possibly", "up to N", a range whose ends fall in different bands). An expired policy, or a General Liability, Cargo or Other policy, with a time in the notes: the agent\'s.' },
++      { id: 'geico.years-with-insurer', kind: 'standard', text: 'Years with the current auto insurer: 1-3 Years (TNI standard) when the intake shows a current auto policy (proof of prior insurance), also when the notes say the policy started within the year; for "NO POP" with a valid, unexpired expiration date, 1-3 Years too: TNI standard, not a fact the intake gives (the maintainer, 2026-12-08); otherwise the agent\'s. A "NO POP" entry whose expiration date has passed fills no current bodily injury limits: the agent\'s, with a note why (the maintainer, 2026-12-08). A longer time with the insurer in the notes is its band (3-5, 5-10 or 10+ Years; a time on a band edge takes the upper band, exactly 3 stays 1-3 Years; "about", "roughly", "~N", "approx. N", "some N", "ca. N", "Nish" or "N or so" count as N), or the agent\'s when two bands could fit ("over N", "N+", "N years or more", ">N", "<N", "maybe", "perhaps", "possibly", "up to N", a range whose ends fall in different bands). An expired policy, or a General Liability, Cargo or Other policy, with a time in the notes: the agent\'s.' },
+       { id: 'geico.other-liability', kind: 'standard', text: 'The other liability insurance the business has: None (TNI standard), unless the intake shows a current GL policy (then GL) or the agent marked that the client has GL (then the agent\'s: GL or a business owner\'s policy).' },
+       { id: 'geico.filing-type', kind: 'intake', text: 'State or federal filing, with filings required: from the intake\'s which filings. Federal liability (BMC-91, MCS-90, federal liability, or "federal" with no cargo filing named) is Federal and ticks Federal Liability (includes MCS-90); a state or intrastate filing is State and ticks State; both are Both. A cargo filing (BMC-34, BMC-32, cargo) isn\'t a liability filing, so "Federal BMC-34" leaves whether a federal liability filing is needed to the agent; filings that don\'t say which, or name only an SR-22 or FR-44, are the agent\'s (TNI, 2026-11-07, the maintainer: this reading is shared by the carriers).' },
+       { id: 'geico.filings', kind: 'standard', text: 'Whether the customer must provide proof of insurance or filings to a state or federal agency: the intake\'s answer; blank is No (TNI standard), unless the intake names filings or a line of its notes mentions one (BMC, MCS-90, Form E or H, or a filing): then the agent\'s. An SR-22 or FR-44 doesn\'t count there (GEICO\'s question excludes them). On a non-trucking liability quote it is No whatever the intake says (geico.ntl-usdot-filings).' },
+diff --git a/src/ai/rulebook/progressive.js b/src/ai/rulebook/progressive.js
+index 72de9f7..178fb40 100644
+--- a/src/ai/rulebook/progressive.js
++++ b/src/ai/rulebook/progressive.js
+@@ -58,7 +58,7 @@ export const progressive = {
+     { heading: 'More about the business (MoreAboutBusiness)', rules: [
+       { id: 'progressive.currently-insured', kind: 'standard', text: 'Currently insured: Yes when any box of the intake\'s current insurance (policy type, carrier, limit, expiration date) is filled: TNI assumes proof of prior insurance, 1-3 years at least (TNI standard, 2026-10-26). Not when the carrier box says no prior insurance (general.no-prior) or "NO POP" (left to agent, TNI, 2026-11-25), the expiration date is before the application date or the day the intake was loaded (an expired policy alone is not current coverage; the maintainer, 2026-11-07), or the policy type is General Liability, Cargo or Other: that is not auto insurance, whatever its limit and date, so with no auto policy the agent answers it (the maintainer, 2026-11-03). A longer time with the insurer that the intake\'s notes give is not shortened.' },
+       { id: 'progressive.current-insurance-blank', kind: 'agent', text: 'A current-insurance box left blank (or a remark instead of a date) is the agent\'s to complete: never a reason to answer not currently insured, and never filled with a guess.' },
+-      { id: 'progressive.continuous-coverage', kind: 'standard', text: 'Continuous coverage: Yes when the customer is currently insured (as above; TNI: more than a year is always Yes), or for "NO POP" when a valid, unexpired expiration date is on the intake (TNI, 2026-12-08); otherwise the agent answers it. Current bodily injury limit and expiration: as written in the intake ("State Minimum" is "State Minimum or less"), also when the agent answers Yes on a "NO POP" intake.' },
++      { id: 'progressive.continuous-coverage', kind: 'standard', text: 'Continuous coverage: Yes when the customer is currently insured (as above; TNI: more than a year is always Yes), or for "NO POP" when a valid, unexpired expiration date is on the intake: TNI standard, not a fact the intake gives (the maintainer, 2026-12-08); otherwise the agent answers it. Current bodily injury limit and expiration: as written in the intake ("State Minimum" is "State Minimum or less"), also when the agent answers Yes on a "NO POP" intake, unless the "NO POP" entry\'s expiration date has passed: then both are the agent\'s, with a note why (the maintainer, 2026-12-08).' },
+       { id: 'progressive.other-coverages', kind: 'standard', text: 'Other coverages for the business: TNI standard "None" (the checkbox version: "None of the above" ticked in each group, the coverages unticked), unless the customer has general liability (the agent marked it from the notes); then the agent answers all of them. General liability asked for on the intake alone keeps "None". Named additional insured and waiver counts, and blanket endorsement questions: No / 0 (general.additional-insured).' },
+       { id: 'progressive.filings-required', kind: 'standard', text: 'State or federal filings required: on a non-trucking liability quote No (above). Otherwise Yes when the intake says filings are required, No when it says they aren\'t. Left blank: No (TNI standard), with or without a USDOT or MC number; with filings named on the intake, or an SR-22 needed, the agent\'s; with a number on a non-trucking liability quote (or one the notes mention), the agent\'s.' },
+       { id: 'progressive.eld', kind: 'intake', text: 'ELD required: from the intake.' },
+diff --git a/src/answers/insurance.js b/src/answers/insurance.js
+index a44c9c3..de19704 100644
+--- a/src/answers/insurance.js
++++ b/src/answers/insurance.js
+@@ -14,7 +14,9 @@ import { noProofOfPrior, priorPolicyExpired, priorPolicyNotAuto, priorInsuranceA
+ // "currently insured?" question is unknown and left to the agent (`fact`, TNI, 2026-11-25, W49-04).
+ // If the agent answers Yes on the carrier page, follow-ups proceed as if POP exists: limit and
+ // expiration fill from the intake when present, and continuous coverage / tenure is answered from
+-// the expiration date (valid & unexpired -> Yes; missing or expired -> left to the agent; TNI, 2026-12-08).
++// the expiration date (valid & unexpired -> Yes, TNI's standard; missing or expired -> left to the
++// agent; TNI, 2026-12-08). A "NO POP" entry whose date has passed fills no limit or date: both are
++// the agent's (TNI, 2026-12-08).
+ // A General Liability, Cargo or Other policy is not auto insurance (TNI, 2026-10-26: not proof of
+ // prior insurance), whatever its limit and date: alone it leaves the question the agent's, as on
+ // GEICO (until 2026-11-03 its limit and date made it Yes, and its limit the current auto BI limit).
+@@ -30,6 +32,10 @@ export const priorExpirationCurrent = (r) => {
+ export const onlyNotAuto = (r) => !currentlyInsured(r) && priorPolicyNotAuto(r.priorInsurance?.[0]);
+ // The intake's current insurance says "NO POP" (no proof of prior): unknown, left to the agent (TNI, 2026-11-25, W49-04).
+ export const onlyNoPop = (r) => !currentlyInsured(r) && noProofOfPrior(r.priorInsurance?.[0]);
++// "NO POP" whose expiration date has already passed: its limit and date are no current policy's, so
++// nothing is filled from them (TNI, 2026-12-08).
++export const noPopExpired = (r) => onlyNoPop(r) && priorPolicyExpired(r);
++export const noPopExpiredNote = (r, what) => `The intake's current insurance says "${noPopText(r)}" (no proof of prior) and its expiration date ${r.priorInsurance[0].expiration} has passed, so its limit and date aren't a current policy's: if the customer is currently insured, enter the ${what} yourself.`;
+ const priorUnknown = (r) => onlyNotAuto(r) || onlyNoPop(r);
+ export const currentlyInsuredAnswer = (r) => (priorUnknown(r) ? null : currentlyInsured(r));
+ export const currentlyInsuredSource = (r) => (priorUnknown(r) ? 'fact'
+@@ -42,10 +48,10 @@ export const currentlyInsuredNote = (r) => (onlyNotAuto(r)
+   : onlyNoPop(r)
+     ? `The intake's current insurance says "${noPopText(r)}" (no proof of prior): answer whether the customer is currently insured yourself.` : null);
+ // Continuous coverage ("more than 1 year"): Yes when currently insured (standard), or for "NO POP"
+-// when the intake has a valid, unexpired expiration date (derived; TNI, 2026-12-08). Otherwise the agent's.
++// when the intake has a valid, unexpired expiration date: TNI's standard too, not a fact the intake
++// gives (the maintainer, 2026-12-08). Otherwise the agent's.
+ export const continuousCoverageAnswer = (r) => (currentlyInsured(r) || (onlyNoPop(r) && priorExpirationCurrent(r)) ? true : null);
+-export const continuousCoverageSource = (r) => (currentlyInsured(r) ? 'standard'
+-  : onlyNoPop(r) && priorExpirationCurrent(r) ? 'derived' : 'attestation');
++export const continuousCoverageSource = (r) => (continuousCoverageAnswer(r) ? 'standard' : 'attestation');
+ export const continuousCoverageNote = (r) => (continuousCoverageAnswer(r) ? null
+   : onlyNotAuto(r) ? `The intake's current insurance is ${notAutoType(r)}, not an auto policy, so whether the customer has had continuous coverage is yours to answer.`
+     : priorPolicyExpired(r) ? `The intake's current policy expired ${r.priorInsurance[0].expiration}, so whether the customer has had continuous coverage is yours to answer.`
+@@ -54,8 +60,8 @@ export const continuousCoverageNote = (r) => (continuousCoverageAnswer(r) ? null
+ // The current policy's limit and expiration date, asked once currently insured: a blank box (or a
+ // remark in the date box) is the agent's, named, never typed. With only a non-auto policy on the
+ // intake its limit and date aren't an auto policy's, so both are the agent's. With "NO POP", if
+-// the agent answers Yes to currently insured, follow-up boxes fill from the intake as if POP exists
+-// (TNI, 2026-12-08).
++// the agent answers Yes to currently insured, follow-up boxes fill from the intake as if POP exists,
++// unless its expiration date has passed: then both are the agent's, with a note why (TNI, 2026-12-08).
+ // The intake's current limit, unless it is the form's "Other" (a limit it doesn't list): that names
+ // no amount, so the limit is the agent's (W45-06: the fill looked for a Progressive option "Other").
+ const OTHER_LIMIT = /^other$/i;
+@@ -64,11 +70,13 @@ export const priorLimit = (r) => {
+   return limit && !OTHER_LIMIT.test(limit) ? limit : null;
+ };
+ // `key` is the intake's box: 'limit' or 'expiration'.
+-export const priorBoxValue = (key) => (r) => (onlyNotAuto(r) ? null : key === 'limit' ? priorLimit(r) : r.priorInsurance?.[0]?.expiration ?? null);
++export const priorBoxValue = (key) => (r) => (onlyNotAuto(r) || noPopExpired(r) ? null : key === 'limit' ? priorLimit(r) : r.priorInsurance?.[0]?.expiration ?? null);
+ export const priorBoxIgnored = (r) => !currentlyInsured(r) && !priorUnknown(r);
+-// A non-auto policy's limit and date aren't an auto policy's: the box is the agent's (a fact), not the intake's.
+-export const priorBoxSource = (r) => (onlyNotAuto(r) ? 'fact' : 'intake');
++// A non-auto policy's limit and date aren't an auto policy's, nor an expired "NO POP" entry's a
++// current policy's: the box is the agent's (a fact), not the intake's.
++export const priorBoxSource = (r) => (onlyNotAuto(r) || noPopExpired(r) ? 'fact' : 'intake');
+ export const priorBoxNote = (r, key) => (onlyNotAuto(r) ? `The intake's current insurance is ${notAutoType(r)}, not an auto policy: if the customer has auto insurance, enter its ${key === 'limit' ? 'limit' : 'expiration date'} yourself.`
++  : noPopExpired(r) ? noPopExpiredNote(r, key === 'limit' ? 'current bodily injury limit' : 'current policy\'s expiration date')
+   : !currentlyInsured(r) && !onlyNoPop(r) ? null
+     : key === 'limit' && OTHER_LIMIT.test(String(r.priorInsurance?.[0]?.limit ?? '').trim()) ? 'The intake\'s current insurance limit is "Other", with no amount: answer it yourself.'
+       : key === 'limit' && !r.priorInsurance?.[0]?.limit ? 'The intake\'s current insurance has no limit: answer it yourself.'
+diff --git a/src/carriers/geico.js b/src/carriers/geico.js
+index 3b9de72..0e94453 100644
+--- a/src/carriers/geico.js
++++ b/src/carriers/geico.js
+@@ -56,6 +56,7 @@ import { garagingIs } from '../answers/state.js';
+ import { militaryCourse } from '../answers/courses.js';
+ import { filingsIntent } from '../answers/filings.js';
+ import { phoneNote } from '../answers/contact.js';
++import { noPopExpired, noPopExpiredNote } from '../answers/insurance.js';
+ import { isLongHaul, parseRadius, cdlStandard, cdlAnswer, ntlNoDotFilings, ntlUndecided, ntlDotFilingsHold, ntlHeld as held, ntlHoldOr as holdOr, insurerTenure, tenureBand } from '../normalize.js';
+ import { vinUnreadable } from '../shared/parse.js';
+ import { streetLine, streetMatchTokens, streetParts, unitParts, zip5, zipNote } from '../shared/address.js';
+@@ -704,7 +705,9 @@ const yearsWithInsurer = (r) => {
+   const t = longerTenure(r);
+   return t ? tenureBand(t, GEICO_TENURE) : '1-3 Years';
+ };
+-const yearsSource = (r) => (!yearsWithInsurer(r) ? 'fact' : longerTenure(r) || noPopWithExp(r) ? 'derived' : 'standard');
++// 1-3 Years for "NO POP" with an unexpired date is TNI's standard, not read from the intake (the
++// maintainer, 2026-12-08); a longer time the notes give is derived from them.
++const yearsSource = (r) => (!yearsWithInsurer(r) ? 'fact' : longerTenure(r) ? 'derived' : 'standard');
+ const anyPriorBox = (p) => !!p && ['type', 'carrier', 'limit', 'expiration'].some((k) => p[k] != null && String(p[k]).trim() !== '');
+ const currentAutoNote = (r) => (currentAuto(r) != null ? null
+   : noProofOfPrior(prior(r)) ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior): answer whether the customer has personal or commercial auto insurance yourself.`
+@@ -719,6 +722,8 @@ const yearsNote = (r) => (yearsWithInsurer(r) ? null
+ // The current bodily injury limits, from the intake's limit, when there is a current auto policy
+ // or "NO POP" (if the agent answers Yes to currently insured, proceed as if POP exists; TNI, 2026-12-08):
+ // each intake option to GEICO's, exactly. $500K/$1M and Other have no GEICO match; none is "closest".
++// A "NO POP" entry whose expiration date has passed fills none: the limit is the agent's, with a
++// note why (TNI, 2026-12-08).
+ const BI_LIMITS = {
+   'State Minimum': 'State Minimum',
+   '$25K/$50K': '$25,000/$50,000 or $50,000 CSL',
+@@ -730,11 +735,14 @@ const BI_LIMITS = {
+   '$750K CSL': '$750,000/$750,000 or $750,000 CSL',
+   '$1M CSL': '$1,000,000/$1,000,000 or $1,000,000 CSL',
+ };
+-const currentBi = (r) => (currentAuto(r) === 'Yes' || noProofOfPrior(prior(r)) ? BI_LIMITS[String(prior(r)?.limit ?? '').trim()] ?? null : null);
++const currentBi = (r) => (!noPopExpired(r) && (currentAuto(r) === 'Yes' || noProofOfPrior(prior(r))) ? BI_LIMITS[String(prior(r)?.limit ?? '').trim()] ?? null : null);
+ const currentBiNote = (r) => (currentBi(r) != null ? null
+-  : (currentAuto(r) === 'Yes' || noProofOfPrior(prior(r))) && prior(r)?.limit ? `The intake's current limit ${quote(prior(r).limit, 30)} has no exact match in GEICO's list: pick it yourself.`
+-    : currentAuto(r) === 'Yes' || noProofOfPrior(prior(r)) ? 'The intake\'s current insurance has no limit: answer it yourself.'
+-      : 'The intake has no current auto policy limit GEICO lists: answer it yourself.');
++  : noPopExpired(r) ? noPopExpiredNote(r, 'current bodily injury limits')
++    : (currentAuto(r) === 'Yes' || noProofOfPrior(prior(r))) && prior(r)?.limit ? `The intake's current limit ${quote(prior(r).limit, 30)} has no exact match in GEICO's list: pick it yourself.`
++      : currentAuto(r) === 'Yes' || noProofOfPrior(prior(r)) ? 'The intake\'s current insurance has no limit: answer it yourself.'
++        : 'The intake has no current auto policy limit GEICO lists: answer it yourself.');
++// The expired "NO POP" entry's limit is no current policy's: the agent's alone (a fact, never suggested).
++const currentBiSource = (r) => (noPopExpired(r) ? 'fact' : 'derived');
+ // "What kind of liability insurance does the customer currently have to cover their business?" GL
+ // for a current general liability policy on the intake. You marking that the client has GL
+ // (coverage.hasGl) doesn't say GL or a business owner's policy: the agent's. Otherwise TNI's
+@@ -1467,7 +1475,7 @@ export const geico = {
+       { concept: 'prior.tenure', field: 'GiveYearsWithCurrentAutoInsurer', ask: 'How long has the customer been with their current auto insurance company?', tni: 'geico.years-with-insurer', name: 'Years with the current auto insurer (1-3 with a current policy)', kind: 'choice',
+         source: yearsSource, value: yearsWithInsurer, note: yearsNote },
+       { concept: 'prior.limit', field: 'GiveCurrentBodilyInjuryLimits', ask: 'What bodily injury limits does the customer currently have on their vehicle insurance?', path: 'priorInsurance[0].limit', name: 'Current bodily injury limits',
+-        kind: 'choice', source: 'derived', value: currentBi, note: currentBiNote },
++        kind: 'choice', source: currentBiSource, value: currentBi, note: currentBiNote },
+       { concept: 'prior.other-coverages', field: 'GiveOtherLiabilityInsurance', ask: 'What kind of liability insurance does the customer currently have to cover their business?', tni: 'geico.other-liability', name: 'Liability insurance the business has (None unless the notes say)',
+         kind: 'choice', source: otherLiabilitySource, clientFact: true, value: otherLiability, note: otherLiabilityNote },
+       // TNI (2026-10-21): No for every intake.
+diff --git a/src/carriers/progressive.js b/src/carriers/progressive.js
+index 9122bd3..d2e5920 100644
+--- a/src/carriers/progressive.js
++++ b/src/carriers/progressive.js
+@@ -1008,8 +1008,9 @@ export const progressive = {
+       { concept: 'prior.currently-insured', tni: 'progressive.currently-insured', q: '81', source: currentlyInsuredSource, field: 'MoreBusinessInput.HasCurrentInsurancePolicy', ask: 'Is the customer currently insured?', name: 'Currently insured', kind: 'bool', value: currentlyInsuredAnswer, note: currentlyInsuredNote },
+       // TNI (2026-10-10; 2026-12-08 for NO POP): Yes when the intake shows the customer currently
+       // insured ("more than a year is always Yes"), or for "NO POP" when a valid, unexpired
+-      // expiration date is on the intake; otherwise the agent's. Yes reveals the current BI limit
+-      // (95; live run 2026-10-10: left blank until the agent answered this).
++      // expiration date is on the intake (both TNI standards); otherwise the agent's. Yes reveals
++      // the current BI limit (95; live run 2026-10-10: left blank until the agent answered this),
++      // which, with its date (9D), is the agent's for a "NO POP" entry already expired.
+       { concept: 'prior.continuous', q: '83', tni: 'progressive.continuous-coverage', source: continuousCoverageSource, field: 'MoreBusinessInput.HasContinuousCoverage', ask: 'Has the customer had continuous coverage?', name: 'Continuous coverage (Yes when currently insured)', kind: 'bool',
+         value: continuousCoverageAnswer,
+         note: continuousCoverageNote },
+diff --git a/test/panel/guardian.test.jsx b/test/panel/guardian.test.jsx
+index ec962b7..1924185 100644
+--- a/test/panel/guardian.test.jsx
++++ b/test/panel/guardian.test.jsx
+@@ -331,9 +331,8 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
+     expect(guardianCardFromResult({ clean: true, findings: [], riskScore: 0, riskConfidence: 0.9, checked: 3 })).toBeNull();
+   });
+ 
+-  test('dismissed and previously shown findings stay suppressed across later pages of the same quote', async () => {
++  test('a shown finding not dismissed is shown again on later pages; a dismissed one stays hidden for the quote', async () => {
+     const dismissedCodes = new Set();
+-    const shownCodes = new Map();
+     const finding = {
+       code: 'guardian.contradiction.driver-exclusion',
+       category: 'contradiction',
+@@ -356,7 +355,6 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
+     }));
+ 
+     const cards1 = [];
+-    let dismissAction = null;
+     await runQuoteAudit({
+       record: { drivers: [{ first: 'Sam', last: 'Lee' }] },
+       frames: [{ filled: [{ key: 'k-drv', label: 'Owner drives', now: 'No' }] }],
+@@ -364,17 +362,14 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
+       cfg: { on: true, decisionsReady: true },
+       auditQuote,
+       dismissedCodes,
+-      shownCodes,
+       onDismiss: () => {},
+-      onCard: (card) => {
+-        cards1.push(card);
+-        dismissAction = card?.actions?.[0]?.onClick ?? null;
+-      },
++      onCard: (card) => cards1.push(card),
+     });
+     expect(cards1).toHaveLength(1);
+ 
+-    // Navigating to a later page of the same quote suppresses the already-shown contradiction.
++    // A later page of the same quote shows the contradiction again: it was shown, never dismissed.
+     const cards2 = [];
++    let dismissAction = null;
+     await runQuoteAudit({
+       record: { drivers: [{ first: 'Sam', last: 'Lee' }] },
+       frames: [{ filled: [{ key: 'k-veh', label: 'Vehicle Ownership', now: 'Owned' }] }],
+@@ -382,28 +377,33 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
+       cfg: { on: true, decisionsReady: true },
+       auditQuote,
+       dismissedCodes,
+-      shownCodes,
+       onDismiss: () => {},
+-      onCard: (card) => cards2.push(card),
++      onCard: (card) => {
++        cards2.push(card);
++        dismissAction = card?.actions?.[0]?.onClick ?? null;
++      },
+     });
+-    expect(cards2).toHaveLength(0);
++    expect(cards2).toHaveLength(1);
++    expect(cards2[0].sections[0].items[0]).toContain('Driver exclusion');
++    expect(dismissedCodes.size).toBe(0);
+ 
+-    // Clicking Dismiss suppresses it even on a re-fill of the original page.
++    // Clicking Dismiss hides it on every later page, and on a re-fill of an earlier one.
+     expect(typeof dismissAction).toBe('function');
+     dismissAction();
+-    const cards3 = [];
+-    await runQuoteAudit({
+-      record: { drivers: [{ first: 'Sam', last: 'Lee' }] },
+-      frames: [{ filled: [{ key: 'k-drv', label: 'Owner drives', now: 'No' }] }],
+-      context: { carrier: 'progressive', page: 'Drivers', active: {} },
+-      cfg: { on: true, decisionsReady: true },
+-      auditQuote,
+-      dismissedCodes,
+-      shownCodes,
+-      onDismiss: () => {},
+-      onCard: (card) => cards3.push(card),
+-    });
+-    expect(cards3).toHaveLength(0);
++    for (const [page, key, label, now] of [['Coverages', 'k-cov', 'Liability', '$1M CSL'], ['Drivers', 'k-drv', 'Owner drives', 'No']]) {
++      const cards = [];
++      await runQuoteAudit({
++        record: { drivers: [{ first: 'Sam', last: 'Lee' }] },
++        frames: [{ filled: [{ key, label, now }] }],
++        context: { carrier: 'progressive', page, active: {} },
++        cfg: { on: true, decisionsReady: true },
++        auditQuote,
++        dismissedCodes,
++        onDismiss: () => {},
++        onCard: (card) => cards.push(card),
++      });
++      expect(cards).toHaveLength(0);
++    }
+   });
+ });
+ 
+diff --git a/test/prior-insurance.test.mjs b/test/prior-insurance.test.mjs
+index b93d468..a03ada7 100644
+--- a/test/prior-insurance.test.mjs
++++ b/test/prior-insurance.test.mjs
+@@ -180,12 +180,12 @@ test('NO POP follow-ups proceed as if POP exists; continuous coverage / tenure u
+   // Progressive
+   agents(byQ(dated.record, '81'));
+   assert.deepEqual([byQ(dated.record, '81').source, byQ(dated.record, '81').manualOnly], ['fact', true]);
+-  assert.deepEqual([byQ(dated.record, '83').value, byQ(dated.record, '83').source], [true, 'derived']);
++  assert.deepEqual([byQ(dated.record, '83').value, byQ(dated.record, '83').source], [true, 'standard']);
+   assert.deepEqual([byQ(dated.record, '95').ignore, byQ(dated.record, '95').value, byQ(dated.record, '95').source], [false, '$100K/$300K', 'intake']);
+   assert.deepEqual([byQ(dated.record, '9D').ignore, byQ(dated.record, '9D').value, byQ(dated.record, '9D').source], [false, '12/31/2026', 'intake']);
+   // GEICO
+   agents(geicoStep(dated.record, GEICO.auto));
+-  assert.deepEqual([geicoStep(dated.record, GEICO.years).value, geicoStep(dated.record, GEICO.years).source], ['1-3 Years', 'derived']);
++  assert.deepEqual([geicoStep(dated.record, GEICO.years).value, geicoStep(dated.record, GEICO.years).source], ['1-3 Years', 'standard']);
+   assert.equal(geicoStep(dated.record, GEICO.bi).value, '$100,000/$300,000');
+   // AmWINS disclosure still omits NO POP.
+   assert.doesNotMatch(disclosure(dated.record), /POP|prior/i);
+@@ -210,6 +210,15 @@ test('NO POP follow-ups proceed as if POP exists; continuous coverage / tenure u
+   assert.match(byQ(expired.record, '83').note, /expired 01\/15\/2026/i);
+   agents(geicoStep(expired.record, GEICO.years));
+   assert.match(geicoStep(expired.record, GEICO.years).note, /expired/i);
++  // The expired entry fills no BI limit or date (TNI, 2026-12-08): the agent's, with a note why.
++  for (const q of ['95', '9D']) {
++    agents(byQ(expired.record, q));
++    assert.deepEqual([byQ(expired.record, q).source, byQ(expired.record, q).ignore], ['fact', false], q);
++    assert.match(byQ(expired.record, q).note, /01\/15\/2026 has passed/);
++  }
++  agents(geicoStep(expired.record, GEICO.bi));
++  assert.equal(geicoStep(expired.record, GEICO.bi).source, 'fact');
++  assert.match(geicoStep(expired.record, GEICO.bi).note, /01\/15\/2026 has passed/);
+ });
+ 
+ // The maintainer, 2026-11-07 (audit DATA-02): a policy expired by today's date (the day the intake

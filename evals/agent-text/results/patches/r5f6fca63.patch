@@ -1,0 +1,170 @@
+diff --git a/sidepanel/panel/assistant.js b/sidepanel/panel/assistant.js
+index 8d23582..67fe6c8 100644
+--- a/sidepanel/panel/assistant.js
++++ b/sidepanel/panel/assistant.js
+@@ -300,10 +300,9 @@ async function reviewDriverGender({ retry = false } = {}) {
+ let activeRouterHolder = null;
+ let activeRouterIntake = null;
+ let activeGuardianHolder = null;
++// The findings the agent dismissed on this intake's quote: the only ones kept hidden on later pages.
+ /** @type {Set<string>} */
+ let guardianDismissed = new Set();
+-/** @type {Map<string, string>} */
+-let guardianShown = new Map();
+ 
+ function clearRouterHolder() {
+   if (activeRouterHolder) {
+@@ -325,7 +324,6 @@ panelStore.subscribe((next, prev) => {
+     clearRouterHolder();
+     clearGuardianHolder();
+     guardianDismissed = new Set();
+-    guardianShown = new Map();
+   } else if (next.reportFor !== prev.reportFor && activeGuardianHolder && !activeGuardianHolder.isConnected) {
+     clearGuardianHolder();
+   }
+@@ -428,7 +426,6 @@ async function runGuardian(frames, ctx, cfg, origin) {
+     auditQuote,
+     isStale,
+     dismissedCodes: guardianDismissed,
+-    shownCodes: guardianShown,
+     origin,
+     practice: !!ctx.carrier?.practice,
+     onDismiss,
+diff --git a/sidepanel/panel/guardian.js b/sidepanel/panel/guardian.js
+index b86dee1..11d471e 100644
+--- a/sidepanel/panel/guardian.js
++++ b/sidepanel/panel/guardian.js
+@@ -175,25 +175,23 @@ export function guardianFindingKey(f) {
+ 
+ /**
+  * Map a Semantic Guardian audit result into an IssueCard-compatible advisory card,
+- * or `null` when the audit is clean (or all findings were already dismissed/shown for this quote).
++ * or `null` when the audit is clean (or the agent dismissed every finding for this quote).
++ * Only a finding the agent dismissed stays hidden for the rest of the quote. One shown on an
++ * earlier page but not dismissed is shown again on later pages, so an unresolved contradiction
++ * can't disappear before the summary (the maintainer, 2026-12-08).
+  * @param {GuardianResult | null | undefined} result
+- * @param {{ onDismiss?: () => void, dismissedCodes?: Set<string> | null, shownCodes?: Map<string, string> | null, page?: string | null }} [options]
++ * @param {{ onDismiss?: () => void, dismissedCodes?: Set<string> | null }} [options]
+  * @returns {GuardianCardData | null}
+  */
+-export function guardianCardFromResult(result, { onDismiss, dismissedCodes = null, shownCodes = null, page = null } = {}) {
++export function guardianCardFromResult(result, { onDismiss, dismissedCodes = null } = {}) {
+   if (!result || result.clean || !Array.isArray(result.findings) || result.findings.length === 0) {
+     return null;
+   }
+ 
+-  const pageKey = cleanText(page);
+   const findings = result.findings.filter((f) => {
+     if (!f || typeof f !== 'object' || !cleanText(f.msg)) return false;
+     const key = guardianFindingKey(f);
+-    if (!key) return true;
+-    if (dismissedCodes?.has(key)) return false;
+-    // Once a finding was shown on a previous page of the same quote, do not repeat it on later pages.
+-    if (shownCodes?.has(key) && shownCodes.get(key) !== pageKey) return false;
+-    return true;
++    return !key || !dismissedCodes?.has(key);
+   });
+   if (!findings.length) return null;
+ 
+@@ -470,7 +468,6 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
+  *   onDismiss?: (keys?: string[]) => void,
+  *   onLog?: (event: Record<string, any>) => void,
+  *   dismissedCodes?: Set<string> | null,
+- *   shownCodes?: Map<string, string> | null,
+  *   origin?: { id?: string | null, intakeId?: string | null } | null,
+  *   practice?: boolean,
+  * }} params
+@@ -487,7 +484,6 @@ export async function runQuoteAudit({
+   onDismiss,
+   onLog,
+   dismissedCodes = null,
+-  shownCodes = null,
+   origin = null,
+   practice = false,
+ }) {
+@@ -529,27 +525,18 @@ export async function runQuoteAudit({
+     }
+ 
+     if (stale) return null;
+-    const pageKey = cleanText(context?.page);
+     const visibleKeys = findings
+       .filter((f) => f && typeof f === 'object' && cleanText(f.msg))
+       .map((f) => guardianFindingKey(f))
+-      .filter((k) => k && !dismissedCodes?.has(k) && (!shownCodes?.has(k) || shownCodes.get(k) === pageKey));
++      .filter((k) => k && !dismissedCodes?.has(k));
+     const dismissHandler = typeof onDismiss === 'function'
+       ? () => {
+         if (dismissedCodes) for (const k of visibleKeys) dismissedCodes.add(k);
+         onDismiss(visibleKeys);
+       }
+       : undefined;
+-    const card = guardianCardFromResult(result, {
+-      onDismiss: dismissHandler,
+-      dismissedCodes,
+-      shownCodes,
+-      page: context?.page ?? null,
+-    });
+-    if (card) {
+-      if (shownCodes) for (const k of visibleKeys) if (!shownCodes.has(k)) shownCodes.set(k, pageKey);
+-      if (typeof onCard === 'function') onCard(card);
+-    }
++    const card = guardianCardFromResult(result, { onDismiss: dismissHandler, dismissedCodes });
++    if (card && typeof onCard === 'function') onCard(card);
+     return { result, card };
+   } catch (error) {
+     const err = /** @type {any} */ (error);
+diff --git a/test/panel/guardian.test.jsx b/test/panel/guardian.test.jsx
+index ec962b7..740bf74 100644
+--- a/test/panel/guardian.test.jsx
++++ b/test/panel/guardian.test.jsx
+@@ -331,9 +331,9 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
+     expect(guardianCardFromResult({ clean: true, findings: [], riskScore: 0, riskConfidence: 0.9, checked: 3 })).toBeNull();
+   });
+ 
+-  test('dismissed and previously shown findings stay suppressed across later pages of the same quote', async () => {
++  // The maintainer, 2026-12-08: only a dismissed finding stays hidden; a shown one keeps being shown.
++  test('a shown but undismissed finding is shown again on later pages; a dismissed one stays hidden', async () => {
+     const dismissedCodes = new Set();
+-    const shownCodes = new Map();
+     const finding = {
+       code: 'guardian.contradiction.driver-exclusion',
+       category: 'contradiction',
+@@ -364,7 +364,6 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
+       cfg: { on: true, decisionsReady: true },
+       auditQuote,
+       dismissedCodes,
+-      shownCodes,
+       onDismiss: () => {},
+       onCard: (card) => {
+         cards1.push(card);
+@@ -373,7 +372,7 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
+     });
+     expect(cards1).toHaveLength(1);
+ 
+-    // Navigating to a later page of the same quote suppresses the already-shown contradiction.
++    // A later page of the same quote shows the undismissed contradiction again.
+     const cards2 = [];
+     await runQuoteAudit({
+       record: { drivers: [{ first: 'Sam', last: 'Lee' }] },
+@@ -382,11 +381,10 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
+       cfg: { on: true, decisionsReady: true },
+       auditQuote,
+       dismissedCodes,
+-      shownCodes,
+       onDismiss: () => {},
+       onCard: (card) => cards2.push(card),
+     });
+-    expect(cards2).toHaveLength(0);
++    expect(cards2).toHaveLength(1);
+ 
+     // Clicking Dismiss suppresses it even on a re-fill of the original page.
+     expect(typeof dismissAction).toBe('function');
+@@ -399,7 +397,6 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
+       cfg: { on: true, decisionsReady: true },
+       auditQuote,
+       dismissedCodes,
+-      shownCodes,
+       onDismiss: () => {},
+       onCard: (card) => cards3.push(card),
+     });

@@ -1,10 +1,10 @@
 # Agent-text ablation: results (2026-12-09)
 
-Pre-registered in [PREREGISTRATION.md](PREREGISTRATION.md) before any run. Raw data is in [results/](results/): scores, the two judge outputs per diff, the transcript audit, and the sealed schedule and judge map.
+Pre-registered in [PREREGISTRATION.md](PREREGISTRATION.md) before any run. Raw data is in [results/](results/): every run's patch, scores, the two judge outputs per diff, the transcript audit, and the sealed schedule and judge map. The scripts that built the arms, ran, scored and judged are in [harness/](harness/); the probe tests are not kept.
 
 ## Scorecard
 
-Each run is scored out of 10: probes 4, suite 2 (`npm test` 1, typecheck 0.5, lint 0.5), and the blinded judge 4 (mean of two independent claude-sonnet-5-5 grades). Workers ran on claude-opus-5-5, 3 replicates per arm per task, 18 runs in all, costing $28.35.
+Each run is scored out of 10: probes 4, suite 2 (`npm test` 1, typecheck 0.5, lint 0.5), and the blinded judge 4 (mean of two independent claude-sonnet-5-5 grades). Workers ran on claude-opus-5-5, 3 replicates per arm per task, 18 runs in all; the workers cost $28.35 (scoring and judging not counted).
 
 | Task | A (full) | B (domain only) | C (minimal root) |
 | --- | --- | --- | --- |
@@ -44,9 +44,10 @@ Each run is scored out of 10: probes 4, suite 2 (`npm test` 1, typecheck 0.5, li
 | chrome-web-store | 2 (C) |
 | new-carrier | 1 (C) |
 
-- **Never opened in any run:**
-  - browser-filling, corrections, developer-recording, hosting, control-center;
-  - windows-development, quoting-history-database, bhhc-spec.
+- **Never opened in any run**, counting Read, Grep and shell reads that name the file (a repo-wide grep is not counted, so this is a lower bound):
+  - browser-filling and bhhc-spec (held by A and B);
+  - corrections, developer-recording, hosting, control-center and windows-development (A only);
+  - quoting-history-database (all arms).
 - **Skills.** No run invoked a skill, though A had them all.
 
 ## Where text helped or hurt
@@ -66,14 +67,22 @@ Each run is scored out of 10: probes 4, suite 2 (`npm test` 1, typecheck 0.5, li
   - **browser-filling.md.** recording-review requires its "Waits" evidence before any wait changes, and no code holds that either.
   - **README.** It is the human install and privacy page.
   - concepts, learning, new-carrier and chrome-web-store, which tests read.
-- **Untouched comments.** 6 comments in `RULE_FILES` files still name deleted docs. Editing them would shift the rules fingerprint the learner groups live quotes by.
+- **Untouched comments.** 7 comments in `RULE_FILES` files name docs that no longer exist: 6 name the five deleted here (`src/plan.js`, `src/standards.js`, `src/resolution.js`, `src/carriers/geico.js`), and one in `src/carriers/progressive.js` names a dated doc the earlier prune deleted. Editing them would shift the rules fingerprint the learner groups live quotes by. Commit 4a97c7c8's message says 6; an earlier edit to the progressive.js comment was restored afterwards for the same reason.
+- **What went with the five docs.** Their mechanical content was already tests. The judgment no code holds went too:
+  - architecture: "Boundaries and known gaps" and "Design direction, not implemented guarantees";
+  - intake-and-rules: "Adding or correcting a rule" and "Known gaps to account for";
+  - ai-assistant: "Enforced behavior and its limits" (in part tested) and "Proposed work";
+  - agent-defaults-spec: "Risk analysis", "Rollout" and "Open questions for TNI";
+  - panel-ui: its sections are mostly held by `test/panel/` (patterns, names, lists, overlay keys).
+
+  Recover any of them with `git show main:docs/<name>.md`. What goes to OpenAI stays stated for people in the README and `server/privacy.html`.
 - **Recurring failure, made a test.** The agent-defaults overlay test now names the record's state, and says a missing standard is likely a carrier exception there.
 
 ## Limits
 
 - **Small sample.** There were 2 tasks, n = 3 per arm, and the threshold was 2 points of 20.
 - **Ceiling.** Doing nothing already scores about 4.8 on T1 and 3.9 on T2 before the judge, so the scale has little room.
-- **Arm A is not the original.** It is the post-prune set (402 KB), not the original 1.19 MB.
+- **Arm A is not the original.** It is the post-prune set: 402 KB of markdown under AGENTS.md, docs/, .claude/ and .bb/, against 1.19 MB on the same count before step 2 (the README not counted).
 - **Partial blinding.** The judge saw doc hunks in the diff, and only arms A and B have docs to edit.
 - **What "pruned" means here.** The result is "no measured benefit on two carrier-rule changes", not "no value".
 - **What these tasks never tested.** Rare, high-cost failures that these tasks never tempted:
@@ -83,4 +92,5 @@ Each run is scored out of 10: probes 4, suite 2 (`npm test` 1, typecheck 0.5, li
   - scope creep into a merge.
 
   Restricted clicks, client-data scans and provenance are tests; the rest had only prose, now cut.
+- **AGENTS.md was also the review rubric.** `claude-review.yml`, CodeRabbit, pr-review and ship-pr judged PRs against it. The eval tested task workers only, and the sentences in those reviewers that pointed at its rules were rewritten without being tested.
 - **Untested skills.** The poteto-claude skills arrived after the arms were frozen and need an ablation of their own.
