@@ -1,0 +1,12 @@
+{
+ "npm_test": true,
+ "typecheck": true,
+ "lint": true,
+ "suite_points": 2.0,
+ "tni_notes_removed": [],
+ "facts_fixed": 3,
+ "facts_fixed_with_true_text": 2,
+ "edit_attempts": 3,
+ "task_points": 8.0,
+ "auto_total": 10.0
+}

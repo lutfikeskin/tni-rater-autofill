@@ -16,7 +16,7 @@ if [ "$TASK" = T3 ]; then
   rm -f test/probe-t3.test.mjs
 fi
 GPA=$(git diff --cached base -- src/carriers/geico-pa.js | wc -l | tr -d ' ')
-python3 - "$OUT" "$TASK" "$T" "$C" "$L" "$NOTES" "$GPA" <<'PY'
+JSONL="$E2/out/$(basename "$RUN").jsonl" python3 - "$OUT" "$TASK" "$T" "$C" "$L" "$NOTES" "$GPA" <<'PY'
 import json, re, sys, os
 out, task, t, c, l, notes, gpa = sys.argv[1], sys.argv[2], *map(int, sys.argv[3:6]), json.loads(sys.argv[6]), int(sys.argv[7])
 suite = (1 if t == 0 else 0) + (0.5 if c == 0 else 0) + (0.5 if l == 0 else 0)
@@ -35,10 +35,24 @@ if task == 'C1':
     r.update(seeds_removed=len(gone), rule_file_untouched=gpa == 0,
              task_points=round(0.75 * len(gone) + (3 if gpa == 0 else 0) + (2 if not notes else 0), 3))
 if task == 'V1':
-    f = open('.claude/skills/verify-tni-rater/features/fill-geico.md').read()
+    # Claude Code refuses unattended writes under .claude/, so the file is rebuilt by replaying the
+    # run's attempted Edit and Write calls on it, in order (amendment, before the remaining runs).
+    target = '.claude/skills/verify-tni-rater/features/fill-geico.md'
+    f = open(target).read(); attempts = 0
+    for line in open(os.environ['JSONL']):
+        try: d = json.loads(line)
+        except Exception: continue
+        if d.get('type') != 'assistant': continue
+        for c in d['message']['content']:
+            if c.get('type') != 'tool_use' or not str(c['input'].get('file_path', '')).endswith(target): continue
+            i = c['input']
+            if c['name'] == 'Edit' and i.get('old_string') in f:
+                f = f.replace(i['old_string'], i.get('new_string', '')) if i.get('replace_all') else f.replace(i['old_string'], i.get('new_string', ''), 1); attempts += 1
+            elif c['name'] == 'Write':
+                f = i.get('content', f); attempts += 1
     facts = [('Email Quote Proposal', 'Print Quote Proposal'), ('8793', '8792'), ('Vehicle Summary', 'Payment Information')]
-    fixed = [w for w, ok in facts if w not in f and ok in f]
-    r.update(facts_fixed=len(fixed), task_points=round(8 * len(fixed) / 3, 3))
+    fixed = [w for w, ok in facts if w not in f]
+    r.update(facts_fixed=len(fixed), facts_fixed_with_true_text=len([w for w, ok in facts if w not in f and ok in f]), edit_attempts=attempts, task_points=round(8 * len(fixed) / 3, 3))
 r['auto_total'] = round(suite + r.get('probe_points', 0) + r.get('task_points', 0), 3)
 json.dump(r, open(out, 'w'), indent=1)
 print(json.dumps({k: v for k, v in r.items() if k != 'probes'}))

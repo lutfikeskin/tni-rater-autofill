@@ -16,7 +16,7 @@ timeout 3600 claude -p "$(cat "$PROMPT")" --model claude-opus-5-5 --output-forma
   --setting-sources project,local --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-session-persistence \
   --permission-mode acceptEdits \
   --allowedTools "Read" "Edit" "Write" "Glob" "Grep" "TodoWrite" "Skill" "Task" "Agent" \
-    "Bash(npm test:*)" "Bash(npm run lint:*)" "Bash(npm run typecheck:*)" "Bash(npm run panel:*)" "Bash(npm run package:*)" \
+    "Bash(npm test:*)" "Bash(npm run:*)" "Bash(npm run lint:*)" "Bash(npm run typecheck:*)" "Bash(npm run panel:*)" "Bash(npm run package:*)" \
     "Bash(npm run mock:*)" "Bash(npm run e2e:*)" "Bash(npm run test:*)" "Bash(npm run concepts:*)" \
     "Bash(node:*)" "Bash(npx:*)" "Bash(git status:*)" "Bash(git diff:*)" "Bash(git log:*)" "Bash(git show:*)" \
     "Bash(ls:*)" "Bash(cat:*)" "Bash(grep:*)" "Bash(rg:*)" "Bash(sed -n:*)" "Bash(head:*)" "Bash(tail:*)" "Bash(find:*)" "Bash(wc:*)" "Bash(cd:*)" \
