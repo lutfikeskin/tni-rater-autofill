@@ -52,6 +52,8 @@ When they parallelize PR fixes, give each named PR one subagent of the model the
 
 ## Skills
 
+The principle skills apply throughout: **principle-fix-root-causes** when debugging, **principle-prove-it-works** before calling anything done, **principle-outcome-oriented-execution** in a migration the maintainer planned. **maintain-verification-skill** keeps verify-tni-rater's feature map honest; **create-verification-skill** is for a new surface only.
+
 If the same workflow instruction would otherwise be repeated, propose a skill or an enforcing hook, landed as its own change. When a review skill lands, update the related skill so the steps stay shared.
 
 ## Process

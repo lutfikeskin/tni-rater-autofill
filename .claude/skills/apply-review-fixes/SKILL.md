@@ -45,7 +45,7 @@ Follow [Corrections](../../../docs/corrections.md) for every item, and read the 
 
 1. **Restate it** as expected versus actual for its scenario (carrier, page, state or product, entity, build). Separate a one-client correction from a reusable rule.
 2. **Reproduce it first** with the smallest test that fails for the right reason: a unit test in the matching file, a scrubbed fixture under `test/fixtures/`, or a synthetic intake. Never commit a raw carrier page, a client PDF or a client value; raw evidence stays in ignored `layouts/`.
-3. **Fix the layer that owns the cause**, keeping its contracts:
+3. **Fix the layer that owns the cause** (the **principle-fix-root-causes** skill), keeping its contracts:
    - exact mappings and calculations stay in code; the model only resolves a bounded choice;
    - a new question takes the existing concept of the same meaning, on any carrier, before a new catalog entry. A change to a shared answer (`src/answers/`, `src/standards.js`) reaches every question in its concept's row of `docs/concepts.md` and the functions that call it in other concepts and actions: check each, and run `npm run concepts` after a rule change;
    - agent edits stay protected, review stops and retained-value checks stay, and the never-click and never-advance limits are never widened to make a flow pass;
@@ -55,7 +55,7 @@ Follow [Corrections](../../../docs/corrections.md) for every item, and read the 
 
 ## 3. Verify
 
-Run `npm test` and the checks [Testing](../../../docs/testing.md) ("Choose checks for the change") lists for the layers touched. Then compare answers on the same inputs:
+Verify against the real artifact, not a proxy (the **principle-prove-it-works** skill). Run `npm test` and the checks [Testing](../../../docs/testing.md) ("Choose checks for the change") lists for the layers touched. Then compare answers on the same inputs:
 
 - **E2E baseline**: when a replay page's outcome changes, read `reviews/e2e-<date>.md` and explain every changed page in the PR. Accept it with `npm run e2e -- --update` only when each change is the intended one, never to turn a failure green.
 - **Benchmark** (when it ran in step 1): `npm run benchmark -- --intakes <folder> --against reviews/benchmark-base.json`. Every "now differs" and "handed to the agent" change is the intended effect, listed in the PR, or a regression to fix.

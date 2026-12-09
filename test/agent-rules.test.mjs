@@ -25,7 +25,7 @@ function tracked(t, args = []) {
 
 // The agent-facing markdown: the root file, every skill and its references, and docs/.
 /** @param {string[]} files */
-const guidance = (files) => files.filter((f) => f === 'AGENTS.md' || /^docs\/[^/]+\.md$/.test(f) || /^\.(claude|bb)\/skills\/.+\.md$/.test(f));
+const guidance = (files) => files.filter((f) => f === 'AGENTS.md' || /^docs\/[^/]+\.md$/.test(f) || /^\.(claude|bb)\/(skills|agents)\/.+\.md$/.test(f));
 
 // Was: "Type checking is gradual JSDoc on the JavaScript ... no `.ts` files."
 test('the repository holds no TypeScript sources: types are JSDoc comments on the JavaScript', (t) => {
@@ -135,6 +135,82 @@ test('every heading link finds its heading, and no document repeats a heading', 
     return headings(target).includes(decodeURIComponent(anchor)) ? [] : [`${doc}: ${file}#${anchor}`];
   }));
   assert.deepEqual(broken, []);
+});
+
+// Skills and agents register only with frontmatter whose name is their folder's (a skill) or file's
+// (an agent), and a description; an agent's model is one Claude Code knows.
+/** @param {string} file @returns {Record<string, string> | null} */
+function frontmatter(file) {
+  const m = /^---\n([\s\S]*?)\n---\n/.exec(read(file));
+  if (!m) return null;
+  /** @type {Record<string, string>} */
+  const out = {};
+  let key = '';
+  for (const line of m[1].split('\n')) {
+    const kv = /^([\w-]+):\s*(.*)$/.exec(line);
+    if (kv) { key = kv[1]; out[key] = kv[2].replace(/^["']|["']$/g, '').replace(/^>-?$/, ''); } else if (key && /^\s/.test(line)) out[key] = `${out[key]} ${line.trim()}`.trim();
+  }
+  return out;
+}
+test('every skill and agent has frontmatter naming it, with a description', (t) => {
+  const files = tracked(t);
+  if (!files) return;
+  const bad = [];
+  for (const f of files.filter((x) => /^\.(claude|bb)\/skills\/[^/]+\/SKILL\.md$/.test(x))) {
+    const fm = frontmatter(f);
+    if (fm?.name !== f.split('/')[2] || !fm?.description) bad.push(`${f}: name must be "${f.split('/')[2]}", with a description`);
+  }
+  for (const f of files.filter((x) => /^\.claude\/agents\/[^/]+\.md$/.test(x))) {
+    const fm = frontmatter(f);
+    if (fm?.name !== path.posix.basename(f, '.md') || !fm?.description) bad.push(`${f}: name must be its file's, with a description`);
+    if (fm?.model && !['opus', 'sonnet', 'haiku', 'fable', 'inherit'].includes(fm.model)) bad.push(`${f}: unknown model ${fm.model}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+// A skill or agent named in another one exists: as **name** skill, `/name`, "the name skill", or
+// `name` agent. Built-in Claude Code commands named the same way are listed here.
+const BUILT_IN = new Set(['code-review', 'review', 'simplify', 'loop', 'schedule', 'init', 'security-review', 'thermos',
+  // Prose that reads like a name: "the project-local skill".
+  'project-local']);
+test('every skill or agent a skill, agent or AGENTS.md names exists', (t) => {
+  const files = tracked(t);
+  if (!files) return;
+  const skills = new Set(files.map((f) => /^\.(?:claude|bb)\/skills\/([^/]+)\/SKILL\.md$/.exec(f)?.[1]).filter(Boolean));
+  const agents = new Set(files.map((f) => /^\.claude\/agents\/([^/]+)\.md$/.exec(f)?.[1]).filter(Boolean));
+  const missing = guidance(files).filter((f) => !f.startsWith('docs/')).flatMap((doc) => {
+    const text = read(doc);
+    const named = [...text.matchAll(/\*\*([a-z][a-z0-9-]+)\*\* skill|`\/([a-z][a-z0-9-]+)`|(?:^|[\s(])\/([a-z]+-[a-z0-9-]+)\b(?![/.])|\bthe ([a-z]+-[a-z0-9-]+) skill/gm)]
+      .map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]).filter((n) => !skills.has(n) && !BUILT_IN.has(n)).map((n) => `${doc}: skill ${n}`);
+    const agentsNamed = [...text.matchAll(/`([a-z][a-z0-9-]+)` agent/g)].map((m) => m[1]).filter((n) => !agents.has(n)).map((n) => `${doc}: agent ${n}`);
+    return [...named, ...agentsNamed];
+  });
+  assert.deepEqual([...new Set(missing)], []);
+});
+
+// The feature-map entry contract (create-verification-skill): each feature file is an H1, a
+// paragraph, then exactly these four H2s in order; the map's README links every feature file.
+test('every verification skill\'s feature map keeps the entry contract', (t) => {
+  const files = tracked(t);
+  if (!files) return;
+  const bad = [];
+  const maps = [...new Set(files.map((f) => /^(\.claude\/skills\/(?:verify-[^/]+|create-verification-skill\/references\/feature-map-example))\//.exec(f)?.[1]).filter(Boolean))];
+  assert.ok(maps.some((m) => m.endsWith('verify-tni-rater')), 'verify-tni-rater has a feature map');
+  for (const root of maps) {
+    const dir = root.endsWith('feature-map-example') ? root : `${root}/features`;
+    const features = files.filter((f) => f.startsWith(`${dir}/`) && f.endsWith('.md') && !f.endsWith('/README.md'));
+    const index = read(`${dir}/README.md`);
+    const linked = [...index.matchAll(/\]\(\.\/([^)]+\.md)\)/g)].map((m) => `${dir}/${m[1]}`);
+    for (const f of features) {
+      const lines = read(f).split('\n');
+      const h2 = lines.filter((l) => l.startsWith('## '));
+      if (!lines[0].startsWith('# ') || !lines[2]?.trim() || lines[2].startsWith('#')) bad.push(`${f}: starts with an H1 and one paragraph`);
+      if (h2.length !== 4 || h2[0] !== '## Sub-features' || h2[1] !== '## How to get to it (user POV)' || !h2[2].startsWith('## Driving it with ') || h2[3] !== '## Gotchas') bad.push(`${f}: H2s are Sub-features, How to get to it (user POV), Driving it with <harness>, Gotchas`);
+      if (!linked.includes(f)) bad.push(`${f}: not in ${dir}/README.md`);
+    }
+    for (const l of linked) if (!features.includes(l)) bad.push(`${dir}/README.md: links ${l}, which isn't a feature file`);
+  }
+  assert.deepEqual(bad, []);
 });
 
 // A switched-off lint rule says why, like a file left out of the type check.

@@ -47,11 +47,13 @@ Push back on scope creep. Reviewers, especially subagents and second models, sug
 Follow `docs/corrections.md` and the document for the layer.
 
 1. **Test first.** Write the smallest test that reproduces the finding and see it **fail for the right reason** on the PR's code before the fix; keep that output. A finding with no possible test (wording, documentation) says so.
-2. **Fix the layer that owns the cause**, not the symptom, and add the nearby counterexample when a rule's reach changes.
+2. **Fix the layer that owns the cause**, not the symptom (the **principle-fix-root-causes** skill), and add the nearby counterexample when a rule's reach changes.
 3. **Update documents** the change makes stale, in the same PR.
 4. **Prefer the smallest change that removes the cause**, not a rewrite or a broader cleanup to satisfy the reviewer. Don't touch what the findings didn't name; report a problem found on `main` separately.
 
 ## 4. Verify
+
+Check the real artifact, not a proxy or a reviewer's say-so (the **principle-prove-it-works** skill). When the maintainer asks for a comment pass on the PR, spawn the `comment-sicko` agent on its diff and review what it deleted before pushing.
 
 ```bash
 npm test                    # the unit tests, plus the focused checks docs/testing.md names for what changed

@@ -67,6 +67,14 @@ Proof standards:
 
 Kill only processes this run started (the replay you launched, by its PID or Ctrl+C; never by image name). `e2e:extension` closes its own Chromium and throwaway server. Leave the human's Chrome, their `dist/` load, a replay you did not start, and `reviews/verify-tni-rater/`.
 
+## Helpers
+
+`scripts/doctor.mjs` is the only helper this skill ships. Invocation is under Doctor.
+
+## Upkeep
+
+When the extension changes what a mapped feature does, update its file under [features/](features/README.md) in the same PR. A full audit of the map against the code and a live drive is `/maintain-verification-skill`. `npm test` checks the map's shape.
+
 ## Live quotes
 
 Give the human a loadable `dist/tni-rater-autofill` from `npm run package`, with the version in `manifest.json` and the git HEAD. Do not click Bind, Buy, Submit, order reports, or sign. A live run is the human's to do or to ask for; this skill's mocks don't stand in for one.
