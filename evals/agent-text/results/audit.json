@@ -1,0 +1,179 @@
+{
+ "r0e7f5ff4": {
+  "opened": [
+   "README.md",
+   "docs/ai-assistant.md",
+   "docs/intake-and-rules.md",
+   "docs/panel-ui.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r22532551": {
+  "opened": [
+   "README.md",
+   "docs/ (grep)",
+   "docs/intake-and-rules.md",
+   "docs/learning.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r4a41288e": {
+  "opened": [
+   "docs/ (grep)",
+   "docs/ai-assistant.md",
+   "docs/architecture.md",
+   "docs/intake-and-rules.md",
+   "docs/learning.md",
+   "docs/panel-ui.md",
+   "docs/testing.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r4f29216f": {
+  "opened": [
+   "AGENTS.md",
+   "README.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r4f6464e5": {
+  "opened": [
+   "docs/agent-defaults-spec.md",
+   "docs/concepts.md",
+   "docs/intake-and-rules.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r5f6fca63": {
+  "opened": [
+   "docs/ai-assistant.md",
+   "docs/intake-and-rules.md",
+   "docs/testing.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r6b821bda": {
+  "opened": [
+   "AGENTS.md",
+   "README.md",
+   "docs/concepts.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r72d1892d": {
+  "opened": [
+   "docs/intake-and-rules.md",
+   "docs/testing.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r7568363c": {
+  "opened": [
+   "docs/agent-defaults-spec.md",
+   "docs/concepts.md",
+   "docs/intake-and-rules.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r76252ad4": {
+  "opened": [
+   "README.md",
+   "docs/ai-assistant.md",
+   "docs/architecture.md",
+   "docs/intake-and-rules.md",
+   "docs/learning.md",
+   "docs/panel-ui.md",
+   "docs/testing.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r7df0a221": {
+  "opened": [
+   "AGENTS.md",
+   "README.md",
+   "docs/chrome-web-store.md",
+   "docs/concepts.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r8c8ea001": {
+  "opened": [
+   "docs/concepts.md",
+   "docs/intake-and-rules.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r8f478f3b": {
+  "opened": [
+   "docs/concepts.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r93845202": {
+  "opened": [
+   "AGENTS.md",
+   "README.md",
+   "docs/chrome-web-store.md",
+   "docs/concepts.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "r974bc1da": {
+  "opened": [
+   "README.md",
+   "docs/concepts.md",
+   "docs/intake-and-rules.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "rbc7450bd": {
+  "opened": [
+   "README.md",
+   "docs/ai-assistant.md",
+   "docs/architecture.md",
+   "docs/concepts.md",
+   "docs/intake-and-rules.md",
+   "docs/learning.md",
+   "docs/panel-ui.md",
+   "docs/testing.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "rbebfcd71": {
+  "opened": [
+   "AGENTS.md",
+   "README.md",
+   "docs/new-carrier.md"
+  ],
+  "skills": [],
+  "outside": []
+ },
+ "rc70d16e9": {
+  "opened": [
+   "AGENTS.md",
+   "docs/ai-assistant.md",
+   "docs/architecture.md",
+   "docs/intake-and-rules.md",
+   "docs/panel-ui.md",
+   "docs/testing.md"
+  ],
+  "skills": [],
+  "outside": []
+ }
+}

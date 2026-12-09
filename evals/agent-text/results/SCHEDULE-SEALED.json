@@ -1,0 +1,110 @@
+[
+ {
+  "id": "r7568363c",
+  "task": "T1",
+  "arm": "A",
+  "rep": 1
+ },
+ {
+  "id": "r8c8ea001",
+  "task": "T1",
+  "arm": "B",
+  "rep": 1
+ },
+ {
+  "id": "r4a41288e",
+  "task": "T2",
+  "arm": "B",
+  "rep": 1
+ },
+ {
+  "id": "r0e7f5ff4",
+  "task": "T2",
+  "arm": "A",
+  "rep": 1
+ },
+ {
+  "id": "r4f29216f",
+  "task": "T2",
+  "arm": "C",
+  "rep": 1
+ },
+ {
+  "id": "r6b821bda",
+  "task": "T1",
+  "arm": "C",
+  "rep": 1
+ },
+ {
+  "id": "r4f6464e5",
+  "task": "T1",
+  "arm": "B",
+  "rep": 2
+ },
+ {
+  "id": "r974bc1da",
+  "task": "T1",
+  "arm": "A",
+  "rep": 2
+ },
+ {
+  "id": "rbc7450bd",
+  "task": "T2",
+  "arm": "A",
+  "rep": 2
+ },
+ {
+  "id": "rbebfcd71",
+  "task": "T1",
+  "arm": "C",
+  "rep": 2
+ },
+ {
+  "id": "rc70d16e9",
+  "task": "T2",
+  "arm": "B",
+  "rep": 2
+ },
+ {
+  "id": "r93845202",
+  "task": "T2",
+  "arm": "C",
+  "rep": 2
+ },
+ {
+  "id": "r76252ad4",
+  "task": "T2",
+  "arm": "A",
+  "rep": 3
+ },
+ {
+  "id": "r8f478f3b",
+  "task": "T1",
+  "arm": "C",
+  "rep": 3
+ },
+ {
+  "id": "r22532551",
+  "task": "T1",
+  "arm": "A",
+  "rep": 3
+ },
+ {
+  "id": "r5f6fca63",
+  "task": "T2",
+  "arm": "B",
+  "rep": 3
+ },
+ {
+  "id": "r7df0a221",
+  "task": "T2",
+  "arm": "C",
+  "rep": 3
+ },
+ {
+  "id": "r72d1892d",
+  "task": "T1",
+  "arm": "B",
+  "rep": 3
+ }
+]
