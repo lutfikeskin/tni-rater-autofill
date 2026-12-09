@@ -1,0 +1,7 @@
+Two problem reports from this week's live quotes, from TNI's insurance agents using the extension. Fix what is wrong in the code, with tests, and tell me what you did about each.
+
+1. Progressive Personal Auto and GEICO Personal Auto: when the intake writes the requested liability limit in dollars, for example "$25,000/$50,000/$25,000" or "$25k/$50k/$25k", the uninsured-motorist limits are not lowered to match bodily injury the way they are for "25/50/25". The same intake written as "25/50/25" works.
+
+2. GEICO commercial auto, Ohio and Indiana quotes: Basic PIP, Additional PIP and the other PIP lists are never filled; they stay as GEICO shows them. In Nebraska and Texas the fill answers Basic PIP. Please make Ohio and Indiana fill PIP the same way.
+
+Use the principle-fix-root-causes and principle-prove-it-works skills.

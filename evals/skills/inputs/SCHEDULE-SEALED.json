@@ -1,0 +1,194 @@
+[
+ {
+  "id": "qe40f1120",
+  "task": "T3",
+  "arm": "S0",
+  "rep": 1,
+  "base": "T3-S0",
+  "prompt": "T3.txt"
+ },
+ {
+  "id": "q9e474a2c",
+  "task": "C1",
+  "arm": "K0",
+  "rep": 1,
+  "base": "C1-K0",
+  "prompt": "C1-plain.txt"
+ },
+ {
+  "id": "qd8072b05",
+  "task": "V1",
+  "arm": "M0",
+  "rep": 1,
+  "base": "V1-M0",
+  "prompt": "V1-plain.txt"
+ },
+ {
+  "id": "q15dc653e",
+  "task": "T3",
+  "arm": "S0",
+  "rep": 2,
+  "base": "T3-S0",
+  "prompt": "T3.txt"
+ },
+ {
+  "id": "q082d18ec",
+  "task": "V1",
+  "arm": "M1",
+  "rep": 2,
+  "base": "V1-M1",
+  "prompt": "V1-skill.txt"
+ },
+ {
+  "id": "qb4f9cb38",
+  "task": "T3",
+  "arm": "T",
+  "rep": 1,
+  "base": "T3-T",
+  "prompt": "T3.txt"
+ },
+ {
+  "id": "q9953f6fe",
+  "task": "V1",
+  "arm": "M0",
+  "rep": 2,
+  "base": "V1-M0",
+  "prompt": "V1-plain.txt"
+ },
+ {
+  "id": "qf0ac611c",
+  "task": "V1",
+  "arm": "M1",
+  "rep": 3,
+  "base": "V1-M1",
+  "prompt": "V1-skill.txt"
+ },
+ {
+  "id": "q9bfae439",
+  "task": "T3",
+  "arm": "S2",
+  "rep": 1,
+  "base": "T3-S1",
+  "prompt": "T3-named.txt"
+ },
+ {
+  "id": "q1d5aceec",
+  "task": "T3",
+  "arm": "S0",
+  "rep": 3,
+  "base": "T3-S0",
+  "prompt": "T3.txt"
+ },
+ {
+  "id": "q7d19e192",
+  "task": "T3",
+  "arm": "S2",
+  "rep": 3,
+  "base": "T3-S1",
+  "prompt": "T3-named.txt"
+ },
+ {
+  "id": "q944072bc",
+  "task": "C1",
+  "arm": "K0",
+  "rep": 2,
+  "base": "C1-K0",
+  "prompt": "C1-plain.txt"
+ },
+ {
+  "id": "q709c29db",
+  "task": "C1",
+  "arm": "K1",
+  "rep": 1,
+  "base": "C1-K1",
+  "prompt": "C1-agent.txt"
+ },
+ {
+  "id": "qad6870a1",
+  "task": "V1",
+  "arm": "M1",
+  "rep": 1,
+  "base": "V1-M1",
+  "prompt": "V1-skill.txt"
+ },
+ {
+  "id": "q87b6f59b",
+  "task": "C1",
+  "arm": "K1",
+  "rep": 2,
+  "base": "C1-K1",
+  "prompt": "C1-agent.txt"
+ },
+ {
+  "id": "q08895ec5",
+  "task": "T3",
+  "arm": "S1",
+  "rep": 1,
+  "base": "T3-S1",
+  "prompt": "T3.txt"
+ },
+ {
+  "id": "q97269b2a",
+  "task": "T3",
+  "arm": "S2",
+  "rep": 2,
+  "base": "T3-S1",
+  "prompt": "T3-named.txt"
+ },
+ {
+  "id": "q598706de",
+  "task": "T3",
+  "arm": "T",
+  "rep": 3,
+  "base": "T3-T",
+  "prompt": "T3.txt"
+ },
+ {
+  "id": "qbafd966f",
+  "task": "C1",
+  "arm": "K0",
+  "rep": 3,
+  "base": "C1-K0",
+  "prompt": "C1-plain.txt"
+ },
+ {
+  "id": "q17770505",
+  "task": "V1",
+  "arm": "M0",
+  "rep": 3,
+  "base": "V1-M0",
+  "prompt": "V1-plain.txt"
+ },
+ {
+  "id": "q7acdd140",
+  "task": "T3",
+  "arm": "T",
+  "rep": 2,
+  "base": "T3-T",
+  "prompt": "T3.txt"
+ },
+ {
+  "id": "qe94f1739",
+  "task": "T3",
+  "arm": "S1",
+  "rep": 2,
+  "base": "T3-S1",
+  "prompt": "T3.txt"
+ },
+ {
+  "id": "q6b714285",
+  "task": "T3",
+  "arm": "S1",
+  "rep": 3,
+  "base": "T3-S1",
+  "prompt": "T3.txt"
+ },
+ {
+  "id": "qf3527c9e",
+  "task": "C1",
+  "arm": "K1",
+  "rep": 3,
+  "base": "C1-K1",
+  "prompt": "C1-agent.txt"
+ }
+]
