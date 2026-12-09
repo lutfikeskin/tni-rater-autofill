@@ -6,7 +6,7 @@ Read this when an agent reports a wrong answer, missing field, stalled page, or 
 
 Start with the supplied report and affected scenario. If the task needs current central evidence, run `npm run pull`, then `npm run review`; do not download logs for unrelated edits. Locate the session, carrier, page, extension version, active entity, and preceding answers where available.
 
-Useful events are `problem_report`, `fill_run` (blockers and advancement), `fill_field` (result, reason, timing), `field_change` (agent versus page), `page_layout` (reason `recalculate`: what GEICO showed after the fill's Recalculate, see [Browser filling](browser-filling.md)), and `ai_suggest`/`ai_decision`. A layout has structure, not the client's original typed answers. Do not claim it proves a client fact or the cause of a server rejection.
+Useful events are `problem_report`, `fill_run` (blockers and advancement), `fill_field` (result, reason, timing), `field_change` (agent versus page), `page_layout` (reason `recalculate`: what GEICO showed after the fill's Recalculate, `recalcTrace`), and `ai_suggest`/`ai_decision`. A layout has structure, not the client's original typed answers. Do not claim it proves a client fact or the cause of a server rejection.
 
 | Cause | Change the relevant layer |
 | --- | --- |
@@ -29,7 +29,4 @@ If a supposed general fix depends on an unknown insurance answer, complete indep
 
 ## Related code and documentation
 
-- [review.mjs](../scripts/review.mjs), [events.mjs](../scripts/lib/events.mjs): investigation.
-- [normalize.js](../src/normalize.js), [carrier modules](../src/carriers/), [pagekit.js](../src/kit/pagekit.js), [the side panel](../sidepanel/panel/): likely correction sites.
-- Use [intake and rules](intake-and-rules.md) for answer semantics, [browser filling](browser-filling.md) for execution, or [AI assistance](ai-assistant.md) for AI behavior, according to the cause.
-- Use [learning](learning.md) only when changing how corrections become future candidates or how their evidence is recorded.
+Investigation: [review.mjs](../scripts/review.mjs), [events.mjs](../scripts/lib/events.mjs). By cause, see [browser filling](browser-filling.md) (execution) or [learning](learning.md) (only when changing how corrections become future candidates or how their evidence is recorded).

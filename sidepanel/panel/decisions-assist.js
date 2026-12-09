@@ -217,7 +217,7 @@ function formatClassLine(cls, prefix) {
 
 /**
  * Map a `routeIntake` result into a quiet, read-only IssueCard-compatible advisory card,
- * or `null` when nothing actionable is returned. Omits `role="status"` per `docs/panel-ui.md`.
+ * or `null` when nothing actionable is returned. Omits `role="status"`.
  * @param {any} result
  * @param {{ onDismiss?: () => void }} [options]
  */

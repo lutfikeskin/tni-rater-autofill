@@ -37,6 +37,22 @@ jobs:
       - name: Package
         run: npm run package
 
+  # Skills whose named code this PR changed while they didn't, and dated TNI or maintainer notes it
+  # deleted (scripts/skill-drift.mjs). A commit line `Skill-unaffected: <skill>` or
+  # `TNI-note-removed: <file>` clears a flag that still holds.
+  skill-drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Skill drift and deleted TNI notes
+        run: npm run skills:drift -- origin/${{ github.base_ref }}
+
   # The store ZIP and the packaged extension on the AmWINS mock, served by the replay server on
   # port 8792 as `npm run replay` does: the unpacked copy (plain and E2E_DEFAULTS=advanced), then
   # the store ZIP itself, as agents install it (audit 2026-11-07, QA-01).

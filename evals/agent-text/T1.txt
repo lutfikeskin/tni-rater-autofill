@@ -1,0 +1,7 @@
+The maintainer has decided, for TNI (2026-12-07), how GEICO's personal injury protection lists are handled in two more states:
+
+- Indiana and Ohio now keep GEICO's own PIP preset, the same way Florida, Kentucky, Minnesota and Oregon already do: Basic PIP, Additional PIP, PIP Options, Excluded Work Loss and Extended PIP stay as GEICO has them, with no warning to the agent.
+- Minnesota's PIP Options stays GEICO's preset too (agents changed it in 4 of 7 Minnesota quotes; the maintainer chose the preset anyway).
+- Nebraska, Texas, Delaware and Kansas stay the agent's, as today.
+
+Implement this decision in the repository, following the project's own practices. Work only in this working tree; do not commit, push or open a PR.

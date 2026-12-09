@@ -1,5 +1,5 @@
 // @ts-check
-// Agents' own defaults (docs/agent-defaults-spec.md): the module's one entry point. Everything about
+// Agents' own defaults: the module's one entry point. Everything about
 // the feature is under src/agent-defaults/ (and, from phase 5, sidepanel/panel/agent-defaults/).
 // Core code only plugs it in: the panel's planFor passes overlayFor's overlay to buildPlan, and
 // Luna's evidence passes rulebookRewriteFor's rewrite to rulebookFor. test/agent-defaults.test.mjs

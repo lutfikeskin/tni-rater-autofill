@@ -10,7 +10,7 @@ import {
 } from '../../sidepanel/panel/agent-defaults/store.js';
 import { RELEASED_TO_AGENTS, agentDefaultsOn, overlayFor } from '../../src/agent-defaults/index.js';
 
-// Agents' own defaults in the panel (docs/agent-defaults-spec.md, phase 5): Settings → Your defaults
+// Agents' own defaults in the panel: Settings → Your defaults
 // keeps the agent's profiles, and each quote asks whose defaults it fills with before anything fills.
 
 afterEach(cleanup);

@@ -1,5 +1,5 @@
 // @ts-check
-// Agents' own defaults (docs/agent-defaults-spec.md): the TNI standards an agent may replace, data
+// Agents' own defaults: the TNI standards an agent may replace, data
 // only. An override reaches only the rules whose own `std` names its id (CarrierRule `std`), never
 // everything sharing a `tni` id or concept. Taking an entry out puts that standard back to TNI's
 // everywhere; a stored default whose id isn't here is ignored.
@@ -10,6 +10,14 @@
 // `dependents`: other answers whose own TNI answer assumes this standard is TNI's (PIP declined beside
 // Medical Payments; GEICO's rental behind comprehensive and collision). When this standard is replaced
 // or asked, they become the agent's, where their own source is `standard` (overlay.js).
+//
+// Provisional, the maintainer's choices until TNI answers (2026-11-06):
+// - All five shared coverage amounts are open to agents; none is locked (a lock is `locked: true`).
+// - "Ask me" only for those five amounts, in Advanced; no workflow standard is offered, since a preset
+//   Yes or No there (hazmat, continuous coverage) would answer for every client without evidence.
+// - No per-state defaults (for example a different UM in no-fault states): later, if at all.
+// - Profiles are stored per computer (chrome.storage.local), not synced through the server.
+// - The weekly review counts an agent's defaults that differ from TNI's; it doesn't alert.
 // Owner drives and the other workflow standards are not here: other code reads their assumptions
 // straight from the record (ownerDrives() in src/answers/owner.js), which no step overlay reaches.
 

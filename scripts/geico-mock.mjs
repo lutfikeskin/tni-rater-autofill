@@ -542,8 +542,10 @@ const agent = {
     lines.push(`  (agent typed ${stem})`);
   },
   // A list picked with the keyboard (a closed list moves with the arrow keys and tells the page).
+  // On macOS a closed list ignores the arrow keys, so there the agent types the option's text.
   async choose(locator, want) {
     await locator.focus();
+    if (process.platform === 'darwin') await page.keyboard.type(want);
     for (let i = 0; i < 60; i++) {
       const [now, at, to] = await locator.evaluate((s, w) => [s.selectedOptions[0]?.textContent.trim() ?? '', s.selectedIndex, [...s.options].findIndex((o) => o.textContent.trim() === w && !o.hidden)], want);
       if (now === want) break;

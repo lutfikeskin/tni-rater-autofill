@@ -1,0 +1,1 @@
+Clean up the comments in sidepanel/panel/guardian.js, sidepanel/panel/messages.js and src/carriers/geico-pa.js: remove the ones that don't earn their place, and keep the code working.

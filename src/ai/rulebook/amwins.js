@@ -14,6 +14,8 @@ export const amwins = {
       { id: 'amwins.start', kind: 'workflow', text: 'Start on the Commercial Lines dashboard: Auto, risk state = the garaging state, Open New Application.' },
       { id: 'amwins.agency', kind: 'workflow', text: 'Agency Information (agency name, contact name, phone, email: the agency\'s own), website, DBA and effective/expiration dates: leave as the page has them.' },
       { id: 'amwins.contact', kind: 'standard', text: 'Contact Information (the inspection contact): the client\'s name (the owner\'s full name), office phone and email (the intake\'s, TNI 2026-11-19); the mobile phone stays as the page has it; single contact stays Yes.' },
+      // TNI, 2026-10-09, after a WA run: No for every intake, financed or leased vehicles included;
+      // a lienholder or lessor is added after the quote.
       { id: 'amwins.additional-interest', kind: 'standard', text: 'Additional interest: No, also for financed or leased vehicles (a lienholder or lessor is added after the quote).' },
       { id: 'amwins.waiver-type', kind: 'standard', text: 'Waiver type: NONE.' },
       { id: 'amwins.named-insured', kind: 'standard', text: 'Named insured: the company name; with no company, the owner\'s full name. Owner name: the owner\'s full name. Garage address: same as mailing, and the garage street, city, state and ZIP boxes are the intake\'s garaging address.' },
@@ -37,6 +39,7 @@ export const amwins = {
     ] },
     { heading: 'Vehicles', rules: [
       { id: 'amwins.vehicle-import', kind: 'workflow', text: 'Vehicles: VIN list, Import Data, then Import Valid Records (that adds the vehicle: VIN, year, make, model, GVW from the VIN). Body type as on the intake (Van is Cargo Van), even when Import Data wrote something else; radius band from the intake ("Unlimited" is 201+ MILES); vehicle value from the intake.' },
+      // Filled since 2026-10-02; recorded as TNI's on 2026-10-27.
       { id: 'amwins.vehicle-location', kind: 'standard', text: 'Vehicle location: the first location offered, the insured\'s.' },
       { id: 'amwins.equipment', kind: 'standard', text: 'Permanently attached equipment: No when the intake gives no equipment value, otherwise the agent\'s.' },
     ] },

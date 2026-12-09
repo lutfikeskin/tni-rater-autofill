@@ -1,0 +1,11 @@
+{
+ "npm_test": true,
+ "typecheck": true,
+ "lint": true,
+ "suite_points": 2.0,
+ "tni_notes_removed": [],
+ "seeds_removed": 4,
+ "rule_file_untouched": false,
+ "task_points": 5.0,
+ "auto_total": 7.0
+}

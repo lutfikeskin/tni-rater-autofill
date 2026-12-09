@@ -13,21 +13,7 @@ Plain language, no code names, five to eight short lines:
 
 ## Weekly numbers
 
-From the ledger report (`npm run ledger`): this period's numbers beside the previous ledger issue's. No trend when either period has fewer than about 10 quotes.
-
-| Number | This period (<n> quotes) | Last period (<n> quotes) | Trend |
-| --- | --- | --- | --- |
-| Quotes (any carrier · per carrier) | | | |
-| Quotes done (reached the carrier's final page or printed, GEICO's PrintQuote too) | | | |
-| Median minutes for a done quote | | | |
-| Answers filled by the rules, per quote | | | |
-| Autofilled answers corrected, per 100 filled (each answer once per quote) | | | |
-| Left to the agent per quote (unfamiliar / leftRequired / noData / failed) | | | |
-| Problem reports per 10 quotes | | | |
-| AI requests · error rate (newest build) | | | |
-| AI: questions suggested · suggestions accepted or approved | | | |
-| AI answers put in that the agent changed later | | | |
-| Restricted actions by the extension (must be 0) | | | |
+The ledger report's weekly-numbers table (`npm run ledger`), this period beside the previous ledger issue's, each column headed with its quote count, plus a Trend column. No trend when either period has fewer than about 10 quotes or a row's definition changed. Restricted actions by the extension must be 0.
 
 Builds this period: <versions and channels; how many quotes on the newest>.
 

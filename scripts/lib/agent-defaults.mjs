@@ -1,4 +1,4 @@
-// Agents' own defaults in the review tooling (docs/agent-defaults-spec.md, "Logging and review"): the
+// Agents' own defaults in the review tooling: the
 // one script that imports the module (src/agent-defaults/). The benchmark and the answer key replay
 // each quote with the defaults it logged, so an agent's own default never reads as "today's rules
 // differ"; the weekly signals and the rule suggestions keep answers filled with an agent's default

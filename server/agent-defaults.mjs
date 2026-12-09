@@ -1,4 +1,4 @@
-// Agents' own defaults (docs/agent-defaults-spec.md): everything the collection server knows about
+// Agents' own defaults: everything the collection server knows about
 // them, kept in this one module. index.mjs only plugs these exports in, at the places marked
 // "agent defaults" there.
 //

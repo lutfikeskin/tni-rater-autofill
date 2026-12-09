@@ -1,6 +1,6 @@
 // @ts-check
 // The quote's tab, marked with a badge on the toolbar icon for that tab, seen while it is in front,
-// so the agent sees when the quote needs them (docs/browser-filling.md, "The quote's tab's badge").
+// so the agent sees when the quote needs them.
 //
 // The panel says which tab it works and its mark (markFor, from the dock: dockFor in
 // sidepanel/panel/coordinator.js) over a port named 'tab-mark'; the service worker (background.js)

@@ -1,32 +1,34 @@
 # Luna assistance
 
-Luna assistance shows unresolved choice questions in the panel for the agent to accept or dismiss. The packaged mock intercepts OpenAI. It never sends a live provider request.
+Luna, the AI assistant, suggests answers to open choice questions for the agent to accept or turn down, and reads the intake's claims box and driver names for checks. The packaged mock intercepts OpenAI, so no request reaches a live provider.
 
 ## Sub-features
 
-- `luna-key` uses the dedicated key field when the agent pastes their own key, and the collection server path when they do not.
-- `luna-hold` holds Continue on automatic picks until the agent approves.
-- `luna-reload` keeps pending approvals across a panel reload.
-- `luna-manual` never sends facts marked for the agent only (`manualOnly`) to Luna.
-- `luna-off` sends no request and shows no intake-load check items when Suggest answers is off.
+- `luna-key`: a missing OpenAI key focuses its dedicated field (`#ai-openai-key`). The key stays in that field and never comes from legacy settings.
+- `luna-suggest`: suggestions only, while automatic selection is off. That is the default.
+- `luna-auto`: an automatic pick holds Continue until the agent approves. The approval survives a panel reload and doesn't submit.
+- `luna-reject`: a rejected pick keeps Continue held until the agent corrects the field. The correction survives a reload.
+- `luna-manual`: facts left to the agent never reach Luna. Mark done lowers "left for you" without a refill.
+- `luna-checks`: a new intake gets one claims-box review and one driver-name check (first names only). The GL and gender items say where they come from.
+- `luna-conflict`: conflicting evidence leaves the field unanswered.
 
 ## How to get to it (user POV)
 
-- Open Settings (the gear; its dot shows when the assistant needs a key) to turn suggestions off, or to use a personal OpenAI key.
-- On Review page, choose **Use this answer** or **No thanks** on a suggestion. **Approve** in the bar confirms automatic picks.
+- Open Settings (the gear; its dot shows when the assistant needs a key) to add a key or to turn suggestions off.
+- On a suggestion, choose **Use this answer** or **No thanks**. **Approve** in the bar confirms automatic picks.
 
-## Driving it with the repo harness
+## Driving it with the luna lane
 
 Preconditions:
+- `doctor.mjs luna` reports `READY luna`: a current package and Chromium.
 
-- `npm run package` has written `dist/tni-rater-autofill`.
-- Playwright Chromium is installed.
-
-- **Packaged Luna mock.** Run `npm run mock:luna`. Exit 0. The script loads the packaged extension, intercepts OpenAI, and checks the key field, the automatic-selection switch, approval hold and reload, rejection, conflicting evidence, stale responses, `manualOnly` fields, Mark done, and the intake-load checks.
-- **Proof.** Keep stdout in `reviews/verify-tni-rater/luna-assistance/stdout.txt`. Exit 0. Label the proof `Luna mock`. It does not measure live accuracy or billed tokens.
+Steps:
+- **Run.** `npm run mock:luna -- <evidence-dir>/luna > <evidence-dir>/luna-assistance.txt`. It takes about 1 minute.
+- **Proof.** Exit 0, and stdout ends `Luna mock: <n> checks passed.`. The folder gets `summary.json` and `luna-settings.png`, `luna-settings-narrow.png` and `luna-intake-checks.png`. Label it "Luna mock".
+- **Failure.** Exit 1. The folder gets `failure.png` and `failure.json`. Without a folder argument they go to a temporary folder.
 
 ## Gotchas
 
-- Do not run `npm run ai:eval -- --live` as this feature. Live eval needs `OPENAI_API_KEY` and is a separate, explicit ask.
-- The mock blanks the Server setting so uploads stay off. `e2e:extension` uses a throwaway local server instead. Do not mix the two setups in one Chrome profile.
-- Committed eval cases are synthetic. They are not expert-reviewed accuracy.
+- **Not the live eval.** `npm run ai:eval -- --live` is not this feature. It needs a real `OPENAI_API_KEY`, and running it is a separate, explicit ask.
+- **Server setting.** The mock blanks Server so nothing uploads. `e2e:extension` uses a throwaway local server instead.
+- **Accuracy isn't measured.** Committed eval cases are synthetic, so a pass says nothing about live accuracy or billed tokens.
