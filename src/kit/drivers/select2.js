@@ -34,11 +34,21 @@ export function createSelect2Drivers(kit) {
     const own = () => (select.id ? document.getElementById?.(`select2-${select.id}-results`) : null);
     const listed = () => (own() ? [...own().querySelectorAll('.select2-results__option')] : deepQueryAll(document, '.select2-results__option'))
       .filter((n) => n.getClientRects().length && !/loading|message/.test(String(n.className)));
+    // A slow page can drop the press, or draw the dropdown late (W52-03, GEICO's 1,599-kind business
+    // description on slow fills, 0.9.45: the next fill picked it). Still closed after 3 s, it is
+    // pressed once more; one select2 marks open is drawing its dropdown, and a second press would
+    // close it, so it is waited for, 6 s in all.
+    const isOpen = () => /\bselect2-container--open\b/.test(String(container.className));
     let box = null;
-    for (const start = Date.now(); !box && Date.now() - start < 3000 && !halted();) {
+    let pressedAgain = false;
+    for (const start = Date.now(); !box && Date.now() - start < 6000 && !halted();) {
       await sleep(100);
       box = inline() ?? dropdownBox();
       if (!box && !select.multiple && own() && listed().length && Date.now() - start >= 1000) break;
+      if (!box && !pressedAgain && Date.now() - start >= 3000) {
+        if (!isOpen()) press(opener);
+        pressedAgain = true;
+      }
     }
     // Stopped meanwhile (the agent's Stop, or their edit): nothing is typed or picked.
     if (halted()) return interrupted();

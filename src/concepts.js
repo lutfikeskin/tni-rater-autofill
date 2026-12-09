@@ -42,6 +42,7 @@ export const CONCEPTS = Object.freeze({
   'residence.moved': 'Whether the insured moved in the last two months.',
   'residence.ownership': 'Whether the insured owns or rents their primary residence.',
   'residence.total-residents': 'Total number of residents living in the household.',
+  'residence.excluded-animal': 'Whether the insured has an animal the carrier excludes on the premises.',
 
   // The business
   'business.name': 'The business or named insured name.',
@@ -106,6 +107,9 @@ export const CONCEPTS = Object.freeze({
   'prior.other-coverages': 'Other business coverages the customer has (general liability, BOP, workers comp).',
   'prior.loss-runs': 'Loss runs the customer can provide.',
   'prior.losses': 'Prior losses.',
+  'prior.renters-limit': "The liability limit on the insured's most recent renters policy.",
+  'prior.compliant-without-insurance': 'Whether the customer was compliant with the state while uninsured.',
+  'prior.new-policy-reason': 'Why the customer is starting a new policy when the quoted carrier is the prior one.',
 
   // Drivers
   'driver.name': "A driver's name.",

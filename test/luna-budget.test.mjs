@@ -81,6 +81,6 @@ for (const carrier of Object.keys(CARRIER_PARTS)) {
     const share = largest.size / MAX_REQUEST_CHARS;
     assert.ok(share <= BUDGET, `${carrier}: ${largest.size} characters (${Math.round(share * 100)}% of ${MAX_REQUEST_CHARS}), `
       + `"${largest.question}" with ${largest.intake}. The rulebook or the intake context grew: shorten it, or raise the bound `
-      + '(server/index.mjs first, then src/ai/luna.js; docs/ai-assistant.md)');
+      + '(server/index.mjs first, then src/ai/luna.js)');
   });
 }

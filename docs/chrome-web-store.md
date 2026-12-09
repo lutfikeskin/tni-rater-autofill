@@ -12,21 +12,10 @@ npm test
 npm run package          # -> dist/tni-rater-autofill-<version>.zip
 ```
 
-A version tagged on `main` gets this zip, built from its tagged commit, on its GitHub Release
-([updates](#5-updates)); upload that one when the release workflow attached it.
-
-A build made to try out rather than upload (a test build for the correction loop) is named by the
-script: `npm run package -- --label test-build` writes
-`dist/tni-rater-autofill-<version>-test-build-<commit>.zip` (`-dirty` when the packaged files had
-changes the commit doesn't hold). A label is lowercase words and hyphens.
-
-The zip holds only what the extension runs: `manifest.json`, `background.js`, `icons/`,
-`sidepanel/` (the panel as built, PDF.js and fflate bundled in), `src/`, and `THIRD_PARTY_NOTICES.txt`,
-the licences of the third-party code it carries (the npm packages the panel's build and the fill
-engine took in, with the vendored PDF.js and fflate). It has no source maps: those go in
-`dist/tni-rater-autofill-<version>-sourcemaps.zip` beside it, made with the same code, to read an
-agent's stack trace against; keep that zip with the upload. The unpacked copy keeps its maps. Raise `version` in `manifest.json` (and `package.json`) for every upload:
-the store refuses a version it already has.
+Upload the zip the release workflow attached to the version's GitHub Release when it did
+([updates](#5-updates)). Keep the `-sourcemaps.zip` built beside it, to read an agent's stack
+trace against. Raise `version` in `manifest.json` (and `package.json`) for every upload: the store
+refuses a version it already has. Naming and contents: `scripts/lib/package.mjs`.
 
 ## 2. One-time setup
 
@@ -59,7 +48,7 @@ the store refuses a version it already has.
      profile of each client's business without names, numbers or addresses, and what an agent types
      into a problem report; a quote summary the agent saves, with the client's answers), which also passes those Luna requests to OpenAI with TNI's key when
      the agent has none, storing nothing."
-     The store zip asks for no localhost or 127.0.0.1 access, and its panel takes no page on this computer for a carrier (no local test page, no practice copies): `storeManifest` and `withoutLocalPages` in scripts/lib/package.mjs (audit 2026-11-07, QA-11, SRV-16). The unpacked copy keeps both for the mocks and replays.
+     The store zip asks for no localhost or 127.0.0.1 access (`storeManifest`, `withoutLocalPages` in `scripts/lib/package.mjs`); the unpacked copy keeps it for the mocks and replays.
    - Data usage: declare what the extension handles (form content from the intake PDF and carrier
      page, sent to OpenAI when the AI assistant is on, as it is unless the agent turns it off, with
      client names and numbers redacted: directly with the agent's own key, or through TNI's usage
@@ -112,11 +101,13 @@ Apps & extensions → the extension → Policy for extensions**, a JSON object w
 
 ## 5. Updates
 
-Raise the version and merge it to `main`, then wait for that push's **Release tag** run to finish
-all its jobs: the release is made before its zip is built and attached. When the run passed and its
-attach job uploaded `tni-rater-autofill-<version>.zip` (its log has no "already has
-tni-rater-autofill-<version>.zip: left as it is" line), that zip is the tagged commit's: upload it
-on the item's **Package** tab, and submit. Otherwise build it yourself:
+Raise the version and merge it to `main`, then wait for that push's **Release tag** run
+([release-tag.yml](../.github/workflows/release-tag.yml)) to finish all its jobs. It tags the commit
+that set the version `v<version>`, makes a GitHub Release with the merged pull requests as notes,
+and attaches the zip built from the tagged commit; it uploads nothing to the store. When the run
+passed and its attach job uploaded `tni-rater-autofill-<version>.zip` (its log has no "already has
+tni-rater-autofill-<version>.zip: left as it is" line), upload that zip on the item's **Package**
+tab, and submit. Otherwise build it yourself:
 
 1. If the run failed because `v<version>` already names another commit, stop: resolve the tag by
    hand first, so that it names the commit that set the version in `manifest.json`.
@@ -127,35 +118,14 @@ on the item's **Package** tab, and submit. Otherwise build it yourself:
 
 A zip the release already had before the run (uploaded by hand) is unchecked: build it yourself as
 above rather than upload it.
+
 In the version's PR, add what agents will see differently to `src/whats-new.js` under the new
-version: one to five short lines in the agent's words. The panel shows them once, as "What's new in
-v<version>", the first time it opens after the update, with every version's lines since the one it
-last showed (or the version updated from, when it never showed one); a version with no lines shows
-nothing, and a new install isn't told. `test/whats-new.test.mjs` checks the lines' shape.
-Chrome downloads the new version within a few hours of approval. It doesn't swap it under an open panel: the service worker keeps the downloaded version (`onUpdateAvailable`, `updateReady`), and the panel shows **Update ready: v<version>** with **Reload now**, which reloads the extension into it unless a fill is running or the AI assistant is still answering (then the card says to reload once it ends; audit 2026-11-07, GAP-07). A reload closes the panel and clears its session: with a client loaded, the card says so, and that the agent's corrections and checks, kept on this computer for a day, come back when the same PDF is dropped again. An agent who never reloads gets it when Chrome restarts.
+version: one to five short lines in the agent's words. Chrome downloads an approved version within
+a few hours; the panel offers **Reload now** rather than swapping it under an open panel.
 
-When the version bump reaches `main`, [release-tag.yml](../.github/workflows/release-tag.yml)
-tags the commit that set the version `v<version>` and makes a GitHub Release whose notes are the
-pull requests merged since the version before it (`scripts/release-notes.mjs`, which prints them
-here without changing anything: `node scripts/release-notes.mjs --version 0.9.32`). Only the push
-that brings the version bump tags it: a version already on `main` before that push is never
-tagged, and there is no manual run, so versions released before the workflow stay untagged. A tag
-that already names the same commit is left as it is; one that names another commit fails the run,
-to be checked by hand. A second job then checks out the tagged commit and runs `npm run package`. It can only read, since
-packaging runs the project's dependencies. A third job, which runs nothing of the project, attaches
-`tni-rater-autofill-<version>.zip` to the release, with the source maps' zip beside it when the
-package makes one. A missing store zip fails the run, and an asset the release already has is left
-as it is, unchecked: the workflow vouches only for a zip it attached itself, and its attach job's
-log says when it left one ("already has …: left as it is"), not for one uploaded to the release by
-hand. The tag says which
-commit a store version came from, the notes what changed, and the release's zip, when that run
-attached it, is the one built from that commit and the one to upload; the workflow uploads nothing
-to the store.
-
-Agents' own defaults ([spec](agent-defaults-spec.md)) ship hidden in the store build until TNI's
+Agents' own defaults (`src/agent-defaults/`) ship hidden in the store build until TNI's
 managers approve them: that release's PR sets `RELEASED_TO_AGENTS` to `true` in
-`src/agent-defaults/index.js`. The unpacked copy has them on regardless (Settings → Advanced, for
-setup only, hides them there to see the panel as agents will).
+`src/agent-defaults/index.js`.
 
 ## API keys for the pilot
 

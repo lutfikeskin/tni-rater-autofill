@@ -1,34 +1,34 @@
 # Fill Progressive
 
-Fill Progressive replays committed per-state layouts in a real browser with the real fill engine and Progressive rules. Each page's outcomes must match the accepted baseline. This is not a live Progressive quote.
+Committed Progressive commercial layouts are replayed in a real browser with the real fill engine and Progressive rules. Each page's outcomes must match the accepted baseline (`test/e2e-baseline.json`). This is not a live Progressive quote.
 
 ## Sub-features
 
-- `progressive-fixtures` fills committed layouts under `test/fixtures/progressive`.
-- `progressive-baseline` fails when a question's answer, rule, blocker, or Continue changes with the counts unchanged.
-- `progressive-renumber` (optional extra) shifts question ids the way Progressive did on 2026-10-07. Outcomes must still match, because questions are found by name or text.
+- `progressive-fixtures`: fills the committed layouts in `test/fixtures/progressive/` and `test/bakeoff/course-*.json`.
+- `progressive-baseline`: fails when an answer or rule changes, even with the counts unchanged, when blockers increase, or when a Continue it clicked is no longer clicked.
+- `progressive-renumber`: the question ids are shifted, as Progressive did on 2026-10-07, and the outcomes must still match.
 
 ## How to get to it (user POV)
 
-- On a Progressive Duck Creek page, choose **Fill this page**. The fill goes one answer at a time. Follow-ups appear as the page accepts values.
-- Continue is clicked only when nothing is left for the agent and Continue when the page is done is on. Finish, Buy, Bind, and Submit are never clicked.
+- On a Progressive page, choose **Fill this page**. Answers go in one at a time, and follow-ups appear as the page accepts values.
+- Continue is clicked only when nothing is left for the agent and "Continue when the page is done" is on. Finish, Buy, Bind and Submit are never clicked.
 
-## Driving it with the repo harness
+## Driving it with the mocks lane
 
 Preconditions:
+- `doctor.mjs mocks` reports `READY mocks`.
+- No network is needed: ExtJS is vendored in `test/replay/vendor/`. The command starts its own server.
 
-- Playwright Chromium is installed.
-- No network is needed. The replay page loads ExtJS 6.2.0 from `test/replay/vendor/extjs-6.2.0/`, vendored with its GPL-3.0 licence and pinned by its integrity hash.
-- Replay on 8792 is not required. This command starts its own server.
-
-- **Committed layouts.** Run `npm run e2e -- --fixtures`. Exit 0.
-- **Report.** A Markdown report is written under `reviews/e2e-<date>.md`. Copy or point to it from `reviews/verify-tni-rater/fill-progressive/`.
-- **Renumber (only if the change is about question ids).** Run `npm run e2e -- --fixtures --renumber`. Exit 0 and the same baseline outcomes.
-- **Proof.** Exit 0 and a baseline match. Label the proof `Progressive fixtures`. Do not call `--update` during verification. Updating the baseline is a product decision, not a proof.
+Steps:
+- **Run.** `npm run e2e -- --fixtures > <evidence-dir>/fill-progressive.txt`. It takes about 2 minutes. It prints one `<layout> … <filled>/<questions> filled, <n> failed` line per layout, the report path (`reviews/e2e-<date>.md`; copy it into the evidence folder), then `No regressions.`.
+- **Renumber.** Only if the change is about question ids, run `npm run e2e -- --fixtures --renumber`. It needs exit 0 too.
+- **Proof.** Exit 0 and `No regressions.`. Label it "Progressive fixtures".
+- **Failure.** Exit 1 and a list of regressions.
 
 ## Gotchas
 
-- Local captures and generated layouts run only without `--fixtures`. A pass that included unreviewed generated layouts is not the committed proof.
-- The sample intake takes the layout's state. Florida layouts get Florida answers such as PIP.
-- A replay does not prove live navigation, server acceptance, or lookup reliability.
-- `--headed` is for watching.
+- **Failures in the baseline.** A layout line can show `1 failed` and still pass. The baseline records accepted outcomes, failures included; only a change from it is a regression.
+- **Never pass `--update` while verifying.** Accepting a new baseline is the maintainer's decision, not a proof.
+- **What `--fixtures` leaves out.** It drops only the generated layouts (`captures/progressive/generated/`). Local captures in `captures/progressive/*.json` still run, so a pass that included one is not the committed proof. Check the per-layout lines.
+- **State follows the layout.** The sample intake takes the layout's state: Florida layouts get Florida answers such as PIP.
+- **What a replay can't prove.** It doesn't prove live navigation, server acceptance or lookup reliability.

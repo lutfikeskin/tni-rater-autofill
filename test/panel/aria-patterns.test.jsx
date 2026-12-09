@@ -11,8 +11,8 @@ import { ReportRows } from '../../sidepanel/panel/report-view.jsx';
 import { needRecord } from '../../sidepanel/panel/report-rows.js';
 import { DefaultsChip } from '../../sidepanel/panel/agent-defaults/view.jsx';
 
-// The panel's hand-built controls held to their WAI-ARIA pattern by @ui-sdk/core's checkPattern
-// (docs/panel-ui.md, "Checked against their pattern"): roles, names, states, the ids they point at,
+// The panel's hand-built controls held to their WAI-ARIA pattern by @ui-sdk/core's checkPattern:
+// roles, names, states, the ids they point at,
 // and the keys a keyboard user presses (Space on a switch; Enter and Space on a disclosure, twice,
 // to open and close it again). What a button asks the panel is given here as the panel does it
 // (each `act` below names the panel's own), so the check covers the view and that wiring.

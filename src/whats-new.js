@@ -8,6 +8,10 @@
 
 /** @type {Record<string, string[]>} version (x.y.z) -> its lines, in the order said */
 const WHATS_NEW = {
+  '0.9.48': [
+    'Progressive Personal Auto fills four more Additional Details answers.',
+    'GEICO retries a slow business-type list instead of leaving it to you.',
+  ],
   '0.9.47': [
     'AI quote warnings stay until you dismiss them, and fit each page.',
     'NO POP: if you answer Yes to currently insured, its limit and date fill.',

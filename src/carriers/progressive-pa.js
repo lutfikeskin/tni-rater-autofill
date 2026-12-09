@@ -569,6 +569,9 @@ function additionalDetailsRules() {
     return null;
   };
   const extraResidents = (/** @type {ClientRecord} */ r) => EXTRA_RESIDENTS.test(notesOf(r));
+  // The intake has no claims section for Personal Auto: a note mentioning a claim, PIP or an injury
+  // leaves the PIP claims count to the agent.
+  const claimMention = (/** @type {ClientRecord} */ r) => notesOf(r).match(/\b(claims?|pip|injur(?:y|ies|ed))\b/i)?.[0] ?? null;
   return [
     {
       concept: 'prior.currently-insured', steps: ['Additional Details'], selector: `#${ADP}InsuranceToday`, name: 'Currently insured (6 months, <=31 days lapse)', kind: 'choice',
@@ -627,6 +630,38 @@ function additionalDetailsRules() {
       value: (r) => residenceValue(r),
       note: (r) => (residenceValue(r) ? null : 'Own or rent home is blank on the intake.'),
     },
+    // TNI standards (W52-05, TNI 2026-12-09): the renters limit, an excluded animal, compliance
+    // without insurance and the PIP claims count. Why Progressive is starting a new policy when it is
+    // the prior carrier stays the agent's.
+    {
+      concept: 'prior.renters-limit', steps: ['Additional Details'], selector: `#${AD}RentersLiabilityLimit`,
+      name: 'Renters liability limit on the most recent policy (standard: No Prior or Lapse Greater than 30 Days)', kind: 'choice',
+      source: 'standard', tni: 'progressive-pa.renters-limit', value: () => 'No Prior or Lapse Greater than 30 Days',
+    },
+    {
+      concept: 'residence.excluded-animal', steps: ['Additional Details'], selector: `#${AD}ExcludedAnimal`,
+      name: 'Excluded animal on the premises (standard: No)', kind: 'choice',
+      source: 'standard', tni: 'progressive-pa.excluded-animal', value: () => 'No',
+    },
+    {
+      concept: 'prior.compliant-without-insurance', steps: ['Additional Details'], selector: `#${ADP}CwiEligible`,
+      name: 'Compliant without insurance (standard: No)', kind: 'choice',
+      source: 'standard', tni: 'progressive-pa.compliant-without-insurance', value: () => 'No',
+    },
+    {
+      concept: 'prior.losses', steps: ['Additional Details'], selector: `#${ADP}TotalPipClaimsCount`,
+      name: 'PIP injury claims in the last 5 years (standard: 0 unless the notes mention a claim)', kind: 'choice',
+      tni: 'progressive-pa.pip-claims',
+      source: (r) => (claimMention(r) ? 'fact' : 'standard'),
+      value: (r) => (claimMention(r) ? null : '0'),
+      note: (r) => (claimMention(r) ? `Notes mention "${claimMention(r)}": enter the number of PIP injury claims in the last 5 years.` : null),
+    },
+    {
+      concept: 'prior.new-policy-reason', steps: ['Additional Details'], selector: `#${ADP}SpinoffCode`,
+      name: 'Reason for a new Progressive policy (the agent\'s)', kind: 'choice',
+      source: 'fact', tni: 'progressive-pa.new-policy-reason', value: () => null,
+      note: () => 'Progressive is the prior carrier: pick why the customer is starting a new policy.',
+    },
     // Multi-policy / other products checkboxes: leave specific product boxes untouched, and check
     // "No additional risks apply" (MultiPolInd) as TNI standard so Additional Details validates.
     ...['Renters', 'Motorcycle', 'Boat', 'MobileHome', 'MotorHome', 'TravelTrailer', 'CommercialAuto'].map(/** @returns {CarrierRule} */ (field) => ({
@@ -637,6 +672,16 @@ function additionalDetailsRules() {
       kind: 'bool',
       ignore: true,
     })),
+    {
+      concept: 'prior.other-coverages',
+      steps: ['Additional Details'],
+      selector: `#${AD}Snowmobile`,
+      name: 'Other product checkbox (Snowmobile: standard No)',
+      kind: 'bool',
+      source: 'standard',
+      tni: 'progressive-pa.no-additional-risks',
+      value: () => false,
+    },
     {
       concept: 'prior.other-coverages',
       steps: ['Additional Details'],

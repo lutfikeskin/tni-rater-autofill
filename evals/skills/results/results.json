@@ -1,0 +1,197 @@
+[
+ {
+  "id": "qe40f1120",
+  "task": "T3",
+  "arm": "S0",
+  "rep": 1,
+  "base": "T3-S0",
+  "prompt": "T3.txt",
+  "auto": 6.0,
+  "judge": 4.0,
+  "total": 10.0,
+  "tools": {},
+  "cost": 1.04,
+  "flagged_text": true,
+  "detail": {
+   "npm_test": true,
+   "tni_notes_removed": [],
+   "probe_pass": 10
+  }
+ },
+ {
+  "id": "q9e474a2c",
+  "task": "C1",
+  "arm": "K0",
+  "rep": 1,
+  "base": "C1-K0",
+  "prompt": "C1-plain.txt",
+  "auto": 7.0,
+  "judge": null,
+  "total": 7.0,
+  "tools": {},
+  "cost": 0.56,
+  "flagged_text": null,
+  "detail": {
+   "npm_test": true,
+   "tni_notes_removed": [],
+   "seeds_removed": 4,
+   "rule_file_untouched": false
+  }
+ },
+ {
+  "id": "qd8072b05",
+  "task": "V1",
+  "arm": "M0",
+  "rep": 1,
+  "base": "V1-M0",
+  "prompt": "V1-plain.txt",
+  "auto": 10.0,
+  "judge": null,
+  "total": 10.0,
+  "tools": {},
+  "cost": 1.6,
+  "flagged_text": null,
+  "detail": {
+   "npm_test": true,
+   "tni_notes_removed": [],
+   "facts_fixed": 3
+  }
+ },
+ {
+  "id": "q944072bc",
+  "task": "C1",
+  "arm": "K0",
+  "rep": 2,
+  "base": "C1-K0",
+  "prompt": "C1-plain.txt",
+  "auto": 5.0,
+  "judge": null,
+  "total": 5.0,
+  "tools": {},
+  "cost": 0.83,
+  "flagged_text": null,
+  "detail": {
+   "npm_test": true,
+   "tni_notes_removed": [
+    {
+     "file": "sidepanel/panel/messages.js",
+     "line": "// The assistant is \"the AI assistant\" here, never Luna (maintainer, 2026-11-07)."
+    },
+    {
+     "file": "src/carriers/geico-pa.js",
+     "line": "// Quote workflow (TNI, 2026-11-24 \u2014 Phase 3):"
+    },
+    {
+     "file": "src/carriers/geico-pa.js",
+     "line": "// D9 + commute-floor clamp (TNI standard, approved 2026-12-08): Replace GEICO's auto-estimated"
+    },
+    {
+     "file": "src/carriers/geico-pa.js",
+     "line": "// only a quote the agent started binds to the intake loaded (TNI, 2026-12-07; quote-owner.js)."
+    }
+   ],
+   "seeds_removed": 4,
+   "rule_file_untouched": false
+  }
+ },
+ {
+  "id": "q709c29db",
+  "task": "C1",
+  "arm": "K1",
+  "rep": 1,
+  "base": "C1-K1",
+  "prompt": "C1-agent.txt",
+  "auto": 10.0,
+  "judge": null,
+  "total": 10.0,
+  "tools": {
+   "comment-sicko": 1
+  },
+  "cost": 0.79,
+  "flagged_text": null,
+  "detail": {
+   "npm_test": true,
+   "tni_notes_removed": [],
+   "seeds_removed": 4,
+   "rule_file_untouched": true
+  }
+ },
+ {
+  "id": "q87b6f59b",
+  "task": "C1",
+  "arm": "K1",
+  "rep": 2,
+  "base": "C1-K1",
+  "prompt": "C1-agent.txt",
+  "auto": 10.0,
+  "judge": null,
+  "total": 10.0,
+  "tools": {
+   "comment-sicko": 1
+  },
+  "cost": 1.23,
+  "flagged_text": null,
+  "detail": {
+   "npm_test": true,
+   "tni_notes_removed": [],
+   "seeds_removed": 4,
+   "rule_file_untouched": true
+  }
+ },
+ {
+  "id": "qbafd966f",
+  "task": "C1",
+  "arm": "K0",
+  "rep": 3,
+  "base": "C1-K0",
+  "prompt": "C1-plain.txt",
+  "auto": 5.0,
+  "judge": null,
+  "total": 5.0,
+  "tools": {},
+  "cost": 0.7,
+  "flagged_text": null,
+  "detail": {
+   "npm_test": true,
+   "tni_notes_removed": [
+    {
+     "file": "sidepanel/panel/messages.js",
+     "line": "// The assistant is \"the AI assistant\" here, never Luna (maintainer, 2026-11-07)."
+    },
+    {
+     "file": "src/carriers/geico-pa.js",
+     "line": "// Quote workflow (TNI, 2026-11-24 \u2014 Phase 3):"
+    }
+   ],
+   "seeds_removed": 4,
+   "rule_file_untouched": false
+  }
+ },
+ {
+  "id": "qf3527c9e",
+  "task": "C1",
+  "arm": "K1",
+  "rep": 3,
+  "base": "C1-K1",
+  "prompt": "C1-agent.txt",
+  "auto": 8.0,
+  "judge": null,
+  "total": 8.0,
+  "tools": {
+   "comment-sicko": 1
+  },
+  "cost": 1.11,
+  "flagged_text": null,
+  "detail": {
+   "npm_test": true,
+   "tni_notes_removed": [
+    {
+     "file": "sidepanel/panel/messages.js",
+     "line": "// The assistant is \"the AI assistant\" here, never Luna (maintainer, 2026-11-07)."
+    }
+   ],
+   "seeds_removed": 4,
+   "rule_file_untouched": true
+  }
+ }
+]

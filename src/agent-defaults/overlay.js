@@ -1,5 +1,5 @@
 // @ts-check
-// Agents' own defaults (docs/agent-defaults-spec.md): the step overlay buildPlan calls with each field
+// Agents' own defaults: the step overlay buildPlan calls with each field
 // step and its rule (PlanOptions `overlay`). It changes only a step whose source is `standard`:
 //   - a rule whose own `std` names a replaced standard takes the agent's amount (source agent-default),
 //     or becomes the agent's on "Ask me";
