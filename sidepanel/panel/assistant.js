@@ -480,15 +480,17 @@ async function runAssist(frames, ctx) {
     // The page's other choice questions and their answers go along as context (redacted, bounded,
     // never typed values): what the agent sees beside the questions left to them.
     const context = { record, carrier: ctx.carrier.id, page: ctx.page, active, pageAnswers: pageAnswers(ctx.snapshots, missing, record) };
+    // Which model answers (decisions-assist.js): Luna when it is set up (OpenAI Decisions may then
+    // cross-check its picks), else Decisions alone.
     const logged = { type: 'ai_suggest', carrier: ctx.carrier.id, page: ctx.page, model: cfg.model, items: missing.length, blocked: blocked.length,
-      session: origin?.id ?? null, intakeId: origin?.intakeId ?? null };
+      engine: cfg.ready || !cfg.decisionsReady ? 'luna' : 'decisions', session: origin?.id ?? null, intakeId: origin?.intakeId ?? null };
     let answered = () => {};
     const sigs = missing.map(sigOf);
     const pending = new Promise((resolve) => { answered = resolve; });
     sigs.forEach((sig) => state.aiAsking.set(sig, pending));
     // What each group of the review saw and answered (ai_context), logged with its ai_suggest.
     const seen = [];
-    const contexts = (prompt) => (ctx.carrier.practice ? [] : aiContextEvents(seen, ctx, record, { ...logged, policy: provider.policy, promptHash: prompt }));
+    const contexts = (prompt, suggestions) => (ctx.carrier.practice ? [] : aiContextEvents(seen, ctx, record, { ...logged, policy: provider.policy, promptHash: prompt }, suggestions));
     try {
       // Stopped between model calls only for an answer that would be discarded.
       const result = await assistPageWithDecisions(
@@ -501,16 +503,18 @@ async function runAssist(frames, ctx) {
       const fresh = result.suggestions.map(named.restore);
       // An answer that came too late is still logged (its tokens were spent), with the reason.
       const why = discardWhy();
-      if (!ctx.carrier.practice) usage.log({ ...logged, ms: Date.now() - started, suggested: fresh.filter(x => !x.leave).length,
+      if (!ctx.carrier.practice) usage.log({ ...logged, ...(result.engine === 'decisions' ? { engine: 'decisions' } : {}), ms: Date.now() - started, suggested: fresh.filter(x => !x.leave).length,
         leave: fresh.filter(x => x.leave).length, autoOk: fresh.filter(x => x.autoOk).length, ...leaveCounts(fresh),
         tokensIn: result.tokensIn, tokensOut: result.tokensOut, modelCalls: result.modelCalls,
         reasoningTokens: result.reasoningTokens, cachedTokens: result.cachedTokens, cacheWriteTokens: result.cacheWriteTokens,
         ...(result.promptHash ? { promptHash: result.promptHash } : {}), ...(why ? { error: `Answer discarded: ${why}.` } : {}) },
         // A discarded answer left nothing to the agent: no ai_leave (CodeRabbit on PR #413).
-        ...(why ? [] : aiLeaveEvents(fresh, ctx, redactor(redactionTerms(record)))), ...contexts(result.promptHash));
+        ...(why ? [] : aiLeaveEvents(fresh, ctx, redactor(redactionTerms(record)))), ...contexts(result.promptHash, result.suggestions));
       if (why) { dropped(`it answered after ${why}, so nothing was applied`); return; }
+      // Its policy is the provider's (restored picks are retired by it, core.js); which model
+      // answered stays on the pick as `engine`, for its ai_decision.
       fresh.forEach(x => state.aiCache.set(sigOf(x), {
-        ...x, policy: provider.policy, contextKey: ctx.contextKey, contextHash, itemHash: aiItemFingerprint(x), quoteHash: aiFingerprint(ctx.tabUrl),
+        ...x, engine: x.provider === 'decisions' ? 'decisions' : 'luna', policy: provider.policy, contextKey: ctx.contextKey, contextHash, itemHash: aiItemFingerprint(x), quoteHash: aiFingerprint(ctx.tabUrl),
       }));
     } catch (e) {
       const msg = e instanceof AssistError ? e.message : 'The AI assistant could not review this page. Nothing was applied.';
@@ -834,27 +838,37 @@ function aiDecisionEvent(x, ctx, decision) {
     // Its view (tab, vehicle or driver), as the field changes after it have (CodeRabbit on PR #413).
     type: 'ai_decision', carrier: ctx.carrier.id, page: ctx.page, view: viewOf(ctx.tabId, ctx.page, ctx.carrier), q: x.q ?? null, label: redact(x.label), controlKind: x.controlKind,
     decision, choice: x.controlKind !== 'text' && x.choice ? redact(x.choice) : undefined,
-    model: x.model, policy: x.policy, promptHash: x.promptHash ?? undefined, basis: x.basis, intakePath: x.intakePath, reason: x.error ? redact(x.error) : undefined,
+    engine: x.engine === 'decisions' || x.engine === 'luna' ? x.engine : undefined, model: x.model, policy: x.policy, promptHash: x.promptHash ?? undefined, basis: x.basis, intakePath: x.intakePath, reason: x.error ? redact(x.error) : undefined,
     // Which TNI rules the pick cites, by id (audit 2026-11-07, AI-07).
     ruleIds: x.ruleIds?.length ? x.ruleIds.slice(0, 12) : undefined,
   };
 }
 
-// What a page review's groups saw and answered (luna.js safeCapture), one ai_context each, as the
-// quote the review began in (`logged`'s session and intake), every string through the intake's
-// redactor as ai_decision's label and choice are. A request too large for the server
-// (90 KiB, under its MAX_CONTEXT_BYTES) goes without it (`truncated`), its answers kept.
-function aiContextEvents(seen, ctx, record, logged) {
+// What a page review's groups saw and answered (luna.js safeCapture, decisions.js decisionsCapture),
+// one ai_context each, as the quote the review began in (`logged`'s session and intake), with the
+// engine, policy, model and prompt of the call that made it, every string through the intake's
+// redactor as ai_decision's label and choice are. On a Luna group, `crossCheck` says for each pick
+// the Decisions cross-check judged (decisions-assist.js) whether it agreed: a check that failed or
+// wasn't set up judged none. A request too large for the server (90 KiB, under its
+// MAX_CONTEXT_BYTES) goes without it (`truncated`), its answers kept.
+function aiContextEvents(seen, ctx, record, logged, suggestions = []) {
   const maxBytes = 90 * 1024;
   const redact = redactor(redactionTerms(record));
   const redactAll = (v) => (typeof v === 'string' ? redact(v) : Array.isArray(v) ? v.map(redactAll)
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, redactAll(x)])) : v);
   const bytes = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
+  // A verdict is a pick the check agreed with, or one it refused with its reason (crossModelNote).
+  const verdicts = new Map((suggestions ?? []).filter((s) => s?.crossModelVerified === true || (s?.crossModelVerified === false && s.crossModelNote))
+    .map((s) => [s.id, s.crossModelVerified === true]));
   return seen.map((x) => {
+    const engine = x.engine === 'decisions' ? 'decisions' : 'luna';
+    const judged = engine === 'luna' ? Object.keys(x.refs ?? {}).filter((id) => verdicts.has(id)) : [];
     const event = {
       type: 'ai_context', carrier: ctx.carrier.id, page: ctx.page, view: viewOf(ctx.tabId, ctx.page, ctx.carrier),
-      session: logged.session, intakeId: logged.intakeId, model: logged.model, policy: logged.policy, promptHash: logged.promptHash ?? undefined,
+      session: logged.session, intakeId: logged.intakeId, engine, model: x.model ?? logged.model, policy: x.policy ?? logged.policy,
+      promptHash: x.promptHash ?? logged.promptHash ?? undefined,
       request: redactAll(x.request), refs: x.refs, answer: redactAll(x.answer), check: redactAll(x.check), error: x.error ? redact(x.error) : null,
+      ...(judged.length ? { crossCheck: Object.fromEntries(judged.map((id) => [id, verdicts.get(id)])) } : {}),
     };
     return bytes(event) > maxBytes ? { ...event, request: null, truncated: true } : event;
   });

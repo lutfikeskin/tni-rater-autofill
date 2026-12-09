@@ -453,7 +453,7 @@ async function reviewPage(items, context, config, { call: send = callModel, isSt
   // Counted as soon as a call returns, before it is checked or found stale: its tokens were spent.
   const usage = json => addUsage(counters, json);
   try {
-    return await reviewGroups(items, context, config, { call, fresh, usage, counters, prompt, capture: capture ? safeCapture(capture, context.carrier) : null });
+    return await reviewGroups(items, context, config, { call, fresh, usage, counters, prompt, capture: capture ? safeCapture(capture, context.carrier, prompt) : null });
   } catch (error) {
     // A review that fails or is dropped still says what it spent (the panel logs it with the error).
     if (error && typeof error === 'object') error.usage = { ...counters };
@@ -479,7 +479,7 @@ function addUsage(counters, json) {
 // them; one an agent's own default rewrote keeps its text); `refs`, each question's code and key by
 // its id in the request; `answer` and `check`, both calls' answers as code read them (null when not
 // asked or not read); `error`, why the group stopped. Never stops or changes the review.
-function safeCapture(capture, carrier) {
+function safeCapture(capture, carrier, promptHash) {
   const base = new Map(rulebookFor(carrier).map((rule) => [rule.id, rule.text]));
   const read = (json) => { try { return json ? responseData(json) : null; } catch { return null; } };
   return ({ batch, body, json, checked, error }) => {
@@ -489,6 +489,7 @@ function safeCapture(capture, carrier) {
         if (source?.basis === 'tni_rule' && base.get(id) === source.rule) request.sources[id] = { basis: 'tni_rule' };
       }
       capture({
+        engine: 'luna', policy: POLICY_VERSION, model: json?.model ?? null, promptHash,
         request, refs: Object.fromEntries(batch.map((x) => [x.id, { q: x.q ?? null, key: x.key ?? null }])),
         answer: read(json), check: read(checked), error: error ? String(error.message ?? error).slice(0, 200) : null,
       });

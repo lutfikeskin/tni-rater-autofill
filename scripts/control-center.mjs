@@ -49,7 +49,7 @@ export function handler(center, { port, token }) {
     for (const res of streams) res.write(msg);
   };
   center.on((part) => send('update', { part }));
-  center.runner.on(({ run, line, done }) => send('run', { id: run.id, status: run.status, line: line ?? null, done: !!done }));
+  center.runner.on(({ run, line, done }) => send('run', { id: run.id, status: run.status, step: run.step, steps: run.steps, line: line ?? null, done: !!done }));
 
   return async (/** @type {http.IncomingMessage} */ req, /** @type {http.ServerResponse} */ res) => {
     const json = (/** @type {number} */ status, /** @type {unknown} */ body) => {

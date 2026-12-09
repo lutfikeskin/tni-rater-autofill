@@ -332,6 +332,39 @@ test('suggestWithDecisions aggregates usage including cached/cache_write/reasoni
   assert.equal(res.modelCalls, 1);
 });
 
+test('with a capture, each Decisions group says what it saw and picked, in Luna’s shape, and a failing capture stops nothing', async () => {
+  const context = { carrier: 'progressive', page: 'Operations', record: sampleRecord };
+  const hash = await decisionsPromptHash('progressive');
+  /** @type {any[]} */
+  const seen = [];
+  const second = { ...sampleItem, id: 'f2', key: 'q_team', label: 'Does the business run team drivers?' };
+  const both = { ...makePageResponse('f1'), answers: [...makePageResponse('f1').answers, ...makePageResponse('f2', { pickConf: 0.4, pickProbs: [{ value: 'o0', probability: 0.4 }, { value: 'o1', probability: 0.35 }] , pick: 'o0' }).answers] };
+  const res = await suggestWithDecisions([sampleItem, second], context, { apiKey: 'sk-test' }, { call: async () => /** @type {any} */ (both), capture: (x) => seen.push(x) });
+  assert.equal(res.suggestions.length, 2);
+  assert.equal(seen.length, 1);
+  const [group] = seen;
+  assert.deepEqual([group.engine, group.policy, group.model, group.promptHash, group.error], ['decisions', DECISIONS_POLICY_VERSION, DECISIONS_MODEL, hash, null]);
+  assert.deepEqual(group.refs, { f1: { q: null, key: 'q_hazmat' }, f2: { q: null, key: 'q_team' } });
+  assert.deepEqual(group.request.fields.f1.options, { o0: 'Yes', o1: 'No' });
+  assert.equal(group.request.fields.f2.label, 'Does the business run team drivers?');
+  // The rulebook's own rules by id only; the intake as the call sent it.
+  assert.ok(group.request.state.rules.length > 0);
+  assert.ok(group.request.state.rules.every((/** @type {any} */ r) => Object.keys(r).join() === 'id'));
+  assert.equal(group.request.state.intake.operations.hazmat, false);
+  assert.equal(group.answer.decisions.f1.option, 'o1');
+  assert.equal(group.answer.decisions.f1.sufficient, 0.95);
+  assert.equal(group.answer.decisions.f2.option, 'o0');
+  // Its own thresholds let the confident pick through and not the doubtful one.
+  assert.deepEqual(group.check.decisions, { f1: { supported: true, gap: '' }, f2: { supported: false, gap: 'lowConfidence' } });
+
+  // A failed call is logged with its error; a capture that throws changes nothing.
+  seen.length = 0;
+  await assert.rejects(() => suggestWithDecisions([sampleItem], context, { apiKey: 'sk-test' }, { call: async () => { throw new AssistError('The AI assistant took too long. Nothing was applied.'); }, capture: (x) => seen.push(x) }));
+  assert.deepEqual([seen.length, seen[0].answer, seen[0].check, seen[0].error], [1, null, null, 'The AI assistant took too long. Nothing was applied.']);
+  const kept = await suggestWithDecisions([sampleItem], context, { apiKey: 'sk-test' }, { call: async () => /** @type {any} */ (makePageResponse('f1')), capture: () => { throw new Error('log broke'); } });
+  assert.equal(kept.suggestions[0].choice, 'No');
+});
+
 test('verifyWithDecisions passes clean picks and demotes conflicted/unsupported picks', async () => {
   const suggestions = [{ ...sampleItem, choice: 'No', leave: false, autoOk: true, verified: true }];
   const built = buildDecisionsVerifyRequest(suggestions, { carrier: 'progressive', record: sampleRecord });

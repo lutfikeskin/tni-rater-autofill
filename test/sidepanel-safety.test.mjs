@@ -3718,6 +3718,15 @@ test('each question Luna left is logged with its code and why, and a decision li
   assert.deepEqual(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', ruleIds: ['general.hazmat-blank'] }, ctx, 'accepted').ruleIds, ['general.hazmat-blank']);
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', ruleIds: [] }, ctx, 'accepted').ruleIds, undefined);
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No' }, ctx, 'accepted').view, 't2:v1', 'its view, as its field changes have (CodeRabbit on PR #413)');
+  // Which model picked it: kept on the cached pick, whose policy is the provider's whichever answered.
+  assert.deepEqual([...t.context.state.aiCache.values()].map((x) => x.engine), ['luna', 'luna', 'luna']);
+  const dec = assistHarness({ cfg: { ready: false, decisionsReady: true }, extra: { runGuardian: async () => null,
+    suggestWithDecisions: async () => ({ suggestions: [{ key: 'k2', q: '7Y', label: 'Hazmat', controlKind: 'radio', leave: false, choice: 'No', provider: 'decisions', policy: 'openai-decisions-v1' }], tokensIn: 1, tokensOut: 1, modelCalls: 1, engine: 'decisions' }) } });
+  await dec.context.runAssist([{}], dec.ctx);
+  const [pick] = dec.context.state.aiCache.values();
+  assert.equal(pick.engine, 'decisions');
+  assert.equal(context.aiDecisionEvent(pick, ctx, 'accepted').engine, 'decisions');
+  assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', engine: 'other' }, ctx, 'accepted').engine, undefined);
 });
 
 // What each group of a page review saw and answered goes to the log (ai_context), redacted as the
@@ -3737,6 +3746,28 @@ test('each group Luna reviewed is logged with what it saw and answered, redacted
   assert.deepEqual({ ...e.refs.f1 }, { q: '7Z', key: 'ref:Years' });
   assert.equal(e.answer.decisions.f1.option, 'o1');
   assert.equal(e.truncated, undefined);
+  assert.equal(e.engine, 'luna');
+  assert.equal(e.crossCheck, undefined);
+  assert.equal(t.logged[0].engine, 'luna', 'the page review says which model answered');
+
+  // OpenAI Decisions alone: its review and its groups say so.
+  const alone = assistHarness({ cfg: { ready: false, decisionsReady: true }, extra: { runGuardian: async () => null,
+    suggestWithDecisions: async (items, context, cfg, opts) => { opts.capture({ ...seen, engine: 'decisions', policy: 'openai-decisions-v1' }); return { ...answered, engine: 'decisions' }; } } });
+  await alone.context.runAssist([{}], alone.ctx);
+  assert.deepEqual(alone.logged.filter((x) => x.type !== 'ai_leave').map((x) => [x.type, x.engine]), [['ai_suggest', 'decisions'], ['ai_context', 'decisions']]);
+
+  // A Decisions group says so, with its own policy, model and prompt; a Luna group carries the
+  // cross-check's verdicts on its picks, never a pick demoted because the check failed to run.
+  const decisionsGroup = { ...seen, engine: 'decisions', policy: 'openai-decisions-v1', model: 'gpt-6-luna-decisions', promptHash: 'fedcba987654' };
+  const lunaGroup = { ...seen, refs: { f1: seen.refs.f1, f2: { q: '8A', key: null }, f3: { q: '9B', key: null } } };
+  const judged = { ...answered, suggestions: [{ ...answered.suggestions[0], id: 'f1', crossModelVerified: true },
+    { id: 'f2', key: 'k2', label: 'Team drivers?', controlKind: 'radio', choice: 'No', crossModelVerified: false, crossModelNote: 'Verification could not confirm support for this pick.' },
+    { id: 'f3', key: 'k3', label: 'Hazmat?', controlKind: 'radio', choice: 'No', crossModelVerified: false }] };
+  const d = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture(decisionsGroup); opts.capture(lunaGroup); return judged; } });
+  await d.context.runAssist([{}], d.ctx);
+  const [dec, luna] = d.logged.filter((x) => x.type === 'ai_context');
+  assert.deepEqual([dec.engine, dec.policy, dec.model, dec.promptHash, dec.crossCheck], ['decisions', 'openai-decisions-v1', 'gpt-6-luna-decisions', 'fedcba987654', undefined]);
+  assert.deepEqual([luna.engine, { ...luna.crossCheck }], ['luna', { f1: true, f2: false }]);
 
   // A failed review logs what its groups saw, with its ai_suggest.
   const f = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture({ ...seen, answer: null, error: 'timed out' }); throw Object.assign(new f.context.AssistError('The AI assistant timed out.'), { promptHash: 'abcdefabcdef' }); } });
