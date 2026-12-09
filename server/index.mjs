@@ -71,7 +71,7 @@ const MAX_EVENT_BYTES = 32 * 1024;
 const MAX_LAYOUT_BYTES = 128 * 1024;
 // A quote summary lists every answer of a quote (quote_summary): several carriers' pages.
 const MAX_SUMMARY_BYTES = 512 * 1024;
-// What one group of a Luna page review saw and answered (ai_context), in the bytes it is stored as
+// What one group of a page review saw and answered (ai_context), in the bytes it is stored as
 // (UTF-8): the questions, the intake as Luna may see it and the page's other answers, without the
 // rules' text. The panel leaves a larger request out (`truncated`; sidepanel/panel/assistant.js).
 export const MAX_CONTEXT_BYTES = 96 * 1024;
@@ -621,8 +621,10 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (out.type === 'ai_decision' && out.ruleIds !== undefined && !(Array.isArray(out.ruleIds) && out.ruleIds.length <= 12
       && out.ruleIds.every((id) => typeof id === 'string' && id.length <= 80 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id)))) drop('ruleIds');
     if (out.type === 'ai_leave' && out.leaveWhy !== undefined && !AI_LEAVE_WHY.includes(out.leaveWhy)) drop('leaveWhy');
+    // Which model answered a page review, a group of it or a pick (none before schema 13: Luna).
+    if ((out.type === 'ai_suggest' || out.type === 'ai_context' || out.type === 'ai_decision') && out.engine !== undefined && out.engine !== 'luna' && out.engine !== 'decisions') drop('engine');
     if (out.type === 'ai_context') {
-      // What Luna saw and answered: objects (or null for a call not made or not read), never text in
+      // What the model saw and answered: objects (or null for a call not made or not read), never text in
       // their place; each question's code and key by its id in the request (f1, f2, …).
       const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
       for (const k of ['request', 'answer', 'check']) if (out[k] !== undefined && !(out[k] === null || plain(out[k]))) drop(k);
@@ -631,6 +633,8 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       if (out.refs !== undefined && !(plain(out.refs) && Object.keys(out.refs).length <= 50 && Object.entries(out.refs).every(([id, r]) => /^f\d{1,3}$/.test(id) && ref(r)))) drop('refs');
       if (out.error !== undefined && !(out.error === null || (typeof out.error === 'string' && out.error.length <= 200))) drop('error');
       if (out.truncated !== undefined && out.truncated !== true) drop('truncated');
+      if (out.crossCheck !== undefined && !(plain(out.crossCheck) && Object.keys(out.crossCheck).length <= 50
+        && Object.entries(out.crossCheck).every(([id, v]) => /^f\d{1,3}$/.test(id) && typeof v === 'boolean'))) drop('crossCheck');
       if (out.promptHash !== undefined && !(typeof out.promptHash === 'string' && /^[0-9a-f]{12}$/.test(out.promptHash))) drop('promptHash');
     }
     if (out.type === 'ai_audit') {
