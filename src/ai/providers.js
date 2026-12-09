@@ -2,7 +2,6 @@
 import * as luna from './luna.js';
 import * as decisions from './decisions.js';
 import * as guardian from './guardian.js';
-import * as router from './router.js';
 
 export const PROVIDERS = Object.freeze({
   luna: {
@@ -31,7 +30,6 @@ export const PROVIDERS = Object.freeze({
     reviewNotes: decisions.reviewNotesWithDecisions,
     reviewDriverNames: decisions.reviewDriverNamesWithDecisions,
     auditQuote: guardian.auditQuote,
-    routeIntake: router.routeIntake,
     automatic: true,
   },
 });
@@ -99,4 +97,3 @@ export const verifyWithDecisions = (suggestions, context, config, opts) => decis
 export const reviewNotesWithDecisions = (record, config, opts) => decisions.reviewNotesWithDecisions(record, decisionsConfig(config), opts);
 export const reviewDriverNamesWithDecisions = (record, config, opts) => decisions.reviewDriverNamesWithDecisions(record, decisionsConfig(config), opts);
 export const auditQuote = (record, enteredAnswers, context, config, opts) => guardian.auditQuote(record, enteredAnswers, context, decisionsConfig(config), opts);
-export const routeIntake = (record, config, opts) => router.routeIntake(record, decisionsConfig(config), opts);

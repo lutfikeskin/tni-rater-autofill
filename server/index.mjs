@@ -215,7 +215,7 @@ export function lunaRequestError(b) {
 }
 
 // What /v1/decisions passes on: the fixed OpenAI Decisions model and bounded question contract
-// (src/ai/decisions.js, src/ai/guardian.js, src/ai/router.js), so the server's OPENAI_API_KEY
+// (src/ai/decisions.js, src/ai/guardian.js), so the server's OPENAI_API_KEY
 // cannot be used for arbitrary models, unknown parameters (such as `store`), or unbounded payloads.
 // Kept here: the deployed server has no src/.
 export const DECISIONS_MODEL = 'gpt-6-luna';
