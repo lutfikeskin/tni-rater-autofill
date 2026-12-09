@@ -28,6 +28,7 @@ This map is the maintained source for verifying what an agent sees, in the side 
   - "AmWINS mock, packaged panel";
   - "GEICO mock";
   - "Progressive fixtures";
+  - "GEICO PA mock", "Progressive PA mock";
   - "Luna mock";
   - "preview (look only)".
   None of them is a live carrier quote.

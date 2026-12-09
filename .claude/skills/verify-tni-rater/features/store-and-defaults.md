@@ -41,4 +41,4 @@ Steps:
 
 - `E2E_DEFAULTS` together with `E2E_CHANNEL=store` throws: the store build hides agents' defaults.
 - A store ZIP from an older package proves the old code. Re-extract it after every `npm run package`.
-- The amounts here are the test profile's, not a TNI decision. TNI's own standards live in `src/ai/rulebook/`.
+- The amounts here are the test profile's, not a TNI decision. TNI's own standards are recorded in `src/ai/rulebook/` (`kind: 'standard'`); their amounts are set in `src/standards.js`.

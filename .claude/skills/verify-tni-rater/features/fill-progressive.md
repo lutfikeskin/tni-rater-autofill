@@ -5,7 +5,7 @@ Committed Progressive commercial layouts are replayed in a real browser with the
 ## Sub-features
 
 - `progressive-fixtures`: fills the committed layouts in `test/fixtures/progressive/` and `test/bakeoff/course-*.json`.
-- `progressive-baseline`: fails when an answer, rule, blocker or Continue changes, even with the counts unchanged.
+- `progressive-baseline`: fails when an answer or rule changes, even with the counts unchanged, when blockers increase, or when a Continue it clicked is no longer clicked.
 - `progressive-renumber`: the question ids are shifted, as Progressive did on 2026-10-07, and the outcomes must still match.
 
 ## How to get to it (user POV)

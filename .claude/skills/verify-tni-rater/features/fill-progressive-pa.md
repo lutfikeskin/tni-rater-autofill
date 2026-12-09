@@ -4,10 +4,10 @@ The Progressive personal-auto fixture (`test/fixtures/progressive-pa/quote.html`
 
 ## Sub-features
 
-- `progressive-pa-steps`: fills Named Insured, Household Members, Additional Details and Coverages.
+- `progressive-pa-steps`: fills Named Insured, Products, Household Members, Additional Details and Coverages.
 - `progressive-pa-advance`: Continue comes on its own where nothing is left: Named Insured to Products, and Additional Details to Coverages to Portfolio.
 - `progressive-pa-hold`: holds on an invalid VIN and on Portfolio, for the agent.
-- `progressive-pa-stop`: Point of Sale fills nothing and never advances.
+- `progressive-pa-stop`: Point of Sale fills nothing and never advances. Final Sale is a stop step too; the mock doesn't reach it.
 - `progressive-pa-premium`: reads the quoted premium.
 
 ## How to get to it (user POV)
@@ -30,3 +30,4 @@ Steps:
 
 - **The UM/UIM rule.** Progressive PA lowers UM/UIM bodily injury to match a requested split BI, and never raises it (TNI, 2026-12-08; `progressive-pa.optional-coverages` in the rulebook). A mock expectation that says otherwise is the maintainer's to settle.
 - **Not the panel.** This is the engine and adapter without the packaged panel.
+- **Additional Details standards aren't on the mock.** The fixture has no control for the renters limit, an excluded animal, compliant without insurance or PIP claims (#649), so their rules are skipped and a mock pass doesn't prove them. Their proof is `node --test test/progressive-pa.test.mjs`: `fail 0`, with the test "Additional Details: renters limit, excluded animal, compliance, PIP claims and Snowmobile …" passing.
