@@ -77,7 +77,10 @@
 // Start options: ?view=<id> (a view, at its step), ?delay=<ms> (page loads, default 400; lookups take
 // half, Recalculate ten times), ?radio=attribute|property|redraw, ?ssn=0 (skip the owner/SSN sub-form),
 // ?plans=no11 (no 11 Payments among the plans), ?beat=<ms> (a page served from an http address only: a
-// request to /api/session/check every <ms>, as GEICO asks its server every 2.0 s; beats counts them).
+// request to /api/session/check every <ms>, as GEICO asks its server every 2.0 s; beats counts them),
+// ?select2=drop|late (a slow page, W52-03: drop, a list's first press is ignored; late, a list's first
+// press marks it open at once and draws its dropdown 4.5 s later, and a press meanwhile shuts it, as
+// select2's toggle does; select2Presses counts presses per stem).
 //
 // What happened is kept in window.__geicoMock for the runner (scripts/geico-mock.mjs):
 //   log          [{ type, view, step, target, text, isTrusted, at }] (at: performance time); type is
@@ -100,7 +103,8 @@
 //   stopActions  [{ type, view, step, target, text, isTrusted }] on stop steps (must stay empty);
 //   recalcs, premium   Recalculates done and the rated premium shown ('' while stale); beats (?beat);
 //   decodes, cities    VIN -> { year, make, model } and ZIP -> city tables (change them before use);
-//   options      { radio, delay, ssn };
+//   options      { radio, delay, ssn, plans, select2 };
+//   select2Presses   { <stem>: n }: left-button presses on each select2 list's box;
 //   values()     the current form's answers; go(view, { keep }) draws a view; redraw() redraws the
 //                current view with new render numbers, the answers kept (a validation reload's effect).
 // Value keys: the stem of the control's name or id (Id_<Stem>_<n>), a second group of a stem as
@@ -117,11 +121,11 @@
   const STOP_VIEWS = ['final-quote-details', 'mvr-and-clue', 'payment-information'];
   const state = (window.__geicoMock = {
     log: [], view: null, step: null, renders: 0, saved: [], units: { vehicles: [], trailers: [], drivers: [] }, business: null, editing: null,
-    stopActions: [], recalcs: 0, premium: '', recalcResets: null, beats: 0,
+    stopActions: [], recalcs: 0, premium: '', recalcResets: null, beats: 0, select2Presses: {},
     decodes: { '1FTBR3X89MKA12346': { year: '2019', make: 'RAM', model: '1500' }, '1FTBR3X86MKA12398': { year: '2021', make: 'RAM', model: '2500' },
       '54DC4W1B0KS800000': { year: '2019', make: 'RAM', model: 'PROMASTER' } },
     cities: { 68102: 'OMAHA' },
-    options: { radio: params.get('radio') ?? 'attribute', delay, ssn: params.get('ssn') !== '0', plans: params.get('plans') ?? 'all' },
+    options: { radio: params.get('radio') ?? 'attribute', delay, ssn: params.get('ssn') !== '0', plans: params.get('plans') ?? 'all', select2: params.get('select2') ?? null },
   });
   const form = $('#salesForm');
   const pageLoad = $('#page-load');
@@ -364,11 +368,20 @@
   // set on the <select> by script is taken here too, as the agent's pickList does). A × takes its
   // pick off; a mousedown elsewhere or Escape closes the list.
   let dropdown = null;
+  // ?select2=drop|late: the lists whose first press was dropped, or whose dropdown is drawn late (the
+  // pending draw: { select, timer }), each once.
+  const slowed = new Set();
+  let drawing = null;
   const ownList = (n) => {
     const sel = n?.closest?.('.select2-container')?.previousElementSibling;
     return sel?.matches?.('select.select2-hidden-accessible') && form.contains(sel) ? sel : null;
   };
   function closeList() {
+    if (drawing) {
+      clearTimeout(drawing.timer);
+      drawing.select.parentElement?.querySelector('.select2-container')?.classList.remove('select2-container--open');
+      drawing = null;
+    }
     if (!dropdown) return;
     dropdown.select.parentElement?.querySelector('.select2-container')?.classList.remove('select2-container--open');
     dropdown.el.remove();
@@ -828,7 +841,18 @@
     if (dropdown && path.includes(dropdown.el)) return;
     const single = path.find((n) => n.classList?.contains('select2-selection--single'));
     const sel = ownList(single);
-    if (sel && dropdown?.select === sel) return closeList();
+    if (sel) state.select2Presses[stemOf(sel)] = (state.select2Presses[stemOf(sel)] ?? 0) + 1;
+    if (sel && (dropdown?.select === sel || drawing?.select === sel)) return closeList();
+    if (sel && state.options.select2 && !slowed.has(sel)) {
+      slowed.add(sel);
+      if (state.options.select2 === 'drop') return;
+      if (state.options.select2 === 'late') {
+        closeList();
+        sel.parentElement?.querySelector('.select2-container')?.classList.add('select2-container--open');
+        drawing = { select: sel, timer: later(4500, () => { drawing = null; openList(sel); }) };
+        return;
+      }
+    }
     if (sel) return openList(sel);
     if (!path.some((n) => n.classList?.contains('select2-selection--multiple'))) closeList();
   }, true);

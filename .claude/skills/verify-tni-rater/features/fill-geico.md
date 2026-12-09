@@ -10,6 +10,7 @@ The real fill engine and GEICO rules run on the saved one-file quote (`test/fixt
 - `geico-stop`: fills and clicks nothing on Final Quote Details, MVR & CLUE, and Payment Information (GEICO's `stopSteps`).
 - `geico-ssn`: never fills the owner's Social Security number.
 - `geico-print`: on Quote & Coverages, clicks Recalculate once the page is quiet. It then picks the most payments (11 Payments under View More Payment Plans, or the most GEICO offers) and clicks Print Quote Proposal, once each.
+- `geico-slow-select2`: a select2 list whose first press is dropped is pressed once more, and one still drawing its dropdown is waited for, never pressed shut (#648). Both pick the business description.
 - `geico-usdot`, `geico-gateway`: on the "Add USDOT Number / Skip" screen it stops for the agent. The gateway's Start New Quote ZIP carried over from the last quote is replaced.
 
 ## How to get to it (user POV)
@@ -32,6 +33,6 @@ Steps:
 ## Gotchas
 
 - **Mac and Linux differ.** On macOS a closed list ignores the arrow keys, so there the mock's agent picks a list by typing the option's text (2026-12-09). If a pick fails only on a Mac, look at `choose()` in `scripts/geico-mock.mjs` before the extension.
-- **A slow select2 list isn't on the mock.** A list still closed after 3 s is pressed once more, 6 s in all (#648). The mock's select2 opens at once, so a mock pass doesn't prove it; `node --test --test-name-pattern="slow select2" test/pagekit.test.mjs` does (`fail 0`).
+- **Slow select2 runs alone.** The `## Slow select2` lines come from their own pages (`?select2=drop`, `?select2=late`), filling only the business description in one round. A later round would press the list again and hide a broken retry. A list that never opens is proved only by `node --test --test-name-pattern="slow select2" test/pagekit.test.mjs` (`fail 0`).
 - **Watching.** `npm run mock:geico -- --headed` is for watching, not extra proof.
 - **Mock evidence only.** A mock pass is mock evidence, whatever live runs GEICO has had.

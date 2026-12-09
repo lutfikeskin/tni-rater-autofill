@@ -675,6 +675,30 @@ async function usdotScreen() {
   await tab.close();
 }
 
+// W52-03 (#648, 0.9.45): on slow GEICO fills the business description's search box hadn't opened
+// within 3 s, and the agent was told to pick it. A list still closed after 3 s is pressed once more; a
+// list select2 already marks open is drawing its dropdown and is waited for, never pressed shut (6 s
+// in all). Business Class & USDOT with only that rule and one round (a later round would press it
+// again and hide the driver's own retry): ?select2=drop ignores the first press, ?select2=late draws
+// the dropdown 4.5 s after it.
+async function slowSelect2() {
+  const plan = buildPlan(record, { ...geico, rules: geico.rules.filter((r) => r.field === 'GivePrimaryBusinessDescription'), actions: [] }, {});
+  if (plan.length !== 1) throw new Error(`the business description plan has ${plan.length} steps`);
+  for (const [mode, presses, what] of [['drop', 2, 'first press dropped'], ['late', 1, 'drawn 4.5 s after the press']]) {
+    const { tab, run } = await sidePage(`view=business-class&select2=${mode}`, `slow select2, ${mode}`);
+    const started = Date.now();
+    const report = await run(`__raterKit.fill(${JSON.stringify(plan)}, ${JSON.stringify({ replaceChoices: !!geico.replaceChoices, stopSteps: STOP_STEPS, maxRounds: 1 })})`);
+    const got = (await tab.evaluate(() => window.__geicoMock.values())).GivePrimaryBusinessDescription;
+    const pressed = await tab.evaluate(() => window.__geicoMock.select2Presses.GivePrimaryBusinessDescription ?? 0);
+    const failed = report.failed.map((x) => `${x.code}: ${x.reason}`);
+    lines.push(`## Slow select2 (${what}) · business description ${JSON.stringify(got ?? '')} · pressed ×${pressed} · ${((Date.now() - started) / 1000).toFixed(1)} s${failed.length ? ` · failed ${failed.join('; ')}` : ''}`);
+    if (got !== 'For Hire Trucking') fail(`slow select2 (${what}): the business description is ${JSON.stringify(got ?? '')}, not For Hire Trucking`);
+    if (failed.length) fail(`slow select2 (${what}): the fill failed it (${failed.join('; ')})`);
+    if (pressed !== presses) fail(`slow select2 (${what}): the list was pressed ${pressed} time(s), expected ${presses}`);
+    await tab.close();
+  }
+}
+
 // W43-28 (TNI, 2026-10-21): the gateway's Start New Quote window opens with the last quote's ZIP
 // (?gateway=30301): the fill replaces it with the intake's. The agent then types another: the recorder
 // says it is theirs, and the next fill (its key in the skip, as the panel gives it) leaves it, unflagged.
@@ -949,7 +973,7 @@ try {
 } catch (e) {
   fail(`the run stopped: ${String(e.message).split('\n')[0]}`);
 }
-for (const [phase, name] of [[usdotScreen, 'USDOT screen'], [gatewayZip, 'gateway ZIP']]) {
+for (const [phase, name] of [[usdotScreen, 'USDOT screen'], [gatewayZip, 'gateway ZIP'], [slowSelect2, 'slow select2']]) {
   try {
     await phase();
   } catch (e) {
