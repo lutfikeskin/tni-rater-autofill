@@ -284,10 +284,93 @@ export const ANALYTICS = {
     WHERE NOT s.client_before
     GROUP BY 1, 2 ORDER BY 1, n DESC`,
   },
+  // The Sales view's (docs/control-center.md): Bitrix deals the quotes' intake PDFs sit on. A client
+  // is a deal (deal_id), never a quote; client_before (a renewal or re-quote) is kept apart.
+  salesWeekly: {
+    title: 'New clients quoted, and how many bought',
+    read: 'Per week the quote started: distinct Bitrix deals quoted that were not clients before, and how many of them moved to a sold stage after the quote. A deal quoted in two weeks counts in both. Recent weeks are still open: a client often buys weeks after the quote, so their share only grows.',
+    sales: true,
+    sql: `SELECT date_trunc('week', started_at)::date::VARCHAR AS week,
+      count(DISTINCT deal_id) FILTER (WHERE NOT client_before) AS new_clients,
+      count(DISTINCT deal_id) FILTER (WHERE NOT client_before AND sold_at IS NOT NULL) AS sold,
+      count(DISTINCT deal_id) FILTER (WHERE client_before) AS existing_clients
+    FROM v_quote_sales
+    GROUP BY 1 ORDER BY 1 DESC LIMIT 26`,
+  },
+  bitrixSold: {
+    title: 'Every policy sold in Bitrix, and how many the tool quoted',
+    read: 'Moves to a sold stage per week in the pipeline pulled, from the first quote on (and never before the pull\'s start, bitrix_since: older deals untouched since are not pulled). quoted_by_tool: the deal held an intake PDF a quote used before the sale. The rest were quoted by hand or from a PDF not on the deal.',
+    sales: true,
+    sql: `WITH b AS (SELECT max(bitrix_since) AS since FROM build_info),
+    first_quote AS (SELECT qd.deal_id, min(q.started_at) AS at FROM quote_deals qd JOIN v_quotes q USING (session) GROUP BY 1),
+    s AS (SELECT deal_id, moved_at FROM deal_stages WHERE stage_semantics = 'success')
+    SELECT date_trunc('week', s.moved_at)::date::VARCHAR AS week,
+      count(*) AS sold,
+      count(*) FILTER (WHERE f.at <= s.moved_at) AS quoted_by_tool
+    FROM s CROSS JOIN b LEFT JOIN first_quote f USING (deal_id)
+    WHERE s.moved_at >= greatest(coalesce(b.since, TIMESTAMPTZ '1970-01-01'), (SELECT min(started_at) FROM v_quotes))
+    GROUP BY 1 ORDER BY 1 DESC LIMIT 26`,
+  },
+  salesStages: {
+    title: 'Where quoted new clients stand in Bitrix',
+    read: 'Distinct deals quoted that were not clients before, by their Bitrix stage now. Not interested for now and Expired & Archived are open stages in Bitrix (process), not losses.',
+    sales: true,
+    sql: `SELECT stage_name, any_value(stage_semantics) AS kind, count(DISTINCT deal_id) AS deals,
+      count(DISTINCT deal_id) FILTER (WHERE sold_at IS NOT NULL) AS sold_after_quote
+    FROM v_quote_sales WHERE NOT client_before
+    GROUP BY 1 ORDER BY deals DESC LIMIT 25`,
+  },
+  salesAgents: {
+    title: 'Sales by agent',
+    read: 'Per agent initials: distinct deals they quoted that were not clients before, how many bought after the quote, and the 60-day rate over the deals whose 60 days have passed by the last pull (known_60d). A deal two agents quoted counts for both.',
+    sales: true,
+    sql: `WITH b AS (SELECT max(bitrix_pulled_at) AS pulled FROM build_info)
+    SELECT coalesce(s.agent, '(no initials)') AS agent,
+      count(DISTINCT s.deal_id) AS n,
+      count(DISTINCT s.deal_id) FILTER (WHERE s.sold_at IS NOT NULL) AS sold,
+      count(DISTINCT s.deal_id) FILTER (WHERE b.pulled >= s.started_at + INTERVAL 60 DAY) AS known_60d,
+      round(100.0 * count(DISTINCT s.deal_id) FILTER (WHERE b.pulled >= s.started_at + INTERVAL 60 DAY AND s.sold_within_60_days)
+        / nullif(count(DISTINCT s.deal_id) FILTER (WHERE b.pulled >= s.started_at + INTERVAL 60 DAY), 0), 1) AS sold_60d_pct,
+      median(s.days_to_sale) AS median_days_to_sale
+    FROM v_quote_sales s CROSS JOIN b
+    WHERE NOT s.client_before
+    GROUP BY 1 ORDER BY n DESC LIMIT 30`,
+  },
+  salesRecent: {
+    title: 'Latest sales after a quote',
+    read: 'Deals that moved to a sold stage after a quote of their intake PDF, newest sale first. Open a row to see the quote\'s records (the last quote before the sale).',
+    sales: true,
+    sql: `WITH s AS (
+      SELECT deal_id, min(sold_at) AS sold_at, any_value(stage_name) AS stage_name, bool_or(client_before) AS client_before,
+        min(started_at) AS first_quote, count(DISTINCT session) AS quotes, string_agg(DISTINCT coalesce(agent, '–'), ', ') AS agents,
+        arg_max(session, started_at) AS session
+      FROM v_quote_sales WHERE sold_at IS NOT NULL GROUP BY 1)
+    SELECT s.deal_id, s.sold_at, s.stage_name, s.client_before, s.quotes, s.agents, s.session,
+      date_diff('day', s.first_quote, s.sold_at) AS days_from_first_quote,
+      (SELECT string_agg(DISTINCT c.carrier, ', ') FROM quote_deals qd JOIN quote_carriers c USING (session) WHERE qd.deal_id = s.deal_id) AS carriers
+    FROM s ORDER BY s.sold_at DESC LIMIT 30`,
+  },
+  salesOpen: {
+    title: 'Quoted new clients still open',
+    read: 'Deals quoted in the last 60 days that were not clients before, have not bought, and sit in an open Bitrix stage other than Not interested for now and Expired & Archived: the ones still worth a call. Newest quote first.',
+    sales: true,
+    sql: `WITH b AS (SELECT max(bitrix_pulled_at) AS pulled FROM build_info),
+    s AS (
+      SELECT deal_id, any_value(stage_name) AS stage_name, any_value(stage_semantics) AS kind, max(started_at) AS last_quote,
+        count(DISTINCT session) AS quotes, string_agg(DISTINCT coalesce(agent, '–'), ', ') AS agents, arg_max(session, started_at) AS session
+      FROM v_quote_sales WHERE NOT client_before AND sold_at IS NULL GROUP BY 1)
+    SELECT s.deal_id, s.stage_name, s.last_quote, s.quotes, s.agents, s.session,
+      date_diff('day', s.last_quote, b.pulled) AS days_since_quote,
+      (SELECT min(p.total) FROM quote_deals qd JOIN v_quote_premium p USING (session) WHERE qd.deal_id = s.deal_id) AS best_premium
+    FROM s CROSS JOIN b
+    WHERE s.kind = 'process' AND s.stage_name NOT IN ('Not interested for now', 'Expired & Archived')
+      AND s.last_quote >= b.pulled - INTERVAL 60 DAY
+    ORDER BY s.last_quote DESC LIMIT 40`,
+  },
 };
 
 /** DuckDB's values as JSON: big integers as numbers, times as ISO text. */
-function plain(/** @type {unknown} */ v) {
+export function plain(/** @type {unknown} */ v) {
   if (typeof v === 'bigint') return Number(v);
   if (v instanceof Date) return v.toISOString();
   if (Array.isArray(v)) return v.map(plain);

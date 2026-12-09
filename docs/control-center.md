@@ -1,6 +1,6 @@
 # Control center
 
-The maintainer's control center: one screen for the usage server, what agents did, the quoting history warehouse's analytics, the repository on GitHub, and the maintenance commands. It comes in two forms on the same data: a web page on this computer (`npm run cc`) and a terminal screen (`npm run cc:tui`). Both run on the maintainer's computer only. Nothing is deployed, and the usage server's own [live usage page](hosting.md#live-usage-page) is unchanged.
+The maintainer's control center: one screen for the usage server, what agents did, the quoting history warehouse's analytics, sales from Bitrix, one quote's records, the repository on GitHub, and the maintenance commands. It comes in two forms on the same data: a web page on this computer (`npm run cc`) and a terminal screen (`npm run cc:tui`). Both run on the maintainer's computer only. Nothing is deployed, and the usage server's own [live usage page](hosting.md#live-usage-page) is unchanged.
 
 Read this when changing what the control center shows or runs. For the warehouse's tables, read [quoting history database](quoting-history-database.md); for the usage server, [hosting](hosting.md).
 
@@ -53,6 +53,9 @@ Every query is in `ANALYTICS` with a note on how to read it. The web page shows 
 | `states`, `classes`, `fleet`, `authority` | How quotes go by state, business class, fleet size, and USDOT status (new ventures) |
 | `agents`, `versions` | Per agent initials (quotes without initials shown separately) and per build: done share and correction rate |
 | `sales`, `salesByCarrier` | Whether the quoted client bought, from the Bitrix tables: 60-day sales only over quotes whose 60 days have passed |
+| `salesWeekly`, `salesStages`, `salesAgents` | Per week the quote started, per Bitrix stage now, and per agent: new clients quoted (distinct deals, renewals and re-quotes apart) and how many bought after the quote |
+| `bitrixSold` | Every move to a sold stage per week in the pipeline pulled, and how many of those deals a quote of their intake PDF came before. It starts at the first quote and never before the pull's `bitrix_since`, because older deals untouched since aren't pulled. |
+| `salesRecent`, `salesOpen` | The latest sales after a quote, and quoted new clients still in an open stage (other than Not interested for now and Expired & Archived) within 60 days of the quote, each with the session to open in the Quote lookup |
 
 Every rate comes with the count it was taken over. A group under `MIN_N` (10) is greyed out on the screens and never makes a finding. The queries show small groups and say how small they are instead of hiding them. A premium is the figure the carrier showed before underwriting, never a bound one ([premiums](quoting-history-database.md#premiums)).
 
@@ -65,6 +68,25 @@ Every rate comes with the count it was taken over. A group under `MIN_N` (10) is
 - **info**: head-to-head premiums, decline rates, time per carrier, standards against intake answers.
 
 The thresholds are in the code beside each sentence.
+
+### The quote lookup
+
+`lookup()` and `quoteRecord()` in [lookup.mjs](../scripts/lib/control-center/lookup.mjs) read one quote's records from the warehouse. They are for a quote the tool may have got wrong. The web page's **Quote lookup** view takes any of these:
+
+- The intake PDF itself. The page hashes it with SHA-256 (`crypto.subtle`) and sends only the hash. The file never leaves the page. A PDF saved again (printed, re-exported) has another hash and won't match.
+- That SHA-256, a Bitrix deal id, a usage session id, a fill run id, or a problem report's event id or the 8-character reference the panel showed the agent. A reference made only of digits reads as a deal id; when it also names a problem report, the page says so and opens that report's quote on a click.
+
+It lists the quotes found, with test runs marked. Otherwise it says the intake was loaded but never taken to a carrier, sits only on a Bitrix deal, or isn't in the warehouse. In that case it gives when the warehouse was built, because a quote newer than the build isn't in it until **Refresh everything**. For one quote it shows:
+
+- the carriers with their outcomes and last premiums;
+- the Bitrix deal and its stage history;
+- what the intake said, from the profile;
+- what was filled, from `finalAnswers` on the session's own events: what autofill put, the final answer, who gave it, the rule's source, and whether the agent changed it or it was left to them;
+- what the fill couldn't do;
+- the problem reports, each with its fill;
+- the timeline `npm run session` prints (`sessionTimeline` in [session.mjs](../scripts/lib/session.mjs)).
+
+Typed text is never logged, so a text answer shows only the intake fields it matched. Every read opens the warehouse read-only with bound parameters, and the input is checked against the id shapes first. The terminal screen has no lookup.
 
 ## What it runs
 
@@ -80,16 +102,17 @@ An action that changes something outside runs only after its word is typed in th
 
 ## The web page
 
-[control-center.mjs](../scripts/control-center.mjs) serves [scripts/control-center/](../scripts/control-center/) (`index.html`, `app.js`, `charts.js`, `app.css`). The page has its own light style rather than the side panel's. Its series colours are blue and orange, and the heat map uses a single blue ramp. Each was checked for colour-blind separation and contrast on the card surface. Green, amber and red only ever mean a state. Findings are grouped by level, and each column chart shows the largest value it is drawn to. The three actions that change something outside have red buttons. Its charts are plain SVG with a `<title>` on every mark. Keys 1 to 5 switch views.
+[control-center.mjs](../scripts/control-center.mjs) serves [scripts/control-center/](../scripts/control-center/) (`index.html`, `app.js`, `charts.js`, `app.css`). The page has its own light style rather than the side panel's. Its series colours are blue and orange, and the heat map uses a single blue ramp. Each was checked for colour-blind separation and contrast on the card surface. Green, amber and red only ever mean a state. Findings are grouped by level, and each column chart shows the largest value it is drawn to. The three actions that change something outside have red buttons. Its charts are plain SVG with a `<title>` on every mark. It has seven views: Overview, Sales, Quote lookup, Analytics, Usage, Server & repo and Actions, and keys 1 to 7 switch them. A live update redraws every view but the Quote lookup, so an open quote stays as it is while you read it.
 
 - It listens on `127.0.0.1` only. A request whose `Host` isn't `127.0.0.1:<port>` or `localhost:<port>` is refused, which stops DNS rebinding.
+- The lookup's routes are `GET /api/lookup?q=` and `GET /api/quote/<session>`. A query that is no id shape is refused (400), and a warehouse error says only its first line.
 - Every API call carries the token the server put in the page when it started. Another site can neither read that token nor set the header. A cross-site `Origin` is refused.
 - The page allows no inline script and no third-party content (`content-security-policy`).
 - It holds client data from the warehouse: initials, states, redacted labels and report texts. Keep it on this computer.
 
 ## The terminal screen
 
-[control-center-tui.mjs](../scripts/control-center-tui.mjs) runs [tui-view.mjs](../scripts/lib/control-center/tui-view.mjs) with [vercel-labs/tui](https://github.com/vercel-labs/tui) (`tui`, pinned in `devDependencies`). It has the same five views:
+[control-center-tui.mjs](../scripts/control-center-tui.mjs) runs [tui-view.mjs](../scripts/lib/control-center/tui-view.mjs) with [vercel-labs/tui](https://github.com/vercel-labs/tui) (`tui`, pinned in `devDependencies`). It has five views, without the web page's Sales and Quote lookup; the sales queries are in its Analytics list:
 
 - **Overview**: large numbers that count up to their value, quotes per day as a braille chart, the findings, carrier outcomes, and events per poll.
 - **Analytics**: a list of the queries, with the selected one's note, table, inline bars and chart.
@@ -101,6 +124,6 @@ Motion never shows a number the data doesn't hold. A number that counts up shows
 
 ## Related code and tests
 
-- [scripts/lib/control-center/](../scripts/lib/control-center/): `center.mjs`, `live.mjs`, `ops.mjs`, `analytics.mjs`, `findings.mjs`, `github.mjs`, `actions.mjs`, `tui-view.mjs`
+- [scripts/lib/control-center/](../scripts/lib/control-center/): `center.mjs`, `live.mjs`, `ops.mjs`, `analytics.mjs`, `lookup.mjs`, `findings.mjs`, `github.mjs`, `actions.mjs`, `tui-view.mjs`
 - [scripts/control-center.mjs](../scripts/control-center.mjs), [scripts/control-center-tui.mjs](../scripts/control-center-tui.mjs), [scripts/control-center/](../scripts/control-center/)
-- [test/control-center.test.mjs](../test/control-center.test.mjs): the analytics against the warehouse's rows, findings, test-run handling, the runner's guards, the web page's request checks, the usage server reading, and the terminal screen (Node 24)
+- [test/control-center.test.mjs](../test/control-center.test.mjs): the analytics against the warehouse's rows (the sales queries on synthetic deals), the quote lookup by intake hash, session, fill run and report, findings, test-run handling, the runner's guards, the web page's request checks, the usage server reading, and the terminal screen (Node 24)

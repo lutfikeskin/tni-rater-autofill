@@ -273,6 +273,12 @@ export function createScreen(io) {
     versions: [['version', 'Build', 9, 'text'], ['channel', 'Channel', 9, 'text'], ['n', 'Quotes', 7, 'n'], ['autofilled', 'Autofilled', 11, 'n'], ['corrected_pct', 'Chg %', 7, 'pct'], ['first_day', 'First', 11, 'text']],
     sales: [['quotes', 'Quotes', 7, 'n'], ['on_a_deal', 'On deal', 8, 'n'], ['sold_after_quote', 'Sold after', 11, 'n'], ['known_60d', 'Known', 7, 'n'], ['sold_60d_pct', '60d %', 7, 'pct'], ['median_days_to_sale', 'Days', 6, 'n']],
     salesByCarrier: [['carrier', 'Carrier', 14, 'carrier'], ['outcome', 'Outcome', 9, 'text'], ['n', 'Quotes', 7, 'n'], ['sold_pct', 'Sold %', 7, 'pct'], ['median_days_to_sale', 'Days', 6, 'n']],
+    salesWeekly: [['week', 'Week', 11, 'text'], ['new_clients', 'New clients', 12, 'n'], ['sold', 'Sold', 6, 'n'], ['sold', '', 0, 'bar:sold'], ['existing_clients', 'Existing', 9, 'n']],
+    bitrixSold: [['week', 'Week', 11, 'text'], ['sold', 'Sold', 6, 'n'], ['quoted_by_tool', 'Quoted by tool', 15, 'n'], ['quoted_by_tool', '', 0, 'bar:quoted_by_tool']],
+    salesStages: [['stage_name', 'Stage', 0, 'text'], ['kind', 'Kind', 9, 'text'], ['deals', 'Deals', 7, 'n'], ['sold_after_quote', 'Sold after', 11, 'n']],
+    salesAgents: [['agent', 'Agent', 14, 'text'], ['n', 'Deals', 7, 'n'], ['sold', 'Sold', 6, 'n'], ['known_60d', 'Known', 7, 'n'], ['sold_60d_pct', '60d %', 7, 'pct'], ['median_days_to_sale', 'Days', 6, 'n']],
+    salesRecent: [['deal_id', 'Deal', 8, 'text'], ['sold_at', 'Sold', 11, 'text'], ['agents', 'Agents', 10, 'text'], ['carriers', 'Carriers', 0, 'text'], ['days_from_first_quote', 'Days', 6, 'n']],
+    salesOpen: [['deal_id', 'Deal', 8, 'text'], ['stage_name', 'Stage', 0, 'text'], ['agents', 'Agents', 10, 'text'], ['days_since_quote', 'Days', 6, 'n'], ['best_premium', 'Best $', 10, 'money']],
   });
   const fmtCell = (/** @type {unknown} */ v, /** @type {string} */ kind) => (kind === 'n' ? n0(v) : kind === 'pct' ? pct(v) : kind === 'money' ? money(v) : kind === 'carrier' ? carrierName(/** @type {string} */ (v)) : v === null || v === undefined ? '–' : String(v));
 
@@ -349,7 +355,7 @@ export function createScreen(io) {
       if (h.n < MIN_N) text(frame, body.x, body.y + 2, `Fewer than ${MIN_N} quotes: a hint, not a finding.`, k.faint, body);
       tableR = { ...body, y: body.y + 4, rows: body.rows - 4 };
     }
-    const nKey = { topCorrected: 'autofilled_quotes', leftToAgent: 'quotes', weekly: 'quotes', sales: 'known_60d' }[name] ?? 'n';
+    const nKey = { topCorrected: 'autofilled_quotes', leftToAgent: 'quotes', weekly: 'quotes', sales: 'known_60d', salesStages: 'deals' }[name] ?? 'n';
     table(frame, tableR, tableRows, SPECS[name] ?? Object.keys(a.rows[0] ?? {}).slice(0, 6).map((key) => [key, key, 12, 'text']), nKey);
   }
 
