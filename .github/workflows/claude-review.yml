@@ -45,8 +45,8 @@ jobs:
             Look for, in order of importance:
             1. Wrong insurance answers: invented client facts or defaults presented as client facts;
                missing information, explicit No and not applicable treated as the same thing.
-               A TNI standard is not an invented fact: a `standard` rule that
-               docs/intake-and-rules.md records as TNI's may answer what the intake doesn't. Flag
+               A TNI standard is not an invented fact: a `standard` rule backed by
+               a `kind: 'standard'` entry in src/ai/rulebook/ may answer what the intake doesn't. Flag
                a default that is neither backed by the intake nor such a standard.
             2. Weakened safety: anything that could bind, purchase, submit, order reports or sign;
                lost agent corrections, answer-retention checks, review blockers or the approval hold.

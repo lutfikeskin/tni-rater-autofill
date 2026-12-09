@@ -801,8 +801,7 @@ export const progressive = {
   // again twice). A new driver's blank form names no one.
   unitNames: [{ page: 'AddDriver', list: 'drivers', text: '^questions about (.+)$' }],
   // The quote's steps in order, for the side panel's page strip ("Step 3 of 7"), each with its
-  // pages: the 2026-10-01 walkthrough (docs/progressive-live-observations.md) and the carrier
-  // notes above. Filings shows only when filings are asked for. A page in none of them (SaveQuote,
+  // pages, from the carrier notes above and recorded walkthroughs. Filings shows only when filings are asked for. A page in none of them (SaveQuote,
   // Quote, AdditionalDetails: where they fall wasn't recorded) gets no step number.
   quoteSteps: [
     // NoHit (the owner not verified) and DeclinationNotice (a stop) follow Business Owner Info.

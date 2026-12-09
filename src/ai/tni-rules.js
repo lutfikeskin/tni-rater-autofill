@@ -3,8 +3,8 @@
 // per carrier (rulebook/<carrier>.js), each entry a short rule with an id. Luna gets the general part
 // and its own carrier's (rulebookFor); a carrier without a part gets none.
 //
-// The fill engine follows the same rules (src/carriers/*.js), and docs/intake-and-rules.md records
-// which answers are TNI's. A `standard` entry is a TNI answer that a carrier rule fills with
+// The fill engine follows the same rules (src/carriers/*.js), and the `standard` entries here
+// are the record of which answers are TNI's. A `standard` entry is a TNI answer that a carrier rule fills with
 // `source: 'standard'` and names in `tni` (or a carrier action does); every rule that can be
 // `standard` names an entry of the general part or its own carrier's part. test/rulebook.test.mjs
 // checks both ways, so a new standard changes the code and this rulebook together. The bake-off task

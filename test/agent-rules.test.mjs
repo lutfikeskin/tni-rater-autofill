@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { GENERAL, GENERAL_PA, CARRIER_PARTS } from '../src/ai/tni-rules.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** @param {string} p */
@@ -93,6 +94,57 @@ test('no document or skill links to a line number', (t) => {
   if (!files) return;
   const anchored = guidance([...files, 'README.md']).flatMap((doc) => [...read(doc).matchAll(/\]\(([^)\s]+#L\d[^)]*)\)/g)].map((m) => `${doc}: ${m[1]}`));
   assert.deepEqual(anchored, [], 'link the file and name the function or constant');
+});
+
+// A dated walkthrough, handoff or report is evidence for its day, and went stale in docs/ while
+// agents read it as current guidance. It belongs in the PR, the commit or an issue.
+test('docs/ holds no dated snapshot', (t) => {
+  const files = tracked(t);
+  if (!files) return;
+  assert.deepEqual(files.filter((f) => /^docs\/[^/]*\d{4}-\d{2}-\d{2}[^/]*\.md$/.test(f)), []);
+});
+
+// Was: "A TNI standard ... counts only as a `standard` rule that [Intake and rules] records as TNI's."
+// The record is the rulebook entry (test/rulebook.test.mjs ties every standard-source rule to one);
+// its text says it is TNI's (or the maintainer's, for TNI). Older entries that don't are counted
+// here, and the count only goes down: a new standard names who decided.
+const UNATTRIBUTED_STANDARDS = 49;
+test('every new TNI standard in the rulebook says it is TNI\'s', (t) => {
+  const entries = [GENERAL, GENERAL_PA, ...Object.values(CARRIER_PARTS)]
+    .flatMap((part) => part?.sections ?? []).flatMap((s) => s.rules ?? []).filter((r) => r.kind === 'standard');
+  const bare = entries.filter((r) => !/\bTNI\b|maintainer/.test(r.text)).map((r) => r.id);
+  assert.ok(bare.length <= UNATTRIBUTED_STANDARDS, `standard entries that don't say whose decision they are: ${bare.length}, more than ${UNATTRIBUTED_STANDARDS}. Say "TNI standard" or "the maintainer, for TNI, <date>" in the new one`);
+  if (bare.length < UNATTRIBUTED_STANDARDS) t.diagnostic(`lower UNATTRIBUTED_STANDARDS to ${bare.length}`);
+});
+
+// A link to a heading (`doc.md#heading`) finds it: pruned or renamed headings left links that land
+// at the top of the page. GitHub's slug: lower case, punctuation dropped, spaces to hyphens.
+/** @param {string} heading */
+const slug = (heading) => heading.trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
+/** @param {string} doc */
+const headings = (doc) => read(doc).replace(/```[\s\S]*?```/g, '').split('\n').filter((l) => /^#{1,6} /.test(l)).map((l) => slug(l.replace(/^#+ /, '').replace(/`/g, '')));
+test('every heading link finds its heading, and no document repeats a heading', (t) => {
+  const files = tracked(t);
+  if (!files) return;
+  const docs = guidance([...files, 'README.md']);
+  const repeated = docs.flatMap((doc) => headings(doc).filter((h, i, all) => all.indexOf(h) !== i).map((h) => `${doc}: #${h}`));
+  assert.deepEqual(repeated, [], 'a heading appears twice in one document');
+  const broken = docs.flatMap((doc) => [...read(doc).matchAll(/\]\(([^)\s]*)#([^)\s]+)\)/g)].flatMap(([, file, anchor]) => {
+    const target = file ? path.posix.normalize(path.posix.join(path.posix.dirname(doc), file)) : doc;
+    if (!/\.md$/.test(target) || !fs.existsSync(path.join(root, target))) return [];
+    return headings(target).includes(decodeURIComponent(anchor)) ? [] : [`${doc}: ${file}#${anchor}`];
+  }));
+  assert.deepEqual(broken, []);
+});
+
+// A switched-off lint rule says why, like a file left out of the type check.
+test('every lint exception names its rule and says why', (t) => {
+  const files = tracked(t, ['*.js', '*.mjs', '*.jsx']);
+  if (!files) return;
+  const bare = files.filter((f) => !f.startsWith('lib/')).flatMap((f) => read(f).split('\n').map((line, i) => ({ f, i, line })))
+    .filter(({ line }) => /^\s*(?:\/\/|\/\*)\s*(?:ox|es)lint-disable/.test(line) && !/(?:ox|es)lint-disable(?:-next-line|-line)?\s+[\w/-]+(?:,\s*[\w/-]+)*\s+--\s+\S/.test(line))
+    .map(({ f, i }) => `${f}:${i + 1}`);
+  assert.deepEqual(bare, [], 'write // oxlint-disable-next-line <rule> -- <why>');
 });
 
 // Was: "Say in the PR which documents changed, or why none needed to." The template asks it.
