@@ -42,14 +42,14 @@ Steps:
   - Stdout has `Usage: <n> events to the local server (…intake_loaded…), 0 requests off this machine` and `Errors: 0`.
   - The evidence folder holds `panel.png`, `earlier-page.png`, `earlier-page-narrow.png` and `popped.png`, plus `client-details.png` and `client-details-narrow.png` (Load intake's).
 - **Failure.**
-  - Exit 1, and the last line starts `FAILED:` and names what broke.
-  - Upper-case lines above it say which part (`POP OUT:`, `QUOTE SUMMARY:`, `LOST:`, `OFF THIS MACHINE:`).
+  - Exit 1. The last line usually starts `FAILED:` and names what broke; a step that throws (the sample intake no longer answering, a page that didn't settle) ends with a Node error instead.
+  - Upper-case lines above it say which part: `MANUAL:` when the hold never came, `POP OUT:`, `QUOTE SUMMARY:`, `EARLIER PAGES:`, `LOST:`, `SCROLLED:`, `RECORDING:`, `CHANNEL:`, `OFF THIS MACHINE:`.
 
 ## Gotchas
 
 - **Not this feature.** `npm run mock:amwins` runs the fill engine without the panel; don't report it as this feature. It is the quicker check of AmWINS rules alone, and `-- --reversed` swaps the imported rows' order.
 - **The unpacked build's `OK:` line** starts with the developer recording, not with `manual facts`. Match the phrase anywhere in the line.
 - **When the hold never comes.** If a TNI standard starts answering the cleared marital status, the run fails on purpose. Clear a different client fact in the script rather than drop the hold.
-- **Two `MOCK ERROR` lines are expected.** One is a refused `cdn.jsdelivr.net` stylesheet, the other a 404 for `saved_resource.html`. Both are files the saved AmWINS page's own HTML asks for. The run exempts them (`MOCK_ASSETS`), so they count neither toward `Errors:` nor toward "requests off this machine". Any other `MOCK`, `PANEL` or `POPUP` error does count.
+- **Two `MOCK ERROR` lines are expected.** One is a refused `cdn.jsdelivr.net` stylesheet, the other a 404 for `saved_resource.html`. Both are files the saved AmWINS page's own HTML asks for. The run exempts them (`MOCK_ASSETS`), so they count neither toward `Errors:` nor toward "requests off this machine". Any other `MOCK`, `PANEL`, `POPUP` or `WORKER` error, or an uncaught page error, does count.
 - **The saved summary isn't kept.** Save summary's HTML goes to Playwright's temporary downloads, not `~/Downloads`. The run checks its size and contents, and the evidence is the `Quote summary:` line in stdout.
 - **Live AmWINS** is a different surface; this run doesn't prove it.

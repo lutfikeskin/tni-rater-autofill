@@ -1,6 +1,6 @@
 # Fill GEICO personal auto
 
-The GEICO personal-auto fixtures (`test/fixtures/geico-pa/`: the quote, the gateway's search results page and the Print Quote page) are served locally. GEICO PA's page adapter and the built fill engine fill them from the synthetic personal-auto intake (`test/fixtures/personal-auto/intake-current.pdf`). This is not a live GEICO quote.
+The GEICO personal-auto fixtures (`test/fixtures/geico-pa/`: the quote and the gateway's search results page, with the Print Quote page from the mock script itself) are served locally. GEICO PA's page adapter and the built fill engine fill them from the synthetic personal-auto intake (`test/fixtures/personal-auto/intake-current.pdf`). This is not a live GEICO quote.
 
 ## Sub-features
 
@@ -14,7 +14,7 @@ The GEICO personal-auto fixtures (`test/fixtures/geico-pa/`: the quote, the gate
 ## How to get to it (user POV)
 
 - From GEICO's gateway, start a personal-auto quote, then choose **Fill this page** on each step, or let "Continue when the page is done" advance.
-- On Quote Summary, check the coverages, then Print Quote yourself if the fill didn't open it.
+- On Quote Summary, check the coverages, then Print Quote Proposal yourself if the fill didn't open it.
 
 ## Driving it with the mocks lane
 

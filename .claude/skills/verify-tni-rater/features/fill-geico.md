@@ -27,10 +27,11 @@ Preconditions:
 Steps:
 - **Run.** `npm run mock:geico > <evidence-dir>/fill-geico.txt`. It takes about 1.5 minutes.
 - **Proof.** Exit 0, and stdout ends `All <n> answers as expected; every needs-you item left for the agent; …`. Label it "GEICO mock".
-- **Failure.** Exit 1 with `<n> problem(s):`. The first lines say where the run stopped.
+- **Failure.** Exit 1 with `<n> problem(s):`, listed in the order they happened. The `## <step>` lines above them say how far the run got; `the run stopped: …` appears only when the run threw.
 
 ## Gotchas
 
 - **Mac and Linux differ.** On macOS a closed list ignores the arrow keys, so there the mock's agent picks a list by typing the option's text (2026-12-09). If a pick fails only on a Mac, look at `choose()` in `scripts/geico-mock.mjs` before the extension.
+- **A slow select2 list isn't on the mock.** A list still closed after 3 s is pressed once more, 6 s in all (#648). The mock's select2 opens at once, so a mock pass doesn't prove it; `node --test --test-name-pattern="slow select2" test/pagekit.test.mjs` does (`fail 0`).
 - **Watching.** `npm run mock:geico -- --headed` is for watching, not extra proof.
 - **Mock evidence only.** A mock pass is mock evidence, whatever live runs GEICO has had.
