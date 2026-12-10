@@ -148,8 +148,9 @@ export function provenancePlugin(stamp) {
   };
 }
 
-// Which rules a copy fills with (fill_run's `rules`): the fingerprint of the rule files (src/usage.js
-// rulesHash over RULE_FILES, the code without comments or formatting), worked out by the panel's build from the files it bundles and stamped
+// Which rules a copy fills with (fill_run's `rules`): the fingerprint of the rule files
+// (rulesHash in scripts/lib/rules-fingerprint.mjs over src/usage.js RULE_FILES: their code, without
+// comments or formatting), worked out by the panel's build from the files it bundles and stamped
 // into coordinator.js (audit 2026-11-07, QA-09). The panel used to fetch the files from its own
 // package as it started, and a failure left the fingerprint out without a word. Read as the
 // repository holds them, as the package copied and the panel fetched them, so the fingerprint is
