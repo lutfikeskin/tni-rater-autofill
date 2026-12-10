@@ -2,33 +2,41 @@
 // SHA-256 over the rule files' code, not their text. A comment, a line break, an indent, a quote
 // style or a redundant parenthesis leaves it as it was; any change to what the code does (a name,
 // a string, a template, a regular expression, JSX text, the order of statements) changes it.
-// Computed where the build and the review scripts run, with the JavaScript parser Vite ships; the
-// extension never parses (src/usage.js keeps the file lists and the log events only).
+// Computed where the panel's build stamps it (scripts/lib/package.mjs rulesPlugin), with the
+// JavaScript parser Vite ships; the extension never parses (src/usage.js keeps the file lists and
+// the log events only).
 //
 // The fingerprint is the hash of each file's syntax tree with its positions and its source
 // spellings (`raw`) left out, so a parser upgrade that reshapes the tree shifts every fingerprint.
-// test/rules-fingerprint.test.mjs pins one input to its hash for that.
+// test/rules-fingerprint.test.mjs pins a sample of every kind of syntax the files use to its hash
+// for that. Builds before this module hashed the files' raw text: the cut-over is in
+// docs/learning.md ("Rules fingerprint cut-over").
 import { parseAst } from 'vite';
 import { sha256Hex } from '../../src/usage.js';
-// Builds before the release that follows 0.9.49 fingerprinted the files' raw text instead; the cut-over
-// is in docs/learning.md ("Fills"), where the learner's reader finds it.
 
 // Fields of the tree that spell the source rather than say what it means: where a node sits
 // (`start`, `end`) and how a literal was written (`raw`: 'a' or "a", 0x10 or 16). A literal's
 // `value`, a template's `value.raw` and a JSX text's `value` stay.
-const SPELLING = new Set(['start', 'end', 'raw']);
-/** @param {string} key @param {unknown} value */
+/** @this {any} @param {string} key @param {unknown} value */
 function replacer(key, value) {
+  if (key === 'start' || key === 'end') return undefined;
   // A template element's `value` holds its own `raw` (the text between the backticks), which is
-  // code: only a node's `raw` field is spelling, and a template element's is nested in `value`.
-  if (SPELLING.has(key) && !(key === 'raw' && typeof value === 'string' && this?.cooked !== undefined)) return undefined;
-  return typeof value === 'bigint' ? `${value}n` : value;
+  // code (String.raw reads it): only a node's `raw` field is spelling.
+  if (key === 'raw' && !(typeof value === 'string' && this?.cooked !== undefined)) return undefined;
+  // A regular expression's or a BigInt's `value` is an object the running Node builds from the
+  // node's `regex` or `bigint`, which say the same: a pattern one Node can't build is null where
+  // another's is {}, and the fingerprint would follow the machine that built the panel.
+  if (key === 'value' && (this?.regex !== undefined || this?.bigint !== undefined)) return undefined;
+  // 1e999 is Infinity, which JSON writes as null: the null literal's value.
+  if (typeof value === 'number' && !Number.isFinite(value)) return { number: String(value) };
+  return value;
 }
 
 /** @param {string} text @param {string} [file] @returns {string} the file's code, without comments or formatting */
 export function codeOnly(text, file = 'rules.js') {
   const lang = file.endsWith('.jsx') ? 'jsx' : 'js';
-  return JSON.stringify(parseAst(text, { lang }), replacer);
+  // The file's name only says where a syntax error is.
+  return JSON.stringify(parseAst(text, { lang }, file), replacer);
 }
 
 // The fingerprint of rule files, given as their text in the order of RULE_FILES (or a carrier's own

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { RULE_FILES } from '../src/usage.js';
+import { parseSync } from 'rolldown/utils';
+import { RULE_CARRIERS, RULE_FILES, carrierRuleFiles, sha256Hex } from '../src/usage.js';
 import { codeOnly, rulesHash } from '../scripts/lib/rules-fingerprint.mjs';
 
 // The rules fingerprint hashes the rule files' code, not their text: a comment or a re-wrapped line
@@ -17,6 +18,9 @@ export function pick(a, b) {
 }
 `;
 const hash = (text) => rulesHash([text]);
+// Every file behind `rules` and `carrierRules`: RULE_FILES and the carriers' page adapters.
+const FINGERPRINTED = [...new Set([...RULE_FILES, ...RULE_CARRIERS.flatMap(carrierRuleFiles)])];
+const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('a comment or formatting edit keeps the fingerprint', async () => {
   const base = await hash(BASE);
@@ -26,7 +30,8 @@ test('a comment or formatting edit keeps the fingerprint', async () => {
   assert.equal(await hash(`/* more */\n${BASE}\n\n// trailing`), base, 'comments added');
   const rewrapped = BASE.replace(/\n {2}/g, '\n\t\t').replace('return a ? b : \'none\';', 'return (a\n    ? b\n    : "none");').replace('0x10', '16');
   assert.equal(await hash(rewrapped), base, 'indent, line breaks, parentheses, quote style and number spelling');
-  assert.equal(await hash(BASE.replace('\n', '\r\n')), base, 'line endings');
+  assert.equal(await hash(BASE.replaceAll('\n', '\r\n')), base, 'line endings');
+  assert.equal(await hash('const a = `x\r\ny`;'), await hash('const a = `x\ny`;'), 'line endings inside a template');
   assert.equal(await hash(`\n\n${BASE}`), base, 'leading blank lines');
 });
 
@@ -44,9 +49,31 @@ test('a code edit changes the fingerprint, in a string, a template, a regex and 
   // A comment-looking text inside a string or a template is code, not a comment.
   assert.notEqual(await hash('const a = "x // y";'), await hash('const a = "x";'));
   assert.notEqual(await hash('const a = `x /* y */`;'), await hash('const a = `x`;'));
+  // String.raw reads a template's source text, so its spelling is code: `\n` against a line break.
+  assert.notEqual(await hash('const a = String.raw`x\\ny`;'), await hash('const a = String.raw`x\ny`;'));
+  // Literals whose `raw` is left out still keep their kind: Infinity isn't null, 10n isn't '10n'.
+  assert.notEqual(await hash('const a = 1e999;'), await hash('const a = null;'));
+  assert.notEqual(await hash('const a = 10n;'), await hash('const a = \'10n\';'));
+  assert.notEqual(await hash('const a = 10n;'), await hash('const a = 11n;'));
   const jsx = (text) => codeOnly(`const a = <p title="t">${text}</p>;`, 'view.jsx');
   assert.equal(jsx('Hello {1}'), jsx('Hello {/* c */ 1}'));
   assert.notEqual(jsx('Hello'), jsx('Hello!'), 'JSX text');
+});
+
+// The parser leaves a regular expression's `value` null when the Node running it can't build the
+// pattern (Node 22 has no `(?i:...)`, a later Node does), so it mustn't count: the release is
+// packaged on Node 22 and a developer's copy may be built on another.
+test('the fingerprint does not depend on which regular expressions the running Node can build', async () => {
+  const text = 'export const re = [/(?i:drivers?)/, /^a+$/u];';
+  const here = await hash(text);
+  const { RegExp: real } = globalThis;
+  globalThis.RegExp = /** @type {any} */ (function RegExp() { throw new SyntaxError('not on this Node'); });
+  try {
+    assert.equal(await hash(text), here);
+  } finally {
+    globalThis.RegExp = real;
+  }
+  assert.doesNotMatch(codeOnly(text), /"value"/, 'a regex literal is its pattern and flags');
 });
 
 test('a function moved within a file changes the fingerprint', async () => {
@@ -55,22 +82,77 @@ test('a function moved within a file changes the fingerprint', async () => {
   assert.notEqual(await hash(a), await hash(b));
 });
 
-test('the files are told apart: moving a line from one file to the next changes it', async () => {
+test('the files are hashed in their order and told apart: moving a line from one file to the next changes it', async () => {
+  const [a, b] = ['const a = 1; // one', 'const b = 2;'];
+  assert.equal(await rulesHash([a, b]), (await sha256Hex(`${codeOnly(a)}\n${codeOnly(b)}`)).slice(0, 12), 'each file\'s code, a line apart');
+  assert.notEqual(await rulesHash([a, b]), await rulesHash([b, a]), 'in their order');
   assert.notEqual(await rulesHash(['const a = 1;', 'const b = 2;']), await rulesHash(['const a = 1;\nconst b = 2;', '']));
 });
 
-// Pinned, so a parser upgrade (or a change to what codeOnly leaves out) can't shift every
-// fingerprint unseen. If this fails after an upgrade, the fingerprint of every rule moves at that
-// release, like any rule change: say so in the release notes (docs/learning.md) and re-pin.
+// Every kind of syntax the fingerprinted files use (the last test checks it), so a parser upgrade
+// that reshapes any of them fails the pin here before it moves every live fingerprint.
+const SAMPLE = `import { a, b as c } from './x.js';
+export { a };
+export const d = [1, 'two', \`t\${a}\`, /re/gi, null, true, ...c];
+export function f(x, y = 2, ...rest) {
+  const { p, q: [r, s] } = x ?? {};
+  let n = 0;
+  for (let i = 0; i < rest.length; i++) { if (i === 1) continue; n += i; }
+  for (const v of rest) { if (!v) break; n++; }
+  while (n > 10) n--;
+  switch (typeof p) { case 'string': return p; default: n = (n, 1); }
+  try { throw new Error(\`bad \${n}\`); } catch (e) { void e; }
+  return x?.y?.(this) ? String.raw\`a\${r}\` : async () => await s;
+}
+const g = function () { return { [a]: 1, b, get h() { return 2; } }; };
+`;
+/** @param {unknown} node @param {Set<string>} [out] @returns {Set<string>} the node types in a tree */
+const typesIn = (node, out = new Set()) => {
+  if (Array.isArray(node)) node.forEach((n) => typesIn(n, out));
+  else if (node && typeof node === 'object') {
+    const { type } = /** @type {{ type?: unknown }} */ (node);
+    if (typeof type === 'string') out.add(type);
+    Object.values(node).forEach((v) => typesIn(v, out));
+  }
+  return out;
+};
+
+// Pinned, so a parser upgrade (Vite's, or rolldown's under it) or a change to what codeOnly leaves
+// out can't shift every fingerprint unseen. If this fails after an upgrade, every rules and
+// carrierRules fingerprint moves at the release that ships it, like a rule change for every
+// carrier: say so beside the cut-over in docs/learning.md, then re-pin.
 test('a pinned input hashes to a pinned fingerprint', async () => {
-  assert.equal(await hash(BASE), '3e0ba2fa7df3');
-  assert.equal(codeOnly('const a = `x${1}` + /r/g + 10n;'), '{"type":"Program","body":[{"type":"VariableDeclaration","kind":"const","declarations":[{"type":"VariableDeclarator","id":{"type":"Identifier","name":"a"},"init":{"type":"BinaryExpression","left":{"type":"BinaryExpression","left":{"type":"TemplateLiteral","quasis":[{"type":"TemplateElement","value":{"raw":"x","cooked":"x"},"tail":false},{"type":"TemplateElement","value":{"raw":"","cooked":""},"tail":true}],"expressions":[{"type":"Literal","value":1}]},"operator":"+","right":{"type":"Literal","value":{},"regex":{"pattern":"r","flags":"g"}}},"operator":"+","right":{"type":"Literal","value":"10n","bigint":"10"}}}]}],"sourceType":"script","hashbang":null}');
+  assert.equal(await hash(SAMPLE), 'PIN_SAMPLE');
+  assert.equal(await hash(BASE), 'PIN_BASE');
+  assert.equal(codeOnly('const a = `x${1}` + /r/g + 10n;'), 'PIN_TREE');
 });
 
-test('every rule file parses, and comments alone do not move its fingerprint', async () => {
-  for (const f of RULE_FILES) {
-    const text = fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-    assert.doesNotThrow(() => codeOnly(text, f), f);
-    assert.equal(codeOnly(`// x\n${text}\n// y`, f), codeOnly(text, f), f);
+// A rule file or page adapter with syntax the sample lacks leaves the pin blind to that syntax: add
+// it to SAMPLE and re-pin. The sample's own fingerprint is no live one, so re-pinning it moves none.
+test('the pinned sample holds every kind of syntax the fingerprinted files use', () => {
+  const sample = typesIn(JSON.parse(codeOnly(SAMPLE)));
+  const missing = new Set();
+  for (const f of FINGERPRINTED) for (const type of typesIn(JSON.parse(codeOnly(read(f), f)))) if (!sample.has(type)) missing.add(`${type} (${f})`);
+  assert.deepEqual([...missing], []);
+});
+
+// Each file with every comment taken out keeps its fingerprint: a comment pass over the rule files
+// and the page adapters moves neither `rules` nor `carrierRules`.
+test('every fingerprinted file parses, and keeps its fingerprint with its comments taken out', () => {
+  for (const f of FINGERPRINTED) {
+    const text = read(f);
+    const { comments, errors } = parseSync(f, text);
+    assert.deepEqual(errors, [], f);
+    assert.ok(comments.length > 0, `${f} has comments to take out`);
+    let bare = '';
+    let at = 0;
+    for (const c of comments) {
+      // A comment that spans lines ends a statement as a line break does.
+      bare += text.slice(at, c.start) + (c.type === 'Block' && /[\r\n]/.test(c.value) ? '\n' : ' ');
+      at = c.end;
+    }
+    bare += text.slice(at);
+    assert.ok(!bare.includes('//') || bare.length < text.length, f);
+    assert.equal(codeOnly(bare, f), codeOnly(text, f), f);
   }
 });
