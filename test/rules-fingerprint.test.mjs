@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { parseSync } from 'rolldown/utils';
 import { RULE_CARRIERS, RULE_FILES, carrierRuleFiles, sha256Hex } from '../src/usage.js';
 import { codeOnly, rulesHash } from '../scripts/lib/rules-fingerprint.mjs';
+import { PACKAGED, RULES_FILE } from '../scripts/lib/package.mjs';
 
 // The rules fingerprint hashes the rule files' code, not their text: a comment or a re-wrapped line
 // must not split the learner's grouping, and a change to what the code does must.
@@ -122,9 +124,9 @@ const typesIn = (node, out = new Set()) => {
 // carrierRules fingerprint moves at the release that ships it, like a rule change for every
 // carrier: say so beside the cut-over in docs/learning.md, then re-pin.
 test('a pinned input hashes to a pinned fingerprint', async () => {
-  assert.equal(await hash(SAMPLE), 'PIN_SAMPLE');
-  assert.equal(await hash(BASE), 'PIN_BASE');
-  assert.equal(codeOnly('const a = `x${1}` + /r/g + 10n;'), 'PIN_TREE');
+  assert.equal(await hash(SAMPLE), '3f2b6cb750e0');
+  assert.equal(await hash(BASE), '9b8946c17027');
+  assert.equal(codeOnly('const a = `x${1}` + /r/g + 10n;'), '{"type":"Program","body":[{"type":"VariableDeclaration","kind":"const","declarations":[{"type":"VariableDeclarator","id":{"type":"Identifier","name":"a"},"init":{"type":"BinaryExpression","left":{"type":"BinaryExpression","left":{"type":"TemplateLiteral","quasis":[{"type":"TemplateElement","value":{"raw":"x","cooked":"x"},"tail":false},{"type":"TemplateElement","value":{"raw":"","cooked":""},"tail":true}],"expressions":[{"type":"Literal","value":1}]},"operator":"+","right":{"type":"Literal","regex":{"pattern":"r","flags":"g"}}},"operator":"+","right":{"type":"Literal","bigint":"10"}}}]}],"sourceType":"script","hashbang":null}');
 });
 
 // A rule file or page adapter with syntax the sample lacks leaves the pin blind to that syntax: add
@@ -139,11 +141,11 @@ test('the pinned sample holds every kind of syntax the fingerprinted files use',
 // Each file with every comment taken out keeps its fingerprint: a comment pass over the rule files
 // and the page adapters moves neither `rules` nor `carrierRules`.
 test('every fingerprinted file parses, and keeps its fingerprint with its comments taken out', () => {
+  let taken = 0;
   for (const f of FINGERPRINTED) {
     const text = read(f);
     const { comments, errors } = parseSync(f, text);
     assert.deepEqual(errors, [], f);
-    assert.ok(comments.length > 0, `${f} has comments to take out`);
     let bare = '';
     let at = 0;
     for (const c of comments) {
@@ -152,7 +154,36 @@ test('every fingerprinted file parses, and keeps its fingerprint with its commen
       at = c.end;
     }
     bare += text.slice(at);
-    assert.ok(!bare.includes('//') || bare.length < text.length, f);
+    assert.deepEqual(parseSync(f, bare).comments, [], `${f}: every comment taken out`);
     assert.equal(codeOnly(bare, f), codeOnly(text, f), f);
+    taken += comments.length;
   }
+  assert.ok(taken > 0, 'the files have comments to take out');
+});
+
+// The extension never parses: nothing it ships (PACKAGED) imports a script or a package only the
+// build has (Vite, rolldown), so neither the parser nor this module reaches it.
+test('nothing the extension ships imports the parser or the fingerprint module', () => {
+  const { devDependencies } = JSON.parse(read('package.json'));
+  const at = (p) => new URL(`../${p}`, import.meta.url);
+  /** @param {string} p @returns {string[]} */
+  const filesIn = (p) => (fs.statSync(at(p)).isDirectory() ? fs.readdirSync(at(p)).flatMap((e) => filesIn(`${p}/${e}`)) : [p]);
+  const shipped = PACKAGED.flatMap(filesIn).filter((f) => /\.(m?js|jsx)$/.test(f));
+  assert.ok(shipped.includes('src/usage.js') && shipped.includes(RULES_FILE));
+  const wrong = [];
+  for (const f of shipped) {
+    /** @param {any} node */
+    const walk = (node) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== 'object') return;
+      const from = /^(Import|ExportNamed|ExportAll)Declaration$|^ImportExpression$/.test(node.type) ? node.source?.value : null;
+      if (typeof from === 'string') {
+        const to = from.startsWith('.') ? path.posix.join(path.posix.dirname(f), from) : from;
+        if (to.startsWith('scripts/') || Object.keys(devDependencies).some((d) => to === d || to.startsWith(`${d}/`))) wrong.push(`${f} -> ${from}`);
+      }
+      Object.values(node).forEach(walk);
+    };
+    walk(parseSync(f, read(f), { lang: 'jsx' }).program);
+  }
+  assert.deepEqual(wrong, []);
 });

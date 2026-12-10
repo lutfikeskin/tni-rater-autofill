@@ -196,15 +196,19 @@ test('carrierRuleFiles and carrierRulesOf include a page adapter only when the c
   assert.deepEqual(carrierRuleFiles(custom), [...shared, 'src/carriers/custom.js', 'src/content/carriers/custom-adapter.js']);
   // carrierRulesOf reads only the listed files, so a carrier without pageAdapter packages without ENOENT.
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tni-carrier-rules-'));
+  // Each file's own code: the fingerprint leaves comments out, so files of comments alone would all
+  // be the same empty program and wouldn't show which files were read, or in which order.
+  const code = (f) => `export const file = '${f}';\n`;
   try {
     for (const f of [...shared, 'src/carriers/plain.js']) {
       const full = path.join(tmp, f);
       fs.mkdirSync(path.dirname(full), { recursive: true });
-      fs.writeFileSync(full, `// ${f}\n`);
+      fs.writeFileSync(full, code(f));
     }
     const hashes = await carrierRulesOf(tmp, [plain]);
     assert.deepEqual(Object.keys(hashes), ['plain']);
-    assert.equal(hashes.plain, await rulesHash([...shared, 'src/carriers/plain.js'].map((f) => `// ${f}\n`), [...shared, 'src/carriers/plain.js']));
+    assert.equal(hashes.plain, await rulesHash([...shared, 'src/carriers/plain.js'].map(code), [...shared, 'src/carriers/plain.js']));
+    assert.notEqual(hashes.plain, await rulesHash([...shared, 'src/carriers/plain.js'].map(code).reverse()), 'in their order');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
