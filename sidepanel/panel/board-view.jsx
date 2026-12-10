@@ -9,8 +9,22 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';
+import { choiceSaid } from './report-model.js';
 
 /** @import { Board, BoardRow, BoardTab } from './rater-board.js' */
+/** @import { InboxItem, WorkspaceInbox } from './tiled-workspace.js' */
+/**
+ * @typedef {{
+ *   show?: (tabId: number) => void,
+ *   openAll?: () => void,
+ *   toggleAutoRun?: (on: boolean) => void,
+ *   answerInbox?: (item: InboxItem, choice: string, button: HTMLButtonElement | null) => void,
+ *   markInbox?: (item: InboxItem) => void,
+ *   showInbox?: (item: InboxItem) => void,
+ *   lookRightInbox?: (item: InboxItem, button: HTMLButtonElement | null) => void,
+ *   approveInbox?: (item: InboxItem, button: HTMLButtonElement | null) => void,
+ * }} BoardActions
+ */
 
 /** @param {number} n @param {string} one @param {string} [many] */
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -73,14 +87,101 @@ function RaterRow({ row, act }) {
   });
 }
 
-/** @param {{ act?: { show?: (tabId: number) => void, openAll?: () => void } }} props */
+/** @param {{ item: InboxItem, busy: boolean, act: BoardActions }} props */
+function InboxRow({ item, busy, act }) {
+  return (
+    <li className="inbox-item" data-carrier={item.carrier} data-tab={item.tabId} data-kind={item.kind}>
+      <div className="inbox-head">
+        <img className="board-logo" src={item.logo} alt="" />
+        <span className="board-name">{item.carrierName}</span>
+        {item.stepLabel ? <span className="board-step">{item.stepLabel}</span> : null}
+        <button type="button" className="link small subtle inbox-jump" onClick={() => act.show?.(item.tabId)}>
+          {item.front ? 'In front' : 'Focus'}
+        </button>
+      </div>
+      {item.kind === 'need' ? (
+        <>
+          <p className="inbox-q"><strong>{item.label}</strong>{item.why ? <span className="muted"> — {item.why}</span> : null}</p>
+          {item.note?.text ? <p className={`inbox-note${item.note.bad ? ' bad' : ''}`}>{item.note.text}</p> : null}
+          {item.pickable && item.options?.length ? (
+            <div className="inbox-choices">
+              {item.options.length <= 6 ? item.options.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  className={`choice-btn${item.aiPick === opt ? ' ai-pick' : ''}`}
+                  aria-pressed={item.pressed === opt ? 'true' : undefined}
+                  disabled={busy}
+                  onClick={(e) => act.answerInbox?.(item, opt, e.currentTarget)}
+                >
+                  {choiceSaid(opt)}
+                </button>
+              )) : (
+                <select
+                  className="inbox-select"
+                  aria-label={`${item.carrierName}: ${item.label}`}
+                  defaultValue=""
+                  disabled={busy}
+                  onChange={(e) => {
+                    const v = e.currentTarget.value;
+                    if (v) act.answerInbox?.(item, v, null);
+                  }}
+                >
+                  <option value="">Choose an answer…</option>
+                  {item.options.map((opt) => (
+                    <option key={opt} value={opt}>{item.aiPick === opt ? `${choiceSaid(opt)} (AI pick)` : choiceSaid(opt)}</option>
+                  ))}
+                </select>
+              )}
+              {item.showable ? <button type="button" className="link small subtle" disabled={busy} onClick={() => act.showInbox?.(item)}>Show</button> : null}
+            </div>
+          ) : (
+            <div className="inbox-actions">
+              {item.showable ? <button type="button" className="ghost small" disabled={busy} onClick={() => act.showInbox?.(item)}>Show on page</button> : null}
+              {item.markable ? <button type="button" className="ghost small" disabled={busy} onClick={() => act.markInbox?.(item)}>Mark done</button> : null}
+            </div>
+          )}
+        </>
+      ) : null}
+      {item.kind === 'look-right' ? (
+        <div className="inbox-actions">
+          <button type="button" className="primary small-btn" disabled={busy} onClick={(e) => act.lookRightInbox?.(item, e.currentTarget)}>Looks right, continue</button>
+        </div>
+      ) : null}
+      {item.kind === 'ai-approve' ? (
+        <div className="inbox-actions">
+          <button type="button" className="primary small-btn" disabled={busy} onClick={(e) => act.approveInbox?.(item, e.currentTarget)}>
+            {`Approve ${count(item.aiCount ?? 1, 'AI pick')}${item.canContinue ? ' & continue' : ''}`}
+          </button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** @type {WorkspaceInbox} */
+const EMPTY_INBOX = { items: [], count: 0 };
+
+/** @param {{ act?: BoardActions }} props */
 function RaterBoard({ act = {} }) {
   /** @type {Board | null} */
   const board = useStore(panelStore, (s) => s.board ?? null);
   const open = useStore(panelStore, (s) => s.boardOpen !== false);
   const settings = useStore(panelStore, (s) => !!s.settingsOpen);
+  const tiledOn = useStore(panelStore, (s) => !!s.tiledOn);
+  const autoRun = useStore(panelStore, (s) => !!s.workspaceAutoRun);
+  const busy = useStore(panelStore, (s) => !!s.filling);
+  /** @type {WorkspaceInbox} */
+  const inbox = useStore(panelStore, (s) => s.workspaceInbox ?? EMPTY_INBOX);
+  const inboxOpen = useStore(panelStore, (s) => s.boardInboxOpen !== false);
   if (!board || settings || !board.rows.length) return null;
   const toggle = () => panelStore.setState({ boardOpen: !open });
+  const toggleInbox = () => panelStore.setState({ boardInboxOpen: !inboxOpen });
+  const openLabel = tiledOn ? (board.toOpen.length ? 'Open & tile' : 'Tile windows') : 'Open all raters';
+  const openDisabled = tiledOn ? false : !board.toOpen.length;
+  const openTitle = tiledOn
+    ? 'Opens missing raters in side-by-side visible windows beside a popped-out panel. Signing in and starting each quote stay yours.'
+    : (board.toOpen.length ? 'Opens each rater’s agent site in a tab behind this one. Signing in and starting the quote stay yours.' : 'Every rater has a tab for this client');
   return (
     <section id="rater-board" className="rater-board" aria-labelledby="rater-board-title">
       <div className="board-head">
@@ -88,17 +189,43 @@ function RaterBoard({ act = {} }) {
           <span>This client’s raters</span>
           {!open && <span className="board-summary muted">{summarySaid(board.rows)}</span>}
         </button>
-        <button type="button" id="open-all-raters" className="ghost small" disabled={!board.toOpen.length}
-          title={board.toOpen.length ? 'Opens each rater’s agent site in a tab behind this one. Signing in and starting the quote stay yours.' : 'Every rater has a tab for this client'}
-          onClick={() => act.openAll?.()}>Open all raters</button>
+        <div className="board-actions">
+          {tiledOn ? (
+            <button
+              type="button"
+              id="workspace-autorun"
+              className={`ghost small board-pill${autoRun ? ' on' : ''}`}
+              aria-pressed={autoRun}
+              title={autoRun ? 'Claimed rater tabs advance in turn. Click to pause.' : 'Auto-run is paused. Click to resume advancing claimed tabs in turn.'}
+              onClick={() => act.toggleAutoRun?.(!autoRun)}
+            >
+              {autoRun ? 'Auto-run on' : 'Auto-run paused'}
+            </button>
+          ) : null}
+          <button type="button" id="open-all-raters" className="ghost small" disabled={openDisabled} title={openTitle} onClick={() => act.openAll?.()}>
+            {openLabel}
+          </button>
+        </div>
       </div>
       {open && <ul id="rater-board-rows" className="board-rows">{board.rows.map((row) => <RaterRow key={row.carrier} row={row} act={act} />)}</ul>}
+      {tiledOn && inbox.count > 0 ? (
+        <div id="workspace-inbox" className="workspace-inbox">
+          <button type="button" id="workspace-inbox-title" className="board-title inbox-toggle" aria-expanded={inboxOpen} aria-controls="workspace-inbox-list" onClick={toggleInbox}>
+            <span>{`Questions across raters (${inbox.count})`}</span>
+          </button>
+          {inboxOpen ? (
+            <ul id="workspace-inbox-list" className="inbox-list">
+              {inbox.items.map((item) => <InboxRow key={item.id} item={item} busy={busy} act={act} />)}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
 
 // Draws the board into `host`, before it returns.
-/** @param {Element} host @param {{ show?: (tabId: number) => void, openAll?: () => void }} act */
+/** @param {Element} host @param {BoardActions} act */
 function mountBoard(host, act) {
   const root = createRoot(host);
   flushSync(() => root.render(<RaterBoard act={act} />));

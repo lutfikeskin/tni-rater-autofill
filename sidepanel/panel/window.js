@@ -34,6 +34,23 @@ async function popOut() {
   }
 }
 
+// Pop out at explicit bounds (tiled-workspace.js), sharing the same guard and fallback as popOut.
+async function popOutAt(rect) {
+  if (!inExtension || popped) return;
+  if (state.filling) { windowProblem('Wait for the answers going in to finish, then try again.'); return; }
+  windowProblem(null);
+  /** @type {chrome.windows.CreateData} */
+  const opts = { url: chrome.runtime.getURL('sidepanel/sidepanel.html?window=popup'), type: 'popup', focused: true,
+    width: Math.max(320, Math.round(rect?.width ?? 420)), height: Math.max(480, Math.round(rect?.height ?? 860)) };
+  const place = Number.isInteger(rect?.left) && Number.isInteger(rect?.top) ? { left: rect.left, top: rect.top } : null;
+  try {
+    const win = await chrome.windows.create(place ? { ...opts, ...place } : opts);
+    if (win?.id != null && place) await chrome.windows.update(win.id, { state: 'normal', ...place, width: opts.width, height: opts.height }).catch(() => {});
+  } catch {
+    try { await chrome.windows.create(opts); } catch { windowProblem('The panel couldn’t open in its own window.'); }
+  }
+}
+
 // Dock: back to Chrome's side panel, in the browser window of the quote, and this window closes.
 // sidePanel.open needs the click's own gesture: it is called before anything is awaited. The side
 // panel says it opened and this window gives way to it, handing over (giveWay); closed here if
@@ -130,4 +147,4 @@ async function keepPlace() {
   });
 }
 
-export { announceCopy, dock, keepPlace, onPanelMessage, popOut };
+export { announceCopy, dock, keepPlace, onPanelMessage, popOut, popOutAt, windowProblem };

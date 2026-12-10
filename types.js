@@ -1515,6 +1515,13 @@
  * @property {Map<number, string>} [tabUrls]  tab id -> its address as Chrome last said it (tab.js noteTabUrl), for the board of the client's raters
  * @property {import('./sidepanel/panel/rater-board.js').Board | null} [board]  the board of the client's raters (coordinator.js renderBoard)
  * @property {boolean} [boardOpen]  the board's rows shown, else its one-line summary
+ * @property {boolean} [tiledAvailable]  whether this build may enable the experimental tiled multi-rater workspace
+ * @property {boolean} [tiledOn]  experimental tiled multi-rater workspace turned on (tiled-workspace.js)
+ * @property {boolean} [workspaceAutoRun]  whether the tiled workspace's round-robin auto-runner is active
+ * @property {number | null} [workspaceTab]  tab pinned for the panel during tiled workspace orchestration (tab.js)
+ * @property {Set<number>} [workspaceDirty]  claimed tabs that navigated or drew new questions since their last turn
+ * @property {import('./sidepanel/panel/tiled-workspace.js').WorkspaceInbox} [workspaceInbox]  unsettled questions and approvals across all claimed tabs
+ * @property {boolean} [boardInboxOpen]  whether the unified workspace inbox is expanded
  * @property {any} [layoutLatest]
  * @property {number} [layoutErrors]
  * @property {Set<string>} [layoutErrorsLogged]

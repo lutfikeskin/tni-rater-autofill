@@ -146,6 +146,8 @@ function Settings({ act }) {
   const captureOff = useStore(panelStore, (s) => !!s.captureOff);
   const captureStatus = useStore(panelStore, (s) => s.captureStatus);
   const recording = useStore(panelStore, (s) => !!s.devrec?.on);
+  const tiledAvailable = useStore(panelStore, (s) => !!s.tiledAvailable);
+  const tiledOn = useStore(panelStore, (s) => !!s.tiledOn);
   const flip = (name) => (on) => act.switch(name, on);
   const setupLine = useRef(null);
   const fillingLine = useRef(null);
@@ -235,6 +237,20 @@ function Settings({ act }) {
           </div>
           <p id="capture-status" ref={captureLine} className="fine" hidden={!captureStatus}>{captureStatus ?? ''}</p>
           <DevRecording act={act.devrec} />
+          {/* Experimental tiled multi-rater workspace: unpacked/dev builds only while off in store builds. */}
+          {act.tiledToggle && tiledAvailable ? (
+            <div id="tiled-workspace-setting" className="devrec">
+              <p className="eyebrow">Experimental</p>
+              <SwitchRow
+                id="tiled-workspace-on"
+                name="Multi-rater workspace (tiled windows)"
+                title="Open all raters tiles carriers in side-by-side visible windows, advances claimed tabs in turn, and collects questions in one panel inbox."
+                checked={tiledOn}
+                said={tiledOn}
+                onChange={act.tiledToggle}
+              />
+            </div>
+          ) : null}
           {/* agent defaults: the developer's switch for the whole feature, in every copy but agents' store build. */}
           {act.defaults ? <DefaultsDevSwitch act={act.defaultsShown} /> : null}
         </div>

@@ -38,6 +38,7 @@ This map is the maintained source for verifying what an agent sees, in the side 
 ## Features
 
 - [Load intake](./load-intake.md): dropping the PDF, the client strip, and All client details.
+- [Rater board and experimental tiled workspace](./rater-board.md): This client's raters, Open all raters, and the unpacked experimental tiled multi-rater workspace.
 - [Fill AmWINS](./fill-amwins.md): the packaged panel on the AmWINS mock, the hold, the agent's answer, pop out, the quote summary, and no Submit.
 - [Store ZIP and agent defaults](./store-and-defaults.md): the build agents install, and whose defaults a quote takes.
 - [Fill GEICO](./fill-geico.md): the GEICO commercial quote mock, including stop steps and no SSN.

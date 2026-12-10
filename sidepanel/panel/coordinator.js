@@ -35,6 +35,7 @@ import { announce } from './announce.js';
 import { CONTINUE, DOCK, FILLING } from './messages.js';
 import { fillEnded, fillRunning } from './fill-watch.js';
 import { bindQuoteTab, portalHold, quoteOwnerIssue } from './quote-owner.js';
+import { collectInboxItems } from './tiled-workspace.js';
 /** @import { CarrierConfig, FillOptions, FillReport } from '../../types.js' */
 
 // ---------------------------------------------------------------------------------------------
@@ -1278,12 +1279,13 @@ function pageTabSaid({ onRater, filling, fillingIn = 0, error, stopped, filled, 
 // changes (quote-owner.js whenQuoteTabsChange). Read from the panel's own state
 // only: nothing is asked of a page or said aloud.
 function renderBoard() {
-  if (!state.intake) { state.board = null; return; }
+  if (!state.intake) { state.board = null; state.workspaceInbox = { items: [], count: 0 }; return; }
   const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
+  const product = productOf(state.intake.record);
   const doneOf = (tabId) => (tabId === state.tab?.id ? state.doneActions : state.tabSessions.get(tabId)?.doneActions ?? new Set());
-  state.board = boardRows({
+  const board = boardRows({
     intakeId,
-    product: productOf(state.intake.record),
+    product,
     owners: state.quoteOwners,
     portals: state.portalTabs,
     entries: state.quoteEntries,
@@ -1295,6 +1297,20 @@ function renderBoard() {
     aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
     finished: (carrier, report, page, step, tabId) => quoteFinished(carrier, report, page, step, doneOf(tabId)),
   });
+  state.board = board;
+  state.workspaceInbox = state.tiledOn
+    ? collectInboxItems({
+        board,
+        reports: state.reports.values(),
+        urls: state.tabUrls,
+        tabSteps: state.tabSteps,
+        product,
+        pageOf,
+        aiDocks: state.aiDocks,
+        aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
+        isStop: (carrier, page, tabId) => !!(state.stopScreens?.has(tabId) || stopNoteFor(carrier, page)),
+      })
+    : { items: [], count: 0 };
 }
 
 function renderSteps() {
@@ -1980,4 +1996,4 @@ function stopPageIsOurs() {
   return !state.layoutHold || state.layoutReadyTabs.has(state.tab?.id);
 }
 
-export { announce, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderBoard, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };
+export { announce, autoFill, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderBoard, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };

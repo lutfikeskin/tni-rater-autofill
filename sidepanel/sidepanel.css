@@ -297,7 +297,9 @@ body:not(:has(#settings:not([hidden]))) .steps:has(#step-fill[aria-selected="tru
 .view:has(#screen-head:not([hidden])) :is(#feed-title, .feed-sub, #feed .help-link) { display: none; }
 /* The client's raters (board-view.jsx): a card under the screen head, one hairline row per rater tab. */
 .rater-board { margin: 6px 10px 0; padding: 6px 10px 6px 12px; background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); }
-.board-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.board-actions { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.board-pill.on { color: var(--brand); border-color: var(--brand); background: var(--surface-selected); }
 .board-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 2px 0; background: none; border: 0; font: 600 13px/1.3 var(--font-sans); color: var(--ink-strong); text-align: left; cursor: pointer; }
 .board-title::before { content: "▾"; color: var(--ink-muted); }
 .board-title[aria-expanded="false"]::before { content: "▸"; }
@@ -317,6 +319,18 @@ body:not(:has(#settings:not([hidden]))) .steps:has(#step-fill[aria-selected="tru
 .board-note[data-state="warn"] { color: var(--amber); font-weight: 600; }
 .board-note[data-state="active"] { color: var(--brand); }
 .board-asof { margin-left: auto; }
+.workspace-inbox { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border-row); }
+.inbox-toggle { color: var(--amber); }
+.inbox-list { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; max-height: 240px; overflow-y: auto; }
+.inbox-item { padding: 6px 8px; background: var(--surface-sunken); border: 1px solid var(--border-row); border-radius: var(--radius-md); display: grid; gap: 4px; }
+.inbox-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.inbox-jump { margin-left: auto; white-space: nowrap; flex-shrink: 0; }
+.inbox-q { margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink-strong); }
+.inbox-note { margin: 0; font-size: 13px; color: var(--ink-secondary); }
+.inbox-note.bad { color: var(--signal); }
+.inbox-choices, .inbox-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.inbox-choices .choice-btn { min-height: 26px; padding: 2px 8px; }
+.inbox-select { max-width: 100%; min-height: 28px; padding: 2px 6px; font-size: 13px; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-sm); }
 /* Quote done's facts: hairline rows, the number at the end; a zero is muted. */
 .done-facts { margin: 4px 0 0; display: grid; }
 .done-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-row); font-size: 13px; }

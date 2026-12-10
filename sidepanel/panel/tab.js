@@ -25,7 +25,14 @@ function onTabUpdated(id, change, tab) {
 
 // The tab the panel looks at: as a side panel, the active tab of its own browser window; popped
 // out, of the browser window the agent last used (the panel's own window has no quote tab).
+// While the experimental tiled workspace orchestrates a specific tab (`state.workspaceTab`), the
+// panel addresses that tab directly without stealing OS focus from the user.
 async function tabInView() {
+  if (typeof state !== 'undefined' && state?.tiledOn && Number.isInteger(state.workspaceTab)) {
+    const pinned = await chrome.tabs.get(state.workspaceTab).catch(() => null);
+    if (pinned) return pinned;
+    state.workspaceTab = null;
+  }
   if (!popped) return (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
   const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
   return win ? (await chrome.tabs.query({ active: true, windowId: win.id }))[0] : undefined;
@@ -234,7 +241,33 @@ function backToQuote() {
 /** @param {number} id */
 async function showTab(id) {
   const tab = await chrome.tabs.get(id).catch(() => null);
-  if (tab) focusTab(id, tab.windowId);
+  if (!tab) return;
+  if (state.tiledOn) {
+    state.workspaceTab = id;
+    state.quoteMove = id;
+  }
+  focusTab(id, tab.windowId);
+  if (state.tiledOn) await refreshTab();
+}
+
+// Switches the panel to a claimed tab in the experimental tiled workspace without stealing OS focus.
+/** @param {number} id */
+async function focusWorkspaceTab(id) {
+  if (!Number.isInteger(id)) return;
+  state.workspaceTab = id;
+  state.quoteMove = id;
+  await refreshTab();
+}
+
+// A browser window gained focus: when the agent clicks into a normal Chrome window, clear any
+// tiled-workspace pin so the panel follows that window; clicking the popup panel keeps it pinned.
+/** @param {number} windowId */
+async function onWindowFocusChanged(windowId) {
+  if (state.tiledOn && Number.isInteger(windowId) && windowId !== chrome.windows?.WINDOW_ID_NONE) {
+    const win = await chrome.windows.get(windowId).catch(() => null);
+    if (win?.type === 'normal') state.workspaceTab = null;
+  }
+  return refreshTab();
 }
 
 // Where each tab the board may list is, for a panel opened with tabs already open (restoreQuoteOwners):
@@ -248,4 +281,4 @@ async function learnTabUrls() {
   }
 }
 
-export { learnTabUrls, onTabUpdated, quoteHere, refreshTab, showTab };
+export { focusWorkspaceTab, learnTabUrls, onTabUpdated, onWindowFocusChanged, quoteHere, refreshTab, showTab };

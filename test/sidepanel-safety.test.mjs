@@ -13741,6 +13741,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
     closeSummary: noop, openSummary: noop, render: noop, clearClient: noop, storageSaid: noop, newQuote: noop,
     mountChecks: noop, mountDetails: noop, showEmpty: noop, mountSummary: noop, saveSummary: noop, mountCards: noop,
     openPortal: noop, mountBoard: noop, whenQuoteTabsChange: noop, renderBoard: noop, panelStore: { subscribe: noop }, mountPickers: noop, pickUnit: noop, mountFeed: noop, setFilter: noop, showPast: noop,
+    setWorkspaceTickRunner: noop, onWindowFocusChanged: noop, noteWorkspaceMessage: noop, noteWorkspaceTabUpdated: noop,
     clearMarks: noop, mountPdf: noop, closePdf: noop, openPdfInTab: noop, pdfZoom: noop, PDF_FOCUS_ZOOM: 2,
     pdfPage: noop, PDF_ZOOMS: [1, 2], pdfPan: noop, drawPdf: noop, overlayKey: noop, mountDock: noop,
     fillPage: noop, stopFill: noop, showNextNeed: noop, lookRight: noop, pageOf: noop, dismissState: noop,

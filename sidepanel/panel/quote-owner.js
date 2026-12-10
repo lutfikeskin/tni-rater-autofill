@@ -281,12 +281,20 @@ function quoteOwnerIssue(tabId = state.tab?.id) {
 const placeOf = (url) => {
   try { const u = new URL(url); return `${u.host}${u.pathname}`.toLowerCase().replace(/\/$/, ''); } catch { return null; }
 };
+/** @param {number} tabId @param {string} url */
+function registerPortalTab(tabId, url) {
+  const place = placeOf(url);
+  if (Number.isInteger(tabId) && place) {
+    state.portalTabs.set(tabId, place);
+    noteTabUrl(tabId, url);
+    persist();
+  }
+}
 /** @param {string} url */
 async function openPortal(url, { active = true } = {}) {
   if (!url) return;
   const tab = await chrome.tabs.create({ url, active });
-  const place = placeOf(url);
-  if (Number.isInteger(tab?.id) && place) { state.portalTabs.set(tab.id, place); persist(); }
+  if (Number.isInteger(tab?.id)) registerPortalTab(tab.id, url);
 }
 
 // Open all raters: each rater of the intake's product with no tab for this client yet (the board's
@@ -311,4 +319,4 @@ function portalHold(tabId = state.tab?.id) {
 /** @param {number | undefined} tabId */
 function releasePortal(tabId) { if (state.portalTabs.delete(tabId)) persist(); }
 
-export { bindQuoteTab, forgetQuoteTab, noteNewTab, noteQuoteClick, noteQuoteTab, noteTabUrl, openAllRaters, openPortal, portalHold, quoteOwnerIssue, releasePortal, restoreQuoteOwners, settleQuoteEntries, whenQuoteTabsChange };
+export { bindQuoteTab, forgetQuoteTab, noteNewTab, noteQuoteClick, noteQuoteTab, noteTabUrl, openAllRaters, openPortal, portalHold, quoteOwnerIssue, registerPortalTab, releasePortal, restoreQuoteOwners, settleQuoteEntries, whenQuoteTabsChange };

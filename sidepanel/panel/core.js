@@ -398,6 +398,14 @@ const state = storeState({
   // null with no intake; `boardOpen`: its rows shown, else its one-line summary.
   board: null,
   boardOpen: true,
+  // Experimental tiled multi-rater workspace (tiled-workspace.js): off by default, hidden in store builds.
+  tiledAvailable: false,
+  tiledOn: false,
+  workspaceAutoRun: false,
+  workspaceTab: null,
+  workspaceDirty: new Set(),
+  workspaceInbox: { items: [], count: 0 },
+  boardInboxOpen: true,
   viewTabs: new Map(), // tab id -> its order in this quote, for events' `view` (viewOf)
   layoutLatest: null, // the capture asked for last (waiting or queued), which later changes feed
   layoutErrors: 0,
