@@ -647,30 +647,59 @@ async function sidePage(query, name) {
   return { tab, run, heard, recorder };
 }
 
-// The agent's own pick in a select2 list (the business description, where a fill's answer failed or
-// is not the one the agent wants): select2 sends only its own jQuery events for it, so the recorder
-// must still call it the agent's (its option's list, select2-<id>-results, names the hidden <select>
-// that sits before the box), and a follow-up fill, with the key the panel then skips, keeps it.
+// The agent's own pick in a select2 list (the business description): select2 sends only its own
+// jQuery events for it, so the edit guard and the recorder read the pointer on the option, whose list
+// (select2-<id>-results) names the hidden <select> before the box. First the fill's own pick, made
+// with a script's events, under its own guard and heard by a recorder left running: nobody's edit.
+// Then the agent picks another, typing in the list's search box and clicking the result: an AI
+// answer's guard (guardEdits, as during a fill) and the recorder call it theirs. A follow-up fill, as
+// the panel runs it (the recorder paused, the agent's key skipped), keeps it. It gets no givenBefore,
+// so only that key keeps it, as after a select2 answer that failed (W52-03), which this run doesn't fail.
 const AGENT_PICK = 'Accountant';
 async function agentSelect2Pick() {
-  const { tab, run, heard } = await sidePage('view=business-class', 'agent select2 pick');
+  const { tab, run, heard, recorder } = await sidePage('view=business-class', 'agent select2 pick');
   const plan = buildPlan(record, { ...geico, rules: geico.rules.filter((r) => r.field === 'GivePrimaryBusinessDescription'), actions: [] }, {});
   if (plan.length !== 1) throw new Error(`the business description plan has ${plan.length} steps`);
+  const fillWith = (skip) => run(`__raterKit.fill(${JSON.stringify(plan)}, ${JSON.stringify({ replaceChoices: !!geico.replaceChoices, stopSteps: STOP_STEPS, maxRounds: 2, skip })})`);
+  const shown = () => tab.evaluate(() => window.__geicoMock.values().GivePrimaryBusinessDescription);
+  const ours = (messages) => messages.filter((m) => m.event === 'field_changes').flatMap((m) => m.changes).filter((c) => /GivePrimaryBusinessDescription/.test(c.key));
+  const said = (changes) => changes.map((c) => `${c.key} agent=${c.agent}`).join(', ') || 'no change reported';
   await run('__raterRecorder.rebaseline(); true');
+
+  let report = await fillWith([]);
+  const given = await shown();
+  const fillHeard = ours(await heard());
+  lines.push(`## Agent's select2 pick · the fill's own ${JSON.stringify(given ?? '')} · recorder: ${said(fillHeard)}`);
+  if (!given || given === AGENT_PICK) throw new Error(`the fill picked ${JSON.stringify(given ?? '')} for the business description`);
+  if (report.halted || report.protectedKeys.length) fail(`agent select2 pick: the fill took its own pick for the agent's (${report.protectedKeys.join(', ') || 'halted'})`);
+  if (fillHeard.some((c) => c.agent)) fail(`agent select2 pick: the recorder called the fill's own pick the agent's (${said(fillHeard)})`);
+
+  await run(`__raterKit.answerEdits('begin', 'agent-pick'); true`);
   await tab.locator('select[id^="Id_GivePrimaryBusinessDescription_"] + .select2-container .select2-selection').click();
   await tab.locator('.select2-search__field').filter({ visible: true }).first().fill(AGENT_PICK);
   await tab.locator('.select2-results__option').filter({ hasText: new RegExp(`^${AGENT_PICK}$`) }).click();
-  const shown = () => tab.evaluate(() => window.__geicoMock.values().GivePrimaryBusinessDescription);
+  // The guard reads the <select> from 50 ms to 2 s after the press.
+  let guarded = [];
+  for (const start = Date.now(); !guarded.length && Date.now() - start < 3000;) {
+    await tab.waitForTimeout(100);
+    guarded = (await run(`__raterKit.answerEdits('read', 'agent-pick')`)) ?? [];
+  }
+  await run(`__raterKit.answerEdits('end', 'agent-pick'); true`);
   const picked = await shown();
-  const changes = (await heard()).filter((m) => m.event === 'field_changes').flatMap((m) => m.changes).filter((c) => /GivePrimaryBusinessDescription/.test(c.key));
+  const changes = ours(await heard());
   const theirs = changes.filter((c) => c.agent);
-  lines.push(`## Agent's select2 pick · ${JSON.stringify(picked)} · recorder: ${changes.map((c) => `${c.key} agent=${c.agent}`).join(', ') || 'no change reported'}`);
+  const guardSaid = guarded.map((x) => x.key).join(', ') || 'nothing';
+  lines.push(`  (the agent's ${JSON.stringify(picked ?? '')} · guard: ${guardSaid} · recorder: ${said(changes)})`);
   if (picked !== AGENT_PICK) fail(`agent select2 pick: the page shows ${JSON.stringify(picked ?? '')}, not ${AGENT_PICK}`);
-  if (!theirs.length) fail(`agent select2 pick: the recorder did not report the agent's pick as theirs (${changes.map((c) => `${c.key} agent=${c.agent}`).join(', ') || 'no change reported'})`);
-  const report = await run(`__raterKit.fill(${JSON.stringify(plan)}, ${JSON.stringify({ replaceChoices: !!geico.replaceChoices, stopSteps: STOP_STEPS, maxRounds: 2, skip: theirs.map((c) => c.key) })})`);
+  if (!guarded.some((x) => /GivePrimaryBusinessDescription/.test(x.key))) fail(`agent select2 pick: the edit guard did not take the agent's pick for theirs (${guardSaid})`);
+  if (!theirs.length) fail(`agent select2 pick: the recorder did not report the agent's pick as theirs (${said(changes)})`);
+
+  await recorder('pause');
+  report = await fillWith(theirs.map((c) => c.key));
+  await recorder('resume');
   const after = await shown();
-  lines.push(`  (follow-up fill: ${JSON.stringify(after)}, filled ${report.filled.length})`);
-  if (after !== AGENT_PICK) fail(`agent select2 pick: a follow-up fill put ${JSON.stringify(after ?? '')} over the agent's ${AGENT_PICK}`);
+  lines.push(`  (follow-up fill: ${JSON.stringify(after ?? '')}, filled ${report.filled.length})`);
+  if (after !== AGENT_PICK || report.filled.length) fail(`agent select2 pick: a follow-up fill put ${JSON.stringify(after ?? '')} over the agent's ${AGENT_PICK}`);
   await tab.close();
 }
 
