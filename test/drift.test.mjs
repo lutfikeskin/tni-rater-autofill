@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { driftAlerts, DRIFT, fixedAnswer, optionFits } from '../scripts/lib/drift.mjs';
+import { commentBody } from '../scripts/lib/daily.mjs';
+
+// Synthetic page_layout events (no client data): one session per visit, on a day of the window.
+const DAY = 24 * 3600 * 1000;
+const T0 = Date.parse('2026-12-01T12:00:00Z');
+let n = 0;
+const visit = (day, fields, over = {}) => ({
+  id: `e${n++}`, t: new Date(T0 + day * DAY + n * 1000).toISOString(), session: `s${n}`, install: `i${n % 3}`, channel: 'store', carrier: 'progressive', type: 'page_layout',
+  page: 'CoveragesRates', context: { state: 'MD' }, fields, ...over,
+});
+const structure = { ref: 'AccountInput.BusinessStructure', kind: 'select', label: 'How is the customer\'s business structured?', options: ['LLC', 'Corporation', 'Individual'] };
+const fire = (options) => ({ ref: 'RiskInput.FireTheft', kind: 'select', label: 'Fire / theft', options });
+const other = { ref: 'RiskInput.Unrelated', kind: 'text', label: 'Something no rule fills' };
+// 20 earlier visits (days 0-9), then 6 recent ones (days 10-12).
+const history = (make, recent) => [
+  ...Array.from({ length: 20 }, (_, i) => visit(i / 2, make(i))),
+  ...Array.from({ length: 6 }, (_, i) => visit(10 + i / 2, recent(i))),
+];
+const asOf = new Date(T0 + 12.9 * DAY).toISOString();
+const run = (events, over = {}) => driftAlerts(events, { asOf, ...over });
+
+test('drift: a mapped question every earlier visit showed and no recent one does is said', () => {
+  const alerts = run(history(() => [structure, other], () => [other]));
+  assert.deepEqual(alerts.map((a) => [a.kind, a.ref, a.before, a.of, a.recent]), [['drift-vanished', 'AccountInput.BusinessStructure', 20, 20, 6]]);
+  assert.equal(alerts[0].lastSeen, '2026-12-11');
+  assert.ok(alerts[0].rule, 'names the rule that fills it');
+});
+
+test('drift: a conditional question that comes and goes is not drift, nor is a question no rule fills', () => {
+  // Shows on one visit in two: hit rate 0.5, then none of the recent ones by chance.
+  const conditional = run(history((i) => (i % 2 ? [structure, other] : [other]), () => [other]));
+  assert.deepEqual(conditional, []);
+  // Nothing maps the unrelated question: its disappearing says nothing.
+  assert.deepEqual(run(history(() => [structure, other], () => [structure])), []);
+});
+
+test('drift: too few visits, a test session, another channel and an old alert are quiet', () => {
+  const events = history(() => [structure], () => [other]);
+  assert.equal(run(events).length, 1);
+  assert.deepEqual(run(events.slice(0, 22)), [], 'only two recent visits');
+  assert.deepEqual(run(events, { tests: new Set(events.map((e) => e.session)) }), [], 'test sessions are left out');
+  assert.deepEqual(run(events.map((e) => ({ ...e, channel: 'unpacked' }))), [], 'the store channel only');
+  // Said once, on the day it begins: it already showed when the window opened.
+  assert.deepEqual(run(events, { since: asOf }), []);
+  assert.equal(run(events, { since: new Date(T0 + 9 * DAY).toISOString() }).length, 1, 'new since a window that ended before it');
+});
+
+test('drift: a fixed answer that matches no option now, and the options that went and came', () => {
+  const alerts = run(history(() => [fire(['Not selected', 'Selected'])], () => [fire(['Declined', 'Selected'])]));
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].kind, 'drift-options');
+  assert.deepEqual([alerts[0].lost, alerts[0].gained, alerts[0].valueGone], [['Not selected'], ['Declined'], 'Not selected']);
+  // The same list throughout, or an option in only some visits (a quote's own entries): nothing.
+  assert.deepEqual(run(history(() => [fire(['Not selected', 'Selected'])], () => [fire(['Not selected', 'Selected'])])), []);
+  assert.deepEqual(run(history((i) => [fire(['Not selected', `Driver ${i}`])], (i) => [fire(['Not selected', `Other ${i}`])])), []);
+  // A long list changes by itself (years, makes): not said, unless a fixed answer left it.
+  const long = (extra) => fire([...Array.from({ length: DRIFT.maxOptions + 5 }, (_, i) => `Make ${i}`), ...extra]);
+  assert.deepEqual(run(history(() => [long([])], () => [long(['New make'])])), []);
+});
+
+test('drift: a fixed answer is only one a rule gives whatever the intake says', () => {
+  assert.deepEqual(fixedAnswer({ kind: 'choice', value: () => 'Not selected' }), { text: 'Not selected', reads: ['not selected'], bool: false });
+  assert.equal(fixedAnswer({ kind: 'choice', value: (r) => r.state }), null, 'from the intake');
+  assert.equal(fixedAnswer({ kind: 'text', value: () => 'x' }), null);
+  assert.deepEqual(fixedAnswer({ kind: 'bool', source: 'standard', value: () => false }).reads, ['no', 'n', 'false']);
+  assert.ok(optionFits(fixedAnswer({ kind: 'bool', value: () => false }), 'No'));
+  assert.ok(!optionFits(fixedAnswer({ kind: 'bool', value: () => false }), 'None'), 'No is not None');
+});
+
+test('drift: the daily comment says each alert with the log\'s text as inline code', () => {
+  const raised = run(history(() => [structure, other], () => [other]))
+    .concat(run(history(() => [fire(['Not selected', 'Selected'])], () => [fire(['Declined', 'Selected'])])));
+  const body = commentBody({ since: '2026-12-10T00:00:00Z', alerts: raised, runUrl: 'x' });
+  assert.match(body, /\*\*|### Alerts/);
+  assert.match(body, /`AccountInput\.BusinessStructure`.*showed on 20 of 20 earlier visits and on none of the last 6/);
+  assert.match(body, /new: `Declined`; gone: `Not selected`; the rule's fixed answer `Not selected` matches no option now/);
+});

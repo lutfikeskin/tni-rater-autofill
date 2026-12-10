@@ -242,6 +242,12 @@ function alertLine(a) {
   if (a.kind === 'page-changed') return `${untrusted(a.carrier, 20)} ${untrusted(a.page)} reads as changed for ${a.installs} installs (${a.runs} fills): the carrier may have redesigned it. Check its layout before agents meet it all day.`;
   if (a.kind === 'failed-rise') return `Build ${untrusted(a.build, 40)} failed ${a.rate} fields per 100 filled, up from ${a.beforeRate} on ${untrusted(a.before, 40)}.`;
   if (a.kind === 'crashes') return `${a.crashed} of ${a.sessions} sessions (${Math.round((a.crashed / a.sessions) * 1000) / 10}%) had a crash (client_error).`;
+  // The drift canary (drift.mjs): a mapped question the pages stopped showing, and a mapped choice whose options changed.
+  if (a.kind === 'drift-vanished') return `${untrusted(a.carrier, 20)} ${untrusted(a.page)}: ${a.ref ? `${untrusted(a.ref)} ` : ''}${untrusted(a.caption, 120)} (rule ${untrusted(a.rule, 80)}) showed on ${a.before} of ${a.of} earlier visits and on none of the last ${a.recent} (last seen ${untrusted(a.lastSeen, 10)}): the carrier may have removed or renamed it, and its rule is idle.`;
+  if (a.kind === 'drift-options') {
+    const list = (o) => o.map((x) => untrusted(x, 60)).join(', ');
+    return `${untrusted(a.carrier, 20)} ${untrusted(a.page)}: the options of ${a.ref ? `${untrusted(a.ref)} ` : ''}${untrusted(a.caption, 120)} (rule ${untrusted(a.rule, 80)}) changed over the last ${a.recent} visits${a.gained.length ? `; new: ${list(a.gained)}` : ''}${a.lost.length ? `; gone: ${list(a.lost)}` : ''}${a.valueGone ? `; the rule's fixed answer ${untrusted(a.valueGone, 60)} matches no option now` : ''}. Whether the answer changes is the maintainer's call.`;
+  }
   if (a.kind === 'lost') return `${a.count} events were lost before upload (usage_lost).`;
   return untrusted(a.kind, 40);
 }
