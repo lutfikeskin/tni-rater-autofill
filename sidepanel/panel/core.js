@@ -406,6 +406,7 @@ const state = storeState({
   workspaceDirty: new Set(),
   workspaceInbox: { items: [], count: 0 },
   boardInboxOpen: true,
+  fillingTabs: {},
   viewTabs: new Map(), // tab id -> its order in this quote, for events' `view` (viewOf)
   layoutLatest: null, // the capture asked for last (waiting or queued), which later changes feed
   layoutErrors: 0,

@@ -10,10 +10,10 @@ import { loadFile, logProfile, logSettings, markTestRun, save } from './panel/in
 import { closeSettings, firstView, jumpTo, openSettings, pickUnit, render, setAllAnswers, setChecksAll, setFilter, setView, showEmpty } from './panel/record.js';
 import { focusWorkspaceTab, learnTabUrls, onTabUpdated, onWindowFocusChanged, refreshTab, showTab } from './panel/tab.js';
 import { ensureRecorder, flushPendingTextChanges, onRecorderMessage, pageOf } from './panel/usage.js';
-import { autoFill, dismissState, dropReports, holdLayouts, inheritQuoteState, renderBoard, renderSteps, scrollBehavior, showPast, stateIssue, stopFill } from './panel/coordinator.js';
-import { captureFromShortcut, capturePage, checkItems, clearMarks, fillPage, lookRight, noteLiveItems, refreshAnswers, resumeHeldFill, rowActs, showNextNeed, toggleRow } from './panel/fill.js';
+import { dismissState, dropReports, holdLayouts, inheritQuoteState, renderBoard, renderSteps, scrollBehavior, showPast, stopFill } from './panel/coordinator.js';
+import { captureFromShortcut, capturePage, checkItems, clearMarks, fillPage, lookRight, noteLiveItems, refreshAnswers, resumeHeldFill, rowActs, runKit, showNextNeed, toggleRow } from './panel/fill.js';
 import { discardUnfinished, noteCaptured, noteRecording, onTraceMessage, recordedTabRemoved, recordedTabUpdated, recoverRecording, renderUnfinished, startRecording, stopRecording, toggleRecording } from './panel/dev-recording.js';
-import { aiActs, pendingAi, renderAiSettings, reviewIntake } from './panel/assistant.js';
+import { aiActs, renderAiSettings, reviewIntake } from './panel/assistant.js';
 import { renderUsage, settingsActs, uploadNow, wireUsage } from './panel/usage-panel.js';
 import { PDF_FOCUS_ZOOM, PDF_ZOOMS, askFile, clearClient, clientNote, closeDetails, closePdf, drawPdf, newQuote, noteStep, openDetails, openPdf, openPdfInTab, pdfPage, pdfPan, pdfZoom, workSaid } from './panel/pdf-view.js';
 import { announceCopy, dock, keepPlace, onPanelMessage, popOut, popOutAt, windowProblem } from './panel/window.js';
@@ -35,10 +35,10 @@ import { mountSiteTrack } from './panel/site-view.jsx';
 import { mountSiteRule } from './panel/rule-view.jsx';
 import { mountSetup } from './panel/home-view.jsx';
 import { mountRecordingLine, mountSettings } from './panel/settings-view.jsx';
-import { answerDefaults, defaultsActs, defaultsHold, loadDefaults, onDefaultsAnswer, setDefaultsShown } from './panel/agent-defaults/store.js';
-import { forgetQuoteTab, noteNewTab, openAllRaters, openPortal, portalHold, registerPortalTab, restoreQuoteOwners, whenQuoteTabsChange } from './panel/quote-owner.js';
-import { quoteFinished, stopNoteFor } from './panel/report-model.js';
-import { getAttemptCooldowns, getLastScheduledTabId, loadTiledSetting, noteWorkspaceMessage, noteWorkspaceTabUpdated, openTiledWorkspace, pickNextWorkspaceTab, recordWorkspaceAttempt, resetWorkspaceRuntime, scheduleWorkspaceTick, setTiledSetting, setWorkspaceAutoRun, setWorkspaceTickRunner } from './panel/tiled-workspace.js';
+import { answerDefaults, defaultsActs, loadDefaults, onDefaultsAnswer, setDefaultsShown } from './panel/agent-defaults/store.js';
+import { forgetQuoteTab, noteNewTab, openAllRaters, openPortal, registerPortalTab, restoreQuoteOwners, whenQuoteTabsChange } from './panel/quote-owner.js';
+import { loadTiledSetting, noteWorkspaceMessage, noteWorkspaceTabUpdated, openTiledWorkspace, resetWorkspaceRuntime, scheduleWorkspaceTick, setTabFilling, setTiledSetting, setWorkspaceAutoRun, setWorkspaceTickRunner, stopAllParallelTabs, stopParallelTab } from './panel/tiled-workspace.js';
+import { fillAllOpenQuotes, runParallelWorkspaceTick } from './panel/parallel-runner.js';
 import { mountBoard } from './panel/board-view.jsx';
 import { panelStore } from './panel/state-store.js';
 import { ratersFor } from '../src/carriers.js';
@@ -143,55 +143,16 @@ function wire() {
   // A rater's logo on the "open a rater" card opens its agent site in a new tab, where nothing fills
   // by itself (quote-owner.js openPortal).
   mountCards($('cards-root'), { portal: (url) => { if (inExtension) openPortal(url); } });
-  // Round-robin runner for the experimental tiled multi-rater workspace: switches to the next
-  // ready claimed tab via tabSessions without stealing OS focus, then reuses the single guarded
-  // fillPage / autoFill path so every safety rule stays intact.
-  const runWorkspaceTick = async () => {
-    if (!inExtension || !state.tiledOn || !state.workspaceAutoRun || !state.intake || state.filling || state.closing || state.resetting || state.newQuoteFailed || state.settingsOpen || defaultsHold()) return;
-    const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
-    const product = productOf(state.intake.record);
-    const doneOf = (tabId) => (tabId === state.tab?.id ? state.doneActions : state.tabSessions.get(tabId)?.doneActions ?? new Set());
-    const { next, activeInFlight } = pickNextWorkspaceTab({
-      intakeId,
-      product,
-      owners: state.quoteOwners,
-      portals: state.portalTabs,
-      urls: state.tabUrls,
-      reports: state.reports.values(),
-      tabSteps: state.tabSteps,
-      stopScreens: state.stopScreens,
-      tabSessions: state.tabSessions,
-      frontTabId: state.tab?.id,
-      frontSession: { autoPaused: state.autoPaused },
-      dirtyTabs: state.workspaceDirty,
-      lastTabId: getLastScheduledTabId(),
-      cooldowns: getAttemptCooldowns(),
-      pageOf,
-      aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
-      finished: (carrier, report, page, step, tabId) => quoteFinished(carrier, report, page, step, doneOf(tabId)),
-      isStop: (carrier, page, tabId) => !!(state.stopScreens?.has(tabId) || stopNoteFor(carrier, page)),
-      onQuoteUrl: (carrier, url) => !carrier.autoFillUrl || carrier.autoFillUrl.test(url),
-    });
-    if (!next) {
-      if (activeInFlight) scheduleWorkspaceTick(1500);
-      return;
-    }
-    state.workspaceDirty.delete(next.tabId);
-    recordWorkspaceAttempt(next.tabId, next.page, state.tabSteps.get(next.tabId));
-    if (state.tab?.id !== next.tabId) await focusWorkspaceTab(next.tabId);
-    if (!state.tiledOn || !state.workspaceAutoRun || !state.intake || state.filling || state.closing || state.resetting || state.newQuoteFailed) return;
-    if (state.tab?.id !== next.tabId || !state.tab?.carrier || stateIssue() || defaultsHold() || portalHold(next.tabId)) return;
-    const livePage = pageOf(state.tab.url);
-    if (next.mode === 'follow-up') await autoFill(livePage);
-    else await fillPage({ auto: 'page' });
-  };
-  setWorkspaceTickRunner(runWorkspaceTick);
+  // Concurrent runner for the experimental tiled multi-rater workspace: fires independent fills
+  // across all ready claimed tabs in parallel (parallel-runner.js) using Chrome's per-tab isolation.
+  setWorkspaceTickRunner(runParallelWorkspaceTick);
 
   // The client's raters: a row brings that tab to the front (as the agent's own tab switch); Open all
   // raters opens the agent site of each rater with no tab for this client yet, behind this one, held
   // as a logo's is (quote-owner.js openAllRaters): never a click, a sign-in or a quote started.
   // When the experimental tiled workspace is on, Open & tile arranges side-by-side visible windows
-  // beside a popped-out panel and lets the agent answer questions across raters from the inbox.
+  // beside a popped-out panel, Fill all launches concurrent fills across open quotes, and the inbox
+  // answers questions across raters without interrupting other filling tabs.
   mountBoard($('board-root'), {
     show: (tabId) => { if (inExtension) showTab(tabId); },
     openAll: () => {
@@ -204,16 +165,18 @@ function wire() {
       const toOpen = new Set(state.board?.toOpen ?? []);
       if (toOpen.size) openAllRaters(raters.filter((r) => toOpen.has(r.id)));
     },
+    fillAll: () => { if (inExtension) fillAllOpenQuotes(); },
+    stopTab: (tabId) => { if (inExtension) stopParallelTab(tabId, runKit); },
     toggleAutoRun: (on) => setWorkspaceAutoRun(on),
     answerInbox: async (item, choice, button) => {
-      if (!inExtension || state.filling || !state.intake) return;
+      if (!inExtension || state.filling || state.fillingTabs?.[item.tabId] || !state.intake) return;
       if (state.tab?.id !== item.tabId) await focusWorkspaceTab(item.tabId);
       if (state.tab?.id !== item.tabId || !state.tab?.carrier || pageOf(state.tab.url) !== item.page) return;
       await rowActs.pickRow(item.rec, choice, { tabId: item.tabId, page: item.page, carrier: state.tab.carrier }, button);
       renderBoard();
     },
     markInbox: async (item) => {
-      if (!inExtension || state.filling || !state.intake) return;
+      if (!inExtension || state.filling || state.fillingTabs?.[item.tabId] || !state.intake) return;
       if (state.tab?.id !== item.tabId) await focusWorkspaceTab(item.tabId);
       if (state.tab?.id !== item.tabId || !state.tab?.carrier || pageOf(state.tab.url) !== item.page) return;
       await rowActs.markRow(item.rec, { tabId: item.tabId, page: item.page });
@@ -228,7 +191,7 @@ function wire() {
       }
     },
     lookRightInbox: async (item, button) => {
-      if (!inExtension || state.filling || !state.intake) return;
+      if (!inExtension || state.filling || state.fillingTabs?.[item.tabId] || !state.intake) return;
       if (state.tab?.id !== item.tabId) await focusWorkspaceTab(item.tabId);
       if (state.tab?.id !== item.tabId || !state.tab?.carrier || pageOf(state.tab.url) !== item.page) return;
       if (button) button.disabled = true;
@@ -236,7 +199,7 @@ function wire() {
       renderBoard();
     },
     approveInbox: async (item) => {
-      if (!inExtension || state.filling || !state.intake) return;
+      if (!inExtension || state.filling || state.fillingTabs?.[item.tabId] || !state.intake) return;
       if (state.tab?.id !== item.tabId) await focusWorkspaceTab(item.tabId);
       if (state.tab?.id !== item.tabId || pageOf(state.tab.url) !== item.page) return;
       await state.aiDocks.get(`${item.tabId}|${item.page}`)?.go?.();
@@ -245,7 +208,7 @@ function wire() {
   });
   whenQuoteTabsChange(() => { renderBoard(); scheduleWorkspaceTick(); });
   panelStore.subscribe((now, was) => {
-    if (now.intake !== was.intake) resetWorkspaceRuntime();
+    if (now.intake !== was.intake) { stopAllParallelTabs(runKit); resetWorkspaceRuntime(); }
     if (was.filling && !now.filling) scheduleWorkspaceTick();
     if (now.steps !== was.steps || now.dock !== was.dock || now.intake !== was.intake || now.rowsDrawn !== was.rowsDrawn || now.tiledOn !== was.tiledOn) renderBoard();
   });
@@ -377,7 +340,7 @@ function wire() {
     chrome.tabs.onCreated.addListener((tab) => { if (state.layoutHold) state.layoutNewTabs.add(tab.id); inheritQuoteState(tab); noteNewTab(tab); });
     chrome.tabs.onUpdated.addListener(onTabUpdated);
     chrome.tabs.onUpdated.addListener((id, change) => noteWorkspaceTabUpdated(id, change));
-    chrome.tabs.onRemoved.addListener((tabId) => { if (state.workspaceTab === tabId) state.workspaceTab = null; state.workspaceDirty?.delete(tabId); flushPendingTextChanges(tabId); state.tabSteps.delete(tabId); state.stopScreens.delete(tabId); state.tabSessions.delete(tabId); state.quoteStates.delete(tabId); forgetJournals(tabId); forgetQuoteTab(tabId); dropReports((entry) => entry.tabId === tabId); });
+    chrome.tabs.onRemoved.addListener((tabId) => { if (state.workspaceTab === tabId) state.workspaceTab = null; state.workspaceDirty?.delete(tabId); setTabFilling(tabId, null); flushPendingTextChanges(tabId); state.tabSteps.delete(tabId); state.stopScreens.delete(tabId); state.tabSessions.delete(tabId); state.quoteStates.delete(tabId); forgetJournals(tabId); forgetQuoteTab(tabId); dropReports((entry) => entry.tabId === tabId); });
     chrome.windows.onFocusChanged.addListener(onWindowFocusChanged);
     // A tab dragged into another window, or back: which tab this copy holds depends on its window.
     chrome.tabs.onAttached.addListener(refreshTab);

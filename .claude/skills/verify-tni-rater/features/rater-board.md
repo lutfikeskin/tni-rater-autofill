@@ -8,7 +8,8 @@ While an intake is loaded, the side panel shows **This client's raters** (`#rate
 - `board-open-all`: **Open all raters** opens missing raters' portal home pages behind the active tab, held by `portalTabs` so nothing clicks, signs in, or starts a quote by itself; disabled once every rater has a tab.
 - `tiled-flag`: **Settings → Advanced → Multi-rater workspace (tiled windows)** (`#tiled-workspace-on`) is off by default and never shown in agents' Chrome Web Store builds (`TILED_RELEASED_TO_AGENTS = false`).
 - `tiled-layout`: with the experimental toggle on, **Open & tile** / **Tile windows** arranges rater tabs into side-by-side visible Chrome windows beside a left-docked popup panel, keeping newly opened portals held by `portalTabs`.
-- `tiled-inbox`: **Questions across raters** (`#workspace-inbox`) collects current-page unsettled questions, **Looks right, continue** holds, and AI approvals across claimed tabs; pickable choices write through the guarded `agentAnswer` path and let the carrier continue without stealing focus.
+- `tiled-parallel`: **Fill all** (`#workspace-fill-all`) and **Auto-run on** (`#workspace-autorun`) run per-tab guarded fills (`parallel-runner.js`, `state.fillingTabs`) concurrently across all ready carrier quote windows without waiting for one carrier to finish before starting another; each filling row shows **Filling…** and its own **Stop** button.
+- `tiled-inbox`: **Questions across raters** (`#workspace-inbox`) collects current-page unsettled questions, **Looks right, continue** holds, and AI approvals across claimed tabs; pickable choices write through the guarded `agentAnswer` path and let the carrier continue without interrupting other filling tabs.
 
 ## How to get to it (user POV)
 

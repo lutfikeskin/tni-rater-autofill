@@ -12,11 +12,13 @@ import { panelStore } from './state-store.js';
 import { choiceSaid } from './report-model.js';
 
 /** @import { Board, BoardRow, BoardTab } from './rater-board.js' */
-/** @import { InboxItem, WorkspaceInbox } from './tiled-workspace.js' */
+/** @import { InboxItem, TabFillEntry, WorkspaceInbox } from './tiled-workspace.js' */
 /**
  * @typedef {{
  *   show?: (tabId: number) => void,
  *   openAll?: () => void,
+ *   fillAll?: () => void,
+ *   stopTab?: (tabId: number) => void,
  *   toggleAutoRun?: (on: boolean) => void,
  *   answerInbox?: (item: InboxItem, choice: string, button: HTMLButtonElement | null) => void,
  *   markInbox?: (item: InboxItem) => void,
@@ -59,8 +61,8 @@ function summarySaid(rows) {
   return parts.join(' · ');
 }
 
-/** @param {{ row: BoardRow, act: { show?: (tabId: number) => void } }} props */
-function RaterRow({ row, act }) {
+/** @param {{ row: BoardRow, fillingTabs: Record<number, TabFillEntry>, act: BoardActions }} props */
+function RaterRow({ row, fillingTabs, act }) {
   if (!row.tabs.length) {
     return (
       <li className="board-row none" data-carrier={row.carrier}>
@@ -72,16 +74,32 @@ function RaterRow({ row, act }) {
   }
   return row.tabs.map((t) => {
     const said = tabSaid(t);
+    const activeFill = fillingTabs[t.tabId] ?? null;
     return (
-      <li key={t.tabId} className="board-row" data-carrier={row.carrier} data-tab={t.tabId}>
-        <button type="button" className="board-go" aria-current={t.front ? 'true' : undefined}
-          title={t.front ? `${row.name} is in front` : `Bring ${row.name} to the front`} onClick={() => act.show?.(t.tabId)}>
-          <img className="board-logo" src={row.logo} alt="" />
-          <span className="board-name">{row.name}</span>
-          {said.step && <span className="board-step">{said.step}</span>}
-          {said.notes.map((n) => <span key={n.text} className="board-note" data-state={n.tone || undefined}>{n.text}</span>)}
-          {said.asOf && <span className="board-asof muted">{said.asOf}</span>}
-        </button>
+      <li key={t.tabId} className="board-row" data-carrier={row.carrier} data-tab={t.tabId} data-filling={activeFill ? '1' : undefined}>
+        <div className="board-row-inner">
+          <button type="button" className="board-go" aria-current={t.front ? 'true' : undefined}
+            title={t.front ? `${row.name} is in front` : `Bring ${row.name} to the front`} onClick={() => act.show?.(t.tabId)}>
+            <img className="board-logo" src={row.logo} alt="" />
+            <span className="board-name">{row.name}</span>
+            {said.step && <span className="board-step">{said.step}</span>}
+            {activeFill
+              ? <span className="board-note" data-state="active">{activeFill.stopping ? 'Stopping…' : 'Filling…'}</span>
+              : said.notes.map((n) => <span key={n.text} className="board-note" data-state={n.tone || undefined}>{n.text}</span>)}
+            {!activeFill && said.asOf && <span className="board-asof muted">{said.asOf}</span>}
+          </button>
+          {activeFill ? (
+            <button
+              type="button"
+              className="ghost small board-stop"
+              disabled={activeFill.stopping}
+              aria-label={`Stop filling ${row.name}`}
+              onClick={() => act.stopTab?.(t.tabId)}
+            >
+              Stop
+            </button>
+          ) : null}
+        </div>
       </li>
     );
   });
@@ -161,6 +179,8 @@ function InboxRow({ item, busy, act }) {
 
 /** @type {WorkspaceInbox} */
 const EMPTY_INBOX = { items: [], count: 0 };
+/** @type {Record<number, TabFillEntry>} */
+const EMPTY_FILLING = {};
 
 /** @param {{ act?: BoardActions }} props */
 function RaterBoard({ act = {} }) {
@@ -170,7 +190,9 @@ function RaterBoard({ act = {} }) {
   const settings = useStore(panelStore, (s) => !!s.settingsOpen);
   const tiledOn = useStore(panelStore, (s) => !!s.tiledOn);
   const autoRun = useStore(panelStore, (s) => !!s.workspaceAutoRun);
-  const busy = useStore(panelStore, (s) => !!s.filling);
+  const frontBusy = useStore(panelStore, (s) => !!s.filling);
+  /** @type {Record<number, TabFillEntry>} */
+  const fillingTabs = useStore(panelStore, (s) => s.fillingTabs ?? EMPTY_FILLING);
   /** @type {WorkspaceInbox} */
   const inbox = useStore(panelStore, (s) => s.workspaceInbox ?? EMPTY_INBOX);
   const inboxOpen = useStore(panelStore, (s) => s.boardInboxOpen !== false);
@@ -191,23 +213,34 @@ function RaterBoard({ act = {} }) {
         </button>
         <div className="board-actions">
           {tiledOn ? (
-            <button
-              type="button"
-              id="workspace-autorun"
-              className={`ghost small board-pill${autoRun ? ' on' : ''}`}
-              aria-pressed={autoRun}
-              title={autoRun ? 'Claimed rater tabs advance in turn. Click to pause.' : 'Auto-run is paused. Click to resume advancing claimed tabs in turn.'}
-              onClick={() => act.toggleAutoRun?.(!autoRun)}
-            >
-              {autoRun ? 'Auto-run on' : 'Auto-run paused'}
-            </button>
+            <>
+              <button
+                type="button"
+                id="workspace-fill-all"
+                className="primary small-btn board-fill-all"
+                title="Starts filling every open carrier quote page for this client at the same time. Portal login pages and other clients’ quotes stay untouched."
+                onClick={() => act.fillAll?.()}
+              >
+                Fill all
+              </button>
+              <button
+                type="button"
+                id="workspace-autorun"
+                className={`ghost small board-pill${autoRun ? ' on' : ''}`}
+                aria-pressed={autoRun}
+                title={autoRun ? 'Claimed rater tabs fill in parallel as pages open. Click to pause.' : 'Auto-run is paused. Click to resume filling claimed tabs in parallel.'}
+                onClick={() => act.toggleAutoRun?.(!autoRun)}
+              >
+                {autoRun ? 'Auto-run on' : 'Auto-run paused'}
+              </button>
+            </>
           ) : null}
           <button type="button" id="open-all-raters" className="ghost small" disabled={openDisabled} title={openTitle} onClick={() => act.openAll?.()}>
             {openLabel}
           </button>
         </div>
       </div>
-      {open && <ul id="rater-board-rows" className="board-rows">{board.rows.map((row) => <RaterRow key={row.carrier} row={row} act={act} />)}</ul>}
+      {open && <ul id="rater-board-rows" className="board-rows">{board.rows.map((row) => <RaterRow key={row.carrier} row={row} fillingTabs={fillingTabs} act={act} />)}</ul>}
       {tiledOn && inbox.count > 0 ? (
         <div id="workspace-inbox" className="workspace-inbox">
           <button type="button" id="workspace-inbox-title" className="board-title inbox-toggle" aria-expanded={inboxOpen} aria-controls="workspace-inbox-list" onClick={toggleInbox}>
@@ -215,7 +248,7 @@ function RaterBoard({ act = {} }) {
           </button>
           {inboxOpen ? (
             <ul id="workspace-inbox-list" className="inbox-list">
-              {inbox.items.map((item) => <InboxRow key={item.id} item={item} busy={busy} act={act} />)}
+              {inbox.items.map((item) => <InboxRow key={item.id} item={item} busy={frontBusy || !!fillingTabs[item.tabId]} act={act} />)}
             </ul>
           ) : null}
         </div>

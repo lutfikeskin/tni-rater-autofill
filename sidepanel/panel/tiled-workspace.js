@@ -21,6 +21,7 @@ const TILED_STORAGE_KEY = 'experimentalTiledWorkspace';
 /** @typedef {{ left: number, top: number, width: number, height: number }} WindowRect */
 /** @typedef {{ panel: WindowRect, tiles: WindowRect[] }} TileLayout */
 /** @typedef {{ tabId: number, mode: 'page' | 'follow-up', page: string | null }} WorkspaceNext */
+/** @typedef {{ run: string, carrier: string, page: string | null, started: number, stopping: boolean }} TabFillEntry */
 /**
  * @typedef {{
  *   id: string, kind: 'need' | 'look-right' | 'ai-approve',
@@ -109,8 +110,8 @@ function reportOn(all, tabId, page, step) {
 }
 
 /**
- * Picks the next claimed rater tab that can safely advance in round-robin order without racing or
- * bypassing any hold, stop page, portal hold, or unresolved agent item.
+ * Finds all claimed rater tabs that can safely advance concurrently right now, skipping any tab
+ * already filling or held by a stop page, portal hold, pause, or unresolved agent item.
  * @param {object} p
  * @param {string | null} p.intakeId
  * @param {string | null} p.product
@@ -124,7 +125,9 @@ function reportOn(all, tabId, page, step) {
  * @param {number | null | undefined} p.frontTabId
  * @param {{ autoPaused?: boolean } | null | undefined} p.frontSession
  * @param {Set<number>} p.dirtyTabs
- * @param {number | null | undefined} p.lastTabId
+ * @param {number | null | undefined} [p.lastTabId]
+ * @param {Record<number, TabFillEntry>} [p.fillingTabs]
+ * @param {number | null | undefined} [p.frontFillingTabId]
  * @param {Map<string, number>} [p.cooldowns]
  * @param {number} [p.now]
  * @param {number} [p.cooldownMs]
@@ -133,27 +136,30 @@ function reportOn(all, tabId, page, step) {
  * @param {(carrier: any, report: any, page: string | null, step: string | undefined, tabId: number) => boolean} p.finished
  * @param {(carrier: any, page: string | null, tabId: number) => boolean} p.isStop
  * @param {(carrier: any, url: string) => boolean} p.onQuoteUrl
- * @returns {{ next: WorkspaceNext | null, activeInFlight: boolean }}
+ * @returns {{ ready: WorkspaceNext[], activeInFlight: boolean }}
  */
-function pickNextWorkspaceTab({
+function pickReadyWorkspaceTabs({
   intakeId, product, owners, portals, urls, reports, tabSteps, stopScreens, tabSessions,
-  frontTabId, frontSession, dirtyTabs, lastTabId, cooldowns = new Map(), now = Date.now(), cooldownMs = 2500,
+  frontTabId, frontSession, dirtyTabs, lastTabId = null, fillingTabs = {}, frontFillingTabId = null,
+  cooldowns = new Map(), now = Date.now(), cooldownMs = 2500,
   pageOf, aiWaiting, finished, isStop, onQuoteUrl,
 }) {
-  if (!intakeId || !product) return { next: null, activeInFlight: false };
+  if (!intakeId || !product) return { ready: [], activeInFlight: false };
   const all = [...reports].filter((r) => Number.isInteger(r?.tabId));
   const owned = [...owners.entries()]
     .filter(([, owner]) => owner === intakeId)
     .map(([tabId]) => tabId)
     .sort((a, b) => a - b);
-  if (!owned.length) return { next: null, activeInFlight: false };
+  if (!owned.length) return { ready: [], activeInFlight: false };
 
-  // Round-robin rotation: start right after `lastTabId` so no single carrier starves the others.
   const pivot = Number.isInteger(lastTabId) ? owned.indexOf(/** @type {number} */ (lastTabId)) : -1;
   const ordered = pivot >= 0 ? [...owned.slice(pivot + 1), ...owned.slice(0, pivot + 1)] : owned;
 
+  /** @type {WorkspaceNext[]} */
+  const ready = [];
   let activeInFlight = false;
   for (const tabId of ordered) {
+    if (fillingTabs[tabId] || frontFillingTabId === tabId) { activeInFlight = true; continue; }
     if (portals.has(tabId)) continue;
     const url = urls.get(tabId);
     if (!url) continue;
@@ -176,16 +182,72 @@ function pickNextWorkspaceTab({
     const cooling = !dirty && (now - lastAt) < cooldownMs;
 
     if (!seen) {
-      if (cooling) { activeInFlight = true; continue; }
-      return { next: { tabId, mode: 'page', page }, activeInFlight: true };
+      activeInFlight = true;
+      if (!cooling) ready.push({ tabId, mode: 'page', page });
+      continue;
     }
     if (dirty) {
-      return { next: { tabId, mode: 'follow-up', page }, activeInFlight: true };
+      activeInFlight = true;
+      ready.push({ tabId, mode: 'follow-up', page });
+      continue;
     }
-    // Cleanly filled and already continued (waiting for the carrier server to navigate/redraw).
     if (report.advanced) activeInFlight = true;
   }
-  return { next: null, activeInFlight };
+  return { ready, activeInFlight };
+}
+
+/**
+ * Picks the single next ready claimed tab in round-robin order (compatibility wrapper over
+ * `pickReadyWorkspaceTabs`).
+ * @param {Parameters<typeof pickReadyWorkspaceTabs>[0]} opts
+ * @returns {{ next: WorkspaceNext | null, activeInFlight: boolean }}
+ */
+function pickNextWorkspaceTab(opts) {
+  const { ready, activeInFlight } = pickReadyWorkspaceTabs(opts);
+  return { next: ready[0] ?? null, activeInFlight };
+}
+
+/**
+ * Finds every open Chrome tab on a rater quote page that "Fill all" may start concurrently for this
+ * client: tabs owned by this intake or unowned (never another client's quote, never held portal
+ * start pages, never pages outside a quote, never stop pages, never already filling).
+ * @param {object} p
+ * @param {readonly { id?: number, url?: string }[]} p.tabs
+ * @param {string | null} p.intakeId
+ * @param {string | null} p.product
+ * @param {Map<number, string>} p.owners
+ * @param {Map<number, string>} [p.portals]
+ * @param {Map<number, any>} p.stopScreens
+ * @param {Record<number, TabFillEntry>} [p.fillingTabs]
+ * @param {number | null | undefined} [p.frontFillingTabId]
+ * @param {(url: string | undefined) => string | null} p.pageOf
+ * @param {(carrier: any, page: string | null, tabId: number) => boolean} p.isStop
+ * @param {(carrier: any, url: string) => boolean} p.onQuoteUrl
+ * @returns {{ tabId: number, carrier: any, url: string, page: string | null }[]}
+ */
+function fillAllCandidates({
+  tabs, intakeId, product, owners, portals = new Map(), stopScreens, fillingTabs = {}, frontFillingTabId = null,
+  pageOf, isStop, onQuoteUrl,
+}) {
+  if (!intakeId || !product) return [];
+  /** @type {{ tabId: number, carrier: any, url: string, page: string | null }[]} */
+  const out = [];
+  for (const t of tabs) {
+    const tabId = t?.id;
+    const url = t?.url;
+    if (!Number.isInteger(tabId) || !url) continue;
+    const id = /** @type {number} */ (tabId);
+    if (fillingTabs[id] || frontFillingTabId === id) continue;
+    if (portals.has(id)) continue;
+    const owner = owners.get(id);
+    if (owner && owner !== intakeId) continue;
+    const carrier = carrierForUrl(url, { product });
+    if (!carrier || !onQuoteUrl(carrier, url)) continue;
+    const page = pageOf(url);
+    if (stopScreens.has(id) || isStop(carrier, page, id)) continue;
+    out.push({ tabId: id, carrier, url, page });
+  }
+  return out;
 }
 
 /**
@@ -311,6 +373,45 @@ function scheduleWorkspaceTick(delayMs = 250) {
     tickTimer = null;
     tickRunner?.();
   }, delayMs);
+}
+
+/**
+ * Immutably updates `state.fillingTabs` on the panel store so React views redraw immediately.
+ * @param {number} tabId
+ * @param {TabFillEntry | null} entry
+ */
+function setTabFilling(tabId, entry) {
+  const prev = state.fillingTabs ?? {};
+  if (entry) {
+    state.fillingTabs = { ...prev, [tabId]: entry };
+  } else if (tabId in prev) {
+    const next = { ...prev };
+    delete next[tabId];
+    state.fillingTabs = next;
+  }
+}
+
+/**
+ * Stops one concurrently filling tab via `pagekit.stop(run)`.
+ * @param {number} tabId
+ * @param {(tabId: number, carrier: any, fn: (id: string) => any, args?: any[]) => Promise<any>} runKit
+ */
+async function stopParallelTab(tabId, runKit) {
+  const current = state.fillingTabs?.[tabId];
+  if (!current || current.stopping) return;
+  setTabFilling(tabId, { ...current, stopping: true });
+  const url = state.tabUrls.get(tabId);
+  const carrier = url && state.intake ? carrierForUrl(url, { product: productOf(state.intake.record) }) : null;
+  if (carrier) await runKit(tabId, carrier, (id) => globalThis.__raterKit?.stop?.(id), [current.run]).catch(() => {});
+}
+
+/**
+ * Stops every concurrently filling tab (e.g. on Clear or intake change).
+ * @param {(tabId: number, carrier: any, fn: (id: string) => any, args?: any[]) => Promise<any>} runKit
+ */
+async function stopAllParallelTabs(runKit) {
+  const ids = Object.keys(state.fillingTabs ?? {}).map(Number).filter(Number.isInteger);
+  await Promise.allSettled(ids.map((id) => stopParallelTab(id, runKit)));
 }
 
 function resetWorkspaceRuntime() {
@@ -445,13 +546,13 @@ async function openTiledWorkspace({ raters, board, registerPortalTab, popOutAt, 
 function noteWorkspaceMessage(msg, sender, onBoardChanged) {
   if (!state.tiledOn || !state.intake || msg?.ra !== 'usage') return;
   const tabId = sender?.tab?.id;
-  if (!Number.isInteger(tabId) || tabId === state.tab?.id) return;
+  if (!Number.isInteger(tabId)) return;
   const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
   if (!intakeId || state.quoteOwners.get(tabId) !== intakeId) return;
   const url = state.tabUrls.get(tabId) ?? sender.tab?.url;
   const carrier = url ? carrierForUrl(url, { product: productOf(state.intake.record) }) : null;
   let changed = false;
-  if (carrier && msg.step) {
+  if (carrier && msg.step && tabId !== state.tab?.id) {
     const step = knownStep(carrier, msg.step);
     if (step && state.tabSteps.get(tabId) !== step) {
       state.tabSteps.set(tabId, step);
@@ -460,10 +561,12 @@ function noteWorkspaceMessage(msg, sender, onBoardChanged) {
     }
   }
   if (['page_view', 'step_shown', 'new_fields', 'list_shown'].includes(msg.event)) {
-    if (msg.event === 'page_view') state.stopScreens?.delete(tabId);
-    state.workspaceDirty?.add(tabId);
-    changed = true;
-    scheduleWorkspaceTick();
+    if (msg.event === 'page_view' && tabId !== state.tab?.id) state.stopScreens?.delete(tabId);
+    if (tabId !== state.tab?.id || state.fillingTabs?.[tabId]) {
+      state.workspaceDirty?.add(tabId);
+      changed = true;
+      scheduleWorkspaceTick();
+    }
   }
   if (changed) onBoardChanged();
 }
@@ -487,6 +590,7 @@ export {
   TILED_STORAGE_KEY,
   cancelWorkspaceTick,
   collectInboxItems,
+  fillAllCandidates,
   getAttemptCooldowns,
   getLastScheduledTabId,
   loadTiledSetting,
@@ -494,12 +598,16 @@ export {
   noteWorkspaceTabUpdated,
   openTiledWorkspace,
   pickNextWorkspaceTab,
+  pickReadyWorkspaceTabs,
   recordWorkspaceAttempt,
   resetWorkspaceRuntime,
   scheduleWorkspaceTick,
+  setTabFilling,
   setTiledSetting,
   setWorkspaceAutoRun,
   setWorkspaceTickRunner,
+  stopAllParallelTabs,
+  stopParallelTab,
   tileBounds,
   tiledAvailableFor,
   tiledEnabledFor,

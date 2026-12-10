@@ -8,7 +8,9 @@ import { pageOf } from '../../sidepanel/panel/usage.js';
 import {
   TILED_RELEASED_TO_AGENTS,
   collectInboxItems,
+  fillAllCandidates,
   pickNextWorkspaceTab,
+  pickReadyWorkspaceTabs,
   tileBounds,
   tiledAvailableFor,
   tiledEnabledFor,
@@ -145,6 +147,59 @@ test('pickNextWorkspaceTab rotates round-robin across ready claimed tabs and hon
   })).toEqual({ next: null, activeInFlight: false });
 });
 
+test('pickReadyWorkspaceTabs returns all ready tabs at once while skipping tabs already filling', () => {
+  const owners = new Map([[1, 'A'], [2, 'A'], [3, 'A']]);
+  const urls = new Map([[1, PROG('AddDriver')], [2, GEICO], [3, AMWINS]]);
+  const res = pickReadyWorkspaceTabs({
+    intakeId: 'A',
+    product: 'commercial-auto',
+    owners,
+    portals: new Map(),
+    urls,
+    reports: [],
+    tabSteps: new Map(),
+    stopScreens: new Map(),
+    tabSessions: new Map(),
+    frontTabId: 1,
+    frontSession: { autoPaused: false },
+    dirtyTabs: new Set(),
+    fillingTabs: { 2: { run: 'r2', carrier: 'geico', page: '/quote', started: 1, stopping: false } },
+    pageOf,
+    aiWaiting: () => 0,
+    finished: () => false,
+    isStop: () => false,
+    onQuoteUrl: () => true,
+  });
+  // Tabs 1 and 3 are returned together for simultaneous launch; tab 2 is already filling.
+  expect(res.ready.map((x) => x.tabId)).toEqual([1, 3]);
+  expect(res.activeInFlight).toBe(true);
+});
+
+test('fillAllCandidates picks open quote tabs owned by this client or unowned, skipping other clients, portals and stop pages', () => {
+  const tabs = [
+    { id: 1, url: PROG('AddDriver') }, // owned by A
+    { id: 2, url: 'https://sales.geico.com/quote' }, // unowned quote page -> eligible
+    { id: 3, url: AMWINS }, // owned by B -> MUST skip!
+    { id: 4, url: 'https://www.foragentsonly.com/home/' }, // portal home -> MUST skip!
+    { id: 5, url: PROG('AddVehicle') }, // already filling -> MUST skip!
+    { id: 6, url: 'https://sales.geico.com/quote' }, // on stop screen -> MUST skip!
+    { id: 7, url: AMWINS }, // held portal tab -> MUST skip!
+  ];
+  const targets = fillAllCandidates({
+    tabs,
+    intakeId: 'A',
+    product: 'commercial-auto',
+    owners: new Map([[1, 'A'], [3, 'B']]),
+    portals: new Map([[7, 'myagency.amwinsadmittedplacement.com/commerciallines']]),
+    stopScreens: new Map([[6, { name: 'USDOT' }]]),
+    fillingTabs: { 5: { run: 'r5', carrier: 'progressive', page: 'AddVehicle', started: 1, stopping: false } },
+    pageOf,
+    isStop: () => false,
+    onQuoteUrl: (carrier, url) => !carrier.autoFillUrl || carrier.autoFillUrl.test(url),
+  });
+  expect(targets.map((t) => t.tabId)).toEqual([1, 2]);
+});
+
 test('collectInboxItems gathers current-page needs, Looks right holds, and AI approvals across claimed tabs', () => {
   const board = {
     rows: [
@@ -246,7 +301,7 @@ test('collectInboxItems gathers current-page needs, Looks right holds, and AI ap
   expect(inbox.items[2].canContinue).toBe(true);
 });
 
-test('RaterBoard renders tiled controls and unified inbox when tiledOn is active, without live regions', () => {
+test('RaterBoard renders tiled controls, Fill all, per-tab Filling/Stop, and unified inbox without live regions', () => {
   const answerInbox = vi.fn();
   const showInbox = vi.fn();
   const markInbox = vi.fn();
@@ -254,17 +309,21 @@ test('RaterBoard renders tiled controls and unified inbox when tiledOn is active
   const approveInbox = vi.fn();
   const toggleAutoRun = vi.fn();
   const openAll = vi.fn();
+  const fillAll = vi.fn();
+  const stopTab = vi.fn();
 
   const { container, getByText } = render(
-    <RaterBoard act={{ answerInbox, showInbox, markInbox, lookRightInbox, approveInbox, toggleAutoRun, openAll }} />,
+    <RaterBoard act={{ answerInbox, showInbox, markInbox, lookRightInbox, approveInbox, toggleAutoRun, openAll, fillAll, stopTab }} />,
   );
 
   act(() => {
     state.tiledOn = true;
     state.workspaceAutoRun = true;
+    state.fillingTabs = { 20: { run: 'r20', carrier: 'geico', page: '/quote', started: 1, stopping: false } };
     state.board = {
       rows: [
         { carrier: 'amwins', name: 'AmWINS', logo: 'assets/raters/amwins.svg', portalUrl: AMWINS, tabs: [{ tabId: 10, front: false, waiting: false, seen: true, step: { name: 'Drivers', index: 1, count: 5 }, left: 1, ai: 0, done: false, at: 100 }] },
+        { carrier: 'geico', name: 'GEICO', logo: 'assets/raters/geico.svg', portalUrl: GEICO, tabs: [{ tabId: 20, front: false, waiting: false, seen: false, step: null, left: 0, ai: 0, done: false, at: null }] },
       ],
       toOpen: [],
     };
@@ -279,6 +338,13 @@ test('RaterBoard renders tiled controls and unified inbox when tiledOn is active
     };
   });
 
+  // Fill all button works; GEICO row shows Filling… + Stop while AmWINS inbox buttons stay enabled!
+  fireEvent.click(getByText('Fill all'));
+  expect(fillAll).toHaveBeenCalledTimes(1);
+  expect(getByText('Filling…')).toBeTruthy();
+  fireEvent.click(getByText('Stop'));
+  expect(stopTab).toHaveBeenCalledWith(20);
+
   // Button says "Tile windows" when all raters are already open, and stays enabled.
   const tileBtn = /** @type {HTMLButtonElement} */ (getByText('Tile windows'));
   expect(tileBtn.disabled).toBe(false);
@@ -288,8 +354,12 @@ test('RaterBoard renders tiled controls and unified inbox when tiledOn is active
   fireEvent.click(getByText('Auto-run on'));
   expect(toggleAutoRun).toHaveBeenCalledWith(false);
 
+  // AmWINS (tab 10) is NOT filling, so its inbox choice is enabled even while GEICO (tab 20) fills!
   fireEvent.click(getByText('DIVORCED'));
   expect(answerInbox).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }), 'DIVORCED', expect.any(HTMLButtonElement));
+
+  // Clear GEICO's filling state so GEICO inbox buttons become enabled.
+  act(() => { state.fillingTabs = {}; });
 
   fireEvent.click(getByText('Show on page'));
   expect(showInbox).toHaveBeenCalledWith(expect.objectContaining({ id: 'i2' }));

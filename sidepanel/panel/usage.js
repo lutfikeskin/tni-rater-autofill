@@ -255,6 +255,38 @@ async function ensureRecorder() {
   if (!state.filling) await tellRecorder('resume', tabId);
 }
 
+// Injects the recorder into a specific tab (used by concurrent tiled workspace runners without
+// relying on `state.tab`). Leaves existing `ensureRecorder()` untouched.
+async function ensureRecorderOn(tabId, carrier) {
+  if (!inExtension || !state.intake || !Number.isInteger(tabId) || !carrier) return;
+  const trace = state.recording?.tabId === tabId && !state.recording.stopping ? ['src/content/trace.js'] : [];
+  const adapter = carrier.pageAdapter ? [carrier.pageAdapter] : [];
+  const files = [...adapter, 'src/content/field-key.js', 'src/content/recorder.js', ...trace];
+  const inject = (target) => {
+    const p = chrome.scripting.executeScript({ target, files });
+    if (typeof setTimeout !== 'function') return p;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('recorder timeout')), 2500);
+      Promise.resolve(p).then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
+    });
+  };
+  let ready = await framesReady(tabId);
+  try {
+    await inject(ready ? { tabId, frameIds: ready } : { tabId, allFrames: true });
+  } catch (e) {
+    if (ready && /No frame with id/i.test(String(e?.message))) {
+      ready = await framesReady(tabId);
+      try { await inject(ready ? { tabId, frameIds: ready } : { tabId, allFrames: true }); } catch { return; }
+    } else if (e?.message === 'recorder timeout') {
+      noteFrameTimeout(tabId, 'recorder injection');
+      try { await inject({ tabId, frameIds: [0] }); } catch { return; }
+    } else {
+      return;
+    }
+  }
+  if (!state.fillingTabs?.[tabId] && !(state.filling && state.fillingFor?.tabId === tabId)) await tellRecorder('resume', tabId);
+}
+
 function tellRecorder(cmd, tabId = state.tab?.id) {
   if (!Number.isInteger(tabId)) return Promise.resolve();
   const p = chrome.tabs.sendMessage(tabId, { ra: 'recorder', cmd }).catch(() => {});
@@ -476,4 +508,4 @@ function agentHelperDone(carrier, page, step, text) {
   if (id === carrier.finishedBy && !doneBefore) noteQuoteDone();
 }
 
-export { TEXT_SETTLE_MS, ensureRecorder, flushPendingTextChanges, onRecorderMessage, pageOf, samePage, tellRecorder };
+export { TEXT_SETTLE_MS, ensureRecorder, ensureRecorderOn, flushPendingTextChanges, onRecorderMessage, pageOf, samePage, tellRecorder };

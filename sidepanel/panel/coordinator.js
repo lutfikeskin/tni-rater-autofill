@@ -1292,6 +1292,7 @@ function renderBoard() {
     urls: state.tabUrls,
     reports: state.reports.values(),
     tabSteps: state.tabSteps,
+    fillingTabs: state.fillingTabs,
     front: state.tab?.id,
     pageOf,
     aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
@@ -1996,4 +1997,13 @@ function stopPageIsOurs() {
   return !state.layoutHold || state.layoutReadyTabs.has(state.tab?.id);
 }
 
-export { announce, autoFill, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderBoard, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };
+/** Logs and clears any frame timeouts noted for `tabId` during a fill run. @param {number} tabId @param {any} ctx */
+function flushFrameTimeouts(tabId, ctx) {
+  const gaveUp = state.frameTimeouts?.get(tabId);
+  if (gaveUp?.size) {
+    state.frameTimeouts.delete(tabId);
+    logFillError(ctx, `frame timeout: ${[...gaveUp].join(', ')}`);
+  }
+}
+
+export { announce, autoFill, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, flushFrameTimeouts, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderBoard, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };

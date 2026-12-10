@@ -30,13 +30,14 @@ import { carrierForUrl, quoteProgress, ratersFor } from '../../src/carriers.js';
  * @param {Map<number, string>} p.urls  tab id -> its address as Chrome last said it
  * @param {Iterable<any>} p.reports  the fill reports the panel holds ({ tabId, page, step, left, at, … })
  * @param {Map<number, string>} p.tabSteps  a one-address application's step, by tab
+ * @param {Record<number, any>} [p.fillingTabs]  tabs currently filling concurrently in the tiled workspace
  * @param {number | null | undefined} p.front  the tab the panel is on
  * @param {(url: string | undefined) => string | null} p.pageOf
  * @param {(tabId: number, page: string | null, url: string) => number} p.aiWaiting  AI picks waiting on that page
  * @param {(carrier: any, report: any, page: string | null, step: string | undefined, tabId: number) => boolean} p.finished  quoteFinished for that tab
  * @returns {Board}
  */
-function boardRows({ intakeId, product, owners, portals, entries, urls, reports, tabSteps, front, pageOf, aiWaiting, finished }) {
+function boardRows({ intakeId, product, owners, portals, entries, urls, reports, tabSteps, fillingTabs = {}, front, pageOf, aiWaiting, finished }) {
   const raters = ratersFor(product);
   /** @type {Map<string, BoardRow>} */
   const rows = new Map(raters.map((r) => [r.id, { carrier: r.id, name: r.name, logo: r.display.logo, portalUrl: r.display.portalUrl, tabs: [] }]));
@@ -52,12 +53,14 @@ function boardRows({ intakeId, product, owners, portals, entries, urls, reports,
     const url = urls.get(tabId);
     return url ? carrierForUrl(url, { product }) : null;
   };
+  const listed = new Set();
   for (const [tabId, owner] of owners) {
     if (!intakeId || owner !== intakeId) continue;
     const url = urls.get(tabId);
     const carrier = carrierOf(tabId);
     const row = carrier && rows.get(carrier.id);
     if (!row || !url) continue;
+    listed.add(tabId);
     const page = pageOf(url);
     const step = tabSteps.get(tabId);
     const report = reportOn(tabId, page, step);
@@ -72,8 +75,21 @@ function boardRows({ intakeId, product, owners, portals, entries, urls, reports,
       at: seen ? report.at ?? null : null,
     });
   }
+  // Tabs currently filling via "Fill all" before their first fill completes and binds ownership.
+  for (const rawId of Object.keys(fillingTabs ?? {})) {
+    const tabId = Number(rawId);
+    if (!Number.isInteger(tabId) || listed.has(tabId)) continue;
+    const url = urls.get(tabId);
+    const carrier = carrierOf(tabId);
+    const row = carrier && rows.get(carrier.id);
+    if (!row || !url) continue;
+    listed.add(tabId);
+    const page = pageOf(url);
+    const step = tabSteps.get(tabId);
+    row.tabs.push({ tabId, front: tabId === front, waiting: false, seen: false, step: quoteProgress(carrier, page, step), left: 0, ai: 0, done: false, at: null });
+  }
   for (const tabId of new Set([...portals.keys(), ...entries])) {
-    if (owners.get(tabId) === intakeId) continue;
+    if (listed.has(tabId) || owners.get(tabId) === intakeId) continue;
     const carrier = carrierOf(tabId);
     const row = carrier && rows.get(carrier.id);
     if (row) row.tabs.push({ tabId, front: tabId === front, waiting: true, seen: false, step: null, left: 0, ai: 0, done: false, at: null });
