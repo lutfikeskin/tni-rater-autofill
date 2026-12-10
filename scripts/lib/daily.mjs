@@ -255,7 +255,7 @@ export function alertLines(raised) {
     else out.push(alertLine(a));
   }
   out.push(...drift.slice(0, DRIFT_LINES));
-  if (drift.length > DRIFT_LINES) out.push(`${drift.length - DRIFT_LINES} more drift alerts (not listed here)`);
+  if (drift.length > DRIFT_LINES) out.push(`… and ${drift.length - DRIFT_LINES} more drift alerts (all of them are in the review's summary, which \`npm run daily\` keeps in reviews/daily/)`);
   return out;
 }
 // One alert, as the comment says it: numbers as numbers, every text from the log through untrusted.

@@ -27,8 +27,9 @@ import { reportsOf } from './carrier-reports.mjs';
 const DAY = 24 * 3600 * 1000;
 
 // Proposed, for the maintainer to tune. On the store channel from 2026-11-19 to 12-10 these raised
-// nothing on any day, nor did looser ones: they are conservative, checked for quiet, and loosened a
-// step if more is wanted.
+// nothing on any day, nor did a step or two looser, while watching about 20 pages, 180 mapped
+// questions and 55 fixed answers a day (3 recent visits instead of 5 watched about 7% more):
+// conservative, checked for quiet; loosened a step if more is wanted.
 export const DRIFT = {
   // "Recent" is the last this many days; "before" is every visit earlier.
   recentDays: 3,

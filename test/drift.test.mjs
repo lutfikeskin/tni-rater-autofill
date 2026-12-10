@@ -176,8 +176,7 @@ test('drift: a layout uploaded late is new to this run, not taken for one the ru
   const events = [
     ...Array.from({ length: 20 }, (_, i) => visit(i * 0.35, [structure, other])),
     ...[11, 11.5, 12, 12.2, 12.4].map((day) => visit(day, [other])),
-  ];
-  events[24].receivedAt = new Date(T0 + 12.8 * DAY).toISOString();
+  ].map((e, i) => ({ ...e, receivedAt: i === 24 ? new Date(T0 + 12.8 * DAY).toISOString() : e.t }));
   const since = new Date(T0 + 12.5 * DAY).toISOString();
   assert.equal(run(events.slice(0, 24), { asOf: since }).length, 0, 'what the run before saw');
   assert.deepEqual(run(events, { since }).map((a) => [a.kind, a.recent]), [['drift-vanished', 5]]);
