@@ -11,6 +11,7 @@ import { readIntakeFields } from '../src/intake.js';
 import { normalizeIntake } from '../src/normalize.js';
 import { redactionTerms } from '../src/plan.js';
 import { sanitizeFieldLabel } from '../src/redaction.js';
+import { isRenameShape, renameShape } from '../src/kit/rename-shape.js';
 import { intakeSummary, intakeProfile, sha256Hex, matchIntake, compareText, fieldChangeEvent, fillEvents, redactor, rulesHash, RULE_FILES, STEP_MAX, knownStep, clientErrorEvent, agentSettingsEvent, platformOf, checkDismissedEvent } from '../src/usage.js';
 
 const bytes = new Uint8Array(fs.readFileSync(new URL('./fixtures/sample-intake.pdf', import.meta.url)));
@@ -809,4 +810,25 @@ test('progressive-pa LicenseNumber labels strip driver names and redactionTerms 
   assert.equal(r('Constellat Logistics'), 'Constellat Logistics');
   assert.equal(r('constellation'), '[client]');
   assert.equal(r('misrepresentation'), 'misrepresentation');
+});
+
+// A renamed field whose new name the page adapter couldn't read logs the masked shape of its id in
+// `now` (src/kit/rename-shape.js), redacted and short; a parsed data-model name is logged as it was.
+test('a renamed entry logs a parsed name as read and an unread one as a masked, redacted shape', () => {
+  const frame = { renamed: [
+    { label: 'Owner first name', key: 'k', name: 'First name', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#' },
+    { label: 'Business name', key: 'k2', name: 'Business name', field: 'AccountInput.BusinessName', now: 'AccountInput.LegalBusinessName' },
+    { label: 'Other', key: 'k3', name: 'Other', field: 'X', now: `name:${'A'.repeat(300)}` },
+    { label: 'Gone', key: 'k4', name: 'Gone', field: 'Y', now: null },
+  ] };
+  const [run] = fillEvents([frame], { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact });
+  assert.deepEqual(run.renamed.map((x) => x.now), ['id:Id_GiveFirstName_Applicant_#', 'AccountInput.LegalBusinessName', `name:${'A'.repeat(75)}`, null]);
+  assert.deepEqual([isRenameShape(renameShape({ id: 'Id_GiveFirstName_Applicant_84175' })), isRenameShape('RiskInput.VIN'), isRenameShape(null)], [true, false, false]);
+  assert.equal(renameShape({ id: 'Id_GiveFirstName_Applicant_84175', name: 'other' }), 'id:Id_GiveFirstName_Applicant_#');
+  assert.equal(renameShape({ id: '', name: 'Id_9_8' }), 'name:Id_#_#');
+  assert.equal(renameShape({ id: '', name: '' }), null);
+  // A client's name in an id is redacted like any other text of the log.
+  const named = redactor(['Jordan']);
+  const [r2] = fillEvents([{ renamed: [{ name: 'N', field: 'F', now: 'id:Jordan_Box_#' }] }], { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact: named });
+  assert.equal(r2.renamed[0].now, 'id:[client]_Box_#');
 });

@@ -690,3 +690,37 @@ test('signals, learnerTestRuns and weekly-signals honor agent: lines, including 
   const out = JSON.parse(r.stdout);
   assert.deepEqual([out.quotes, out.kpis.testRunsLeftOut], [2, 2]);
 });
+
+// Renames to review: each (carrier, page, field -> now) with runs, installs, days and the rule's line;
+// a parsed new name gets its fieldAliases line (added to a rule's own aliases), an unread one its shape.
+test('signals proposes fieldAliases lines for renamed questions, and never edits a rule', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'renames-'));
+  fs.mkdirSync(path.join(root, 'src', 'carriers'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), [
+    '// rules', "  { q: '1', field: 'Home.Address', ask: 'Home' },", "  { q: '2', field: 'Cdl.Year', fieldAliases: ['Cdl.Old'],", "    ask: 'Year' },",
+  ].join('\n'));
+  const before = fs.readFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), 'utf8');
+  const run = (day, install, renamed, page = 'BusinessOwnerInfo', carrier = 'progressive') => ({ id: crypto.randomUUID(), t: `${day}T10:00:00Z`, receivedAt: `${day}T10:00:00Z`, session: `s-${day}-${install}`, install, carrier, page, type: 'fill_run', renamed });
+  const home = { name: 'Home', field: 'Home.Address', now: 'Home.AddressOptions' };
+  const events = [
+    run('2026-12-01', 'a', [home, home]), run('2026-12-03', 'b', [home]), run('2026-12-02', 'a', [{ name: 'Year', field: 'Cdl.Year', now: "Cdl.It's" }]),
+    run('2026-12-02', 'a', [{ name: 'First', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#' }, { name: 'Gone', field: 'Nope', now: null }], 'Owner', 'geico'),
+  ];
+  const s = signals(events, { since: '2026-12-01', root });
+  const by = Object.fromEntries(s.renames.map((r) => [r.field, r]));
+  assert.deepEqual([by['Home.Address'].runs, by['Home.Address'].installs, by['Home.Address'].first, by['Home.Address'].last], [2, 2, '2026-12-01', '2026-12-03']);
+  assert.equal(by['Home.Address'].rule, 'src/carriers/progressive.js:2');
+  assert.equal(by['Home.Address'].alias, "fieldAliases: ['Home.AddressOptions']");
+  assert.equal(by['Cdl.Year'].alias, "fieldAliases: ['Cdl.Old', 'Cdl.It\\'s']");
+  assert.equal(by.GiveFirstName.alias, null);
+  assert.equal(by.GiveFirstName.shape, true);
+  assert.equal(by.Nope.now, null);
+  assert.equal(by.Nope.rule, null);
+  const text = markdown(s);
+  assert.match(text, /## Renames to review/);
+  assert.match(text, /add to the rule: `fieldAliases: \['Home\.AddressOptions'\]`/);
+  assert.match(text, /\(masked shape, not a parsed name\)/);
+  assert.match(text, /new name not logged/);
+  assert.equal(fs.readFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), 'utf8'), before);
+  assert.deepEqual(signals([], { root }).renames, []);
+});

@@ -5008,6 +5008,15 @@ test('a reworded question is answered and flagged; a renamed field is reported a
   assert.deepEqual(Array.from(report.renamed, (x) => [x.name, x.now]), [['Business / sole proprietor name', 'AccountInput.LegalBusinessName']]);
   assert.equal(renamed.input.getAttribute('data-rater-autofill'), 'needs');
   assert.ok(Array.from(report.unknown, (x) => x.label).includes('Business Name'), 'left for the agent');
+  // A page adapter that can't read the new name (GEICO's id shape, 2026-11-12): `now` is the masked
+  // shape of the box's id, tagged so it isn't read as a parsed name, and never holds its digits.
+  h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const unread = addExtText(h, 'U', '267', { caption: 'Business Name', ref: 'AccountInput.LegalBusinessName' });
+  unread.input.removeAttribute('fieldref');
+  report = await h.kit.fill(plan, {});
+  assert.equal(report.renamed.length, 1);
+  assert.equal(report.renamed[0].now, `id:${unread.id.replace(/\d+/g, '#')}`.slice(0, 80));
+  assert.ok(!/\d/.test(report.renamed[0].now));
   // DBA Name's box known by name; a text rule reading "DBA Name" can't take it.
   h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
   const dba = addExtText(h, 'U', '26A', { caption: 'DBA Name', ref: refOf('233') });
