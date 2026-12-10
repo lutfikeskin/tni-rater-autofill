@@ -182,6 +182,21 @@ test('signals counts each Continue clicked again after it didn’t take', () => 
   assert.deepEqual([named.restricted, named.kpis?.restrictedActions ?? 0], [[], 0]);
 });
 
+// A Continue pressed while another separate button read as Continue (`ambiguousContinue`, log only).
+test('signals counts the Continues pressed with another Continue on the page, by what the others are', () => {
+  const events = week();
+  const run = (id, extra) => ({ id, t: '2026-10-06T13:00:00Z', receivedAt: '2026-10-06T13:00:00Z', session: 'new', v: '0.9.9', carrier: 'progressive', type: 'fill_run', page: 'Rates', auto: 'page', advanced: 'Continue', clicked: [], ...extra });
+  events.push(run('a1', { ambiguousContinue: { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true } }));
+  events.push(run('a2', { ambiguousContinue: { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true } }));
+  events.push(run('a3', { ambiguousContinue: { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false } }));
+  events.push(run('a4', {}));
+  const s = signals(events, { since: '2026-10-06' });
+  assert.deepEqual(s.ambiguousContinues, [['progressive Rates: 2 buttons, 1 in a dialog (the pressed one too)', 2], ['progressive Rates: 2 buttons, 1 same-form pair', 1]]);
+  assert.match(markdown(s), /2 runs · progressive Rates: 2 buttons, 1 in a dialog \(the pressed one too\)/);
+  assert.deepEqual(s.restricted, []);
+  assert.deepEqual(signals(week(), { since: '2026-10-06' }).ambiguousContinues, []);
+});
+
 test('mask merges values that only differ in numbers or quoted text', () => {
   assert.equal(mask('unfamiliar: 2021 RAM PROMASTER 2500'), mask('unfamiliar: 2019 RAM PROMASTER 3500'));
   assert.equal(mask('no option matches "$1M CSL"'), 'no option matches "…"');
