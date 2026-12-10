@@ -1759,3 +1759,52 @@
  * @template R
  * @typedef {{ frameId: number, documentId?: string, result: Awaited<R> | null }} KitFrameResult
  */
+
+/**
+ * One question's change as the recorder (src/content/recorder.js) reports it, in a `field_changes`
+ * message. `agent`: made by the agent's own hand, not the page or a fill.
+ * @typedef {object} RecorderChange
+ * @property {string} key
+ * @property {string | null} q
+ * @property {string} label
+ * @property {string} kind
+ * @property {any} combo
+ * @property {true} [date]
+ * @property {string} before
+ * @property {string} after
+ * @property {boolean} agent
+ */
+
+/**
+ * What the usage recorder says to the panel about the page it runs in, one shape per `event`
+ * (recorder.js `send`; the panel's onRecorderMessage, noteStep and noteLiveItems read them). `step` is
+ * the step on screen as the recorder reads it; `forms` the unit forms on screen (the kit's
+ * unitFormsNow), which only GEICO's page draws. A `recorder_error` names no page, and the events with
+ * no step say `step?: undefined`, so a listener may read it from any of them.
+ * @typedef {{ event: 'page_view', page: string, from: string | null, step?: string | null, fields: number, title: string }
+ *   | { event: 'field_changes', page: string, step?: string | null, forms: ReturnType<typeof import('./src/kit/units.js').unitFormsNow> | null, changes: RecorderChange[] }
+ *   | { event: 'new_fields', page: string, step?: string | null, keys: string[] }
+ *   | { event: 'removed_fields', page: string, step?: undefined, keys: string[] }
+ *   | { event: 'new_messages', page: string, step?: undefined }
+ *   | { event: 'list_shown', page: string, step?: string | null }
+ *   | { event: 'step_shown', page: string, step: string }
+ *   | { event: 'agent_click', page: string, step?: string | null, text: string, forms: ReturnType<typeof import('./src/kit/units.js').unitFormsNow> | null }
+ *   | { event: 'recorder_error', page?: undefined, step?: undefined, message: string, stack: string }} RecorderEvent
+ */
+
+/**
+ * A message of the extension's own that reaches the side panel through chrome.runtime.sendMessage,
+ * told apart by `ra` (and then `event`): the recorder's events (`usage`), a developer recording's
+ * batches of trace events (`trace`) and the panel copies' word to each other (`panel`: Pop out and
+ * Dock). Each listener (sidepanel.js) answers the `ra` it knows and leaves the rest.
+ * @typedef {({ ra: 'usage' } & RecorderEvent)
+ *   | { ra: 'trace', events: any[], dropped: number, v: number, recorder: number | null }
+ *   | { ra: 'panel', event: 'opened', id: string, at: number, popped: boolean }
+ *   | { ra: 'panel', event: 'handoff', id: string, to: string, intakeId: string | null, tabSteps: any[], stopScreens: any[], quoteStates: any[], layoutReadyTabs: number[] }} PanelMessage
+ */
+
+/**
+ * A command the panel sends to a tab's page scripts (chrome.tabs.sendMessage): the recorder's pause
+ * and resume around a fill, and the stop of a developer recording's trace.
+ * @typedef {{ ra: 'recorder', cmd: 'pause' | 'resume' } | { ra: 'trace', cmd: 'stop' }} PageMessage
+ */

@@ -29,7 +29,7 @@ import { flushSync } from 'react-dom';
 import { defaultsHold, isOwnDefault } from './agent-defaults/store.js';
 import { bindQuoteTab, portalHold, quoteOwnerIssue, releasePortal } from './quote-owner.js';
 import { REPORT, SOURCE } from './messages.js';
-/** @import { CarrierConfig, FillReport, KitFrameResult } from '../../types.js' */
+/** @import { CarrierConfig, FillReport, KitFrameResult, PanelMessage } from '../../types.js' */
 
 // ---------------------------------------------------------------------------------------------
 // Filling and capturing
@@ -996,6 +996,7 @@ function scheduleCheckItems() {
 // The page in front changed under the report shown, as the recorder saw it (answers, questions drawn
 // or gone, a step or page shown): its items are checked against it again (checkItems). Registered
 // beside onRecorderMessage; it answers nothing.
+/** @param {PanelMessage} msg @param {chrome.runtime.MessageSender} sender */
 function noteLiveItems(msg, sender) {
   if (msg?.ra !== 'usage' || sender?.tab?.id !== state.tab?.id || !state.reportFor?.fields) return;
   if (['field_changes', 'new_fields', 'removed_fields', 'step_shown', 'page_view'].includes(msg.event)) scheduleCheckItems();

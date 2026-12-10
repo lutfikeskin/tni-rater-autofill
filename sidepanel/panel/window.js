@@ -1,5 +1,6 @@
 // The side panel: its own window (Pop out) and back to the side panel (Dock).
 // One part of the panel; sidepanel.js wires the parts together.
+/** @import { PanelMessage } from '../../types.js' */
 import * as usage from '../usage-log.js';
 import { inExtension, panelCopy, popped } from './env.js';
 import { $, state } from './core.js';
@@ -60,8 +61,9 @@ function windowProblem(text) {
 // the older gives way. Side panels of two browser windows each follow their own tab, as before. A
 // copy that hears from an older one says so again, for one that opened before it listened.
 function announceCopy() {
-  if (inExtension) chrome.runtime.sendMessage({ ra: 'panel', event: 'opened', ...panelCopy, popped }).catch(() => {});
+  if (inExtension) chrome.runtime.sendMessage(/** @type {PanelMessage} */ ({ ra: 'panel', event: 'opened', ...panelCopy, popped })).catch(() => {});
 }
+/** @param {PanelMessage} msg */
 function onPanelMessage(msg) {
   if (msg?.ra !== 'panel' || msg.id === panelCopy.id) return;
   if (msg.event === 'handoff') { if (msg.to === panelCopy.id) takeOver(msg); return; }
@@ -93,8 +95,8 @@ async function giveWay(to) {
 // its layouts may be taken. The new copy keeps what it learned itself, for the same intake only.
 function handOver(to) {
   if (!inExtension) return Promise.resolve();
-  return chrome.runtime.sendMessage({ ra: 'panel', event: 'handoff', id: panelCopy.id, to, intakeId: usage.currentSession()?.intakeId ?? null,
-    tabSteps: [...state.tabSteps], stopScreens: [...state.stopScreens], quoteStates: [...state.quoteStates], layoutReadyTabs: [...state.layoutReadyTabs] }).catch(() => {});
+  return chrome.runtime.sendMessage(/** @type {PanelMessage} */ ({ ra: 'panel', event: 'handoff', id: panelCopy.id, to, intakeId: usage.currentSession()?.intakeId ?? null,
+    tabSteps: [...state.tabSteps], stopScreens: [...state.stopScreens], quoteStates: [...state.quoteStates], layoutReadyTabs: [...state.layoutReadyTabs] })).catch(() => {});
 }
 function takeOver(msg) {
   const intakeId = usage.currentSession()?.intakeId;
