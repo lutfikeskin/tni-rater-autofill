@@ -201,7 +201,10 @@ test('a fill run keeps the counts of an ambiguous Continue, and nothing a page c
   const ctx = { carrier: 'amwins', page: 'Step', overwrite: false, ms: 1, redact: (t) => t };
   const [seen] = fillEvents([{ fields: 3, advanced: 'Continue', ambiguousContinue: { n: 3, dialog: 1, form: 1, pair: 0, clickedDialog: false, text: 'Sample Freight LLC' } }], ctx);
   assert.deepEqual(seen.ambiguousContinue, { n: 3, dialog: 1, form: 1, pair: 0, clickedDialog: false });
-  for (const bad of [{ n: 1, dialog: 0, form: 0, pair: 0, clickedDialog: false }, { n: '2', dialog: 0, form: 0, pair: 0, clickedDialog: false }, { n: 2, dialog: 0, form: 0, pair: 0 }, 'Continue']) {
+  // The most the kit reports (its counts clamped at 50, the others at 49) is kept whole.
+  const most = { n: 50, dialog: 50, form: 0, pair: 49, clickedDialog: false };
+  assert.deepEqual(fillEvents([{ fields: 3, advanced: 'Next', ambiguousContinue: most }], ctx)[0].ambiguousContinue, most);
+  for (const bad of [{ n: 1, dialog: 0, form: 0, pair: 0, clickedDialog: false }, { n: '2', dialog: 0, form: 0, pair: 0, clickedDialog: false }, { n: 51, dialog: 0, form: 0, pair: 50, clickedDialog: false }, { n: 2, dialog: 0, form: 0, pair: 0 }, 'Continue']) {
     assert.equal('ambiguousContinue' in fillEvents([{ fields: 3, advanced: 'Continue', ambiguousContinue: bad }], ctx)[0], false, JSON.stringify(bad));
   }
   assert.equal('ambiguousContinue' in fillEvents([{ fields: 3, advanced: 'Continue' }], ctx)[0], false, 'a single Continue says nothing');

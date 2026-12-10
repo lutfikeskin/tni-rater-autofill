@@ -437,6 +437,23 @@ test('a Continue retry is kept on its fill_run and fill_error, true only', async
   assert.deepEqual(rows.map((e) => [e.type, e.retried ?? null, (e.dropped ?? []).includes('retried')]), [['fill_run', true, false], ['fill_error', true, false], ['fill_run', null, true]]);
 });
 
+// A Continue pressed with another separate Continue on the page (pagekit advanceAmbiguity, log only):
+// its counts (up to 50, n at least 2) and one flag are kept; words, another count or a flag that
+// isn't one are dropped and named.
+test('a fill run keeps an ambiguous Continue\'s counts and flag, in their shape only', async () => {
+  const dataDir = tmp();
+  const ok = { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true };
+  const most = { n: 50, dialog: 50, form: 0, pair: 49, clickedDialog: false };
+  await withServer({ dataDir }, async ({ post }) => {
+    await post({ events: [ev({ ambiguousContinue: ok }), ev({ ambiguousContinue: most }), ev({ ambiguousContinue: { ...ok, text: 'Continue' } }),
+      ev({ ambiguousContinue: { ...ok, n: 1 } }), ev({ ambiguousContinue: { ...ok, n: 51 } }), ev({ ambiguousContinue: { ...ok, form: 0.5 } }),
+      ev({ ambiguousContinue: { ...ok, clickedDialog: 'yes' } }), ev({ ambiguousContinue: 'Continue' })] });
+  });
+  const rows = stored(dataDir);
+  assert.deepEqual(rows.map((e) => [e.ambiguousContinue ?? null, (e.dropped ?? []).includes('ambiguousContinue')]),
+    [[ok, false], [most, false], ...Array.from({ length: 6 }, () => [null, true])]);
+});
+
 // Codex on PR #47: stored events uploaded again (npm run push-logs) keep what was dropped before.
 test('a re-uploaded event keeps the names an earlier server dropped', async () => {
   const dataDir = tmp();

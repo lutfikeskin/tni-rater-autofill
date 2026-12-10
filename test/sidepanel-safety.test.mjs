@@ -6090,6 +6090,23 @@ test('a page whose only report says its fill was dropped gets an opening fill ne
   assert.equal(opening, 0);
 });
 
+// A follow-up that answered nothing and pressed Continue while another separate button read as
+// Continue (pagekit advanceAmbiguity, log only) logs its fill run, so the weekly review counts it, as
+// one that held Continue or found none does; one that pressed a lone Continue logs none, as before.
+test('a follow-up that answered nothing logs its fill run when its Continue had another on the page', async () => {
+  const seen = { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true };
+  const pressed = (extra) => ({ fields: 1, filled: [], kept: [], failed: [], noData: [], leftRequired: [], unknown: [], actions: [], blockers: [],
+    invalidatedActions: [], protectedKeys: [], labels: [], choices: [], halted: false, advanced: 'Continue', ...extra });
+  const runs = [];
+  for (const report of [pressed({}), pressed({ ambiguousContinue: seen })]) {
+    const t = fillHarness();
+    t.context.runKit = async () => [{ frameId: 0, result: report }];
+    await t.context.autoFill('/quote-A');
+    runs.push(t.seen.logged.filter((e) => e.type === 'fill_run').map((e) => [e.advanced, e.ambiguousContinue ?? null]));
+  }
+  assert.deepEqual(runs, [[], [['Continue', seen]]]);
+});
+
 // Codex reproduction (stale-fill-reproduction.mjs): a fill's results came back after the agent had
 // loaded another intake and moved to its tab, and were remembered and logged as that intake's.
 test('a fill whose intake changed while the carrier worked is dropped: the new intake and tab are untouched', async () => {
