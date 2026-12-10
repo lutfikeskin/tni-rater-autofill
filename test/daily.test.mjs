@@ -248,14 +248,21 @@ test('daily: alerts for a page changed for two installs, a build failing more, c
   const changed = alerts([run({ install: 'i1', pageChanged: true }), run({ install: 'i2', renamed: [{ name: 'VIN', field: 'RiskInput.VIN', now: null }] }), run({ install: 'i3' })]);
   assert.deepEqual(changed.filter((a) => a.kind === 'page-changed'), [{ kind: 'page-changed', carrier: 'progressive', page: 'AddVehicle', installs: 2, runs: 2 }]);
   // A rename is its own line from one install (the page-changed floor of two stays).
-  assert.deepEqual(changed.filter((a) => a.kind === 'renamed'), [{ kind: 'renamed', carrier: 'progressive', page: 'AddVehicle', field: 'RiskInput.VIN', now: null, installs: 1, runs: 1 }]);
+  assert.deepEqual(changed.filter((a) => a.kind === 'renamed'), [{ kind: 'renamed', carrier: 'progressive', page: 'AddVehicle', step: null, field: 'RiskInput.VIN', now: null, installs: 1, runs: 1 }]);
   const gone = { name: 'Owner first name', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#' };
   const one = alerts([run({ install: 'i1', renamed: [gone] }), run({ install: 'i1', renamed: [gone] })]);
-  assert.deepEqual(one, [{ kind: 'renamed', carrier: 'progressive', page: 'AddVehicle', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#', installs: 1, runs: 2 }]);
+  assert.deepEqual(one, [{ kind: 'renamed', carrier: 'progressive', page: 'AddVehicle', step: null, field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#', installs: 1, runs: 2 }]);
   assert.match(commentBody({ since: '2026-11-07T00:00:00Z', alerts: one }, '2026-11-08'), /`GiveFirstName` -> `id:Id_GiveFirstName_Applicant_#`, on 1 install\(s\) \(2 fills\)/);
   // Shapes that differ only in letters (random ids) are one line, not one per run.
   const many = alerts([run({ install: 'i1', renamed: [{ name: 'A', field: 'F', now: 'id:a#f#c' }] }), run({ install: 'i2', renamed: [{ name: 'A', field: 'F', now: 'id:b#e#d' }] })]);
   assert.deepEqual(many.filter((x) => x.kind === 'renamed').map((x) => [x.field, x.installs, x.runs]), [['F', 2, 2]]);
+  // One fill counts once, however many boxes of it showed the rename (a vehicle's row each, or two
+  // shapes); a one-address carrier's step is its page: the owner's and a driver's are two lines.
+  const twice = alerts([run({ install: 'i1', renamed: [gone, gone, { ...gone, now: 'id:Id_GiveFirstName_Applicant_#-shadow' }] })]);
+  assert.deepEqual(twice.map((x) => [x.field, x.installs, x.runs]), [['GiveFirstName', 1, 1]]);
+  const steps = alerts([run({ install: 'i1', carrier: 'geico', page: '/quote', step: 'Business & Owner Info', renamed: [gone] }), run({ install: 'i1', carrier: 'geico', page: '/quote', step: 'Drivers', renamed: [gone] })]);
+  assert.deepEqual(steps.map((x) => [x.step, x.runs]), [['Business & Owner Info', 1], ['Drivers', 1]]);
+  assert.match(commentBody({ since: '2026-11-07T00:00:00Z', alerts: steps }, '2026-11-08'), /- `geico` `\/quote` › `Business & Owner Info`: a known question was renamed, `GiveFirstName`/);
   // A stop page's fill_run fills nothing and is no page change.
   assert.deepEqual(alerts([run({ install: 'i1', pageChanged: true, auto: 'stop' }), run({ install: 'i2', pageChanged: true, auto: 'stop' })]), []);
   // The newest build against the one before it, each with enough filled: 1.0 to 5.0 per 100 is up 4.

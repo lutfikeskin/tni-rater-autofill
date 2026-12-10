@@ -154,16 +154,21 @@ export function alerts(events, limits = ALERTS) {
     changed.set(key, c);
   }
   for (const c of changed.values()) if (c.installs.size >= limits.pageChangeInstalls) out.push({ ...c, installs: c.installs.size });
-  // A known question renamed (field -> now), by carrier and page: the weekly review proposes its
-  // fieldAliases line (renamesToReview in scripts/lib/signals.mjs); this is the day's heads-up.
+  // A known question renamed (field -> now), by carrier, page and step (a one-address carrier's
+  // page): the weekly review proposes its fieldAliases line (renamesToReview in
+  // scripts/lib/signals.mjs); this is the day's heads-up.
   const renamed = new Map();
   for (const e of runs) {
+    // One run counts once per rename, however many boxes of it showed it.
+    const seen = new Set();
     for (const x of Array.isArray(e.renamed) ? e.renamed : []) {
       if (!x || typeof x !== 'object' || typeof x.field !== 'string') continue;
       const now = typeof x.now === 'string' && x.now ? x.now : null;
       // Masked shapes of one field are one line (an id with random letters differs every load).
-      const key = JSON.stringify([e.carrier ?? null, e.page ?? null, x.field, isRenameShape(now) ? 'shape' : now]);
-      const c = renamed.get(key) ?? { kind: 'renamed', carrier: e.carrier ?? null, page: e.page ?? null, field: x.field, now, installs: new Set(), runs: 0 };
+      const key = JSON.stringify([e.carrier ?? null, e.page ?? null, e.step ?? null, x.field, isRenameShape(now) ? 'shape' : now]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const c = renamed.get(key) ?? { kind: 'renamed', carrier: e.carrier ?? null, page: e.page ?? null, step: e.step ?? null, field: x.field, now, installs: new Set(), runs: 0 };
       if (e.install) c.installs.add(e.install);
       c.runs++;
       renamed.set(key, c);
@@ -261,7 +266,7 @@ export function commentBody(facts, today = new Date().toISOString().slice(0, 10)
 // One alert, as the comment says it: numbers as numbers, every text from the log through untrusted.
 function alertLine(a) {
   if (a.kind === 'page-changed') return `${untrusted(a.carrier, 20)} ${untrusted(a.page)} reads as changed for ${a.installs} installs (${a.runs} fills): the carrier may have redesigned it. Check its layout before agents meet it all day.`;
-  if (a.kind === 'renamed') return `${untrusted(a.carrier, 20)} ${untrusted(a.page)}: a known question was renamed, ${untrusted(a.field, 120)} -> ${a.now ? untrusted(a.now, 120) : 'a name the log did not capture'}, on ${a.installs} install(s) (${a.runs} fills). The weekly review proposes the fieldAliases line.`;
+  if (a.kind === 'renamed') return `${untrusted(a.carrier, 20)} ${untrusted(a.page)}${a.step ? ` › ${untrusted(a.step)}` : ''}: a known question was renamed, ${untrusted(a.field, 120)} -> ${a.now ? untrusted(a.now, 120) : 'a name the log did not capture'}, on ${a.installs} install(s) (${a.runs} fills). The weekly review proposes the fieldAliases line.`;
   if (a.kind === 'failed-rise') return `Build ${untrusted(a.build, 40)} failed ${a.rate} fields per 100 filled, up from ${a.beforeRate} on ${untrusted(a.before, 40)}.`;
   if (a.kind === 'crashes') return `${a.crashed} of ${a.sessions} sessions (${Math.round((a.crashed / a.sessions) * 1000) / 10}%) had a crash (client_error).`;
   if (a.kind === 'lost') return `${a.count} events were lost before upload (usage_lost).`;
