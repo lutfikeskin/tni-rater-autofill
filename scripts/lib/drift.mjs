@@ -13,7 +13,7 @@
 // are another signal: a question whose rule knows it by its wording too (a rule's `ask` or `label`)
 // still shows while a field reads the same, as the fill then finds it by its text or says it was
 // renamed; one whose rule knows it by its data-model name or id only is gone once that is, as
-// nothing else says that.
+// nothing else says its rule went idle.
 
 import { CARRIERS } from '../../src/carriers.js';
 import { hasPrivateOptions, scrubPatterns } from '../../src/redaction.js';
@@ -186,9 +186,9 @@ function evaluate({ visits, questions }, cutoff, limits) {
       const isAll = new Set(is.flatMap((s) => [...s]));
       // An option is the carrier's when several installs' visits show it, and it names no client (the
       // log's [client] mark, or an address or VIN redaction.js would take out): the comment is public.
-      const carriers = (vs, o) => !/\[client\]/i.test(o) && scrubPatterns(o) === o && installs(vs.filter((v) => optsOf(v).has(o))) >= limits.minInstalls;
-      const lost = [...wasAll].filter((o) => share(was, o) >= limits.optionShare && !isAll.has(o) && carriers(earlier, o));
-      const gained = [...isAll].filter((o) => share(is, o) >= limits.optionShare && !wasAll.has(o) && carriers(now, o));
+      const carrierOption = (vs, o) => !/\[client\]/i.test(o) && scrubPatterns(o) === o && installs(vs.filter((v) => optsOf(v).has(o))) >= limits.minInstalls;
+      const lost = [...wasAll].filter((o) => share(was, o) >= limits.optionShare && !isAll.has(o) && carrierOption(earlier, o));
+      const gained = [...isAll].filter((o) => share(is, o) >= limits.optionShare && !wasAll.has(o) && carrierOption(now, o));
       const fits = (ls) => ls.filter((s) => optionFits(q.answer, s)).length / ls.length;
       const valueGone = !!q.answer && fits(was) >= limits.optionShare && fits(is) === 0;
       if (wasAll.size > limits.maxOptions && !valueGone) continue;
