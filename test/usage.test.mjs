@@ -832,11 +832,12 @@ test('a renamed entry logs a parsed name as read and an unread one as a masked, 
   assert.equal(renameShape({ id: 'box-a3f9c2e1-77b0-4c1d' }), 'id:box-#-#-#');
   assert.equal(renameShape({ id: 'jane.doe@example.com', name: 'Jane Doe' }), null);
   assert.equal(renameShape({ id: 'jane@example.com', name: 'Row_7' }), 'name:Row_#');
-  // A parsed name is redacted and capped too.
-  const [r3] = fillEvents([{ renamed: [{ name: 'N', field: 'F', now: 'A.'.repeat(100) }] }], { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact });
-  assert.equal(r3.renamed[0].now.length, 120);
-  // A client's name in an id is redacted like any other text of the log.
+  // A long name with a digit reads as an id: masked whole too, the data-model name in it with it.
+  assert.equal(renameShape({ id: 'Id_GivePayPlanV2_52525' }), 'id:Id_#_#');
+  // A client's name in an id is redacted like any other text of the log; a parsed data-model name is
+  // the carrier's and is kept as read, as a key's is (fieldKeyOf, maintainer 2026-10-13), whole.
   const named = redactor(['Jordan']);
-  const [r2] = fillEvents([{ renamed: [{ name: 'N', field: 'F', now: 'id:Jordan_Box_#' }] }], { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact: named });
-  assert.equal(r2.renamed[0].now, 'id:[client]_Box_#');
+  const [r2] = fillEvents([{ renamed: [{ name: 'N', field: 'F', now: 'id:Jordan_Box_#' }, { name: 'N', field: 'G', now: 'AccountInput.Jordan' }, { name: 'N', field: 'H', now: 'A.'.repeat(100) }] }],
+    { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact: named });
+  assert.deepEqual(r2.renamed.map((x) => x.now), ['id:[client]_Box_#', 'AccountInput.Jordan', 'A.'.repeat(100)]);
 });
