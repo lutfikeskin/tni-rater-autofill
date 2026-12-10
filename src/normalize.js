@@ -9,7 +9,7 @@ import { stateCode } from './quote-state.js';
 import { otherNotes, noPriorInsurance, noProofOfPrior, companyName, quotedCarriersOf, priorInsuranceAssumed, priorPolicyExpired, priorPolicyExpiredBy, priorPolicyNotAuto } from './util.js';
 import { set } from './shared/record-paths.js';
 import { ownerRow, ownerRowNameDiffers } from './answers/owner.js';
-import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, vinProblem, yesNo } from './shared/parse.js';
+import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, toYear, toYears, vinProblem, yesNo } from './shared/parse.js';
 import { readGaraging } from './shared/address.js';
 
 /** @import { IntakeResult } from '../types.js' */
@@ -851,7 +851,9 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
       ownerDrives: yesNo(raw.owner_drives),
       // "NEW" in years under own authority: 0 years, a new authority (TNI, 2026-10-26: answer to PR question);
       // also "New authority", "Brand new" and "New venture" (R15).
-      yearsExperience: NEW_AUTHORITY.test(txt('years_experience') ?? '') ? 0 : toInt(raw.years_experience),
+      // Anything else that isn't one whole number of years ("6 months", "3-5", "5+") stays as written
+      // for the agent (years-experience.invalid, and the plan holds the answers that read it).
+      yearsExperience: NEW_AUTHORITY.test(txt('years_experience') ?? '') ? 0 : toYears(raw.years_experience) ?? txt('years_experience'),
       applicationDate: toDate(raw.date_of_application),
     },
     garaging: null,
@@ -928,10 +930,11 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
     if (d.length === 9) a.fein = `${d.slice(0, 2)}-${d.slice(2)}`;
     else { a.fein = txt('fein'); check('fein.invalid', 'applicant.fein', `"${a.fein}" should be 9 digits.`); }
   }
-  const est = toInt(raw.year_established);
-  if (est != null) {
-    if (est >= 1900 && est <= year) { a.yearEstablished = est; a.yearsInBusiness = year - est; }
-    else check('year-established.invalid', 'applicant.yearEstablished', `"${txt('year_established')}" isn't a valid year.`);
+  // One four-digit year, 1900 to this year; anything else ("since 2019", "2019/2020", 1850) stays as written.
+  if (txt('year_established')) {
+    const est = toYear(raw.year_established);
+    if (est != null && est >= 1900 && est <= year) { a.yearEstablished = est; a.yearsInBusiness = year - est; }
+    else { a.yearEstablished = txt('year_established'); check('year-established.invalid', 'applicant.yearEstablished', `"${txt('year_established')}" isn't a valid year.`); }
   }
   if (txt('phone_number')) {
     a.phone = toPhone(raw.phone_number);
@@ -943,7 +946,7 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
   }
   warnings.push(...noNumberNotes('dot', raw.dot_number), ...noNumberNotes('mc', raw.mc_number));
   if (NEW_AUTHORITY.test(txt('years_experience') ?? '')) info('years-experience.new', 'applicant.yearsExperience', `Years under own authority "${txt('years_experience')}": 0 years, a new authority.`);
-  else if (txt('years_experience') && a.yearsExperience == null) check('years-experience.invalid', 'applicant.yearsExperience', `"${txt('years_experience')}" isn't a number.`);
+  else if (txt('years_experience') && !Number.isInteger(a.yearsExperience)) check('years-experience.invalid', 'applicant.yearsExperience', `"${txt('years_experience')}" isn't a number.`);
   // No year established on the form: the years in business the notes state (yearsInBusinessReading).
   const years = yearsInBusinessReading(a, record.claims.text, record.notes.text, year);
   Object.assign(a, years.values);
@@ -961,7 +964,7 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
     const name = splitName(boxes.first, boxes.last);
     const d = {
       first: name.first, middle: name.middle, last: name.last, suffix: name.suffix, dob: null, licenseNumber: null,
-      licenseState: txt(`drv_state_${n}`), cdl: yesNo(raw[`drv_cdl_${n}`]), cdlYear: toInt(raw[`drv_cdl_yr_${n}`]),
+      licenseState: txt(`drv_state_${n}`), cdl: yesNo(raw[`drv_cdl_${n}`]), cdlYear: toYear(raw[`drv_cdl_yr_${n}`]) ?? txt(`drv_cdl_yr_${n}`),
       maritalStatus: txt(MARITAL_FIELDS[i]),
       // Not on the intake (schema NOT_ON_INTAKE): the agent's to set.
       gender: null,
@@ -1082,7 +1085,7 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
       const p = (k) => `${list}[${idx}].${k}`;
       const what = [rawYear, u.make, u.model].filter(Boolean).join(' ') || `${label} ${n}`;
       if (rawYear) {
-        u.year = toInt(rawYear);
+        u.year = toYear(rawYear);
         if (!u.year || u.year < 1950 || u.year > year + 1) { u.year = rawYear; check('vehicle-year.invalid', p('year'), `${what}: year "${rawYear}" doesn't look right.`); }
       }
       if (rawValue) {
@@ -1270,18 +1273,17 @@ export function checkHolds(code, value, year) {
   const blank = s == null;
   if (MISSING_CHECKS.has(code)) return blank;
   if (blank) return undefined;
-  const n = toInt(s);
   switch (code) {
     case 'auto-limit.other': return OTHER_LIMIT.test(s);
     case 'dob.invalid': return !toDate(s);
-    case 'vehicle-year.invalid': return !n || n < 1950 || n > year + 1;
+    case 'vehicle-year.invalid': { const n = toYear(s); return n == null || n < 1950 || n > year + 1; }
     case 'vehicle-value.invalid': return toMoney(s) == null;
     case 'vin.invalid': return !!vinProblem(s);
     case 'fein.invalid': return s.replace(/\D/g, '').length !== 9;
-    case 'year-established.invalid': return n == null || n < 1900 || n > year;
+    case 'year-established.invalid': { const n = toYear(s); return n == null || n < 1900 || n > year; }
     case 'phone.invalid': return !toPhone(s);
     case 'email.invalid': return !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(s);
-    case 'years-experience.invalid': return n == null;
+    case 'years-experience.invalid': return toYears(s) == null;
     default: return undefined;
   }
 }

@@ -219,6 +219,16 @@ const UNREADABLE = {
   money: (v) => (Number.isFinite(v) || toMoney(v) != null ? null : 'a dollar amount'),
   phone: (v) => (toPhone(v) ? null : 'a 10-digit US phone number'),
 };
+// The year boxes (year established, CDL year) hold one four-digit year: normalizeIntake keeps any
+// other text as written, which a digit string such as "10" or "1850" would pass as a whole number.
+const YEAR_BOX = /^(applicant\.yearEstablished|drivers\[\d+\]\.cdlYear)$/;
+const yearUnreadable = (path, v) => {
+  const n = /^\d{4}$/.test(String(v).trim()) ? Number(String(v).trim()) : null;
+  return n != null && (path === 'applicant.yearEstablished' ? n >= 1900 && n <= new Date().getFullYear() : true) ? null : 'a four-digit year';
+};
+// A derived answer that reads one of those number boxes (AmWINS' authority age and years in
+// business) is held when the intake's text there isn't a number: the same hold as an intake answer.
+const HELD_READS = /^(applicant\.(yearsExperience|yearEstablished)|drivers\[\d+\]\.cdlYear)$/;
 // A VIN, a text field, held the same way when it isn't one (W48-02: an 18-character VIN was typed
 // into Progressive's 17-character box and refused): the intake's vin.invalid check, its reason
 // quoted. Read as normalizeIntake reads it, so a valid VIN written with spaces or dashes fills.
@@ -232,6 +242,7 @@ function unreadable(kind, value, path) {
   if (value === null || value === undefined || value === '') return null;
   if (isVin(path)) return vinUnreadable(value);
   if (isOtherAutoLimit(path, value)) return 'a liability limit';
+  if (YEAR_BOX.test(path ?? '')) return yearUnreadable(path, value);
   return UNREADABLE[kind]?.(value) ?? null;
 }
 
@@ -338,8 +349,19 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
       || ((source === 'intake' || source === 'derived') && (kind === 'date' || isOtherAutoLimit(rulePath, value)))
     );
     const unreadableKind = kind === 'date' ? 'date' : info.kind;
-    const unreadableAs = checkUnreadable ? unreadable(unreadableKind, value, rulePath) : null;
-    const unreadableNote = !unreadableAs ? null : isVin(rulePath)
+    let unreadableAs = checkUnreadable ? unreadable(unreadableKind, value, rulePath) : null;
+    // The intake text a derived answer read from a number box that isn't a number: quoted, not the answer.
+    let heldText = null;
+    if (!unreadableAs && source === 'derived' && rule.value && !note && !ignore && !verifyOnly) {
+      for (const read of readsOf(rule.value, record, active, value)) {
+        const v = get(record, read);
+        const as = HELD_READS.test(read) && typeof v === 'string' ? unreadable(fieldInfo(read).kind, v, read) : null;
+        if (as) { unreadableAs = as; heldText = v; break; }
+      }
+    }
+    const unreadableNote = !unreadableAs ? null : heldText != null
+      ? `${name}: the intake says "${heldText}", which isn't ${unreadableAs}. Answer it yourself.`
+      : isVin(rulePath)
       ? `${name}: the intake's VIN "${value}" ${unreadableAs}, so it isn't typed. Correct it in client details, or type the right VIN yourself.`
       : isOtherAutoLimit(rulePath, value)
         ? `${name}: the intake says "${value}", with no amount. Answer it yourself.`
