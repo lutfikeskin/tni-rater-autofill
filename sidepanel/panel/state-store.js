@@ -19,7 +19,7 @@ const panelStore = createStore(() => ({}));
 // is not an assignment to `state` and tells no one: a view that draws it needs that change made as
 // an assignment of a new value.
 /**
- * @param {Record<string, any>} initial
+ * @param {PanelState} initial
  * @returns {PanelState}
  */
 function storeState(initial) {

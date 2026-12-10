@@ -44,3 +44,15 @@ test('an assignment tells the store\'s subscribers once; the same value and a ch
   assert.deepEqual(told, [['all', 'needs']]);
   assert.deepEqual(state.rows, ['answer'], 'the change in place is still made');
 });
+
+// The panel's `state` is typed as the PanelState types.js declares (report 04, idea 2): a field it
+// doesn't declare, or a value of another kind, is an error `npm run typecheck` reports. Were
+// storeState to return `any` again, these directives would be unused, which fails the typecheck too.
+test('state is typed as PanelState, and a field PanelState doesn\'t declare is a type error', () => {
+  const state = storeState({ quoteMove: null });
+  // @ts-expect-error -- a misspelled field: PanelState has quoteMove
+  state.quoteMov = 3;
+  // @ts-expect-error -- pagePending is a { tabId, page } or null, never a page's name
+  state.pagePending = 'Vehicles';
+  assert.deepEqual([state.quoteMove, Object.keys(state)], [null, ['quoteMove', 'quoteMov', 'pagePending']]);
+});

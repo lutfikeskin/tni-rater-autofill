@@ -22,7 +22,7 @@ beforeEach(() => {
     checks: null, checksAll: false, pickers: [], intake: null, detailsOpen: false,
     view: 'check', settingsOpen: false, pdf: null, summary: null, dock: null, fillingFor: null,
     tab: null, reports: new Map(), aiDocks: new Map(), tabSteps: new Map(), stopScreens: new Map(),
-    quoteStates: new Map(), quoteOwners: new Map(), detailsClosed: new Set(), showEmpty: false, unitForms: {}, active: { vehicles: 0, drivers: 0, trailers: 0 },
+    quoteStates: new Map(), quoteOwners: new Map(), detailsClosed: new Set(), showEmpty: false, unitForms: { vehicles: {}, drivers: {}, trailers: {} }, active: { vehicles: 0, drivers: 0, trailers: 0 },
   });
 });
 afterEach(() => {
