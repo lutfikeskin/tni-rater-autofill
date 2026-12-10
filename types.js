@@ -1490,7 +1490,8 @@
  * @property {any} [notesRetry]
  * @property {any} [namesAsking]  the intake whose drivers' first names the AI assistant is reading now (assistant.js
  *   reviewDriverGender); `any` as `intake` is. Not in the initial state, unlike `notesAsking` (core.js)
- * @property {any} [namesRetry]  that intake again, when the settings changed meanwhile; not in the initial state
+ * @property {any} [namesRetry]  that intake again, when the AI settings changed (aiActs) or a driver's first name was edited
+ *   (record.js) meanwhile: read again once that reading ends. Not in the initial state either
  * @property {Map<number, TabSession>} [tabSessions]  each other quote tab's own maps, kept while the panel is on another tab (tab.js refreshTab)
  * @property {Map<string, Set<string>>} [agentKeys]
  * @property {Map<string, number>} [agentKeysEpochs]
