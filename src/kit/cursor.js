@@ -2627,14 +2627,9 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
           state.report.blockers.push(COVERED);
         } else if (button && approved && !thisFill.timeUp()) {
           const text = cleanAdvanceLabel(buttonText(button)).slice(0, 40);
-          // Log only: another separate button reads as Continue too (a dialog's, another form's, a
-          // bar's pair). The one pressed stays findAdvanceButton's: nothing is awaited between `found`
-          // and the press, so the page read again here is the same page. Counts and flags, no words;
-          // read before `pressedAt`, so the press follows its stamp as closely as before.
-          try {
-            const ambiguous = advanceAmbiguity(advance.text, advance);
-            if (ambiguous) state.report.ambiguousContinue = ambiguous;
-          } catch { /* a log that fails never holds the press */ }
+          // Log only, counts and flags: another separate button reads as Continue too. The press stays
+          // `found`'s (the same page, nothing awaited since); read before `pressedAt`, never holding it.
+          try { const ambiguous = advanceAmbiguity(advance.text, advance); if (ambiguous) state.report.ambiguousContinue = ambiguous; } catch { /* log only */ }
           // On one-address applications (AmWINS) the side panel waits for the questions to change.
           state.report.signatureBefore = signature();
           // Stamped before the click so any request started by pressButton() has startTime >= pressedAt
