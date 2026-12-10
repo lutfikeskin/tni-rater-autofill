@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { buildLayouts } from './layouts.mjs';
 import { coverage, idsInHtml } from './coverage.mjs';
 import { CARRIERS } from '../../src/carriers.js';
+import { isRenameShape } from '../../src/kit/rename-shape.js';
 
 // When the server received an event (events exported from a panel have no receipt: when logged).
 // A review of what arrived since the last one misses nothing uploaded late.
@@ -160,7 +161,8 @@ export function alerts(events, limits = ALERTS) {
     for (const x of Array.isArray(e.renamed) ? e.renamed : []) {
       if (!x || typeof x !== 'object' || typeof x.field !== 'string') continue;
       const now = typeof x.now === 'string' && x.now ? x.now : null;
-      const key = JSON.stringify([e.carrier ?? null, e.page ?? null, x.field, now]);
+      // Masked shapes of one field are one line (an id with random letters differs every load).
+      const key = JSON.stringify([e.carrier ?? null, e.page ?? null, x.field, isRenameShape(now) ? 'shape' : now]);
       const c = renamed.get(key) ?? { kind: 'renamed', carrier: e.carrier ?? null, page: e.page ?? null, field: x.field, now, installs: new Set(), runs: 0 };
       if (e.install) c.installs.add(e.install);
       c.runs++;

@@ -5015,7 +5015,7 @@ test('a reworded question is answered and flagged; a renamed field is reported a
   unread.input.removeAttribute('fieldref');
   report = await h.kit.fill(plan, {});
   assert.equal(report.renamed.length, 1);
-  assert.equal(report.renamed[0].now, `id:${unread.id.replace(/\d+/g, '#')}`.slice(0, 80));
+  assert.match(report.renamed[0].now, /^id:/);
   assert.ok(!/\d/.test(report.renamed[0].now));
   // DBA Name's box known by name; a text rule reading "DBA Name" can't take it.
   h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });

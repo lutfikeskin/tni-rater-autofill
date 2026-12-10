@@ -9,11 +9,21 @@
 export const RENAME_SHAPE_MAX = 80;
 const PREFIX = /^(id|name):/;
 
-/** @param {{ id?: string, name?: string } | null | undefined} el @returns {string | null} */
+/**
+ * Only the structure of a name is kept: a run of letters and digits that has a digit and is long (a
+ * VIN, an id, a uuid part) or looks like hex is masked whole, and the digits left become #. A name
+ * with an @ or a space is not structural (an email, a person's wording), so it gives no shape.
+ * Letters are kept, so the usage log's redactor still removes intake terms from what is left.
+ * @param {{ id?: string, name?: string } | null | undefined} el @returns {string | null}
+ */
 export function renameShape(el) {
   for (const kind of /** @type {const} */ (['id', 'name'])) {
     const raw = typeof el?.[kind] === 'string' ? el[kind].trim() : '';
-    if (raw) return `${kind}:${raw.replace(/\d+/g, '#')}`.slice(0, RENAME_SHAPE_MAX);
+    if (!raw || /[@\s]/.test(raw)) continue;
+    const masked = raw
+      .replace(/[A-Za-z0-9]+/g, (t) => (/\d/.test(t) && (t.length >= 8 || (t.length >= 4 && /^[0-9a-f]+$/i.test(t))) ? '#' : t))
+      .replace(/\d+/g, '#');
+    return `${kind}:${masked}`.slice(0, RENAME_SHAPE_MAX);
   }
   return null;
 }

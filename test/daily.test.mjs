@@ -253,6 +253,9 @@ test('daily: alerts for a page changed for two installs, a build failing more, c
   const one = alerts([run({ install: 'i1', renamed: [gone] }), run({ install: 'i1', renamed: [gone] })]);
   assert.deepEqual(one, [{ kind: 'renamed', carrier: 'progressive', page: 'AddVehicle', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#', installs: 1, runs: 2 }]);
   assert.match(commentBody({ since: '2026-11-07T00:00:00Z', alerts: one }, '2026-11-08'), /`GiveFirstName` -> `id:Id_GiveFirstName_Applicant_#`, on 1 install\(s\) \(2 fills\)/);
+  // Shapes that differ only in letters (random ids) are one line, not one per run.
+  const many = alerts([run({ install: 'i1', renamed: [{ name: 'A', field: 'F', now: 'id:a#f#c' }] }), run({ install: 'i2', renamed: [{ name: 'A', field: 'F', now: 'id:b#e#d' }] })]);
+  assert.deepEqual(many.filter((x) => x.kind === 'renamed').map((x) => [x.field, x.installs, x.runs]), [['F', 2, 2]]);
   // A stop page's fill_run fills nothing and is no page change.
   assert.deepEqual(alerts([run({ install: 'i1', pageChanged: true, auto: 'stop' }), run({ install: 'i2', pageChanged: true, auto: 'stop' })]), []);
   // The newest build against the one before it, each with enough filled: 1.0 to 5.0 per 100 is up 4.

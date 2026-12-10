@@ -827,6 +827,14 @@ test('a renamed entry logs a parsed name as read and an unread one as a masked, 
   assert.equal(renameShape({ id: 'Id_GiveFirstName_Applicant_84175', name: 'other' }), 'id:Id_GiveFirstName_Applicant_#');
   assert.equal(renameShape({ id: '', name: 'Id_9_8' }), 'name:Id_#_#');
   assert.equal(renameShape({ id: '', name: '' }), null);
+  // Only structure is kept: a VIN-like or hex run is masked whole, an email or spaced name gives no shape.
+  assert.equal(renameShape({ id: 'Vehicle_1HGBH41JXMN109186' }), 'id:Vehicle_#');
+  assert.equal(renameShape({ id: 'box-a3f9c2e1-77b0-4c1d' }), 'id:box-#-#-#');
+  assert.equal(renameShape({ id: 'jane.doe@example.com', name: 'Jane Doe' }), null);
+  assert.equal(renameShape({ id: 'jane@example.com', name: 'Row_7' }), 'name:Row_#');
+  // A parsed name is redacted and capped too.
+  const [r3] = fillEvents([{ renamed: [{ name: 'N', field: 'F', now: 'A.'.repeat(100) }] }], { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact });
+  assert.equal(r3.renamed[0].now.length, 120);
   // A client's name in an id is redacted like any other text of the log.
   const named = redactor(['Jordan']);
   const [r2] = fillEvents([{ renamed: [{ name: 'N', field: 'F', now: 'id:Jordan_Box_#' }] }], { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact: named });

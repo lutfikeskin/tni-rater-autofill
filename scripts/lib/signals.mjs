@@ -212,10 +212,14 @@ export function renamesToReview(runs, { root = REPO } = {}) {
     for (const x of r.renamed ?? []) {
       if (!x || typeof x !== 'object' || typeof x.field !== 'string') continue;
       const now = typeof x.now === 'string' && x.now ? x.now : null;
-      const key = JSON.stringify([r.carrier ?? null, r.page ?? null, x.field, now]);
+      // Masked shapes of one field count together (an id with random letters differs every load); the
+      // row shows the first and how many different ones there were.
+      const shape = isRenameShape(now);
+      const key = JSON.stringify([r.carrier ?? null, r.page ?? null, x.field, shape ? 'shape' : now]);
+      const c = found.get(key) ?? { carrier: r.carrier ?? null, page: r.page ?? null, field: x.field, now, shape, shapes: new Set(), runs: 0, installs: new Set(), first: null, last: null };
+      if (shape) c.shapes.add(now);
       if (seen.has(key)) continue;
       seen.add(key);
-      const c = found.get(key) ?? { carrier: r.carrier ?? null, page: r.page ?? null, field: x.field, now, shape: isRenameShape(now), runs: 0, installs: new Set(), first: null, last: null };
       c.runs++;
       if (r.install) c.installs.add(r.install);
       const day = receivedAt(r).slice(0, 10);
@@ -234,15 +238,28 @@ export function renamesToReview(runs, { root = REPO } = {}) {
   };
   return [...found.values()].map((c) => {
     const src = carrierFile(String(c.carrier ?? '').replace(/[^\w-]/g, ''));
-    const at = src ? src.lines.findIndex((l) => l.includes(`field: '${c.field}'`) || l.includes(`field: "${c.field}"`)) : -1;
+    const comment = (l) => /^\s*(\/\/|\*|\/\*)/.test(l);
+    const fieldOf = (l) => (comment(l) ? undefined : /\bfield:\s*(['"])(.*?)\1/.exec(l)?.[2]);
+    // The rules naming the field, comment lines left out. A rule's page is set elsewhere in the file,
+    // so the page can't narrow them: several matches are said, and the first is shown.
+    const hits = src ? src.lines.flatMap((l, i) => (fieldOf(l) === c.field ? [i] : [])) : [];
+    const at = hits.length ? hits[0] : -1;
     // A rule that has aliases already (on its line or the next two) gets the new name added to them.
     const next = at < 0 ? -1 : src.lines.slice(at + 1, at + 3).findIndex((l) => /\bfield:|^\s*\{/.test(l));
     const own = at < 0 ? [] : src.lines.slice(at, next < 0 ? at + 3 : at + 1 + next);
     const have = at < 0 ? null : own.join(' ').match(/fieldAliases:\s*\[([^\]]*)\]/)?.[1].trim() ?? null;
+    const quoted = c.now ? `'${c.now.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'` : null;
+    const aliased = Boolean(quoted && have && have.split(',').some((a) => a.trim() === quoted || a.trim() === `"${c.now}"`));
+    // A new name that is another rule's own field is a different question, not a rename.
+    const other = c.now && !c.shape && src ? src.lines.findIndex((l) => fieldOf(l) === c.now) : -1;
+    const { shapes, ...rest } = c;
     return {
-      ...c, installs: c.installs.size,
+      ...rest, installs: c.installs.size, shapes: shapes.size,
       rule: at < 0 ? null : `${src.file}:${at + 1}`,
-      alias: c.now && !c.shape ? `fieldAliases: [${have ? `${have}, ` : ''}'${c.now.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}']` : null,
+      ruleMatches: hits.length,
+      aliased,
+      otherRule: other < 0 ? null : `${src.file}:${other + 1}`,
+      alias: c.now && !c.shape && !aliased && other < 0 ? `fieldAliases: [${have ? `${have}, ` : ''}${quoted}]` : null,
     };
   }).sort((a, b) => b.installs - a.installs || b.runs - a.runs || String(a.field).localeCompare(b.field));
 }
@@ -729,7 +746,7 @@ export function markdown(s, { noTestList = false } = {}) {
   L.push('## Restricted actions by the extension', '', s.restricted.length ? '**Safety finding: the extension clicked something that reads as a restricted action.**' : 'None: every click the extension made was a helper or a continuation.', ...(s.restricted.length ? list(s.restricted, ' runs') : []), '', `Its clicks: ${s.actions.map(([a, c]) => `${a} ×${c}`).join(', ') || 'none'}.`, '');
   L.push('## Signs a carrier changed a page', '', ...list(s.pageChanges, ' runs'), '');
   L.push('## Renames to review', '', 'Known questions whose data-model name was not on the page while their wording was (left with the agent), by carrier, page and old -> new name; test runs included. A proposal only: check that the new control is the same question (it may be another one with the same wording) before adding the line to the rule. A new name the page adapter could not read is shown as the masked shape of its id or name (`id:` or `name:`, digits as #): the adapter has to learn it first.', '',
-    ...(s.renames?.length ? s.renames.flatMap((r) => [`- ${r.carrier} ${r.page}: \`${r.field}\` -> ${r.now ? `\`${r.now}\`${r.shape ? ' (masked shape, not a parsed name)' : ''}` : 'new name not logged (a build before shapes)'} · ${r.runs} runs, ${r.installs} install(s), ${r.first ?? '?'} to ${r.last ?? '?'} · ${r.rule ? `rule ${r.rule}` : 'rule not found'}`,
+    ...(s.renames?.length ? s.renames.flatMap((r) => [`- ${r.carrier} ${r.page}: \`${r.field}\` -> ${r.now ? `\`${r.now}\`${r.shape ? ` (masked shape, not a parsed name${r.shapes > 1 ? `; ${r.shapes} different ones` : ''})` : ''}` : 'new name not logged (a build before shapes)'} · ${r.runs} runs, ${r.installs} install(s), ${r.first ?? '?'} to ${r.last ?? '?'} · ${r.rule ? `rule ${r.rule}${r.ruleMatches > 1 ? ` (first of ${r.ruleMatches} rules naming it: check)` : ''}` : 'rule not found'}${r.aliased ? ' · already in its fieldAliases (an older run, or not yet released)' : ''}${r.otherRule ? ` · the new name is another rule's field (${r.otherRule}): probably a different question` : ''}`,
       ...(r.alias ? [`  - add to the rule: \`${r.alias}\``] : [])]) : ['None.']), '');
   L.push('## Fills of a hidden tab', '', 'Fill runs while the quote tab was in the background or its page hidden, where Chrome slows timers: their median time against the other runs on that carrier.', '',
     ...(Object.keys(s.hiddenFills ?? {}).length ? Object.entries(s.hiddenFills).map(([c, h]) => `- ${c}: ${h.background} in the background, ${h.hidden} hidden, of ${h.runs} runs · median ${h.medianMs ?? '—'} ms against ${h.medianMsOthers ?? '—'} ms`) : ['None.']), '');

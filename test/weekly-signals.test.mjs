@@ -699,7 +699,6 @@ test('signals proposes fieldAliases lines for renamed questions, and never edits
   fs.writeFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), [
     '// rules', "  { q: '1', field: 'Home.Address', ask: 'Home' },", "  { q: '2', field: 'Cdl.Year', fieldAliases: ['Cdl.Old'],", "    ask: 'Year' },",
   ].join('\n'));
-  const before = fs.readFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), 'utf8');
   const run = (day, install, renamed, page = 'BusinessOwnerInfo', carrier = 'progressive') => ({ id: crypto.randomUUID(), t: `${day}T10:00:00Z`, receivedAt: `${day}T10:00:00Z`, session: `s-${day}-${install}`, install, carrier, page, type: 'fill_run', renamed });
   const home = { name: 'Home', field: 'Home.Address', now: 'Home.AddressOptions' };
   const events = [
@@ -716,11 +715,22 @@ test('signals proposes fieldAliases lines for renamed questions, and never edits
   assert.equal(by.GiveFirstName.shape, true);
   assert.equal(by.Nope.now, null);
   assert.equal(by.Nope.rule, null);
+  // Already aliased, a comment is no rule, another rule's field is a different question, shapes of a field count once.
+  fs.appendFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), "\n// field: 'Cmt.Field'\n  { q: '3', field: 'Dba.Old', ask: 'Dba' },\n  { q: '4', field: 'Dba.New', ask: 'Dba prefill' },\n  { q: '5', field: 'Al.Field', fieldAliases: ['Al.New'], ask: 'A' },\n");
+  const before2 = fs.readFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), 'utf8');
+  const more = signals([
+    run('2026-12-01', 'a', [{ name: 'D', field: 'Dba.Old', now: 'Dba.New' }, { name: 'C', field: 'Cmt.Field', now: 'Cmt.New' }, { name: 'A', field: 'Al.Field', now: 'Al.New' }]),
+    run('2026-12-01', 'b', [{ name: 'F', field: 'GiveFirstName', now: 'id:Box_a#b' }], 'Owner', 'geico'), run('2026-12-02', 'b', [{ name: 'F', field: 'GiveFirstName', now: 'id:Box_c#d' }], 'Owner', 'geico'),
+  ], { since: '2026-12-01', root });
+  const by2 = Object.fromEntries(more.renames.map((r) => [r.field, r]));
+  assert.deepEqual([by2['Dba.Old'].alias, by2['Dba.Old'].otherRule], [null, 'src/carriers/progressive.js:7']);
+  assert.deepEqual([by2['Cmt.Field'].rule, by2['Al.Field'].aliased, by2['Al.Field'].alias], [null, true, null]);
+  assert.deepEqual([by2.GiveFirstName.runs, by2.GiveFirstName.shapes], [2, 2]);
   const text = markdown(s);
   assert.match(text, /## Renames to review/);
   assert.match(text, /add to the rule: `fieldAliases: \['Home\.AddressOptions'\]`/);
   assert.match(text, /\(masked shape, not a parsed name\)/);
   assert.match(text, /new name not logged/);
-  assert.equal(fs.readFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), 'utf8'), before);
+  assert.equal(fs.readFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), 'utf8'), before2);
   assert.deepEqual(signals([], { root }).renames, []);
 });

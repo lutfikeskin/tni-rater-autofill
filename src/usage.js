@@ -537,7 +537,7 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
     // The carrier probably changed the page (pagekit fill): known fields reworded or renamed.
     pageChanged: frames.some((f) => f.pageChanged),
     reworded: all('reworded').length,
-    renamed: all('renamed').slice(0, 12).map((x) => ({ name: redact(x.name), field: x.field ?? null, now: isRenameShape(x.now) ? redact(x.now).slice(0, RENAME_SHAPE_MAX) : x.now ?? null })),
+    renamed: all('renamed').slice(0, 12).map((x) => ({ name: redact(x.name), field: x.field ?? null, now: typeof x.now === 'string' ? redact(x.now).slice(0, isRenameShape(x.now) ? RENAME_SHAPE_MAX : 120) : null })),
     // A fill that halted or failed an answer: the waits, presses and answers before it (one frame's).
     ...(timeline ? { timeline } : {}),
   }];
