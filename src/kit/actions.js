@@ -76,9 +76,24 @@ export const insideOf = (el, selector) => {
 };
 
 /**
+ * Whether one element is drawn inside the other, either way, through shadow roots too (a host and
+ * the button in its shadow root are one button; contains() stops at the root).
+ * @param {Element} a
+ * @param {Element} b
+ * @returns {boolean}
+ */
+const nested = (a, b) => {
+  const within = (node, outer) => {
+    for (let n = node; n; n = drawnParent(n)) if (n === outer) return true;
+    return false;
+  };
+  return within(a, b) || within(b, a);
+};
+
+/**
  * Every visible, enabled Continue / Next button matching pattern: `best` is the one the fill presses
  * (the first in document order, the inner button of a nested pair in its place), `separate` the
- * distinct ones, a nested pair counted once.
+ * distinct ones, a nested pair (a shadow host and its button too) counted once.
  * @param {string} pattern
  * @param {{ notWithin?: string | null }} [options]
  * @returns {{ best: Element | null, separate: Element[] }}
@@ -98,7 +113,7 @@ function advanceCandidates(pattern, { notWithin = null } = {}) {
     const committing = NEVER_ADVANCE.test(namesOf(el, text, (s) => cleanAdvanceLabel(s).replace(/^save\s*(?:&|and)\s*continue$/i, 'continue')));
     if (text.length > 40 || committing || !re.test(text)) continue;
     if (!best || best.contains(el)) best = el;
-    if (!separate.some((s) => s.contains(el) || el.contains(s))) separate.push(el);
+    if (!separate.some((s) => nested(s, el))) separate.push(el);
   }
   return { best, separate };
 }
@@ -129,7 +144,7 @@ export function advanceAmbiguity(pattern, options = {}) {
   const { best, separate } = advanceCandidates(pattern, options);
   if (!best) return null;
   // The pressed button stands for its nested pair: the others are the separate buttons around it.
-  const others = separate.filter((s) => !s.contains(best) && !best.contains(s));
+  const others = separate.filter((s) => !nested(s, best));
   if (!others.length) return null;
   /** @type {(el: Element) => Element | null} */
   const formOf = (el) => {
@@ -142,12 +157,14 @@ export function advanceAmbiguity(pattern, options = {}) {
   // dialog: the buttons in a dialog or modal, the pressed one too; form: others in a different form
   // (or outside one); pair: others in the same form (or all outside one) with the same words (a top and
   // bottom bar). Others in the same form with other words are in n only.
-  // The log keeps counts up to 50 (src/usage.js), so a long pager of Next links is clamped, not dropped.
-  const tally = { n: Math.min(50, others.length + 1), dialog: Math.min(50, separate.filter((s) => insideOf(s, DIALOG)).length), form: 0, pair: 0, clickedDialog: insideOf(best, DIALOG) };
+  // The log keeps counts up to 50 (src/usage.js), so a long pager of Next links is clamped, not
+  // dropped: n at 50, dialog at n, form and pair (others only) at n - 1, never more buttons than n.
+  const n = Math.min(50, others.length + 1);
+  const tally = { n, dialog: Math.min(n, separate.filter((s) => insideOf(s, DIALOG)).length), form: 0, pair: 0, clickedDialog: insideOf(best, DIALOG) };
   for (const o of others) {
     if (tally.clickedDialog || insideOf(o, DIALOG)) continue; // across a dialog, the form and the words say nothing
-    if (formOf(o) !== form) tally.form = Math.min(50, tally.form + 1);
-    else if (wordsOf(o) === words) tally.pair = Math.min(50, tally.pair + 1);
+    if (formOf(o) !== form) tally.form = Math.min(n - 1, tally.form + 1);
+    else if (wordsOf(o) === words) tally.pair = Math.min(n - 1, tally.pair + 1);
   }
   return tally;
 }

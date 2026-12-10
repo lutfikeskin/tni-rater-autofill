@@ -182,16 +182,20 @@ test('signals counts each Continue clicked again after it didn’t take', () => 
   assert.deepEqual([named.restricted, named.kpis?.restrictedActions ?? 0], [[], 0]);
 });
 
-// A Continue pressed while another separate button read as Continue (`ambiguousContinue`, log only).
-test('signals counts the Continues pressed with another Continue on the page, by what the others are', () => {
+// A Continue pressed while another separate button read as Continue (`ambiguousContinue`, log only),
+// by carrier, page and step: a one-address carrier's steps share a page.
+test('signals counts the Continues pressed with another Continue on the page, by step and what the others are', () => {
   const events = week();
   const run = (id, extra) => ({ id, t: '2026-10-06T13:00:00Z', receivedAt: '2026-10-06T13:00:00Z', session: 'new', v: '0.9.9', carrier: 'progressive', type: 'fill_run', page: 'Rates', auto: 'page', advanced: 'Continue', clicked: [], ...extra });
   events.push(run('a1', { ambiguousContinue: { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true } }));
   events.push(run('a2', { ambiguousContinue: { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true } }));
   events.push(run('a3', { ambiguousContinue: { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false } }));
   events.push(run('a4', {}));
+  const step = (id, name) => run(id, { carrier: 'geico', page: 'quote', step: name, advanced: 'Next', ambiguousContinue: { n: 2, dialog: 0, form: 1, pair: 0, clickedDialog: false } });
+  events.push(step('g1', 'Vehicles'), step('g2', 'Drivers & Incidents'));
   const s = signals(events, { since: '2026-10-06' });
-  assert.deepEqual(s.ambiguousContinues, [['progressive Rates: 2 buttons, 1 in a dialog (the pressed one too)', 2], ['progressive Rates: 2 buttons, 1 same-words pair', 1]]);
+  assert.deepEqual(s.ambiguousContinues, [['progressive Rates: 2 buttons, 1 in a dialog (the pressed one too)', 2], ['progressive Rates: 2 buttons, 1 same-words pair', 1],
+    ['geico quote › Vehicles: 2 buttons, 1 in another form', 1], ['geico quote › Drivers & Incidents: 2 buttons, 1 in another form', 1]]);
   assert.match(markdown(s), /2 runs · progressive Rates: 2 buttons, 1 in a dialog \(the pressed one too\)/);
   assert.deepEqual(s.restricted, []);
   assert.deepEqual(signals(week(), { since: '2026-10-06' }).ambiguousContinues, []);

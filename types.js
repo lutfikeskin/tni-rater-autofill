@@ -1670,12 +1670,12 @@
  * @typedef {{ tabId: number, run: string, world: 'MAIN' | 'ISOLATED' }} WatchedRun
  */
 
-
 /**
  * Another separate button read as the Continue just pressed (pagekit advanceAmbiguity): `n` buttons
  * in all, `dialog` of them in a dialog or modal (`clickedDialog`: the pressed one too), `form` others
- * in a different form, `pair` others in the same form with the same words (a top and bottom bar).
- * Counts and flags, never a button's words. fill_run keeps it as is; the server checks its shape
- * (server/index.mjs ambiguousContinue).
+ * in a different form (or outside one), `pair` others in the same form, or all outside one, with the
+ * same words (a top and bottom bar); across a dialog neither is counted. Counts up to 50 (`n`), never
+ * a button's words. fill_run keeps it as is; the server checks its shape (server/index.mjs
+ * ambiguousContinue).
  * @typedef {{ n: number, dialog: number, form: number, pair: number, clickedDialog: boolean }} AmbiguousContinue
  */
