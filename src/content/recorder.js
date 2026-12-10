@@ -182,12 +182,14 @@
     if (isControl(nested)) return nested;
     // A select2 option (the pick sends only select2's own jQuery events): its list, drawn at the end
     // of the page, is select2-<id>-results, and its <select> sits before the box, which holds no
-    // input, so the owners below miss it. #<id>, else the <select> before the box that owns the
-    // open list (aria-owns), as pagekit's guardEdits reads it.
+    // input; the owner lookup below gives the list's search box (from 4.0.9 it names the list too).
+    // #<id>, else the <select> before the box that owns the open list (aria-owns), as pagekit's
+    // guardEdits reads it.
     const drawn = target?.closest?.('.select2-results__option')?.closest?.('.select2-results__options[id]');
-    if (drawn) {
+    const drawnId = /^select2-(.+)-results$/.exec(drawn?.id ?? '')?.[1];
+    if (drawnId) {
       const own = (el) => (el?.tagName?.toUpperCase() === 'SELECT' && /\bselect2-hidden-accessible\b/.test(String(el.className ?? '')) ? el : null);
-      const named = own(document.getElementById?.(/^select2-(.+)-results$/.exec(drawn.id ?? '')?.[1] ?? ''));
+      const named = own(document.getElementById?.(drawnId));
       if (named) return named;
       const box = [...(document.querySelectorAll?.('.select2-selection[aria-owns]') ?? [])]
         .find((b) => String(b.getAttribute?.('aria-owns') ?? '').split(/\s+/).includes(drawn.id));
