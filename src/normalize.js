@@ -311,9 +311,11 @@ const CLAIMS_CLEAN = /^(?:all\s+)?clean(?:\s+(?:record|mvr|driving\s+record))?\.
 // Also "New authority", "Brand new" and "New venture", as the whole answer, in any case, with a
 // final period (TNI, 2026-10-26: answer to PR question, R15); "new trucks" or "New authority
 // pending" is not 0.
-// Text with no digit in a number box ("No", "N/A", "none") was never read as a number: it stays blank, as before.
-const withDigit = (t) => (t && /\d/.test(t) ? t : null);
 const NEW_AUTHORITY = /^(?:(?:brand[\s-]+)?new|new[\s-]+(?:authority|venture))\.?$/i;
+// The text of a number box that isn't one number or year (toYears, toYear), kept as written for the
+// agent only when it has a digit ("6 months", "since 2019"). Text with none ("No", "No authority",
+// "N/A") gives no number: the box reads as blank, as toInt read it.
+const withDigit = (t) => (t && /\d/.test(t) ? t : null);
 
 // Years in business stated in the notes, read when the form gives no year established (TNI,
 // 2026-10-26, W44-09: "the reader takes it from the notes"; also over years under own authority): "3+ years in business", "in Biz for 3+ years",
@@ -700,7 +702,7 @@ function radiusReading(radius) {
 /**
  * Years in business the notes state, when the year established gives none, and its check; else the
  * blank standard's check. The record's applicant (its years in business from the year established,
- * and the years under own authority) is read, not changed.
+ * the years under own authority, and the year established when its text isn't a year) is read, not changed.
  * @returns {{ values: Record<string, unknown>, readFrom: Record<string, string[]>, warnings: object[] }}
  */
 function yearsInBusinessReading(a, claimsText, notesText, year) {
@@ -746,7 +748,10 @@ function yearsInBusinessReading(a, claimsText, notesText, year) {
   // it, GEICO's leave it to the agent; the record stays blank, so a later answer here replaces it).
   // Not for a range in the notes (V7) or a statement of years in business they don't settle
   // (round-6 answer 4), which are the agent's: only for notes that say nothing of the business's time.
-  if ((values.yearsInBusiness ?? a.yearsInBusiness) == null && a.yearsExperience == null && !values.yearsInBusinessRange && !values.yearsInBusinessUnread) {
+  // A year established box whose text isn't a year (year-established.invalid, kept as written) isn't
+  // blank either: years in business is then the agent's (plan.js, HELD_READS).
+  if ((values.yearsInBusiness ?? a.yearsInBusiness) == null && a.yearsExperience == null && !values.yearsInBusinessRange && !values.yearsInBusinessUnread
+    && typeof a.yearEstablished !== 'string') {
     check('years-in-business.default', 'applicant.yearsInBusiness', `Blank. AmWINS gets 0 years (New Venture), established ${year}; GEICO's question is yours.`);
   }
   return { values, readFrom, warnings };
@@ -1246,13 +1251,16 @@ export function noNumberEdit(intake, path) {
 // Parses a value typed into the review panel, according to the field's kind. A state is saved as
 // its code ("Florida" → "FL"; TNI, 2026-11-03: the carriers' state rules read only the code); text
 // that isn't a state stays, upper-cased, like an unreadable date or amount.
+const YEAR_EDITS = /^(applicant\.yearEstablished|drivers\[\d+\]\.cdlYear|(vehicles|trailers)\[\d+\]\.year)$/;
 export function parseEdit(kind, text, path = '') {
   const s = String(text ?? '').trim();
   if (s === '') return null;
   switch (kind) {
     case 'bool': return s === 'true' ? true : s === 'false' ? false : null;
-    // The number boxes the intake reads strictly (toYears, toYear) read an agent's edit the same way.
-    case 'int': return (path === 'applicant.yearsExperience' ? toYears(s) ?? s : /^(applicant\.yearEstablished|drivers\[\d+\]\.cdlYear)$/.test(path) ? toYear(s) ?? s : toInt(s) ?? s);
+    // The number boxes the intake reads strictly read an agent's edit as strictly (toYears, toYear):
+    // other text ("6 months", "2019/2020") stays as typed, for the plan to hold. ("NEW" is read as
+    // 0 only in the intake's box.)
+    case 'int': return (path === 'applicant.yearsExperience' ? toYears(s) : YEAR_EDITS.test(path) ? toYear(s) : toInt(s)) ?? s;
     case 'money': return toMoney(s) ?? s;
     case 'date': return toDate(s) ?? s;
     case 'state': return stateCode(s) ?? s.toUpperCase();
@@ -1328,7 +1336,7 @@ const DERIVATIONS = [
     const estRead = !mine('applicant.yearEstablished') && (a.yearEstablished == null || !!readFrom?.['applicant.yearEstablished']);
     const est = estRead ? null : a.yearEstablished;
     const fromYear = Number.isInteger(est) && est >= 1900 && est <= year ? year - est : null;
-    const years = yearsInBusinessReading({ yearsInBusiness: fromYear, yearsExperience: a.yearsExperience }, r.claims?.text, r.notes?.text, year);
+    const years = yearsInBusinessReading({ yearsInBusiness: fromYear, yearsExperience: a.yearsExperience, yearEstablished: est }, r.claims?.text, r.notes?.text, year);
     // A range or a statement not read as years: said again, never kept from the old notes.
     delete a.yearsInBusinessRange;
     delete a.yearsInBusinessUnread;

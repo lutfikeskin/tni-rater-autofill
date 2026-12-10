@@ -10,7 +10,7 @@
 // a driver's relation, occupation and discounts, a vehicle's use, mileage and lienholder).
 
 import { parseAddress, readGaraging } from '../../shared/address.js';
-import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, vinProblem, yesNo } from '../../shared/parse.js';
+import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, toYear, vinProblem, yesNo } from '../../shared/parse.js';
 import { STATES } from '../../states.js';
 import { isValidLicenseNumber } from './answers.js';
 import { DRIVER_ROWS, LIENHOLDER_ROWS, OLD_FIELDS, VEHICLE_ROWS, fieldsOf } from './form.js';
@@ -220,7 +220,9 @@ export function readPersonalAuto(raw, { today = new Date() } = {}) {
     const what = [at('year'), at('make'), at('model')].filter(Boolean).join(' ') || `Vehicle ${n}`;
     const vin = at('vin')?.replace(/[\s-]/g, '').toUpperCase() ?? null;
     const v = {
-      year: toInt(at('year')),
+      // One four-digit year, as commercial auto reads it (toYear): "2019/2020" isn't 2019, it is
+      // the agent's with the check below.
+      year: toYear(at('year')),
       make: at('make'),
       model: at('model'),
       vin,
