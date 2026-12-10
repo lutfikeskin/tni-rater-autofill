@@ -29,7 +29,7 @@ import { flushSync } from 'react-dom';
 import { defaultsHold, isOwnDefault } from './agent-defaults/store.js';
 import { bindQuoteTab, portalHold, quoteOwnerIssue, releasePortal } from './quote-owner.js';
 import { REPORT, SOURCE } from './messages.js';
-/** @import { CarrierConfig, FillReport } from '../../types.js' */
+/** @import { CarrierConfig, FillReport, KitFrameResult } from '../../types.js' */
 
 // ---------------------------------------------------------------------------------------------
 // Filling and capturing
@@ -67,18 +67,24 @@ const kitBuild = { now: /** @type {string | null} */ (null) };
  * every call, every 150 ms while a Continue's next step drew). A frame whose document was replaced
  * between that check and the call (its result null, the kit not in it) gets the kit, and the call
  * once more there.
+ * The call is typed by its arguments: `func` is the function injected, its parameters are the
+ * `args` passed (the kit method it calls, `globalThis.__raterKit?.name(...)`, checks them against
+ * RaterKit in types.js), and each frame's `result` is what it returns, or null where it had no kit.
+ * @template {any[]} A
+ * @template R
  * @param {number} tabId
  * @param {CarrierConfig} carrier
- * @param {(...args: any[]) => any} func  run in each frame, once the kit is in it
- * @param {any[]} [args]
+ * @param {(...args: A) => R} func  run in each frame, once the kit is in it
+ * @param {[...A]} [args]
  * @param {number[]} [frameIds]
+ * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean }>}
  */
 // The kit is injected by one executeScript and called by a second, so a tab that navigated between
 // the two has none: every call of the panel's is optional (`globalThis.__raterKit?.name(...)`), and a
 // frame without the kit answers null rather than throwing on the carrier's page (audit 2026-11-07,
 // QA-03; sidepanel-safety holds every call to it). A fill whose top frame had no kit is a page that
 // moved on (fillPage, autoFill).
-async function runKit(tabId, carrier, func, args = [], frameIds) {
+async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @type {unknown} */ ([])), frameIds) {
   const world = worldFor(carrier);
   const timed = (p, ms) => (typeof setTimeout !== 'function' ? p : new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('kit timeout')), ms);
@@ -1464,7 +1470,7 @@ async function agentAnswer(rec, x, choice, { tabId, page, carrier }, button = nu
     }
     const answered = await runKit(tabId, carrier, (a, t, o) => globalThis.__raterKit?.answer(a, null, t, o),
       [[{ key: field.key, label: field.label, value: choice, expected: { kind: field.kind, section: field.section, options, current: field.current } }],
-        token, { stopSteps: Object.keys(carrier.stopSteps ?? {}), by: 'agent', ...(traced(tabId) ? { trace: true } : {}) }], [frame.frameId]);
+        token, { stopSteps: Object.keys(carrier.stopSteps ?? {}), by: /** @type {'agent'} */ ('agent'), ...(traced(tabId) ? { trace: true } : {}) }], [frame.frameId]);
     result = answered.flatMap((f) => f.result ?? []).find((r) => r?.key === field.key) ?? null;
   } catch {
     result = null;

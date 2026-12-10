@@ -1704,3 +1704,58 @@
  * @typedef {{ tabId: number, run: string, world: 'MAIN' | 'ISOLATED' }} WatchedRun
  */
 
+/**
+ * What the page kit (src/kit/pagekit.js) puts on the page as `globalThis.__raterKit`: the methods the
+ * panel calls through executeScript (runKit in sidepanel/panel/fill.js types each call by the
+ * arguments it passes and the result it returns). A function injected that way can't import, so this
+ * is the one place the panel and the kit meet: the kit's assignment is checked against it, and so is
+ * every `globalThis.__raterKit?.name(...)` in an injected function. The methods that are the kit's
+ * own exports are typed as those, so a renamed or reshaped one shows up here. A frame without the
+ * kit answers null, so every call is optional.
+ * @typedef {object} RaterKit
+ * @property {number} version
+ * @property {string} build
+ * @property {(plan: PlanStep[], options?: FillOptions) => Promise<FillReport>} fill
+ * @property {() => any[]} timeline  the last fill's timeline, for one whose report never came back
+ * @property {typeof import('./src/kit/cursor.js').progress} progress
+ * @property {typeof import('./src/kit/cursor.js').stop} stop
+ * @property {typeof import('./src/kit/cursor.js').stopRun} stopRun
+ * @property {(answers: Array<{ key: string, label?: string, value: any, note?: string, expected?: any }>, expectedSnapshots?: string[] | null, guardToken?: string, options?: { stopSteps?: string[], by?: 'ai' | 'agent', trace?: boolean }) => Promise<any[]>} answer
+ * @property {typeof import('./src/kit/guard.js').answerEdits} answerEdits
+ * @property {typeof import('./src/kit/units.js').listed} listed
+ * @property {typeof import('./src/kit/units.js').unitList} unitList
+ * @property {typeof import('./src/kit/units.js').unitListsNow} unitListsNow
+ * @property {typeof import('./src/kit/units.js').unitFormsNow} unitFormsNow
+ * @property {typeof import('./src/kit/marks.js').markKey} markKey
+ * @property {typeof import('./src/kit/marks.js').reveal} reveal
+ * @property {typeof import('./src/kit/marks.js').aiBanner} aiBanner
+ * @property {typeof import('./src/kit/marks.js').clear} clear
+ * @property {typeof import('./src/kit/capture.js').readBack} readBack
+ * @property {typeof import('./src/kit/capture.js').present} present
+ * @property {typeof import('./src/kit/capture.js').capture} capture
+ * @property {typeof import('./src/kit/capture.js').decisionSnapshot} decisionSnapshot
+ * @property {typeof import('./src/kit/dom.js').receipt} receipt
+ * @property {typeof import('./src/kit/dom.js').signature} signature
+ * @property {typeof import('./src/kit/dom.js').stepKey} step
+ * @property {typeof import('./src/kit/adapter.js').pageBusy} busy
+ */
+
+/**
+ * `globalThis.__raterFieldKey` (src/content/field-key.js): the function that names a field, with its
+ * helpers on it.
+ * @typedef {((el: any, options?: { q?: string | number | null, radio?: boolean }) => string) & {
+ *   version: number, build: string,
+ *   rowKeyBase: (key: string) => string | null,
+ *   legacyKey: (el: any, options?: { q?: string | number | null }) => string | null,
+ *   dataName: (el: any) => string | null,
+ *   ref: (el: any) => string | null,
+ * }} FieldKeyReader
+ */
+
+
+/**
+ * One frame's answer to a call of the kit (runKit): what the injected function returned there, or
+ * null where the frame had no kit (a new document) or the function returned nothing.
+ * @template R
+ * @typedef {{ frameId: number, documentId?: string, result: Awaited<R> | null }} KitFrameResult
+ */
