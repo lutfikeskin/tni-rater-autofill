@@ -10119,9 +10119,23 @@ test('a Continue with another separate Continue on the page is pressed as before
     return [outer, inner];
   });
   assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[0, 1], undefined]);
-  // More Continues than the log keeps (a long pager of Next links): counted up to 50, not dropped.
+  // So is a button host and the button in its shadow root (contains() stops at the root): the host
+  // is pressed, as on main, and nothing logged. Two such hosts are two buttons.
+  const hosted = (h) => {
+    const host = new FakeNode('x-button', { role: 'button', textContent: 'Continue' });
+    const inner = new FakeNode('button', { textContent: 'Continue' });
+    host.attachShadow({ mode: 'open' }).append(inner);
+    h.document.body.append(host);
+    return [host, inner];
+  };
+  r = await press((h) => hosted(h));
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1, 0], undefined]);
+  r = await press((h) => [...hosted(h), ...hosted(h)]);
+  assert.deepEqual([r.clicked, r.seen], [[1, 0, 0, 0], { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false }]);
+  // More Continues than the log keeps (a long pager of Next links): counted up to 50, not dropped;
+  // the others at most 49, as n counts the one pressed.
   r = await press((h) => Array.from({ length: 60 }, () => addButton(h, 'Continue')));
-  assert.deepEqual([r.clicked[0], r.report.ambiguousContinue?.n, r.report.ambiguousContinue?.pair], [1, 50, 50]);
+  assert.deepEqual([r.clicked.indexOf(1), r.clicked.filter(Boolean).length, r.seen], [0, 1, { n: 50, dialog: 0, form: 0, pair: 49, clickedDialog: false }]);
   r = await press((h) => [addButton(h, 'Continue')]);
   assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1], undefined]);
   // A second button that is not Continue, or is disabled, or hidden by `notWithin`, is no other.

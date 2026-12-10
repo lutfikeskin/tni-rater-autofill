@@ -92,8 +92,9 @@ const nested = (a, b) => {
 
 /**
  * Every visible, enabled Continue / Next button matching pattern: `best` is the one the fill presses
- * (the first in document order, the inner button of a nested pair in its place), `separate` the
- * distinct ones, a nested pair (a shadow host and its button too) counted once.
+ * (the first in document order, the inner button of a pair nested in the page in its place; a shadow
+ * host stays, as contains() stops at its root), `separate` the distinct ones, a nested pair (a shadow
+ * host and its button too) counted once.
  * @param {string} pattern
  * @param {{ notWithin?: string | null }} [options]
  * @returns {{ best: Element | null, separate: Element[] }}
@@ -158,7 +159,7 @@ export function advanceAmbiguity(pattern, options = {}) {
   // (or outside one); pair: others in the same form (or all outside one) with the same words (a top and
   // bottom bar). Others in the same form with other words are in n only.
   // The log keeps counts up to 50 (src/usage.js), so a long pager of Next links is clamped, not
-  // dropped: n at 50, dialog at n, form and pair (others only) at n - 1, never more buttons than n.
+  // dropped: n at 50, dialog at n, form and pair (others only) each at n - 1.
   const n = Math.min(50, others.length + 1);
   const tally = { n, dialog: Math.min(n, separate.filter((s) => insideOf(s, DIALOG)).length), form: 0, pair: 0, clickedDialog: insideOf(best, DIALOG) };
   for (const o of others) {
