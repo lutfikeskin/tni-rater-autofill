@@ -249,7 +249,7 @@ export function renamesToReview(runs, { root = REPO } = {}) {
 
 /**
  * @param {object[]} all  every event (loadEvents), for which sessions are quotes
- * @param {{since?: string|null, top?: number, testIntakes?: Iterable<string>, testAgents?: Iterable<string>, answerKey?: object|null}} opts  since: ISO
+ * @param {{since?: string|null, top?: number, testIntakes?: Iterable<string>, testAgents?: Iterable<string>, answerKey?: object|null, root?: string}} opts  since: ISO
  *   time the server received them from; testIntakes: intake fingerprints whose quotes are tests;
  *   testAgents: maintainer initials whose installs' quotes are tests (readTestList().agents);
  *   answerKey: today's rules scored against TNI's answer key (answer-key.mjs scoreKey: `total`,
