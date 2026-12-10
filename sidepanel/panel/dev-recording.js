@@ -1,6 +1,6 @@
 // The side panel: the developer recording (docs/developer-recording.md).
 // One part of the panel; sidepanel.js wires the parts together.
-/** @import { PanelMessage, PageMessage } from '../../types.js' */
+/** @import { PanelMessage, PageMessage, MessageSource } from '../../types.js' */
 import { redactionTerms } from '../../src/plan.js';
 import { redactor, knownStep } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
@@ -178,7 +178,7 @@ async function startRecording() {
 }
 
 // Answered, so the trace knows the batch was taken: one it can't deliver it keeps and sends again.
-/** @param {PanelMessage} msg @param {chrome.runtime.MessageSender} sender @param {(response?: any) => void} [sendResponse] */
+/** @param {PanelMessage} msg @param {MessageSource} sender @param {(response?: any) => void} [sendResponse] */
 function onTraceMessage(msg, sender, sendResponse) {
   const rec = state.recording;
   if (msg?.ra !== 'trace' || !rec || sender.tab?.id !== rec.tabId) return;

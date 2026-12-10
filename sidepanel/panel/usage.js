@@ -1,7 +1,7 @@
 // @ts-check
 // The side panel: usage recording (see src/usage.js for what is and isn't kept).
 // One part of the panel; sidepanel.js wires the parts together.
-/** @import { PanelMessage, PageMessage } from '../../types.js' */
+/** @import { PanelMessage, PageMessage, MessageSource } from '../../types.js' */
 import { redactionTerms } from '../../src/plan.js';
 import { planFor } from './plan-for.js';
 import { fieldChangeEvent, fillEvents, redactor, knownStep } from '../../src/usage.js';
@@ -270,7 +270,7 @@ function tellRecorder(cmd, tabId = state.tab?.id) {
 // `sendResponse`: field changes this panel took are answered ({ ok: true }); the recorder keeps the
 // agent's edits no panel answered (closed, on another tab or window, no intake) and sends them again
 // when a panel attaches or a fill begins (recorder.js `unheard`).
-/** @param {PanelMessage} msg @param {chrome.runtime.MessageSender} sender @param {(response?: any) => void} [sendResponse] */
+/** @param {PanelMessage} msg @param {MessageSource} sender @param {(response?: any) => void} [sendResponse] */
 function onRecorderMessage(msg, sender, sendResponse) {
   if (msg?.ra !== 'usage' || !state.intake || sender.tab?.id !== state.tab?.id) return;
   const carrier = state.tab.carrier?.id ?? null;

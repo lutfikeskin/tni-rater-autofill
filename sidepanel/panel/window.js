@@ -1,6 +1,6 @@
 // The side panel: its own window (Pop out) and back to the side panel (Dock).
 // One part of the panel; sidepanel.js wires the parts together.
-/** @import { PanelMessage } from '../../types.js' */
+/** @import { PanelMessage, StoredLocal } from '../../types.js' */
 import * as usage from '../usage-log.js';
 import { inExtension, panelCopy, popped } from './env.js';
 import { $, state } from './core.js';
@@ -21,7 +21,7 @@ async function popOut() {
   // disabled: said rather than nothing done.
   if (state.filling) { windowProblem('Wait for the answers going in to finish, then try again.'); return; }
   windowProblem(null);
-  /** @type {{ panelWindow?: Record<string, number> }} the window's last bounds, as the panel saved them */
+  /** @type {Partial<StoredLocal>} the window's last bounds, as the panel saved them */
   const saved = await chrome.storage.local.get('panelWindow').catch(() => ({}));
   const { panelWindow: was = {} } = saved;
   const size = (k, min, fallback) => (Number.isInteger(was[k]) && was[k] >= min ? was[k] : fallback);
@@ -128,7 +128,7 @@ async function keepPlace() {
   const mine = await chrome.windows.getCurrent().catch(() => null);
   if (!mine) return;
   chrome.windows.onBoundsChanged?.addListener((win) => {
-    if (win.id === mine.id && (win.state ?? 'normal') === 'normal') chrome.storage.local.set({ panelWindow: { left: win.left, top: win.top, width: win.width, height: win.height } }).catch(() => {});
+    if (win.id === mine.id && (win.state ?? 'normal') === 'normal') chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ panelWindow: { left: win.left, top: win.top, width: win.width, height: win.height } })).catch(() => {});
   });
 }
 

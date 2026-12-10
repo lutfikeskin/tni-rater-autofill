@@ -1,4 +1,5 @@
 // @ts-check
+/** @import { StoredLocal } from './types.js' */
 import { createTabMarker } from './src/tab-mark.js';
 import { pruneKeptWork } from './src/kept-work.js';
 import { createFillWatch } from './src/fill-watch.js';
@@ -38,7 +39,7 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
   const from = reason === 'install' ? chrome.runtime.getManifest().version : reason === 'update' ? previousVersion : null;
   if (!from) return;
   chrome.storage.local.get('whatsNewSeen')
-    .then(({ whatsNewSeen }) => (whatsNewSeen ? null : chrome.storage.local.set({ whatsNewSeen: from })))
+    .then(({ whatsNewSeen }) => (whatsNewSeen ? null : chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ whatsNewSeen: from }))))
     .catch((e) => console.warn("what's new start not saved:", e?.message ?? e));
 });
 
@@ -46,7 +47,7 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
 // the extension to reload instead of swapping it under an open panel; the panel says it's ready, with
 // Reload now (sidepanel/panel/update-ready.js). Dropped once a version is installed.
 chrome.runtime.onUpdateAvailable.addListener(({ version }) => {
-  chrome.storage.local.set({ updateReady: version }).catch((e) => console.warn('update ready not saved:', e?.message ?? e));
+  chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ updateReady: version })).catch((e) => console.warn('update ready not saved:', e?.message ?? e));
 });
 chrome.runtime.onInstalled.addListener(() => { chrome.storage.local.remove('updateReady').catch(() => {}); });
 

@@ -1781,14 +1781,14 @@
  * the step on screen as the recorder reads it; `forms` the unit forms on screen (the kit's
  * unitFormsNow), which only GEICO's page draws. A `recorder_error` names no page, and the events with
  * no step say `step?: undefined`, so a listener may read it from any of them.
- * @typedef {{ event: 'page_view', page: string, from: string | null, step?: string | null, fields: number, title: string }
+ * @typedef {{ event: 'page_view', page: string, from: string | null, step?: string | null, fields: number, title?: string }
  *   | { event: 'field_changes', page: string, step?: string | null, forms: ReturnType<typeof import('./src/kit/units.js').unitFormsNow> | null, changes: RecorderChange[] }
  *   | { event: 'new_fields', page: string, step?: string | null, keys: string[] }
  *   | { event: 'removed_fields', page: string, step?: undefined, keys: string[] }
  *   | { event: 'new_messages', page: string, step?: undefined }
  *   | { event: 'list_shown', page: string, step?: string | null }
  *   | { event: 'step_shown', page: string, step: string }
- *   | { event: 'agent_click', page: string, step?: string | null, text: string, forms: ReturnType<typeof import('./src/kit/units.js').unitFormsNow> | null }
+ *   | { event: 'agent_click', page: string, step?: string | null, text: string, forms?: ReturnType<typeof import('./src/kit/units.js').unitFormsNow> | null }
  *   | { event: 'recorder_error', page?: undefined, step?: undefined, message: string, stack: string }} RecorderEvent
  */
 
@@ -1804,7 +1804,39 @@
  */
 
 /**
+ * The part of chrome.runtime.MessageSender the panel's listeners read: the tab and frame a message came from.
+ * @typedef {{ tab?: Partial<chrome.tabs.Tab>, frameId?: number }} MessageSource
+ */
+
+/**
  * A command the panel sends to a tab's page scripts (chrome.tabs.sendMessage): the recorder's pause
  * and resume around a fill, and the stop of a developer recording's trace.
  * @typedef {{ ra: 'recorder', cmd: 'pause' | 'resume' } | { ra: 'trace', cmd: 'stop' }} PageMessage
+ */
+
+/**
+ * What the extension keeps under a fixed key of chrome.storage.local, by key. Each key has one reader
+ * and writer module (the comments there say why and for how long), and a key that isn't here (the
+ * per-tab `doneActions:`, `unitForms:` and `keptWork:` records, whose key is built) is read where it
+ * is made. A stored shape changes only through a migration (src/storage-version.js). A get
+ * or set casts what it reads or writes to `Partial<StoredLocal>`, so a value under one of these keys
+ * is checked against it; nothing here runs.
+ * @typedef {object} StoredLocal
+ * @property {any[]} usageLog  the events not yet uploaded, as logged (sidepanel/usage-log.js; also its `usage_lost` marker, which UsageEvent leaves out)
+ * @property {any[]} usageRejected  the events the server refused, each with its `rejectedBecause`
+ * @property {number} usageSeq  the last event number of this computer
+ * @property {string} usageInstall  this copy's random id
+ * @property {Record<string, any>} settings  the panel's switches and the agent's initials
+ * @property {number} storageVersion  the stored data's version (src/storage-version.js)
+ * @property {string} whatsNewSeen  the newest version whose notes were said
+ * @property {string} updateReady  a downloaded version waiting for the extension to reload
+ * @property {{ left?: number, top?: number, width?: number, height?: number }} panelWindow  the popped-out window's last bounds
+ * @property {Record<string, number>} captureCounts  a developer capture's next number, per scenario
+ * @property {any[]} aiPendingDecisions  AI decisions awaiting the agent's approval, as fingerprints
+ * @property {string[]} testIntakes  intakes marked as a test run, newest last
+ * @property {any[]} agentEditedKeys  the keys the agent edited, scoped to an intake and tab
+ * @property {Record<string, number>} intakesSeen  when each intake (by fingerprint) was last loaded
+ * @property {number} keptWorkClear  a Clear of kept work that failed, and the time it covers
+ * @property {unknown} agentDefaults  the agent's defaults profiles, read whole (a shape it doesn't know is none)
+ * @property {boolean} agentDefaultsHidden  the developer hid the agent-defaults feature in this copy
  */

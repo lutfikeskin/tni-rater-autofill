@@ -29,7 +29,7 @@ import { flushSync } from 'react-dom';
 import { defaultsHold, isOwnDefault } from './agent-defaults/store.js';
 import { bindQuoteTab, portalHold, quoteOwnerIssue, releasePortal } from './quote-owner.js';
 import { REPORT, SOURCE } from './messages.js';
-/** @import { CarrierConfig, FillReport, KitFrameResult, PanelMessage } from '../../types.js' */
+/** @import { CarrierConfig, FillReport, KitFrameResult, PanelMessage, StoredLocal, MessageSource } from '../../types.js' */
 
 // ---------------------------------------------------------------------------------------------
 // Filling and capturing
@@ -996,7 +996,7 @@ function scheduleCheckItems() {
 // The page in front changed under the report shown, as the recorder saw it (answers, questions drawn
 // or gone, a step or page shown): its items are checked against it again (checkItems). Registered
 // beside onRecorderMessage; it answers nothing.
-/** @param {PanelMessage} msg @param {chrome.runtime.MessageSender} sender */
+/** @param {PanelMessage} msg @param {MessageSource} sender */
 function noteLiveItems(msg, sender) {
   if (msg?.ra !== 'usage' || sender?.tab?.id !== state.tab?.id || !state.reportFor?.fields) return;
   if (['field_changes', 'new_fields', 'removed_fields', 'step_shown', 'page_view'].includes(msg.event)) scheduleCheckItems();
@@ -1583,7 +1583,7 @@ async function clearMarks() {
 // changed between them. Downloaded only: nothing is uploaded. Alt+Shift+C takes one without
 // leaving the page, e.g. with a dropdown open.
 const captureCountsStore = inExtension
-  ? { get: async () => (await chrome.storage.local.get('captureCounts')).captureCounts, set: (v) => chrome.storage.local.set({ captureCounts: v }) }
+  ? { get: async () => (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get('captureCounts'))).captureCounts, set: (v) => chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ captureCounts: v })) }
   : { get: async () => memory.captureCounts, set: async (v) => { memory.captureCounts = v; } };
 
 // A scenario's next capture number, kept in the extension's settings (local storage, so a scenario

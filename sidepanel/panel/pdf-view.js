@@ -1,6 +1,6 @@
 // The side panel: the intake PDF shown in the panel.
 // One part of the panel; sidepanel.js wires the parts together.
-/** @import { PanelMessage } from '../../types.js' */
+/** @import { PanelMessage, MessageSource } from '../../types.js' */
 import * as pdfjs from '../../lib/pdf.min.mjs';
 import { sourcePlace } from '../../src/intake-source.js';
 import { fillEvents, knownStep } from '../../src/usage.js';
@@ -326,7 +326,7 @@ async function openPdfInTab() {
 // Arriving at a step that is the agent's (stopSteps: GEICO's MVR & CLUE, Payment Information; a
 // move from another step, or a new document on it) is logged as a fill run that stopped, as a stop
 // page is, with the step's name only, once the tab is shown to be this intake's quote.
-/** @param {PanelMessage} msg @param {chrome.runtime.MessageSender} sender */
+/** @param {PanelMessage} msg @param {MessageSource} sender */
 function noteStep(msg, sender) {
   if (msg?.ra !== 'usage' || !['field_changes', 'new_fields', 'page_view', 'step_shown', 'list_shown'].includes(msg.event) || !state.intake || sender.tab?.id !== state.tab?.id) return;
   const carrier = state.tab.carrier;
