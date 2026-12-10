@@ -647,6 +647,33 @@ async function sidePage(query, name) {
   return { tab, run, heard, recorder };
 }
 
+// The agent's own pick in a select2 list (the business description, where a fill's answer failed or
+// is not the one the agent wants): select2 sends only its own jQuery events for it, so the recorder
+// must still call it the agent's (its option's list, select2-<id>-results, names the hidden <select>
+// that sits before the box), and a follow-up fill, with the key the panel then skips, keeps it.
+const AGENT_PICK = 'Accountant';
+async function agentSelect2Pick() {
+  const { tab, run, heard } = await sidePage('view=business-class', 'agent select2 pick');
+  const plan = buildPlan(record, { ...geico, rules: geico.rules.filter((r) => r.field === 'GivePrimaryBusinessDescription'), actions: [] }, {});
+  if (plan.length !== 1) throw new Error(`the business description plan has ${plan.length} steps`);
+  await run('__raterRecorder.rebaseline(); true');
+  await tab.locator('select[id^="Id_GivePrimaryBusinessDescription_"] + .select2-container .select2-selection').click();
+  await tab.locator('.select2-search__field').filter({ visible: true }).first().fill(AGENT_PICK);
+  await tab.locator('.select2-results__option').filter({ hasText: new RegExp(`^${AGENT_PICK}$`) }).click();
+  const shown = () => tab.evaluate(() => window.__geicoMock.values().GivePrimaryBusinessDescription);
+  const picked = await shown();
+  const changes = (await heard()).filter((m) => m.event === 'field_changes').flatMap((m) => m.changes).filter((c) => /GivePrimaryBusinessDescription/.test(c.key));
+  const theirs = changes.filter((c) => c.agent);
+  lines.push(`## Agent's select2 pick · ${JSON.stringify(picked)} · recorder: ${changes.map((c) => `${c.key} agent=${c.agent}`).join(', ') || 'no change reported'}`);
+  if (picked !== AGENT_PICK) fail(`agent select2 pick: the page shows ${JSON.stringify(picked ?? '')}, not ${AGENT_PICK}`);
+  if (!theirs.length) fail(`agent select2 pick: the recorder did not report the agent's pick as theirs (${changes.map((c) => `${c.key} agent=${c.agent}`).join(', ') || 'no change reported'})`);
+  const report = await run(`__raterKit.fill(${JSON.stringify(plan)}, ${JSON.stringify({ replaceChoices: !!geico.replaceChoices, stopSteps: STOP_STEPS, maxRounds: 2, skip: theirs.map((c) => c.key) })})`);
+  const after = await shown();
+  lines.push(`  (follow-up fill: ${JSON.stringify(after)}, filled ${report.filled.length})`);
+  if (after !== AGENT_PICK) fail(`agent select2 pick: a follow-up fill put ${JSON.stringify(after ?? '')} over the agent's ${AGENT_PICK}`);
+  await tab.close();
+}
+
 // W43-27 (TNI, 2026-10-21): GEICO's "Add USDOT Number / Skip" screen after Business & Owner Info
 // (?usdot=ask). Its layout names the screen (stopScreen, as the panel reads it), which the panel says
 // in red, filling nothing there; a fill there all the same reads no step and fills or clicks nothing,
@@ -973,7 +1000,7 @@ try {
 } catch (e) {
   fail(`the run stopped: ${String(e.message).split('\n')[0]}`);
 }
-for (const [phase, name] of [[usdotScreen, 'USDOT screen'], [gatewayZip, 'gateway ZIP'], [slowSelect2, 'slow select2']]) {
+for (const [phase, name] of [[usdotScreen, 'USDOT screen'], [gatewayZip, 'gateway ZIP'], [slowSelect2, 'slow select2'], [agentSelect2Pick, 'agent select2 pick']]) {
   try {
     await phase();
   } catch (e) {
