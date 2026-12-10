@@ -1,13 +1,13 @@
 // The number boxes of the intake (years under own authority, year established, CDL year, vehicle
 // year) read one whole number or one four-digit year, as the box means. Months, ranges, "N+",
-// "since YYYY" and two numbers stay as written: a check names the text and the plan holds every
-// answer that reads it, so the answer is the agent's (never the first digits of the text).
+// "since YYYY" and two numbers stay as written: the plan holds every answer that reads it (and a
+// check names the text, except for the CDL year), so the answer is the agent's, never the first digits.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readIntakeFields } from '../src/intake.js';
-import { checkHolds, normalizeIntake } from '../src/normalize.js';
+import { checkHolds, normalizeIntake, parseEdit } from '../src/normalize.js';
 import { toYear, toYears } from '../src/shared/parse.js';
 import { buildPlan } from '../src/plan.js';
 import { amwins } from '../src/carriers/amwins.js';
@@ -105,4 +105,35 @@ test('checkHolds follows the strict readers', () => {
   assert.equal(checkHolds('year-established.invalid', '2019', 2026), false);
   assert.equal(checkHolds('vehicle-year.invalid', '2019/2020', 2026), true);
   assert.equal(checkHolds('vehicle-year.invalid', '2019', 2026), false);
+});
+
+test('text with no digit in a number box stays blank, as before ("No", "N/A")', () => {
+  for (const text of ['No', 'NO CDL', 'N/A', 'none']) {
+    const { record, warnings } = intake({ drv_cdl_1: 'No', drv_cdl_yr_1: text });
+    assert.equal(record.drivers[0].cdlYear, null, text);
+    assert.ok(!warnings.some((w) => w.code === 'cdl-year.without-cdl'), text);
+    assert.equal(cdlYear(record).filter((s) => s.resolution?.status === 'agent').length, 0, text);
+  }
+  // A blank CDL box with "No" in the year box: no year, so the no-CDL standard still applies.
+  const blankCdl = intake({ drv_cdl_1: '', drv_cdl_yr_1: 'No' });
+  assert.equal(blankCdl.record.drivers[0].cdlYear, null);
+  assert.ok(!blankCdl.warnings.some((w) => w.code === 'cdl.blank-with-year'));
+  assert.equal(intake({ years_experience: 'No authority' }).record.applicant.yearsExperience, null);
+  assert.equal(intake({ year_established: 'N/A' }).record.applicant.yearEstablished, null);
+});
+
+test('a trailing period after a plain number still reads', () => {
+  assert.equal(toYears('5 years.'), 5);
+  assert.equal(toYears('1 yr.'), 1);
+  assert.equal(intake({ years_experience: '15 years.' }).record.applicant.yearsExperience, 15);
+});
+
+test("an agent's panel edit reads the number boxes as strictly as the intake", () => {
+  assert.equal(parseEdit('int', '6 months', 'applicant.yearsExperience'), '6 months');
+  assert.equal(parseEdit('int', '5 years', 'applicant.yearsExperience'), 5);
+  assert.equal(parseEdit('int', '2019/2020', 'applicant.yearEstablished'), '2019/2020');
+  assert.equal(parseEdit('int', '2019', 'applicant.yearEstablished'), 2019);
+  assert.equal(parseEdit('int', '10 yrs', 'drivers[0].cdlYear'), '10 yrs');
+  assert.equal(parseEdit('int', '2012', 'drivers[0].cdlYear'), 2012);
+  assert.equal(parseEdit('int', '3 units'), 3);
 });

@@ -62,7 +62,7 @@ export function toYear(v) {
 // null. Not months, a range ("3-5"), "N+" or two numbers: the caller keeps that text as written.
 export function toYears(v) {
   const s = clean(typeof v === 'number' ? String(v) : v);
-  const m = s?.match(/^(\d+)(?:\s*(?:years?|yrs?))?$/i);
+  const m = s?.match(/^(\d+)(?:\s*(?:years?|yrs?))?\.?$/i);
   return m ? Number(m[1]) : null;
 }
 

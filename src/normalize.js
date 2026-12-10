@@ -311,6 +311,8 @@ const CLAIMS_CLEAN = /^(?:all\s+)?clean(?:\s+(?:record|mvr|driving\s+record))?\.
 // Also "New authority", "Brand new" and "New venture", as the whole answer, in any case, with a
 // final period (TNI, 2026-10-26: answer to PR question, R15); "new trucks" or "New authority
 // pending" is not 0.
+// Text with no digit in a number box ("No", "N/A", "none") was never read as a number: it stays blank, as before.
+const withDigit = (t) => (t && /\d/.test(t) ? t : null);
 const NEW_AUTHORITY = /^(?:(?:brand[\s-]+)?new|new[\s-]+(?:authority|venture))\.?$/i;
 
 // Years in business stated in the notes, read when the form gives no year established (TNI,
@@ -853,7 +855,7 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
       // also "New authority", "Brand new" and "New venture" (R15).
       // Anything else that isn't one whole number of years ("6 months", "3-5", "5+") stays as written
       // for the agent (years-experience.invalid, and the plan holds the answers that read it).
-      yearsExperience: NEW_AUTHORITY.test(txt('years_experience') ?? '') ? 0 : toYears(raw.years_experience) ?? txt('years_experience'),
+      yearsExperience: NEW_AUTHORITY.test(txt('years_experience') ?? '') ? 0 : toYears(raw.years_experience) ?? withDigit(txt('years_experience')),
       applicationDate: toDate(raw.date_of_application),
     },
     garaging: null,
@@ -931,7 +933,7 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
     else { a.fein = txt('fein'); check('fein.invalid', 'applicant.fein', `"${a.fein}" should be 9 digits.`); }
   }
   // One four-digit year, 1900 to this year; anything else ("since 2019", "2019/2020", 1850) stays as written.
-  if (txt('year_established')) {
+  if (withDigit(txt('year_established'))) {
     const est = toYear(raw.year_established);
     if (est != null && est >= 1900 && est <= year) { a.yearEstablished = est; a.yearsInBusiness = year - est; }
     else { a.yearEstablished = txt('year_established'); check('year-established.invalid', 'applicant.yearEstablished', `"${txt('year_established')}" isn't a valid year.`); }
@@ -964,7 +966,7 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
     const name = splitName(boxes.first, boxes.last);
     const d = {
       first: name.first, middle: name.middle, last: name.last, suffix: name.suffix, dob: null, licenseNumber: null,
-      licenseState: txt(`drv_state_${n}`), cdl: yesNo(raw[`drv_cdl_${n}`]), cdlYear: toYear(raw[`drv_cdl_yr_${n}`]) ?? txt(`drv_cdl_yr_${n}`),
+      licenseState: txt(`drv_state_${n}`), cdl: yesNo(raw[`drv_cdl_${n}`]), cdlYear: toYear(raw[`drv_cdl_yr_${n}`]) ?? withDigit(txt(`drv_cdl_yr_${n}`)),
       maritalStatus: txt(MARITAL_FIELDS[i]),
       // Not on the intake (schema NOT_ON_INTAKE): the agent's to set.
       gender: null,
@@ -1244,12 +1246,13 @@ export function noNumberEdit(intake, path) {
 // Parses a value typed into the review panel, according to the field's kind. A state is saved as
 // its code ("Florida" → "FL"; TNI, 2026-11-03: the carriers' state rules read only the code); text
 // that isn't a state stays, upper-cased, like an unreadable date or amount.
-export function parseEdit(kind, text) {
+export function parseEdit(kind, text, path = '') {
   const s = String(text ?? '').trim();
   if (s === '') return null;
   switch (kind) {
     case 'bool': return s === 'true' ? true : s === 'false' ? false : null;
-    case 'int': return toInt(s) ?? s;
+    // The number boxes the intake reads strictly (toYears, toYear) read an agent's edit the same way.
+    case 'int': return (path === 'applicant.yearsExperience' ? toYears(s) ?? s : /^(applicant\.yearEstablished|drivers\[\d+\]\.cdlYear)$/.test(path) ? toYear(s) ?? s : toInt(s) ?? s);
     case 'money': return toMoney(s) ?? s;
     case 'date': return toDate(s) ?? s;
     case 'state': return stateCode(s) ?? s.toUpperCase();

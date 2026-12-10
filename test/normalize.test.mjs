@@ -1611,7 +1611,7 @@ test('"NEW" in years under own authority is 0 years (W44-15)', () => {
   // Counterexamples: other words are still not a number, and a blank stays blank.
   for (const box of ['new trucks', 'Newark', 'abc']) {
     const other = normalizeIntake({ ...raw, years_experience: box }, W44);
-    assert.equal(other.record.applicant.yearsExperience, box, `${box}: stays as written, for the agent`);
+    assert.equal(other.record.applicant.yearsExperience, null, box);
     assert.ok(other.warnings.some((x) => x.code === 'years-experience.invalid'), box);
   }
   assert.equal(normalizeIntake({ ...raw, years_experience: '' }, W44).record.applicant.yearsExperience, null);
@@ -2350,7 +2350,7 @@ test('"New authority", "Brand new" and "New venture" in years under own authorit
   // Counterexamples: "new" in a longer answer or a sentence is not 0.
   for (const box of ['new trucks', 'Brand new trucks', 'New authority pending', 'new venture soon', 'Not new']) {
     const r = normalizeIntake({ ...raw, years_experience: box }, W44);
-    assert.equal(r.record.applicant.yearsExperience, box, `${box}: stays as written, for the agent`);
+    assert.equal(r.record.applicant.yearsExperience, null, box);
     assert.ok(r.warnings.some((x) => x.code === 'years-experience.invalid'), box);
     assert.ok(!r.warnings.some((x) => x.code === 'years-experience.new'), box);
   }
