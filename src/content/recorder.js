@@ -180,12 +180,20 @@
     const wrapper = closestOwn(target, 'fieldWrap');
     const nested = wrapper?.querySelector?.('input, select, textarea');
     if (isControl(nested)) return nested;
-    // A select2 option: its <select> sits before its box, so no owner below holds it. The list is
-    // select2-<id>-results, over #<id> (as pagekit's guardEdits reads it).
-    const drawnId = target?.closest?.('.select2-results__option')?.closest?.('.select2-results__options')?.id;
-    const drawn = /^select2-(.+)-(?:results|container)$/.exec(drawnId ?? '');
-    const drawnSelect = drawn ? document.getElementById?.(drawn[1]) : null;
-    if (drawnSelect?.tagName?.toUpperCase() === 'SELECT') return drawnSelect;
+    // A select2 option (the pick sends only select2's own jQuery events): its list, drawn at the end
+    // of the page, is select2-<id>-results, and its <select> sits before the box, which holds no
+    // input, so the owners below miss it. #<id>, else the <select> before the box that owns the
+    // open list (aria-owns), as pagekit's guardEdits reads it.
+    const drawn = target?.closest?.('.select2-results__option')?.closest?.('.select2-results__options[id]');
+    if (drawn) {
+      const own = (el) => (el?.tagName?.toUpperCase() === 'SELECT' && /\bselect2-hidden-accessible\b/.test(String(el.className ?? '')) ? el : null);
+      const named = own(document.getElementById?.(/^select2-(.+)-results$/.exec(drawn.id ?? '')?.[1] ?? ''));
+      if (named) return named;
+      const box = [...(document.querySelectorAll?.('.select2-selection[aria-owns]') ?? [])]
+        .find((b) => String(b.getAttribute?.('aria-owns') ?? '').split(/\s+/).includes(drawn.id));
+      const boxed = own(box?.closest?.('.select2-container')?.previousElementSibling);
+      if (boxed) return boxed;
+    }
     const listOption = target?.closest?.(withOwn('[role=option]', 'options'));
     const popup = listOption?.closest?.(withOwn('[role=listbox]', 'lists'));
     if (popup) {
@@ -198,9 +206,6 @@
           const ownerControl = isControl(owner) ? owner : owner.querySelector?.('input, select, textarea');
           if (isControl(ownerControl)) return ownerControl;
         }
-        const listed = /^select2-(.+)-(?:results|container)$/.exec(popupId);
-        const listedSelect = listed ? document.getElementById?.(listed[1]) : null;
-        if (listedSelect?.tagName?.toUpperCase() === 'SELECT') return listedSelect;
       }
       // ExtJS often leaves the combo input focused while the option popup receives the click.
       const focused = document.activeElement;

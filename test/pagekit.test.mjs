@@ -202,6 +202,12 @@ class FakeNode {
     return siblings[siblings.indexOf(this) + 1] ?? null;
   }
 
+  get previousElementSibling() {
+    const siblings = this.parentElement?.children ?? [];
+    const i = siblings.indexOf(this);
+    return i > 0 ? siblings[i - 1] : null;
+  }
+
   append(...nodes) {
     for (const node of nodes) {
       if (!node) continue;
@@ -6410,57 +6416,80 @@ for (const ownership of ['focused', 'aria-controls', 'aria-owns']) {
   });
 }
 
-// select2 draws its list in a dropdown at the end of the body, over a hidden <select> that sits
-// before its box. The pick sends only select2's own jQuery events, so the edit guard sees only the
-// pointer on the option, and its box (the combobox span) holds no input to name. 4.0 names the list
-// from the box with aria-owns, 4.1 with aria-controls (the select is named by neither).
-const select2Page = (h, { ownedBy }) => {
+// select2's markup by release, from its sources: the open list is drawn at the end of the page as
+// select2-<id>-results (<id> the <select>'s, less `: . [ ] ,`), its box right after the hidden
+// <select>, holding no input, and the dropdown's search box has focus. The box names the open list
+// with aria-owns (4.1 also names its shown text, select2-<id>-container, with aria-controls). Up to
+// 4.0.8 the list is a tree of treeitems; from 4.0.9 a listbox of options that its search box names
+// too (aria-controls), so the guard took that box for the option's control. An option in an optgroup
+// sits in a nested list without an id. The pick sends only select2's own jQuery events.
+const SELECT2_PAGES = {
+  '4.0.5': { tree: true },
+  '4.0.13': {},
+  '4.1.0': { controls: true },
+  '4.0.13, an option in an optgroup': { grouped: true },
+  '4.0.13, an id select2 changed': { id: 'model.year' },
+};
+const select2Page = (h, { tree = false, controls = false, grouped = false, id = 'year' } = {}) => {
+  const listId = `select2-${id.replace(/[:.[\],]/g, '')}-results`;
   const year = new SelectNode([{ text: 'Select', value: '' }, { text: '2024', value: '2024' }, { text: '2025', value: '2025' }],
-    { id: 'year', ariaLabel: 'Year', className: 'select2-hidden-accessible' });
-  const box = new FakeNode('span', { className: 'select2 select2-container' });
-  const combo = new FakeNode('span', { className: 'select2-selection select2-selection--single', role: 'combobox',
-    attrs: { [ownedBy]: 'select2-year-results' } });
-  box.append(combo);
+    { id, ariaLabel: 'Year', className: 'select2-hidden-accessible' });
+  const box = new FakeNode('span', { className: 'select2 select2-container select2-container--open' });
+  box.append(new FakeNode('span', { className: 'select2-selection select2-selection--single', role: 'combobox',
+    attrs: { 'aria-owns': listId, ...(controls ? { 'aria-controls': listId.replace(/-results$/, '-container') } : {}) } }));
+  const search = makeInput({ type: 'search', className: 'select2-search__field', attrs: tree ? {} : { 'aria-controls': listId } });
+  const list = new FakeNode('ul', { id: listId, className: 'select2-results__options', role: tree ? 'tree' : 'listbox' });
+  const option = new FakeNode('li', { className: 'select2-results__option', role: tree ? 'treeitem' : 'option', textContent: '2025' });
+  if (grouped) {
+    const group = new FakeNode('li', { className: 'select2-results__option', role: 'group' });
+    const nested = new FakeNode('ul', { className: 'select2-results__options select2-results__options--nested' });
+    nested.append(option);
+    group.append(nested);
+    list.append(group);
+  } else list.append(option);
   const dropdown = new FakeNode('span', { className: 'select2-container select2-container--open' });
-  const list = new FakeNode('ul', { id: 'select2-year-results', className: 'select2-results__options', role: 'listbox' });
-  const option = new FakeNode('li', { className: 'select2-results__option', role: 'option', textContent: '2025' });
-  list.append(option); dropdown.append(list);
+  dropdown.append(search, list);
   h.document.body.append(year, box, dropdown);
+  h.document.activeElement = search;
   return { year, option };
 };
 
-for (const ownedBy of ['aria-owns', 'aria-controls']) {
-  for (const trusted of [true, false]) {
-    test(`a select2 pick (${ownedBy}) ${trusted ? 'by the agent protects its list and halts later answers' : 'by the fill\'s own driver (untrusted) is nobody\'s edit'}`, async () => {
-      const h = harness({ ext: true });
-      const first = addExtText(h, 'first', '1001', { ref: 'Test.first', caption: 'First' });
-      const { year, option } = select2Page(h, { ownedBy });
-      const later = addExtText(h, 'later', '1003', { ref: 'Test.later', caption: 'Later' });
-      const report = await h.kit.fill([], { maxRounds: 1 });
-      const key = (label) => report.unknown.find((x) => x.label === label).key;
-      first.input.addEventListener('input', () => {
-        option.dispatchEvent({ type: 'pointerdown', target: option, isTrusted: trusted });
-        // select2 sets the <select> and tells only its jQuery listeners: no input or change event.
-        year.value = '2025';
-      });
-      const results = JSON.parse(JSON.stringify(await h.kit.answer([
-        { key: key('First'), label: 'First', value: 'AI first' },
-        { key: key('Year'), label: 'Year', value: '2024' },
-        { key: key('Later'), label: 'Later', value: 'AI later' },
-      ])));
-      const yearResult = results.find((r) => r.key === key('Year'));
-      if (trusted) {
-        assert.equal(year.value, '2025', 'the agent\'s pick stays');
-        assert.equal(yearResult.protected, true);
-        assert.equal(later.input.value, '');
-        assert.match(results.at(-1).reason, /agent edit interrupted/);
-      } else {
-        assert.notEqual(yearResult.protected, true, 'an untrusted pick is not the agent\'s');
-        assert.equal(later.input.value, 'AI later');
-      }
-    });
-  }
+// The pointer on an option while the AI answers go in (isTrusted: the agent's, else a script's).
+async function select2Pick(markup, isTrusted) {
+  const h = harness({ ext: true });
+  const first = addExtText(h, 'first', '1001', { ref: 'Test.first', caption: 'First' });
+  const { year, option } = select2Page(h, markup);
+  const later = addExtText(h, 'later', '1003', { ref: 'Test.later', caption: 'Later' });
+  const report = await h.kit.fill([], { maxRounds: 1 });
+  const key = (label) => report.unknown.find((x) => x.label === label).key;
+  first.input.addEventListener('input', () => {
+    option.dispatchEvent({ type: 'pointerdown', target: option, isTrusted });
+    // select2 sets the <select> and tells only its jQuery listeners: no input or change event.
+    year.value = '2025';
+  });
+  const results = JSON.parse(JSON.stringify(await h.kit.answer([
+    { key: key('First'), label: 'First', value: 'AI first' },
+    { key: key('Year'), label: 'Year', value: '2024' },
+    { key: key('Later'), label: 'Later', value: 'AI later' },
+  ])));
+  return { picked: year.value, later: later.input.value, results, year: results.find((r) => r.key === key('Year')) };
 }
+
+for (const [release, markup] of Object.entries(SELECT2_PAGES)) {
+  test(`a select2 pick by the agent (${release}) protects its list and halts later answers`, async () => {
+    const { picked, later, results, year } = await select2Pick(markup, true);
+    assert.equal(picked, '2025', 'the agent\'s pick stays');
+    assert.equal(year.protected, true);
+    assert.equal(later, '');
+    assert.match(results.at(-1).reason, /agent edit interrupted/);
+  });
+}
+
+test('a select2 pick a script pressed (untrusted) is nobody\'s edit', async () => {
+  const { later, year } = await select2Pick(SELECT2_PAGES['4.0.13'], false);
+  assert.notEqual(year.protected, true);
+  assert.equal(later, 'AI later');
+});
 
 test('a detached dropdown pick while waiting before Continue stops navigation', async () => {
   const h = harness({ ext: true });
@@ -9978,6 +10007,27 @@ test('a slow select2 list: a dropped press is made once more, a list still drawi
   assert.equal(side.presses, 2);
   assert.deepEqual(plain([side.took, list.value]), [[], '']);
   assert.equal(report.failed[0]?.code, 'widget.unavailable');
+});
+
+// The fill's own select2 pick is a script's press, typing and click (untrusted): never the agent's,
+// also as the agent presses the list's box (opening a list picks nothing).
+test('the fill\'s own select2 pick is nobody\'s edit, also as the agent presses the list\'s box', async () => {
+  const h = harness({ adapter: 'geico', pathname: '/quote' });
+  geicoBar(h, 'Business Class & USDOT');
+  const description = geicoList('GivePrimaryBusinessDescription', 64504, 'Please choose what best describes the customer\'s business.',
+    [{ text: 'Please Select', value: '' }, { text: 'Food Truck', value: '311' }, { text: 'For Hire Trucking', value: '412' }]);
+  const side = geicoSelect2(h, description);
+  const box = h.document.querySelector('.select2-selection');
+  let agentPresses = 0;
+  box.addEventListener('mousedown', (e) => {
+    if (e.isTrusted) return;
+    agentPresses += 1;
+    box.dispatchEvent({ type: 'pointerdown', target: box, isTrusted: true });
+  });
+  const describe = [{ id: 'desc', field: 'GivePrimaryBusinessDescription', path: 'geico.qGivePrimaryBusinessDescription', name: 'Business description', kind: 'choice', value: 'For Hire Trucking' }];
+  const report = await h.kit.fill(describe, { maxRounds: 3, replaceChoices: true });
+  assert.deepEqual(plain([agentPresses, side.took, description.value, report.halted, report.protectedKeys, report.filled.length]),
+    [1, ['For Hire Trucking'], '412', false, [], 1]);
 });
 
 // W43-37, Progressive Add Driver (FL, 2026-10-22): the form for the driver Progressive already had
