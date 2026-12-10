@@ -191,7 +191,7 @@ test('signals counts the Continues pressed with another Continue on the page, by
   events.push(run('a3', { ambiguousContinue: { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false } }));
   events.push(run('a4', {}));
   const s = signals(events, { since: '2026-10-06' });
-  assert.deepEqual(s.ambiguousContinues, [['progressive Rates: 2 buttons, 1 in a dialog (the pressed one too)', 2], ['progressive Rates: 2 buttons, 1 same-form pair', 1]]);
+  assert.deepEqual(s.ambiguousContinues, [['progressive Rates: 2 buttons, 1 in a dialog (the pressed one too)', 2], ['progressive Rates: 2 buttons, 1 same-words pair', 1]]);
   assert.match(markdown(s), /2 runs · progressive Rates: 2 buttons, 1 in a dialog \(the pressed one too\)/);
   assert.deepEqual(s.restricted, []);
   assert.deepEqual(signals(week(), { since: '2026-10-06' }).ambiguousContinues, []);

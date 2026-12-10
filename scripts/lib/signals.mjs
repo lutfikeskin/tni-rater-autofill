@@ -398,7 +398,7 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
   for (const r of allRuns) {
     const a = r.ambiguousContinue;
     if (!a || !Number.isSafeInteger(a.n)) continue;
-    const kinds = [a.dialog ? `${a.dialog} in a dialog${a.clickedDialog ? ' (the pressed one too)' : ''}` : '', a.form ? `${a.form} in another form` : '', a.pair ? `${a.pair} same-form pair` : ''].filter(Boolean);
+    const kinds = [a.dialog ? `${a.dialog} in a dialog${a.clickedDialog ? ' (the pressed one too)' : ''}` : '', a.form ? `${a.form} in another form` : '', a.pair ? `${a.pair} same-words pair` : ''].filter(Boolean);
     tally(ambiguousContinues, `${r.carrier} ${r.page}: ${a.n} buttons${kinds.length ? `, ${kinds.join(', ')}` : ''}`);
   }
   const restricted = [...actions].filter(([a]) => clickedAction(a));

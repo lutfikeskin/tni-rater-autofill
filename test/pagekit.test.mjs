@@ -10112,13 +10112,16 @@ test('a Continue with another separate Continue on the page is pressed as before
   assert.deepEqual([r.clicked, r.seen], [[1, 0], { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: false }]);
   // A nested pair (a link wrapping its button) is one button; so is a single Continue: nothing logged.
   r = await press((h) => {
-    const outer = new FakeNode('a', { textContent: '' });
+    const outer = new FakeNode('a', { textContent: 'Continue' });
     const inner = new FakeNode('button', { textContent: 'Continue' });
     outer.append(inner);
     h.document.body.append(outer);
-    return [inner];
+    return [outer, inner];
   });
-  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1], undefined]);
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[0, 1], undefined]);
+  // More Continues than the log keeps (a long pager of Next links): counted up to 50, not dropped.
+  r = await press((h) => Array.from({ length: 60 }, () => addButton(h, 'Continue')));
+  assert.deepEqual([r.clicked[0], r.report.ambiguousContinue?.n, r.report.ambiguousContinue?.pair], [1, 50, 50]);
   r = await press((h) => [addButton(h, 'Continue')]);
   assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1], undefined]);
   // A second button that is not Continue, or is disabled, or hidden by `notWithin`, is no other.

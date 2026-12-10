@@ -140,12 +140,14 @@ export function advanceAmbiguity(pattern, options = {}) {
   const form = formOf(best);
   const words = wordsOf(best);
   // dialog: the buttons in a dialog or modal, the pressed one too; form: others in a different form
-  // (or outside one); pair: others in the same form with the same words (a top and bottom bar).
-  const tally = { n: others.length + 1, dialog: separate.filter((s) => insideOf(s, DIALOG)).length, form: 0, pair: 0, clickedDialog: insideOf(best, DIALOG) };
+  // (or outside one); pair: others in the same form (or all outside one) with the same words (a top and
+  // bottom bar). Others in the same form with other words are in n only.
+  // The log keeps counts up to 50 (src/usage.js), so a long pager of Next links is clamped, not dropped.
+  const tally = { n: Math.min(50, others.length + 1), dialog: Math.min(50, separate.filter((s) => insideOf(s, DIALOG)).length), form: 0, pair: 0, clickedDialog: insideOf(best, DIALOG) };
   for (const o of others) {
     if (tally.clickedDialog || insideOf(o, DIALOG)) continue; // across a dialog, the form and the words say nothing
-    if (formOf(o) !== form) tally.form++;
-    else if (wordsOf(o) === words) tally.pair++;
+    if (formOf(o) !== form) tally.form = Math.min(50, tally.form + 1);
+    else if (wordsOf(o) === words) tally.pair = Math.min(50, tally.pair + 1);
   }
   return tally;
 }
