@@ -1511,7 +1511,10 @@
  * @property {Set<number>} [layoutReadyTabs]
  * @property {Set<number>} [layoutNewTabs]
  * @property {Map<number, number>} [viewTabs]
- * @property {Map<number, string>} [portalTabs]  tabs a rater's logo opened (quote-owner.js openPortal) -> the page opened: nothing fills there by itself
+ * @property {Map<number, string>} [portalTabs]  tabs a rater's logo or Open all raters opened (quote-owner.js openPortal) -> the page opened: nothing fills there by itself
+ * @property {Map<number, string>} [tabUrls]  tab id -> its address as Chrome last said it (tab.js noteTabUrl), for the board of the client's raters
+ * @property {import('./sidepanel/panel/rater-board.js').Board | null} [board]  the board of the client's raters (coordinator.js renderBoard)
+ * @property {boolean} [boardOpen]  the board's rows shown, else its one-line summary
  * @property {any} [layoutLatest]
  * @property {number} [layoutErrors]
  * @property {Set<string>} [layoutErrorsLogged]

@@ -8,9 +8,9 @@ import { inExtension, popped } from './panel/env.js';
 import { $, FILLS_HELD_NOTE, fillsHeld, migrateStoredData, restoreAiPending, state, storageSaid, store, forgetKeptWork, keptWorkCleared, forgetJournals, whenFrameLate } from './panel/core.js';
 import { loadFile, logProfile, logSettings, markTestRun, save } from './panel/intake.js';
 import { closeSettings, firstView, jumpTo, openSettings, pickUnit, render, setAllAnswers, setChecksAll, setFilter, setView, showEmpty } from './panel/record.js';
-import { onTabUpdated, refreshTab } from './panel/tab.js';
+import { learnTabUrls, onTabUpdated, refreshTab, showTab } from './panel/tab.js';
 import { ensureRecorder, flushPendingTextChanges, onRecorderMessage, pageOf } from './panel/usage.js';
-import { dismissState, dropReports, holdLayouts, inheritQuoteState, renderSteps, scrollBehavior, showPast, stopFill } from './panel/coordinator.js';
+import { dismissState, dropReports, holdLayouts, inheritQuoteState, renderBoard, renderSteps, scrollBehavior, showPast, stopFill } from './panel/coordinator.js';
 import { captureFromShortcut, capturePage, checkItems, clearMarks, fillPage, lookRight, noteLiveItems, refreshAnswers, resumeHeldFill, rowActs, showNextNeed, toggleRow } from './panel/fill.js';
 import { discardUnfinished, noteCaptured, noteRecording, onTraceMessage, recordedTabRemoved, recordedTabUpdated, recoverRecording, renderUnfinished, startRecording, stopRecording, toggleRecording } from './panel/dev-recording.js';
 import { aiActs, renderAiSettings, reviewIntake } from './panel/assistant.js';
@@ -36,7 +36,11 @@ import { mountSiteRule } from './panel/rule-view.jsx';
 import { mountSetup } from './panel/home-view.jsx';
 import { mountRecordingLine, mountSettings } from './panel/settings-view.jsx';
 import { answerDefaults, defaultsActs, loadDefaults, onDefaultsAnswer, setDefaultsShown } from './panel/agent-defaults/store.js';
-import { forgetQuoteTab, noteNewTab, openPortal, restoreQuoteOwners } from './panel/quote-owner.js';
+import { forgetQuoteTab, noteNewTab, openAllRaters, openPortal, restoreQuoteOwners, whenQuoteTabsChange } from './panel/quote-owner.js';
+import { mountBoard } from './panel/board-view.jsx';
+import { panelStore } from './panel/state-store.js';
+import { ratersFor } from '../src/carriers.js';
+import { productOf } from '../src/products.js';
 import { fileReplacer } from './panel/file-drop.js';
 import { showWhatsNew } from './panel/whats-new.js';
 import { showUpdateReady } from './panel/update-ready.js';
@@ -135,6 +139,18 @@ function wire() {
   // A rater's logo on the "open a rater" card opens its agent site in a new tab, where nothing fills
   // by itself (quote-owner.js openPortal).
   mountCards($('cards-root'), { portal: (url) => { if (inExtension) openPortal(url); } });
+  // The client's raters: a row brings that tab to the front (as the agent's own tab switch); Open all
+  // raters opens the agent site of each rater with no tab for this client yet, behind this one, held
+  // as a logo's is (quote-owner.js openAllRaters): never a click, a sign-in or a quote started.
+  mountBoard($('board-root'), {
+    show: (tabId) => { if (inExtension) showTab(tabId); },
+    openAll: () => {
+      const toOpen = new Set(state.board?.toOpen ?? []);
+      if (inExtension && toOpen.size) openAllRaters(ratersFor(productOf(state.intake?.record)).filter((r) => toOpen.has(r.id)));
+    },
+  });
+  whenQuoteTabsChange(renderBoard);
+  panelStore.subscribe((now, was) => { if (now.steps !== was.steps || now.dock !== was.dock || now.intake !== was.intake) renderBoard(); });
   mountPickers($('pickers'), { pick: (list, i) => pickUnit(list, i) });
   setJumpToPath((path) => jumpTo(path));
   mountReview($('review-root'), {
@@ -323,6 +339,8 @@ async function init() {
   showWhatsNew();
   showUpdateReady();
   await refreshTab();
+  // Where the tabs the board of the client's raters may list are now (a panel opened again with them open).
+  await learnTabUrls().catch(() => {});
 }
 
 // The panel opened again: an intake whose New quote failed still holds its fills (fillsHeld, also

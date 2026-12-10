@@ -8,7 +8,7 @@ import { firstUnits } from './intake.js';
 import { renderPickers } from './record.js';
 import { ensureRecorder, flushPendingTextChanges, pageOf } from './usage.js';
 import { issueSaid, renderSite, scheduleLayout, seedQuoteState } from './coordinator.js';
-import { noteQuoteTab } from './quote-owner.js';
+import { noteQuoteTab, noteTabUrl } from './quote-owner.js';
 import { noteFollowed } from './dev-recording.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -215,12 +215,37 @@ function quoteHere() {
   return refreshTab();
 }
 
-// "Back to <carrier>": the quote tab in front again, in its own window.
-function backToQuote() {
-  const { id, windowId } = state.tab ?? {};
+// A tab in front again, in its own window (focused when it isn't the one the agent is in). Only the
+// browser's tab switch: the panel then follows it as any switch of the agent's (refreshTab), with
+// the same holds on what fills by itself.
+/** @param {number | undefined} id @param {number | undefined} [windowId] */
+function focusTab(id, windowId) {
   if (!Number.isInteger(id)) return;
   chrome.tabs.update(id, { active: true }).catch(() => {});
   if (Number.isInteger(windowId) && windowId !== state.lookingAt?.windowId) chrome.windows.update(windowId, { focused: true }).catch(() => {});
 }
 
-export { onTabUpdated, quoteHere, refreshTab };
+// "Back to <carrier>": the quote tab in front again, in its own window.
+function backToQuote() {
+  focusTab(state.tab?.id, state.tab?.windowId);
+}
+
+// A row of the board of the client's raters: that tab in front, in its own window.
+/** @param {number} id */
+async function showTab(id) {
+  const tab = await chrome.tabs.get(id).catch(() => null);
+  if (tab) focusTab(id, tab.windowId);
+}
+
+// Where each tab the board may list is, for a panel opened with tabs already open (restoreQuoteOwners):
+// Chrome tells only what changes from now on.
+async function learnTabUrls() {
+  if (!inExtension) return;
+  const ids = new Set([...state.quoteOwners.keys(), ...state.portalTabs.keys(), ...state.quoteEntries]);
+  for (const id of ids) {
+    const tab = await chrome.tabs.get(id).catch(() => null);
+    noteTabUrl(id, tab?.url || tab?.pendingUrl);
+  }
+}
+
+export { learnTabUrls, onTabUpdated, quoteHere, refreshTab, showTab };

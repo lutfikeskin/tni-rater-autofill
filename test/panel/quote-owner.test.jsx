@@ -3,7 +3,8 @@ import { carrierForUrl } from '../../src/carriers.js';
 import { state, store } from '../../sidepanel/panel/core.js';
 import { fillPage } from '../../sidepanel/panel/fill.js';
 import { scheduleAutoFill, showOwnerNote } from '../../sidepanel/panel/coordinator.js';
-import { bindQuoteTab, forgetQuoteTab, noteNewTab, noteQuoteClick, noteQuoteTab, openPortal, portalHold, quoteOwnerIssue, restoreQuoteOwners, settleQuoteEntries } from '../../sidepanel/panel/quote-owner.js';
+import { bindQuoteTab, forgetQuoteTab, noteNewTab, noteQuoteClick, noteQuoteTab, openAllRaters, openPortal, portalHold, quoteOwnerIssue, restoreQuoteOwners, settleQuoteEntries } from '../../sidepanel/panel/quote-owner.js';
+import { ratersFor } from '../../src/carriers.js';
 
 // Audit 2026-11-07 FLOW-03: the agent loads client B while client A's Progressive quote is still open
 // in a tab (to email or print it). Every automatic fill (a page as it opens, a follow-up, a held
@@ -186,7 +187,7 @@ test('a panel opened again keeps whose quote each tab is (storage.session)', asy
   await restoreQuoteOwners();
   expect(state.quoteOwners.get(7)).toBe('A');
   expect([...state.quoteEntries]).toEqual([9]);
-  expect(await store.get('quoteOwners')).toEqual({ owners: { 7: 'A' }, entries: [9] });
+  expect(await store.get('quoteOwners')).toEqual({ owners: { 7: 'A' }, entries: [9], portals: {} });
 });
 
 // Review of #468 (CodeRabbit): a rater's logo opens its agent home page, and AmWINS' is Commercial
@@ -699,4 +700,50 @@ test('GEICO: the click\'s message may reach the panel after the new tab was crea
   noteQuoteClick(1, 'Start Quote', GATEWAY);
   for (const url of [GEICO_DASHBOARD, GEICO_QUOTE, GEICO_ROOT, GEICO_QUOTE]) noteQuoteTab(2, url);
   expect(state.quoteOwners.get(2)).toBe('A');
+});
+
+// Open all raters (2026-12-10): each rater of the intake's product with no tab yet opens its agent home
+// page behind the tab in front, held as a logo's tab is: nothing fills there by itself, and nothing is
+// clicked, signed in or started. The holds outlive a panel opened again (the maintainer, 2026-12-10).
+test('Open all raters opens each agent home page behind, held, and the holds outlive a panel opened again', async () => {
+  const created = [];
+  const scripted = [];
+  const chromeBefore = globalThis.chrome;
+  let next = 20;
+  /** @type {any} */
+  const tabs = { ...chromeBefore?.tabs, create: async (props) => { created.push(props); return { id: next++, url: props.url }; } };
+  /** @type {any} */
+  const scripting = new Proxy({}, { get: (_, k) => (...args) => { scripted.push([k, args]); return Promise.resolve([]); } });
+  globalThis.chrome = { ...chromeBefore, tabs, scripting };
+  try {
+    state.intake = intake('C');
+    const raters = ratersFor('commercial-auto');
+    await openAllRaters(raters);
+    expect(created).toEqual(raters.map((r) => ({ url: r.display.portalUrl, active: false })));
+    expect(scripted).toEqual([]);
+    for (const [i, r] of raters.entries()) {
+      noteNewTab({ id: 20 + i, url: '', pendingUrl: r.display.portalUrl });
+      onTab(20 + i, r.display.portalUrl);
+      expect(portalHold()).toBe(true);
+      const opening = fillPage({ auto: 'page' });
+      expect(state.filling).toBe(false);
+      await opening;
+    }
+    // None of them is this client's quote: binding stays the agent's start.
+    expect([...state.quoteOwners.keys()]).toEqual([]);
+    // A panel opened again: the holds come back from storage.session.
+    const held = [...state.portalTabs];
+    state.portalTabs.clear();
+    await restoreQuoteOwners();
+    expect([...state.portalTabs]).toEqual(held);
+    onTab(20, raters[0].display.portalUrl);
+    expect(portalHold()).toBe(true);
+    // A tab closed forgets its hold in storage too.
+    forgetQuoteTab(20);
+    expect(Object.keys((await store.get('quoteOwners')).portals)).not.toContain('20');
+  } finally {
+    globalThis.chrome = chromeBefore;
+    state.portalTabs.clear();
+    state.tabUrls.clear();
+  }
 });
