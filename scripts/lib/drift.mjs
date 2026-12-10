@@ -20,7 +20,8 @@ import { reportsOf } from './carrier-reports.mjs';
 
 const DAY = 24 * 3600 * 1000;
 
-// Proposed, for the maintainer to tune (tuned on three weeks of the store channel, 2026-12-10).
+// Proposed, for the maintainer to tune. On three weeks of the store channel (to 2026-12-10) these
+// raised nothing: they are conservative, checked for quiet, and loosened a step if more is wanted.
 export const DRIFT = {
   // "Recent" is the last this many days; "before" is every visit earlier.
   recentDays: 3,
@@ -29,6 +30,9 @@ export const DRIFT = {
   minRecent: 5,
   // Visits to the page before them, at least: a page seen a handful of times has no history.
   minBefore: 15,
+  // Distinct installs among the recent visits, at least (as a fill's pageChanged asks for 2): one
+  // agent's odd run is not the carrier's page.
+  minInstalls: 2,
   // A question counts as always there when it showed on at least this share of the earlier visits.
   minRate: 0.9,
   // An option counts as always (or newly) there when it showed on at least this share of a period's
@@ -81,7 +85,7 @@ function visitsOf(events, tests, only) {
     if (Number.isNaN(t)) continue;
     const page = e.step ? `${e.page} › ${layoutStep(e)}` : e.page;
     const pageKey = `${e.carrier}|${page}`;
-    const visit = visits.get(`${pageKey}|${e.session}`) ?? { pageKey, carrier: e.carrier, page, t, install: e.install ?? null, ids: new Set(), opts: new Map() };
+    const visit = visits.get(`${pageKey}|${e.session}`) ?? { pageKey, carrier: e.carrier, page, t, install: e.install ?? null, state: e.context?.state ?? null, ids: new Set(), opts: new Map() };
     visit.t = Math.min(visit.t, t);
     visits.set(`${pageKey}|${e.session}`, visit);
     const fields = (e.fields ?? []).filter((f) => !/^Rater Autofill:|^Su Mo Tu We/.test(f.label ?? '')).map((f) => ({
@@ -120,8 +124,13 @@ function evaluate({ visits, questions }, cutoff, limits) {
     (v.t < recentFrom ? p.before : p.recent).push(v);
     pages.set(v.pageKey, p);
   }
-  for (const [pageKey, { before, recent }] of pages) {
-    if (recent.length < limits.minRecent || before.length < limits.minBefore) continue;
+  for (const [pageKey, { before: allBefore, recent }] of pages) {
+    if (recent.length < limits.minRecent || new Set(recent.map((v) => v.install)).size < limits.minInstalls) continue;
+    // A question may show for one state only: judge the recent visits against the earlier ones of
+    // the same states, not a history of other states. (Visits that logged no state are not narrowed.)
+    const states = new Set(recent.map((v) => v.state));
+    const before = states.has(null) ? allBefore : allBefore.filter((v) => states.has(v.state));
+    if (before.length < limits.minBefore) continue;
     for (const q of questions.get(pageKey).values()) {
       if (!q.mapped) continue;
       const has = (v) => v.ids.has(q.id) || v.ids.has(q.text);

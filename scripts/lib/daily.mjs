@@ -216,8 +216,8 @@ export function commentBody(facts, today = new Date().toISOString().slice(0, 10)
   // Alerts first (alerts()): a carrier's text in them is posted as the rest of the log's text is.
   if (raised.length) {
     lines.push('### Alerts', '');
-    for (const a of raised) lines.push(`- ${alertLine(a)}`);
-    lines.push('', 'Thresholds: `ALERTS` in scripts/lib/daily.mjs.', '');
+    for (const l of alertLines(raised)) lines.push(`- ${l}`);
+    lines.push('', `Thresholds: \`ALERTS\` in scripts/lib/daily.mjs${raised.some((a) => /^drift-/.test(a.kind)) ? ', `DRIFT` in scripts/lib/drift.mjs' : ''}.`, '');
   }
   if (problems.length) {
     lines.push('### Problem reports', '');
@@ -236,6 +236,27 @@ export function commentBody(facts, today = new Date().toISOString().slice(0, 10)
   // the review rather than failing to say anything (Codex on PR #52).
   const body = lines.join('\n');
   return body.length <= MAX_COMMENT ? body : `${body.slice(0, MAX_COMMENT)}\n\n… (cut here: the whole list is in the review: ${runUrl ? `rebuild it with ${rebuild(since)}` : review})`;
+}
+// The alerts' lines. A page the carrier redesigned makes every mapped question on it vanish: more
+// than DRIFT_PER_PAGE of them on one page are one line, and the drift lines stop at DRIFT_LINES.
+const DRIFT_PER_PAGE = 3;
+const DRIFT_LINES = 10;
+export function alertLines(raised) {
+  const pageOf = (a) => `${a.carrier}|${a.page}`;
+  const vanished = new Map();
+  for (const a of raised) if (a.kind === 'drift-vanished') vanished.set(pageOf(a), [...(vanished.get(pageOf(a)) ?? []), a]);
+  const out = [];
+  const drift = [];
+  for (const a of raised) {
+    if (a.kind === 'drift-vanished' && vanished.get(pageOf(a)).length > DRIFT_PER_PAGE) {
+      const group = vanished.get(pageOf(a));
+      if (group[0] === a) drift.push(`${untrusted(a.carrier, 20)} ${untrusted(a.page)}: ${group.length} mapped questions vanished together, none in the last ${a.recent} visits (${group.slice(0, 5).map((g) => untrusted(g.ref ?? g.caption, 60)).join(', ')}${group.length > 5 ? ', …' : ''}): the carrier may have redesigned the page, and their rules are idle.`);
+    } else if (/^drift-/.test(a.kind)) drift.push(alertLine(a));
+    else out.push(alertLine(a));
+  }
+  out.push(...drift.slice(0, DRIFT_LINES));
+  if (drift.length > DRIFT_LINES) out.push(`${drift.length - DRIFT_LINES} more drift alerts (not listed here)`);
+  return out;
 }
 // One alert, as the comment says it: numbers as numbers, every text from the log through untrusted.
 function alertLine(a) {

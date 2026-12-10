@@ -259,7 +259,7 @@ if (opt('summary')) {
     uncoveredTotal: uncovered.total,
     // What needs the maintainer before the weekly review, from the agents' events of the period.
     // And the drift canary (drift.mjs): the whole log's store channel, not the period's, is its history.
-    alerts: [...alerts(live), ...driftAlerts(all, { tests, since: from && !Number.isNaN(Date.parse(from)) ? from : null })],
+    alerts: [...alerts(live), ...driftAlerts(all, { tests, since: from })],
     // The newest receipt in the whole log, test runs left out, and each install's: the daily heartbeat.
     ...lastReceipts(all, tests),
   }, null, 1));

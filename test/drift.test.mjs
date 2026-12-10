@@ -78,3 +78,45 @@ test('drift: the daily comment says each alert with the log\'s text as inline co
   assert.match(body, /`AccountInput\.BusinessStructure`.*showed on 20 of 20 earlier visits and on none of the last 6/);
   assert.match(body, /new: `Declined`; gone: `Not selected`; the rule's fixed answer `Not selected` matches no option now/);
 });
+
+test('drift: one install alone is not drift', () => {
+  const events = history(() => [structure, other], () => [other]);
+  assert.equal(run(events).length, 1);
+  const oneInstall = events.map((e, i) => (i >= 20 ? { ...e, install: 'i0' } : e));
+  assert.deepEqual(run(oneInstall), [], 'the recent visits are all one install\'s');
+  const options = history(() => [fire(['Not selected', 'Selected'])], () => [fire(['Declined', 'Selected'])]);
+  assert.equal(run(options).length, 1);
+  assert.deepEqual(run(options.map((e, i) => (i >= 20 ? { ...e, install: 'i0' } : e))), []);
+});
+
+test('drift: a question of another state is not judged against a history of this one', () => {
+  // The question shows in MD only; the history is MD, the recent visits are all in another state.
+  const events = history(() => [structure, other], () => [other]).map((e, i) => (i >= 20 ? { ...e, context: { state: 'OH' } } : e));
+  assert.deepEqual(run(events), []);
+  // The same state before and now: the question vanished.
+  assert.equal(run(history(() => [structure, other], () => [other])).length, 1);
+  // Earlier visits in two states, only ten of them in the recent visits' state: too little of that history.
+  const mixed = history(() => [structure, other], () => [other]).map((e, i) => ({ ...e, context: { state: i >= 20 || i % 2 ? 'OH' : 'MD' } }));
+  assert.deepEqual(run(mixed), []);
+  assert.equal(run(mixed, { limits: { ...DRIFT, minBefore: 10 } }).length, 1, 'with enough of it, said');
+});
+
+test('drift: since as the review passes it (an ISO string, or none) and an unreadable one', () => {
+  const events = history(() => [structure, other], () => [other]);
+  assert.equal(run(events, { since: new Date(T0 + 9 * DAY).toISOString() }).length, 1);
+  assert.equal(run(events, { since: 'not a date' }).length, 1, 'unreadable: all that shows now');
+  assert.equal(run(events, { since: null }).length, 1);
+});
+
+test('drift: a redesigned page is one line, and the drift lines are capped', () => {
+  const vanished = (page, n) => Array.from({ length: n }, (_, i) => ({ kind: 'drift-vanished', carrier: 'progressive', page, ref: `Cov.Item${i}`, caption: `Coverage ${i}`, rule: 'r', before: 20, of: 20, recent: 6, lastSeen: '2026-12-08' }));
+  const body = commentBody({ since: '2026-12-10T00:00:00Z', alerts: [...vanished('PageA', 8), ...vanished('PageB', 2)], runUrl: 'x' });
+  assert.match(body, /`PageA`: 8 mapped questions vanished together/);
+  assert.equal((body.match(/^- .*PageA/gm) ?? []).length, 1);
+  assert.equal((body.match(/^- .*PageB/gm) ?? []).length, 2, 'a few on a page stay as they are');
+  assert.match(body, /`DRIFT` in scripts\/lib\/drift\.mjs/);
+  const many = Array.from({ length: 14 }, (_, i) => vanished(`Page${i}`, 1)[0]);
+  const capped = commentBody({ since: '2026-12-10T00:00:00Z', alerts: many, runUrl: 'x' });
+  assert.match(capped, /4 more drift alerts/);
+  assert.equal((capped.match(/^- /gm) ?? []).length, 11);
+});
