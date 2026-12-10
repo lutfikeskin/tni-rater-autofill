@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STAMPED, storeManifest, withoutLocalPages, LOCAL_PAGES_FILE, buildId, stampBuild, DEV_KEY, DEV_EXTENSION_ID, devManifest, extensionId, PROVENANCE_FILE, stampProvenance, provenancePlugin, bundledPanelFile, kitSourceFile, zipName, PACKAGED, mapsZipName, withoutMapUrl, packageOf, noticesPlugin, thirdPartyNotices, RULES_FILE, stampRules, rulesOf, rulesPlugin, carrierRulesOf, stampCarrierRules } from '../scripts/lib/package.mjs';
-import { RULE_CARRIERS, RULE_FILES, carrierRuleFiles, rulesHash } from '../src/usage.js';
+import { RULE_CARRIERS, RULE_FILES, carrierRuleFiles } from '../src/usage.js';
+import { rulesHash } from '../scripts/lib/rules-fingerprint.mjs';
 import { kitCode } from '../scripts/lib/kit.mjs';
 
 const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -146,7 +147,7 @@ test('a labelled package is named by its version, label and commit; the store zi
 // out instead, from the same files, and stamps it.
 test('the panel build stamps the rules fingerprint of RULE_FILES, and fails if the build never read coordinator.js', async () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const expected = await rulesHash(RULE_FILES.map(read));
+  const expected = await rulesHash(RULE_FILES.map(read), RULE_FILES);
   assert.equal(await rulesOf(root), expected, 'the same fingerprint the panel worked out from the packaged files');
   const plugin = rulesPlugin(root);
   assert.equal(plugin.enforce, 'pre');
@@ -163,7 +164,7 @@ test('the panel build stamps the rules fingerprint of RULE_FILES, and fails if t
   const carriers = await carrierRulesOf(root);
   assert.deepEqual(Object.keys(carriers).sort(), ['amwins', 'geico', 'geico-pa', 'progressive', 'progressive-pa']);
   assert.ok(out.code.includes(`const CARRIER_RULES = ${JSON.stringify(carriers)};`));
-  assert.equal(carriers.geico, await rulesHash(carrierRuleFiles('geico').map(read)));
+  assert.equal(carriers.geico, await rulesHash(carrierRuleFiles('geico').map(read), carrierRuleFiles('geico')));
   assert.ok(carrierRuleFiles('geico').includes('src/content/carriers/geico.js') && !carrierRuleFiles('geico').includes('src/carriers/progressive.js'));
   assert.equal(new Set(Object.values(carriers)).size, 5, 'one fingerprint each');
   assert.throws(() => stampCarrierRules('no placeholder', carriers));
@@ -203,7 +204,7 @@ test('carrierRuleFiles and carrierRulesOf include a page adapter only when the c
     }
     const hashes = await carrierRulesOf(tmp, [plain]);
     assert.deepEqual(Object.keys(hashes), ['plain']);
-    assert.equal(hashes.plain, await rulesHash([...shared, 'src/carriers/plain.js'].map((f) => `// ${f}\n`)));
+    assert.equal(hashes.plain, await rulesHash([...shared, 'src/carriers/plain.js'].map((f) => `// ${f}\n`), [...shared, 'src/carriers/plain.js']));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

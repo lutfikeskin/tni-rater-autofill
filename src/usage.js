@@ -438,9 +438,8 @@ const stepOf = (step, redact) => (step ? { step: redact(String(step)).slice(0, S
 // module the plan, the record's normalization and the carriers import is here (test/usage.test.mjs
 // checks the import graph), since each one changes the answers a fill puts on the page.
 export const RULE_FILES = ['src/normalize.js', 'src/rules.js', 'src/plan.js', 'src/schema.js', 'src/util.js', 'src/standards.js', 'src/carriers.js', 'src/carriers/progressive.js', 'src/carriers/amwins.js', 'src/carriers/geico.js', 'src/resolution.js', 'src/answers/classes.js', 'src/answers/state.js', 'src/answers/vehicles.js', 'src/answers/insurance.js', 'src/answers/owner.js', 'src/answers/filings.js', 'src/answers/claims.js', 'src/answers/courses.js', 'src/answers/contact.js', 'src/quote-state.js', 'src/states.js', 'src/shared/parse.js', 'src/shared/address.js', 'src/shared/record-paths.js', 'src/carriers/geico-pa.js', 'src/carriers/progressive-pa.js', 'src/products/personal-auto/answers.js'];
-export async function rulesHash(texts) {
-  return (await sha256Hex(texts.join('\n'))).slice(0, 12);
-}
+// The fingerprint itself is worked out where the build runs, from the files' code without comments
+// or formatting (scripts/lib/rules-fingerprint.mjs); the extension never parses.
 // One carrier's own fingerprint (`carrierRules` on fill_run and fill_error; audit 2026-11-07,
 // CARR-14): the shared rule files (RULE_FILES but the carriers' modules), that carrier's module,
 // and its page adapter (`pageAdapter`) when it declares one, which decides the field keys and
@@ -475,7 +474,7 @@ function fieldWhy(x, list) {
 
 // Fill results, minus typed values (text boxes) and client names.
 //   run: one fill invocation's id, shared by its fill_run and fill_field events (and a fill_error);
-//   rules: the rule files' fingerprint (rulesHash); settings: the panel's filling switches in force
+//   rules: the rule files' fingerprint (scripts/lib/rules-fingerprint.mjs); settings: the panel's filling switches in force
 //   ({ autoAdvance, autoFollowUps, autoPages, overwrite }); step: a known step name (knownStep);
 //   keptLogged: the kept answers already logged in this quote (the panel's, per usage session).
 // A kept answer (the page already held the rule's answer) is logged once per quote, tab and unit

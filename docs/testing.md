@@ -22,7 +22,7 @@ The panel's views are tested in two halves: `test/panel/*.test.jsx` draws each v
 | Affected behavior | Relevant checks |
 | --- | --- |
 | Intake extraction or cleanup | `test/normalize.test.mjs`, `test/intake-regressions.test.mjs`, `test/intake-forms.test.mjs`, `test/intake-source.test.mjs`; affected synthetic intake cases |
-| A shared parser (`src/shared/`), or code moved between the shared modules, the engine and a product | `test/boundaries.test.mjs` (the import rules), `test/import-cycles.test.mjs`, `test/usage.test.mjs` (`RULE_FILES` covers the rules' import graph), and the intake checks above |
+| A shared parser (`src/shared/`), or code moved between the shared modules, the engine and a product | `test/boundaries.test.mjs` (the import rules), `test/import-cycles.test.mjs`, `test/usage.test.mjs` (`RULE_FILES` covers the rules' import graph), `test/rules-fingerprint.test.mjs` (the code-only fingerprint) and `test/package.test.mjs`, and the intake checks above |
 | The personal-auto intake, its record or its panel parts (`src/products/personal-auto/`, `src/product-parts.js`) | `test/personal-auto.test.mjs`, `test/products.test.mjs`, `test/boundaries.test.mjs` |
 | Progressive rules or page execution | `test/progressive.test.mjs`, `test/pagekit.test.mjs`, `npm run e2e -- --fixtures` |
 | AmWINS rules or application flow | `npm run mock:amwins` before completing an AmWINS rule change |
