@@ -286,6 +286,9 @@
   const trustedValue = (e) => {
     const el = eventTarget(e);
     if (!isCurrent() || !e.isTrusted || !isControl(el)) return;
+    // A select2 list's search box is no question: typing in it must not make the pick that follows
+    // (before the next poll) look like the page's, as pending trusted input does.
+    if (/\bselect2-search__field\b/.test(String(el.className ?? ''))) return;
     // While the kit puts answers in, a value event counts as the agent's only within 2 s of a
     // trusted gesture on that control (the rule of pagekit's guardEdits); otherwise it is the
     // fill's own click.

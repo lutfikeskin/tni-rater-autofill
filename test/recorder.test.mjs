@@ -475,6 +475,23 @@ for (const ownedBy of ['aria-owns', 'aria-controls']) {
   }
 }
 
+test('typing in a select2 search box before the pick does not make the pick the page\'s', () => {
+  const h = harness();
+  const year = select({ id: 'year', className: 'select2-hidden-accessible' });
+  const search = new Control('input', { type: 'search', className: 'select2-search__field' });
+  h.append(year, search);
+  h.context.__raterRecorder.rebaseline();
+  const list = { id: 'select2-year-results', getAttribute(name) { return name === 'id' ? this.id : null; } };
+  const option = { tagName: 'LI', getAttribute() { return null; },
+    closest(selector) { return selector === '.select2-results__option' ? this : selector === '.select2-results__options' ? list : null; } };
+  search.value = '3';
+  h.emit('input', search, true);
+  h.emit('pointerdown', option, true);
+  year.value = '3';
+  h.tick();
+  assert.equal(changes(h).find((change) => change.key === 'field:year')?.agent, true);
+});
+
 test('a trusted event followed by a script overwrite does not authorize the final value', () => {
   const h = harness();
   const field = new Control('input', { id: 'answer', value: 'before' });
