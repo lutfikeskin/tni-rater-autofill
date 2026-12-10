@@ -153,8 +153,9 @@ export function provenancePlugin(stamp) {
 // comments or formatting), worked out by the panel's build from the files it bundles and stamped
 // into coordinator.js (audit 2026-11-07, QA-09). The panel used to fetch the files from its own
 // package as it started, and a failure left the fingerprint out without a word. Read as the
-// repository holds them, as the package copied and the panel fetched them, so the fingerprint is
-// the one it was. A build that never read coordinator.js fails, as for the provenance.
+// repository holds them, as the package copied and the panel fetched them, so moving it into the
+// build left the fingerprint as it was. A build that never read coordinator.js fails, as for the
+// provenance.
 export const RULES_FILE = 'sidepanel/panel/coordinator.js';
 const RULES_PLACEHOLDER = 'const RULES_VERSION = null;';
 export function stampRules(text, hash) {

@@ -22,7 +22,7 @@ The panel's views are tested in two halves: `test/panel/*.test.jsx` draws each v
 | Affected behavior | Relevant checks |
 | --- | --- |
 | Intake extraction or cleanup | `test/normalize.test.mjs`, `test/intake-regressions.test.mjs`, `test/intake-forms.test.mjs`, `test/intake-source.test.mjs`; affected synthetic intake cases |
-| A shared parser (`src/shared/`), or code moved between the shared modules, the engine and a product | `test/boundaries.test.mjs` (the import rules), `test/import-cycles.test.mjs`, `test/usage.test.mjs` (`RULE_FILES` covers the rules' import graph), `test/rules-fingerprint.test.mjs` (the code-only fingerprint) and `test/package.test.mjs`, and the intake checks above |
+| A shared parser (`src/shared/`), or code moved between the shared modules, the engine and a product | `test/boundaries.test.mjs` (the import rules), `test/import-cycles.test.mjs`, `test/usage.test.mjs` (`RULE_FILES` covers the rules' import graph), and the intake checks above |
 | The personal-auto intake, its record or its panel parts (`src/products/personal-auto/`, `src/product-parts.js`) | `test/personal-auto.test.mjs`, `test/products.test.mjs`, `test/boundaries.test.mjs` |
 | Progressive rules or page execution | `test/progressive.test.mjs`, `test/pagekit.test.mjs`, `npm run e2e -- --fixtures` |
 | AmWINS rules or application flow | `npm run mock:amwins` before completing an AmWINS rule change |
@@ -45,6 +45,7 @@ The panel's views are tested in two halves: `test/panel/*.test.jsx` draws each v
 | A TNI standard (a `standard` rule) or the AI rulebook | `test/rulebook.test.mjs`, `test/provenance.test.mjs` |
 | A carrier rule, or a concept (`src/concepts.js`) | `test/concepts.test.mjs` (docs/concepts.md is current: `npm run concepts` writes it) |
 | Events, learning, layout coverage, transport | Corresponding `usage`, `usage-log`, `learn`, `coverage`, `coverage-kit`, `conditions`, `weekly-signals`, `ledger`, `server`, and `consistency` test files |
+| The rules fingerprint (`rules`, `carrierRules`): what it hashes (`scripts/lib/rules-fingerprint.mjs`), the files it covers (`RULE_FILES`, a carrier's page adapter), the build's stamp, or a Vite or rolldown upgrade | `test/rules-fingerprint.test.mjs` (when its pin fails, every fingerprint moves at the release: name it in [learning](learning.md) beside the cut-over, then re-pin), `test/package.test.mjs`, `test/usage.test.mjs`, `test/docs.test.mjs` |
 | Rule changes measured on recorded quotes | `test/benchmark.test.mjs`; locally, `npm run benchmark -- --intakes <folder> --save <file>` on `main` and again with `--against <file>` on the branch ([learning](learning.md)). It needs the quotes' intake PDFs on this computer and reports agreement with past agents, not live accuracy |
 | Rule changes scored against TNI's answer key | `test/answer-key.test.mjs`; locally, when `layouts/answer-key/key.json` exists, add `--key layouts/answer-key/key.json` to both benchmark runs (PDFs in `layouts/intakes/`): invented answers must be 0, and `--against` lists keyed answers whose result changed. It measures the quotes TNI reviewed, not live accuracy on other clients |
 | Quoting history warehouse | `test/warehouse.test.mjs` (including every query in [quoting history database](quoting-history-database.md)'s Example SQL); locally, `npm run warehouse` after `npm run pull` |
