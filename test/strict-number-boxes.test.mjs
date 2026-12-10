@@ -16,10 +16,11 @@ import { progressive } from '../src/carriers/progressive.js';
 const fixture = new Uint8Array(fs.readFileSync(new URL('./fixtures/sample-intake.pdf', import.meta.url)));
 const base = await readIntakeFields(pdfjs, fixture);
 const today = { today: new Date('2026-10-26') };
-const intake = (over) => normalizeIntake({ ...base, year_established: 'N/A', claims_details: 'No', additional_notes: '', ...over }, today);
-const authority = (record) => buildPlan(record, amwins).find((s) => s.selector === '#howLongFederalOperatingAuthorityActive');
-const inBusiness = (record) => buildPlan(record, amwins).find((s) => s.selector === '#yrsInBusiness');
-const cdlYear = (record) => buildPlan(record, progressive, { drivers: 0 }).filter((s) => s.path === 'drivers[0].cdlYear' && !s.ignore);
+const intake = (over) => /** @type {any} */ (normalizeIntake({ ...base, year_established: 'N/A', claims_details: 'No', additional_notes: '', ...over }, today));
+const plan = (record, carrier, active = {}) => /** @type {any[]} */ (buildPlan(record, carrier, active));
+const authority = (record) => plan(record, amwins).find((s) => s.selector === '#howLongFederalOperatingAuthorityActive');
+const inBusiness = (record) => plan(record, amwins).find((s) => s.selector === '#yrsInBusiness');
+const cdlYear = (record) => plan(record, progressive, { drivers: 0 }).filter((s) => s.path === 'drivers[0].cdlYear' && !s.ignore);
 
 test('the strict readers', () => {
   for (const [v, n] of [['5', 5], ['5 years', 5], ['5 Years', 5], ['1 yr', 1], ['2 yrs', 2], ['1 year', 1], [' 12 ', 12], [7, 7]]) assert.equal(toYears(v), n, String(v));
@@ -62,7 +63,7 @@ test('year established: one four-digit year in range; anything else stays as wri
     assert.equal(record.applicant.yearEstablished, text, `${text}: kept as written`);
     assert.equal(record.applicant.yearsInBusiness ?? null, null, text);
     assert.ok(warnings.some((w) => w.code === 'year-established.invalid'), `${text}: a check names it`);
-    const steps = buildPlan(record, amwins).filter((s) => s.path === 'applicant.yearEstablished');
+    const steps = plan(record, amwins).filter((s) => s.path === 'applicant.yearEstablished');
     assert.ok(steps.length, 'AmWINS has a year established step');
     for (const step of steps) {
       assert.equal(step.value, null, `${text}: not filled`);
