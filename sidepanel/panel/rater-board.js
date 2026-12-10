@@ -5,8 +5,8 @@
 // Open all raters opened, and those on a rater's pages outside a quote, that wait for the agent's own
 // start (`state.portalTabs`, `state.quoteEntries`).
 // It only reads what the panel already holds about each tab: the tab's address as Chrome last said it
-// (`state.tabUrls`), its step (`state.tabSteps`), the newest fill report the panel made on it
-// (`state.reports`), its AI picks waiting (pendingAi) and its clicks for Quote done (quoteFinished).
+// (`state.tabUrls`), its step (`state.tabSteps`), the newest fill report the panel made on the page it
+// is on (`state.reports`), its AI picks waiting (pendingAi) and its clicks for Quote done (quoteFinished).
 // Nothing is read from a page or injected into it, and nothing is announced: a tab not in front stays
 // as quiet as it was (#384). What the panel hasn't seen of a tab since it opened is unknown (`seen`
 // false), never 0 or not done.
@@ -40,13 +40,13 @@ function boardRows({ intakeId, product, owners, portals, entries, urls, reports,
   const raters = ratersFor(product);
   /** @type {Map<string, BoardRow>} */
   const rows = new Map(raters.map((r) => [r.id, { carrier: r.id, name: r.name, logo: r.display.logo, portalUrl: r.display.portalUrl, tabs: [] }]));
-  /** @type {Map<number, any>} */
-  const newest = new Map();
-  for (const r of reports) {
-    if (!Number.isInteger(r?.tabId)) continue;
-    const was = newest.get(r.tabId);
-    if (!was || (r.at ?? 0) >= (was.at ?? 0)) newest.set(r.tabId, r);
-  }
+  const all = [...reports].filter((r) => Number.isInteger(r?.tabId));
+  // The newest report of the page (and, on a one-address application, the step) the tab is on now: an
+  // earlier page's says nothing of this one, which may not be filled yet.
+  /** @param {number} tabId @param {string | null} page @param {string | undefined} step */
+  const reportOn = (tabId, page, step) => all
+    .filter((r) => r.tabId === tabId && r.page === page && (step == null || r.step == null || r.step === step))
+    .reduce((best, r) => (!best || (r.at ?? 0) >= (best.at ?? 0) ? r : best), null);
   /** @param {number} tabId */
   const carrierOf = (tabId) => {
     const url = urls.get(tabId);
@@ -59,8 +59,8 @@ function boardRows({ intakeId, product, owners, portals, entries, urls, reports,
     const row = carrier && rows.get(carrier.id);
     if (!row || !url) continue;
     const page = pageOf(url);
-    const report = newest.get(tabId) ?? null;
     const step = tabSteps.get(tabId);
+    const report = reportOn(tabId, page, step);
     const ai = aiWaiting(tabId, page, url);
     const seen = !!report?.fields;
     row.tabs.push({
@@ -68,7 +68,7 @@ function boardRows({ intakeId, product, owners, portals, entries, urls, reports,
       step: quoteProgress(carrier, page, step),
       left: seen ? report.left ?? 0 : 0,
       ai,
-      done: seen && ai === 0 && finished(carrier, report, report.page ?? page, report.step ?? step, tabId),
+      done: seen && ai === 0 && finished(carrier, report, page, report.step ?? step, tabId),
       at: seen ? report.at ?? null : null,
     });
   }

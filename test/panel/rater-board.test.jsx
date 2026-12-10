@@ -1,4 +1,3 @@
-// @ts-nocheck -- the model's inputs are built loosely here
 import { expect, test } from 'vitest';
 import { boardRows } from '../../sidepanel/panel/rater-board.js';
 import { pageOf } from '../../sidepanel/panel/usage.js';
@@ -49,8 +48,9 @@ test('a tab the panel holds no fill of is unknown, never 0 or not done; one it h
   const owners = new Map([[1, 'A'], [2, 'A']]);
   const urls = new Map([[1, PROG('AddDriver')], [2, GEICO]]);
   const reports = [
-    { tabId: 1, page: 'AddVehicle', fields: 9, left: 4, at: 100 },
     { tabId: 1, page: 'AddDriver', fields: 6, left: 2, at: 200 },
+    { tabId: 1, page: 'AddDriver', fields: 6, left: 5, at: 150 },
+    { tabId: 1, page: 'MostCommonVehicles', fields: 9, left: 4, at: 300 },
   ];
   const board = boardRows(base({ owners, urls, reports, front: 2, aiWaiting: (tabId) => (tabId === 1 ? 3 : 0) }));
   const [prog] = tabsOf(board, 'progressive');
@@ -79,4 +79,14 @@ test('a tab a logo or Open all raters opened, or one on a rater\'s pages outside
   expect(tabsOf(board, 'amwins')).toEqual([expect.objectContaining({ tabId: 5, waiting: true, seen: false })]);
   expect(tabsOf(board, 'progressive')).toEqual([expect.objectContaining({ tabId: 6, waiting: true })]);
   expect(board.toOpen).toEqual(['geico']);
+});
+
+test('a tab gone on to a page the panel holds no fill of says nothing of the page before', () => {
+  const owners = new Map([[1, 'A'], [2, 'A']]);
+  const urls = new Map([[1, PROG('AddDriver')], [2, GEICO]]);
+  const reports = [{ tabId: 1, page: 'BusinessOwnerInfo', fields: 9, left: 0, at: 100 }, { tabId: 2, page: '/quote', step: 'Vehicles', fields: 4, left: 1, at: 100 }];
+  const board = boardRows(base({ owners, urls, reports, tabSteps: new Map([[2, 'Drivers & Incidents']]) }));
+  expect(tabsOf(board, 'progressive')[0]).toMatchObject({ seen: false, left: 0, done: false, step: { name: 'Drivers', index: 2, count: 7 } });
+  expect(tabsOf(board, 'geico')[0]).toMatchObject({ seen: false, left: 0 });
+  expect(tabsOf(boardRows(base({ owners, urls, reports, tabSteps: new Map([[2, 'Vehicles']]) })), 'geico')[0]).toMatchObject({ seen: true, left: 1 });
 });

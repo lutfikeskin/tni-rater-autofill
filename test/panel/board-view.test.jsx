@@ -1,4 +1,3 @@
-// @ts-nocheck -- props and store values are built loosely here
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { storeState } from '../../sidepanel/panel/state-store.js';
@@ -53,7 +52,7 @@ test('Open all raters while a rater has no tab for this client; disabled once ea
   fireEvent.click(getByText('Open all raters'));
   expect(openAll).toHaveBeenCalledTimes(1);
   act(() => { state.board = { rows: [row('geico', 'GEICO', [tab({ waiting: true, seen: false })])], toOpen: [] }; });
-  expect(getByText('Open all raters').disabled).toBe(true);
+  expect(/** @type {HTMLButtonElement} */ (getByText('Open all raters')).disabled).toBe(true);
   expect(getByText('Opened · sign in and start the quote')).toBeTruthy();
 });
 
