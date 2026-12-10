@@ -1244,7 +1244,7 @@
  * @property {'fetch' | 'xhr'} [via]  request: how the page sent it
  * @property {number} [status]  request: the HTTP status its server answered (responseStatus; 0 when the browser doesn't
  *   say; none from a browser without it): 400 and up is a failed request in the report
- * @property {'run' | 'wait' | 'answer' | 'press' | 'fill' | 'pick' | 'ai'} [what]  fill marker (the panel's, dev-recording.js): what goes in while `filling`, as `fillingKind` says (fill, pick, ai).
+ * @property {'run' | 'wait' | 'answer' | 'press' | 'fill' | 'pick' | 'ai'} [what]  two sources. fill, pick, ai are the panel's own fill marker, not the kit's (dev-recording.js): what goes in while `filling`, as `fillingKind` says.
  *   kit: what the fill said. run: it started (`on`, its `steps`) or ended (`filled`, `halted`,
  *   `failed`, `leftRequired`, `blockers`, `unknown`); wait: a
  *   settle (`quietMs`, `maxMs`, `requests`, `start`, `ms`, `ended` quiet or limit, at the limit `settled` and what `held` it); answer: one answer
