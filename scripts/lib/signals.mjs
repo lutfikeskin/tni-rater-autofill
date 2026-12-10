@@ -391,6 +391,16 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
     // which names the page (Save Quote, say), isn't read as a restricted action.
     if (r.retried && r.advanced) tally(actions, `${RETRIED}${r.carrier} ${r.page}`);
   }
+  // A Continue pressed while another separate button read as Continue too (`ambiguousContinue`, log
+  // only: the press is unchanged): per carrier and page, by what the others are (in a dialog, in
+  // another form, a top and bottom bar's pair), to decide whether Continue needs a refusal there.
+  const ambiguousContinues = new Map();
+  for (const r of allRuns) {
+    const a = r.ambiguousContinue;
+    if (!a || !Number.isSafeInteger(a.n)) continue;
+    const kinds = [a.dialog ? `${a.dialog} in a dialog${a.clickedDialog ? ' (the pressed one too)' : ''}` : '', a.form ? `${a.form} in another form` : '', a.pair ? `${a.pair} same-form pair` : ''].filter(Boolean);
+    tally(ambiguousContinues, `${r.carrier} ${r.page}: ${a.n} buttons${kinds.length ? `, ${kinds.join(', ')}` : ''}`);
+  }
   const restricted = [...actions].filter(([a]) => clickedAction(a));
 
   const fillErrors = new Map();
@@ -595,6 +605,7 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
     pageChanges: top(changed, n),
     hiddenFills,
     actions: top(actions, 40),
+    ambiguousContinues: top(ambiguousContinues, n),
     restricted,
     fillErrors: top(fillErrors, n),
     layoutErrors: top(layoutErrors, n),
@@ -675,6 +686,7 @@ export function markdown(s, { noTestList = false } = {}) {
   }
   L.push('## Fill failures by reason', '', 'Each question once per quote, page and unit, by why it failed (its code; `kit.exception` is an error of the kit itself, a defect rather than a refusal; a build before codes by its text).', '', ...list(s.failedCodes), '', ...list(s.failed), '');
   L.push('## What held Continue', '', `Blockers at the end of fill runs, by the number of quotes they held.`, '', ...list(s.blockers, ' quotes'), '');
+  L.push('## Continue pressed with another Continue on the page', '', 'Fill runs that pressed Continue while another separate button read as Continue too (log only: the press is the first one in the page, as before), by carrier and page and what the others are.', '', ...list(s.ambiguousContinues, ' runs'), '');
   L.push('## Restricted actions by the extension', '', s.restricted.length ? '**Safety finding: the extension clicked something that reads as a restricted action.**' : 'None: every click the extension made was a helper or a continuation.', ...(s.restricted.length ? list(s.restricted, ' runs') : []), '', `Its clicks: ${s.actions.map(([a, c]) => `${a} ×${c}`).join(', ') || 'none'}.`, '');
   L.push('## Signs a carrier changed a page', '', ...list(s.pageChanges, ' runs'), '');
   L.push('## Fills of a hidden tab', '', 'Fill runs while the quote tab was in the background or its page hidden, where Chrome slows timers: their median time against the other runs on that carrier.', '',

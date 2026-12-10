@@ -343,6 +343,11 @@ export const fillWaits = (v) => !!v && typeof v === 'object' && !Array.isArray(v
     && Object.keys(w).length === WAIT_COUNTS.length && WAIT_COUNTS.every((k) => Number.isSafeInteger(w[k]) && w[k] >= 0 && w[k] <= 86_400_000)
     && w.n > 0 && w.limit <= w.n && w.slack <= w.ms);
 
+// A fill's ambiguous Continue (AmbiguousContinue in types.js; src/usage.js ambiguousContinue): counts and one flag.
+export const ambiguousContinue = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+  && Object.keys(v).length === 5 && ['n', 'dialog', 'form', 'pair'].every((k) => Number.isSafeInteger(v[k]) && v[k] >= 0 && v[k] <= 50)
+  && v.n >= 2 && typeof v.clickedDialog === 'boolean';
+
 export const RUN_FIELDS = {
   run: (v) => typeof v === 'string' && /^[\w-]{8,64}$/.test(v),
   rules: (v) => typeof v === 'string' && /^[0-9a-f]{6,16}$/.test(v),
@@ -669,6 +674,7 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (out.hiddenMs !== undefined && !(Number.isSafeInteger(out.hiddenMs) && out.hiddenMs > 0 && out.hiddenMs <= 86_400_000)) drop('hiddenMs');
     if (out.waits !== undefined && !fillWaits(out.waits)) drop('waits');
     if (out.retried !== undefined && out.retried !== true) drop('retried');
+    if (out.ambiguousContinue !== undefined && !ambiguousContinue(out.ambiguousContinue)) drop('ambiguousContinue');
     if (out.type === 'check_dismissed' && out.mark !== undefined && !(out.mark === null || (typeof out.mark === 'string' && /^[a-z-]{1,20}$/.test(out.mark)))) drop('mark');
     if (out.install !== undefined && !(typeof out.install === 'string' && /^[0-9a-f-]{36}$/.test(out.install))) drop('install');
     if (out.platform !== undefined && !(out.platform && typeof out.platform === 'object' && !Array.isArray(out.platform) && Object.keys(out.platform).every((k) => ['os', 'chrome'].includes(k))

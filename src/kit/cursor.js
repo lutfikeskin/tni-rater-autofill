@@ -16,7 +16,7 @@ import {
 } from "./dom.js";
 import {
   COVERED, COVERED_HELPER, closedSection,
-  findAdvanceButton, findButton, pressButton, downloadLinkUrl, coveredBy, agentPress,
+  findAdvanceButton, advanceAmbiguity, findButton, pressButton, downloadLinkUrl, coveredBy, agentPress,
 } from "./actions.js";
 import { mark, clear } from "./marks.js";
 import { makePager, setFillUnits, getFillUnits, setKnownUnitMarkers, unitFormsNow } from "./units.js";
@@ -2633,6 +2633,12 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
           // regardless of click-handler duration, while pre-click requests stay < pressedAt (#590).
           const pressedAt = perfNow();
           snapshotPremium(premiumPages == null && state.report.premium !== undefined);
+          // Log only: another separate button reads as Continue too (a dialog's, another form's, a
+          // bar's pair). The one pressed stays findAdvanceButton's; counts and flags, no words.
+          try {
+            const ambiguous = advanceAmbiguity(advance.text, advance);
+            if (ambiguous) state.report.ambiguousContinue = ambiguous;
+          } catch { /* a log that fails never holds the press */ }
           pressButton(button);
           // Recorded once the press went out (on GEICO the page's world clicks a moment later, within
           // a second at most), never before it.

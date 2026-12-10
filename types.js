@@ -923,6 +923,7 @@
  * @property {number} [repeatsHeld]  the agent's clicks on a Continue not passed to the page while the fill's own was under way (server-backed pages)
  * @property {string} [advanceKey]
  * @property {'busy' | 'none'} [advanceDue]
+ * @property {AmbiguousContinue} [ambiguousContinue]  more than one separate button read as the Continue just pressed (log only: the press is unchanged), counts and flags
  * @property {boolean} [unlisted]  done, but not a page or step the carrier's `advance` lists (`pages`, `steps`): Continue is the agent's
  * @property {'check' | 'changed'} [held]
  * @property {boolean} [agentPressed]
@@ -1032,6 +1033,7 @@
  * @property {number} [hiddenMs]  how long the quote tab's page was hidden during the fill, only when it was
  * @property {FillRunWaits} [waits]  the fill's waits by what they were for, summed over its frames (src/usage.js waitSummary), only when it waited
  * @property {boolean} [retried]  the second click of a Continue whose page stayed unchanged for about 6 s (watchNextStep)
+ * @property {AmbiguousContinue} [ambiguousContinue]  the Continue pressed had another separate button reading as Continue (pagekit advanceAmbiguity), only when it did
  * @property {number} fields
  * @property {number} rounds
  * @property {number} filled
@@ -1668,3 +1670,12 @@
  * @typedef {{ tabId: number, run: string, world: 'MAIN' | 'ISOLATED' }} WatchedRun
  */
 
+
+/**
+ * Another separate button read as the Continue just pressed (pagekit advanceAmbiguity): `n` buttons
+ * in all, `dialog` of them in a dialog or modal (`clickedDialog`: the pressed one too), `form` others
+ * in a different form, `pair` others in the same form with the same words (a top and bottom bar).
+ * Counts and flags, never a button's words. fill_run keeps it as is; the server checks its shape
+ * (server/index.mjs ambiguousContinue).
+ * @typedef {{ n: number, dialog: number, form: number, pair: number, clickedDialog: boolean }} AmbiguousContinue
+ */

@@ -76,14 +76,18 @@ export const insideOf = (el, selector) => {
 };
 
 /**
- * Finds the best Continue / Next advance button matching pattern.
+ * Every visible, enabled Continue / Next button matching pattern: `best` is the one the fill presses
+ * (the first in document order, the inner button of a nested pair in its place), `separate` the
+ * distinct ones, a nested pair counted once.
  * @param {string} pattern
  * @param {{ notWithin?: string | null }} [options]
- * @returns {Element | null}
+ * @returns {{ best: Element | null, separate: Element[] }}
  */
-export function findAdvanceButton(pattern, { notWithin = null } = {}) {
+function advanceCandidates(pattern, { notWithin = null } = {}) {
   const re = new RegExp(pattern, 'i');
   let best = null;
+  /** @type {Element[]} */
+  const separate = [];
   for (const el of deepQueryAll(document, withAdapter('a, button, [role=button], input[type=button], input[type=submit]', 'buttons'))) {
     if (!el.getClientRects().length || /** @type {HTMLButtonElement} */ (el).disabled || el.getAttribute('aria-disabled') === 'true' || el.closest(withAdapter('[aria-disabled="true"]', 'disabled')) || hostDisabled(el) || closestOwn(el, 'stepLinks')) continue;
     if (notWithin && insideOf(el, notWithin)) continue;
@@ -94,8 +98,56 @@ export function findAdvanceButton(pattern, { notWithin = null } = {}) {
     const committing = NEVER_ADVANCE.test(namesOf(el, text, (s) => cleanAdvanceLabel(s).replace(/^save\s*(?:&|and)\s*continue$/i, 'continue')));
     if (text.length > 40 || committing || !re.test(text)) continue;
     if (!best || best.contains(el)) best = el;
+    if (!separate.some((s) => s.contains(el) || el.contains(s))) separate.push(el);
   }
-  return best;
+  return { best, separate };
+}
+
+/**
+ * Finds the best Continue / Next advance button matching pattern.
+ * @param {string} pattern
+ * @param {{ notWithin?: string | null }} [options]
+ * @returns {Element | null}
+ */
+export function findAdvanceButton(pattern, options = {}) {
+  return advanceCandidates(pattern, options).best;
+}
+
+// A dialog or modal: the native element, the roles and aria-modal.
+const DIALOG = 'dialog, [role=dialog], [role=alertdialog], [aria-modal="true"]';
+
+/**
+ * What else on the page reads as the Continue the fill is about to press, when it is more than one
+ * separate button: a confirmation dialog's Continue, another form's, a top and bottom bar's pair.
+ * Log only: which button is pressed is findAdvanceButton's, unchanged. Counts and flags, never a
+ * button's words. Null for a single button.
+ * @param {string} pattern
+ * @param {{ notWithin?: string | null }} [options]
+ * @returns {{ n: number, dialog: number, form: number, pair: number, clickedDialog: boolean } | null}
+ */
+export function advanceAmbiguity(pattern, options = {}) {
+  const { best, separate } = advanceCandidates(pattern, options);
+  if (!best) return null;
+  // The pressed button stands for its nested pair: the others are the separate buttons around it.
+  const others = separate.filter((s) => !s.contains(best) && !best.contains(s));
+  if (!others.length) return null;
+  /** @type {(el: Element) => Element | null} */
+  const formOf = (el) => {
+    for (let n = el; n; n = drawnParent(n)) if (n.localName === 'form') return n;
+    return null;
+  };
+  const wordsOf = (el) => cleanAdvanceLabel(buttonText(el)).toLowerCase().replace(/\s+/g, ' ').trim();
+  const form = formOf(best);
+  const words = wordsOf(best);
+  // dialog: the buttons in a dialog or modal, the pressed one too; form: others in a different form
+  // (or outside one); pair: others in the same form with the same words (a top and bottom bar).
+  const tally = { n: others.length + 1, dialog: separate.filter((s) => insideOf(s, DIALOG)).length, form: 0, pair: 0, clickedDialog: insideOf(best, DIALOG) };
+  for (const o of others) {
+    if (tally.clickedDialog || insideOf(o, DIALOG)) continue; // across a dialog, the form and the words say nothing
+    if (formOf(o) !== form) tally.form++;
+    else if (wordsOf(o) === words) tally.pair++;
+  }
+  return tally;
 }
 
 /**
