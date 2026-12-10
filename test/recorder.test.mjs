@@ -444,6 +444,37 @@ test('an ExtJS option click resolves its related combo, not an unrelated field',
   assert.equal(changes(h).find((change) => change.key === 'field:unrelated')?.agent, false);
 });
 
+// select2's pick sends only its jQuery events, and its <select> sits before its box: the option's list
+// (select2-<id>-results; 4.0 names it from the box with aria-owns, 4.1 with aria-controls) finds it.
+for (const ownedBy of ['aria-owns', 'aria-controls']) {
+  for (const trusted of [true, false]) {
+    test(`a select2 option pick (${ownedBy}) is ${trusted ? 'the agent\'s' : 'not the agent\'s when the fill\'s own (untrusted)'}`, () => {
+      const h = harness();
+      const year = select({ id: 'year', className: 'select2-hidden-accessible' });
+      const unrelated = new Control('input', { id: 'unrelated', value: 'before' });
+      const box = new Element('span', { attrs: { class: 'select2-selection', role: 'combobox', [ownedBy]: 'select2-year-results' } });
+      h.append(year, box, unrelated);
+      h.context.__raterRecorder.rebaseline();
+      const list = { id: 'select2-year-results', getAttribute(name) { return name === 'id' ? this.id : null; } };
+      const option = {
+        tagName: 'LI',
+        closest(selector) {
+          if (selector === '.select2-results__option') return this;
+          if (selector === '.select2-results__options') return list;
+          return null;
+        },
+        getAttribute() { return null; },
+      };
+      h.emit('pointerdown', option, trusted);
+      year.value = '3';
+      unrelated.value = 'page value';
+      h.tick();
+      assert.equal(changes(h).find((change) => change.key === 'field:year')?.agent, trusted);
+      assert.equal(changes(h).find((change) => change.key === 'field:unrelated')?.agent, false);
+    });
+  }
+}
+
 test('a trusted event followed by a script overwrite does not authorize the final value', () => {
   const h = harness();
   const field = new Control('input', { id: 'answer', value: 'before' });

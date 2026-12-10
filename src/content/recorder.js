@@ -180,6 +180,12 @@
     const wrapper = closestOwn(target, 'fieldWrap');
     const nested = wrapper?.querySelector?.('input, select, textarea');
     if (isControl(nested)) return nested;
+    // A select2 option: its <select> sits before its box, so no owner below holds it. The list is
+    // select2-<id>-results, over #<id> (as pagekit's guardEdits reads it).
+    const drawnId = target?.closest?.('.select2-results__option')?.closest?.('.select2-results__options')?.id;
+    const drawn = /^select2-(.+)-(?:results|container)$/.exec(drawnId ?? '');
+    const drawnSelect = drawn ? document.getElementById?.(drawn[1]) : null;
+    if (drawnSelect?.tagName?.toUpperCase() === 'SELECT') return drawnSelect;
     const listOption = target?.closest?.(withOwn('[role=option]', 'options'));
     const popup = listOption?.closest?.(withOwn('[role=listbox]', 'lists'));
     if (popup) {
@@ -192,6 +198,9 @@
           const ownerControl = isControl(owner) ? owner : owner.querySelector?.('input, select, textarea');
           if (isControl(ownerControl)) return ownerControl;
         }
+        const listed = /^select2-(.+)-(?:results|container)$/.exec(popupId);
+        const listedSelect = listed ? document.getElementById?.(listed[1]) : null;
+        if (listedSelect?.tagName?.toUpperCase() === 'SELECT') return listedSelect;
       }
       // ExtJS often leaves the combo input focused while the option popup receives the click.
       const focused = document.activeElement;
