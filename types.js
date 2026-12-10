@@ -1244,7 +1244,8 @@
  * @property {'fetch' | 'xhr'} [via]  request: how the page sent it
  * @property {number} [status]  request: the HTTP status its server answered (responseStatus; 0 when the browser doesn't
  *   say; none from a browser without it): 400 and up is a failed request in the report
- * @property {'run' | 'wait' | 'answer' | 'press'} [what]  kit: what the fill said. run: it started (`on`, its `steps`) or ended (`filled`, `halted`,
+ * @property {'run' | 'wait' | 'answer' | 'press' | 'fill' | 'pick' | 'ai'} [what]  fill marker (the panel's, dev-recording.js): what goes in while `filling`, as `fillingKind` says (fill, pick, ai).
+ *   kit: what the fill said. run: it started (`on`, its `steps`) or ended (`filled`, `halted`,
  *   `failed`, `leftRequired`, `blockers`, `unknown`); wait: a
  *   settle (`quietMs`, `maxMs`, `requests`, `start`, `ms`, `ended` quiet or limit, at the limit `settled` and what `held` it); answer: one answer
  *   (`field`, `stepKind`, `ok`, `start`, `applyMs`, the usage log's `timing`); press: a button it pressed (`button`, `how`: from the page's world or the kit's)
@@ -1477,8 +1478,8 @@
  * @property {ActiveUnits} [active]
  * @property {any} [tab]
  * @property {string | null} [checksCarrier]
- * @property {Map<number, { carrier?: any, code?: string, session?: string, dismissed?: boolean }>} [quoteStates]
- * @property {Map<string, { path?: string | null, shown?: string | null }>} [filled]
+ * @property {Map<number, { carrier?: any, code?: string, session?: string | null, dismissed?: string | null }>} [quoteStates]  `dismissed`: "<intake id>|<code>" once the agent said the picked state is right (coordinator.js dismissState)
+ * @property {Map<string, { path?: string | null, shown?: string | null, standard?: boolean, own?: boolean, page?: string | null, step?: string | null, label?: string | null, carrier?: string | null }>} [filled]
  * @property {Map<string, string>} [labels]
  * @property {Map<string, Set<string>>} [choices]
  * @property {Set<string>} [autoPages]
@@ -1487,7 +1488,9 @@
  * @property {string | null} [assistPage]
  * @property {any} [notesAsking]
  * @property {any} [notesRetry]
- * @property {Map<number, string>} [tabSessions]
+ * @property {any} [namesAsking]  the intake whose names Luna is reading now (assistant.js); not in the initial state, unlike `notesAsking` (core.js)
+ * @property {any} [namesRetry]  that intake again, when the settings changed meanwhile (assistant.js); not in the initial state
+ * @property {Map<number, TabSession>} [tabSessions]  each other quote tab's own maps, kept while the panel is on another tab (tab.js refreshTab)
  * @property {Map<string, Set<string>>} [agentKeys]
  * @property {Map<string, number>} [agentKeysEpochs]
  * @property {boolean} [filling]
@@ -1498,7 +1501,7 @@
  * @property {boolean} [autoPaused]
  * @property {boolean} [unreadRetried]
  * @property {any} [triedAgain]
- * @property {string | null} [pagePending]
+ * @property {{ tabId: number, page: string } | null} [pagePending]  a page that opened while a fill ran: filled when that fill ends (runPendingPage)
  * @property {any} [drawPending]
  * @property {Map<string, any>} [lastLayouts]
  * @property {Map<string, any>} [lastRuns]
@@ -1536,7 +1539,7 @@
  * @property {boolean | null} [testRun]
  * @property {boolean} [captureOff]
  * @property {string | null} [captureStatus]
- * @property {{ on: boolean, status: string | null, unfinished: any }} [devrec]
+ * @property {{ on: boolean, status: string | null, unfinished: any, pill?: string | null }} [devrec]  `pill`: the footer's line while a recording runs (dev-recording.js)
  * @property {boolean} [recordingLine]
  * @property {any} [steps]
  * @property {any} [dock]
@@ -1563,7 +1566,7 @@
  * @property {Set<string>} [detailsClosed]
  * @property {string} [detailsQuery] client details' filter box: fields whose label or section has it
  * @property {boolean} [detailsEditedOnly] client details' Your corrections: only the fields the agent changed
- * @property {Uint8Array | null} [pdfBytes]
+ * @property {Uint8Array<ArrayBuffer> | null} [pdfBytes]
  * @property {any} [pdfDoc]
  * @property {number} [pdfDraw]
  * @property {any} [pdfTask]
@@ -1576,7 +1579,7 @@
  * @property {boolean} [keyOpen]
  * @property {any} [fillingFor]
  * @property {Map<number, string>} [tabSteps]
- * @property {Map<string, any>} [stopScreens]
+ * @property {Map<number, { name: string, page: string }>} [stopScreens]  tab id -> the carrier stop screen over its page (coordinator.js)
  * @property {Map<string, any>} [aiDocks]
  * @property {any} [pdfReturn]
  * @property {boolean} [detailsOpen]
@@ -1585,6 +1588,27 @@
  * @property {any} [summaryReturn]
  * @property {any} [browserWindow]
  * @property {boolean} [closing]
+ * @property {Set<string>} [agentPageEdits]  steps/pages the agent edited directly on the rater page (pageEditScope)
+ * @property {string | number | null} [fillingLock]  the id of what took `filling` (a fill's run, a token); null once let go
+ * @property {number} [resetDepth]  how many resets are under way, so `resetting` ends with the last (pdf-view.js)
+ * @property {Map<number, Set<string>>} [frameTimeouts]  tab id -> the frame calls that gave up on a frame (noteFrameTimeout)
+ * @property {{ tabId: number, carrier: string | null, page: string, step: string | null, path: string, label: string }[]} [staleFills]  answers a fill put in before the agent corrected the intake (noteStaleFills)
+ * @property {{ list: UnitList, index: number, page: string } | null} [unitNamed]  the intake unit the form named (pagekit unitNamed) and the page it was on
+ * @property {{ id: number, carrier: any, windowId: number } | null} [lookingAt]  another rater's tab in front while the panel stays on the quote tab (tab.js showHeldNote)
+ * @property {number | null} [quoteMove]  the tab the agent asked to move the quote to, until followed
+ * @property {{ session: string, seen: Set<string> } | null} [keptLogged]  the kept answers logged in this usage session (coordinator.js)
+ * @property {Map<number, { scope: string, given: Map<string, { path: string | null, shown: string | null }> }>} [givenEarlier]  what a tab's fills gave before the panel opened (core.js restoreReports)
+ * @property {number | null} [activeTab]  the tab the panel last had its quote on, read from storage (sidepanel.js)
+ * @property {ActiveUnits} [savedActive]  `active` as it was when the panel opened (sidepanel.js)
+ * @property {ReturnType<typeof setTimeout>} [itemsTimer]  the pending checkItems call (fill.js)
+ * @property {Map<number, string>} [quoteOwners]  tab id -> the intake its quote was started with (quote-owner.js)
+ * @property {Set<number>} [quoteEntries]  tabs whose next quote starts with the intake loaded when they reach it (quote-owner.js)
+ * @property {Map<number, { text: string, at: number, start: boolean, intakeId: string | null }>} [quoteClicks]  tab id -> the agent's last button click there (quote-owner.js)
+ * @property {Map<number, number>} [quoteOpeners]  tab id -> the tab that opened it, until its first address (quote-owner.js)
+ * @property {Map<number, string>} [quoteStarts]  tab id -> the intake whose start-button click opened the tab (quote-owner.js)
+ * @property {Map<number, { intakeId: string, at: number }>} [quoteArrivals]  tab id -> a started tab's first binding on a quote (quote-owner.js)
+ * @property {Set<number>} [quoteTabs]  tabs last seen on one of the carrier's quote pages (quote-owner.js)
+ * @property {boolean} [newQuoteFailed]  the last new quote's fills are still held (sidepanel.js fillsHeld)
  * @property {boolean} [defaultsOn] agent defaults: whether this copy of the panel shows the feature
  *   (agent-defaults/store.js `show`): the Settings section, the quote's question, the client pill.
  * @property {boolean} [defaultsDev] whether the developer's switch for it is drawn (every copy but the store build).
@@ -1594,6 +1618,12 @@
  * @property {any} [defaultsChip] what the client strip's defaults pill says for this quote (agent-defaults/store.js).
  * @property {number} [rowsDrawn] bumped when a report row's record changes, so report-view.jsx draws it again.
  * @property {number} [rowsAll] bumped when a row no kept report holds changes: every report list draws again (drawList, LIVE-09).
+ */
+
+/**
+ * What the panel keeps per quote tab while another tab is in front (tab.js refreshTab, coordinator.js tabMaps): the
+ * fields of PanelState that belong to one tab.
+ * @typedef {Pick<PanelState, 'filled' | 'labels' | 'choices' | 'autoPages' | 'autoPaused' | 'unreadRetried' | 'triedAgain' | 'agentKeys' | 'agentPageEdits' | 'doneActions' | 'unitForms' | 'unitShown' | 'visitedPages' | 'doneSteps' | 'advanceRetried' | 'assistPage' | 'unitNamed' | 'active'>} TabSession
  */
 
 /**

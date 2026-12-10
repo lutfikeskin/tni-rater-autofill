@@ -2,11 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { panelStore, storeState } from '../sidepanel/panel/state-store.js';
 
+/** @import { PanelState } from '../types.js' */
+
+// These tests use made-up fields (missing, pending, rows, seen) that PanelState rightly doesn't declare.
+/** @type {(initial: Record<string, any>) => PanelState & Record<string, any>} */
+const storeAny = storeState;
+
 // The panel's `state` (core.js) is a view of the store: the older code reads and assigns it as a
 // plain object, and the React views subscribe to the store (React PR 2, 2026-10-31).
 test('state reads and assigns the store as a plain object does', () => {
   const reports = new Map();
-  const state = storeState({ filter: 'all', tab: null, reports, active: { drivers: 0 } });
+  const state = storeAny({ filter: 'all', tab: null, reports, active: { drivers: 0 } });
   assert.equal(state.filter, 'all');
   state.filter = 'needs';
   assert.equal(panelStore.getState().filter, 'needs', 'an assignment is the store\'s');
@@ -27,7 +33,7 @@ test('state reads and assigns the store as a plain object does', () => {
 });
 
 test('an assignment tells the store\'s subscribers once; the same value and a change in place tell no one', () => {
-  const state = storeState({ filter: 'all', rows: [], seen: new Set() });
+  const state = storeAny({ filter: 'all', rows: [], seen: new Set() });
   const told = [];
   const unsubscribe = panelStore.subscribe((now, before) => told.push([before.filter, now.filter]));
   state.filter = 'needs';

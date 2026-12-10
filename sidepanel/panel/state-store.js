@@ -20,7 +20,7 @@ const panelStore = createStore(() => ({}));
 // an assignment of a new value.
 /**
  * @param {Record<string, any>} initial
- * @returns {any}
+ * @returns {PanelState}
  */
 function storeState(initial) {
   panelStore.setState(initial, true);

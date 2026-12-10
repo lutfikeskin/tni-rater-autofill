@@ -71,6 +71,7 @@ const session = inExtension
 /** @returns {{ v: 1, active: string | null, activeFor: string | null, profiles: Record<string, DefaultsProfile> }} */
 const empty = () => ({ v: 1, active: null, activeFor: null, profiles: {} });
 // A profile picked under other initials (or none recorded) isn't active under these.
+/** @returns {ReturnType<typeof empty>} */
 function cleanStored(x, initials) {
   if (!x || typeof x !== 'object' || x.v !== 1 || typeof x.profiles !== 'object' || !x.profiles) return empty();
   const active = typeof x.active === 'string' && x.profiles[x.active] && initials && x.activeFor === initials ? x.active : null;
