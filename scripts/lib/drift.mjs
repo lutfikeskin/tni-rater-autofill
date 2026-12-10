@@ -28,8 +28,9 @@ const DAY = 24 * 3600 * 1000;
 
 // Proposed, for the maintainer to tune. On the store channel from 2026-11-19 to 12-10 these raised
 // nothing on any day, nor did a step or two looser, while watching about 20 pages, 180 mapped
-// questions and 55 fixed answers a day (3 recent visits instead of 5 watched about 7% more):
-// conservative, checked for quiet; loosened a step if more is wanted.
+// questions and 55 fixed answers a day (3 recent visits instead of 5 watched about 4% more
+// questions and 10% more answers): conservative, checked for quiet; loosened a step if more is
+// wanted.
 export const DRIFT = {
   // "Recent" is the last this many days; "before" is every visit earlier.
   recentDays: 3,
@@ -60,9 +61,10 @@ const KIND = { select: 'combo', radio: 'radio', checkbox: 'checkbox' };
 // constant (`() => 'Not selected'`), or a TNI standard's value called without an intake. A standard
 // that reads the intake (Yes for a spouse, else No; No unless the notes say otherwise) gives its
 // answer for an intake that says nothing, and only that one is checked. Null for any other rule
-// whose answer needs the intake, or that isn't a choice.
+// whose answer needs the intake, that isn't a choice, or whose answer follows the page's lists
+// (`onlyIf`: GEICO's Medical Payments is Not Included where no limit is offered).
 export function fixedAnswer(rule) {
-  if (!rule || !['choice', 'bool'].includes(rule.kind)) return null;
+  if (!rule || !['choice', 'bool'].includes(rule.kind) || rule.onlyIf != null) return null;
   let v = rule.value;
   if (typeof v === 'function') {
     if (v.length > 0 && rule.source !== 'standard') return null;

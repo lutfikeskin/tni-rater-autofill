@@ -65,6 +65,7 @@ test('drift: a fixed answer is only one a rule gives whatever the intake says', 
   assert.equal(fixedAnswer({ kind: 'choice', value: () => 'Not selected' }).text, 'Not selected');
   assert.equal(fixedAnswer({ kind: 'choice', value: (r) => r.state }), null, 'from the intake');
   assert.equal(fixedAnswer({ kind: 'text', value: () => 'x' }), null);
+  assert.equal(fixedAnswer({ kind: 'choice', value: () => '$5,000', onlyIf: [{ limit: false, value: 'Not Included' }] }), null, 'its answer follows the page\'s lists');
   assert.equal(fixedAnswer({ kind: 'bool', source: 'standard', value: () => false }).text, 'No');
   assert.ok(optionFits(fixedAnswer({ kind: 'bool', value: () => false }), ['No']));
   assert.ok(!optionFits(fixedAnswer({ kind: 'bool', value: () => false }), ['None']), 'No is not None');
