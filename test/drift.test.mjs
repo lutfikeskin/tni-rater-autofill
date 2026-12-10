@@ -62,19 +62,32 @@ test('drift: a fixed answer that matches no option now, and the options that wen
 });
 
 test('drift: a fixed answer is only one a rule gives whatever the intake says', () => {
-  assert.deepEqual(fixedAnswer({ kind: 'choice', value: () => 'Not selected' }), { text: 'Not selected', reads: ['not selected'], bool: false });
+  assert.equal(fixedAnswer({ kind: 'choice', value: () => 'Not selected' }).text, 'Not selected');
   assert.equal(fixedAnswer({ kind: 'choice', value: (r) => r.state }), null, 'from the intake');
   assert.equal(fixedAnswer({ kind: 'text', value: () => 'x' }), null);
-  assert.deepEqual(fixedAnswer({ kind: 'bool', source: 'standard', value: () => false }).reads, ['no', 'n', 'false']);
-  assert.ok(optionFits(fixedAnswer({ kind: 'bool', value: () => false }), 'No'));
-  assert.ok(!optionFits(fixedAnswer({ kind: 'bool', value: () => false }), 'None'), 'No is not None');
+  assert.equal(fixedAnswer({ kind: 'bool', source: 'standard', value: () => false }).text, 'No');
+  assert.ok(optionFits(fixedAnswer({ kind: 'bool', value: () => false }), ['No']));
+  assert.ok(!optionFits(fixedAnswer({ kind: 'bool', value: () => false }), ['None']), 'No is not None');
+});
+
+test('drift: an answer matches an option as the fill matches it: a yes/no\'s aliases, an amount however written', () => {
+  // A yes/no answer reads as its aliases too (the locator's candidates).
+  const owner = fixedAnswer({ kind: 'bool', value: () => true, choiceAliases: ['Owner operator'] });
+  assert.ok(optionFits(owner, ['Owner Operator', 'Company driver']));
+  assert.ok(!optionFits(owner, ['Company driver']));
+  // The fill picks "$1000 Deductible" for "$1,000 Deductible" (an amount): the answer is not gone,
+  // though the option's text changed.
+  assert.ok(optionFits(fixedAnswer({ kind: 'choice', value: () => '$1,000 Deductible' }), ['$500 Deductible', '$1000 Deductible']));
+  const collision = (options) => ({ ref: 'CollisionInput.Deductible', kind: 'select', label: 'Collision deductible', options });
+  const alerts = run(history(() => [collision(['$500 Deductible', '$1,000 Deductible'])], () => [collision(['$500 Deductible', '$1000 Deductible'])]));
+  assert.deepEqual(alerts.map((a) => [a.kind, a.valueGone, a.lost, a.gained]), [['drift-options', null, ['$1,000 Deductible'], ['$1000 Deductible']]]);
 });
 
 test('drift: the daily comment says each alert with the log\'s text as inline code', () => {
   const raised = run(history(() => [structure, other], () => [other]))
     .concat(run(history(() => [fire(['Not selected', 'Selected'])], () => [fire(['Declined', 'Selected'])])));
   const body = commentBody({ since: '2026-12-10T00:00:00Z', alerts: raised, runUrl: 'x' });
-  assert.match(body, /\*\*|### Alerts/);
+  assert.match(body, /^### Alerts$/m);
   assert.match(body, /`AccountInput\.BusinessStructure`.*showed on 20 of 20 earlier visits and on none of the last 6/);
   assert.match(body, /new: `Declined`; gone: `Not selected`; the rule's fixed answer `Not selected` matches no option now/);
 });
@@ -99,6 +112,55 @@ test('drift: a question of another state is not judged against a history of this
   const mixed = history(() => [structure, other], () => [other]).map((e, i) => ({ ...e, context: { state: i >= 20 || i % 2 ? 'OH' : 'MD' } }));
   assert.deepEqual(run(mixed), []);
   assert.equal(run(mixed, { limits: { ...DRIFT, minBefore: 10 } }).length, 1, 'with enough of it, said');
+  // A recent visit that logged no state (one logged before the intake named it) leaves the others'
+  // states as they are: the MD history is still not this OH stretch's.
+  const stateless = events.map((e, i) => (i === 25 ? { ...e, context: {} } : e));
+  assert.deepEqual(run(stateless), []);
+});
+
+test('drift: a question the carrier added lately is judged on the visits since it first showed', () => {
+  // Absent from the first 20 visits, on every one of the next 20, then on none of the recent ones.
+  const events = [
+    ...Array.from({ length: 20 }, (_, i) => visit(i / 4, [other])),
+    ...Array.from({ length: 20 }, (_, i) => visit(5 + i / 4, [structure, other])),
+    ...Array.from({ length: 6 }, (_, i) => visit(10 + i / 2, [other])),
+  ];
+  assert.deepEqual(run(events).map((a) => [a.kind, a.ref, a.before, a.of]), [['drift-vanished', 'AccountInput.BusinessStructure', 20, 20]]);
+});
+
+test('drift: a renamed field whose rule knows only its name is said; one the fill says renamed is not', () => {
+  // Field-only rule (Progressive's fire and theft deductible, by its data-model name): the name
+  // changed, the caption didn't. The fill neither finds it nor says `renamed` (no wording to match).
+  const byName = (ref) => ({ ref, kind: 'select', label: 'Deductible amount', options: ['Not selected', '$500'] });
+  const renamed = run(history(() => [byName('FireAndTheftInput.Deductible')], () => [byName('FireAndTheftInput.DeductibleAmount')]));
+  assert.deepEqual(renamed.map((a) => [a.kind, a.ref]), [['drift-vanished', 'FireAndTheftInput.Deductible']]);
+  // A rule with wording (`ask`): the fill says `renamed` for it (another signal), or finds it by its text.
+  const worded = (ref) => ({ ref, kind: 'radio', label: 'Is this a mobile phone number?', options: ['Yes', 'No'] });
+  assert.deepEqual(run(history(() => [worded('MailingAddressInput.PrimaryPhoneNumberType')], () => [worded('MailingAddressInput.PhoneType')]).map((e) => ({ ...e, page: 'BusinessOwnerInfo' }))), []);
+});
+
+test('drift: a new option one install\'s quotes alone show, or one naming a client, is not the carrier\'s', () => {
+  const base = ['Not selected', 'Selected'];
+  // Five of the six recent visits are one install's, with an option the others never show.
+  const oneAgent = history(() => [fire(base)], (i) => [fire(i < 5 ? [...base, 'Their own pick'] : base)])
+    .map((e, i) => (i >= 20 ? { ...e, install: i < 25 ? 'i0' : 'i1' } : e));
+  assert.deepEqual(run(oneAgent), []);
+  // On every recent visit, from every install, but the log's [client] mark or an address: a quote's own.
+  assert.deepEqual(run(history(() => [fire(base)], () => [fire([...base, '[client] 2'])])), []);
+  assert.deepEqual(run(history(() => [fire(base)], () => [fire([...base, '100 Example Street'])])), []);
+  // A new option of the carrier's, from several installs: said.
+  assert.deepEqual(run(history(() => [fire(base)], () => [fire([...base, 'Declined'])])).map((a) => a.gained), [['Declined']]);
+});
+
+test('drift: one session\'s layouts of a page are one visit, and a cut-short list is not compared', () => {
+  // Each recent session logs the page twice, the question on its second layout only: it still shows.
+  const events = history(() => [structure, other], () => [other]);
+  const again = events.slice(20).map((e) => ({ ...e, id: `${e.id}b`, fields: [structure, other] }));
+  assert.deepEqual(run([...events, ...again]), []);
+  // One earlier visit's list was cut short (optionsTruncated): its options say nothing.
+  const options = history(() => [fire(['Not selected', 'Selected'])], () => [fire(['Declined', 'Selected'])]);
+  assert.equal(run(options).length, 1);
+  assert.deepEqual(run(options.map((e, i) => (i === 3 ? { ...e, fields: [{ ...e.fields[0], optionsTruncated: true }] } : e))), []);
 });
 
 test('drift: since as the review passes it (an ISO string, or none) and an unreadable one', () => {
@@ -106,6 +168,19 @@ test('drift: since as the review passes it (an ISO string, or none) and an unrea
   assert.equal(run(events, { since: new Date(T0 + 9 * DAY).toISOString() }).length, 1);
   assert.equal(run(events, { since: 'not a date' }).length, 1, 'unreadable: all that shows now');
   assert.equal(run(events, { since: null }).length, 1);
+});
+
+test('drift: a layout uploaded late is new to this run, not taken for one the run before said', () => {
+  // Twenty earlier visits show the question; five recent ones don't, the fifth logged before the
+  // window opened but received after it. The run before had four recent visits: too few to say.
+  const events = [
+    ...Array.from({ length: 20 }, (_, i) => visit(i * 0.35, [structure, other])),
+    ...[11, 11.5, 12, 12.2, 12.4].map((day) => visit(day, [other])),
+  ];
+  events[24].receivedAt = new Date(T0 + 12.8 * DAY).toISOString();
+  const since = new Date(T0 + 12.5 * DAY).toISOString();
+  assert.equal(run(events.slice(0, 24), { asOf: since }).length, 0, 'what the run before saw');
+  assert.deepEqual(run(events, { since }).map((a) => [a.kind, a.recent]), [['drift-vanished', 5]]);
 });
 
 test('drift: a redesigned page is one line, and the drift lines are capped', () => {
