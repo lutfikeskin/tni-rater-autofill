@@ -1244,8 +1244,8 @@
  * @property {'fetch' | 'xhr'} [via]  request: how the page sent it
  * @property {number} [status]  request: the HTTP status its server answered (responseStatus; 0 when the browser doesn't
  *   say; none from a browser without it): 400 and up is a failed request in the report
- * @property {'run' | 'wait' | 'answer' | 'press' | 'fill' | 'pick' | 'ai'} [what]  two sources. fill, pick, ai are the panel's own fill marker, not the kit's (dev-recording.js): what goes in while `filling`, as `fillingKind` says.
- *   kit: what the fill said. run: it started (`on`, its `steps`) or ended (`filled`, `halted`,
+ * @property {'run' | 'wait' | 'answer' | 'press' | 'fill' | 'pick' | 'ai'} [what]  fill (the panel's marker): what went in, as
+ *   `fillingKind` said when it began (fill, pick, ai); kit: what the fill said. run: it started (`on`, its `steps`) or ended (`filled`, `halted`,
  *   `failed`, `leftRequired`, `blockers`, `unknown`); wait: a
  *   settle (`quietMs`, `maxMs`, `requests`, `start`, `ms`, `ended` quiet or limit, at the limit `settled` and what `held` it); answer: one answer
  *   (`field`, `stepKind`, `ok`, `start`, `applyMs`, the usage log's `timing`); press: a button it pressed (`button`, `how`: from the page's world or the kit's)
@@ -1488,8 +1488,9 @@
  * @property {string | null} [assistPage]
  * @property {any} [notesAsking]
  * @property {any} [notesRetry]
- * @property {any} [namesAsking]  the intake whose names Luna is reading now (assistant.js); not in the initial state, unlike `notesAsking` (core.js)
- * @property {any} [namesRetry]  that intake again, when the settings changed meanwhile (assistant.js); not in the initial state
+ * @property {any} [namesAsking]  the intake whose drivers' first names the AI assistant is reading now (assistant.js
+ *   reviewDriverGender); `any` as `intake` is. Not in the initial state, unlike `notesAsking` (core.js)
+ * @property {any} [namesRetry]  that intake again, when the settings changed meanwhile; not in the initial state
  * @property {Map<number, TabSession>} [tabSessions]  each other quote tab's own maps, kept while the panel is on another tab (tab.js refreshTab)
  * @property {Map<string, Set<string>>} [agentKeys]
  * @property {Map<string, number>} [agentKeysEpochs]
@@ -1566,6 +1567,8 @@
  * @property {Set<string>} [detailsClosed]
  * @property {string} [detailsQuery] client details' filter box: fields whose label or section has it
  * @property {boolean} [detailsEditedOnly] client details' Your corrections: only the fields the agent changed
+ * @property {Map<string, number>} [fieldRevs] client details: how many times an edit saved a field otherwise than typed
+ *   (path -> count), so its box shows the record's value again (record.js agentEdit; a box's `rev` in details-view.jsx, checks-view.jsx)
  * @property {Uint8Array<ArrayBuffer> | null} [pdfBytes]
  * @property {any} [pdfDoc]
  * @property {number} [pdfDraw]
@@ -1589,14 +1592,15 @@
  * @property {any} [browserWindow]
  * @property {boolean} [closing]
  * @property {Set<string>} [agentPageEdits]  steps/pages the agent edited directly on the rater page (pageEditScope)
- * @property {string | number | null} [fillingLock]  the id of what took `filling` (a fill's run, a token); null once let go
- * @property {number} [resetDepth]  how many resets are under way, so `resetting` ends with the last (pdf-view.js)
+ * @property {string | null} [fillingLock]  the id of what took `filling` (a fill's run, an AI apply's or a row pick's token); null once let go
+ * @property {number} [resetDepth]  how many intake changes hold `resetting` (intake.js loadFile, pdf-view.js clearClient and
+ *   newQuote): it lifts when the last is done
  * @property {Map<number, Set<string>>} [frameTimeouts]  tab id -> the frame calls that gave up on a frame (noteFrameTimeout)
  * @property {{ tabId: number, carrier: string | null, page: string, step: string | null, path: string, label: string }[]} [staleFills]  answers a fill put in before the agent corrected the intake (noteStaleFills)
  * @property {{ list: UnitList, index: number, page: string } | null} [unitNamed]  the intake unit the form named (pagekit unitNamed) and the page it was on
- * @property {{ id: number, carrier: any, windowId: number } | null} [lookingAt]  another rater's tab in front while the panel stays on the quote tab (tab.js showHeldNote)
+ * @property {{ id: number, carrier: CarrierConfig | null, windowId: number } | null} [lookingAt]  another rater's tab in front while the panel stays on the quote tab (tab.js showHeldNote)
  * @property {number | null} [quoteMove]  the tab the agent asked to move the quote to, until followed
- * @property {{ session: string, seen: Set<string> } | null} [keptLogged]  the kept answers logged in this usage session (coordinator.js)
+ * @property {{ session: string | null, seen: Set<string> } | null} [keptLogged]  the kept answers logged in this usage session (coordinator.js)
  * @property {Map<number, { scope: string, given: Map<string, { path: string | null, shown: string | null }> }>} [givenEarlier]  what a tab's fills gave before the panel opened (core.js restoreReports)
  * @property {number | null} [activeTab]  the tab the panel last had its quote on, read from storage (sidepanel.js)
  * @property {ActiveUnits} [savedActive]  `active` as it was when the panel opened (sidepanel.js)
@@ -1608,7 +1612,8 @@
  * @property {Map<number, string>} [quoteStarts]  tab id -> the intake whose start-button click opened the tab (quote-owner.js)
  * @property {Map<number, { intakeId: string, at: number }>} [quoteArrivals]  tab id -> a started tab's first binding on a quote (quote-owner.js)
  * @property {Set<number>} [quoteTabs]  tabs last seen on one of the carrier's quote pages (quote-owner.js)
- * @property {boolean} [newQuoteFailed]  the last new quote's fills are still held (sidepanel.js fillsHeld)
+ * @property {boolean} [newQuoteFailed]  this intake's New quote couldn't remove the records: no fill starts until a New quote
+ *   for it finishes (pdf-view.js newQuote; intake.js loadFile and sidepanel.js from core.js fillsHeld)
  * @property {boolean} [defaultsOn] agent defaults: whether this copy of the panel shows the feature
  *   (agent-defaults/store.js `show`): the Settings section, the quote's question, the client pill.
  * @property {boolean} [defaultsDev] whether the developer's switch for it is drawn (every copy but the store build).
