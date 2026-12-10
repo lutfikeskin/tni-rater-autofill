@@ -75,7 +75,17 @@ export function guardEdits(onEdit) {
   let gestureTarget = null;
   let gestureControl = null;
 
+  // The <select> a select2 list (select2-<id>-results) or its box (select2-<id>-container, 4.1's
+  // aria-controls) is drawn over: #<id>, which sits before the box, so no box holds it.
+  const select2Select = (id) => {
+    const m = /^select2-(.+)-(?:results|container)$/.exec(id ?? '');
+    const select = m ? document.getElementById(m[1]) : null;
+    return select?.tagName === 'SELECT' ? select : null;
+  };
+
   const popupControl = (target) => {
+    const drawn = select2Select(target?.closest?.('.select2-results__option')?.closest?.('.select2-results__options')?.id);
+    if (drawn) return drawn;
     const option = target?.closest?.(withAdapter('[role=option]', 'options'));
     const popup = option?.closest?.(withAdapter('[role=listbox]', 'lists'));
     if (!popup) return null;
@@ -87,6 +97,9 @@ export function guardEdits(onEdit) {
         const control = isControl(owner) ? owner : owner.querySelector('input, select, textarea');
         if (isControl(control)) return control;
       }
+      // Another version's list (role=option inside a role=listbox): by its id.
+      const select = select2Select(popup.id);
+      if (select) return select;
     }
     return isControl(document.activeElement) ? document.activeElement : null;
   };

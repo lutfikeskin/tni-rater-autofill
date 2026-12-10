@@ -6410,6 +6410,58 @@ for (const ownership of ['focused', 'aria-controls', 'aria-owns']) {
   });
 }
 
+// select2 draws its list in a dropdown at the end of the body, over a hidden <select> that sits
+// before its box. The pick sends only select2's own jQuery events, so the edit guard sees only the
+// pointer on the option, and its box (the combobox span) holds no input to name. 4.0 names the list
+// from the box with aria-owns, 4.1 with aria-controls (the select is named by neither).
+const select2Page = (h, { ownedBy }) => {
+  const year = new SelectNode([{ text: 'Select', value: '' }, { text: '2024', value: '2024' }, { text: '2025', value: '2025' }],
+    { id: 'year', ariaLabel: 'Year', className: 'select2-hidden-accessible' });
+  const box = new FakeNode('span', { className: 'select2 select2-container' });
+  const combo = new FakeNode('span', { className: 'select2-selection select2-selection--single', role: 'combobox',
+    attrs: { [ownedBy]: 'select2-year-results' } });
+  box.append(combo);
+  const dropdown = new FakeNode('span', { className: 'select2-container select2-container--open' });
+  const list = new FakeNode('ul', { id: 'select2-year-results', className: 'select2-results__options', role: 'listbox' });
+  const option = new FakeNode('li', { className: 'select2-results__option', role: 'option', textContent: '2025' });
+  list.append(option); dropdown.append(list);
+  h.document.body.append(year, box, dropdown);
+  return { year, option };
+};
+
+for (const ownedBy of ['aria-owns', 'aria-controls']) {
+  for (const trusted of [true, false]) {
+    test(`a select2 pick (${ownedBy}) ${trusted ? 'by the agent protects its list and halts later answers' : 'by the fill\'s own driver (untrusted) is nobody\'s edit'}`, async () => {
+      const h = harness({ ext: true });
+      const first = addExtText(h, 'first', '1001', { ref: 'Test.first', caption: 'First' });
+      const { year, option } = select2Page(h, { ownedBy });
+      const later = addExtText(h, 'later', '1003', { ref: 'Test.later', caption: 'Later' });
+      const report = await h.kit.fill([], { maxRounds: 1 });
+      const key = (label) => report.unknown.find((x) => x.label === label).key;
+      first.input.addEventListener('input', () => {
+        option.dispatchEvent({ type: 'pointerdown', target: option, isTrusted: trusted });
+        // select2 sets the <select> and tells only its jQuery listeners: no input or change event.
+        year.value = '2025';
+      });
+      const results = JSON.parse(JSON.stringify(await h.kit.answer([
+        { key: key('First'), label: 'First', value: 'AI first' },
+        { key: key('Year'), label: 'Year', value: '2024' },
+        { key: key('Later'), label: 'Later', value: 'AI later' },
+      ])));
+      const yearResult = results.find((r) => r.key === key('Year'));
+      if (trusted) {
+        assert.equal(year.value, '2025', 'the agent\'s pick stays');
+        assert.equal(yearResult.protected, true);
+        assert.equal(later.input.value, '');
+        assert.match(results.at(-1).reason, /agent edit interrupted/);
+      } else {
+        assert.notEqual(yearResult.protected, true, 'an untrusted pick is not the agent\'s');
+        assert.equal(later.input.value, 'AI later');
+      }
+    });
+  }
+}
+
 test('a detached dropdown pick while waiting before Continue stops navigation', async () => {
   const h = harness({ ext: true });
   const combo = addExtText(h, 'combo', '1002', { ref: 'Test.combo', caption: 'Combo', value: 'wanted' });
