@@ -537,6 +537,10 @@ export function substantialLicenseHistory(d, today = new Date()) {
     return { value: null, source: 'fact', note: 'License state is blank or non-US — confirm U.S. license history.' };
   }
   const dobM = String(d.dob ?? '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  // Year licensed written as text the intake reader couldn't take for a year ("10 yrs"): not blank.
+  if (typeof d.yearLicensed === 'string') {
+    return { value: null, source: 'fact', note: `Year licensed on the intake is "${d.yearLicensed}", not a year — confirm U.S. license history.` };
+  }
   if (!dobM || !Number.isFinite(d.yearLicensed)) {
     return { value: null, source: 'fact', note: 'Date of birth or year licensed is blank — confirm U.S. license history.' };
   }
@@ -575,6 +579,10 @@ export function geicoAgeFirstLicensed(d, today = new Date()) {
     return { value: null, source: 'fact', note: 'License state is blank or non-US — confirm age first licensed in the U.S.' };
   }
   const dobM = String(d.dob ?? '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  // Year licensed written as text the intake reader couldn't take for a year ("10 yrs"): not blank.
+  if (typeof d.yearLicensed === 'string') {
+    return { value: null, source: 'fact', note: `Year licensed on the intake is "${d.yearLicensed}", not a year — confirm age first licensed in the U.S.` };
+  }
   if (!dobM || !Number.isFinite(d.yearLicensed)) {
     return { value: null, source: 'fact', note: 'Date of birth or year licensed is blank — confirm age first licensed in the U.S.' };
   }

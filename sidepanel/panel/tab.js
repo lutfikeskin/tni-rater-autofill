@@ -1,6 +1,6 @@
 // The side panel: the current tab.
 // One part of the panel; sidepanel.js wires the parts together.
-import { carrierForUrl } from '../../src/carriers.js';
+import { carrierForUrl, raterOrigins } from '../../src/carriers.js';
 import { productOf } from '../../src/products.js';
 import { inExtension, popped } from './env.js';
 import { restoreAgentKeys, restoreDoneActions, restoreJournal, restoreReports, retireAiOrigins, state } from './core.js';
@@ -31,6 +31,12 @@ async function tabInView() {
   return win ? (await chrome.tabs.query({ active: true, windowId: win.id }))[0] : undefined;
 }
 
+// Whether the agent left the extension access to every rater site. A failed check counts as no.
+async function raterSitesAllowed() {
+  const origins = raterOrigins(chrome.runtime.getManifest().host_permissions ?? []);
+  return chrome.permissions.contains({ origins }).catch(() => false);
+}
+
 // The panel has worked the tab it is on with this intake: a fill runs there, or one filled a page
 // or clicked a button there. Its quote is under way.
 function quoteUnderWay() {
@@ -49,6 +55,11 @@ async function refreshTab() {
   const overtaken = () => call !== tabRefreshes;
   if (!inExtension) { state.tab = null; return renderSite(); }
   const tab = await tabInView();
+  if (overtaken()) return;
+  // Chrome hides the address of every site the extension has no access to: the agent's email or
+  // agency system as much as a rater site whose access the agent withheld. Only the second is a page
+  // the panel can't read; the first is just not a rater (scout review 2026-12-11).
+  const unreadable = !!tab && !tab.url && !(await raterSitesAllowed());
   if (overtaken()) return;
   if (Number.isInteger(tab?.windowId)) state.browserWindow = tab.windowId;
   // The tab the agent asked to quote on (quoteHere): followed this once.
@@ -105,7 +116,7 @@ async function refreshTab() {
     state.autoDrawn = null;
     state.autoPending = false;
   }
-  state.tab = tab ? { id: tab.id, url: tab.url, carrier: tab.url ? carrierForUrl(tab.url, { product }) : null, background: false, windowId: tab.windowId } : null;
+  state.tab = tab ? { id: tab.id, url: tab.url, carrier: tab.url ? carrierForUrl(tab.url, { product }) : null, background: false, windowId: tab.windowId, unreadable } : null;
   // A recording on another tab says the panel moved (REC-04), as it moves.
   noteFollowed();
   // Whose quote the tab is, as the panel finds it (one it saw go into a quote, or out of one).

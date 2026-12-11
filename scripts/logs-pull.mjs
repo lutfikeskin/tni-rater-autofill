@@ -10,8 +10,9 @@
 //   npm run pull -- --allow-shrink
 
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { serverUrl, adminToken } from './lib/central.mjs';
-import { parseExport, writeDays } from './lib/logs-pull.mjs';
+import { readExport, writeDays } from './lib/logs-pull.mjs';
 
 const args = process.argv.slice(2);
 /** @param {string} name */
@@ -23,13 +24,16 @@ const token = adminToken();
 if (!token) { console.error('No admin token: set RATER_ADMIN_TOKEN or put it in ~/.config/tni-rater/admin-token.'); process.exit(1); }
 
 const res = await fetch(`${serverUrl()}/v1/export?since=${since}`, { headers: { authorization: `Bearer ${token}` } });
-if (!res.ok) { console.error(`${serverUrl()} answered ${res.status}: ${await res.text()}`); process.exit(1); }
-const text = await res.text();
+if (!res.ok || !res.body) { console.error(`${serverUrl()} answered ${res.status}: ${await res.text()}`); process.exit(1); }
+// Read as a stream (fetch undoes the server's gzip), never as one string; a server that says the
+// export's size (x-export-bytes) is checked against what arrived.
+const declared = res.headers.get('x-export-bytes');
+const expectedBytes = declared != null && /^\d+$/.test(declared) ? Number(declared) : null;
 
 const dir = path.join(out, 'events');
 let result;
 try {
-  result = parseExport(text);
+  result = await readExport(Readable.fromWeb(/** @type {import('node:stream/web').ReadableStream} */ (res.body)), expectedBytes);
   writeDays(dir, result.byDay, { allowShrink });
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));

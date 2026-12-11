@@ -202,6 +202,12 @@ class FakeNode {
     return siblings[siblings.indexOf(this) + 1] ?? null;
   }
 
+  get previousElementSibling() {
+    const siblings = this.parentElement?.children ?? [];
+    const i = siblings.indexOf(this);
+    return i > 0 ? siblings[i - 1] : null;
+  }
+
   append(...nodes) {
     for (const node of nodes) {
       if (!node) continue;
@@ -5008,6 +5014,15 @@ test('a reworded question is answered and flagged; a renamed field is reported a
   assert.deepEqual(Array.from(report.renamed, (x) => [x.name, x.now]), [['Business / sole proprietor name', 'AccountInput.LegalBusinessName']]);
   assert.equal(renamed.input.getAttribute('data-rater-autofill'), 'needs');
   assert.ok(Array.from(report.unknown, (x) => x.label).includes('Business Name'), 'left for the agent');
+  // A page adapter that can't read the new name (GEICO's id shape, 2026-11-12): `now` is the masked
+  // shape of the box's id, tagged so it isn't read as a parsed name, and never holds its digits.
+  h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const unread = addExtText(h, 'U', '267', { caption: 'Business Name', ref: 'AccountInput.LegalBusinessName' });
+  unread.input.removeAttribute('fieldref');
+  report = await h.kit.fill(plan, {});
+  assert.equal(report.renamed.length, 1);
+  assert.match(report.renamed[0].now, /^id:/);
+  assert.ok(!/\d/.test(report.renamed[0].now));
   // DBA Name's box known by name; a text rule reading "DBA Name" can't take it.
   h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
   const dba = addExtText(h, 'U', '26A', { caption: 'DBA Name', ref: refOf('233') });
@@ -6409,6 +6424,81 @@ for (const ownership of ['focused', 'aria-controls', 'aria-owns']) {
     assert.match(results.at(-1).reason, /agent edit interrupted/);
   });
 }
+
+// select2's markup by release, from its sources: the open list is drawn at the end of the page as
+// select2-<id>-results (<id> the <select>'s, less `: . [ ] ,`), its box right after the hidden
+// <select>, holding no input, and the dropdown's search box has focus. The box names the open list
+// with aria-owns (4.1 also names its shown text, select2-<id>-container, with aria-controls). Up to
+// 4.0.8 the list is a tree of treeitems; from 4.0.9 a listbox of options that its search box names
+// too (aria-controls), so the guard took that box for the option's control. An option in an optgroup
+// sits in a nested list without an id. The pick sends only select2's own jQuery events.
+const SELECT2_PAGES = {
+  '4.0.5': { tree: true },
+  '4.0.13': {},
+  '4.1.0': { controls: true },
+  '4.0.13, an option in an optgroup': { grouped: true },
+  '4.0.13, an id select2 changed': { id: 'model.year' },
+};
+const select2Page = (h, { tree = false, controls = false, grouped = false, id = 'year' } = {}) => {
+  const listId = `select2-${id.replace(/[:.[\],]/g, '')}-results`;
+  const year = new SelectNode([{ text: 'Select', value: '' }, { text: '2024', value: '2024' }, { text: '2025', value: '2025' }],
+    { id, ariaLabel: 'Year', className: 'select2-hidden-accessible' });
+  const box = new FakeNode('span', { className: 'select2 select2-container select2-container--open' });
+  box.append(new FakeNode('span', { className: 'select2-selection select2-selection--single', role: 'combobox',
+    attrs: { 'aria-owns': listId, ...(controls ? { 'aria-controls': listId.replace(/-results$/, '-container') } : {}) } }));
+  const search = makeInput({ type: 'search', className: 'select2-search__field', attrs: tree ? {} : { 'aria-controls': listId } });
+  const list = new FakeNode('ul', { id: listId, className: 'select2-results__options', role: tree ? 'tree' : 'listbox' });
+  const option = new FakeNode('li', { className: 'select2-results__option', role: tree ? 'treeitem' : 'option', textContent: '2025' });
+  if (grouped) {
+    const group = new FakeNode('li', { className: 'select2-results__option', role: 'group' });
+    const nested = new FakeNode('ul', { className: 'select2-results__options select2-results__options--nested' });
+    nested.append(option);
+    group.append(nested);
+    list.append(group);
+  } else list.append(option);
+  const dropdown = new FakeNode('span', { className: 'select2-container select2-container--open' });
+  dropdown.append(search, list);
+  h.document.body.append(year, box, dropdown);
+  h.document.activeElement = search;
+  return { year, option };
+};
+
+// The pointer on an option while the AI answers go in (isTrusted: the agent's, else a script's).
+async function select2Pick(markup, isTrusted) {
+  const h = harness({ ext: true });
+  const first = addExtText(h, 'first', '1001', { ref: 'Test.first', caption: 'First' });
+  const { year, option } = select2Page(h, markup);
+  const later = addExtText(h, 'later', '1003', { ref: 'Test.later', caption: 'Later' });
+  const report = await h.kit.fill([], { maxRounds: 1 });
+  const key = (label) => report.unknown.find((x) => x.label === label).key;
+  first.input.addEventListener('input', () => {
+    option.dispatchEvent({ type: 'pointerdown', target: option, isTrusted });
+    // select2 sets the <select> and tells only its jQuery listeners: no input or change event.
+    year.value = '2025';
+  });
+  const results = JSON.parse(JSON.stringify(await h.kit.answer([
+    { key: key('First'), label: 'First', value: 'AI first' },
+    { key: key('Year'), label: 'Year', value: '2024' },
+    { key: key('Later'), label: 'Later', value: 'AI later' },
+  ])));
+  return { picked: year.value, later: later.input.value, results, year: results.find((r) => r.key === key('Year')) };
+}
+
+for (const [release, markup] of Object.entries(SELECT2_PAGES)) {
+  test(`a select2 pick by the agent (${release}) protects its list and halts later answers`, async () => {
+    const { picked, later, results, year } = await select2Pick(markup, true);
+    assert.equal(picked, '2025', 'the agent\'s pick stays');
+    assert.equal(year.protected, true);
+    assert.equal(later, '');
+    assert.match(results.at(-1).reason, /agent edit interrupted/);
+  });
+}
+
+test('a select2 pick a script pressed (untrusted) is nobody\'s edit', async () => {
+  const { later, year } = await select2Pick(SELECT2_PAGES['4.0.13'], false);
+  assert.notEqual(year.protected, true);
+  assert.equal(later, 'AI later');
+});
 
 test('a detached dropdown pick while waiting before Continue stops navigation', async () => {
   const h = harness({ ext: true });
@@ -9928,6 +10018,27 @@ test('a slow select2 list: a dropped press is made once more, a list still drawi
   assert.equal(report.failed[0]?.code, 'widget.unavailable');
 });
 
+// The fill's own select2 pick is a script's press, typing and click (untrusted): never the agent's,
+// also as the agent presses the list's box (opening a list picks nothing).
+test('the fill\'s own select2 pick is nobody\'s edit, also as the agent presses the list\'s box', async () => {
+  const h = harness({ adapter: 'geico', pathname: '/quote' });
+  geicoBar(h, 'Business Class & USDOT');
+  const description = geicoList('GivePrimaryBusinessDescription', 64504, 'Please choose what best describes the customer\'s business.',
+    [{ text: 'Please Select', value: '' }, { text: 'Food Truck', value: '311' }, { text: 'For Hire Trucking', value: '412' }]);
+  const side = geicoSelect2(h, description);
+  const box = h.document.querySelector('.select2-selection');
+  let agentPresses = 0;
+  box.addEventListener('mousedown', (e) => {
+    if (e.isTrusted) return;
+    agentPresses += 1;
+    box.dispatchEvent({ type: 'pointerdown', target: box, isTrusted: true });
+  });
+  const describe = [{ id: 'desc', field: 'GivePrimaryBusinessDescription', path: 'geico.qGivePrimaryBusinessDescription', name: 'Business description', kind: 'choice', value: 'For Hire Trucking' }];
+  const report = await h.kit.fill(describe, { maxRounds: 3, replaceChoices: true });
+  assert.deepEqual(plain([agentPresses, side.took, description.value, report.halted, report.protectedKeys, report.filled.length]),
+    [1, ['For Hire Trucking'], '412', false, [], 1]);
+});
+
 // W43-37, Progressive Add Driver (FL, 2026-10-22): the form for the driver Progressive already had
 // ("Questions about <first driver>") got the second driver's license state, CDL and number, the one
 // the panel still had selected from another quote tab.
@@ -10052,6 +10163,103 @@ test('a page the plan has questions for that shows none yet is reported not draw
   assert.equal(report.notDrawn, true);
   assert.equal(!!next._clicked, false);
   assert.equal(report.advanceDue, undefined);
+});
+
+// Ambiguous Continue, log only (weekly review, report 03): findAdvanceButton presses the first visible
+// match in document order; another separate button reading as Continue is counted, never a reason to
+// press another one or none. Counts and flags, no button words.
+test('a Continue with another separate Continue on the page is pressed as before, and the report counts the other', async () => {
+  const press = async (build, advance = { text: '^continue$' }) => {
+    const h = harness({ ext: true, search: '?pageName=VehicleSummary' });
+    const buttons = build(h);
+    for (const b of buttons) b.onclick = () => { b._clicked = (b._clicked ?? 0) + 1; };
+    const report = await h.kit.fill([], { maxRounds: 2, advance });
+    return { report, clicked: buttons.map((b) => b._clicked ?? 0), seen: report.ambiguousContinue ? plain(report.ambiguousContinue) : null };
+  };
+  // Two separate Continue buttons: the first is pressed, as on main; the pair is counted.
+  let r = await press((h) => [addButton(h, 'Continue'), addButton(h, 'Continue')]);
+  assert.deepEqual([r.clicked, r.report.advanced], [[1, 0], 'Continue']);
+  assert.deepEqual(r.seen, { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false }, 'both outside any form, the same words: a pair');
+  // A top and bottom bar of one form, the same words: a pair.
+  r = await press((h) => {
+    const form = new FakeNode('form');
+    const top = new FakeNode('button', { textContent: 'Continue' });
+    const bottom = new FakeNode('button', { textContent: 'Continue' });
+    form.append(top, bottom);
+    h.document.body.append(form);
+    return [top, bottom];
+  });
+  assert.deepEqual([r.clicked, r.seen], [[1, 0], { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false }]);
+  // Another form's Continue.
+  r = await press((h) => {
+    const one = new FakeNode('form');
+    const two = new FakeNode('form');
+    const a = new FakeNode('button', { textContent: 'Continue' });
+    const b = new FakeNode('button', { textContent: 'Continue' });
+    one.append(a);
+    two.append(b);
+    h.document.body.append(one, two);
+    return [a, b];
+  });
+  assert.deepEqual([r.clicked, r.seen], [[1, 0], { n: 2, dialog: 0, form: 1, pair: 0, clickedDialog: false }]);
+  // A confirmation dialog's Continue earlier in the DOM: it is the one pressed, as on main, and said so.
+  r = await press((h) => {
+    const dialog = new FakeNode('div', { role: 'dialog' });
+    const inDialog = new FakeNode('button', { textContent: 'Continue' });
+    dialog.append(inDialog);
+    h.document.body.append(dialog);
+    return [inDialog, addButton(h, 'Continue')];
+  });
+  assert.deepEqual([r.clicked, r.seen], [[1, 0], { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true }]);
+  // The dialog's Continue after the page's: the page's is pressed, the dialog's is counted.
+  r = await press((h) => {
+    const page = addButton(h, 'Continue');
+    const dialog = new FakeNode('div', { attrs: { 'aria-modal': 'true' } });
+    const inDialog = new FakeNode('button', { textContent: 'Continue' });
+    dialog.append(inDialog);
+    h.document.body.append(dialog);
+    return [page, inDialog];
+  });
+  assert.deepEqual([r.clicked, r.seen], [[1, 0], { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: false }]);
+  // A nested pair (a link wrapping its button) is one button; so is a single Continue: nothing logged.
+  r = await press((h) => {
+    const outer = new FakeNode('a', { textContent: 'Continue' });
+    const inner = new FakeNode('button', { textContent: 'Continue' });
+    outer.append(inner);
+    h.document.body.append(outer);
+    return [outer, inner];
+  });
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[0, 1], undefined]);
+  // So is a button host and the button in its shadow root (contains() stops at the root): the host
+  // is pressed, as on main, and nothing logged. Two such hosts are two buttons.
+  const hosted = (h) => {
+    const host = new FakeNode('x-button', { role: 'button', textContent: 'Continue' });
+    const inner = new FakeNode('button', { textContent: 'Continue' });
+    host.attachShadow({ mode: 'open' }).append(inner);
+    h.document.body.append(host);
+    return [host, inner];
+  };
+  r = await press((h) => hosted(h));
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1, 0], undefined]);
+  r = await press((h) => [...hosted(h), ...hosted(h)]);
+  assert.deepEqual([r.clicked, r.seen], [[1, 0, 0, 0], { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false }]);
+  // More Continues than the log keeps (a long pager of Next links): counted up to 50, not dropped;
+  // the others at most 49, as n counts the one pressed.
+  r = await press((h) => Array.from({ length: 60 }, () => addButton(h, 'Continue')));
+  assert.deepEqual([r.clicked.indexOf(1), r.clicked.filter(Boolean).length, r.seen], [0, 1, { n: 50, dialog: 0, form: 0, pair: 49, clickedDialog: false }]);
+  r = await press((h) => [addButton(h, 'Continue')]);
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1], undefined]);
+  // A second button that is not Continue, or is disabled, or hidden by `notWithin`, is no other.
+  r = await press((h) => [addButton(h, 'Continue'), addButton(h, 'Back'), addButton(h, 'Continue', { disabled: true })]);
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1, 0, 0], undefined]);
+  r = await press((h) => {
+    const chooser = new FakeNode('div', { id: 'Id_Chooser_1' });
+    const inside = new FakeNode('button', { textContent: 'Continue' });
+    chooser.append(inside);
+    h.document.body.append(chooser);
+    return [inside, addButton(h, 'Continue')];
+  }, { text: '^continue$', notWithin: '[id^="Id_Chooser_"]' });
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[0, 1], undefined], 'GEICO\'s chooser Next stays out, as before');
 });
 
 // AZ live recording, 2026-11-05: the business type's Search opened its popup 2.6 s after the click

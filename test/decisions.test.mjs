@@ -725,6 +725,12 @@ test('decisionsNotesWarnings suppresses false-positive ai.years-in-business when
   const mismatch = decisionsNotesWarnings([{ ...base, line: 'In business for 7 years.' }], { intakeYears: 4, year: 2026 });
   assert.equal(mismatch.some((w) => w.code === 'ai.years-in-business'), true);
 
+  // Review of #664: years under own authority kept as text -> its own wording, never "the intake gives".
+  const textIntake = decisionsNotesWarnings([{ ...base, line: 'In business for 4 years.' }], { intakeYears: null, yearsText: '6 months', year: 2026 });
+  const textItem = textIntake.find((w) => w.code === 'ai.years-in-business');
+  assert.match(textItem.msg, /years under own authority read "6 months", not one number, so it is left to you/);
+  assert.doesNotMatch(textItem.msg, /New Venture|the intake gives|blank/);
+
   // Blank intakeYears -> emits warning
   const blankIntake = decisionsNotesWarnings([{ ...base, line: 'In business for 4 years.' }], { intakeYears: null, year: 2026 });
   assert.equal(blankIntake.some((w) => w.code === 'ai.years-in-business'), true);

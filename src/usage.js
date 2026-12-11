@@ -14,6 +14,7 @@ import { isStandard, resolutionOf } from './resolution.js';
 import { hasPrivateOptions, redactionPattern, sanitizeFieldLabel, scrubPatterns } from './redaction.js';
 import { ID_LIKE, LIMIT, PROFILE_UNITS } from './usage-schema.js';
 import { CARRIERS } from './carriers.js';
+import { RENAME_SHAPE_MAX, isRenameShape } from './kit/rename-shape.js';
 
 // Max dropdown options kept on a fill_field event (matches page_layout's CAPTURE_OPTIONS so
 // 1,600-option controls such as GEICO GivePrimaryBusinessDescription stay well under MAX_EVENT_BYTES).
@@ -41,7 +42,23 @@ export function waitSummary(frames) {
   return Object.keys(out).length ? out : null;
 }
 
-/** @import { AgentSettingsEvent, CheckDismissedEvent, ClientErrorEvent, ClientRecord, FieldChangeEvent, FillFieldEvent, FillItem, FillReport, FillRunWaits, IntakeProfileEvent, IntakeResult, IntakeSummary, PlanStep, TimelineEvent, UsageEvent } from '../types.js' */
+// The Continue a fill pressed had another separate button reading as Continue: the frame's counts
+// and flags (pagekit advanceAmbiguity), rebuilt from numbers and one boolean so nothing else passes;
+// null when no frame says so. The server keeps the same shape (server/index.mjs ambiguousContinue).
+/**
+ * @param {Partial<FillReport>[]} frames
+ * @returns {AmbiguousContinue | null}
+ */
+export function ambiguousContinue(frames) {
+  for (const f of frames) {
+    const a = f?.ambiguousContinue;
+    if (!a || !['n', 'dialog', 'form', 'pair'].every((k) => Number.isSafeInteger(a[k]) && a[k] >= 0 && a[k] <= 50) || a.n < 2 || typeof a.clickedDialog !== 'boolean') continue;
+    return { n: a.n, dialog: a.dialog, form: a.form, pair: a.pair, clickedDialog: a.clickedDialog };
+  }
+  return null;
+}
+
+/** @import { AgentSettingsEvent, AmbiguousContinue, CheckDismissedEvent, ClientErrorEvent, ClientRecord, FieldChangeEvent, FillFieldEvent, FillItem, FillReport, FillRunWaits, IntakeProfileEvent, IntakeResult, IntakeSummary, PlanStep, TimelineEvent, UsageEvent } from '../types.js' */
 
 export const LOG_KEY = 'usageLog';
 export const MAX_EVENTS = 20000;
@@ -432,15 +449,14 @@ export function knownStep(carrier, headings) {
 // Bounded and redacted as well, though a known step name never needs it.
 const stepOf = (step, redact) => (step ? { step: redact(String(step)).slice(0, STEP_MAX) } : {});
 
-// The rule files whose text the `rules` fingerprint of a fill run covers (in this order), so a
+// The rule files whose code the `rules` fingerprint of a fill run covers (in this order), so a
 // review can tell which mappings and defaults a quote was filled with when a version number spans
-// several copies (audit 2026-10-08, finding 7). The panel fetches them from its own package. Every
-// module the plan, the record's normalization and the carriers import is here (test/usage.test.mjs
-// checks the import graph), since each one changes the answers a fill puts on the page.
+// several copies (audit 2026-10-08, finding 7). The panel's build works it out from them, without
+// their comments or formatting (scripts/lib/rules-fingerprint.mjs); the extension never parses.
+// Every module the plan, the record's normalization and the carriers import is here
+// (test/usage.test.mjs checks the import graph), since each one changes the answers a fill puts on
+// the page.
 export const RULE_FILES = ['src/normalize.js', 'src/rules.js', 'src/plan.js', 'src/schema.js', 'src/util.js', 'src/standards.js', 'src/carriers.js', 'src/carriers/progressive.js', 'src/carriers/amwins.js', 'src/carriers/geico.js', 'src/resolution.js', 'src/answers/classes.js', 'src/answers/state.js', 'src/answers/vehicles.js', 'src/answers/insurance.js', 'src/answers/owner.js', 'src/answers/filings.js', 'src/answers/claims.js', 'src/answers/courses.js', 'src/answers/contact.js', 'src/quote-state.js', 'src/states.js', 'src/shared/parse.js', 'src/shared/address.js', 'src/shared/record-paths.js', 'src/carriers/geico-pa.js', 'src/carriers/progressive-pa.js', 'src/products/personal-auto/answers.js'];
-export async function rulesHash(texts) {
-  return (await sha256Hex(texts.join('\n'))).slice(0, 12);
-}
 // One carrier's own fingerprint (`carrierRules` on fill_run and fill_error; audit 2026-11-07,
 // CARR-14): the shared rule files (RULE_FILES but the carriers' modules), that carrier's module,
 // and its page adapter (`pageAdapter`) when it declares one, which decides the field keys and
@@ -475,9 +491,10 @@ function fieldWhy(x, list) {
 
 // Fill results, minus typed values (text boxes) and client names.
 //   run: one fill invocation's id, shared by its fill_run and fill_field events (and a fill_error);
-//   rules: the rule files' fingerprint (rulesHash); settings: the panel's filling switches in force
-//   ({ autoAdvance, autoFollowUps, autoPages, overwrite }); step: a known step name (knownStep);
-//   keptLogged: the kept answers already logged in this quote (the panel's, per usage session).
+//   rules: the rule files' fingerprint (scripts/lib/rules-fingerprint.mjs); settings: the panel's
+//   filling switches in force ({ autoAdvance, autoFollowUps, autoPages, overwrite }); step: a known
+//   step name (knownStep); keptLogged: the kept answers already logged in this quote (the panel's,
+//   per usage session).
 // A kept answer (the page already held the rule's answer) is logged once per quote, tab and unit
 // (`view`), page, step, question and what the field shows as the fill ends (reconcile's `now`), or again when it differs from the rule's: every fill run of a
 // page re-logged each one, 59% of fill events for nothing new (audit 2026-11-07, LEARN-11). The run
@@ -503,6 +520,7 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
   // The fill's waits by what they were for, summed over its frames (pagekit tracedFill's
   // `waits`; REC-09, audit 2026-11-07): counts and ms only.
   const waits = waitSummary(frames);
+  const ambiguous = ambiguousContinue(frames);
   /** @type {UsageEvent[]} */
   const events = [{
     type: 'fill_run', carrier, page, view, overwrite, auto, ms,
@@ -514,6 +532,9 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
     // The second click of a Continue whose page stayed unchanged (the panel's watchNextStep, audit 2026-11-07,
     // FLOW-11): the weekly review counts them to judge whether the retry is still needed.
     ...(retried ? { retried: true } : {}),
+    // The Continue pressed had another separate button reading as Continue (pagekit advanceAmbiguity;
+    // log only, the press is unchanged): counts and flags, kept as numbers so no page text reaches it.
+    ...(ambiguous ? { ambiguousContinue: ambiguous } : {}),
     ...(waits ? { waits } : {}),
     fields: frames.reduce((n, f) => n + (f.fields ?? 0), 0),
     rounds: Math.max(0, ...frames.map((f) => f.rounds ?? 0)),
@@ -536,7 +557,10 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
     // The carrier probably changed the page (pagekit fill): known fields reworded or renamed.
     pageChanged: frames.some((f) => f.pageChanged),
     reworded: all('reworded').length,
-    renamed: all('renamed').slice(0, 12).map((x) => ({ name: redact(x.name), field: x.field ?? null, now: x.now ?? null })),
+    // `now`: the new data-model name, kept as read, as a key's is (fieldKeyOf); or, when the page
+    // adapter couldn't read it, the masked shape of the field's id or name (src/kit/rename-shape.js),
+    // redacted like prose and short.
+    renamed: all('renamed').slice(0, 12).map((x) => ({ name: redact(x.name), field: x.field ?? null, now: isRenameShape(x.now) ? redact(x.now).slice(0, RENAME_SHAPE_MAX) : x.now ?? null })),
     // A fill that halted or failed an answer: the waits, presses and answers before it (one frame's).
     ...(timeline ? { timeline } : {}),
   }];

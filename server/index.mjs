@@ -8,7 +8,8 @@
 // POST /v1/events   { agent, version, events: [...] }  -> { accepted, duplicates }
 // GET  /v1/health                                       -> { ok, server } (+ events with the admin token)
 // GET  /v1/days      (admin token)                      -> { days: [{ day, bytes }] }
-// GET  /v1/export?since=YYYY-MM-DD[&until=YYYY-MM-DD] (admin token) -> the days' JSONL, in order
+// GET  /v1/export?since=YYYY-MM-DD[&until=YYYY-MM-DD] (admin token) -> the days' JSONL, in order,
+//      streamed (gzipped on Accept-Encoding: gzip), its uncompressed size in x-export-bytes
 // POST /v1/luna     (upload token) a Luna request (src/ai/luna.js)  -> OpenAI's response
 // POST /v1/decisions (upload token) a Decisions request (src/ai/decisions.js) -> OpenAI Decisions response
 // GET  /dashboard   (dashboard token, HTTP Basic) the maintainer's live usage page (server/dashboard.mjs)
@@ -55,6 +56,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { MIN_DASHBOARD_TOKEN, WINDOWS, eventReader, renderDashboard, summarize, testIntakesFrom } from './dashboard.mjs';
 import { MAX_SALES_BYTES, readSales, renderSales, salesPushFrom, storeSales, summarizeSales } from './sales.mjs';
@@ -342,6 +345,11 @@ export const fillWaits = (v) => !!v && typeof v === 'object' && !Array.isArray(v
   && Object.entries(v).every(([why, w]) => /^[a-z-]{1,20}$/.test(why) && !!w && typeof w === 'object' && !Array.isArray(w)
     && Object.keys(w).length === WAIT_COUNTS.length && WAIT_COUNTS.every((k) => Number.isSafeInteger(w[k]) && w[k] >= 0 && w[k] <= 86_400_000)
     && w.n > 0 && w.limit <= w.n && w.slack <= w.ms);
+
+// A fill's ambiguous Continue (AmbiguousContinue in types.js; src/usage.js ambiguousContinue): counts and one flag.
+export const ambiguousContinue = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+  && Object.keys(v).length === 5 && ['n', 'dialog', 'form', 'pair'].every((k) => Number.isSafeInteger(v[k]) && v[k] >= 0 && v[k] <= 50)
+  && v.n >= 2 && typeof v.clickedDialog === 'boolean';
 
 export const RUN_FIELDS = {
   run: (v) => typeof v === 'string' && /^[\w-]{8,64}$/.test(v),
@@ -669,6 +677,7 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (out.hiddenMs !== undefined && !(Number.isSafeInteger(out.hiddenMs) && out.hiddenMs > 0 && out.hiddenMs <= 86_400_000)) drop('hiddenMs');
     if (out.waits !== undefined && !fillWaits(out.waits)) drop('waits');
     if (out.retried !== undefined && out.retried !== true) drop('retried');
+    if (out.ambiguousContinue !== undefined && !ambiguousContinue(out.ambiguousContinue)) drop('ambiguousContinue');
     if (out.type === 'check_dismissed' && out.mark !== undefined && !(out.mark === null || (typeof out.mark === 'string' && /^[a-z-]{1,20}$/.test(out.mark)))) drop('mark');
     if (out.install !== undefined && !(typeof out.install === 'string' && /^[0-9a-f-]{36}$/.test(out.install))) drop('install');
     if (out.platform !== undefined && !(out.platform && typeof out.platform === 'object' && !Array.isArray(out.platform) && Object.keys(out.platform).every((k) => ['os', 'chrome'].includes(k))
@@ -1131,11 +1140,29 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       const since = url.searchParams.get('since') ?? '0000-00-00';
       const until = url.searchParams.get('until') ?? '9999-99-99';
       if (![since, until].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))) return done(400, { error: 'since/until must be YYYY-MM-DD' });
-      const files = dayFiles().filter((f) => f.slice(0, 10) >= since && f.slice(0, 10) <= until);
-      res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
-      for (const f of files) res.write(fs.readFileSync(path.join(eventsDir, f)));
-      res.end();
-      logged(200, { since, until, days: files.length });
+      // Streamed one day file after another, never the whole history in memory (it reached 236 MB by
+      // 2026-12, and a client reading it as one string fails near 512 MB: scout review 2026-12-11),
+      // and gzipped for a client that accepts it. Each day is sent as it was when the export began
+      // (today's file grows meanwhile), and x-export-bytes says how much that is, so a client can
+      // tell an export cut off at a line's end from a whole one.
+      const days = dayFiles().filter((f) => f.slice(0, 10) >= since && f.slice(0, 10) <= until)
+        .map((f) => ({ file: path.join(eventsDir, f), bytes: fs.statSync(path.join(eventsDir, f)).size }));
+      const bytes = days.reduce((n, d) => n + d.bytes, 0);
+      const gzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+      res.writeHead(200, {
+        'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-export-bytes': String(bytes), 'x-export-days': String(days.length),
+        ...(gzip ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : { 'content-length': String(bytes) }),
+      });
+      const body = Readable.from((async function* exportDays() {
+        for (const d of days) if (d.bytes > 0) yield* fs.createReadStream(d.file, { start: 0, end: d.bytes - 1 });
+      })());
+      /** @param {NodeJS.ErrnoException | null} err */
+      const sent = (err) => {
+        if (err) logLine({ method: req.method, route, status: 200, ms: Date.now() - started, since, until, error: err.code ?? err.name ?? 'error' }, 'error');
+        else logged(200, { since, until, days: days.length, bytes, gzip });
+      };
+      if (gzip) pipeline(body, zlib.createGzip(), res, sent);
+      else pipeline(body, res, sent);
       return;
     }
     if (url.pathname !== '/v1/events' && url.pathname !== '/v1/luna' && url.pathname !== '/v1/decisions' && url.pathname !== '/v1/address') return done(404, { error: 'not found' });

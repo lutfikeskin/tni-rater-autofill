@@ -619,7 +619,10 @@ export function buildNotesReview(record, { redact = (s) => s, today = new Date()
   const a = record.applicant ?? {};
   const yearsRange = a.yearsInBusiness == null && a.yearsInBusinessRange === true;
   const yearsUnread = a.yearsInBusiness == null && a.yearsInBusinessUnread === true;
-  const intakeYears = yearsRange || yearsUnread ? null : a.yearsInBusiness ?? a.yearsExperience ?? null;
+  // Years under own authority the reader kept as written ("6 months", "3-5"): not a number of years
+  // to compare, and not blank either; the plan leaves it to the agent (review of #664).
+  const yearsText = a.yearsInBusiness == null && typeof a.yearsExperience === 'string' ? a.yearsExperience : null;
+  const intakeYears = yearsRange || yearsUnread || yearsText != null ? null : a.yearsInBusiness ?? a.yearsExperience ?? null;
   // Lines only the Additional Notes box has: their items point at that box, not the claims box.
   const inClaims = new Set(noteFragments(record.claims?.text).map(redact));
   const fromNotes = noteFragments(record.notes?.text).map(redact).filter((l) => !inClaims.has(l));
@@ -627,7 +630,7 @@ export function buildNotesReview(record, { redact = (s) => s, today = new Date()
     quotedFragments: mention ? noteFragments(mention).map(redact) : [], truncated: claimsTruncated(notes),
     // NTL already Yes (the form's Non-Trucking, or the agent's): nothing more to ask about it.
     ntlSet: ntl === true,
-    intakeYears, yearsRange, yearsUnread, year: today.getFullYear() };
+    intakeYears, yearsRange, yearsUnread, yearsText, year: today.getFullYear() };
 }
 
 const yearsOrNull = (v, max) => v === null || (Number.isInteger(v) && v >= 0 && v <= max);
@@ -661,7 +664,7 @@ const statedYears = (x, year) => x.businessYears ?? (x.businessSince != null ? y
 // Its quote must be one of the lines sent (`lines`): evidence Luna can't make up.
 export const GL_CHOICES = Object.freeze([{ label: 'Client has GL', path: 'coverage.hasGl', value: true }, { label: 'Not GL' }]);
 const shortQuote = (line, max = 120) => (line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line);
-export function notesWarnings(results, { quotedFragments = [], ntlSet = false, intakeYears = null, yearsRange = false, yearsUnread = false, year = new Date().getFullYear(), lines = null, fromNotes = [] } = {}) {
+export function notesWarnings(results, { quotedFragments = [], ntlSet = false, intakeYears = null, yearsRange = false, yearsUnread = false, yearsText = null, year = new Date().getFullYear(), lines = null, fromNotes = [] } = {}) {
   const out = [];
   const gl = results.find((x) => x.generalLiability === true && (!lines || lines.includes(x.line)));
   if (gl) {
@@ -676,6 +679,8 @@ export function notesWarnings(results, { quotedFragments = [], ntlSet = false, i
       ? `AI assistant: the claims box or Additional Notes may say how long the business has run: ${about}. The intake's notes give years in business as a range, so it is left to you. If the line is right, enter Years in business or Year established here.`
       : yearsUnread
       ? `AI assistant: the claims box or Additional Notes may say how long the business has run: ${about}. The intake's notes state years in business, but not as one number, so it is left to you. If the line is right, enter Years in business or Year established here.`
+      : yearsText != null
+      ? `AI assistant: the claims box or Additional Notes may say how long the business has run: ${about}. The intake's years under own authority read "${yearsText}", not one number, so it is left to you. If the line is right, enter Years in business or Year established here.`
       : intakeYears == null
       ? `AI assistant: the claims box or Additional Notes may say how long the business has run: ${about}. Years in business is blank on the intake, so the quote gets 0 (New Venture). If the line is right, enter Years in business or Year established here.`
       : `AI assistant: the claims box or Additional Notes may say how long the business has run: ${about}, but the intake gives ${intakeYears}. Check Years in business here.` });

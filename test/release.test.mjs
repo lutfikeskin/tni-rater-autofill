@@ -55,7 +55,7 @@ test('the release workflow attaches the tagged commit\'s packaged zip to its rel
   assert.match(pkg, /if \[ ! -f "dist\/tni-rater-autofill-\$VERSION\.zip" \]; then\n[^\n]*\n {12}exit 1/);
   assert.match(pkg, /if-no-files-found: error/);
   // Attaching runs nothing of the project: no checkout, no npm.
-  assert.match(attach, /needs: \[tag, package\]/);
+  assert.match(attach, /needs: \[tag, package, schema\]/);
   assert.match(attach, /permissions:\n {6}contents: write/);
   assert.doesNotMatch(attach, /actions\/checkout|npm |node /);
   assert.match(attach, /if \[ ! -f "release-zips\/tni-rater-autofill-\$VERSION\.zip" \]; then\n[^\n]*\n {12}exit 1/);

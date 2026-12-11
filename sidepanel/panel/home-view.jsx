@@ -4,7 +4,7 @@
 // and gone once all is done. An item left to do opens Settings at its box.
 // One part of the panel; sidepanel.js mounts it in #setup-root (mountSetup), renderHealth says it
 // (state.health.checklist).
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';

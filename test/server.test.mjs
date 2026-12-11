@@ -6,6 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import net from 'node:net';
+import http from 'node:http';
+import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createServer, extensionIdsFrom, startupError, SERVER_HASH, EVENT_FIELDS, PROFILE, lunaRequestError, LUNA_MAX_CHARS, LUNA_TIMEOUT_MS, decisionsRequestError, DECISIONS_MODEL, DECISIONS_MAX_CHARS, DECISIONS_MAX_QUESTIONS, DECISIONS_MAX_OPTIONS, DECISIONS_MAX_SCORE_LEVELS, DECISIONS_TIMEOUT_MS, DECISIONS_DAILY_LIMIT, DECISIONS_DAILY_TOKENS, decisionsDailyLimitFrom, decisionsDailyTokensFrom, UPLOAD_LIMITS, minFreeBytesFrom, LUNA_DAILY_TOKENS, lunaDailyTokensFrom, SCHEMA_VERSION } from '../server/index.mjs';
@@ -274,6 +276,79 @@ test('the preflight is only for the extension ids set, when set', async () => {
   });
 });
 
+// Scout review 2026-12-11: the export was read whole into memory and sent at once; a client read it as
+// one string, which fails near 512 MB. It streams day after day, gzipped when asked, with its size.
+test('export: streamed in day order, gzipped when asked, with the bytes it holds; a day growing meanwhile is cut where it stood', async () => {
+  const dataDir = tmp();
+  const eventsDir = path.join(dataDir, 'events');
+  fs.mkdirSync(eventsDir, { recursive: true });
+  const line = (id, day) => `${JSON.stringify({ id, receivedAt: `${day}T12:00:00Z`, type: 'page_view' })}\n`;
+  const big = Array.from({ length: 3000 }, (_, i) => line(`b${i}`, '2026-10-02')).join('');
+  fs.writeFileSync(path.join(eventsDir, '2026-10-01.jsonl'), line('a', '2026-10-01'));
+  fs.writeFileSync(path.join(eventsDir, '2026-10-02.jsonl'), big);
+  fs.writeFileSync(path.join(eventsDir, '2026-10-03.jsonl'), '');
+  const bytes = Buffer.byteLength(line('a', '2026-10-01')) + Buffer.byteLength(big);
+  await withServer({ dataDir, adminToken: 'admin' }, async ({ base }) => {
+    const plain = await new Promise((resolve, reject) => {
+      http.get(`${base}/v1/export`, { headers: { authorization: 'Bearer admin' } }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+      }).on('error', reject);
+    });
+    assert.equal(plain.headers['content-encoding'], undefined);
+    assert.equal(plain.headers['content-length'], String(bytes));
+    assert.equal(plain.headers['x-export-bytes'], String(bytes));
+    assert.equal(plain.headers['x-export-days'], '3');
+    assert.equal(plain.body.toString('utf8'), line('a', '2026-10-01') + big);
+
+    const zipped = await new Promise((resolve, reject) => {
+      http.get(`${base}/v1/export`, { headers: { authorization: 'Bearer admin', 'accept-encoding': 'gzip' } }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+      }).on('error', reject);
+    });
+    assert.equal(zipped.headers['content-encoding'], 'gzip');
+    assert.equal(zipped.headers['content-length'], undefined);
+    assert.equal(zipped.headers['x-export-bytes'], String(bytes));
+    assert.ok(zipped.body.length < bytes / 5, `gzipped ${zipped.body.length} of ${bytes} bytes`);
+    assert.equal(zlib.gunzipSync(zipped.body).toString('utf8'), line('a', '2026-10-01') + big);
+  });
+});
+
+// The review of #673: a day that grows while it is being sent is sent as it stood when the export
+// began. The client stops reading at its first chunk, so the server's read of a large day waits on
+// it; the day grows then, and what arrives must stop where the export's size said.
+test('export: a day file that grows mid-export is sent only up to its size when the export began', async () => {
+  const dataDir = tmp();
+  const eventsDir = path.join(dataDir, 'events');
+  fs.mkdirSync(eventsDir, { recursive: true });
+  const line = (id) => `${JSON.stringify({ id, receivedAt: '2026-10-02T12:00:00Z', type: 'page_view', pad: crypto.randomBytes(48).toString('hex') })}\n`;
+  const day = path.join(eventsDir, '2026-10-02.jsonl');
+  // About 8 MB: far more than the socket and stream buffers hold while the client is paused.
+  fs.writeFileSync(day, Array.from({ length: 50_000 }, (_, i) => line(`e${i}`)).join(''));
+  const before = fs.readFileSync(day);
+  await withServer({ dataDir, adminToken: 'admin' }, async ({ base }) => {
+    const got = await new Promise((resolve, reject) => {
+      http.get(`${base}/v1/export`, { headers: { authorization: 'Bearer admin' } }, (res) => {
+        const chunks = [];
+        res.once('data', () => {
+          res.pause();
+          fs.appendFileSync(day, line('late'));
+          setTimeout(() => res.resume(), 50);
+        });
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+        res.on('error', reject);
+      }).on('error', reject);
+    });
+    assert.equal(got.headers['x-export-bytes'], String(before.length));
+    assert.equal(got.body.length, before.length);
+    assert.ok(got.body.equals(before), 'the late line is not sent');
+  });
+});
+
 test('export: only with the admin token, the upload token is not enough; days and date range', async () => {
   const dataDir = tmp();
   await withServer({ dataDir, token: 'up', adminToken: 'admin' }, async ({ post, base }) => {
@@ -435,6 +510,23 @@ test('a Continue retry is kept on its fill_run and fill_error, true only', async
   });
   const rows = stored(dataDir);
   assert.deepEqual(rows.map((e) => [e.type, e.retried ?? null, (e.dropped ?? []).includes('retried')]), [['fill_run', true, false], ['fill_error', true, false], ['fill_run', null, true]]);
+});
+
+// A Continue pressed with another separate Continue on the page (pagekit advanceAmbiguity, log only):
+// its counts (up to 50, n at least 2) and one flag are kept; words, another count or a flag that
+// isn't one are dropped and named.
+test('a fill run keeps an ambiguous Continue\'s counts and flag, in their shape only', async () => {
+  const dataDir = tmp();
+  const ok = { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true };
+  const most = { n: 50, dialog: 50, form: 0, pair: 49, clickedDialog: false };
+  await withServer({ dataDir }, async ({ post }) => {
+    await post({ events: [ev({ ambiguousContinue: ok }), ev({ ambiguousContinue: most }), ev({ ambiguousContinue: { ...ok, text: 'Continue' } }),
+      ev({ ambiguousContinue: { ...ok, n: 1 } }), ev({ ambiguousContinue: { ...ok, n: 51 } }), ev({ ambiguousContinue: { ...ok, form: 0.5 } }),
+      ev({ ambiguousContinue: { ...ok, clickedDialog: 'yes' } }), ev({ ambiguousContinue: 'Continue' })] });
+  });
+  const rows = stored(dataDir);
+  assert.deepEqual(rows.map((e) => [e.ambiguousContinue ?? null, (e.dropped ?? []).includes('ambiguousContinue')]),
+    [[ok, false], [most, false], ...Array.from({ length: 6 }, () => [null, true])]);
 });
 
 // Codex on PR #47: stored events uploaded again (npm run push-logs) keep what was dropped before.
@@ -1815,4 +1907,17 @@ test('ai_audit event is accepted with value-free fields and drops out-of-shape v
   assert.equal(good.riskScore, 2);
   assert.equal(good.dropped, undefined);
   assert.deepEqual(bad.dropped.sort(), ['codes', 'error', 'riskConfidence', 'riskScore']);
+});
+
+// A renamed entry's `now` is a parsed name or a masked shape ("id:Id_GiveFirstName_Applicant_#"):
+// both are stored as sent, in the fill_run's own field.
+test('a fill_run keeps a masked shape in a renamed entry', async () => {
+  const dataDir = tmp();
+  const renamed = [{ name: 'First name', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#' }, { name: 'Name', field: 'A.B', now: 'A.C' }];
+  await withServer({ dataDir }, async ({ post }) => {
+    assert.equal((await (await post({ events: [ev({ renamed })] })).json()).accepted, 1);
+  });
+  const [row] = stored(dataDir);
+  assert.deepEqual(row.renamed, renamed);
+  assert.equal(row.dropped, undefined);
 });

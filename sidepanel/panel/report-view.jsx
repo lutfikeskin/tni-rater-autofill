@@ -5,7 +5,7 @@
 // didn't change isn't drawn again, so the button the agent is on keeps its focus.
 // One part of the panel; renderReport mounts it in a report (rowsHost).
 import { memo, useId, useLayoutEffect, useMemo, useRef } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';

@@ -5074,7 +5074,12 @@ test('the page\'s list says what it shows: this page\'s report, an earlier one r
   assert.equal(state.feed.shown, false);
   // Off a rater: which to open, or why the page can't be read.
   assert.equal(state.cards.waiting, 'Open the client’s quote on one of these raters.');
+  // A tab with no address is unreadable only while a rater site's access is withheld (tab.js
+  // refreshTab); otherwise it is the agent's email or agency system, not a rater.
   state.tab.url = '';
+  context.renderSteps();
+  assert.equal(state.cards.waiting, 'Open the client’s quote on one of these raters.');
+  state.tab.unreadable = true;
   context.renderSteps();
   assert.equal(state.cards.waiting, 'The extension can’t read this page. Allow it on this site (toolbar icon or site access), then reload.');
   // Wired: the filters, the page menu and the way back, the key and Clear the marks (feed-view.jsx asks).
@@ -6088,6 +6093,23 @@ test('a page whose only report says its fill was dropped gets an opening fill ne
   t.context.runKit = async () => [];
   await t.context.autoFill('/quote-A');
   assert.equal(opening, 0);
+});
+
+// A follow-up that answered nothing and pressed Continue while another separate button read as
+// Continue (pagekit advanceAmbiguity, log only) logs its fill run, so the weekly review counts it, as
+// one that held Continue or found none does; one that pressed a lone Continue logs none, as before.
+test('a follow-up that answered nothing logs its fill run when its Continue had another on the page', async () => {
+  const seen = { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true };
+  const pressed = (extra) => ({ fields: 1, filled: [], kept: [], failed: [], noData: [], leftRequired: [], unknown: [], actions: [], blockers: [],
+    invalidatedActions: [], protectedKeys: [], labels: [], choices: [], halted: false, advanced: 'Continue', ...extra });
+  const runs = [];
+  for (const report of [pressed({}), pressed({ ambiguousContinue: seen })]) {
+    const t = fillHarness();
+    t.context.runKit = async () => [{ frameId: 0, result: report }];
+    await t.context.autoFill('/quote-A');
+    runs.push(t.seen.logged.filter((e) => e.type === 'fill_run').map((e) => [e.advanced, e.ambiguousContinue ?? null]));
+  }
+  assert.deepEqual(runs, [[], [['Continue', seen]]]);
 });
 
 // Codex reproduction (stale-fill-reproduction.mjs): a fill's results came back after the agent had
@@ -12729,7 +12751,8 @@ test('a recording\'s fill marker says what went in, and AI applies and picks fro
   assert.match(ai, /\[\[a\], expected, guardToken, \{ stopSteps: Object\.keys\(ctx\.carrier\.stopSteps \?\? \{\}\), \.\.\.\(traced\(ctx\.tabId\) \? \{ trace: true \} : \{\}\) \}\]/);
   const agent = extractFunction('agentAnswer');
   assert.match(agent, /state\.fillingKind = 'pick';\s+state\.filling = true;/);
-  assert.match(agent, /by: 'agent', \.\.\.\(traced\(tabId\) \? \{ trace: true \} : \{\}\) \}\]/);
+  // (`by` carries a type-only cast to 'agent', for RaterKit's answer.)
+  assert.match(agent, /by: \/\*\* @type \{'agent'\} \*\/ \('agent'\), \.\.\.\(traced\(tabId\) \? \{ trace: true \} : \{\}\) \}\]/);
   // The traced tab: only the recording's own, while it runs.
   const at = SIDEPANEL.indexOf('const traced = ');
   const context = { state: { recording: { tabId: 4, stopping: false } } };
@@ -13729,6 +13752,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
       runtime: { onMessage: { addListener: noop } },
       tabs: { onActivated: { addListener: noop }, onCreated: { addListener: noop }, onUpdated: { addListener: noop }, onRemoved: { addListener: (fn) => { removedListener = fn; } }, onAttached: { addListener: noop }, onDetached: { addListener: noop } },
       windows: { onFocusChanged: { addListener: noop } },
+      permissions: { onAdded: { addListener: noop }, onRemoved: { addListener: noop } },
     },
     flushPendingTextChanges: (tabId) => { flushes.push(tabId === undefined ? 'all' : tabId); },
     forgetJournals: noop, forgetQuoteTab: noop, dropReports: noop, inheritQuoteState: noop, noteNewTab: noop,

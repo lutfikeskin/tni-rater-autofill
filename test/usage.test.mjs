@@ -11,7 +11,8 @@ import { readIntakeFields } from '../src/intake.js';
 import { normalizeIntake } from '../src/normalize.js';
 import { redactionTerms } from '../src/plan.js';
 import { sanitizeFieldLabel } from '../src/redaction.js';
-import { intakeSummary, intakeProfile, sha256Hex, matchIntake, compareText, fieldChangeEvent, fillEvents, redactor, rulesHash, RULE_FILES, STEP_MAX, knownStep, clientErrorEvent, agentSettingsEvent, platformOf, checkDismissedEvent } from '../src/usage.js';
+import { isRenameShape, renameShape } from '../src/kit/rename-shape.js';
+import { intakeSummary, intakeProfile, sha256Hex, matchIntake, compareText, fieldChangeEvent, fillEvents, redactor, RULE_FILES, STEP_MAX, knownStep, clientErrorEvent, agentSettingsEvent, platformOf, checkDismissedEvent } from '../src/usage.js';
 
 const bytes = new Uint8Array(fs.readFileSync(new URL('./fixtures/sample-intake.pdf', import.meta.url)));
 const raw = await readIntakeFields(pdfjs, bytes.slice());
@@ -193,6 +194,21 @@ test('a fill run that clicked a lost Continue again says so, and no other does',
   const [retried] = fillEvents([{ fields: 3, advanced: 'Save & Continue' }], { ...ctx, auto: 'page', retried: true });
   const [plain] = fillEvents([{ fields: 3, advanced: 'Save & Continue' }], { ...ctx, auto: 'page' });
   assert.deepEqual([retried.retried, 'retried' in plain], [true, false]);
+});
+
+// A Continue pressed with another separate Continue on the page (pagekit advanceAmbiguity, log only):
+// the fill_run keeps counts and flags, rebuilt from numbers, and nothing for one that has none.
+test('a fill run keeps the counts of an ambiguous Continue, and nothing a page could have written', () => {
+  const ctx = { carrier: 'amwins', page: 'Step', overwrite: false, ms: 1, redact: (t) => t };
+  const [seen] = fillEvents([{ fields: 3, advanced: 'Continue', ambiguousContinue: { n: 3, dialog: 1, form: 1, pair: 0, clickedDialog: false, text: 'Sample Freight LLC' } }], ctx);
+  assert.deepEqual(seen.ambiguousContinue, { n: 3, dialog: 1, form: 1, pair: 0, clickedDialog: false });
+  // The most the kit reports (its counts clamped at 50, the others at 49) is kept whole.
+  const most = { n: 50, dialog: 50, form: 0, pair: 49, clickedDialog: false };
+  assert.deepEqual(fillEvents([{ fields: 3, advanced: 'Next', ambiguousContinue: most }], ctx)[0].ambiguousContinue, most);
+  for (const bad of [{ n: 1, dialog: 0, form: 0, pair: 0, clickedDialog: false }, { n: '2', dialog: 0, form: 0, pair: 0, clickedDialog: false }, { n: 51, dialog: 0, form: 0, pair: 50, clickedDialog: false }, { n: 2, dialog: 0, form: 0, pair: 0 }, 'Continue']) {
+    assert.equal('ambiguousContinue' in fillEvents([{ fields: 3, advanced: 'Continue', ambiguousContinue: bad }], ctx)[0], false, JSON.stringify(bad));
+  }
+  assert.equal('ambiguousContinue' in fillEvents([{ fields: 3, advanced: 'Continue' }], ctx)[0], false, 'a single Continue says nothing');
 });
 
 test('dropdown changes keep the option text, minus client names', () => {
@@ -424,12 +440,6 @@ test('fill events carry their run, the rules fingerprint, the settings in force 
   const change = fieldChangeEvent({ key: 'k', label: 'Owner', kind: 'select', before: '', after: 'Yes', agent: true }, { record, filled: new Map(), redact, step: 'Drivers / Jordan Avery' });
   assert.equal(change.step, 'Drivers / [client]');
   assert.equal('step' in fieldChangeEvent({ key: 'k', label: 'Owner', kind: 'select', before: '', after: 'Yes', agent: true }, { record, filled: new Map(), redact }), false);
-  // The rules fingerprint: the first 12 hex of SHA-256 over the rule files' text, in their order.
-  const texts = RULE_FILES.map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
-  const hash = await rulesHash(texts);
-  assert.match(hash, /^[0-9a-f]{12}$/);
-  assert.equal(hash, (await sha256Hex(texts.join('\n'))).slice(0, 12));
-  assert.notEqual(await rulesHash([...texts.slice(0, -1), `${texts.at(-1)}\n// changed`]), hash, 'a rule change changes it');
   // Codex on PR #65 (f8d6215): every module the plan, normalization and carriers import changes
   // the answers, so the fingerprint covers their whole import graph.
   const reached = new Set();
@@ -809,4 +819,34 @@ test('progressive-pa LicenseNumber labels strip driver names and redactionTerms 
   assert.equal(r('Constellat Logistics'), 'Constellat Logistics');
   assert.equal(r('constellation'), '[client]');
   assert.equal(r('misrepresentation'), 'misrepresentation');
+});
+
+// A renamed field whose new name the page adapter couldn't read logs the masked shape of its id in
+// `now` (src/kit/rename-shape.js), redacted and short; a parsed data-model name is logged as it was.
+test('a renamed entry logs a parsed name as read and an unread one as a masked, redacted shape', () => {
+  const frame = { renamed: [
+    { label: 'Owner first name', key: 'k', name: 'First name', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#' },
+    { label: 'Business name', key: 'k2', name: 'Business name', field: 'AccountInput.BusinessName', now: 'AccountInput.LegalBusinessName' },
+    { label: 'Other', key: 'k3', name: 'Other', field: 'X', now: `name:${'A'.repeat(300)}` },
+    { label: 'Gone', key: 'k4', name: 'Gone', field: 'Y', now: null },
+  ] };
+  const [run] = fillEvents([frame], { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact });
+  assert.deepEqual(run.renamed.map((x) => x.now), ['id:Id_GiveFirstName_Applicant_#', 'AccountInput.LegalBusinessName', `name:${'A'.repeat(75)}`, null]);
+  assert.deepEqual([isRenameShape(renameShape({ id: 'Id_GiveFirstName_Applicant_84175' })), isRenameShape('RiskInput.VIN'), isRenameShape(null)], [true, false, false]);
+  assert.equal(renameShape({ id: 'Id_GiveFirstName_Applicant_84175', name: 'other' }), 'id:Id_GiveFirstName_Applicant_#');
+  assert.equal(renameShape({ id: '', name: 'Id_9_8' }), 'name:Id_#_#');
+  assert.equal(renameShape({ id: '', name: '' }), null);
+  // Only structure is kept: a VIN-like or hex run is masked whole, an email or spaced name gives no shape.
+  assert.equal(renameShape({ id: 'Vehicle_1HGBH41JXMN109186' }), 'id:Vehicle_#');
+  assert.equal(renameShape({ id: 'box-a3f9c2e1-77b0-4c1d' }), 'id:box-#-#-#');
+  assert.equal(renameShape({ id: 'jane.doe@example.com', name: 'Jane Doe' }), null);
+  assert.equal(renameShape({ id: 'jane@example.com', name: 'Row_7' }), 'name:Row_#');
+  // A long name with a digit reads as an id: masked whole too, the data-model name in it with it.
+  assert.equal(renameShape({ id: 'Id_GivePayPlanV2_52525' }), 'id:Id_#_#');
+  // A client's name in an id is redacted like any other text of the log; a parsed data-model name is
+  // the carrier's and is kept as read, as a key's is (fieldKeyOf, maintainer 2026-10-13), whole.
+  const named = redactor(['Jordan']);
+  const [r2] = fillEvents([{ renamed: [{ name: 'N', field: 'F', now: 'id:Jordan_Box_#' }, { name: 'N', field: 'G', now: 'AccountInput.Jordan' }, { name: 'N', field: 'H', now: 'A.'.repeat(100) }] }],
+    { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact: named });
+  assert.deepEqual(r2.renamed.map((x) => x.now), ['id:[client]_Box_#', 'AccountInput.Jordan', 'A.'.repeat(100)]);
 });

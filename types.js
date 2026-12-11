@@ -923,6 +923,7 @@
  * @property {number} [repeatsHeld]  the agent's clicks on a Continue not passed to the page while the fill's own was under way (server-backed pages)
  * @property {string} [advanceKey]
  * @property {'busy' | 'none'} [advanceDue]
+ * @property {AmbiguousContinue} [ambiguousContinue]  more than one separate button read as the Continue just pressed (log only: the press is unchanged), counts and flags
  * @property {boolean} [unlisted]  done, but not a page or step the carrier's `advance` lists (`pages`, `steps`): Continue is the agent's
  * @property {'check' | 'changed'} [held]
  * @property {boolean} [agentPressed]
@@ -1032,6 +1033,7 @@
  * @property {number} [hiddenMs]  how long the quote tab's page was hidden during the fill, only when it was
  * @property {FillRunWaits} [waits]  the fill's waits by what they were for, summed over its frames (src/usage.js waitSummary), only when it waited
  * @property {boolean} [retried]  the second click of a Continue whose page stayed unchanged for about 6 s (watchNextStep)
+ * @property {AmbiguousContinue} [ambiguousContinue]  the Continue pressed had another separate button reading as Continue (pagekit advanceAmbiguity), only when it did
  * @property {number} fields
  * @property {number} rounds
  * @property {number} filled
@@ -1244,7 +1246,8 @@
  * @property {'fetch' | 'xhr'} [via]  request: how the page sent it
  * @property {number} [status]  request: the HTTP status its server answered (responseStatus; 0 when the browser doesn't
  *   say; none from a browser without it): 400 and up is a failed request in the report
- * @property {'run' | 'wait' | 'answer' | 'press'} [what]  kit: what the fill said. run: it started (`on`, its `steps`) or ended (`filled`, `halted`,
+ * @property {'run' | 'wait' | 'answer' | 'press' | 'fill' | 'pick' | 'ai'} [what]  fill (the panel's marker): what went in, as
+ *   `fillingKind` said when it began (fill, pick, ai); kit: what the fill said. run: it started (`on`, its `steps`) or ended (`filled`, `halted`,
  *   `failed`, `leftRequired`, `blockers`, `unknown`); wait: a
  *   settle (`quietMs`, `maxMs`, `requests`, `start`, `ms`, `ended` quiet or limit, at the limit `settled` and what `held` it); answer: one answer
  *   (`field`, `stepKind`, `ok`, `start`, `applyMs`, the usage log's `timing`); press: a button it pressed (`button`, `how`: from the page's world or the kit's)
@@ -1300,7 +1303,7 @@
  * @property {number} events  how many events were kept
  * @property {number} dropped  how many the trace couldn't keep
  * @property {string | null} [session]  the usage session's id, to join the usage log's events (version 2 on)
- * @property {string | null} [rules]  the rule files' fingerprint (rulesHash), null until the panel has read it
+ * @property {string | null} [rules]  the rule files' fingerprint (rulesHash in scripts/lib/rules-fingerprint.mjs, built into the package), null until the panel has read it
  * @property {string | null} [defaultsHash]  the agent's own defaults' fingerprint; null: TNI's
  * @property {{ autoAdvance: boolean, autoFollowUps: boolean, autoPages: boolean, checkBeforeContinue?: boolean } | null} [settings]  the filling switches as the recording began (an older recording may lack checkBeforeContinue)
  * @property {string | null} [platform]  the browser's platform (Windows, macOS…)
@@ -1477,8 +1480,8 @@
  * @property {ActiveUnits} [active]
  * @property {any} [tab]
  * @property {string | null} [checksCarrier]
- * @property {Map<number, { carrier?: any, code?: string, session?: string, dismissed?: boolean }>} [quoteStates]
- * @property {Map<string, { path?: string | null, shown?: string | null }>} [filled]
+ * @property {Map<number, { carrier?: any, code?: string, session?: string | null, dismissed?: string | null }>} [quoteStates]  `dismissed`: "<intake id>|<code>" once the agent said the picked state is right (coordinator.js dismissState)
+ * @property {Map<string, { path?: string | null, shown?: string | null, standard?: boolean, own?: boolean, page?: string | null, step?: string | null, label?: string | null, carrier?: string | null }>} [filled]
  * @property {Map<string, string>} [labels]
  * @property {Map<string, Set<string>>} [choices]
  * @property {Set<string>} [autoPages]
@@ -1487,7 +1490,11 @@
  * @property {string | null} [assistPage]
  * @property {any} [notesAsking]
  * @property {any} [notesRetry]
- * @property {Map<number, string>} [tabSessions]
+ * @property {any} [namesAsking]  the intake whose drivers' first names the AI assistant is reading now (assistant.js
+ *   reviewDriverGender); `any` as `intake` is. Not in the initial state, unlike `notesAsking` (core.js)
+ * @property {any} [namesRetry]  that intake again, when the AI settings changed (aiActs) or a driver's first name was edited
+ *   (record.js) meanwhile: read again once that reading ends. Not in the initial state either
+ * @property {Map<number, TabSession>} [tabSessions]  each other quote tab's own maps, kept while the panel is on another tab (tab.js refreshTab)
  * @property {Map<string, Set<string>>} [agentKeys]
  * @property {Map<string, number>} [agentKeysEpochs]
  * @property {boolean} [filling]
@@ -1498,7 +1505,7 @@
  * @property {boolean} [autoPaused]
  * @property {boolean} [unreadRetried]
  * @property {any} [triedAgain]
- * @property {string | null} [pagePending]
+ * @property {{ tabId: number, page: string } | null} [pagePending]  a page that opened while a fill ran: filled when that fill ends (runPendingPage)
  * @property {any} [drawPending]
  * @property {Map<string, any>} [lastLayouts]
  * @property {Map<string, any>} [lastRuns]
@@ -1539,7 +1546,7 @@
  * @property {boolean | null} [testRun]
  * @property {boolean} [captureOff]
  * @property {string | null} [captureStatus]
- * @property {{ on: boolean, status: string | null, unfinished: any }} [devrec]
+ * @property {{ on: boolean, status: string | null, unfinished: any, pill?: string | null }} [devrec]  `pill`: the footer's line while a recording runs (dev-recording.js)
  * @property {boolean} [recordingLine]
  * @property {any} [steps]
  * @property {any} [dock]
@@ -1566,7 +1573,9 @@
  * @property {Set<string>} [detailsClosed]
  * @property {string} [detailsQuery] client details' filter box: fields whose label or section has it
  * @property {boolean} [detailsEditedOnly] client details' Your corrections: only the fields the agent changed
- * @property {Uint8Array | null} [pdfBytes]
+ * @property {Map<string, number>} [fieldRevs] client details: how many times an edit saved a field otherwise than typed
+ *   (path -> count), so its box shows the record's value again (record.js agentEdit; a box's `rev` in details-view.jsx, checks-view.jsx)
+ * @property {Uint8Array<ArrayBuffer> | null} [pdfBytes]
  * @property {any} [pdfDoc]
  * @property {number} [pdfDraw]
  * @property {any} [pdfTask]
@@ -1579,7 +1588,7 @@
  * @property {boolean} [keyOpen]
  * @property {any} [fillingFor]
  * @property {Map<number, string>} [tabSteps]
- * @property {Map<string, any>} [stopScreens]
+ * @property {Map<number, { name: string, page: string }>} [stopScreens]  tab id -> the carrier stop screen over its page (coordinator.js)
  * @property {Map<string, any>} [aiDocks]
  * @property {any} [pdfReturn]
  * @property {boolean} [detailsOpen]
@@ -1588,6 +1597,29 @@
  * @property {any} [summaryReturn]
  * @property {any} [browserWindow]
  * @property {boolean} [closing]
+ * @property {Set<string>} [agentPageEdits]  steps/pages the agent edited directly on the rater page (pageEditScope)
+ * @property {string | null} [fillingLock]  the id of what took `filling` (a fill's run, an AI apply's or a row pick's token); null once let go
+ * @property {number} [resetDepth]  how many intake changes hold `resetting` (intake.js loadFile, pdf-view.js clearClient and
+ *   newQuote): it lifts when the last is done
+ * @property {Map<number, Set<string>>} [frameTimeouts]  tab id -> the frame calls that gave up on a frame (noteFrameTimeout)
+ * @property {{ tabId: number, carrier: string | null, page: string, step: string | null, path: string, label: string }[]} [staleFills]  answers a fill put in before the agent corrected the intake (noteStaleFills)
+ * @property {{ list: UnitList, index: number, page: string } | null} [unitNamed]  the intake unit the form named (pagekit unitNamed) and the page it was on
+ * @property {{ id: number, carrier: CarrierConfig | null, windowId: number } | null} [lookingAt]  another rater's tab in front while the panel stays on the quote tab (tab.js showHeldNote)
+ * @property {number | null} [quoteMove]  the tab the agent asked to move the quote to, until followed
+ * @property {{ session: string | null, seen: Set<string> } | null} [keptLogged]  the kept answers logged in this usage session (coordinator.js)
+ * @property {Map<number, { scope: string, given: Map<string, { path: string | null, shown: string | null }> }>} [givenEarlier]  what a tab's fills gave before the panel opened (core.js restoreReports)
+ * @property {number | null} [activeTab]  the tab the panel last had its quote on, read from storage (sidepanel.js)
+ * @property {ActiveUnits} [savedActive]  `active` as it was when the panel opened (sidepanel.js)
+ * @property {ReturnType<typeof setTimeout>} [itemsTimer]  the pending checkItems call (fill.js)
+ * @property {Map<number, string>} [quoteOwners]  tab id -> the intake its quote was started with (quote-owner.js)
+ * @property {Set<number>} [quoteEntries]  tabs whose next quote starts with the intake loaded when they reach it (quote-owner.js)
+ * @property {Map<number, { text: string, at: number, start: boolean, intakeId: string | null }>} [quoteClicks]  tab id -> the agent's last button click there (quote-owner.js)
+ * @property {Map<number, number>} [quoteOpeners]  tab id -> the tab that opened it, until its first address (quote-owner.js)
+ * @property {Map<number, string>} [quoteStarts]  tab id -> the intake whose start-button click opened the tab (quote-owner.js)
+ * @property {Map<number, { intakeId: string, at: number }>} [quoteArrivals]  tab id -> a started tab's first binding on a quote (quote-owner.js)
+ * @property {Set<number>} [quoteTabs]  tabs last seen on one of the carrier's quote pages (quote-owner.js)
+ * @property {boolean} [newQuoteFailed]  this intake's New quote couldn't remove the records: no fill starts until a New quote
+ *   for it finishes (pdf-view.js newQuote; intake.js loadFile and sidepanel.js from core.js fillsHeld)
  * @property {boolean} [defaultsOn] agent defaults: whether this copy of the panel shows the feature
  *   (agent-defaults/store.js `show`): the Settings section, the quote's question, the client pill.
  * @property {boolean} [defaultsDev] whether the developer's switch for it is drawn (every copy but the store build).
@@ -1597,6 +1629,12 @@
  * @property {any} [defaultsChip] what the client strip's defaults pill says for this quote (agent-defaults/store.js).
  * @property {number} [rowsDrawn] bumped when a report row's record changes, so report-view.jsx draws it again.
  * @property {number} [rowsAll] bumped when a row no kept report holds changes: every report list draws again (drawList, LIVE-09).
+ */
+
+/**
+ * What the panel keeps per quote tab while another tab is in front (tab.js refreshTab, coordinator.js tabMaps): the
+ * fields of PanelState that belong to one tab.
+ * @typedef {Pick<PanelState, 'filled' | 'labels' | 'choices' | 'autoPages' | 'autoPaused' | 'unreadRetried' | 'triedAgain' | 'agentKeys' | 'agentPageEdits' | 'doneActions' | 'unitForms' | 'unitShown' | 'visitedPages' | 'doneSteps' | 'advanceRetried' | 'assistPage' | 'unitNamed' | 'active'>} TabSession
  */
 
 /**
@@ -1671,3 +1709,149 @@
  * @typedef {{ tabId: number, run: string, world: 'MAIN' | 'ISOLATED' }} WatchedRun
  */
 
+/**
+ * Another separate button read as the Continue just pressed (pagekit advanceAmbiguity): `n` buttons
+ * in all, `dialog` of them in a dialog or modal (`clickedDialog`: the pressed one too), `form` others
+ * in a different form (or outside one), `pair` others in the same form, or all outside one, with the
+ * same words (a top and bottom bar); across a dialog neither is counted. Counts up to 50 (`n`), never
+ * a button's words. fill_run keeps it as is; the server checks its shape (server/index.mjs
+ * ambiguousContinue).
+ * @typedef {{ n: number, dialog: number, form: number, pair: number, clickedDialog: boolean }} AmbiguousContinue
+ */
+
+/**
+ * What the page kit (src/kit/pagekit.js) puts on the page as `globalThis.__raterKit`: the methods the
+ * panel calls through executeScript (runKit in sidepanel/panel/fill.js types each call by the
+ * arguments it passes and the result it returns). A function injected that way can't import, so this
+ * is the one place the panel and the kit meet: the kit's assignment is checked against it, and so is
+ * every `globalThis.__raterKit?.name(...)` in an injected function. The methods that are the kit's
+ * own exports are typed as those, so a renamed or reshaped one shows up here. A frame without the
+ * kit answers null, so every call is optional.
+ * @typedef {object} RaterKit
+ * @property {number} version
+ * @property {string} build
+ * @property {(plan: PlanStep[], options?: FillOptions) => Promise<FillReport>} fill
+ * @property {() => any[]} timeline  the last fill's timeline, for one whose report never came back
+ * @property {typeof import('./src/kit/cursor.js').progress} progress
+ * @property {typeof import('./src/kit/cursor.js').stop} stop
+ * @property {typeof import('./src/kit/cursor.js').stopRun} stopRun
+ * @property {(answers: Array<{ key: string, label?: string, value: any, note?: string, expected?: any }>, expectedSnapshots?: string[] | null, guardToken?: string, options?: { stopSteps?: string[], by?: 'ai' | 'agent', trace?: boolean }) => Promise<any[]>} answer
+ * @property {typeof import('./src/kit/guard.js').answerEdits} answerEdits
+ * @property {typeof import('./src/kit/units.js').listed} listed
+ * @property {typeof import('./src/kit/units.js').unitList} unitList
+ * @property {typeof import('./src/kit/units.js').unitListsNow} unitListsNow
+ * @property {typeof import('./src/kit/units.js').unitFormsNow} unitFormsNow
+ * @property {typeof import('./src/kit/marks.js').markKey} markKey
+ * @property {typeof import('./src/kit/marks.js').reveal} reveal
+ * @property {typeof import('./src/kit/marks.js').aiBanner} aiBanner
+ * @property {typeof import('./src/kit/marks.js').clear} clear
+ * @property {typeof import('./src/kit/capture.js').readBack} readBack
+ * @property {typeof import('./src/kit/capture.js').present} present
+ * @property {typeof import('./src/kit/capture.js').capture} capture
+ * @property {typeof import('./src/kit/capture.js').decisionSnapshot} decisionSnapshot
+ * @property {typeof import('./src/kit/dom.js').receipt} receipt
+ * @property {typeof import('./src/kit/dom.js').signature} signature
+ * @property {typeof import('./src/kit/dom.js').stepKey} step
+ * @property {typeof import('./src/kit/adapter.js').pageBusy} busy
+ */
+
+/**
+ * `globalThis.__raterFieldKey` (src/content/field-key.js): the function that names a field, with its
+ * helpers on it.
+ * @typedef {((el: any, options?: { q?: string | number | null, radio?: boolean }) => string) & {
+ *   version: number, build: string,
+ *   rowKeyBase: (key: string) => string | null,
+ *   legacyKey: (el: any, options?: { q?: string | number | null }) => string | null,
+ *   dataName: (el: any) => string | null,
+ *   ref: (el: any) => string | null,
+ * }} FieldKeyReader
+ */
+
+
+/**
+ * One frame's answer to a call of the kit (runKit): what the injected function returned there, or
+ * null where the frame had no kit (a new document) or the function returned nothing.
+ * @template R
+ * @typedef {{ frameId: number, documentId?: string, result: Awaited<R> | null }} KitFrameResult
+ */
+
+/**
+ * One question's change as the recorder (src/content/recorder.js) reports it, in a `field_changes`
+ * message. `agent`: made by the agent's own hand, not the page or a fill.
+ * @typedef {object} RecorderChange
+ * @property {string} key
+ * @property {string | null} q
+ * @property {string} label
+ * @property {string} kind
+ * @property {any} combo
+ * @property {true} [date]
+ * @property {string} before
+ * @property {string} after
+ * @property {boolean} agent
+ */
+
+/**
+ * What the usage recorder says to the panel about the page it runs in, one shape per `event`
+ * (recorder.js `send`; the panel's onRecorderMessage, noteStep and noteLiveItems read them). `step` is
+ * the step on screen as the recorder reads it; `forms` the unit forms on screen (the kit's
+ * unitFormsNow), which only GEICO's page draws. A `recorder_error` names no page, and the events with
+ * no step say `step?: undefined`, so a listener may read it from any of them.
+ * @typedef {{ event: 'page_view', page: string, from: string | null, step?: string | null, fields: number, title?: string }
+ *   | { event: 'field_changes', page: string, step?: string | null, forms: ReturnType<typeof import('./src/kit/units.js').unitFormsNow> | null, changes: RecorderChange[] }
+ *   | { event: 'new_fields', page: string, step?: string | null, keys: string[] }
+ *   | { event: 'removed_fields', page: string, step?: undefined, keys: string[] }
+ *   | { event: 'new_messages', page: string, step?: undefined }
+ *   | { event: 'list_shown', page: string, step?: string | null }
+ *   | { event: 'step_shown', page: string, step: string }
+ *   | { event: 'agent_click', page: string, step?: string | null, text: string, forms?: ReturnType<typeof import('./src/kit/units.js').unitFormsNow> | null }
+ *   | { event: 'recorder_error', page?: undefined, step?: undefined, message: string, stack: string }} RecorderEvent
+ */
+
+/**
+ * A message of the extension's own that reaches the side panel through chrome.runtime.sendMessage,
+ * told apart by `ra` (and then `event`): the recorder's events (`usage`), a developer recording's
+ * batches of trace events (`trace`) and the panel copies' word to each other (`panel`: Pop out and
+ * Dock). Each listener (sidepanel.js) answers the `ra` it knows and leaves the rest.
+ * @typedef {({ ra: 'usage' } & RecorderEvent)
+ *   | { ra: 'trace', events: any[], dropped: number, v: number, recorder: number | null }
+ *   | { ra: 'panel', event: 'opened', id: string, at: number, popped: boolean }
+ *   | { ra: 'panel', event: 'handoff', id: string, to: string, intakeId: string | null, tabSteps: any[], stopScreens: any[], quoteStates: any[], layoutReadyTabs: number[] }} PanelMessage
+ */
+
+/**
+ * The part of chrome.runtime.MessageSender the panel's listeners read: the tab and frame a message came from.
+ * @typedef {{ tab?: Partial<chrome.tabs.Tab>, frameId?: number }} MessageSource
+ */
+
+/**
+ * A command the panel sends to a tab's page scripts (chrome.tabs.sendMessage): the recorder's pause
+ * and resume around a fill, and the stop of a developer recording's trace.
+ * @typedef {{ ra: 'recorder', cmd: 'pause' | 'resume' } | { ra: 'trace', cmd: 'stop' }} PageMessage
+ */
+
+/**
+ * What the extension keeps under a fixed key of chrome.storage.local, by key. Each key has one reader
+ * and writer module (the comments there say why and for how long), and a key that isn't here (the
+ * per-tab `doneActions:`, `unitForms:` and `keptWork:` records, whose key is built) is read where it
+ * is made. A stored shape changes only through a migration (src/storage-version.js). A get
+ * or set casts what it reads or writes to `Partial<StoredLocal>`, so a value under one of these keys
+ * is checked against it; nothing here runs.
+ * @typedef {object} StoredLocal
+ * @property {any[]} usageLog  the events not yet uploaded, as logged (sidepanel/usage-log.js; also its `usage_lost` marker, which UsageEvent leaves out)
+ * @property {any[]} usageRejected  the events the server refused, each with its `rejectedBecause`
+ * @property {number} usageSeq  the last event number of this computer
+ * @property {string} usageInstall  this copy's random id
+ * @property {Record<string, any>} settings  the panel's switches and the agent's initials
+ * @property {number} storageVersion  the stored data's version (src/storage-version.js)
+ * @property {string} whatsNewSeen  the newest version whose notes were said
+ * @property {string} updateReady  a downloaded version waiting for the extension to reload
+ * @property {{ left?: number, top?: number, width?: number, height?: number }} panelWindow  the popped-out window's last bounds
+ * @property {Record<string, number>} captureCounts  a developer capture's next number, per scenario
+ * @property {any[]} aiPendingDecisions  AI decisions awaiting the agent's approval, as fingerprints
+ * @property {string[]} testIntakes  intakes marked as a test run, newest last
+ * @property {any[]} agentEditedKeys  the keys the agent edited, scoped to an intake and tab
+ * @property {Record<string, number>} intakesSeen  when each intake (by fingerprint) was last loaded
+ * @property {number} keptWorkClear  a Clear of kept work that failed, and the time it covers
+ * @property {unknown} agentDefaults  the agent's defaults profiles, read whole (a shape it doesn't know is none)
+ * @property {boolean} agentDefaultsHidden  the developer hid the agent-defaults feature in this copy
+ */
