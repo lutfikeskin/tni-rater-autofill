@@ -46,9 +46,37 @@ export function findings({ live, liveFacts, ops, analytics, now = Date.now() }) 
   if (worstFill && worstFill.failedPer100 >= 3) out.push({ level: 'watch', area: 'usage', text: `${carrierName(worstFill.carrier)} fails ${worstFill.failedPer100} fields per 100 filled this week (${worstFill.failed} of ${worstFill.filled}).` });
 
   // The warehouse.
-  const corrected = rows('topCorrected').filter((/** @type {any} */ r) => r.autofilled_quotes >= MIN_N && r.corrected_pct >= 25);
+  const RESOLVED = new Set(['fixed', 'improved', '0 so far', 'not seen now', 'thin']);
+  const corrected = rows('topCorrected').filter((/** @type {any} */ r) => {
+    if (r.status) {
+      if (RESOLVED.has(r.status)) return false;
+      if (r.now_autofilled >= MIN_N) return r.now_pct >= 25 || r.status === 'worse';
+      return r.autofilled_quotes >= MIN_N && r.corrected_pct >= 25;
+    }
+    return r.autofilled_quotes >= MIN_N && r.corrected_pct >= 25;
+  });
   for (const r of corrected.slice(0, 3)) {
-    out.push({ level: 'watch', area: 'rules', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agents change autofill's answer on ${pct(r.corrected_pct)} of quotes (${r.corrected_quotes} of ${r.autofilled_quotes})${r.rule_source ? `, a ${r.rule_source} rule` : ''}.` });
+    const rule = r.rule_source ? `, a ${r.rule_source} rule` : '';
+    if (r.status && r.now_autofilled >= MIN_N) {
+      const on = r.current_version ? ` on ${r.current_version}` : ' on current rules';
+      const prev = r.earlier_autofilled >= MIN_N && r.earlier_pct != null
+        ? (r.status === 'worse' ? `, up from ${pct(r.earlier_pct)} earlier` : `, ${pct(r.earlier_pct)} earlier`)
+        : '';
+      out.push({ level: 'watch', area: 'rules', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agents change autofill's answer on ${pct(r.now_pct)} of quotes${on} (${r.now_corrected} of ${r.now_autofilled})${prev}${rule}.` });
+    } else {
+      const nowNote = r.status && r.now_autofilled > 0 ? ` (${r.now_corrected} of ${r.now_autofilled}${r.current_version ? ` on ${r.current_version}` : ' on current rules'})` : '';
+      out.push({ level: 'watch', area: 'rules', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agents change autofill's answer on ${pct(r.corrected_pct)} of quotes (${r.corrected_quotes} of ${r.autofilled_quotes})${nowNote}${rule}.` });
+    }
+  }
+  const fixedCorrected = rows('topCorrected').filter((/** @type {any} */ r) => (r.status === 'fixed' || r.status === 'improved') && r.now_autofilled >= MIN_N && r.earlier_autofilled >= MIN_N);
+  for (const r of fixedCorrected.slice(0, 2)) {
+    const on = r.current_version ? ` on ${r.current_version}` : ' on current rules';
+    out.push({ level: 'info', area: 'rules', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agent changes dropped from ${pct(r.earlier_pct)} (${r.earlier_corrected} of ${r.earlier_autofilled}) to ${pct(r.now_pct)}${on} (${r.now_corrected} of ${r.now_autofilled}).` });
+  }
+  const fixedLeft = rows('leftToAgent').filter((/** @type {any} */ r) => r.status === 'fixed' && r.earlier_left >= MIN_N && r.now_autofilled >= MIN_N);
+  for (const r of fixedLeft.slice(0, 2)) {
+    const on = r.current_version ? ` on ${r.current_version}` : ' on current rules';
+    out.push({ level: 'info', area: 'rules', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: autofill now answers it${on} (${r.now_autofilled} quotes, 0 left; was left to the agent on ${r.earlier_left} earlier).` });
   }
   const std = rows('ruleSources').find((/** @type {any} */ r) => r.rule_source === 'standard');
   const intake = rows('ruleSources').find((/** @type {any} */ r) => r.rule_source === 'intake');
@@ -70,8 +98,8 @@ export function findings({ live, liveFacts, ops, analytics, now = Date.now() }) 
   const noInitials = rows('agents').find((/** @type {any} */ r) => r.agent === '(no initials)');
   const total = rows('agents').reduce((/** @type {number} */ s, /** @type {any} */ r) => s + r.n, 0);
   if (noInitials && total && noInitials.n / total >= 0.1) out.push({ level: 'watch', area: 'agents', text: `${noInitials.n} of ${total} quotes (${pct((100 * noInitials.n) / total)}) carry no agent initials, so they count for no one.` });
-  const [newest, before] = rows('versions');
-  if (newest && before && newest.autofilled >= 500 && before.autofilled >= 500) {
+  const [newest, before] = rows('versions').filter((/** @type {any} */ r) => r.n >= MIN_N && r.autofilled >= 500);
+  if (newest && before) {
     const d = newest.corrected_pct - before.corrected_pct;
     if (Math.abs(d) >= 0.5) out.push({ level: d > 0 ? 'watch' : 'info', area: 'builds', text: `${newest.version} has agents changing ${pct(newest.corrected_pct)} of autofilled answers, ${d > 0 ? 'up' : 'down'} from ${pct(before.corrected_pct)} on ${before.version}.` });
   }

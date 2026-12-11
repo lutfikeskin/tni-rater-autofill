@@ -143,6 +143,8 @@ export const TABLES = {
       ['intake_path', 'VARCHAR', 'The intake field the rule used'],
       ['corrected', 'BOOLEAN', 'The agent changed an autofilled answer'],
       ['left_to_agent', 'BOOLEAN', 'No rule knew the question, or a required one autofill could not answer'],
+      ['rules', 'VARCHAR', "The fill run's rule files fingerprint (fill_run.rules); null on older builds or answers never touched by a fill"],
+      ['carrier_rules', 'VARCHAR', "This carrier's own rule fingerprint (fill_run.carrierRules): changes only when this carrier's or shared rules change"],
       ['matches_intake', 'VARCHAR[]', "Intake fields a typed value matched (the value itself isn't logged)"],
     ],
     key: ['session', 'question', 'unit'],
@@ -330,7 +332,8 @@ export function warehouseRows(events, { testIntakes = [], testAgents = [] } = {}
       rows.answers.push({
         session, carrier: a.carrier, question: a.question, unit: k.slice(a.question.length + 1), page: str(a.page), step: str(a.step),
         label: str(a.label), control_kind: str(a.kind), value: str(a.value), answered_by: str(a.source), rule_source: str(a.ruleSource),
-        intake_path: str(a.mappedPath), corrected: !!a.corrected, left_to_agent: !!a.leftToAgent, matches_intake: Array.isArray(a.matches) ? strs(a.matches) : null,
+        intake_path: str(a.mappedPath), corrected: !!a.corrected, left_to_agent: !!a.leftToAgent,
+        rules: str(a.rules ?? a.fillRules), carrier_rules: str(a.carrierRules), matches_intake: Array.isArray(a.matches) ? strs(a.matches) : null,
       });
     }
   }

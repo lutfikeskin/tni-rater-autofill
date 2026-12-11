@@ -101,6 +101,8 @@ test('every analytic runs on a warehouse, and its numbers match the rows the war
   assert.equal(r.results.sales.rows[0].sold_60d_pct, null);
   // Weeks are cut in the time zone asked for, as text.
   assert.match(r.results.weekly.rows[0].week, /^\d{4}-\d{2}-\d{2}$/);
+  // Builds under MIN_N are shown (greyed in the UI), never hidden.
+  assert.deepEqual(r.results.versions.rows.map((/** @type {any} */ x) => [x.version, x.n]), [['0.9.40', 3]]);
 });
 
 test('sales 60-day rate counts only quotes whose full 60 days have passed (no recent-winner bias)', async () => {
@@ -211,6 +213,87 @@ test('findings rest on their counts and never on a group under MIN_N', () => {
   const quiet = findings({ ops: { lastReceived: '2026-11-28T00:00:00Z', alerts: [{ kind: 'lost', count: 60 }], fills: [] }, now: Date.parse('2026-12-01T12:00:00Z') });
   assert.equal(quiet[0].level, 'alert');
   assert.match(quiet.map((x) => x.text).join('\n'), /No agent event for 84 hours/);
+});
+
+test('topCorrected, leftToAgent and findings tell fixed rules from active or regressed ones', async () => {
+  const dir = tmp();
+  /** @type {any[]} */
+  const events = [];
+  let t = Date.parse('2026-11-01T14:00:00Z');
+  const push = (/** @type {string} */ session, /** @type {string} */ v, /** @type {object} */ x) => {
+    events.push({ id: crypto.randomUUID(), t: new Date(t += 1000).toISOString(), receivedAt: new Date(t + 500).toISOString(), session, v, channel: 'store', agent: 'AB', install: 'i1', intakeId: hex(session.slice(-2).padStart(2, '0')), ...x });
+  };
+  const addQuote = (/** @type {string} */ session, /** @type {string} */ v, /** @type {string} */ cr, /** @type {{taxCorr: boolean, medCorr: boolean, regCorr: boolean, mobileLeft: boolean, mobileAuto?: boolean, oldOnly?: boolean}} */ opts) => {
+    const run = `run-${session}`;
+    push(session, v, { type: 'intake_loaded', state: 'TX', businessClass: 'General freight', vehicleTypes: ['Semi Truck'], counts: { drivers: 1, vehicles: 1, trailers: 0 }, coverages: ['autoLiability'] });
+    push(session, v, { type: 'page_view', carrier: 'geico', page: 'quote', step: 'Business' });
+    push(session, v, { type: 'fill_field', carrier: 'geico', page: 'quote', step: 'Business', run, q: 'Q1', key: 'ref:TaxExemption', label: 'Tax Exemption', controlKind: 'select', result: 'filled', shown: 'Yes', source: 'standard' });
+    if (opts.taxCorr) push(session, v, { type: 'field_change', carrier: 'geico', page: 'quote', step: 'Business', q: 'Q1', key: 'ref:TaxExemption', label: 'Tax Exemption', kind: 'select', by: 'agent', autofilled: true, vsAutofill: 'different', from: 'Yes', to: 'No' });
+    push(session, v, { type: 'fill_field', carrier: 'geico', page: 'quote', step: 'Business', run, q: 'Q2', key: 'ref:MedPay', label: 'Medical Payments', controlKind: 'select', result: 'filled', shown: '$5,000', source: 'standard' });
+    if (opts.medCorr) push(session, v, { type: 'field_change', carrier: 'geico', page: 'quote', step: 'Business', q: 'Q2', key: 'ref:MedPay', label: 'Medical Payments', kind: 'select', by: 'agent', autofilled: true, vsAutofill: 'different', from: '$5,000', to: 'Declined' });
+    push(session, v, { type: 'fill_field', carrier: 'geico', page: 'quote', step: 'Business', run, q: 'Q3', key: 'ref:Radius', label: 'Radius', controlKind: 'select', result: 'filled', shown: '500', source: 'intake' });
+    if (opts.regCorr) push(session, v, { type: 'field_change', carrier: 'geico', page: 'quote', step: 'Business', q: 'Q3', key: 'ref:Radius', label: 'Radius', kind: 'select', by: 'agent', autofilled: true, vsAutofill: 'different', from: '500', to: '300' });
+    if (opts.oldOnly) {
+      push(session, v, { type: 'fill_field', carrier: 'geico', page: 'quote', step: 'Business', run, q: 'Q4', key: 'ref:OldField', label: 'Retired Question', controlKind: 'select', result: 'filled', shown: 'Yes', source: 'standard' });
+      push(session, v, { type: 'field_change', carrier: 'geico', page: 'quote', step: 'Business', q: 'Q4', key: 'ref:OldField', label: 'Retired Question', kind: 'select', by: 'agent', autofilled: true, vsAutofill: 'different', from: 'Yes', to: 'No' });
+    }
+    if (opts.mobileLeft) {
+      push(session, v, { type: 'fill_field', carrier: 'geico', page: 'quote', step: 'Business', run, q: 'Q5', key: 'ref:MobilePhone', label: 'Is this a mobile phone?', controlKind: 'select', result: 'unfamiliar' });
+    } else if (opts.mobileAuto) {
+      push(session, v, { type: 'fill_field', carrier: 'geico', page: 'quote', step: 'Business', run, q: 'Q5', key: 'ref:MobilePhone', label: 'Is this a mobile phone?', controlKind: 'select', result: 'filled', shown: 'Yes', source: 'standard' });
+    }
+    // A manual edit without a fill_field (null carrier_rules): must not beat the real carrier_rules hash for cur_rev.
+    push(session, v, { type: 'field_change', carrier: 'geico', page: 'quote', step: 'Business', q: 'Q9', key: 'ref:ManualNote', label: 'Manual Note', kind: 'select', by: 'agent', from: '', to: 'Ok' });
+    push(session, v, { type: 'fill_run', carrier: 'geico', page: 'quote', step: 'Business', run, rules: cr, carrierRules: cr, filled: 3, failed: 0, blockers: 0, blockerList: [] });
+  };
+
+  // Earlier rules (0.9.9, hash aaaaaaaaaaaa): Tax Exemption 80% (8/10), MedPay 50% (5/10), Radius 0% (0/10), Retired 4/4, Mobile left on 10/10.
+  for (let i = 0; i < 10; i++) {
+    addQuote(`old-${i.toString(16).padStart(2, '0')}`, '0.9.9', 'aaaaaaaaaaaa', { taxCorr: i < 8, medCorr: i < 5, regCorr: false, mobileLeft: true, oldOnly: i < 4 });
+  }
+  // Current rules (0.9.10, hash bbbbbbbbbbbb): Tax Exemption 0% (0/10 -> fixed), MedPay 50% (5/10 -> active), Radius 30% (3/10 -> worse), Mobile autofilled 10/10 (fixed).
+  for (let i = 0; i < 10; i++) {
+    addQuote(`new-${i.toString(16).padStart(2, '0')}`, '0.9.10', 'bbbbbbbbbbbb', { taxCorr: false, medCorr: i < 5, regCorr: i < 3, mobileLeft: false, mobileAuto: true });
+  }
+  // A straggler quote on older version 0.9.9 arriving AFTER 0.9.10 must not flip current_version back to 0.9.9 (semver 0.9.10 > 0.9.9).
+  addQuote('st-99', '0.9.9', 'aaaaaaaaaaaa', { taxCorr: true, medCorr: false, regCorr: false, mobileLeft: true });
+
+  fs.mkdirSync(path.join(dir, 'events'));
+  fs.writeFileSync(path.join(dir, 'events', '2026-11-01.jsonl'), events.map((x) => JSON.stringify(x)).join('\n') + '\n');
+  const stored = readEvents([dir]);
+  const loaded = loadEvents([dir], stored);
+  const rows = /** @type {any} */ (warehouseRows(loaded, { testIntakes: [], testAgents: [] }));
+  const file = path.join(dir, 'warehouse.duckdb');
+  await writeWarehouse(file, { events: eventRows(stored), ...rows, build_info: [{ built_at: new Date().toISOString(), commit: 'test', dirty: false, sources: [dir], events: stored.length, quotes: rows.quotes.length, test_quotes: 0, test_list: 'test', first_event: null, last_event: null, bitrix_pulled_at: null, bitrix_since: null }] });
+
+  const r = await runAnalytics(file, { names: ['topCorrected', 'leftToAgent'] });
+  assert.equal(r.ok, true);
+  assert.equal(r.results.topCorrected.error, undefined);
+  assert.equal(r.results.leftToAgent.error, undefined);
+
+  const byLabel = Object.fromEntries(r.results.topCorrected.rows.map((/** @type {any} */ x) => [x.label, x]));
+  assert.equal(byLabel['Tax Exemption'].current_version, '0.9.10', 'semver 0.9.10 beats later straggler on 0.9.9');
+  assert.deepEqual([byLabel['Tax Exemption'].earlier_corrected, byLabel['Tax Exemption'].earlier_autofilled, byLabel['Tax Exemption'].now_corrected, byLabel['Tax Exemption'].now_autofilled, byLabel['Tax Exemption'].now_pct, byLabel['Tax Exemption'].status], [9, 11, 0, 10, 0, 'fixed']);
+  assert.equal(byLabel['Medical Payments'].status, 'active');
+  assert.equal(byLabel['Medical Payments'].now_pct, 50);
+  assert.equal(byLabel.Radius.status, 'worse');
+  assert.equal(byLabel.Radius.now_pct, 30);
+  assert.equal(byLabel['Retired Question'].status, 'not seen now');
+
+  const mobile = r.results.leftToAgent.rows.find((/** @type {any} */ x) => x.label === 'Is this a mobile phone?');
+  assert.deepEqual([mobile.earlier_left, mobile.now_left, mobile.now_autofilled, mobile.status], [11, 0, 10, 'fixed']);
+
+  // Findings: Tax Exemption (fixed) must NOT trigger a watch alert, and must appear as info; Medical Payments & Radius trigger watch.
+  const fsOut = findings({ analytics: r, ops: { lastReceived: new Date().toISOString(), alerts: [], fills: [] } });
+  const watches = fsOut.filter((x) => x.level === 'watch' && x.area === 'rules').map((x) => x.text).join('\n');
+  const infos = fsOut.filter((x) => x.level === 'info' && x.area === 'rules').map((x) => x.text).join('\n');
+  assert.doesNotMatch(watches, /Tax Exemption/, 'a fixed rule no longer raises a watch finding');
+  assert.doesNotMatch(watches, /Retired Question/, 'a rule not seen on current rules no longer raises a watch finding');
+  assert.match(watches, /Medical Payments.*50% of quotes on 0\.9\.10 \(5 of 10\)/);
+  assert.match(watches, /Radius.*30% of quotes on 0\.9\.10 \(3 of 10\), up from 0% earlier/);
+  assert.match(infos, /Tax Exemption.*dropped from 81\.8% \(9 of 11\) to 0% on 0\.9\.10 \(0 of 10\)/);
+  assert.match(infos, /Is this a mobile phone\?.*autofill now answers it on 0\.9\.10 \(10 quotes, 0 left; was left to the agent on 11 earlier\)/);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('the usage numbers leave out the maintainer\'s quotes by their agent: initials', () => {

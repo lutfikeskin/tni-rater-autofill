@@ -204,7 +204,9 @@ td:first-child { font-weight: 600; white-space: nowrap; }
 td.bar-cell { width: 30%; min-width: 80px; }
 td.label { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 tr.thin td, .thin { color: #8a949d !important; }
-tr.thin td.n.rate::after { content: " ·"; }
+tr.thin td.n.rate::after, td.n.rate.thin::after { content: " ·"; }
+.sub-n { font-size: 11px; color: var(--ink-3); font-weight: 400; margin-left: 4px; }
+td.thin .sub-n { color: inherit; }
 .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--ink-2); background: var(--surface-2); }
 .list-row > .tag { align-self: start; justify-self: end; }
 .tag.good { color: var(--good-ink); background: var(--good-soft); }

@@ -98,26 +98,160 @@ export const ANALYTICS = {
   },
   topCorrected: {
     title: 'Questions agents correct most',
-    read: 'Per carrier question (the learner\'s key, which survives renumbering), the quotes where autofill answered it and the agent changed it. The rules to look at first. Labels are redacted as logged.',
-    sql: `SELECT a.carrier, min(a.label) AS label, any_value(a.rule_source) AS rule_source,
-      count(DISTINCT a.session) FILTER (WHERE a.corrected) AS corrected_quotes,
-      count(DISTINCT a.session) FILTER (WHERE a.answered_by = 'autofill' OR a.corrected) AS autofilled_quotes,
-      round(100.0 * count(DISTINCT a.session) FILTER (WHERE a.corrected) / nullif(count(DISTINCT a.session) FILTER (WHERE a.answered_by = 'autofill' OR a.corrected), 0), 1) AS corrected_pct
-    FROM answers a JOIN v_quotes q USING (session)
-    GROUP BY a.carrier, a.question
-    HAVING count(DISTINCT a.session) FILTER (WHERE a.corrected) >= 3
-    ORDER BY corrected_quotes DESC, corrected_pct DESC LIMIT 15`,
+    read: 'Per carrier question (the learner\'s key, which survives renumbering), the quotes where autofill answered it and the agent changed it — split between earlier rules and the carrier\'s current rules (carrier_rules, else rules, else latest version). Fixed: was ≥15% earlier and dropped to 0% over at least 10 quotes on current rules; 0 so far: 0 on fewer than 10 (or low earlier rate); improved/worse: moved at least 15 points over 10+ quotes each; not seen now: autofill did not fill it on current rules. Up to 12 active and 8 resolved rows. Labels are redacted as logged.',
+    sql: `WITH rev_rows AS (
+      SELECT a.carrier, a.question, a.session, a.label, a.rule_source,
+        a.answered_by, a.corrected, q.version, q.started_at,
+        (a.carrier_rules IS NOT NULL OR a.rules IS NOT NULL) AS has_fp,
+        coalesce(a.carrier_rules, a.rules, q.version) AS rev,
+        CASE WHEN q.version IS NOT NULL
+          THEN list_transform(string_split(q.version, '.'), x -> coalesce(try_cast(x AS INTEGER), 0))
+        END AS semver
+      FROM answers a JOIN v_quotes q USING (session)
+    ),
+    cur_rev AS (
+      SELECT carrier, rev,
+        arg_max(version, semver) AS current_version,
+        count(DISTINCT session) AS carrier_quotes
+      FROM rev_rows
+      WHERE rev IS NOT NULL
+      GROUP BY carrier, rev
+      QUALIFY row_number() OVER (PARTITION BY carrier ORDER BY max(semver) DESC NULLS LAST, bool_or(has_fp) DESC, max(started_at) DESC, count(DISTINCT session) DESC) = 1
+    ),
+    agg AS (
+      SELECT r.carrier, r.question,
+        min(r.label) AS label,
+        arg_max(r.rule_source, r.started_at) FILTER (WHERE r.rule_source IS NOT NULL) AS rule_source,
+        any_value(c.current_version) AS current_version,
+        any_value(c.carrier_quotes) AS carrier_quotes,
+        (any_value(c.rev) IS NOT NULL) AS has_current,
+        count(DISTINCT r.session) FILTER (WHERE r.corrected) AS corrected_quotes,
+        count(DISTINCT r.session) FILTER (WHERE r.answered_by = 'autofill' OR r.corrected) AS autofilled_quotes,
+        round(100.0 * count(DISTINCT r.session) FILTER (WHERE r.corrected)
+          / nullif(count(DISTINCT r.session) FILTER (WHERE r.answered_by = 'autofill' OR r.corrected), 0), 1) AS corrected_pct,
+        count(DISTINCT r.session) FILTER (WHERE r.corrected AND coalesce(r.rev = c.rev, false)) AS now_corrected,
+        count(DISTINCT r.session) FILTER (WHERE (r.answered_by = 'autofill' OR r.corrected) AND coalesce(r.rev = c.rev, false)) AS now_autofilled,
+        round(100.0 * count(DISTINCT r.session) FILTER (WHERE r.corrected AND coalesce(r.rev = c.rev, false))
+          / nullif(count(DISTINCT r.session) FILTER (WHERE (r.answered_by = 'autofill' OR r.corrected) AND coalesce(r.rev = c.rev, false)), 0), 1) AS now_pct,
+        count(DISTINCT r.session) FILTER (WHERE r.corrected AND NOT coalesce(r.rev = c.rev, false)) AS earlier_corrected,
+        count(DISTINCT r.session) FILTER (WHERE (r.answered_by = 'autofill' OR r.corrected) AND NOT coalesce(r.rev = c.rev, false)) AS earlier_autofilled,
+        round(100.0 * count(DISTINCT r.session) FILTER (WHERE r.corrected AND NOT coalesce(r.rev = c.rev, false))
+          / nullif(count(DISTINCT r.session) FILTER (WHERE (r.answered_by = 'autofill' OR r.corrected) AND NOT coalesce(r.rev = c.rev, false)), 0), 1) AS earlier_pct
+      FROM rev_rows r LEFT JOIN cur_rev c USING (carrier)
+      GROUP BY r.carrier, r.question
+      HAVING count(DISTINCT r.session) FILTER (WHERE r.corrected) >= 3
+    ),
+    classified AS (
+      SELECT carrier, label, rule_source, current_version,
+        corrected_quotes, autofilled_quotes, corrected_pct,
+        earlier_corrected, earlier_autofilled, earlier_pct,
+        now_corrected, now_autofilled, now_pct,
+        CASE
+          WHEN NOT has_current THEN NULL
+          WHEN earlier_autofilled = 0 THEN 'active'
+          WHEN earlier_corrected > 0 AND now_autofilled = 0 THEN CASE WHEN carrier_quotes >= 10 THEN 'not seen now' ELSE 'thin' END
+          WHEN earlier_corrected > 0 AND now_corrected = 0 AND now_autofilled >= 10 AND earlier_pct >= 15 THEN 'fixed'
+          WHEN earlier_corrected > 0 AND now_corrected = 0 THEN '0 so far'
+          WHEN earlier_autofilled >= 10 AND now_autofilled >= 10 AND now_pct <= earlier_pct - 15 AND now_pct < 25 THEN 'improved'
+          WHEN earlier_autofilled >= 10 AND now_autofilled >= 10 AND (now_pct >= earlier_pct + 15 OR (earlier_corrected = 0 AND now_pct >= 10)) THEN 'worse'
+          ELSE 'active'
+        END AS status
+      FROM agg
+    )
+    SELECT * FROM classified
+    QUALIFY row_number() OVER (
+      PARTITION BY (status IN ('fixed', 'improved', '0 so far', 'not seen now', 'thin'))
+      ORDER BY
+        CASE
+          WHEN status = 'worse' THEN 0
+          WHEN status = 'active' THEN 1
+          WHEN status = 'fixed' THEN 2
+          WHEN status = 'improved' THEN 3
+          WHEN status IN ('0 so far', 'not seen now') AND earlier_pct >= 15 THEN 4
+          WHEN status = '0 so far' THEN 5
+          WHEN status = 'not seen now' THEN 6
+          ELSE 7
+        END,
+        CASE WHEN status IN ('fixed', 'improved', '0 so far', 'not seen now', 'thin') THEN corrected_quotes ELSE now_corrected END DESC,
+        coalesce(now_pct, corrected_pct) DESC,
+        corrected_quotes DESC
+    ) <= CASE WHEN status IN ('fixed', 'improved', '0 so far', 'not seen now', 'thin') THEN 8 ELSE 12 END
+    ORDER BY
+      CASE
+        WHEN status = 'worse' THEN 0
+        WHEN status = 'active' THEN 1
+        WHEN status = 'fixed' THEN 2
+        WHEN status = 'improved' THEN 3
+        WHEN status IN ('0 so far', 'not seen now') AND earlier_pct >= 15 THEN 4
+        WHEN status = '0 so far' THEN 5
+        WHEN status = 'not seen now' THEN 6
+        ELSE 7
+      END,
+      now_corrected DESC, corrected_quotes DESC, corrected_pct DESC`,
   },
   leftToAgent: {
     title: 'Questions left to the agent',
-    read: 'No rule knew the question, or a required one autofill could not answer. Per carrier question, the quotes where it was left: the next rules to write, if the intake holds the answer.',
-    sql: `SELECT a.carrier, min(a.label) AS label, min(a.page) AS page,
-      count(DISTINCT a.session) AS quotes,
-      count(DISTINCT a.session) FILTER (WHERE a.answered_by = 'agent') AS agent_answered
-    FROM answers a JOIN v_quotes q USING (session)
-    WHERE a.left_to_agent
-    GROUP BY a.carrier, a.question
-    ORDER BY quotes DESC LIMIT 15`,
+    read: 'No rule knew the question, or a required one autofill could not answer — split between earlier rules and the carrier\'s current rules. Fixed: no longer left on current rules and autofill answered it on at least 10 quotes; 0 so far: autofilled on fewer than 10 with none left; partial: both autofilled and left on current rules; not seen now: neither left nor autofilled on current rules. Up to 10 active and 8 resolved rows.',
+    sql: `WITH rev_rows AS (
+      SELECT a.carrier, a.question, a.session, a.label, a.page,
+        a.answered_by, a.corrected, a.left_to_agent, q.version, q.started_at,
+        (a.carrier_rules IS NOT NULL OR a.rules IS NOT NULL) AS has_fp,
+        coalesce(a.carrier_rules, a.rules, q.version) AS rev,
+        CASE WHEN q.version IS NOT NULL
+          THEN list_transform(string_split(q.version, '.'), x -> coalesce(try_cast(x AS INTEGER), 0))
+        END AS semver
+      FROM answers a JOIN v_quotes q USING (session)
+    ),
+    cur_rev AS (
+      SELECT carrier, rev,
+        arg_max(version, semver) AS current_version,
+        count(DISTINCT session) AS carrier_quotes
+      FROM rev_rows
+      WHERE rev IS NOT NULL
+      GROUP BY carrier, rev
+      QUALIFY row_number() OVER (PARTITION BY carrier ORDER BY max(semver) DESC NULLS LAST, bool_or(has_fp) DESC, max(started_at) DESC, count(DISTINCT session) DESC) = 1
+    ),
+    agg AS (
+      SELECT r.carrier, r.question,
+        min(r.label) AS label, min(r.page) AS page,
+        any_value(c.current_version) AS current_version,
+        any_value(c.carrier_quotes) AS carrier_quotes,
+        (any_value(c.rev) IS NOT NULL) AS has_current,
+        count(DISTINCT r.session) FILTER (WHERE r.left_to_agent) AS quotes,
+        count(DISTINCT r.session) FILTER (WHERE r.left_to_agent AND r.answered_by = 'agent') AS agent_answered,
+        count(DISTINCT r.session) FILTER (WHERE r.left_to_agent AND NOT coalesce(r.rev = c.rev, false)) AS earlier_left,
+        count(DISTINCT r.session) FILTER (WHERE r.left_to_agent AND coalesce(r.rev = c.rev, false)) AS now_left,
+        count(DISTINCT r.session) FILTER (WHERE (r.answered_by = 'autofill' OR r.corrected) AND coalesce(r.rev = c.rev, false)) AS now_autofilled
+      FROM rev_rows r LEFT JOIN cur_rev c USING (carrier)
+      GROUP BY r.carrier, r.question
+      HAVING count(DISTINCT r.session) FILTER (WHERE r.left_to_agent) > 0
+    ),
+    classified AS (
+      SELECT carrier, label, page, current_version,
+        quotes, agent_answered, earlier_left, now_left, now_autofilled,
+        CASE
+          WHEN NOT has_current THEN NULL
+          WHEN earlier_left = 0 AND now_autofilled > 0 THEN 'partial'
+          WHEN earlier_left = 0 THEN 'active'
+          WHEN now_left = 0 AND now_autofilled >= 10 AND earlier_left >= 3 THEN 'fixed'
+          WHEN now_left = 0 AND now_autofilled > 0 THEN '0 so far'
+          WHEN now_left = 0 THEN CASE WHEN carrier_quotes >= 10 THEN 'not seen now' ELSE 'thin' END
+          WHEN now_autofilled > 0 THEN 'partial'
+          ELSE 'active'
+        END AS status
+      FROM agg
+    )
+    SELECT * FROM classified
+    QUALIFY row_number() OVER (
+      PARTITION BY (status IN ('fixed', '0 so far', 'not seen now', 'thin'))
+      ORDER BY
+        CASE status WHEN 'active' THEN 0 WHEN 'partial' THEN 1 WHEN 'fixed' THEN 2 WHEN '0 so far' THEN 3 WHEN 'not seen now' THEN 4 ELSE 5 END,
+        CASE WHEN status IN ('fixed', '0 so far', 'not seen now', 'thin') THEN quotes ELSE now_left END DESC,
+        quotes DESC
+    ) <= CASE WHEN status IN ('fixed', '0 so far', 'not seen now', 'thin') THEN 8 ELSE 10 END
+    ORDER BY
+      CASE status WHEN 'active' THEN 0 WHEN 'partial' THEN 1 WHEN 'fixed' THEN 2 WHEN '0 so far' THEN 3 WHEN 'not seen now' THEN 4 ELSE 5 END,
+      now_left DESC, quotes DESC`,
   },
   premiums: {
     title: 'Quoted premiums, per carrier',
@@ -242,7 +376,7 @@ export const ANALYTICS = {
   },
   versions: {
     title: 'Builds',
-    read: 'Per extension version the quote was started on (10 quotes or more). A rise in corrected_pct on a new build is a rule that got worse.',
+    read: 'Per extension version the quote was started on, newest version first. Builds under 10 quotes are shown greyed as a hint and never make a finding. A rise in corrected_pct on a new build is a rule that got worse.',
     sql: `WITH c AS (
       SELECT a.session, count(*) FILTER (WHERE a.answered_by = 'autofill' OR a.corrected) AS auto, count(*) FILTER (WHERE a.corrected) AS corrected
       FROM answers a GROUP BY 1)
@@ -251,7 +385,9 @@ export const ANALYTICS = {
       min(q.started_at)::date::VARCHAR AS first_day
     FROM v_quotes q LEFT JOIN c USING (session)
     WHERE q.version IS NOT NULL
-    GROUP BY 1 HAVING count(*) >= 10 ORDER BY first_day DESC, n DESC LIMIT 12`,
+    GROUP BY 1
+    ORDER BY list_transform(string_split(q.version, '.'), x -> coalesce(try_cast(x AS INTEGER), 0)) DESC, first_day DESC, n DESC
+    LIMIT 12`,
   },
   sales: {
     title: 'Did the quoted client buy?',

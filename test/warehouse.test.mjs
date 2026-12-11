@@ -42,11 +42,11 @@ function history() {
   e('client', { type: 'intake_loaded', state: 'TX', businessClass: 'General freight', vehicleTypes: ['Semi Truck', 'Pickup Truck'], counts: { drivers: 1, vehicles: 2, trailers: 1 }, coverages: ['autoLiability', 'cargo'] });
   e('client', { type: 'intake_profile', ...profile() });
   e('client', { type: 'page_view', carrier: 'progressive', page: 'BusinessOwnerInfo' });
-  e('client', { type: 'fill_field', carrier: 'progressive', page: 'BusinessOwnerInfo', q: '1A', key: 'ref:Policy.PriorCarrier', label: 'Prior carrier?', controlKind: 'select', result: 'filled', shown: 'No', source: 'standard', path: 'priorInsurance' });
-  e('client', { type: 'fill_field', carrier: 'progressive', page: 'BusinessOwnerInfo', q: '1B', key: 'ref:Policy.Radius', label: 'Radius', controlKind: 'select', result: 'filled', shown: '500 miles', source: 'intake', path: 'operations.radiusMiles' });
-  e('client', { type: 'fill_field', carrier: 'progressive', page: 'BusinessOwnerInfo', q: '1C', key: 'ref:Policy.Agent', label: 'Agent Code', result: 'unfamiliar' });
+  e('client', { type: 'fill_field', carrier: 'progressive', page: 'BusinessOwnerInfo', run: 'r-client-1', q: '1A', key: 'ref:Policy.PriorCarrier', label: 'Prior carrier?', controlKind: 'select', result: 'filled', shown: 'No', source: 'standard', path: 'priorInsurance' });
+  e('client', { type: 'fill_field', carrier: 'progressive', page: 'BusinessOwnerInfo', run: 'r-client-1', q: '1B', key: 'ref:Policy.Radius', label: 'Radius', controlKind: 'select', result: 'filled', shown: '500 miles', source: 'intake', path: 'operations.radiusMiles' });
+  e('client', { type: 'fill_field', carrier: 'progressive', page: 'BusinessOwnerInfo', run: 'r-client-1', q: '1C', key: 'ref:Policy.Agent', label: 'Agent Code', result: 'unfamiliar' });
   e('client', { type: 'field_change', carrier: 'progressive', page: 'BusinessOwnerInfo', q: '1A', key: 'ref:Policy.PriorCarrier', label: 'Prior carrier?', kind: 'select', by: 'agent', autofilled: true, vsAutofill: 'different', from: 'No', to: 'Yes' });
-  e('client', { type: 'fill_run', carrier: 'progressive', page: 'BusinessOwnerInfo', blockers: 0, blockerList: [] });
+  e('client', { type: 'fill_run', carrier: 'progressive', page: 'BusinessOwnerInfo', run: 'r-client-1', rules: '111111111111', carrierRules: '222222222222', blockers: 0, blockerList: [] });
   // The agent fixed the USDOT number in the panel: the last profile is the quote's.
   e('client', { type: 'intake_profile', ...profile({ business: { ...profile().business, dot: 'given', dotWithin60Days: false }, coverage: undefined, dropped: ['coverage'] }) });
   e('client', { type: 'page_view', carrier: 'progressive', page: 'Quote', from: 'BusinessOwnerInfo' });
@@ -129,8 +129,8 @@ test('warehouseRows counts quotes as the reviews do, with the last profile and t
     ['Yes', 'agent', 'standard', true, 'priorInsurance'],
     "the agent's answer, and the TNI standard it replaced",
   );
-  assert.deepEqual(['value', 'answered_by', 'rule_source', 'corrected'].map((k) => answers.Radius[k]), ['500 miles', 'autofill', 'intake', false]);
-  assert.deepEqual(['value', 'answered_by', 'left_to_agent'].map((k) => answers['Agent Code'][k]), [null, null, true]);
+  assert.deepEqual(['value', 'answered_by', 'rule_source', 'corrected', 'rules', 'carrier_rules'].map((k) => answers.Radius[k]), ['500 miles', 'autofill', 'intake', false, '111111111111', '222222222222']);
+  assert.deepEqual(['value', 'answered_by', 'left_to_agent', 'rules', 'carrier_rules'].map((k) => answers['Agent Code'][k]), [null, null, true, '111111111111', '222222222222']);
 });
 
 test('a malformed value from an unchecked export becomes null instead of stopping the build', () => {
