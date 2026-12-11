@@ -1,6 +1,7 @@
 // @ts-check
 // The side panel: its state, what it keeps in Chrome's storage, and the helpers every part uses.
 // One part of the panel; sidepanel.js wires the parts together.
+/** @import { StoredLocal } from '../../types.js' */
 import { pruneKeptWork } from '../../src/kept-work.js';
 import { redactionTerms } from '../../src/plan.js';
 import { onPlanEdits, onPlanRuleError, planFor } from './plan-for.js';
@@ -32,8 +33,8 @@ const store = inExtension
 const AI_PENDING_KEY = 'aiPendingDecisions';
 const aiPendingStore = inExtension && globalThis.chrome?.storage?.local
   ? {
-      get: async () => (await chrome.storage.local.get(AI_PENDING_KEY))[AI_PENDING_KEY] ?? [],
-      set: (v) => chrome.storage.local.set({ [AI_PENDING_KEY]: v }),
+      get: async () => (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(AI_PENDING_KEY)))[AI_PENDING_KEY] ?? [],
+      set: (v) => chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [AI_PENDING_KEY]: v })),
     }
   : { get: async () => memory[AI_PENDING_KEY] ?? [], set: async (v) => { memory[AI_PENDING_KEY] = v; } };
 // Intakes the agent marked as a test run (fingerprints, newest last, at most 200), kept on this
@@ -42,8 +43,8 @@ const aiPendingStore = inExtension && globalThis.chrome?.storage?.local
 const TEST_INTAKES_KEY = 'testIntakes';
 const testIntakes = inExtension && globalThis.chrome?.storage?.local
   ? {
-      get: async () => (await chrome.storage.local.get(TEST_INTAKES_KEY))[TEST_INTAKES_KEY] ?? [],
-      set: (v) => chrome.storage.local.set({ [TEST_INTAKES_KEY]: v }),
+      get: async () => (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(TEST_INTAKES_KEY)))[TEST_INTAKES_KEY] ?? [],
+      set: (v) => chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [TEST_INTAKES_KEY]: v })),
     }
   : { get: async () => memory[TEST_INTAKES_KEY] ?? [], set: async (v) => { memory[TEST_INTAKES_KEY] = v; } };
 // The agent's corrections and checks of an intake, kept on this computer for a day (src/kept-work.js,
@@ -114,8 +115,8 @@ function tabRecordsReady() {
 // Keys only, scoped to the intake and tab: no typed answer or client text is retained here.
 const AGENT_KEYS_KEY = 'agentEditedKeys';
 const agentKeysStore = inExtension && globalThis.chrome?.storage?.local
-  ? { get: async () => { await tabRecordsReady(); return (await chrome.storage.local.get(AGENT_KEYS_KEY))[AGENT_KEYS_KEY] ?? []; },
-      set: async (records) => { await tabRecordsReady(); return chrome.storage.local.set({ [AGENT_KEYS_KEY]: records }); } }
+  ? { get: async () => { await tabRecordsReady(); return (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(AGENT_KEYS_KEY)))[AGENT_KEYS_KEY] ?? []; },
+      set: async (records) => { await tabRecordsReady(); return chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [AGENT_KEYS_KEY]: records })); } }
   : { get: async () => memory[AGENT_KEYS_KEY] ?? [], set: async (records) => { memory[AGENT_KEYS_KEY] = records; } };
 let agentKeysQueue = Promise.resolve();
 // Buttons clicked and vehicles/drivers/trailers entered on a quote tab, so a panel closed or
@@ -161,8 +162,8 @@ const unitFormsStore = inExtension && globalThis.chrome?.storage?.local
 // which have no time of their own, so pruneAgentRecords can let old intakes' records go.
 const INTAKES_SEEN_KEY = 'intakesSeen';
 const intakesSeenStore = inExtension && globalThis.chrome?.storage?.local
-  ? { get: async () => (await chrome.storage.local.get(INTAKES_SEEN_KEY))[INTAKES_SEEN_KEY] ?? {},
-      set: (v) => chrome.storage.local.set({ [INTAKES_SEEN_KEY]: v }) }
+  ? { get: async () => (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(INTAKES_SEEN_KEY)))[INTAKES_SEEN_KEY] ?? {},
+      set: (v) => chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [INTAKES_SEEN_KEY]: v })) }
   : { get: async () => memory[INTAKES_SEEN_KEY] ?? {}, set: async (v) => { memory[INTAKES_SEEN_KEY] = v; } };
 // Records of intakes other than the loaded one are kept for this many intakes, and this long.
 const KEEP_INTAKES = 20;

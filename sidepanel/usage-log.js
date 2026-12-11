@@ -2,11 +2,14 @@
 // the collection server (server/index.mjs) or exported. Events are built by src/usage.js and
 // never contain client data, except a quote summary the agent saves (quote_summary: quote-summary.js).
 
+/** @import { StoredLocal } from '../types.js' */
 import { LOG_KEY, MAX_EVENTS } from '../src/usage.js';
 import { SCHEMA_VERSION } from '../src/usage-schema.js';
 
 const hasChrome = !!globalThis.chrome?.storage?.local;
+/** @type {Record<string, any>} */
 const memory = { [LOG_KEY]: [], settings: {} };
+/** @type {{ get: <K extends keyof StoredLocal>(k: K) => Promise<StoredLocal[K] | undefined>, set: <K extends keyof StoredLocal>(k: K, v: StoredLocal[K]) => Promise<void> }} */
 const local = hasChrome
   ? { get: async (k) => (await chrome.storage.local.get(k))[k], set: (k, v) => chrome.storage.local.set({ [k]: v }) }
   : { get: async (k) => memory[k], set: async (k, v) => { memory[k] = v; } };

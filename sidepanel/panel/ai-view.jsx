@@ -6,7 +6,7 @@
 // holder (aiHolder). What each button does is the panel's (applyAi and the approval in renderAi).
 // One part of the panel.
 import { useState } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { IssueCard } from './cards-view.jsx';
 

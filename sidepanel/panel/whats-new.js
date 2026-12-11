@@ -6,6 +6,7 @@
 // updated from (every version since is said).
 // One part of the panel; sidepanel.js calls showWhatsNew as the panel opens.
 /** @typedef {{ version: string, lines: string[] }} WhatsNewEntry */
+/** @import { StoredLocal } from '../../types.js' */
 import { compareVersions, whatsNewSince } from '../../src/whats-new.js';
 import { inExtension } from './env.js';
 import { state } from './core.js';
@@ -21,13 +22,13 @@ async function showWhatsNew() {
   if (!inExtension) return;
   try {
     const version = chrome.runtime.getManifest().version;
-    const stored = (await chrome.storage.local.get(SEEN_KEY))[SEEN_KEY];
+    const stored = (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(SEEN_KEY)))[SEEN_KEY];
     const seen = typeof stored === 'string' ? stored : null;
     // Already said, or a rollback to an older version: the newer version said stays, so updating to
     // it again says nothing twice.
     if (seen && compareVersions(seen, version) >= 0) return;
     const entries = whatsNewSince(seen, version);
-    await chrome.storage.local.set({ [SEEN_KEY]: version });
+    await chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [SEEN_KEY]: version }));
     if (!entries.length) return;
     state.notes = { ...state.notes, whatsNew: whatsNewCard(version, entries) };
   } catch (e) {

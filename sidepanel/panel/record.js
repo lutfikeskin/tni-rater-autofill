@@ -199,7 +199,7 @@ function renderWarnings() {
     const pdf = pdfLink(w, label);
     return { ...card, alert: !!w.alert,
       // The field to fix, named by the card above it; an edit there is the agent's, as in client details.
-      field: info ? { ...fieldSaid(w.path, info.kind), path: w.path, label: info.label, rev: state.fieldRevs?.get(w.path) ?? 0, edit: (value) => { agentEdit(w.path, parseEdit(info.kind, value), info.kind); renderSections(); } } : null,
+      field: info ? { ...fieldSaid(w.path, info.kind), path: w.path, label: info.label, rev: state.fieldRevs?.get(w.path) ?? 0, edit: (value) => { agentEdit(w.path, parseEdit(info.kind, value, w.path), info.kind); renderSections(); } } : null,
       lookRight: () => toggleDone(i, true),
       pdf, details: !pdf && w.path && !info ? () => jumpTo(w.path) : null };
   });
@@ -340,7 +340,7 @@ function fieldRow(path, label, kind, flagged, shown = false) {
   const said = fieldSaid(path, kind);
   const edited = !!state.intake.agentEdited?.includes(path);
   const empty = said.blank && !edited && !shown;
-  const row = { ...said, path, label, flagged, empty, edited, rev: state.fieldRevs?.get(path) ?? 0, edit: (value) => agentEdit(path, parseEdit(kind, value), kind) };
+  const row = { ...said, path, label, flagged, empty, edited, rev: state.fieldRevs?.get(path) ?? 0, edit: (value) => agentEdit(path, parseEdit(kind, value, path), kind) };
   const read = state.intake.intakeRecord;
   if (!edited || !read) return row;
   const was = get(read, path) ?? null;
