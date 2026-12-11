@@ -26,7 +26,7 @@ for (;;) {
   }
   if (Date.now() + every > deadline) {
     const said = 'server' in gate
-      ? `The usage server at ${base} is on schema ${gate.server}, older than this extension's ${SCHEMA_VERSION}: it would refuse the extension's events. Deploy the server first (deploy-server.yml, or npm run deploy:server), then run this again.`
+      ? `The usage server at ${base} is on schema ${gate.server}, older than this extension's ${SCHEMA_VERSION}: it would refuse the extension's events. Deploy the server first (deploy-server.yml, or npm run deploy:server), then run this again; in the release workflow, re-run all jobs, not only the failed ones.`
       : `Couldn't read the usage server's schema at ${base} (${gate.detail}).`;
     console.error(process.env.GITHUB_ACTIONS ? `::error::${said}` : said);
     process.exit(1);

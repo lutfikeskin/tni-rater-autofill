@@ -65,7 +65,9 @@ jobs:
   # older log schema than the tagged commit's src/usage-schema.js refuses its events, which then wait
   # on agents' computers (docs/hosting.md). This reads the server's public /v1/health (no token,
   # read-only) and waits up to 20 minutes for a deploy of the same push (deploy-server.yml) to finish.
-  # Still behind, it fails and the zip isn't attached: deploy the server, then re-run the failed jobs.
+  # Still behind, it fails and the zip isn't attached: deploy the server, then re-run all jobs (the
+  # packaged zips are kept a day only, so re-running the failed jobs alone later finds none; the tag and
+  # attach jobs leave what exists as it is).
   schema:
     needs: tag
     if: needs.tag.outputs.tag != ''

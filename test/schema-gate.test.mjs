@@ -70,7 +70,7 @@ test('the gate passes against this repository\'s own server, and fails against a
   await withHealth(() => ({ status: 200, body: { ok: true, schema: SCHEMA_VERSION - 1 } }), async (base) => {
     const r = /** @type {any} */ (await runGate(base));
     assert.equal(r.status, 1);
-    assert.match(r.stderr, new RegExp(`on schema ${SCHEMA_VERSION - 1}, older than this extension's ${SCHEMA_VERSION}.*Deploy the server first`));
+    assert.match(r.stderr, new RegExp(`on schema ${SCHEMA_VERSION - 1}, older than this extension's ${SCHEMA_VERSION}.*Deploy the server first.*re-run all jobs, not only the failed ones`));
   });
 });
 
