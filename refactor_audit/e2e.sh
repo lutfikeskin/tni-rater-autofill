@@ -33,3 +33,5 @@ run e2e-extension npm run e2e:extension
 run e2e-extension-advanced env E2E_DEFAULTS=advanced npm run e2e:extension
 kill "$replay"
 cat "$summary"
+# Fails when any job failed, so a red job can't pass unnoticed.
+! awk -F'\t' 'NR > 1 && $2 != 0' "$summary" | grep -q .

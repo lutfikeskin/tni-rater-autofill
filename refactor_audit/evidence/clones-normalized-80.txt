@@ -1,0 +1,122 @@
+window 80 normalized: raw lines inside duplicated windows: 4628
+   506 src/carriers/geico-pa.js
+   328 src/carriers/progressive-pa.js
+   231 scripts/geico-pa-mock.mjs
+   195 src/concepts.js
+   183 src/ai/guardian.js
+   177 scripts/progressive-pa-mock.mjs
+   175 server/index.mjs
+   156 src/ai/decisions.js
+   152 scripts/lib/control-center/analytics.mjs
+   138 scripts/geico-mock.mjs
+   138 src/carriers/progressive.js
+   118 src/content/carriers/geico-pa.js
+   117 sidepanel/panel/assistant.js
+    98 scripts/ai-eval.mjs
+    93 src/ai/rulebook/progressive.js
+    93 src/carriers/geico.js
+    76 src/content/carriers/progressive-pa.js
+    72 scripts/control-center/app.js
+    63 src/carriers/amwins.js
+    62 src/normalize.js
+    58 src/ai/rulebook/amwins.js
+    56 src/intake-source.js
+    54 src/ai/rulebook/geico.js
+    50 scripts/lib/control-center/tui-view.mjs
+    47 scripts/lib/control-center/actions.mjs
+    47 src/ai/luna.js
+    42 src/ai/rulebook/progressive-pa.js
+    42 src/rules.js
+    41 src/ai/rulebook/geico-pa.js
+    40 scripts/lib/warehouse.mjs
+    37 scripts/lib/proposals.mjs
+    33 sidepanel/panel/core.js
+    32 sidepanel/panel/guardian.js
+    29 src/ai/rulebook/general.js
+    29 src/kit/units.js
+    28 scripts/ai-score.mjs
+    28 src/products/personal-auto/form.js
+    27 src/kit/cursor.js
+    27 src/kit/locator.js
+    26 sidepanel/panel/fill.js
+    26 sidepanel/panel/steps-view.jsx
+    25 scripts/learn-rules.mjs
+    25 src/agent-defaults/registry.js
+    24 scripts/weekly-signals.mjs
+    24 src/products/personal-auto/answers.js
+    23 scripts/amwins-mock.mjs
+    22 scripts/ai-cases.mjs
+    22 scripts/geico-fixture.mjs
+    22 scripts/lib/warehouse-enrich.mjs
+    20 scripts/ledger.mjs
+    20 sidepanel/panel/ai-view.jsx
+    19 server/dashboard.mjs
+    19 sidepanel/panel/scope.js
+    17 scripts/intake-mocks.mjs
+    17 scripts/lib/benchmark.mjs
+    17 sidepanel/panel/summary-view.jsx
+    15 scripts/warehouse.mjs
+    15 sidepanel/panel/coordinator.js
+    14 scripts/lib/recording.mjs
+    14 sidepanel/panel/decisions-assist.js
+--- top pairs (windows, sample lines a/b)
+  1557 src/carriers/geico-pa.js <> src/carriers/geico-pa.js 107/107/107 | 107/107/107
+  1538 src/carriers/progressive-pa.js <> src/carriers/progressive-pa.js 70/70/70 | 71/71/71
+  1167 scripts/lib/control-center/tui-view.mjs <> scripts/lib/control-center/tui-view.mjs 34/34/34 | 35/35/35
+   697 src/concepts.js <> src/concepts.js 18/18/18 | 19/20/21
+   611 server/index.mjs <> server/index.mjs 86/86/86 | 87/88/87
+   609 src/ai/rulebook/amwins.js <> src/ai/rulebook/progressive.js 5/5/5 | 5/5/5
+   470 scripts/geico-pa-mock.mjs <> scripts/geico-pa-mock.mjs 167/167/168 | 180/180/181
+   433 src/ai/rulebook/amwins.js <> src/ai/rulebook/progressive-pa.js 13/13/13 | 17/25/36
+   412 src/content/carriers/geico-pa.js <> src/content/carriers/progressive-pa.js 429/429/429 | 297/297/297
+   402 scripts/progressive-pa-mock.mjs <> scripts/progressive-pa-mock.mjs 56/57/57 | 271/272/272
+   379 scripts/lib/warehouse.mjs <> scripts/lib/warehouse.mjs 18/18/18 | 19/20/21
+   365 sidepanel/panel/assistant.js <> sidepanel/panel/assistant.js 88/93/93 | 104/111/111
+   362 src/carriers/progressive.js <> src/carriers/progressive.js 865/865/865 | 1003/1003/1004
+   343 src/carriers/amwins.js <> src/carriers/amwins.js 601/601/601 | 655/656/656
+   330 scripts/geico-pa-mock.mjs <> src/products/personal-auto/form.js 375/375/375 | 35/35/35
+   329 scripts/geico-mock.mjs <> scripts/geico-mock.mjs 122/122/122 | 128/128/128
+   317 scripts/lib/control-center/analytics.mjs <> scripts/lib/control-center/analytics.mjs 26/26/26 | 41/55/71
+   286 src/ai/rulebook/amwins.js <> src/ai/rulebook/geico.js 13/13/13 | 35/35/35
+   242 scripts/geico-pa-mock.mjs <> scripts/progressive-pa-mock.mjs 22/22/22 | 9/9/9
+   237 src/ai/guardian.js <> src/ai/guardian.js 16/19/19 | 84/87/87
+   227 scripts/amwins-mock.mjs <> src/carriers/geico-pa.js 54/54/54 | 134/135/136
+   227 src/ai/decisions.js <> src/ai/decisions.js 67/67/67 | 74/81/88
+   224 src/rules.js <> src/rules.js 16/16/16 | 23/23/23
+   222 src/ai/rulebook/amwins.js <> src/ai/rulebook/geico-pa.js 20/20/20 | 30/30/30
+   197 src/ai/rulebook/amwins.js <> src/ai/rulebook/amwins.js 13/13/13 | 26/57/26
+   191 scripts/control-center/app.js <> scripts/control-center/app.js 109/109/109 | 216/228/216
+   176 scripts/amwins-mock.mjs <> scripts/amwins-mock.mjs 54/54/54 | 55/61/61
+   175 sidepanel/panel/core.js <> sidepanel/panel/core.js 28/28/33 | 39/39/43
+   162 src/ai/rulebook/amwins.js <> src/ai/rulebook/general.js 10/10/10 | 9/9/9
+   146 src/ai/rulebook/progressive.js <> src/ai/rulebook/progressive.js 35/35/35 | 81/81/81
+   139 scripts/ai-cases.mjs <> scripts/ai-score.mjs 19/19/19 | 21/21/21
+   137 scripts/ai-cases.mjs <> scripts/warehouse.mjs 19/21/21 | 31/32/32
+   134 src/normalize.js <> src/normalize.js 641/641/641 | 641/641/641
+   133 src/carriers/geico.js <> src/carriers/geico.js 384/794/795 | 385/795/796
+   126 scripts/geico-pa-mock.mjs <> src/states.js 375/375/375 | 6/6/6
+   124 sidepanel/panel/client-view.jsx <> sidepanel/panel/client-view.jsx 115/115/115 | 116/119/116
+   117 scripts/control-center/app.js <> scripts/lib/control-center/tui-view.mjs 26/26/26 | 54/54/54
+   112 src/carriers/geico.js <> src/carriers/progressive.js 1319/1319/1319 | 1154/1154/1154
+   105 scripts/geico-fixture.mjs <> scripts/geico-fixture.mjs 70/70/70 | 71/73/74
+   105 scripts/lib/events.mjs <> server/dashboard.mjs 53/53/53 | 51/51/51
+   104 scripts/ai-eval.mjs <> scripts/ai-eval.mjs 504/505/511 | 517/518/524
+    97 scripts/lib/proposals.mjs <> scripts/lib/proposals.mjs 71/71/72 | 188/188/190
+    93 src/ai/rulebook/geico-pa.js <> src/ai/rulebook/progressive.js 17/17/17 | 96/96/96
+    86 src/intake-source.js <> src/intake-source.js 10/10/10 | 11/12/28
+    80 src/carriers/geico-pa.js <> src/carriers/progressive-pa.js 905/1118/1118 | 346/759/767
+    78 scripts/geico-pa-mock.mjs <> src/content/carriers/geico-pa.js 375/375/375 | 77/78/79
+    72 sidepanel/panel/steps-view.jsx <> src/rules.js 64/64/64 | 27/28/29
+    61 src/ai/decisions.js <> src/ai/luna.js 177/177/177 | 105/105/105
+    60 scripts/ai-cases.mjs <> scripts/ledger.mjs 19/19/19 | 28/28/28
+    60 sidepanel/panel/fill.js <> sidepanel/panel/fill.js 794/800/800 | 817/822/822
+    58 src/carriers/progressive.js <> src/rules.js 501/501/501 | 32/41/32
+    56 scripts/geico-mock.mjs <> sidepanel/panel/scope.js 249/250/250 | 38/39/39
+    53 scripts/ai-cases.mjs <> scripts/weekly-signals.mjs 19/19/19 | 29/29/29
+    52 scripts/lib/control-center/actions.mjs <> scripts/lib/control-center/actions.mjs 51/51/51 | 56/56/56
+    49 src/ai/rulebook/geico-pa.js <> src/ai/rulebook/general.js 21/21/21 | 24/24/24
+    48 scripts/extension-e2e.mjs <> scripts/extension-e2e.mjs 546/546/546 | 547/548/548
+    48 sidepanel/panel/guardian.js <> sidepanel/panel/guardian.js 112/112/112 | 124/124/124
+    47 src/kit/units.js <> src/kit/units.js 75/75/75 | 105/105/105
+    45 sidepanel/panel/ai-view.jsx <> sidepanel/panel/ai-view.jsx 55/55/55 | 70/70/70
+    44 scripts/ai-cases.mjs <> scripts/bitrix-pull.mjs 19/19/19 | 12/12/12

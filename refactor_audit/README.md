@@ -10,8 +10,8 @@ code is measured, the baseline, what the tests pin, and the progress log.
 | Measure lines and tokens | `node scripts/refactor-audit/measure.mjs <out-dir>` |
 | Public-surface snapshot | `node scripts/refactor-audit/surface.mjs <out.json>` |
 | Suppression counts | `node scripts/refactor-audit/suppressions.mjs <out.tsv>` |
-| Full check after each commit | `refactor_audit/check.sh` (frozen-file hashes, `npm test`, characterization suite, typecheck, lint) |
-| CI browser jobs, locally | `refactor_audit/e2e.sh <log-dir>` (package, every `mock:*`, `e2e --fixtures` with and without `--renumber`, `mock:luna`, `e2e:extension` plain and `E2E_DEFAULTS=advanced`) |
+| Full check after each commit | `refactor_audit/check.sh`: frozen files unchanged since the source commit (`git diff --exit-code`, working tree and HEAD) and the SHA-256 manifest, `npm test`, characterization suite, typecheck, lint |
+| CI browser jobs, locally | `refactor_audit/e2e.sh <log-dir>`, exits non-zero if any job failed (package, every `mock:*`, `e2e --fixtures` with and without `--renumber`, `mock:luna`, `e2e:extension` plain and `E2E_DEFAULTS=advanced`) |
 | Characterization suite | `node --test "test/characterization/*.test.mjs"` (`npm test`'s glob, `test/*.test.mjs`, does not reach the subfolder) |
 
 ## Measurement
@@ -69,6 +69,10 @@ What the frozen tests fix, which decides the legal refactoring moves:
 - `architecture.md`: the target layout, the function map, the Phase 3 commit plan and the
   projection (about 98% of baseline); `architecture/` holds the study it rests on.
 - `progress.md`: one row per refactor commit.
+- `evidence/`: the clone detector's output (exact 60-token windows, identifier-normalized 50- and
+  80-token windows) and the inventory roll-up.
+- `architecture/prototypes/`: the study's prototypes as diffs against the files they change (not
+  applied).
 
 ## Changes to the baseline after it was first recorded
 

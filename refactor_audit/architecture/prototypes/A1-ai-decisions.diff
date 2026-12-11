@@ -1,0 +1,105 @@
+--- a/src/ai/decisions.js
++++ b/src/ai/decisions.js
+@@ -3,10 +3,10 @@
+ // fast verification, claims-box flags, and driver-name checks.
+ // Zero text generation: every answer is a typed predicate, choice, or score with probabilities.
+ // Code owns exact mappings, calculations, safety gates, and agent approval.
+-import { AssistError, RequestTooLarge, LEAVE, neverReason, manualOnlyReason, scopedIntake, rowsFor, entityOf, intakeValue, rulesSent } from './common.js';
+-import { isLunaModel, citedSaid, citedRuleFull, restsOnClientText, notesWarnings, nameWarnings, firstNameOf, noteLines, claimsTruncated, NAME_GUESSES } from './luna.js';
++import { AssistError, RequestTooLarge, LEAVE, neverReason, manualOnlyReason, scopedIntake, rowsFor, intakeValue, rulesSent } from './common.js';
++import { isLunaModel, citedSaid, citedRuleFull, restsOnClientText, notesWarnings, nameWarnings, firstNameOf, noteLines, claimsTruncated, NAME_GUESSES,
++  KINDS, BATCH_SIZE, UNIT_ROW, fieldContext, otherRow, blankFieldStep, noteFragments, mayHoldSurname } from './luna.js';
+ import { sha256Hex, redactor } from '../usage.js';
+-import { fieldInfo } from '../schema.js';
+ import { ntlMention, intakeNotes } from '../normalize.js';
+ import { redactionTerms } from '../plan.js';
+ import { rulebookFor } from './tni-rules.js';
+@@ -21,11 +21,7 @@
+ export const MAX_NOTE_LINES = 20;
+ export const MAX_NAMES = 20;
+ 
+-const BATCH_SIZE = 12;
+ const MAX_RULE_CHUNK = MAX_CHOICE_OPTIONS - 1; // Reserve 1 slot for 'none'.
+-const KINDS = new Set(['radio', 'select', 'checkbox']);
+-const UNIT_ROW = /^(drivers|vehicles|trailers)\[(\d+)\]/;
+-const UNIT_SAID = { drivers: 'driver', vehicles: 'vehicle', trailers: 'trailer' };
+ const BASIS_KEYS = Object.freeze(['intake_fact', 'tni_standard', 'client_text_only', 'none']);
+ const BASIS_SET = new Set(BASIS_KEYS);
+ const NAME_SET = new Set(NAME_GUESSES);
+@@ -128,13 +124,13 @@
+  */
+ 
+ /** @param {any} value @returns {value is Record<string, any>} */
+-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
++export const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+ 
+ /** @param {unknown} value @returns {number | null} */
+-const prob = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null);
++export const prob = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null);
+ 
+ /** @param {any} context */
+-const isPersonalAuto = (context) => context?.record?.product === 'personal-auto' || String(context?.carrier ?? '').endsWith('-pa');
++export const isPersonalAuto = (context) => context?.record?.product === 'personal-auto' || String(context?.carrier ?? '').endsWith('-pa');
+ 
+ /** @param {Record<string, string>} map @returns {ChoiceOption[]} */
+ const choicesFromMap = (map) => Object.entries(map).map(([value, description]) => ({ value, description }));
+@@ -163,31 +159,6 @@
+   return intakeValue(facts, path);
+ }
+ 
+-/** @param {any} item @param {any} context */
+-function fieldContext(item, context) {
+-  const value = item.rulePath ? intakeValue(context.record, item.rulePath) : undefined;
+-  const entity = entityOf(item, context.record);
+-  return {
+-    ...(item.rulePath ? { intakePath: item.rulePath, intakeBlank: value == null || value === '' } : {}),
+-    ...(entity ? { entity } : {}),
+-  };
+-}
+-
+-/** @param {string} path @param {any} field @param {Record<string, number>} active */
+-function otherRow(path, field, active) {
+-  const row = UNIT_ROW.exec(path);
+-  if (!row) return false;
+-  const own = UNIT_ROW.exec(field?.entity ?? '');
+-  return Number(row[2]) !== (own?.[1] === row[1] ? Number(own[2]) : (active[row[1]] ?? 0));
+-}
+-
+-/** @param {any} field */
+-function blankFieldStep(field) {
+-  if (!field?.intakePath || !field.intakeBlank) return null;
+-  const unit = UNIT_ROW.exec(field.intakePath);
+-  return `The intake leaves "${fieldInfo(field.intakePath).label}" blank${unit ? ` for ${UNIT_SAID[unit[1]]} ${Number(unit[2]) + 1}` : ''}: confirm it with the client, then add it under All client details.`;
+-}
+-
+ /** @param {any} item @param {any} fieldMeta */
+ function describeField(item, fieldMeta) {
+   const parts = [`Question: "${item.label}"`];
+@@ -852,13 +823,6 @@
+ // ---------------------------------------------------------------------------------------------
+ // Claims-box / Additional Notes review (parallel predicate detectors, 0 text output)
+ 
+-/** @param {string | null | undefined} text */
+-function noteFragments(text) {
+-  const lines = String(text ?? '').split(/\n|(?<=[.;!?])\s+/).map((l) => l.replace(/\s+/g, ' ').trim())
+-    .filter((l) => l.length >= 2 && /\p{L}/u.test(l) && !/^(yes|no|none|n\/a)\.?$/i.test(l));
+-  return [...new Set(lines)];
+-}
+-
+ /**
+  * Build an OpenAI Decisions API request for claims-box and Additional Notes classification.
+  * @param {any} record
+@@ -1134,13 +1098,6 @@
+ // ---------------------------------------------------------------------------------------------
+ // Driver first-name check (sends first names only, bounded 3-way choice + probability threshold)
+ 
+-/** @param {any} d */
+-const mayHoldSurname = (d) => {
+-  const first = String(d?.first ?? '').trim();
+-  const last = String(d?.last ?? '').trim();
+-  return first.includes(',') || (!last && /\s/.test(first))
+-    || (Boolean(last) && firstNameOf(first)?.toLowerCase() === last.split(/\s+/)[0].replace(/[.,]+$/, '').toLowerCase());
+-};
+ 
+ /**
+  * Build an OpenAI Decisions API request to classify up to 20 drivers' first names.

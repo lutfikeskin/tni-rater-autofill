@@ -1,0 +1,60 @@
+--- a/src/ai/luna.js
++++ b/src/ai/luna.js
+@@ -16,8 +16,8 @@
+ // what counts as evidence. Changing it retires every pending approval hold (restoreAiPending). The
+ // prompt itself (instructions and rules as sent) is told apart by promptHash, automatically.
+ export const POLICY_VERSION = 'luna-evidence-v7';
+-const KINDS = new Set(['radio', 'select', 'checkbox']);
+-const BATCH_SIZE = 12;
++export const KINDS = new Set(['radio', 'select', 'checkbox']);
++export const BATCH_SIZE = 12;
+ // A request's state and schema, in characters. TNI's server allows more (LUNA_MAX_CHARS in
+ // server/index.mjs), so everything sent here passes its check. 48,000 until 2026-11-07, when the
+ // Progressive rulebook had brought one question with its page's answers to 98% of it (audit AI-01);
+@@ -87,7 +87,7 @@
+ 
+ // What code knows about a question: the intake field the rules map it to, whether the intake leaves
+ // that empty, and the row it is about. Exact, so the model needn't guess them.
+-function fieldContext(item, context) {
++export function fieldContext(item, context) {
+   const value = item.rulePath ? intakeValue(context.record, item.rulePath) : undefined;
+   return { ...(item.rulePath ? { intakePath: item.rulePath, intakeBlank: value == null || value === '' } : {}), ...entityField(item, context) };
+ }
+@@ -101,8 +101,8 @@
+ 
+ // A driver, vehicle or trailer fact from a row other than the field's: its entity's row, else the
+ // active one. Rows a question names are sources for its whole group, so code keeps them to it.
+-const UNIT_ROW = /^(drivers|vehicles|trailers)\[(\d+)\]/;
+-function otherRow(path, field, active) {
++export const UNIT_ROW = /^(drivers|vehicles|trailers)\[(\d+)\]/;
++export function otherRow(path, field, active) {
+   const row = UNIT_ROW.exec(path);
+   if (!row) return false;
+   const own = UNIT_ROW.exec(field?.entity ?? '');
+@@ -112,7 +112,7 @@
+ // The agent's next step for a field left: the intake field the rules need, when it is empty (code's,
+ // exact), else Luna's recommendation.
+ const UNIT_SAID = { drivers: 'driver', vehicles: 'vehicle', trailers: 'trailer' };
+-function blankFieldStep(field) {
++export function blankFieldStep(field) {
+   if (!field?.intakePath || !field.intakeBlank) return null;
+   const unit = /^(drivers|vehicles|trailers)\[(\d+)\]/.exec(field.intakePath);
+   return `The intake leaves "${fieldInfo(field.intakePath).label}" blank${unit ? ` for ${UNIT_SAID[unit[1]]} ${Number(unit[2]) + 1}` : ''}: confirm it with the client, then add it under All client details.`;
+@@ -579,7 +579,7 @@
+ const MAX_BUSINESS_YEARS = 100;
+ 
+ // Sentences of the claims box, without bare yes/no answers. Two letters count ("GL", "PD").
+-function noteFragments(text) {
++export function noteFragments(text) {
+   const lines = String(text ?? '').split(/\n|(?<=[.;!?])\s+/).map(l => l.replace(/\s+/g, ' ').trim())
+     .filter(l => l.length >= 2 && /\p{L}/u.test(l) && !/^(yes|no|none|n\/a)\.?$/i.test(l));
+   return [...new Set(lines)];
+@@ -735,7 +735,7 @@
+ 
+ // A first-name box that may hold the surname ("Smith, Jane", "SMITH JANE" with no last name, or
+ // the last name itself) sends nothing for that driver: only first names leave the computer.
+-const mayHoldSurname = (d) => {
++export const mayHoldSurname = (d) => {
+   const first = String(d?.first ?? '').trim();
+   const last = String(d?.last ?? '').trim();
+   return first.includes(',') || (!last && /\s/.test(first))

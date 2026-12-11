@@ -1,0 +1,95 @@
+--- a/scripts/lib/mock-page.mjs
++++ b/scripts/lib/mock-page.mjs
+@@ -0,0 +1,92 @@
++// @ts-check
++// What the carrier fixture mocks (scripts/*-mock.mjs) share: the page bundle as the extension
++// injects it, the synthetic personal-auto intake, a loopback server, a page that reaches nothing
++// else, and the checks every filled step gets.
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
++import { readIntakeFields } from '../../src/intake.js';
++import { readIntake } from '../../src/intake-forms.js';
++import { kitCode } from './kit.mjs';
++
++export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
++export const headed = process.argv.includes('--headed');
++/** @param {string} rel */
++export const src = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
++
++/**
++ * The content scripts named, then the built fill engine: what a carrier page gets.
++ * @param {string[]} contentFiles under src/content/
++ */
++export const pageBundle = async (contentFiles) =>
++  [...contentFiles.map((file) => src(`src/content/${file}`)), await kitCode()].join('\n');
++
++/** The synthetic personal-auto intake's record, read as the panel reads it. */
++export async function personalAutoRecord() {
++  const pdfBytes = new Uint8Array(fs.readFileSync(path.join(root, 'test/fixtures/personal-auto/intake-current.pdf')));
++  const intake = readIntake(await readIntakeFields(pdfjs, pdfBytes), { today: new Date('2026-11-24') });
++  if ('error' in intake) throw new Error(intake.error);
++  return intake.record;
++}
++
++/**
++ * Starts the server on a free loopback port.
++ * @param {import('node:http').Server} server
++ * @returns {Promise<string>} its origin
++ */
++export async function listenLocal(server) {
++  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
++  const addr = /** @type {import('node:net').AddressInfo} */ (server.address());
++  return `http://127.0.0.1:${addr.port}`;
++}
++
++/**
++ * Lets the page or context reach the mock's own origin only.
++ * @param {import('playwright').Page | import('playwright').BrowserContext} target
++ * @param {string} origin
++ */
++export const onlyOrigin = (target, origin) =>
++  target.route('**/*', (route) => (route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort()));
++
++/**
++ * Opens the fixture with the page bundle in it.
++ * @param {import('playwright').Page} page
++ * @param {string} url
++ * @param {string} bundle
++ */
++export async function openWithKit(page, url, bundle) {
++  await page.goto(url, { waitUntil: 'domcontentloaded' });
++  await page.addScriptTag({ content: bundle });
++}
++
++/** @param {import('playwright').Page} page */
++export const activeStep = (page) => page.evaluate(() => /** @type {any} */ (globalThis).__raterAdapter.shared.step());
++/**
++ * @param {import('playwright').Page} page
++ * @param {string} stepName
++ */
++export const setStep = (page, stepName) => page.evaluate((s) => /** @type {any} */ (window).__setStep(s), stepName);
++
++/**
++ * A step's fill failed on nothing and met no question it doesn't know.
++ * @param {any} report
++ * @param {string} label
++ */
++export function assertClean(report, label) {
++  assert.equal(report.failed.length, 0, `${label} failed: ${JSON.stringify(report.failed)}`);
++  assert.equal(report.unknown.length, 0, `${label} unknown: ${JSON.stringify(report.unknown)}`);
++}
++
++/**
++ * Reads controls by id: 'value' an input's value, 'text' a select's chosen option, 'checked' a box.
++ * @param {import('playwright').Page} page
++ * @param {Record<string, ['value' | 'text' | 'checked', string]>} fields
++ * @returns {Promise<Record<string, any>>}
++ */
++export const readControls = (page, fields) =>
++  page.evaluate((entries) => {
++    const read = { value: (el) => el.value, text: (el) => el.selectedOptions[0]?.text, checked: (el) => el.checked };
++    return Object.fromEntries(entries.map(([name, [kind, id]]) => [name, read[kind](/** @type {any} */ (document.getElementById(id)))]));
++  }, Object.entries(fields));

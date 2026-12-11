@@ -1,0 +1,251 @@
+--- a/server/index.mjs
++++ b/server/index.mjs
+@@ -817,62 +817,64 @@
+     res.end(JSON.stringify(body));
+   };
+ 
+-  // Luna today (UTC day): requests and tokens, so a leaked upload token can't spend more than the
+-  // limit and the budget. Kept on the volume (DATA_DIR/luna/<day>.json, counts only), so a restart
+-  // or redeploy goes on from the day's count (audit 2026-11-07, SRV-12). Written whole to a
++  // An OpenAI proxy's day (UTC): requests and tokens, so a leaked upload token can't spend more than
++  // the limit and the budget. Kept on the volume (DATA_DIR/<key>/<day>.json, counts only), so a
++  // restart or redeploy goes on from the day's count (audit 2026-11-07, SRV-12). Written whole to a
+   // temporary file and renamed, so a crash never leaves half a file; one that can't be read or
+-  // written is logged, and the count goes on in memory.
+-  const lunaDir = path.join(dataDir, 'luna');
+-  const lunaFile = (day) => path.join(lunaDir, `${day}.json`);
+-  const LUNA_COUNTS = ['requests', 'inputTokens', 'outputTokens', 'estimated'];
+-  const lunaDay = { day: '', requests: 0, inputTokens: 0, outputTokens: 0, estimated: 0 };
+-  const lunaToday = () => {
+-    const day = new Date().toISOString().slice(0, 10);
+-    if (lunaDay.day === day) return lunaDay;
+-    let saved = {};
+-    try { saved = JSON.parse(fs.readFileSync(lunaFile(day), 'utf8')); } catch (e) {
+-      if (e?.code !== 'ENOENT') logLine({ msg: `Luna usage for ${day} unreadable (${e?.name ?? 'error'}): counting from 0`, luna: 'usage unreadable', day, error: e?.name ?? 'error' }, 'error');
+-    }
+-    Object.assign(lunaDay, { day }, ...LUNA_COUNTS.map((k) => ({ [k]: Number.isSafeInteger(saved?.[k]) && saved[k] >= 0 ? saved[k] : 0 })));
+-    return lunaDay;
+-  };
+-  const saveLuna = () => {
+-    try {
+-      fs.mkdirSync(lunaDir, { recursive: true });
+-      const tmp = `${lunaFile(lunaDay.day)}.tmp`;
+-      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(['day', ...LUNA_COUNTS].map((k) => [k, lunaDay[k]]))));
+-      fs.renameSync(tmp, lunaFile(lunaDay.day));
+-    } catch (e) {
+-      logLine({ msg: 'Luna usage not saved: the count goes on in memory', luna: 'usage not saved', error: e?.name ?? 'error' }, 'error');
+-    }
++  // written is logged, and the count goes on in memory. Never stores or logs request or response bodies.
++  const usageDay = (key, label, counts) => {
++    const dir = path.join(dataDir, key);
++    const fileOf = (day) => path.join(dir, `${day}.json`);
++    const current = { day: '', ...Object.fromEntries(counts.map((k) => [k, 0])) };
++    const today = () => {
++      const day = new Date().toISOString().slice(0, 10);
++      if (current.day === day) return current;
++      let saved = {};
++      try { saved = JSON.parse(fs.readFileSync(fileOf(day), 'utf8')); } catch (e) {
++        if (e?.code !== 'ENOENT') logLine({ msg: `${label} usage for ${day} unreadable (${e?.name ?? 'error'}): counting from 0`, [key]: 'usage unreadable', day, error: e?.name ?? 'error' }, 'error');
++      }
++      Object.assign(current, { day }, ...counts.map((k) => ({ [k]: Number.isSafeInteger(saved?.[k]) && saved[k] >= 0 ? saved[k] : 0 })));
++      return current;
++    };
++    const save = () => {
++      try {
++        fs.mkdirSync(dir, { recursive: true });
++        const tmp = `${fileOf(current.day)}.tmp`;
++        fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(['day', ...counts].map((k) => [k, current[k]]))));
++        fs.renameSync(tmp, fileOf(current.day));
++      } catch (e) {
++        logLine({ msg: `${label} usage not saved: the count goes on in memory`, [key]: 'usage not saved', error: e?.name ?? 'error' }, 'error');
++      }
++    };
++    return { today, save };
+   };
+-  const lunaTokens = () => lunaDay.inputTokens + lunaDay.outputTokens;
+-  const lunaSaid = () => ({ requests: lunaDay.requests, limit: lunaDailyLimit, tokens: lunaTokens(), budget: lunaDailyTokens });
+   // A whole number of tokens OpenAI says it used, or null.
+   const tokenCount = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : null);
+-  async function askLuna(body, done, res) {
+-    const problem = lunaRequestError(body);
+-    if (problem) return done(400, { error: problem });
+-    const day = lunaToday();
+-    if (day.requests >= lunaDailyLimit || lunaTokens() >= lunaDailyTokens) {
++  // One checked request to OpenAI for a proxy route. `who` is how the agent hears of it ("OpenAI",
++  // "OpenAI Decisions"), `key` the log field and `label` the limit's name; `spend` reads what the
++  // answer cost and returns what goes on the day and in the log.
++  async function askOpenAI({ key, label, who, url, timeoutMs, limit, budget, usage, tokens, codeOk, spend }, body, done, res) {
++    const said = () => ({ requests: usage.today().requests, limit, tokens: tokens(usage.today()), budget });
++    const day = usage.today();
++    if (day.requests >= limit || tokens(day) >= budget) {
+       res.setHeader('retry-after', '3600');
+-      return day.requests >= lunaDailyLimit
+-        ? done(429, { error: 'daily Luna limit reached' }, { luna: 'limit', ...lunaSaid() })
+-        : done(429, { error: 'daily Luna token budget reached' }, { luna: 'budget', ...lunaSaid() });
++      return day.requests >= limit
++        ? done(429, { error: `daily ${label} limit reached` }, { [key]: 'limit', ...said() })
++        : done(429, { error: `daily ${label} token budget reached` }, { [key]: 'budget', ...said() });
+     }
+     // Counted before the call: a request OpenAI refuses or doesn't answer still counts.
+     day.requests++;
+-    saveLuna();
++    usage.save();
+     let upstream;
+     // One wait for the whole answer, its body included: headers in time and a body still coming
+     // when it ends is a 504 too (CodeRabbit on #416), not an unreadable answer or OpenAI's status.
+-    const signal = AbortSignal.timeout(lunaTimeoutMs);
+-    const gaveUp = () => done(504, { error: 'OpenAI did not answer' }, { luna: 'no answer', error: signal.reason?.name ?? 'error' });
++    const signal = AbortSignal.timeout(timeoutMs);
++    const gaveUp = () => done(504, { error: `${who} did not answer` }, { [key]: 'no answer', error: signal.reason?.name ?? 'error' });
+     try {
+-      upstream = await fetchImpl(openaiUrl, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey}` },
++      upstream = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey}` },
+         body: JSON.stringify(body), signal });
+     } catch (e) {
+-      return done(504, { error: 'OpenAI did not answer' }, { luna: 'no answer', error: e?.name ?? 'error' });
++      return done(504, { error: `${who} did not answer` }, { [key]: 'no answer', error: e?.name ?? 'error' });
+     }
+     // OpenAI's error bodies can echo the request: only the status goes back, and only its error code
+     // (an identifier such as insufficient_quota) is read, for the mapping and the log. The server's
+@@ -880,108 +882,57 @@
+     // 424, so the panel tells the agent to tell TNI, not to check a key they don't have or retry.
+     if (!upstream.ok) {
+       let code = '';
+-      try { const e = (await upstream.json())?.error?.code; if (typeof e === 'string' && /^[a-z0-9_]{1,40}$/.test(e)) code = e; } catch {
++      try { const e = (await upstream.json())?.error?.code; if (typeof e === 'string' && codeOk.test(e)) code = e; } catch {
+         if (signal.aborted) return gaveUp();
+         /* no JSON */
+       }
+       const status = [401, 403, 404].includes(upstream.status) || code === 'insufficient_quota' ? 424 : upstream.status;
+       const retry = upstream.headers.get('retry-after');
+       if (retry && status !== 424) res.setHeader('retry-after', retry);
+-      return done(status, { error: `OpenAI returned HTTP ${upstream.status}` }, { luna: 'upstream', upstream: upstream.status, ...(code ? { code } : {}) });
++      return done(status, { error: `${who} returned HTTP ${upstream.status}` }, { [key]: 'upstream', upstream: upstream.status, ...(code ? { code } : {}) });
+     }
+     let json;
+-    try { json = await upstream.json(); } catch { return signal.aborted ? gaveUp() : done(502, { error: 'OpenAI sent an unreadable answer' }, { luna: 'unreadable' }); }
++    try { json = await upstream.json(); } catch { return signal.aborted ? gaveUp() : done(502, { error: `${who} sent an unreadable answer` }, { [key]: 'unreadable' }); }
++    const { add, estimated, log } = spend(json, body);
++    // The day may have turned during the call: the tokens go on the day it is now.
++    const now = usage.today();
++    for (const [k, n] of Object.entries(add)) now[k] += n;
++    if (estimated) now.estimated++;
++    usage.save();
++    done(200, json, { [key]: 'answered', ...said(), ...log, ...(estimated ? { estimated: true } : {}) });
++  }
++  const lunaUsage = usageDay('luna', 'Luna', ['requests', 'inputTokens', 'outputTokens', 'estimated']);
++  const lunaToday = lunaUsage.today;
++  async function askLuna(body, done, res) {
++    const problem = lunaRequestError(body);
++    if (problem) return done(400, { error: problem });
+     // What it cost: OpenAI's usage counts (never the answer). An answer without them is counted at
+     // the most it could have cost: a token is at least one byte of the request as sent (a token per
+     // 4 characters undercounted other scripts and punctuation: CodeRabbit on #375), plus the
+     // message framing, and the output bound.
+-    const used = { input: tokenCount(json?.usage?.input_tokens), output: tokenCount(json?.usage?.output_tokens) };
+-    const estimated = used.input === null || used.output === null;
+-    if (estimated) Object.assign(used, { input: Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS, output: body.max_output_tokens });
+-    // The day may have turned during the call: the tokens go on the day it is now.
+-    const now = lunaToday();
+-    now.inputTokens += used.input;
+-    now.outputTokens += used.output;
+-    if (estimated) now.estimated++;
+-    saveLuna();
+-    done(200, json, { luna: 'answered', ...lunaSaid(), in: used.input, out: used.output, ...(estimated ? { estimated: true } : {}) });
++    const spend = (json) => {
++      const used = { input: tokenCount(json?.usage?.input_tokens), output: tokenCount(json?.usage?.output_tokens) };
++      const estimated = used.input === null || used.output === null;
++      if (estimated) Object.assign(used, { input: Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS, output: body.max_output_tokens });
++      return { add: { inputTokens: used.input, outputTokens: used.output }, estimated, log: { in: used.input, out: used.output } };
++    };
++    return askOpenAI({ key: 'luna', label: 'Luna', who: 'OpenAI', url: openaiUrl, timeoutMs: lunaTimeoutMs, limit: lunaDailyLimit, budget: lunaDailyTokens,
++      usage: lunaUsage, tokens: (d) => d.inputTokens + d.outputTokens, codeOk: /^[a-z0-9_]{1,40}$/, spend }, body, done, res);
+   }
+ 
+   // OpenAI Decisions today (UTC day): requests and input tokens persisted in DATA_DIR/decisions/<day>.json.
+-  // Mirrors /v1/luna: counts only, never stores or logs request or response bodies.
+-  const decisionsDir = path.join(dataDir, 'decisions');
+-  const decisionsFile = (day) => path.join(decisionsDir, `${day}.json`);
+-  const DECISIONS_COUNTS = ['requests', 'inputTokens', 'estimated'];
+-  const decisionsDay = { day: '', requests: 0, inputTokens: 0, estimated: 0 };
+-  const decisionsToday = () => {
+-    const day = new Date().toISOString().slice(0, 10);
+-    if (decisionsDay.day === day) return decisionsDay;
+-    let saved = {};
+-    try { saved = JSON.parse(fs.readFileSync(decisionsFile(day), 'utf8')); } catch (e) {
+-      if (e?.code !== 'ENOENT') logLine({ msg: `Decisions usage for ${day} unreadable (${e?.name ?? 'error'}): counting from 0`, decisions: 'usage unreadable', day, error: e?.name ?? 'error' }, 'error');
+-    }
+-    Object.assign(decisionsDay, { day }, ...DECISIONS_COUNTS.map((k) => ({ [k]: Number.isSafeInteger(saved?.[k]) && saved[k] >= 0 ? saved[k] : 0 })));
+-    return decisionsDay;
+-  };
+-  const saveDecisions = () => {
+-    try {
+-      fs.mkdirSync(decisionsDir, { recursive: true });
+-      const tmp = `${decisionsFile(decisionsDay.day)}.tmp`;
+-      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(['day', ...DECISIONS_COUNTS].map((k) => [k, decisionsDay[k]]))));
+-      fs.renameSync(tmp, decisionsFile(decisionsDay.day));
+-    } catch (e) {
+-      logLine({ msg: 'Decisions usage not saved: the count goes on in memory', decisions: 'usage not saved', error: e?.name ?? 'error' }, 'error');
+-    }
+-  };
+-  const decisionsSaid = () => ({ requests: decisionsDay.requests, limit: decisionsDailyLimit, tokens: decisionsDay.inputTokens, budget: decisionsDailyTokens });
++  const decisionsUsage = usageDay('decisions', 'Decisions', ['requests', 'inputTokens', 'estimated']);
++  const decisionsToday = decisionsUsage.today;
+   async function askDecisions(body, done, res) {
+     const problem = decisionsRequestError(body);
+     if (problem) return done(400, { error: problem });
+-    const day = decisionsToday();
+-    if (day.requests >= decisionsDailyLimit || day.inputTokens >= decisionsDailyTokens) {
+-      res.setHeader('retry-after', '3600');
+-      return day.requests >= decisionsDailyLimit
+-        ? done(429, { error: 'daily Decisions limit reached' }, { decisions: 'limit', ...decisionsSaid() })
+-        : done(429, { error: 'daily Decisions token budget reached' }, { decisions: 'budget', ...decisionsSaid() });
+-    }
+-    day.requests++;
+-    saveDecisions();
+-    let upstream;
+-    const signal = AbortSignal.timeout(decisionsTimeoutMs);
+-    const gaveUp = () => done(504, { error: 'OpenAI Decisions did not answer' }, { decisions: 'no answer', error: signal.reason?.name ?? 'error' });
+-    try {
+-      upstream = await fetchImpl(decisionsUrl, {
+-        method: 'POST',
+-        headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey}` },
+-        body: JSON.stringify(body),
+-        signal,
+-      });
+-    } catch (e) {
+-      return done(504, { error: 'OpenAI Decisions did not answer' }, { decisions: 'no answer', error: e?.name ?? 'error' });
+-    }
+-    if (!upstream.ok) {
+-      let code = '';
+-      try {
+-        const e = (await upstream.json())?.error?.code;
+-        if (typeof e === 'string' && /^[a-z0-9_]{1,40}$/i.test(e)) code = e;
+-      } catch {
+-        if (signal.aborted) return gaveUp();
+-      }
+-      const status = [401, 403, 404].includes(upstream.status) || code === 'insufficient_quota' ? 424 : upstream.status;
+-      const retry = upstream.headers.get('retry-after');
+-      if (retry && status !== 424) res.setHeader('retry-after', retry);
+-      return done(status, { error: `OpenAI Decisions returned HTTP ${upstream.status}` }, { decisions: 'upstream', upstream: upstream.status, ...(code ? { code } : {}) });
+-    }
+-    let json;
+-    try { json = await upstream.json(); } catch { return signal.aborted ? gaveUp() : done(502, { error: 'OpenAI Decisions sent an unreadable answer' }, { decisions: 'unreadable' }); }
+-    const measured = tokenCount(json?.usage?.input_tokens) ?? tokenCount(json?.usage?.total_tokens);
+-    const estimated = measured === null;
+-    const inputTokens = estimated ? Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS : measured;
+-    const now = decisionsToday();
+-    now.inputTokens += inputTokens;
+-    if (estimated) now.estimated++;
+-    saveDecisions();
+-    done(200, json, { decisions: 'answered', ...decisionsSaid(), in: inputTokens, ...(estimated ? { estimated: true } : {}) });
++    const spend = (json) => {
++      const measured = tokenCount(json?.usage?.input_tokens) ?? tokenCount(json?.usage?.total_tokens);
++      const inputTokens = measured ?? Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS;
++      return { add: { inputTokens }, estimated: measured === null, log: { in: inputTokens } };
++    };
++    return askOpenAI({ key: 'decisions', label: 'Decisions', who: 'OpenAI Decisions', url: decisionsUrl, timeoutMs: decisionsTimeoutMs, limit: decisionsDailyLimit,
++      budget: decisionsDailyTokens, usage: decisionsUsage, tokens: (d) => d.inputTokens, codeOk: /^[a-z0-9_]{1,40}$/i, spend }, body, done, res);
+   }
+ 
+   const handleAddress = createAddressHandler({

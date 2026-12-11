@@ -1,5 +1,13 @@
 # Architecture decision: what the halve-LOC refactor can and cannot reach
 
+> Filed in the repository after the study. Since then: the audit scripts moved from
+> `refactor_audit/` to `scripts/refactor-audit/` and the characterization tests from
+> `tests/characterization/` to `test/characterization/` (type-check rule); the control-center
+> characterization failure noted in section 6 was a recording that read a local, untracked test list,
+> and is resolved; the prototypes are kept as diffs in `prototypes/` (the scratch copies and the
+> records used for the carrier comparison are not kept). The baseline is now 94,662 lines and
+> 698,681 tokens (+2 and +23, in the audit's own scripts).
+
 Read-only study of `/Users/lutfikeskin/Documents/GitHub/tni-rater-autofill` at the baseline commit. Nothing in the
 repository was edited. Prototypes, scripts and the four family studies are in
 `/private/tmp/claude-501/s/634761222982/scratchpad/arch/` (`fam-mocks.md`, `fam-carriers.md`, `fam-cc-css.md`,

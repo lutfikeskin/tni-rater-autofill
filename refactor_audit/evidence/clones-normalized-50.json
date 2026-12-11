@@ -1,0 +1,4674 @@
+{
+ "preview/panel-shim.js": {
+  "preview/panel-shim.js": [
+   "134-140 ~ same file 134-140"
+  ],
+  "preview/preview.js": [
+   "180-186 ~ 85-91"
+  ]
+ },
+ "preview/preview.js": {
+  "preview/panel-shim.js": [
+   "85-91 ~ 180-186"
+  ]
+ },
+ "refactor_audit/measure.mjs": {
+  "scripts/refresh-fixtures.mjs": [
+   "19-25 ~ 10-16"
+  ]
+ },
+ "scripts/refresh-fixtures.mjs": {
+  "refactor_audit/measure.mjs": [
+   "10-16 ~ 19-25"
+  ]
+ },
+ "scripts/ai-cases.mjs": {
+  "scripts/learn-rules.mjs": [
+   "15-23 ~ 17-24"
+  ],
+  "scripts/rule-proposals.mjs": [
+   "17-25 ~ 18-24"
+  ],
+  "scripts/ai-score.mjs": [
+   "19-45 ~ 21-52",
+   "53-57 ~ 74-79"
+  ],
+  "scripts/bitrix-pull.mjs": [
+   "19-31 ~ 12-24"
+  ],
+  "scripts/ledger.mjs": [
+   "19-34 ~ 28-41",
+   "53-55 ~ 209-211"
+  ],
+  "scripts/sales-push.mjs": [
+   "19-31 ~ 16-28"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "19-39 ~ 29-49",
+   "53-55 ~ 82-84"
+  ],
+  "scripts/review.mjs": [
+   "19-26 ~ 34-37",
+   "31-34 ~ 38-41"
+  ],
+  "scripts/warehouse.mjs": [
+   "19-35 ~ 31-44"
+  ],
+  "scripts/answer-key-sheet.mjs": [
+   "31-33 ~ 30-32",
+   "39-43 ~ 44-49"
+  ],
+  "scripts/benchmark.mjs": [
+   "53-55 ~ 195-197"
+  ],
+  "scripts/captures.mjs": [
+   "53-55 ~ 135-137"
+  ],
+  "scripts/transitions.mjs": [
+   "53-55 ~ 81-83"
+  ]
+ },
+ "scripts/learn-rules.mjs": {
+  "scripts/ai-cases.mjs": [
+   "17-24 ~ 15-23"
+  ],
+  "scripts/rule-proposals.mjs": [
+   "29-31 ~ 33-35"
+  ],
+  "scripts/lib/proposals.mjs": [
+   "57-59 ~ 429-431",
+   "68-68 ~ 464-464",
+   "101-101 ~ 464-464"
+  ],
+  "server/dashboard.mjs": [
+   "58-58 ~ 226-226"
+  ],
+  "scripts/learn-rules.mjs": [
+   "62-68 ~ same file 74-101",
+   "74-84 ~ same file 62-101",
+   "87-108 ~ same file 62-108"
+  ]
+ },
+ "scripts/rule-proposals.mjs": {
+  "scripts/ai-cases.mjs": [
+   "18-24 ~ 17-25"
+  ],
+  "scripts/answer-key-sheet.mjs": [
+   "20-24 ~ 25-29"
+  ],
+  "scripts/bitrix-pull.mjs": [
+   "28-32 ~ 20-24"
+  ],
+  "scripts/sales-push.mjs": [
+   "28-32 ~ 24-28"
+  ],
+  "scripts/learn-rules.mjs": [
+   "33-35 ~ 29-31"
+  ]
+ },
+ "scripts/ai-score.mjs": {
+  "scripts/ai-cases.mjs": [
+   "21-38 ~ 19-36",
+   "43-52 ~ 36-45",
+   "74-79 ~ 53-57"
+  ],
+  "scripts/bitrix-pull.mjs": [
+   "21-33 ~ 12-24"
+  ],
+  "scripts/ledger.mjs": [
+   "21-36 ~ 28-41",
+   "72-76 ~ 207-211"
+  ],
+  "scripts/sales-push.mjs": [
+   "21-33 ~ 16-28"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "21-36 ~ 29-42",
+   "72-76 ~ 80-84"
+  ],
+  "scripts/review.mjs": [
+   "21-28 ~ 34-37",
+   "33-36 ~ 38-41"
+  ],
+  "scripts/warehouse.mjs": [
+   "21-37 ~ 31-44"
+  ],
+  "scripts/answer-key-sheet.mjs": [
+   "18-27 ~ 22-29",
+   "33-35 ~ 30-32",
+   "46-50 ~ 44-49"
+  ],
+  "scripts/benchmark.mjs": [
+   "74-76 ~ 195-197"
+  ],
+  "scripts/captures.mjs": [
+   "74-76 ~ 135-137"
+  ],
+  "scripts/transitions.mjs": [
+   "74-76 ~ 81-83"
+  ]
+ },
+ "scripts/bitrix-pull.mjs": {
+  "scripts/ai-cases.mjs": [
+   "12-24 ~ 19-31"
+  ],
+  "scripts/ai-score.mjs": [
+   "12-24 ~ 21-33"
+  ],
+  "scripts/ledger.mjs": [
+   "12-24 ~ 28-38"
+  ],
+  "scripts/sales-push.mjs": [
+   "12-25 ~ 16-30"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "12-24 ~ 29-39"
+  ],
+  "scripts/review.mjs": [
+   "12-19 ~ 34-37"
+  ],
+  "scripts/warehouse.mjs": [
+   "12-24 ~ 31-40"
+  ],
+  "scripts/rule-proposals.mjs": [
+   "20-24 ~ 28-32"
+  ]
+ },
+ "scripts/ledger.mjs": {
+  "scripts/ai-cases.mjs": [
+   "28-41 ~ 19-34",
+   "209-211 ~ 53-55"
+  ],
+  "scripts/ai-score.mjs": [
+   "28-41 ~ 21-36",
+   "207-211 ~ 72-76"
+  ],
+  "scripts/bitrix-pull.mjs": [
+   "28-38 ~ 12-24"
+  ],
+  "scripts/sales-push.mjs": [
+   "28-38 ~ 16-28"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "28-46 ~ 29-50",
+   "205-211 ~ 78-84"
+  ],
+  "scripts/review.mjs": [
+   "28-33 ~ 34-37",
+   "38-41 ~ 38-41",
+   "45-49 ~ 49-53"
+  ],
+  "scripts/warehouse.mjs": [
+   "28-41 ~ 31-43"
+  ],
+  "scripts/answer-key-sheet.mjs": [
+   "38-40 ~ 30-32"
+  ],
+  "scripts/benchmark.mjs": [
+   "209-211 ~ 195-197"
+  ],
+  "scripts/captures.mjs": [
+   "209-211 ~ 135-137"
+  ],
+  "scripts/transitions.mjs": [
+   "209-211 ~ 81-83"
+  ]
+ },
+ "scripts/sales-push.mjs": {
+  "scripts/ai-cases.mjs": [
+   "16-28 ~ 19-31"
+  ],
+  "scripts/ai-score.mjs": [
+   "16-28 ~ 21-33"
+  ],
+  "scripts/bitrix-pull.mjs": [
+   "16-30 ~ 12-25"
+  ],
+  "scripts/ledger.mjs": [
+   "16-28 ~ 28-38"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "15-28 ~ 28-39"
+  ],
+  "scripts/review.mjs": [
+   "16-23 ~ 34-37"
+  ],
+  "scripts/warehouse.mjs": [
+   "16-28 ~ 31-40"
+  ],
+  "scripts/rule-proposals.mjs": [
+   "24-28 ~ 28-32"
+  ],
+  "scripts/logs-pull.mjs": [
+   "13-20 ~ 12-19"
+  ]
+ },
+ "scripts/weekly-signals.mjs": {
+  "scripts/ai-cases.mjs": [
+   "29-42 ~ 19-34",
+   "45-49 ~ 35-39",
+   "82-84 ~ 53-55"
+  ],
+  "scripts/ai-score.mjs": [
+   "29-42 ~ 21-36",
+   "80-84 ~ 72-76"
+  ],
+  "scripts/bitrix-pull.mjs": [
+   "29-39 ~ 12-24"
+  ],
+  "scripts/ledger.mjs": [
+   "29-42 ~ 28-41",
+   "46-50 ~ 41-46",
+   "78-84 ~ 205-211"
+  ],
+  "scripts/sales-push.mjs": [
+   "28-39 ~ 15-28"
+  ],
+  "scripts/review.mjs": [
+   "29-34 ~ 34-37",
+   "39-45 ~ 38-46"
+  ],
+  "scripts/warehouse.mjs": [
+   "29-42 ~ 31-43"
+  ],
+  "scripts/answer-key-sheet.mjs": [
+   "39-41 ~ 30-32"
+  ],
+  "scripts/benchmark.mjs": [
+   "82-84 ~ 195-197"
+  ],
+  "scripts/captures.mjs": [
+   "82-84 ~ 135-137"
+  ],
+  "scripts/transitions.mjs": [
+   "82-84 ~ 81-83"
+  ]
+ },
+ "scripts/review.mjs": {
+  "scripts/ai-cases.mjs": [
+   "34-41 ~ 19-34"
+  ],
+  "scripts/ai-score.mjs": [
+   "34-41 ~ 21-36"
+  ],
+  "scripts/bitrix-pull.mjs": [
+   "34-37 ~ 12-19"
+  ],
+  "scripts/ledger.mjs": [
+   "34-41 ~ 28-41",
+   "49-53 ~ 45-49"
+  ],
+  "scripts/sales-push.mjs": [
+   "34-37 ~ 16-23"
+  ],
+  "scripts/warehouse.mjs": [
+   "32-41 ~ 29-43"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "34-46 ~ 29-45"
+  ],
+  "scripts/answer-key-sheet.mjs": [
+   "38-40 ~ 30-32"
+  ],
+  "scripts/benchmark.mjs": [
+   "195-195 ~ 181-181"
+  ],
+  "scripts/captures.mjs": [
+   "154-157 ~ 88-89"
+  ],
+  "scripts/lib/recording.mjs": [
+   "154-154 ~ 327-327"
+  ],
+  "scripts/release-notes.mjs": [
+   "32-36 ~ 19-24"
+  ],
+  "scripts/review.mjs": [
+   "196-196 ~ same file 230-230",
+   "230-230 ~ same file 196-196",
+   "249-254 ~ same file 249-254"
+  ]
+ },
+ "scripts/warehouse.mjs": {
+  "scripts/ai-cases.mjs": [
+   "31-44 ~ 19-35"
+  ],
+  "scripts/ai-score.mjs": [
+   "31-44 ~ 21-37"
+  ],
+  "scripts/bitrix-pull.mjs": [
+   "31-40 ~ 12-24"
+  ],
+  "scripts/ledger.mjs": [
+   "31-43 ~ 28-41"
+  ],
+  "scripts/review.mjs": [
+   "29-35 ~ 32-37",
+   "40-43 ~ 38-41"
+  ],
+  "scripts/sales-push.mjs": [
+   "31-40 ~ 16-28"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "31-43 ~ 29-42"
+  ],
+  "scripts/answer-key-sheet.mjs": [
+   "40-42 ~ 30-32"
+  ],
+  "scripts/daily.mjs": [
+   "58-63 ~ 37-42"
+  ],
+  "scripts/release-notes.mjs": [
+   "29-33 ~ 19-24"
+  ]
+ },
+ "scripts/answer-key-sheet.mjs": {
+  "scripts/ai-cases.mjs": [
+   "30-32 ~ 31-33",
+   "44-49 ~ 39-43"
+  ],
+  "scripts/ai-score.mjs": [
+   "22-32 ~ 18-35",
+   "44-49 ~ 46-50"
+  ],
+  "scripts/ledger.mjs": [
+   "30-32 ~ 38-40"
+  ],
+  "scripts/review.mjs": [
+   "30-32 ~ 38-40"
+  ],
+  "scripts/warehouse.mjs": [
+   "30-32 ~ 40-42"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "30-32 ~ 39-41"
+  ],
+  "scripts/coverage.mjs": [
+   "18-25 ~ 10-17"
+  ],
+  "scripts/rule-proposals.mjs": [
+   "25-29 ~ 20-24"
+  ],
+  "scripts/benchmark.mjs": [
+   "44-45 ~ 57-58"
+  ]
+ },
+ "scripts/benchmark.mjs": {
+  "scripts/ai-cases.mjs": [
+   "195-197 ~ 53-55"
+  ],
+  "scripts/ai-score.mjs": [
+   "195-197 ~ 74-76"
+  ],
+  "scripts/captures.mjs": [
+   "195-197 ~ 135-137"
+  ],
+  "scripts/ledger.mjs": [
+   "195-197 ~ 209-211"
+  ],
+  "scripts/transitions.mjs": [
+   "195-197 ~ 81-83"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "195-197 ~ 82-84"
+  ],
+  "scripts/answer-key-sheet.mjs": [
+   "57-58 ~ 44-45"
+  ],
+  "scripts/benchmark.mjs": [
+   "74-74 ~ same file 170-170",
+   "102-106 ~ same file 134-138",
+   "110-116 ~ same file 110-116",
+   "134-138 ~ same file 102-106",
+   "170-170 ~ same file 74-74"
+  ],
+  "scripts/review.mjs": [
+   "181-181 ~ 195-195"
+  ]
+ },
+ "scripts/captures.mjs": {
+  "scripts/ai-cases.mjs": [
+   "135-137 ~ 53-55"
+  ],
+  "scripts/ai-score.mjs": [
+   "135-137 ~ 74-76"
+  ],
+  "scripts/benchmark.mjs": [
+   "135-137 ~ 195-197"
+  ],
+  "scripts/ledger.mjs": [
+   "135-137 ~ 209-211"
+  ],
+  "scripts/transitions.mjs": [
+   "121-128 ~ 21-28",
+   "135-138 ~ 81-84"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "135-137 ~ 82-84"
+  ],
+  "scripts/review.mjs": [
+   "88-89 ~ 154-157"
+  ],
+  "scripts/captures.mjs": [
+   "103-105 ~ same file 103-105"
+  ],
+  "scripts/lib/transitions.mjs": [
+   "103-105 ~ 102-103"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "117-122 ~ 764-770"
+  ]
+ },
+ "scripts/transitions.mjs": {
+  "scripts/ai-cases.mjs": [
+   "81-83 ~ 53-55"
+  ],
+  "scripts/ai-score.mjs": [
+   "81-83 ~ 74-76"
+  ],
+  "scripts/benchmark.mjs": [
+   "81-83 ~ 195-197"
+  ],
+  "scripts/captures.mjs": [
+   "21-28 ~ 121-128",
+   "81-84 ~ 135-138"
+  ],
+  "scripts/ledger.mjs": [
+   "81-83 ~ 209-211"
+  ],
+  "scripts/weekly-signals.mjs": [
+   "81-83 ~ 82-84"
+  ],
+  "scripts/build-layouts.mjs": [
+   "28-34 ~ 16-22"
+  ]
+ },
+ "scripts/ai-eval.mjs": {
+  "scripts/geico-fixture.mjs": [
+   "34-39 ~ 28-37"
+  ],
+  "scripts/ai-eval.mjs": [
+   "147-152 ~ same file 147-152",
+   "267-275 ~ same file 662-669",
+   "277-281 ~ same file 352-356",
+   "323-335 ~ same file 323-335",
+   "352-356 ~ same file 277-281",
+   "504-543 ~ same file 504-562",
+   "548-562 ~ same file 511-543",
+   "575-579 ~ same file 608-612",
+   "598-606 ~ same file 622-634",
+   "608-612 ~ same file 575-579",
+   "622-634 ~ same file 598-606",
+   "662-669 ~ same file 267-275",
+   "720-725 ~ same file 732-737",
+   "732-737 ~ same file 720-725",
+   "763-773 ~ same file 763-773",
+   "840-855 ~ same file 840-855",
+   "878-882 ~ same file 887-891",
+   "887-891 ~ same file 878-882"
+  ]
+ },
+ "scripts/geico-fixture.mjs": {
+  "scripts/ai-eval.mjs": [
+   "28-37 ~ 34-39"
+  ],
+  "scripts/captures.mjs": [
+   "764-770 ~ 117-122"
+  ],
+  "scripts/control-center/app.js": [
+   "70-85 ~ 193-417"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "70-85 ~ same file 70-85",
+   "102-108 ~ same file 274-279",
+   "122-125 ~ same file 131-134",
+   "131-134 ~ same file 122-125",
+   "208-209 ~ same file 208-209",
+   "274-279 ~ same file 102-279",
+   "443-448 ~ same file 443-448",
+   "761-761 ~ same file 761-761"
+  ],
+  "scripts/lib/warehouse.mjs": [
+   "70-86 ~ 139-147"
+  ],
+  "src/carriers/amwins.js": [
+   "66-88 ~ 326-444"
+  ],
+  "scripts/coverage.mjs": [
+   "26-31 ~ 14-19"
+  ],
+  "scripts/extension-e2e.mjs": [
+   "38-42 ~ 559-559"
+  ],
+  "scripts/geico-mock.mjs": [
+   "38-42 ~ 72-138"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "38-42 ~ 375-398"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "38-42 ~ 18-20"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "39-42 ~ 12-24"
+  ],
+  "scripts/luna-mock.mjs": [
+   "38-42 ~ 357-360"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "38-42 ~ 196-209"
+  ],
+  "sidepanel/panel/core.js": [
+   "38-42 ~ 440-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "38-42 ~ 231-246"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "39-42 ~ 24-36"
+  ],
+  "src/ai/decisions.js": [
+   "38-42 ~ 45-62"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "38-42 ~ 77-116"
+  ],
+  "src/normalize.js": [
+   "38-42 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "38-42 ~ 35-59"
+  ],
+  "src/shared/parse.js": [
+   "38-42 ~ 91-91"
+  ],
+  "src/states.js": [
+   "38-42 ~ 6-15"
+  ],
+  "src/content/trace.js": [
+   "107-108 ~ 453-454",
+   "274-279 ~ 453-456"
+  ],
+  "src/shared/address.js": [
+   "107-108 ~ 10-17",
+   "274-279 ~ 10-18"
+  ]
+ },
+ "scripts/amwins-mock.mjs": {
+  "scripts/geico-mock.mjs": [
+   "14-27 ~ 43-57",
+   "37-40 ~ 72-91"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "16-27 ~ 30-39"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "16-24 ~ 14-22"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "16-27 ~ 17-26"
+  ],
+  "scripts/daily.mjs": [
+   "18-27 ~ 24-31"
+  ],
+  "scripts/e2e.mjs": [
+   "18-24 ~ 25-31"
+  ],
+  "scripts/deploy-server.mjs": [
+   "20-27 ~ 17-23"
+  ],
+  "src/carriers/geico-pa.js": [
+   "48-72 ~ 130-184",
+   "77-80 ~ 106-126"
+  ],
+  "src/carriers/geico.js": [
+   "48-53 ~ 947-950"
+  ],
+  "scripts/amwins-mock.mjs": [
+   "52-73 ~ same file 52-73",
+   "77-80 ~ same file 77-80"
+  ],
+  "src/normalize.js": [
+   "77-80 ~ 625-633"
+  ],
+  "src/shared/address.js": [
+   "77-80 ~ 12-20"
+  ],
+  "src/usage-schema.js": [
+   "77-80 ~ 59-59"
+  ],
+  "src/usage.js": [
+   "77-80 ~ 459-459"
+  ],
+  "src/carriers/amwins.js": [
+   "90-104 ~ 409-445"
+  ]
+ },
+ "scripts/geico-mock.mjs": {
+  "scripts/amwins-mock.mjs": [
+   "43-57 ~ 14-27",
+   "72-80 ~ 37-40",
+   "90-91 ~ 37-38"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "50-57 ~ 32-39",
+   "72-73 ~ 374-398",
+   "76-78 ~ 374-398",
+   "126-130 ~ 374-399",
+   "135-139 ~ 374-399"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "50-56 ~ 16-22"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "50-57 ~ 19-26",
+   "72-73 ~ 195-209",
+   "76-78 ~ 195-209",
+   "126-130 ~ 195-210",
+   "135-139 ~ 195-210"
+  ],
+  "scripts/daily.mjs": [
+   "50-57 ~ 24-31"
+  ],
+  "scripts/e2e.mjs": [
+   "50-56 ~ 25-31"
+  ],
+  "scripts/deploy-server.mjs": [
+   "52-57 ~ 17-23"
+  ],
+  "scripts/geico-mock.mjs": [
+   "72-87 ~ same file 72-138",
+   "90-91 ~ same file 72-75",
+   "101-143 ~ same file 72-157",
+   "149-157 ~ same file 101-143",
+   "200-213 ~ same file 635-1266",
+   "625-630 ~ same file 1134-1257",
+   "634-643 ~ same file 209-1268",
+   "659-662 ~ same file 741-763",
+   "741-742 ~ same file 661-662",
+   "761-763 ~ same file 659-661",
+   "807-812 ~ same file 822-827",
+   "822-827 ~ same file 807-812",
+   "885-902 ~ same file 911-939",
+   "911-931 ~ same file 885-959",
+   "936-959 ~ same file 899-931",
+   "968-970 ~ same file 999-1001",
+   "999-1001 ~ same file 968-970",
+   "1094-1102 ~ same file 1094-1296",
+   "1107-1109 ~ same file 1096-1296",
+   "1117-1119 ~ same file 1117-1119",
+   "1134-1156 ~ same file 209-1277",
+   "1170-1171 ~ same file 1176-1177",
+   "1176-1177 ~ same file 1170-1171",
+   "1179-1190 ~ same file 1134-1254",
+   "1207-1219 ~ same file 209-1269",
+   "1242-1269 ~ same file 200-1219",
+   "1274-1277 ~ same file 1151-1156",
+   "1279-1281 ~ same file 1302-1304",
+   "1290-1292 ~ same file 1309-1311",
+   "1294-1296 ~ same file 1095-1108",
+   "1302-1304 ~ same file 1279-1281",
+   "1309-1328 ~ same file 1290-1328"
+  ],
+  "scripts/extension-e2e.mjs": [
+   "72-73 ~ 559-559",
+   "76-78 ~ 559-559",
+   "126-129 ~ 559-559",
+   "135-138 ~ 559-559"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "72-73 ~ 17-20",
+   "76-78 ~ 17-20",
+   "126-130 ~ 17-21",
+   "135-139 ~ 17-21"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "72-73 ~ 11-24",
+   "76-78 ~ 11-24",
+   "126-130 ~ 11-25",
+   "135-139 ~ 11-25"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "72-73 ~ 23-36",
+   "76-78 ~ 23-36",
+   "126-130 ~ 23-37",
+   "135-139 ~ 23-37"
+  ],
+  "src/ai/decisions.js": [
+   "72-73 ~ 44-62",
+   "76-78 ~ 44-62",
+   "126-130 ~ 44-63",
+   "135-139 ~ 44-63"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "72-73 ~ 75-116",
+   "76-78 ~ 75-116",
+   "126-130 ~ 75-117",
+   "135-139 ~ 75-117"
+  ],
+  "src/normalize.js": [
+   "72-73 ~ 150-150",
+   "76-78 ~ 150-150",
+   "126-129 ~ 150-150",
+   "135-138 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "72-73 ~ 34-59",
+   "76-78 ~ 34-59",
+   "126-130 ~ 34-60",
+   "135-139 ~ 34-60"
+  ],
+  "src/shared/parse.js": [
+   "72-73 ~ 91-91",
+   "76-78 ~ 91-91",
+   "126-129 ~ 91-91",
+   "135-138 ~ 91-91"
+  ],
+  "src/states.js": [
+   "72-73 ~ 5-15",
+   "76-78 ~ 5-15",
+   "126-130 ~ 5-16",
+   "135-139 ~ 5-16"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "72-73 ~ 38-42",
+   "76-78 ~ 38-42",
+   "127-129 ~ 39-42",
+   "136-138 ~ 39-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "71-73 ~ 132-360",
+   "76-80 ~ 132-360",
+   "127-129 ~ 357-360",
+   "136-138 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "72-73 ~ 485-512",
+   "76-78 ~ 485-512",
+   "127-129 ~ 488-512",
+   "136-138 ~ 488-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "72-73 ~ 231-246",
+   "76-78 ~ 231-246",
+   "127-130 ~ 232-247",
+   "136-139 ~ 232-247"
+  ],
+  "scripts/lib/benchmark.mjs": [
+   "47-55 ~ 28-36"
+  ],
+  "src/carriers/progressive.js": [
+   "80-81 ~ 892-1395",
+   "83-86 ~ 864-1379"
+  ],
+  "src/carriers/geico.js": [
+   "80-81 ~ 1313-1320",
+   "83-85 ~ 1397-1544"
+  ],
+  "server/dashboard.mjs": [
+   "127-130 ~ 132-134",
+   "136-139 ~ 132-134"
+  ],
+  "sidepanel/panel/scope.js": [
+   "249-255 ~ 38-44",
+   "268-279 ~ 74-85",
+   "290-296 ~ 106-112"
+  ],
+  "src/kit/units.js": [
+   "274-278 ~ 39-43"
+  ]
+ },
+ "scripts/geico-pa-mock.mjs": {
+  "scripts/amwins-mock.mjs": [
+   "30-39 ~ 16-27"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "25-38 ~ 8-22"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "22-43 ~ 9-28",
+   "49-55 ~ 29-35",
+   "75-85 ~ 42-53",
+   "157-159 ~ 68-70",
+   "168-171 ~ 74-286",
+   "181-191 ~ 74-286",
+   "211-216 ~ 73-286",
+   "221-226 ~ 82-152",
+   "233-249 ~ 122-206",
+   "254-258 ~ 73-286",
+   "270-274 ~ 73-286",
+   "291-295 ~ 73-286",
+   "318-327 ~ 235-251",
+   "334-338 ~ 73-286",
+   "373-407 ~ 73-286",
+   "416-420 ~ 73-286",
+   "424-428 ~ 73-286",
+   "438-442 ~ 73-286",
+   "676-681 ~ 301-306"
+  ],
+  "scripts/geico-mock.mjs": [
+   "32-39 ~ 50-57",
+   "374-399 ~ 72-139"
+  ],
+  "scripts/daily.mjs": [
+   "32-39 ~ 24-31"
+  ],
+  "scripts/e2e.mjs": [
+   "32-38 ~ 25-31"
+  ],
+  "scripts/deploy-server.mjs": [
+   "34-39 ~ 17-23"
+  ],
+  "scripts/extension-e2e.mjs": [
+   "374-398 ~ 559-559"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "374-399 ~ 17-21"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "374-399 ~ 11-25"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "374-399 ~ 23-37"
+  ],
+  "src/ai/decisions.js": [
+   "374-399 ~ 44-63"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "374-399 ~ 75-117"
+  ],
+  "src/normalize.js": [
+   "374-398 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "374-399 ~ 34-60"
+  ],
+  "src/shared/parse.js": [
+   "374-398 ~ 91-91"
+  ],
+  "src/states.js": [
+   "374-399 ~ 5-16"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "375-398 ~ 38-42"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "27-35 ~ same file 27-35",
+   "167-177 ~ same file 180-442",
+   "180-197 ~ same file 167-442",
+   "207-226 ~ same file 168-442",
+   "230-245 ~ same file 370-385",
+   "254-261 ~ same file 168-442",
+   "267-279 ~ same file 168-442",
+   "284-316 ~ same file 168-442",
+   "318-409 ~ same file 168-442",
+   "413-430 ~ same file 168-442",
+   "438-443 ~ same file 168-564",
+   "446-458 ~ same file 451-641",
+   "465-481 ~ same file 466-657",
+   "495-506 ~ same file 446-643",
+   "510-534 ~ same file 449-656",
+   "538-550 ~ same file 521-559",
+   "552-559 ~ same file 538-545",
+   "561-564 ~ same file 440-443",
+   "569-579 ~ same file 569-579",
+   "638-650 ~ same file 446-534",
+   "652-662 ~ same file 465-662"
+  ],
+  "scripts/luna-mock.mjs": [
+   "375-398 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "375-398 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "375-399 ~ 231-247"
+  ],
+  "server/dashboard.mjs": [
+   "386-399 ~ 132-134"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "27-35 ~ 10-17"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "27-35 ~ 8-16"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "27-35 ~ 10-17"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "27-35 ~ 8-16"
+  ],
+  "sidepanel/sidepanel.js": [
+   "27-35 ~ 40-49"
+  ],
+  "sidepanel/panel/report-view.jsx": [
+   "28-35 ~ 7-14"
+  ]
+ },
+ "scripts/intake-mocks.mjs": {
+  "scripts/amwins-mock.mjs": [
+   "14-22 ~ 16-24"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "8-22 ~ 25-38"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "8-22 ~ 12-25"
+  ],
+  "scripts/geico-mock.mjs": [
+   "16-22 ~ 50-56"
+  ],
+  "scripts/daily.mjs": [
+   "16-22 ~ 24-30"
+  ],
+  "scripts/e2e.mjs": [
+   "16-22 ~ 25-31"
+  ],
+  "scripts/extension-e2e.mjs": [
+   "93-98 ~ 546-553"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "10-19 ~ same file 10-19",
+   "93-98 ~ same file 93-98",
+   "137-140 ~ same file 137-140"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "10-19 ~ 10-17"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "10-19 ~ 8-16"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "10-19 ~ 10-17"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "10-19 ~ 8-16"
+  ],
+  "sidepanel/sidepanel.js": [
+   "10-19 ~ 40-49"
+  ],
+  "sidepanel/panel/report-view.jsx": [
+   "11-19 ~ 7-14"
+  ]
+ },
+ "scripts/progressive-pa-mock.mjs": {
+  "scripts/amwins-mock.mjs": [
+   "17-26 ~ 16-27"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "9-35 ~ 22-55",
+   "42-53 ~ 75-85",
+   "68-70 ~ 157-159",
+   "73-86 ~ 168-442",
+   "100-108 ~ 168-442",
+   "111-116 ~ 186-226",
+   "122-152 ~ 168-442",
+   "171-175 ~ 168-442",
+   "194-216 ~ 168-442",
+   "235-251 ~ 318-327",
+   "284-286 ~ 168-441",
+   "301-306 ~ 676-681"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "12-25 ~ 8-22"
+  ],
+  "scripts/geico-mock.mjs": [
+   "19-26 ~ 50-57",
+   "195-210 ~ 72-139"
+  ],
+  "scripts/daily.mjs": [
+   "19-26 ~ 24-31"
+  ],
+  "scripts/e2e.mjs": [
+   "19-25 ~ 25-31"
+  ],
+  "scripts/deploy-server.mjs": [
+   "21-26 ~ 17-23"
+  ],
+  "scripts/extension-e2e.mjs": [
+   "195-209 ~ 559-559"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "195-210 ~ 17-21"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "195-210 ~ 11-25"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "195-210 ~ 23-37"
+  ],
+  "src/ai/decisions.js": [
+   "195-210 ~ 44-63"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "195-210 ~ 75-117"
+  ],
+  "src/normalize.js": [
+   "195-209 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "195-210 ~ 34-60"
+  ],
+  "src/shared/parse.js": [
+   "195-209 ~ 91-91"
+  ],
+  "src/states.js": [
+   "195-210 ~ 5-16"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "196-209 ~ 38-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "196-209 ~ 357-360"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "14-22 ~ same file 14-22",
+   "56-60 ~ same file 271-275",
+   "64-67 ~ same file 281-284",
+   "70-107 ~ same file 73-286",
+   "111-167 ~ same file 70-286",
+   "171-225 ~ same file 73-286",
+   "227-233 ~ same file 81-224",
+   "235-251 ~ same file 235-251",
+   "271-275 ~ same file 56-60",
+   "281-286 ~ same file 64-215"
+  ],
+  "sidepanel/panel/core.js": [
+   "196-209 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "196-210 ~ 231-247"
+  ],
+  "server/dashboard.mjs": [
+   "197-210 ~ 132-134"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "14-22 ~ 10-17"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "14-22 ~ 8-16"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "14-22 ~ 10-17"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "14-22 ~ 8-16"
+  ],
+  "sidepanel/sidepanel.js": [
+   "14-22 ~ 40-49"
+  ],
+  "sidepanel/panel/report-view.jsx": [
+   "15-22 ~ 7-14"
+  ],
+  "src/shared/address.js": [
+   "199-213 ~ 221-224"
+  ]
+ },
+ "scripts/daily.mjs": {
+  "scripts/amwins-mock.mjs": [
+   "24-31 ~ 18-27"
+  ],
+  "scripts/e2e.mjs": [
+   "24-30 ~ 25-31"
+  ],
+  "scripts/geico-mock.mjs": [
+   "24-31 ~ 50-57"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "24-31 ~ 32-39"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "24-30 ~ 16-22"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "24-31 ~ 19-26"
+  ],
+  "scripts/deploy-server.mjs": [
+   "26-31 ~ 17-23"
+  ],
+  "scripts/warehouse.mjs": [
+   "37-42 ~ 58-63"
+  ]
+ },
+ "scripts/e2e.mjs": {
+  "scripts/amwins-mock.mjs": [
+   "25-31 ~ 18-24"
+  ],
+  "scripts/daily.mjs": [
+   "25-31 ~ 24-30"
+  ],
+  "scripts/geico-mock.mjs": [
+   "25-31 ~ 50-56"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "25-31 ~ 32-38"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "25-31 ~ 16-22"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "25-31 ~ 19-25"
+  ],
+  "scripts/e2e.mjs": [
+   "147-150 ~ same file 147-150"
+  ]
+ },
+ "scripts/deploy-server.mjs": {
+  "scripts/amwins-mock.mjs": [
+   "17-23 ~ 20-27"
+  ],
+  "scripts/daily.mjs": [
+   "17-23 ~ 26-31"
+  ],
+  "scripts/geico-mock.mjs": [
+   "17-23 ~ 52-57"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "17-23 ~ 34-39"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "17-23 ~ 21-26"
+  ]
+ },
+ "src/carriers/geico-pa.js": {
+  "scripts/amwins-mock.mjs": [
+   "106-126 ~ 77-80",
+   "130-184 ~ 48-72"
+  ],
+  "src/carriers/geico.js": [
+   "28-47 ~ 61-62",
+   "130-141 ~ 947-950",
+   "653-658 ~ 1239-1244",
+   "985-989 ~ 1554-1556",
+   "1102-1107 ~ 1304-1305",
+   "1311-1324 ~ 1136-1141"
+  ],
+  "src/carriers/geico-pa.js": [
+   "48-67 ~ same file 48-67",
+   "107-126 ~ same file 107-126",
+   "134-184 ~ same file 134-184",
+   "193-196 ~ same file 376-491",
+   "250-274 ~ same file 250-274",
+   "306-311 ~ same file 306-311",
+   "376-391 ~ same file 194-492",
+   "479-510 ~ same file 193-510",
+   "521-556 ~ same file 562-600",
+   "562-591 ~ same file 521-549",
+   "595-600 ~ same file 550-556",
+   "632-635 ~ same file 632-635",
+   "648-651 ~ same file 708-711",
+   "687-711 ~ same file 648-1334",
+   "728-749 ~ same file 704-1209",
+   "760-776 ~ same file 760-776",
+   "779-830 ~ same file 779-830",
+   "848-887 ~ same file 848-958",
+   "893-906 ~ same file 908-1091",
+   "908-936 ~ same file 868-1042",
+   "952-964 ~ same file 882-956",
+   "967-972 ~ same file 976-1076",
+   "975-987 ~ same file 969-1076",
+   "989-1036 ~ same file 922-1076",
+   "1038-1064 ~ same file 894-1064",
+   "1073-1091 ~ same file 898-1090",
+   "1116-1147 ~ same file 1116-1147",
+   "1155-1244 ~ same file 728-1421",
+   "1252-1260 ~ same file 1274-1282",
+   "1262-1268 ~ same file 1284-1290",
+   "1274-1282 ~ same file 1252-1260",
+   "1284-1290 ~ same file 1262-1268",
+   "1304-1335 ~ same file 697-1335",
+   "1374-1381 ~ same file 1374-1381",
+   "1417-1421 ~ same file 1240-1244"
+  ],
+  "src/normalize.js": [
+   "106-126 ~ 625-633"
+  ],
+  "src/shared/address.js": [
+   "106-127 ~ 12-21"
+  ],
+  "src/usage-schema.js": [
+   "106-126 ~ 59-59"
+  ],
+  "src/usage.js": [
+   "106-126 ~ 459-459"
+  ],
+  "sidepanel/panel/assistant.js": [
+   "28-47 ~ 11-12"
+  ],
+  "sidepanel/panel/core.js": [
+   "103-112 ~ 1007-1009"
+  ],
+  "src/carriers/amwins.js": [
+   "48-67 ~ 415-457"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "30-55 ~ 28-53",
+   "702-706 ~ 288-292",
+   "716-722 ~ 299-305",
+   "905-908 ~ 346-532",
+   "912-915 ~ 353-363",
+   "918-922 ~ 352-363",
+   "956-958 ~ 459-461",
+   "964-967 ~ 440-440",
+   "978-989 ~ 339-664",
+   "998-1004 ~ 339-346",
+   "1023-1027 ~ 484-502",
+   "1032-1036 ~ 484-502",
+   "1046-1064 ~ 542-561",
+   "1102-1108 ~ 367-664",
+   "1118-1133 ~ 759-774",
+   "1211-1217 ~ 722-728",
+   "1228-1234 ~ 722-728",
+   "1258-1274 ~ 829-869",
+   "1282-1294 ~ 833-874",
+   "1420-1427 ~ 940-947"
+  ],
+  "src/carriers/progressive.js": [
+   "60-72 ~ 477-500"
+  ],
+  "src/products/personal-auto/answers.js": [
+   "193-196 ~ 391-394",
+   "376-379 ~ 392-395",
+   "479-496 ~ 382-396"
+  ]
+ },
+ "src/carriers/geico.js": {
+  "scripts/amwins-mock.mjs": [
+   "947-950 ~ 48-53"
+  ],
+  "src/carriers/geico-pa.js": [
+   "61-62 ~ 28-47",
+   "947-950 ~ 130-141",
+   "1136-1141 ~ 1311-1324",
+   "1239-1244 ~ 653-658",
+   "1304-1305 ~ 1102-1107",
+   "1554-1556 ~ 985-989"
+  ],
+  "scripts/geico-mock.mjs": [
+   "1313-1316 ~ 80-81",
+   "1319-1320 ~ 80-81",
+   "1397-1401 ~ 83-85",
+   "1543-1544 ~ 84-85"
+  ],
+  "src/carriers/geico.js": [
+   "384-387 ~ same file 384-1600",
+   "390-396 ~ same file 390-1510",
+   "464-467 ~ same file 476-479",
+   "473-484 ~ same file 464-484",
+   "794-804 ~ same file 794-804",
+   "1259-1282 ~ same file 391-1555",
+   "1284-1298 ~ same file 1284-1641",
+   "1311-1332 ~ same file 1311-1618",
+   "1345-1347 ~ same file 1403-1404",
+   "1354-1359 ~ same file 384-1600",
+   "1362-1364 ~ same file 1376-1378",
+   "1376-1384 ~ same file 1362-1472",
+   "1388-1404 ~ same file 1290-1600",
+   "1407-1409 ~ same file 1592-1594",
+   "1419-1421 ~ same file 1315-1317",
+   "1427-1436 ~ same file 1320-1618",
+   "1438-1441 ~ same file 1438-1441",
+   "1446-1461 ~ same file 1430-1457",
+   "1469-1493 ~ same file 392-1618",
+   "1506-1511 ~ same file 392-1476",
+   "1528-1546 ~ same file 1259-1645",
+   "1554-1555 ~ same file 1269-1270",
+   "1563-1568 ~ same file 1563-1648",
+   "1580-1588 ~ same file 1580-1588",
+   "1592-1624 ~ same file 384-1624",
+   "1631-1648 ~ same file 1284-1648"
+  ],
+  "src/carriers/progressive.js": [
+   "384-385 ~ 906-1157",
+   "387-389 ~ 957-993",
+   "392-398 ~ 867-1158",
+   "793-804 ~ 134-146",
+   "897-903 ~ 344-347",
+   "1256-1270 ~ 867-1369",
+   "1311-1332 ~ 505-1395",
+   "1354-1359 ~ 505-1157",
+   "1397-1404 ~ 505-1353",
+   "1424-1431 ~ 938-1156",
+   "1470-1476 ~ 867-1158",
+   "1482-1487 ~ 888-1369",
+   "1490-1492 ~ 1109-1394",
+   "1506-1510 ~ 867-1158",
+   "1535-1546 ~ 865-1380",
+   "1594-1620 ~ 897-1379"
+  ],
+  "sidepanel/panel/assistant.js": [
+   "61-62 ~ 11-12"
+  ],
+  "sidepanel/panel/fill.js": [
+   "61-63 ~ 17-19"
+  ],
+  "sidepanel/panel/coordinator.js": [
+   "52-55 ~ 18-21"
+  ],
+  "sidepanel/sidepanel.js": [
+   "62-64 ~ 13-15"
+  ],
+  "src/carriers/amwins.js": [
+   "214-218 ~ 293-294",
+   "387-390 ~ 591-593",
+   "392-396 ~ 601-602",
+   "1004-1024 ~ 498-515",
+   "1259-1264 ~ 601-774",
+   "1320-1331 ~ 599-767",
+   "1353-1355 ~ 719-726",
+   "1401-1404 ~ 591-592",
+   "1427-1431 ~ 599-767",
+   "1470-1481 ~ 598-767",
+   "1484-1487 ~ 601-774",
+   "1507-1510 ~ 601-602",
+   "1538-1543 ~ 602-774",
+   "1600-1618 ~ 598-767",
+   "1624-1628 ~ 763-767"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "1554-1556 ~ 366-526"
+  ]
+ },
+ "src/normalize.js": {
+  "scripts/amwins-mock.mjs": [
+   "625-633 ~ 77-80"
+  ],
+  "src/carriers/geico-pa.js": [
+   "625-633 ~ 106-126"
+  ],
+  "src/shared/address.js": [
+   "625-633 ~ 12-20"
+  ],
+  "src/usage-schema.js": [
+   "625-633 ~ 59-59"
+  ],
+  "src/usage.js": [
+   "625-633 ~ 459-459",
+   "876-885 ~ 172-187"
+  ],
+  "src/normalize.js": [
+   "150-150 ~ same file 150-150",
+   "437-448 ~ same file 437-448",
+   "626-633 ~ same file 626-633",
+   "641-643 ~ same file 641-643",
+   "876-885 ~ same file 876-885",
+   "1357-1366 ~ same file 1357-1366",
+   "1431-1439 ~ same file 1431-1439",
+   "1453-1458 ~ same file 1475-1491",
+   "1462-1472 ~ same file 1462-1488",
+   "1475-1479 ~ same file 1453-1490",
+   "1486-1491 ~ same file 1453-1479",
+   "1494-1511 ~ same file 1494-1520",
+   "1516-1520 ~ same file 1494-1510",
+   "1522-1526 ~ same file 1535-1540",
+   "1535-1540 ~ same file 1522-1526",
+   "1553-1560 ~ same file 1553-1560"
+  ],
+  "scripts/extension-e2e.mjs": [
+   "123-151 ~ 555-560"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "123-150 ~ 9-20"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "123-150 ~ 17-36"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "123-150 ~ 67-116"
+  ],
+  "src/products/personal-auto/form.js": [
+   "150-150 ~ 34-59"
+  ],
+  "src/shared/parse.js": [
+   "150-151 ~ 91-92"
+  ],
+  "src/states.js": [
+   "150-150 ~ 5-15"
+  ],
+  "scripts/geico-mock.mjs": [
+   "150-150 ~ 72-138"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "150-150 ~ 374-398"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "150-150 ~ 11-24"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "150-150 ~ 195-209"
+  ],
+  "src/ai/decisions.js": [
+   "150-150 ~ 44-62"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "150-150 ~ 38-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "150-150 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "150-150 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "150-150 ~ 231-246"
+  ],
+  "scripts/lib/warehouse.mjs": [
+   "876-885 ~ 249-333"
+  ],
+  "sidepanel/panel/assistant.js": [
+   "9-12 ~ 12-15"
+  ],
+  "sidepanel/sidepanel.js": [
+   "9-13 ~ 5-9"
+  ],
+  "src/carriers/amwins.js": [
+   "10-13 ~ 53-56"
+  ],
+  "src/products/personal-auto/sections.js": [
+   "345-363 ~ 6-7"
+  ],
+  "src/products/personal-auto/read.js": [
+   "803-808 ~ 80-84",
+   "994-1001 ~ 170-176",
+   "1006-1010 ~ 173-177",
+   "1033-1034 ~ 167-168"
+  ],
+  "src/products/personal-auto/answers.js": [
+   "927-927 ~ 73-73"
+  ]
+ },
+ "src/shared/address.js": {
+  "scripts/amwins-mock.mjs": [
+   "12-13 ~ 77-80",
+   "16-20 ~ 77-80"
+  ],
+  "src/carriers/geico-pa.js": [
+   "12-13 ~ 106-126",
+   "16-21 ~ 106-127"
+  ],
+  "src/normalize.js": [
+   "12-13 ~ 625-633",
+   "16-20 ~ 625-633"
+  ],
+  "src/shared/address.js": [
+   "10-20 ~ same file 10-20",
+   "42-43 ~ same file 45-46",
+   "45-46 ~ same file 42-43",
+   "345-354 ~ same file 345-354"
+  ],
+  "src/usage-schema.js": [
+   "12-13 ~ 59-59",
+   "16-20 ~ 59-59"
+  ],
+  "src/usage.js": [
+   "12-13 ~ 459-459",
+   "16-20 ~ 459-459"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "10-12 ~ 107-279",
+   "15-18 ~ 107-279"
+  ],
+  "src/content/trace.js": [
+   "10-12 ~ 453-455",
+   "15-18 ~ 453-455"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "221-224 ~ 199-213"
+  ]
+ },
+ "src/usage-schema.js": {
+  "scripts/amwins-mock.mjs": [
+   "59-59 ~ 77-80"
+  ],
+  "src/carriers/geico-pa.js": [
+   "59-59 ~ 106-126"
+  ],
+  "src/normalize.js": [
+   "59-59 ~ 625-633"
+  ],
+  "src/shared/address.js": [
+   "59-59 ~ 12-20"
+  ],
+  "src/usage.js": [
+   "59-59 ~ 459-459"
+  ],
+  "src/usage-schema.js": [
+   "48-65 ~ same file 59-89",
+   "75-93 ~ same file 48-93"
+  ]
+ },
+ "src/usage.js": {
+  "scripts/amwins-mock.mjs": [
+   "459-459 ~ 77-80"
+  ],
+  "src/carriers/geico-pa.js": [
+   "459-459 ~ 106-126"
+  ],
+  "src/normalize.js": [
+   "172-173 ~ 876-885",
+   "186-187 ~ 876-885",
+   "459-459 ~ 625-633"
+  ],
+  "src/shared/address.js": [
+   "459-459 ~ 12-20"
+  ],
+  "src/usage-schema.js": [
+   "459-459 ~ 59-59"
+  ],
+  "src/usage.js": [
+   "170-173 ~ same file 170-187",
+   "182-183 ~ same file 186-188",
+   "186-188 ~ same file 172-183",
+   "459-459 ~ same file 459-459",
+   "526-527 ~ same file 526-527",
+   "540-544 ~ same file 540-544"
+  ],
+  "scripts/lib/warehouse.mjs": [
+   "172-174 ~ 249-333",
+   "186-187 ~ 249-333"
+  ],
+  "sidepanel/panel/coordinator.js": [
+   "86-89 ~ 766-769"
+  ],
+  "sidepanel/panel/fill.js": [
+   "86-89 ~ 1658-1661"
+  ],
+  "sidepanel/panel/core.js": [
+   "459-459 ~ 1008-1009"
+  ],
+  "src/kit/adapter.js": [
+   "36-38 ~ 392-394"
+  ]
+ },
+ "src/carriers/amwins.js": {
+  "scripts/amwins-mock.mjs": [
+   "409-445 ~ 90-104"
+  ],
+  "scripts/control-center/app.js": [
+   "329-332 ~ 193-417"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "326-334 ~ 66-88",
+   "407-444 ~ 66-88"
+  ],
+  "scripts/lib/warehouse.mjs": [
+   "329-333 ~ 139-147"
+  ],
+  "src/carriers/amwins.js": [
+   "325-334 ~ same file 329-444",
+   "399-457 ~ same file 325-457",
+   "583-589 ~ same file 596-636",
+   "594-606 ~ same file 583-774",
+   "611-618 ~ same file 601-774",
+   "633-668 ~ same file 587-774",
+   "696-701 ~ same file 594-597",
+   "704-713 ~ same file 704-713",
+   "730-745 ~ same file 601-775",
+   "750-775 ~ same file 598-774"
+  ],
+  "scripts/lib/proposals.mjs": [
+   "57-62 ~ 17-22"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "693-701 ~ 64-72"
+  ],
+  "src/rules.js": [
+   "593-597 ~ 16-42",
+   "693-701 ~ 17-45"
+  ],
+  "src/normalize.js": [
+   "53-56 ~ 10-13"
+  ],
+  "src/carriers/progressive.js": [
+   "69-86 ~ 419-429",
+   "281-293 ~ 190-192",
+   "300-310 ~ 221-228",
+   "391-398 ~ 271-280",
+   "466-467 ~ 190-192",
+   "592-604 ~ 503-1369",
+   "611-616 ~ 888-1369",
+   "656-662 ~ 888-1369",
+   "696-701 ~ 504-521",
+   "735-745 ~ 888-1369",
+   "750-775 ~ 888-1369"
+  ],
+  "src/carriers/geico.js": [
+   "293-294 ~ 214-218",
+   "498-515 ~ 1004-1024",
+   "591-593 ~ 387-1404",
+   "598-606 ~ 392-1618",
+   "611-616 ~ 1259-1543",
+   "656-662 ~ 1259-1543",
+   "719-726 ~ 1262-1481",
+   "736-744 ~ 1259-1543",
+   "750-774 ~ 1259-1628"
+  ],
+  "src/carriers/geico-pa.js": [
+   "415-457 ~ 48-67"
+  ]
+ },
+ "scripts/coverage.mjs": {
+  "scripts/answer-key-sheet.mjs": [
+   "10-17 ~ 18-25"
+  ],
+  "sidepanel/panel/screen-view.jsx": [
+   "11-19 ~ 11-22"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "14-19 ~ 26-31"
+  ],
+  "scripts/coverage.mjs": [
+   "52-56 ~ same file 52-56"
+  ],
+  "scripts/daily-issue.mjs": [
+   "63-65 ~ 22-24"
+  ],
+  "scripts/logs-pull.mjs": [
+   "63-65 ~ 17-20"
+  ]
+ },
+ "scripts/bakeoff-score.mjs": {
+  "scripts/bakeoff-score.mjs": [
+   "42-42 ~ same file 45-45",
+   "45-45 ~ same file 42-42",
+   "72-74 ~ same file 72-77",
+   "76-77 ~ same file 72-74"
+  ]
+ },
+ "scripts/build-layouts.mjs": {
+  "scripts/session.mjs": [
+   "9-16 ~ 10-17"
+  ],
+  "scripts/transitions.mjs": [
+   "16-22 ~ 28-34"
+  ]
+ },
+ "scripts/session.mjs": {
+  "scripts/build-layouts.mjs": [
+   "10-17 ~ 9-16"
+  ]
+ },
+ "scripts/lib/transitions.mjs": {
+  "scripts/captures.mjs": [
+   "102-103 ~ 103-105"
+  ],
+  "scripts/lib/agent-defaults.mjs": [
+   "112-113 ~ 66-66"
+  ]
+ },
+ "scripts/control-center/app.js": {
+  "scripts/lib/control-center/tui-view.mjs": [
+   "26-32 ~ 54-60",
+   "38-40 ~ 59-61",
+   "487-511 ~ 124-145",
+   "559-559 ~ 207-207"
+  ],
+  "scripts/control-center/app.js": [
+   "66-70 ~ same file 66-70",
+   "109-114 ~ same file 162-232",
+   "147-155 ~ same file 171-199",
+   "162-165 ~ same file 111-232",
+   "167-167 ~ same file 417-417",
+   "171-171 ~ same file 148-175",
+   "174-181 ~ same file 147-242",
+   "185-199 ~ same file 150-427",
+   "206-224 ~ same file 109-450",
+   "227-237 ~ same file 109-224",
+   "241-243 ~ same file 180-190",
+   "322-325 ~ same file 356-359",
+   "329-331 ~ same file 336-337",
+   "336-337 ~ same file 329-331",
+   "356-359 ~ same file 322-325",
+   "417-417 ~ same file 167-425",
+   "423-429 ~ same file 193-485",
+   "448-450 ~ same file 206-450",
+   "467-467 ~ same file 428-485",
+   "485-485 ~ same file 428-467"
+  ],
+  "scripts/lib/warehouse.mjs": [
+   "193-193 ~ 139-146",
+   "417-417 ~ 139-146"
+  ],
+  "src/schema.js": [
+   "193-193 ~ 47-53",
+   "417-417 ~ 47-53"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "193-193 ~ 70-85",
+   "417-417 ~ 70-85"
+  ],
+  "src/carriers/amwins.js": [
+   "193-193 ~ 329-332",
+   "417-417 ~ 329-332"
+  ],
+  "server/sales.mjs": [
+   "206-214 ~ 211-211",
+   "448-450 ~ 211-211"
+  ]
+ },
+ "scripts/lib/control-center/tui-view.mjs": {
+  "scripts/control-center/app.js": [
+   "54-61 ~ 26-40",
+   "124-145 ~ 487-511",
+   "207-207 ~ 559-559"
+  ],
+  "scripts/extension-e2e.mjs": [
+   "9-20 ~ 555-559"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "7-23 ~ 15-40"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "9-23 ~ 67-120"
+  ],
+  "src/normalize.js": [
+   "9-20 ~ 123-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "17-23 ~ 34-62"
+  ],
+  "src/shared/parse.js": [
+   "17-20 ~ 91-91"
+  ],
+  "src/states.js": [
+   "17-21 ~ 5-16"
+  ],
+  "scripts/geico-mock.mjs": [
+   "17-21 ~ 72-139"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "17-21 ~ 374-399"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "17-21 ~ 11-25"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "17-21 ~ 195-210"
+  ],
+  "src/ai/decisions.js": [
+   "17-21 ~ 44-63"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "18-20 ~ 38-42"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "18-20 ~ same file 18-20",
+   "34-36 ~ same file 34-36",
+   "40-43 ~ same file 40-43",
+   "75-75 ~ same file 75-75",
+   "230-234 ~ same file 437-440",
+   "281-303 ~ same file 281-410",
+   "337-340 ~ same file 499-502",
+   "360-363 ~ same file 368-370",
+   "368-370 ~ same file 360-363",
+   "410-410 ~ same file 281-410",
+   "437-440 ~ same file 230-234",
+   "456-457 ~ same file 461-462",
+   "461-462 ~ same file 456-457",
+   "486-493 ~ same file 486-493",
+   "499-502 ~ same file 337-340",
+   "547-550 ~ same file 547-550"
+  ],
+  "scripts/luna-mock.mjs": [
+   "18-20 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "18-20 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "18-21 ~ 231-247"
+  ],
+  "server/dashboard.mjs": [
+   "18-21 ~ 132-134"
+  ]
+ },
+ "scripts/lib/warehouse.mjs": {
+  "scripts/control-center/app.js": [
+   "139-146 ~ 193-417"
+  ],
+  "src/schema.js": [
+   "65-67 ~ 41-48",
+   "76-87 ~ 19-115",
+   "99-103 ~ 20-28",
+   "114-119 ~ 46-52",
+   "127-129 ~ 46-52",
+   "138-145 ~ 14-68"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "139-147 ~ 70-86"
+  ],
+  "scripts/lib/warehouse.mjs": [
+   "18-55 ~ same file 18-55",
+   "65-68 ~ same file 136-184",
+   "75-81 ~ same file 114-144",
+   "94-131 ~ same file 75-175",
+   "136-184 ~ same file 65-183",
+   "249-250 ~ same file 249-333",
+   "300-300 ~ same file 303-304",
+   "302-304 ~ same file 249-333",
+   "306-307 ~ same file 302-303",
+   "331-333 ~ same file 249-333",
+   "359-363 ~ same file 359-363"
+  ],
+  "src/carriers/amwins.js": [
+   "139-147 ~ 329-333"
+  ],
+  "src/normalize.js": [
+   "249-250 ~ 876-885",
+   "303-304 ~ 876-885",
+   "331-333 ~ 876-885"
+  ],
+  "src/usage.js": [
+   "249-250 ~ 172-187",
+   "303-305 ~ 172-187",
+   "331-333 ~ 172-187"
+  ]
+ },
+ "src/schema.js": {
+  "scripts/control-center/app.js": [
+   "47-53 ~ 193-417"
+  ],
+  "scripts/lib/warehouse.mjs": [
+   "14-28 ~ 82-143",
+   "41-53 ~ 65-145",
+   "58-68 ~ 138-143",
+   "108-115 ~ 76-79"
+  ],
+  "src/schema.js": [
+   "14-22 ~ same file 58-68",
+   "51-68 ~ same file 14-101",
+   "71-93 ~ same file 71-101",
+   "95-101 ~ same file 51-86"
+  ],
+  "src/products/personal-auto/sections.js": [
+   "17-33 ~ 14-65",
+   "54-64 ~ 27-35",
+   "132-141 ~ 85-98"
+  ]
+ },
+ "server/sales.mjs": {
+  "scripts/control-center/app.js": [
+   "211-211 ~ 206-450"
+  ],
+  "scripts/lib/bitrix.mjs": [
+   "70-73 ~ 115-118"
+  ],
+  "server/dashboard.mjs": [
+   "139-143 ~ 291-299"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "138-142 ~ 136-141"
+  ]
+ },
+ "sidepanel/panel/screen-view.jsx": {
+  "scripts/coverage.mjs": [
+   "11-22 ~ 11-19"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "10-17 ~ 14-21"
+  ],
+  "sidepanel/sidepanel.js": [
+   "10-17 ~ 22-29"
+  ]
+ },
+ "scripts/daily-issue.mjs": {
+  "scripts/coverage.mjs": [
+   "22-24 ~ 63-65"
+  ],
+  "scripts/logs-pull.mjs": [
+   "20-24 ~ 15-20"
+  ]
+ },
+ "scripts/logs-pull.mjs": {
+  "scripts/coverage.mjs": [
+   "17-20 ~ 63-65"
+  ],
+  "scripts/daily-issue.mjs": [
+   "15-20 ~ 20-24"
+  ],
+  "scripts/sales-push.mjs": [
+   "12-19 ~ 13-20"
+  ]
+ },
+ "scripts/extension-e2e.mjs": {
+  "scripts/extension-e2e.mjs": [
+   "253-257 ~ same file 590-595",
+   "315-316 ~ same file 378-383",
+   "378-383 ~ same file 315-316",
+   "538-553 ~ same file 538-553",
+   "559-559 ~ same file 559-559",
+   "590-595 ~ same file 253-257"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "546-553 ~ 93-98"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "555-559 ~ 67-116"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "555-559 ~ 9-20"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "555-559 ~ 17-36"
+  ],
+  "src/normalize.js": [
+   "555-560 ~ 123-151"
+  ],
+  "src/products/personal-auto/form.js": [
+   "559-559 ~ 34-59"
+  ],
+  "src/shared/parse.js": [
+   "559-560 ~ 91-92"
+  ],
+  "src/states.js": [
+   "559-559 ~ 5-15"
+  ],
+  "scripts/geico-mock.mjs": [
+   "559-559 ~ 72-138"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "559-559 ~ 374-398"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "559-559 ~ 11-24"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "559-559 ~ 195-209"
+  ],
+  "src/ai/decisions.js": [
+   "559-559 ~ 44-62"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "559-559 ~ 38-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "559-559 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "559-559 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "559-559 ~ 231-246"
+  ]
+ },
+ "src/content/carriers/geico-pa.js": {
+  "scripts/extension-e2e.mjs": [
+   "67-116 ~ 555-559"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "67-120 ~ 9-23"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "67-120 ~ 17-40"
+  ],
+  "src/normalize.js": [
+   "67-116 ~ 123-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "75-120 ~ 34-62"
+  ],
+  "src/shared/parse.js": [
+   "75-116 ~ 91-91"
+  ],
+  "src/states.js": [
+   "75-117 ~ 5-16"
+  ],
+  "scripts/geico-mock.mjs": [
+   "75-117 ~ 72-139"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "75-117 ~ 374-399"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "75-117 ~ 11-25"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "75-117 ~ 195-210"
+  ],
+  "src/ai/decisions.js": [
+   "75-117 ~ 44-63"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "77-116 ~ 38-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "77-116 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "77-116 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "77-117 ~ 231-247"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "77-116 ~ same file 77-116"
+  ],
+  "server/dashboard.mjs": [
+   "104-117 ~ 132-134"
+  ],
+  "scripts/lib/drift.mjs": [
+   "110-120 ~ 36-57"
+  ],
+  "scripts/lib/replay-server.mjs": [
+   "17-35 ~ 4-10"
+  ],
+  "src/concepts.js": [
+   "22-36 ~ 16-239"
+  ],
+  "src/content/carriers/progressive-pa.js": [
+   "14-30 ~ 10-27",
+   "377-385 ~ 121-131",
+   "429-516 ~ 297-384"
+  ],
+  "src/content/recorder.js": [
+   "117-123 ~ 55-58"
+  ],
+  "src/content/carriers/geico.js": [
+   "284-291 ~ 50-57"
+  ]
+ },
+ "sidepanel/panel/quote-summary.js": {
+  "scripts/extension-e2e.mjs": [
+   "17-36 ~ 555-559"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "15-40 ~ 7-23"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "17-40 ~ 67-120"
+  ],
+  "src/normalize.js": [
+   "17-36 ~ 123-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "23-40 ~ 34-62"
+  ],
+  "src/shared/parse.js": [
+   "23-36 ~ 91-91"
+  ],
+  "src/states.js": [
+   "23-37 ~ 5-16"
+  ],
+  "scripts/geico-mock.mjs": [
+   "23-37 ~ 72-139"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "23-37 ~ 374-399"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "23-37 ~ 11-25"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "23-37 ~ 195-210"
+  ],
+  "src/ai/decisions.js": [
+   "23-37 ~ 44-63"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "24-36 ~ 39-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "24-36 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "24-36 ~ 488-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "24-37 ~ 232-247"
+  ],
+  "server/dashboard.mjs": [
+   "24-37 ~ 132-134",
+   "137-141 ~ 291-298",
+   "155-155 ~ 347-347",
+   "171-171 ~ 347-347"
+  ],
+  "scripts/lib/proposals.mjs": [
+   "152-154 ~ 458-458"
+  ],
+  "server/sales.mjs": [
+   "136-141 ~ 138-142"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "134-138 ~ same file 242-245",
+   "155-155 ~ same file 171-171",
+   "171-171 ~ same file 155-155",
+   "231-231 ~ same file 241-241",
+   "241-245 ~ same file 134-241"
+  ]
+ },
+ "src/products/personal-auto/form.js": {
+  "scripts/extension-e2e.mjs": [
+   "34-59 ~ 559-559"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "34-62 ~ 17-23"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "34-62 ~ 23-40"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "34-62 ~ 75-120"
+  ],
+  "src/normalize.js": [
+   "34-59 ~ 150-150"
+  ],
+  "src/shared/parse.js": [
+   "34-59 ~ 91-91"
+  ],
+  "src/states.js": [
+   "34-60 ~ 5-16"
+  ],
+  "scripts/geico-mock.mjs": [
+   "34-60 ~ 72-139"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "34-60 ~ 374-399"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "34-60 ~ 11-25"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "34-60 ~ 195-210"
+  ],
+  "src/ai/decisions.js": [
+   "34-60 ~ 44-63"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "35-59 ~ 38-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "35-59 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "35-59 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "35-60 ~ 231-247"
+  ],
+  "src/products/personal-auto/form.js": [
+   "19-23 ~ same file 19-23",
+   "35-59 ~ same file 35-59"
+  ],
+  "server/dashboard.mjs": [
+   "56-60 ~ 132-134"
+  ]
+ },
+ "src/shared/parse.js": {
+  "scripts/extension-e2e.mjs": [
+   "91-92 ~ 559-560"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "91-91 ~ 17-20"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "91-91 ~ 23-36"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "91-91 ~ 75-116"
+  ],
+  "src/normalize.js": [
+   "91-92 ~ 150-151"
+  ],
+  "src/products/personal-auto/form.js": [
+   "91-91 ~ 34-59"
+  ],
+  "src/states.js": [
+   "91-91 ~ 5-15"
+  ],
+  "scripts/geico-mock.mjs": [
+   "91-91 ~ 72-138"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "91-91 ~ 374-398"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "91-91 ~ 11-24"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "91-91 ~ 195-209"
+  ],
+  "src/ai/decisions.js": [
+   "91-91 ~ 44-62"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "91-91 ~ 38-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "91-91 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "91-91 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "91-91 ~ 231-246"
+  ],
+  "src/shared/parse.js": [
+   "91-91 ~ same file 91-91"
+  ],
+  "src/products/personal-auto/answers.js": [
+   "85-88 ~ 153-156"
+  ]
+ },
+ "src/states.js": {
+  "scripts/extension-e2e.mjs": [
+   "5-15 ~ 559-559"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "5-16 ~ 17-21"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "5-16 ~ 23-37"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "5-16 ~ 75-117"
+  ],
+  "src/normalize.js": [
+   "5-15 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "5-16 ~ 34-60"
+  ],
+  "src/shared/parse.js": [
+   "5-15 ~ 91-91"
+  ],
+  "scripts/geico-mock.mjs": [
+   "5-16 ~ 72-139"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "5-16 ~ 374-399"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "5-16 ~ 11-25"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "5-16 ~ 195-210"
+  ],
+  "src/ai/decisions.js": [
+   "5-16 ~ 44-63"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "6-15 ~ 38-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "6-15 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "6-15 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "6-16 ~ 231-247"
+  ],
+  "src/states.js": [
+   "6-15 ~ same file 6-15"
+  ],
+  "server/dashboard.mjs": [
+   "13-16 ~ 132-134"
+  ]
+ },
+ "scripts/lib/warehouse-enrich.mjs": {
+  "scripts/extension-e2e.mjs": [
+   "11-24 ~ 559-559"
+  ],
+  "scripts/geico-mock.mjs": [
+   "11-25 ~ 72-139"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "11-25 ~ 374-399"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "11-25 ~ 17-21"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "11-25 ~ 195-210"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "11-25 ~ 23-37"
+  ],
+  "src/ai/decisions.js": [
+   "8-28 ~ 42-66"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "11-25 ~ 75-117"
+  ],
+  "src/normalize.js": [
+   "11-24 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "11-25 ~ 34-60"
+  ],
+  "src/shared/parse.js": [
+   "11-24 ~ 91-91"
+  ],
+  "src/states.js": [
+   "11-25 ~ 5-16"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "12-24 ~ 39-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "12-24 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "12-24 ~ 488-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "12-25 ~ 232-247"
+  ],
+  "server/dashboard.mjs": [
+   "12-25 ~ 132-134"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "29-33 ~ same file 29-33",
+   "89-100 ~ same file 150-161",
+   "119-123 ~ same file 172-176",
+   "126-131 ~ same file 174-179",
+   "150-161 ~ same file 89-100",
+   "172-179 ~ same file 119-131",
+   "216-226 ~ same file 229-239",
+   "229-239 ~ same file 216-226"
+  ]
+ },
+ "src/ai/decisions.js": {
+  "scripts/extension-e2e.mjs": [
+   "44-62 ~ 559-559"
+  ],
+  "scripts/geico-mock.mjs": [
+   "44-63 ~ 72-139"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "44-63 ~ 374-399"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "44-63 ~ 17-21"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "42-66 ~ 8-28"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "44-63 ~ 195-210"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "44-63 ~ 23-37"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "44-63 ~ 75-117"
+  ],
+  "src/normalize.js": [
+   "44-62 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "44-63 ~ 34-60"
+  ],
+  "src/shared/parse.js": [
+   "44-62 ~ 91-91"
+  ],
+  "src/states.js": [
+   "44-63 ~ 5-16"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "45-62 ~ 38-42"
+  ],
+  "scripts/luna-mock.mjs": [
+   "45-62 ~ 357-360"
+  ],
+  "sidepanel/panel/core.js": [
+   "45-62 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "45-63 ~ 231-247"
+  ],
+  "src/ai/decisions.js": [
+   "12-22 ~ same file 12-22",
+   "45-62 ~ same file 45-62",
+   "67-108 ~ same file 67-108",
+   "195-198 ~ same file 195-198",
+   "361-365 ~ same file 369-373",
+   "369-373 ~ same file 361-365",
+   "414-429 ~ same file 414-429",
+   "485-492 ~ same file 485-492",
+   "878-898 ~ same file 878-898",
+   "961-968 ~ same file 962-1326",
+   "1103-1119 ~ same file 1219-1234",
+   "1219-1234 ~ same file 1103-1119",
+   "1278-1293 ~ same file 1278-1293",
+   "1321-1326 ~ same file 961-968"
+  ],
+  "server/dashboard.mjs": [
+   "50-63 ~ 132-134"
+  ],
+  "src/kit/apply.js": [
+   "12-22 ~ 19-31"
+  ],
+  "src/ai/guardian.js": [
+   "108-137 ~ 144-161",
+   "268-272 ~ 394-398",
+   "379-385 ~ 313-319"
+  ],
+  "src/ai/luna.js": [
+   "177-182 ~ 105-110",
+   "187-189 ~ 117-119",
+   "653-659 ~ 376-382",
+   "774-779 ~ 450-452",
+   "867-872 ~ 599-607",
+   "923-946 ~ 619-633",
+   "1107-1113 ~ 705-790",
+   "1131-1142 ~ 733-742",
+   "1151-1163 ~ 745-754",
+   "1223-1229 ~ 705-790"
+  ]
+ },
+ "scripts/luna-mock.mjs": {
+  "scripts/extension-e2e.mjs": [
+   "357-360 ~ 559-559"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "357-360 ~ 38-42"
+  ],
+  "scripts/geico-mock.mjs": [
+   "132-134 ~ 71-77",
+   "355-360 ~ 72-138"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "357-360 ~ 375-398"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "357-360 ~ 18-20"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "357-360 ~ 12-24"
+  ],
+  "scripts/luna-mock.mjs": [
+   "68-73 ~ same file 81-116",
+   "81-85 ~ same file 68-115",
+   "112-116 ~ same file 69-85",
+   "130-135 ~ same file 354-382",
+   "153-157 ~ same file 188-195",
+   "188-195 ~ same file 153-157",
+   "354-360 ~ same file 132-381",
+   "377-382 ~ same file 130-356",
+   "395-399 ~ same file 395-399",
+   "421-425 ~ same file 476-480",
+   "476-480 ~ same file 421-425",
+   "651-653 ~ same file 706-708",
+   "706-708 ~ same file 651-653"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "357-360 ~ 196-209"
+  ],
+  "sidepanel/panel/core.js": [
+   "357-360 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "357-360 ~ 231-246"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "357-360 ~ 24-36"
+  ],
+  "src/ai/decisions.js": [
+   "357-360 ~ 45-62"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "357-360 ~ 77-116"
+  ],
+  "src/normalize.js": [
+   "357-360 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "357-360 ~ 35-59"
+  ],
+  "src/shared/parse.js": [
+   "357-360 ~ 91-91"
+  ],
+  "src/states.js": [
+   "357-360 ~ 6-15"
+  ],
+  "server/dashboard.mjs": [
+   "357-360 ~ 132-133"
+  ]
+ },
+ "sidepanel/panel/core.js": {
+  "scripts/extension-e2e.mjs": [
+   "485-512 ~ 559-559"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "440-450 ~ 40-42",
+   "485-512 ~ 38-42"
+  ],
+  "scripts/geico-mock.mjs": [
+   "485-512 ~ 72-138"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "485-512 ~ 375-398"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "485-512 ~ 18-20"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "488-512 ~ 12-24"
+  ],
+  "scripts/luna-mock.mjs": [
+   "485-512 ~ 357-360"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "485-512 ~ 196-209"
+  ],
+  "sidepanel/panel/messages.js": [
+   "485-512 ~ 231-246"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "488-512 ~ 24-36"
+  ],
+  "src/ai/decisions.js": [
+   "485-512 ~ 45-62"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "485-512 ~ 77-116"
+  ],
+  "src/normalize.js": [
+   "485-512 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "485-512 ~ 35-59"
+  ],
+  "src/shared/parse.js": [
+   "485-512 ~ 91-91"
+  ],
+  "src/states.js": [
+   "485-512 ~ 6-15"
+  ],
+  "sidepanel/panel/coordinator.js": [
+   "1301-1304 ~ 1984-1987"
+  ],
+  "sidepanel/panel/fill.js": [
+   "1302-1304 ~ 18-1684"
+  ],
+  "src/kit/cursor.js": [
+   "1304-1304 ~ 10-31"
+  ],
+  "sidepanel/panel/core.js": [
+   "28-52 ~ same file 28-52",
+   "135-143 ~ same file 152-160",
+   "152-160 ~ same file 135-143",
+   "299-326 ~ same file 301-402",
+   "380-402 ~ same file 299-400",
+   "825-832 ~ same file 976-990",
+   "974-990 ~ same file 825-990",
+   "1304-1304 ~ same file 1304-1304"
+  ],
+  "sidepanel/panel/intake.js": [
+   "13-18 ~ 18-23"
+  ],
+  "sidepanel/usage-log.js": [
+   "20-24 ~ 11-14"
+  ],
+  "src/carriers/geico-pa.js": [
+   "1007-1009 ~ 103-112"
+  ],
+  "src/usage.js": [
+   "1008-1009 ~ 459-459"
+  ]
+ },
+ "sidepanel/panel/messages.js": {
+  "scripts/extension-e2e.mjs": [
+   "231-246 ~ 559-559"
+  ],
+  "scripts/geico-fixture.mjs": [
+   "231-246 ~ 38-42"
+  ],
+  "scripts/geico-mock.mjs": [
+   "231-247 ~ 72-139"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "231-247 ~ 375-399"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "231-247 ~ 18-21"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "232-247 ~ 12-25"
+  ],
+  "scripts/luna-mock.mjs": [
+   "231-246 ~ 357-360"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "231-247 ~ 196-210"
+  ],
+  "sidepanel/panel/core.js": [
+   "231-246 ~ 485-512"
+  ],
+  "sidepanel/panel/messages.js": [
+   "26-30 ~ same file 26-30",
+   "93-98 ~ same file 93-98",
+   "153-162 ~ same file 153-162",
+   "231-246 ~ same file 231-246"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "232-247 ~ 24-37"
+  ],
+  "src/ai/decisions.js": [
+   "231-247 ~ 45-63"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "231-247 ~ 77-117"
+  ],
+  "src/normalize.js": [
+   "231-246 ~ 150-150"
+  ],
+  "src/products/personal-auto/form.js": [
+   "231-247 ~ 35-60"
+  ],
+  "src/shared/parse.js": [
+   "231-246 ~ 91-91"
+  ],
+  "src/states.js": [
+   "231-247 ~ 6-16"
+  ],
+  "server/dashboard.mjs": [
+   "234-247 ~ 132-134"
+  ],
+  "src/carriers/progressive.js": [
+   "158-165 ~ 840-855"
+  ]
+ },
+ "scripts/find-intake.mjs": {
+  "scripts/lib/events.mjs": [
+   "27-32 ~ 15-20"
+  ]
+ },
+ "scripts/lib/events.mjs": {
+  "scripts/find-intake.mjs": [
+   "15-20 ~ 27-32"
+  ],
+  "server/dashboard.mjs": [
+   "53-61 ~ 51-56",
+   "68-79 ~ 24-34"
+  ]
+ },
+ "src/content/trace.js": {
+  "scripts/geico-fixture.mjs": [
+   "453-456 ~ 107-279"
+  ],
+  "src/shared/address.js": [
+   "453-455 ~ 10-18"
+  ]
+ },
+ "scripts/lib/benchmark.mjs": {
+  "scripts/geico-mock.mjs": [
+   "28-36 ~ 47-55"
+  ],
+  "scripts/lib/answer-key.mjs": [
+   "362-369 ~ 278-285"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "24-31 ~ 16-23"
+  ],
+  "sidepanel/sidepanel.js": [
+   "24-31 ~ 24-31"
+  ],
+  "scripts/lib/learn.mjs": [
+   "32-38 ~ 22-27"
+  ],
+  "src/kit/locator.js": [
+   "41-51 ~ 398-408"
+  ],
+  "scripts/lib/benchmark.mjs": [
+   "142-153 ~ same file 166-177",
+   "166-177 ~ same file 142-153"
+  ]
+ },
+ "src/carriers/progressive.js": {
+  "scripts/geico-mock.mjs": [
+   "864-866 ~ 83-85",
+   "892-904 ~ 80-85",
+   "907-911 ~ 80-85",
+   "913-922 ~ 80-81",
+   "924-925 ~ 80-81",
+   "944-951 ~ 80-81",
+   "984-991 ~ 80-85",
+   "1047-1049 ~ 80-81",
+   "1058-1066 ~ 80-81",
+   "1077-1079 ~ 84-86",
+   "1083-1089 ~ 80-81",
+   "1149-1155 ~ 80-85",
+   "1166-1167 ~ 80-81",
+   "1170-1173 ~ 80-81",
+   "1210-1216 ~ 80-81",
+   "1351-1354 ~ 80-85",
+   "1363-1368 ~ 80-81",
+   "1378-1379 ~ 84-85",
+   "1393-1395 ~ 80-81"
+  ],
+  "src/carriers/progressive.js": [
+   "136-146 ~ same file 136-146",
+   "156-175 ~ same file 156-175",
+   "502-513 ~ same file 505-1254",
+   "518-522 ~ same file 503-1019",
+   "668-673 ~ same file 681-682",
+   "681-682 ~ same file 668-673",
+   "721-736 ~ same file 721-736",
+   "864-870 ~ same file 896-1380",
+   "885-933 ~ same file 865-1395",
+   "938-971 ~ same file 885-1395",
+   "983-1019 ~ same file 521-1395",
+   "1026-1031 ~ same file 1026-1031",
+   "1034-1066 ~ same file 867-1395",
+   "1068-1078 ~ same file 865-1391",
+   "1082-1093 ~ same file 907-1395",
+   "1105-1123 ~ same file 867-1394",
+   "1126-1130 ~ same file 885-1369",
+   "1135-1138 ~ same file 888-1369",
+   "1141-1173 ~ same file 865-1395",
+   "1179-1197 ~ same file 896-1380",
+   "1210-1216 ~ same file 892-1354",
+   "1220-1248 ~ same file 885-1369",
+   "1254-1254 ~ same file 502-505",
+   "1261-1295 ~ same file 1003-1357",
+   "1297-1299 ~ same file 1297-1299",
+   "1325-1332 ~ same file 1325-1332",
+   "1339-1348 ~ same file 888-1369",
+   "1351-1395 ~ same file 864-1395"
+  ],
+  "src/carriers/geico.js": [
+   "134-146 ~ 793-804",
+   "344-347 ~ 897-903",
+   "505-511 ~ 1316-1404",
+   "864-870 ~ 392-1546",
+   "885-904 ~ 392-1620",
+   "906-930 ~ 384-1620",
+   "938-940 ~ 1320-1618",
+   "943-963 ~ 387-1618",
+   "965-971 ~ 1259-1543",
+   "983-993 ~ 384-1620",
+   "1003-1009 ~ 1543-1546",
+   "1014-1017 ~ 392-1510",
+   "1034-1047 ~ 392-1543",
+   "1076-1078 ~ 1541-1620",
+   "1083-1089 ~ 1313-1320",
+   "1105-1123 ~ 384-1618",
+   "1126-1130 ~ 1259-1543",
+   "1133-1138 ~ 1259-1543",
+   "1148-1159 ~ 384-1620",
+   "1166-1167 ~ 1313-1320",
+   "1169-1172 ~ 1311-1492",
+   "1179-1187 ~ 1398-1620",
+   "1220-1241 ~ 1259-1543",
+   "1342-1345 ~ 1259-1543",
+   "1351-1354 ~ 1313-1620",
+   "1361-1369 ~ 1256-1543",
+   "1376-1380 ~ 1541-1620",
+   "1392-1395 ~ 1311-1492"
+  ],
+  "sidepanel/panel/coordinator.js": [
+   "33-35 ~ 26-28"
+  ],
+  "sidepanel/panel/fill.js": [
+   "33-35 ~ 24-26"
+  ],
+  "sidepanel/panel/messages.js": [
+   "840-855 ~ 158-165"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "500-503 ~ 63-66"
+  ],
+  "src/ai/rulebook/amwins.js": [
+   "502-505 ~ 14-63",
+   "1254-1254 ~ 13-63"
+  ],
+  "src/ai/rulebook/geico-pa.js": [
+   "502-505 ~ 30-49",
+   "1254-1254 ~ 29-49"
+  ],
+  "src/ai/rulebook/geico.js": [
+   "502-505 ~ 18-57",
+   "1254-1254 ~ 17-57"
+  ],
+  "src/ai/rulebook/general-pa.js": [
+   "502-505 ~ 13-17",
+   "1254-1254 ~ 12-17"
+  ],
+  "src/ai/rulebook/general.js": [
+   "502-505 ~ 13-26",
+   "1254-1254 ~ 12-26"
+  ],
+  "src/ai/rulebook/progressive-pa.js": [
+   "502-505 ~ 18-53",
+   "1254-1254 ~ 17-53"
+  ],
+  "src/ai/rulebook/progressive.js": [
+   "502-505 ~ 14-93",
+   "1254-1254 ~ 13-93"
+  ],
+  "src/rules.js": [
+   "501-508 ~ 16-71",
+   "518-521 ~ 16-42",
+   "1254-1254 ~ 22-65"
+  ],
+  "src/answers/vehicles.js": [
+   "125-128 ~ 10-13"
+  ],
+  "src/carriers/amwins.js": [
+   "190-192 ~ 281-467",
+   "221-228 ~ 300-310",
+   "271-280 ~ 391-398",
+   "419-429 ~ 69-86",
+   "503-508 ~ 593-701",
+   "516-521 ~ 593-701",
+   "867-868 ~ 601-602",
+   "888-891 ~ 602-774",
+   "939-940 ~ 599-767",
+   "950-954 ~ 599-766",
+   "957-963 ~ 592-593",
+   "992-993 ~ 592-593",
+   "1014-1017 ~ 601-602",
+   "1036-1039 ~ 602-774",
+   "1041-1047 ~ 601-602",
+   "1089-1093 ~ 744-775",
+   "1110-1116 ~ 598-767",
+   "1118-1123 ~ 601-602",
+   "1127-1130 ~ 602-774",
+   "1133-1138 ~ 601-774",
+   "1155-1158 ~ 599-767",
+   "1223-1230 ~ 602-774",
+   "1235-1241 ~ 602-774",
+   "1274-1276 ~ 735-737",
+   "1283-1286 ~ 744-775",
+   "1290-1292 ~ 735-737",
+   "1341-1345 ~ 602-774",
+   "1354-1357 ~ 744-775",
+   "1362-1365 ~ 602-774",
+   "1368-1369 ~ 602-774"
+  ],
+  "src/carriers/geico-pa.js": [
+   "477-500 ~ 60-72"
+  ]
+ },
+ "server/dashboard.mjs": {
+  "scripts/geico-mock.mjs": [
+   "132-134 ~ 127-139"
+  ],
+  "scripts/geico-pa-mock.mjs": [
+   "132-134 ~ 386-399"
+  ],
+  "scripts/lib/control-center/tui-view.mjs": [
+   "132-134 ~ 18-21"
+  ],
+  "scripts/lib/warehouse-enrich.mjs": [
+   "132-134 ~ 12-25"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "132-134 ~ 197-210"
+  ],
+  "sidepanel/panel/messages.js": [
+   "132-134 ~ 234-247"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "132-134 ~ 24-37",
+   "291-298 ~ 137-141",
+   "347-347 ~ 155-171"
+  ],
+  "src/ai/decisions.js": [
+   "132-134 ~ 50-63"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "132-134 ~ 104-117"
+  ],
+  "src/products/personal-auto/form.js": [
+   "132-134 ~ 56-60"
+  ],
+  "src/states.js": [
+   "132-134 ~ 13-16"
+  ],
+  "scripts/learn-rules.mjs": [
+   "226-226 ~ 58-58"
+  ],
+  "scripts/lib/proposals.mjs": [
+   "226-226 ~ 430-430"
+  ],
+  "scripts/lib/ai-cases.mjs": [
+   "155-159 ~ 36-42"
+  ],
+  "scripts/lib/events.mjs": [
+   "24-34 ~ 68-79",
+   "51-56 ~ 53-61"
+  ],
+  "scripts/lib/signals.mjs": [
+   "37-46 ~ 143-155",
+   "61-62 ~ 347-538"
+  ],
+  "scripts/luna-mock.mjs": [
+   "132-133 ~ 357-360"
+  ],
+  "server/sales.mjs": [
+   "291-299 ~ 139-143"
+  ],
+  "server/dashboard.mjs": [
+   "359-359 ~ same file 359-359"
+  ]
+ },
+ "sidepanel/panel/scope.js": {
+  "scripts/geico-mock.mjs": [
+   "38-44 ~ 249-255",
+   "74-85 ~ 268-279",
+   "106-112 ~ 290-296"
+  ],
+  "src/kit/units.js": [
+   "80-84 ~ 39-43"
+  ],
+  "src/units.js": [
+   "172-173 ~ 8-9"
+  ]
+ },
+ "src/kit/units.js": {
+  "scripts/geico-mock.mjs": [
+   "39-43 ~ 274-278"
+  ],
+  "sidepanel/panel/scope.js": [
+   "39-43 ~ 80-84"
+  ],
+  "src/kit/units.js": [
+   "75-86 ~ same file 105-117",
+   "105-108 ~ same file 75-78",
+   "110-117 ~ same file 79-86"
+  ]
+ },
+ "sidepanel/panel/cards-view.jsx": {
+  "scripts/geico-pa-mock.mjs": [
+   "10-17 ~ 27-35"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "10-17 ~ 10-19"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "10-17 ~ 14-22"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "10-21 ~ 8-19"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "10-21 ~ 10-23"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "10-21 ~ 8-23"
+  ],
+  "sidepanel/sidepanel.js": [
+   "10-17 ~ 40-49"
+  ],
+  "sidepanel/panel/report-view.jsx": [
+   "10-17 ~ 7-14"
+  ],
+  "src/carriers.js": [
+   "50-64 ~ 81-87"
+  ],
+  "src/ai/guardian.js": [
+   "50-64 ~ 139-145"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "50-64 ~ 905-912"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "52-63 ~ same file 52-63"
+  ]
+ },
+ "sidepanel/panel/client-view.jsx": {
+  "scripts/geico-pa-mock.mjs": [
+   "8-16 ~ 27-35"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "8-16 ~ 10-19"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "8-16 ~ 14-22"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "8-19 ~ 10-21"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "8-19 ~ 10-23"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "8-19 ~ 8-23"
+  ],
+  "sidepanel/sidepanel.js": [
+   "8-16 ~ 40-49"
+  ],
+  "sidepanel/panel/report-view.jsx": [
+   "8-16 ~ 7-14"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "8-14 ~ 14-20",
+   "135-138 ~ 233-236"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "115-121 ~ same file 115-121"
+  ],
+  "sidepanel/panel/details-view.jsx": [
+   "144-155 ~ 98-109"
+  ],
+  "sidepanel/panel/pdf-sheet-view.jsx": [
+   "144-155 ~ 69-80"
+  ],
+  "sidepanel/panel/summary-view.jsx": [
+   "144-155 ~ 96-107"
+  ]
+ },
+ "sidepanel/panel/feed-view.jsx": {
+  "scripts/geico-pa-mock.mjs": [
+   "10-17 ~ 27-35"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "10-17 ~ 10-19"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "10-17 ~ 14-22"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "10-23 ~ 10-21"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "10-23 ~ 8-19"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "10-25 ~ 8-24"
+  ],
+  "sidepanel/sidepanel.js": [
+   "10-17 ~ 40-49"
+  ],
+  "sidepanel/panel/report-view.jsx": [
+   "10-17 ~ 7-14"
+  ],
+  "sidepanel/panel/checks-view.jsx": [
+   "12-25 ~ 10-23"
+  ],
+  "sidepanel/panel/details-view.jsx": [
+   "12-25 ~ 6-19"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "10-16 ~ 14-20"
+  ],
+  "sidepanel/panel/notes-view.jsx": [
+   "13-25 ~ 9-17"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "28-37 ~ same file 28-37",
+   "39-47 ~ same file 39-47"
+  ]
+ },
+ "sidepanel/panel/steps-view.jsx": {
+  "scripts/geico-pa-mock.mjs": [
+   "8-16 ~ 27-35"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "8-16 ~ 10-19"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "8-16 ~ 14-22"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "8-23 ~ 10-21"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "8-23 ~ 8-19"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "8-24 ~ 10-25"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "8-16 ~ same file 8-16",
+   "44-47 ~ same file 50-53",
+   "50-53 ~ same file 44-47",
+   "64-72 ~ same file 64-72"
+  ],
+  "sidepanel/sidepanel.js": [
+   "8-16 ~ 40-49"
+  ],
+  "sidepanel/panel/report-view.jsx": [
+   "8-16 ~ 7-14"
+  ],
+  "sidepanel/panel/board-view.jsx": [
+   "172-179 ~ 97-107"
+  ],
+  "sidepanel/panel/checks-view.jsx": [
+   "11-24 ~ 10-23",
+   "165-179 ~ 227-242"
+  ],
+  "sidepanel/panel/details-view.jsx": [
+   "11-24 ~ 6-19"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "8-14 ~ 14-20",
+   "162-174 ~ 284-297"
+  ],
+  "sidepanel/panel/notes-view.jsx": [
+   "12-24 ~ 9-17"
+  ],
+  "sidepanel/panel/home-view.jsx": [
+   "13-24 ~ 7-18",
+   "162-173 ~ 32-43"
+  ],
+  "src/carriers/progressive.js": [
+   "63-66 ~ 500-503"
+  ],
+  "src/carriers/amwins.js": [
+   "64-72 ~ 693-701"
+  ],
+  "src/rules.js": [
+   "64-72 ~ 17-45"
+  ]
+ },
+ "sidepanel/sidepanel.js": {
+  "scripts/geico-pa-mock.mjs": [
+   "40-49 ~ 27-35"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "40-49 ~ 10-19"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "40-49 ~ 14-22"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "40-49 ~ 10-17"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "40-49 ~ 8-16"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "40-49 ~ 10-17"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "40-49 ~ 8-16"
+  ],
+  "sidepanel/sidepanel.js": [
+   "19-33 ~ same file 19-33",
+   "40-49 ~ same file 40-49",
+   "226-229 ~ same file 226-229"
+  ],
+  "sidepanel/panel/report-view.jsx": [
+   "40-49 ~ 7-14"
+  ],
+  "scripts/lib/benchmark.mjs": [
+   "24-31 ~ 24-31"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "22-31 ~ 14-23"
+  ],
+  "sidepanel/panel/checks-view.jsx": [
+   "20-33 ~ 8-15"
+  ],
+  "sidepanel/panel/fill.js": [
+   "5-8 ~ 11-14",
+   "16-18 ~ 16-18"
+  ],
+  "sidepanel/panel/intake.js": [
+   "31-37 ~ 9-15"
+  ],
+  "sidepanel/panel/screen-view.jsx": [
+   "22-29 ~ 10-17"
+  ],
+  "src/normalize.js": [
+   "5-9 ~ 9-13"
+  ],
+  "src/kit/apply.js": [
+   "12-14 ~ 4-6"
+  ],
+  "src/carriers/geico.js": [
+   "13-15 ~ 62-64"
+  ]
+ },
+ "sidepanel/panel/report-view.jsx": {
+  "scripts/geico-pa-mock.mjs": [
+   "7-14 ~ 28-35"
+  ],
+  "scripts/intake-mocks.mjs": [
+   "7-14 ~ 11-19"
+  ],
+  "scripts/progressive-pa-mock.mjs": [
+   "7-14 ~ 15-22"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "7-14 ~ 10-17"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "7-14 ~ 8-16"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "7-14 ~ 10-17"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "7-14 ~ 8-16"
+  ],
+  "sidepanel/sidepanel.js": [
+   "7-14 ~ 40-49"
+  ],
+  "sidepanel/panel/ai-view.jsx": [
+   "98-100 ~ 91-93"
+  ]
+ },
+ "scripts/lib/proposals.mjs": {
+  "scripts/learn-rules.mjs": [
+   "429-431 ~ 57-59",
+   "464-464 ~ 68-101"
+  ],
+  "server/dashboard.mjs": [
+   "430-430 ~ 226-226"
+  ],
+  "src/carriers/amwins.js": [
+   "17-22 ~ 57-62"
+  ],
+  "scripts/lib/proposals.mjs": [
+   "61-62 ~ same file 185-186",
+   "71-78 ~ same file 188-196",
+   "131-140 ~ same file 131-140",
+   "149-167 ~ same file 358-375",
+   "185-186 ~ same file 61-62",
+   "188-196 ~ same file 71-78",
+   "272-275 ~ same file 281-284",
+   "281-284 ~ same file 272-275",
+   "358-375 ~ same file 149-167"
+  ],
+  "sidepanel/panel/quote-summary.js": [
+   "458-458 ~ 152-154"
+  ],
+  "scripts/lib/signals.mjs": [
+   "464-465 ~ 790-791"
+  ]
+ },
+ "scripts/lib/agent-defaults.mjs": {
+  "scripts/lib/transitions.mjs": [
+   "66-66 ~ 112-113"
+  ]
+ },
+ "scripts/lib/ai-cases.mjs": {
+  "scripts/lib/ai-score.mjs": [
+   "33-39 ~ 126-132"
+  ],
+  "server/dashboard.mjs": [
+   "36-42 ~ 155-159"
+  ],
+  "scripts/lib/ai-cases.mjs": [
+   "123-141 ~ same file 176-186",
+   "176-186 ~ same file 123-141"
+  ]
+ },
+ "scripts/lib/ai-score.mjs": {
+  "scripts/lib/ai-cases.mjs": [
+   "126-132 ~ 33-39"
+  ],
+  "scripts/lib/ai-score.mjs": [
+   "386-386 ~ same file 386-386",
+   "399-401 ~ same file 404-407",
+   "404-407 ~ same file 399-401"
+  ]
+ },
+ "scripts/lib/answer-key.mjs": {
+  "scripts/lib/signals.mjs": [
+   "117-121 ~ 622-626"
+  ],
+  "scripts/lib/control-center/live.mjs": [
+   "271-271 ~ 122-125"
+  ],
+  "scripts/lib/benchmark.mjs": [
+   "278-285 ~ 362-369"
+  ]
+ },
+ "scripts/lib/signals.mjs": {
+  "scripts/lib/answer-key.mjs": [
+   "622-626 ~ 117-121"
+  ],
+  "scripts/lib/proposals.mjs": [
+   "790-791 ~ 464-465"
+  ],
+  "scripts/lib/recording.mjs": [
+   "788-788 ~ 327-327"
+  ],
+  "scripts/summarize-usage.mjs": [
+   "57-58 ~ 26-27"
+  ],
+  "server/dashboard.mjs": [
+   "143-155 ~ 37-46",
+   "347-348 ~ 61-62",
+   "537-538 ~ 61-62"
+  ],
+  "scripts/lib/signals.mjs": [
+   "347-348 ~ same file 537-538",
+   "476-481 ~ same file 476-481",
+   "516-517 ~ same file 516-517",
+   "537-538 ~ same file 347-348",
+   "620-622 ~ same file 625-627",
+   "625-627 ~ same file 620-622",
+   "673-675 ~ same file 692-695",
+   "692-695 ~ same file 673-695"
+  ]
+ },
+ "scripts/lib/control-center/live.mjs": {
+  "scripts/lib/answer-key.mjs": [
+   "122-125 ~ 271-271"
+  ]
+ },
+ "sidepanel/panel/settings-view.jsx": {
+  "scripts/lib/benchmark.mjs": [
+   "16-23 ~ 24-31"
+  ],
+  "sidepanel/sidepanel.js": [
+   "14-23 ~ 22-31"
+  ],
+  "sidepanel/panel/agent-defaults/view.jsx": [
+   "83-84 ~ 118-119",
+   "143-146 ~ 103-106"
+  ],
+  "sidepanel/panel/checks-view.jsx": [
+   "35-41 ~ 24-30",
+   "48-54 ~ 24-30",
+   "66-78 ~ 141-151"
+  ],
+  "sidepanel/panel/details-view.jsx": [
+   "35-41 ~ 20-26",
+   "48-54 ~ 20-26"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "35-42 ~ same file 48-55",
+   "48-55 ~ same file 35-42",
+   "85-87 ~ same file 90-92",
+   "90-92 ~ same file 85-87",
+   "120-123 ~ same file 120-123",
+   "143-148 ~ same file 143-148",
+   "179-182 ~ same file 179-189",
+   "187-189 ~ same file 180-182",
+   "221-228 ~ same file 221-228"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "14-20 ~ 8-14",
+   "233-236 ~ 135-138"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "14-20 ~ 10-16"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "14-20 ~ 8-14",
+   "284-297 ~ 162-174"
+  ],
+  "sidepanel/panel/home-view.jsx": [
+   "284-293 ~ 32-43"
+  ],
+  "sidepanel/panel/pdf-sheet-view.jsx": [
+   "225-228 ~ 66-68"
+  ],
+  "sidepanel/panel/summary-view.jsx": [
+   "225-228 ~ 93-95"
+  ],
+  "sidepanel/panel/screen-view.jsx": [
+   "14-21 ~ 10-17"
+  ]
+ },
+ "scripts/lib/learn.mjs": {
+  "scripts/lib/benchmark.mjs": [
+   "22-27 ~ 32-38"
+  ],
+  "scripts/lib/learn.mjs": [
+   "327-335 ~ same file 362-402",
+   "362-365 ~ same file 327-400",
+   "369-370 ~ same file 331-402",
+   "373-374 ~ same file 331-402",
+   "397-402 ~ same file 327-374"
+  ]
+ },
+ "src/kit/locator.js": {
+  "scripts/lib/benchmark.mjs": [
+   "398-408 ~ 41-51"
+  ],
+  "src/kit/locator.js": [
+   "322-323 ~ same file 365-366",
+   "325-337 ~ same file 351-362",
+   "348-362 ~ same file 325-390",
+   "365-366 ~ same file 322-323",
+   "388-390 ~ same file 348-350",
+   "566-573 ~ same file 566-573"
+  ]
+ },
+ "scripts/lib/bitrix.mjs": {
+  "server/sales.mjs": [
+   "115-118 ~ 70-73"
+  ],
+  "scripts/lib/bitrix.mjs": [
+   "230-231 ~ same file 239-240",
+   "239-240 ~ same file 230-231"
+  ]
+ },
+ "scripts/lib/carrier-reports.mjs": {
+  "scripts/lib/carrier-reports.mjs": [
+   "55-65 ~ same file 73-77",
+   "73-80 ~ same file 55-88",
+   "83-88 ~ same file 75-80"
+  ]
+ },
+ "scripts/lib/central.mjs": {
+  "scripts/lib/central.mjs": [
+   "23-27 ~ same file 44-48",
+   "44-48 ~ same file 23-27"
+  ]
+ },
+ "scripts/lib/control-center/actions.mjs": {
+  "scripts/lib/control-center/actions.mjs": [
+   "51-81 ~ same file 51-111",
+   "86-111 ~ same file 66-111"
+  ]
+ },
+ "scripts/lib/control-center/analytics.mjs": {
+  "scripts/lib/control-center/analytics.mjs": [
+   "26-369 ~ same file 26-369"
+  ]
+ },
+ "scripts/lib/control-center/findings.mjs": {
+  "scripts/lib/control-center/findings.mjs": [
+   "40-43 ~ same file 40-46",
+   "46-46 ~ same file 40-40",
+   "56-59 ~ same file 76-79",
+   "61-64 ~ same file 61-64",
+   "76-79 ~ same file 56-59"
+  ]
+ },
+ "scripts/lib/daily-run.mjs": {
+  "scripts/lib/daily-run.mjs": [
+   "95-100 ~ same file 95-100"
+  ]
+ },
+ "scripts/lib/daily.mjs": {
+  "scripts/lib/daily.mjs": [
+   "36-39 ~ same file 36-39",
+   "155-163 ~ same file 176-183",
+   "176-183 ~ same file 155-163",
+   "251-251 ~ same file 257-257",
+   "257-257 ~ same file 251-297",
+   "289-290 ~ same file 257-297",
+   "292-294 ~ same file 257-297",
+   "297-297 ~ same file 257-294"
+  ]
+ },
+ "scripts/lib/drift.mjs": {
+  "src/content/carriers/geico-pa.js": [
+   "36-57 ~ 110-120"
+  ]
+ },
+ "scripts/lib/ledger.mjs": {
+  "scripts/lib/ledger.mjs": [
+   "432-434 ~ same file 432-434",
+   "563-563 ~ same file 565-565",
+   "565-565 ~ same file 563-563"
+  ]
+ },
+ "scripts/lib/recording.mjs": {
+  "scripts/lib/recording.mjs": [
+   "233-238 ~ same file 233-238",
+   "300-302 ~ same file 534-537",
+   "534-537 ~ same file 300-302",
+   "608-616 ~ same file 608-616",
+   "619-624 ~ same file 619-624"
+  ],
+  "scripts/review.mjs": [
+   "327-327 ~ 154-154"
+  ],
+  "scripts/lib/signals.mjs": [
+   "327-327 ~ 788-788"
+  ],
+  "scripts/lib/session.mjs": [
+   "327-327 ~ 52-52"
+  ],
+  "src/recording.js": [
+   "429-430 ~ 96-97"
+  ]
+ },
+ "scripts/lib/session.mjs": {
+  "scripts/lib/recording.mjs": [
+   "52-52 ~ 327-327"
+  ],
+  "scripts/lib/session.mjs": [
+   "52-53 ~ same file 66-67",
+   "66-67 ~ same file 52-72",
+   "71-72 ~ same file 66-67"
+  ]
+ },
+ "src/recording.js": {
+  "scripts/lib/recording.mjs": [
+   "96-97 ~ 429-430"
+  ]
+ },
+ "scripts/lib/replay-server.mjs": {
+  "src/content/carriers/geico-pa.js": [
+   "4-10 ~ 17-35"
+  ],
+  "src/concepts.js": [
+   "6-10 ~ 16-238"
+  ]
+ },
+ "src/concepts.js": {
+  "scripts/lib/replay-server.mjs": [
+   "16-238 ~ 6-10"
+  ],
+  "src/content/carriers/geico-pa.js": [
+   "16-239 ~ 22-36"
+  ],
+  "src/concepts.js": [
+   "18-238 ~ same file 18-238"
+  ]
+ },
+ "scripts/summarize-usage.mjs": {
+  "scripts/lib/signals.mjs": [
+   "26-27 ~ 57-58"
+  ],
+  "scripts/summarize-usage.mjs": [
+   "29-38 ~ same file 29-38",
+   "124-129 ~ same file 124-129"
+  ]
+ },
+ "scripts/recording.mjs": {
+  "scripts/release-notes.mjs": [
+   "13-18 ~ 17-22"
+  ]
+ },
+ "scripts/release-notes.mjs": {
+  "scripts/recording.mjs": [
+   "17-22 ~ 13-18"
+  ],
+  "scripts/review.mjs": [
+   "19-24 ~ 32-36"
+  ],
+  "scripts/warehouse.mjs": [
+   "19-24 ~ 29-33"
+  ]
+ },
+ "server/address.mjs": {
+  "server/index.mjs": [
+   "206-217 ~ 889-977"
+  ]
+ },
+ "server/index.mjs": {
+  "server/address.mjs": [
+   "889-898 ~ 206-217",
+   "972-977 ~ 206-217"
+  ],
+  "server/index.mjs": [
+   "86-92 ~ same file 86-92",
+   "200-208 ~ same file 238-246",
+   "238-251 ~ same file 200-275",
+   "258-282 ~ same file 247-282",
+   "658-659 ~ same file 733-733",
+   "669-674 ~ same file 669-685",
+   "684-685 ~ same file 670-671",
+   "689-695 ~ same file 689-729",
+   "723-724 ~ same file 753-754",
+   "727-729 ~ same file 694-695",
+   "733-733 ~ same file 658-659",
+   "753-754 ~ same file 723-724",
+   "828-849 ~ same file 915-936",
+   "852-898 ~ same file 936-977",
+   "915-977 ~ same file 828-898",
+   "1091-1100 ~ same file 1119-1128",
+   "1119-1128 ~ same file 1091-1100",
+   "1143-1154 ~ same file 1200-1241",
+   "1200-1202 ~ same file 1143-1145",
+   "1233-1241 ~ same file 1146-1154"
+  ]
+ },
+ "sidepanel/panel/agent-defaults/store.js": {
+  "sidepanel/panel/agent-defaults/store.js": [
+   "45-47 ~ same file 63-65",
+   "63-65 ~ same file 45-47",
+   "321-325 ~ same file 333-337",
+   "333-337 ~ same file 321-325"
+  ]
+ },
+ "sidepanel/panel/agent-defaults/view.jsx": {
+  "sidepanel/panel/settings-view.jsx": [
+   "103-106 ~ 143-146",
+   "118-119 ~ 83-84"
+  ]
+ },
+ "sidepanel/panel/ai-view.jsx": {
+  "sidepanel/panel/ai-view.jsx": [
+   "47-53 ~ same file 85-91",
+   "55-79 ~ same file 55-93",
+   "85-93 ~ same file 47-70"
+  ],
+  "sidepanel/panel/report-view.jsx": [
+   "91-93 ~ 98-100"
+  ]
+ },
+ "sidepanel/panel/assistant.js": {
+  "src/kit/apply.js": [
+   "3-8 ~ 6-11"
+  ],
+  "src/carriers/geico.js": [
+   "11-12 ~ 61-62"
+  ],
+  "src/carriers/geico-pa.js": [
+   "11-12 ~ 28-47"
+  ],
+  "sidepanel/panel/fill.js": [
+   "11-15 ~ 14-19"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "11-12 ~ 21-45"
+  ],
+  "src/kit/cursor.js": [
+   "11-12 ~ 9-30"
+  ],
+  "src/normalize.js": [
+   "12-15 ~ 9-12"
+  ],
+  "src/kit/pagekit.js": [
+   "17-20 ~ 14-17"
+  ],
+  "sidepanel/panel/assistant.js": [
+   "65-68 ~ same file 99-120",
+   "79-83 ~ same file 94-116",
+   "88-126 ~ same file 65-126",
+   "143-153 ~ same file 233-239",
+   "159-178 ~ same file 245-261",
+   "186-195 ~ same file 268-277",
+   "201-217 ~ same file 278-294",
+   "233-239 ~ same file 143-153",
+   "245-261 ~ same file 159-178",
+   "268-271 ~ same file 186-189",
+   "273-294 ~ same file 190-217",
+   "747-754 ~ same file 784-791",
+   "784-791 ~ same file 747-754",
+   "829-830 ~ same file 859-860",
+   "859-860 ~ same file 829-830"
+  ]
+ },
+ "src/kit/apply.js": {
+  "sidepanel/panel/assistant.js": [
+   "6-11 ~ 3-8"
+  ],
+  "sidepanel/sidepanel.js": [
+   "4-6 ~ 12-14"
+  ],
+  "src/ai/decisions.js": [
+   "19-31 ~ 12-22"
+  ],
+  "src/kit/drivers/select2.js": [
+   "168-171 ~ 157-160",
+   "174-176 ~ 170-172",
+   "197-203 ~ 174-180"
+  ]
+ },
+ "sidepanel/panel/fill.js": {
+  "sidepanel/panel/assistant.js": [
+   "14-19 ~ 11-15"
+  ],
+  "src/carriers/geico.js": [
+   "17-19 ~ 61-63"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "17-18 ~ 21-45"
+  ],
+  "src/kit/cursor.js": [
+   "17-18 ~ 9-31",
+   "1684-1684 ~ 10-31"
+  ],
+  "sidepanel/panel/coordinator.js": [
+   "18-18 ~ 1987-1987",
+   "327-330 ~ 484-487",
+   "358-370 ~ 510-521",
+   "391-400 ~ 575-583",
+   "1180-1181 ~ 553-553",
+   "1184-1184 ~ 553-553",
+   "1657-1662 ~ 765-770",
+   "1682-1684 ~ 1985-1987"
+  ],
+  "sidepanel/panel/fill.js": [
+   "18-18 ~ same file 18-1684",
+   "583-587 ~ same file 622-626",
+   "622-626 ~ same file 583-587",
+   "794-808 ~ same file 817-828",
+   "817-828 ~ same file 794-808",
+   "889-893 ~ same file 1071-1075",
+   "1071-1075 ~ same file 889-893",
+   "1180-1181 ~ same file 1184-1184",
+   "1184-1184 ~ same file 1180-1181",
+   "1276-1283 ~ same file 1276-1283",
+   "1684-1684 ~ same file 18-1684"
+  ],
+  "src/usage.js": [
+   "1658-1661 ~ 86-89"
+  ],
+  "sidepanel/panel/core.js": [
+   "18-18 ~ 1304-1304",
+   "1682-1684 ~ 1302-1304"
+  ],
+  "sidepanel/panel/dev-recording.js": [
+   "1601-1611 ~ 219-230"
+  ],
+  "sidepanel/sidepanel.js": [
+   "11-14 ~ 5-8",
+   "16-18 ~ 16-18"
+  ],
+  "src/carriers/progressive.js": [
+   "24-26 ~ 33-35"
+  ]
+ },
+ "src/carriers/progressive-pa.js": {
+  "sidepanel/panel/assistant.js": [
+   "21-45 ~ 11-12"
+  ],
+  "sidepanel/panel/fill.js": [
+   "21-45 ~ 17-18"
+  ],
+  "src/kit/cursor.js": [
+   "21-46 ~ 9-32"
+  ],
+  "sidepanel/panel/cards-view.jsx": [
+   "905-912 ~ 50-64"
+  ],
+  "src/ai/guardian.js": [
+   "905-912 ~ 139-145"
+  ],
+  "src/carriers.js": [
+   "905-912 ~ 81-87"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "70-74 ~ same file 70-74",
+   "88-101 ~ same file 88-101",
+   "261-262 ~ same file 293-294",
+   "266-271 ~ same file 266-292",
+   "273-277 ~ same file 295-616",
+   "285-300 ~ same file 261-300",
+   "302-314 ~ same file 611-708",
+   "326-341 ~ same file 327-789",
+   "343-349 ~ same file 457-532",
+   "352-382 ~ same file 326-558",
+   "436-443 ~ same file 328-789",
+   "446-460 ~ same file 331-789",
+   "462-468 ~ same file 343-532",
+   "470-476 ~ same file 478-543",
+   "478-532 ~ same file 331-789",
+   "537-563 ~ same file 331-789",
+   "587-592 ~ same file 594-601",
+   "594-601 ~ same file 587-592",
+   "603-608 ~ same file 273-616",
+   "610-627 ~ same file 273-807",
+   "638-669 ~ same file 302-807",
+   "681-708 ~ same file 302-807",
+   "752-791 ~ same file 331-791",
+   "798-810 ~ same file 614-810",
+   "824-839 ~ same file 854-869",
+   "854-869 ~ same file 824-839",
+   "906-911 ~ same file 906-911"
+  ],
+  "src/carriers/geico-pa.js": [
+   "28-53 ~ 30-55",
+   "288-292 ~ 702-706",
+   "299-305 ~ 716-722",
+   "339-349 ~ 905-1004",
+   "352-356 ~ 912-922",
+   "359-363 ~ 912-922",
+   "366-371 ~ 985-1108",
+   "373-378 ~ 985-1108",
+   "440-440 ~ 964-967",
+   "459-461 ~ 956-958",
+   "465-468 ~ 905-908",
+   "484-488 ~ 1023-1036",
+   "491-495 ~ 1023-1036",
+   "498-502 ~ 1023-1036",
+   "514-519 ~ 985-1108",
+   "522-526 ~ 985-989",
+   "529-532 ~ 905-908",
+   "542-547 ~ 1046-1064",
+   "549-554 ~ 1046-1064",
+   "556-561 ~ 1046-1064",
+   "659-664 ~ 986-1107",
+   "722-728 ~ 1211-1234",
+   "759-774 ~ 1118-1133",
+   "829-841 ~ 1258-1290",
+   "861-874 ~ 1262-1294",
+   "940-947 ~ 1420-1427"
+  ],
+  "src/carriers/geico.js": [
+   "366-370 ~ 1554-1556",
+   "373-377 ~ 1554-1556",
+   "514-518 ~ 1554-1556",
+   "522-526 ~ 1554-1556"
+  ],
+  "src/products/personal-auto/answers.js": [
+   "201-206 ~ 318-323"
+  ]
+ },
+ "src/kit/cursor.js": {
+  "sidepanel/panel/assistant.js": [
+   "9-15 ~ 11-12",
+   "25-30 ~ 11-12"
+  ],
+  "sidepanel/panel/fill.js": [
+   "9-15 ~ 17-1684",
+   "25-31 ~ 17-1684"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "9-16 ~ 21-46",
+   "25-32 ~ 21-46"
+  ],
+  "src/kit/cursor.js": [
+   "6-19 ~ same file 6-33",
+   "25-33 ~ same file 9-31",
+   "390-390 ~ same file 390-390",
+   "1007-1008 ~ same file 1346-1347",
+   "1117-1132 ~ same file 1117-1132",
+   "1137-1141 ~ same file 1322-1326",
+   "1204-1204 ~ same file 1686-1686",
+   "1322-1326 ~ same file 1137-1141",
+   "1346-1347 ~ same file 1007-1008",
+   "1606-1607 ~ same file 1835-1904",
+   "1655-1659 ~ same file 1663-1667",
+   "1663-1667 ~ same file 1655-1659",
+   "1686-1686 ~ same file 1204-1204",
+   "1833-1837 ~ same file 1606-1904",
+   "1842-1846 ~ same file 1606-1904",
+   "1902-1904 ~ same file 1606-1846",
+   "2040-2044 ~ same file 2496-2500",
+   "2106-2107 ~ same file 2133-2134",
+   "2133-2134 ~ same file 2106-2107",
+   "2446-2448 ~ same file 2456-2457",
+   "2456-2457 ~ same file 2446-2448",
+   "2496-2500 ~ same file 2040-2044",
+   "2517-2521 ~ same file 2517-2521"
+  ],
+  "sidepanel/panel/coordinator.js": [
+   "10-15 ~ 1987-1987",
+   "26-31 ~ 1987-1987"
+  ],
+  "sidepanel/panel/core.js": [
+   "10-15 ~ 1304-1304",
+   "26-31 ~ 1304-1304"
+  ]
+ },
+ "src/kit/pagekit.js": {
+  "sidepanel/panel/assistant.js": [
+   "14-17 ~ 17-20"
+  ]
+ },
+ "sidepanel/panel/board-view.jsx": {
+  "sidepanel/panel/home-view.jsx": [
+   "95-107 ~ 33-45"
+  ],
+  "sidepanel/panel/checks-view.jsx": [
+   "97-107 ~ 233-242"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "97-107 ~ 172-179"
+  ]
+ },
+ "sidepanel/panel/home-view.jsx": {
+  "sidepanel/panel/board-view.jsx": [
+   "33-45 ~ 95-107"
+  ],
+  "sidepanel/panel/notes-view.jsx": [
+   "7-18 ~ 10-17"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "7-18 ~ 13-24",
+   "32-43 ~ 162-173"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "32-43 ~ 284-293"
+  ]
+ },
+ "sidepanel/panel/checks-view.jsx": {
+  "sidepanel/panel/board-view.jsx": [
+   "233-242 ~ 97-107"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "10-23 ~ 11-24",
+   "227-242 ~ 165-179"
+  ],
+  "sidepanel/sidepanel.js": [
+   "8-15 ~ 20-33"
+  ],
+  "sidepanel/panel/details-view.jsx": [
+   "10-30 ~ 6-26",
+   "32-34 ~ 31-33"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "10-23 ~ 12-25"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "24-30 ~ 35-54",
+   "141-151 ~ 66-78"
+  ],
+  "sidepanel/panel/checks-view.jsx": [
+   "74-80 ~ same file 109-125",
+   "109-111 ~ same file 74-76",
+   "122-125 ~ same file 77-80"
+  ]
+ },
+ "src/carriers.js": {
+  "sidepanel/panel/cards-view.jsx": [
+   "81-87 ~ 50-64"
+  ],
+  "src/ai/guardian.js": [
+   "81-87 ~ 139-145"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "81-87 ~ 905-912"
+  ]
+ },
+ "src/ai/guardian.js": {
+  "sidepanel/panel/cards-view.jsx": [
+   "139-145 ~ 50-64"
+  ],
+  "src/carriers.js": [
+   "139-145 ~ 81-87"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "139-145 ~ 905-912"
+  ],
+  "src/ai/common.js": [
+   "170-174 ~ 231-232"
+  ],
+  "src/ai/decisions.js": [
+   "144-161 ~ 108-137",
+   "313-319 ~ 379-385",
+   "394-398 ~ 268-272"
+  ],
+  "src/ai/guardian.js": [
+   "16-140 ~ same file 16-140",
+   "227-256 ~ same file 227-256",
+   "333-349 ~ same file 333-349",
+   "428-458 ~ same file 428-458"
+  ],
+  "src/ai/providers.js": [
+   "462-472 ~ 23-33"
+  ]
+ },
+ "sidepanel/panel/details-view.jsx": {
+  "sidepanel/panel/checks-view.jsx": [
+   "6-26 ~ 10-30",
+   "31-33 ~ 32-34"
+  ],
+  "sidepanel/panel/feed-view.jsx": [
+   "6-19 ~ 12-25"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "6-19 ~ 11-24"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "20-26 ~ 35-54"
+  ],
+  "sidepanel/panel/client-view.jsx": [
+   "98-109 ~ 144-155"
+  ],
+  "sidepanel/panel/pdf-sheet-view.jsx": [
+   "75-79 ~ 28-32",
+   "84-86 ~ 34-36",
+   "96-109 ~ 67-80"
+  ],
+  "sidepanel/panel/summary-view.jsx": [
+   "75-79 ~ 64-68",
+   "84-86 ~ 73-75",
+   "96-109 ~ 94-107"
+  ]
+ },
+ "sidepanel/panel/pdf-sheet-view.jsx": {
+  "sidepanel/panel/client-view.jsx": [
+   "69-80 ~ 144-155"
+  ],
+  "sidepanel/panel/details-view.jsx": [
+   "28-32 ~ 75-79",
+   "34-36 ~ 84-86",
+   "67-80 ~ 96-109"
+  ],
+  "sidepanel/panel/summary-view.jsx": [
+   "28-37 ~ 64-76",
+   "66-80 ~ 93-107"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "66-68 ~ 225-228"
+  ]
+ },
+ "sidepanel/panel/summary-view.jsx": {
+  "sidepanel/panel/client-view.jsx": [
+   "96-107 ~ 144-155"
+  ],
+  "sidepanel/panel/details-view.jsx": [
+   "64-68 ~ 75-79",
+   "73-75 ~ 84-86",
+   "94-107 ~ 96-109"
+  ],
+  "sidepanel/panel/pdf-sheet-view.jsx": [
+   "64-70 ~ 28-34",
+   "73-76 ~ 34-37",
+   "93-107 ~ 66-80"
+  ],
+  "sidepanel/panel/settings-view.jsx": [
+   "93-95 ~ 225-228"
+  ],
+  "sidepanel/panel/summary-view.jsx": [
+   "80-84 ~ same file 80-84"
+  ]
+ },
+ "sidepanel/panel/coordinator.js": {
+  "src/carriers/geico.js": [
+   "18-21 ~ 52-55"
+  ],
+  "src/carriers/progressive.js": [
+   "26-28 ~ 33-35"
+  ],
+  "sidepanel/panel/fill.js": [
+   "484-487 ~ 327-330",
+   "510-521 ~ 358-370",
+   "553-553 ~ 1180-1184",
+   "575-583 ~ 391-400",
+   "765-770 ~ 1657-1662",
+   "1985-1987 ~ 18-1684"
+  ],
+  "src/usage.js": [
+   "766-769 ~ 86-89"
+  ],
+  "sidepanel/panel/intake.js": [
+   "847-856 ~ 84-92"
+  ],
+  "sidepanel/panel/tab.js": [
+   "903-904 ~ 109-112"
+  ],
+  "sidepanel/panel/coordinator.js": [
+   "1020-1022 ~ same file 1030-1032",
+   "1030-1032 ~ same file 1020-1022",
+   "1987-1987 ~ same file 1987-1987"
+  ],
+  "sidepanel/panel/core.js": [
+   "1984-1987 ~ 1301-1304"
+  ],
+  "src/kit/cursor.js": [
+   "1987-1987 ~ 10-31"
+  ]
+ },
+ "sidepanel/panel/intake.js": {
+  "sidepanel/panel/coordinator.js": [
+   "84-92 ~ 847-856"
+  ],
+  "sidepanel/panel/intake.js": [
+   "84-92 ~ same file 84-92"
+  ],
+  "sidepanel/panel/core.js": [
+   "18-23 ~ 13-18"
+  ],
+  "sidepanel/sidepanel.js": [
+   "9-15 ~ 31-37"
+  ],
+  "sidepanel/panel/pdf-view.js": [
+   "81-88 ~ 398-405"
+  ]
+ },
+ "sidepanel/panel/tab.js": {
+  "sidepanel/panel/coordinator.js": [
+   "109-112 ~ 903-904"
+  ]
+ },
+ "sidepanel/usage-log.js": {
+  "sidepanel/panel/core.js": [
+   "11-14 ~ 20-24"
+  ],
+  "sidepanel/usage-log.js": [
+   "325-327 ~ same file 345-348",
+   "345-348 ~ same file 325-327"
+  ]
+ },
+ "sidepanel/panel/decisions-assist.js": {
+  "sidepanel/panel/decisions-assist.js": [
+   "28-33 ~ same file 28-33",
+   "128-135 ~ same file 128-135"
+  ]
+ },
+ "sidepanel/panel/dev-recording.js": {
+  "sidepanel/panel/fill.js": [
+   "219-230 ~ 1601-1611"
+  ]
+ },
+ "sidepanel/panel/notes-view.jsx": {
+  "sidepanel/panel/feed-view.jsx": [
+   "9-17 ~ 13-25"
+  ],
+  "sidepanel/panel/steps-view.jsx": [
+   "9-17 ~ 12-24"
+  ],
+  "sidepanel/panel/home-view.jsx": [
+   "10-17 ~ 7-18"
+  ]
+ },
+ "sidepanel/panel/guardian.js": {
+  "sidepanel/panel/guardian.js": [
+   "112-135 ~ same file 112-135",
+   "404-411 ~ same file 404-411"
+  ]
+ },
+ "sidepanel/panel/pdf-view.js": {
+  "sidepanel/panel/intake.js": [
+   "398-405 ~ 81-88"
+  ],
+  "sidepanel/panel/pdf-view.js": [
+   "216-220 ~ same file 216-220"
+  ]
+ },
+ "sidepanel/panel/quote-owner.js": {
+  "sidepanel/panel/quote-owner.js": [
+   "71-73 ~ same file 81-83",
+   "81-83 ~ same file 71-73"
+  ]
+ },
+ "sidepanel/panel/record.js": {
+  "sidepanel/panel/record.js": [
+   "512-514 ~ same file 512-514"
+  ]
+ },
+ "sidepanel/panel/report-model.js": {
+  "sidepanel/panel/report-model.js": [
+   "105-106 ~ same file 112-113",
+   "112-113 ~ same file 105-106",
+   "149-151 ~ same file 149-151"
+  ]
+ },
+ "sidepanel/panel/rule-view.jsx": {
+  "sidepanel/panel/site-view.jsx": [
+   "4-10 ~ 5-12"
+  ]
+ },
+ "sidepanel/panel/site-view.jsx": {
+  "sidepanel/panel/rule-view.jsx": [
+   "5-12 ~ 4-10"
+  ]
+ },
+ "src/units.js": {
+  "sidepanel/panel/scope.js": [
+   "8-9 ~ 172-173"
+  ]
+ },
+ "src/rules.js": {
+  "sidepanel/panel/steps-view.jsx": [
+   "17-21 ~ 64-72",
+   "24-36 ~ 64-72",
+   "40-45 ~ 64-72"
+  ],
+  "src/carriers/amwins.js": [
+   "16-21 ~ 593-701",
+   "23-36 ~ 593-701",
+   "39-45 ~ 593-701"
+  ],
+  "src/rules.js": [
+   "16-71 ~ same file 16-71"
+  ],
+  "src/ai/rulebook/amwins.js": [
+   "22-27 ~ 14-63",
+   "35-65 ~ 14-63"
+  ],
+  "src/ai/rulebook/geico-pa.js": [
+   "22-27 ~ 30-49",
+   "35-65 ~ 30-49"
+  ],
+  "src/ai/rulebook/geico.js": [
+   "22-27 ~ 18-57",
+   "35-65 ~ 18-57"
+  ],
+  "src/ai/rulebook/general-pa.js": [
+   "22-27 ~ 13-17",
+   "35-65 ~ 13-17"
+  ],
+  "src/ai/rulebook/general.js": [
+   "22-27 ~ 13-26",
+   "35-65 ~ 13-26"
+  ],
+  "src/ai/rulebook/progressive-pa.js": [
+   "22-27 ~ 18-53",
+   "35-65 ~ 18-53"
+  ],
+  "src/ai/rulebook/progressive.js": [
+   "22-27 ~ 14-93",
+   "35-65 ~ 14-93"
+  ],
+  "src/carriers/progressive.js": [
+   "16-28 ~ 501-1254",
+   "32-71 ~ 501-1254"
+  ]
+ },
+ "src/agent-defaults/registry.js": {
+  "src/agent-defaults/registry.js": [
+   "51-83 ~ same file 51-83"
+  ]
+ },
+ "src/ai/common.js": {
+  "src/ai/guardian.js": [
+   "231-232 ~ 170-174"
+  ]
+ },
+ "src/ai/luna.js": {
+  "src/ai/decisions.js": [
+   "105-110 ~ 177-182",
+   "117-119 ~ 187-189",
+   "376-382 ~ 653-659",
+   "450-452 ~ 774-779",
+   "599-607 ~ 867-872",
+   "619-633 ~ 923-946",
+   "705-709 ~ 1107-1229",
+   "733-742 ~ 1131-1142",
+   "745-754 ~ 1151-1163",
+   "786-790 ~ 1107-1229"
+  ],
+  "src/ai/luna.js": [
+   "703-709 ~ same file 784-790",
+   "784-790 ~ same file 703-709"
+  ]
+ },
+ "src/ai/providers.js": {
+  "src/ai/guardian.js": [
+   "23-33 ~ 462-472"
+  ],
+  "src/ai/providers.js": [
+   "7-18 ~ same file 20-31",
+   "20-31 ~ same file 7-18"
+  ]
+ },
+ "src/ai/rulebook/amwins.js": {
+  "src/ai/rulebook/progressive.js": [
+   "5-68 ~ 5-103"
+  ],
+  "src/ai/rulebook/general-pa.js": [
+   "10-36 ~ 9-18",
+   "40-44 ~ 12-15",
+   "57-64 ~ 12-18"
+  ],
+  "src/ai/rulebook/general.js": [
+   "10-49 ~ 9-38",
+   "54-68 ~ 12-37"
+  ],
+  "src/ai/rulebook/progressive-pa.js": [
+   "10-49 ~ 9-53",
+   "54-67 ~ 12-53"
+  ],
+  "src/ai/rulebook/amwins.js": [
+   "13-49 ~ same file 13-67",
+   "54-67 ~ same file 13-67"
+  ],
+  "src/ai/rulebook/geico-pa.js": [
+   "13-49 ~ 12-49",
+   "54-68 ~ 13-49"
+  ],
+  "src/ai/rulebook/geico.js": [
+   "13-70 ~ 14-64"
+  ],
+  "src/carriers/progressive.js": [
+   "13-24 ~ 502-1254",
+   "26-35 ~ 502-1254",
+   "57-63 ~ 502-1254"
+  ],
+  "src/rules.js": [
+   "14-24 ~ 22-65",
+   "27-35 ~ 22-65",
+   "58-63 ~ 22-65"
+  ]
+ },
+ "src/ai/rulebook/progressive.js": {
+  "src/ai/rulebook/amwins.js": [
+   "5-103 ~ 5-68"
+  ],
+  "src/ai/rulebook/general-pa.js": [
+   "10-65 ~ 9-18",
+   "76-94 ~ 13-18",
+   "99-102 ~ 12-15"
+  ],
+  "src/ai/rulebook/general.js": [
+   "10-72 ~ 9-37",
+   "76-102 ~ 12-37"
+  ],
+  "src/ai/rulebook/progressive-pa.js": [
+   "10-72 ~ 9-53",
+   "76-103 ~ 12-53"
+  ],
+  "src/ai/rulebook/geico-pa.js": [
+   "13-72 ~ 13-49",
+   "76-103 ~ 13-49"
+  ],
+  "src/ai/rulebook/geico.js": [
+   "13-103 ~ 15-62"
+  ],
+  "src/ai/rulebook/progressive.js": [
+   "13-73 ~ same file 13-102",
+   "76-102 ~ same file 13-101"
+  ],
+  "src/carriers/progressive.js": [
+   "13-31 ~ 502-1254",
+   "33-49 ~ 502-1254",
+   "51-56 ~ 502-1254",
+   "58-64 ~ 502-1254",
+   "77-93 ~ 502-1254"
+  ],
+  "src/rules.js": [
+   "14-31 ~ 22-65",
+   "34-49 ~ 22-65",
+   "52-56 ~ 22-65",
+   "59-64 ~ 22-65",
+   "76-93 ~ 22-65"
+  ]
+ },
+ "src/ai/rulebook/general-pa.js": {
+  "src/ai/rulebook/amwins.js": [
+   "9-18 ~ 10-64"
+  ],
+  "src/ai/rulebook/general.js": [
+   "9-18 ~ 9-27"
+  ],
+  "src/ai/rulebook/progressive-pa.js": [
+   "9-18 ~ 9-53"
+  ],
+  "src/ai/rulebook/progressive.js": [
+   "9-18 ~ 10-102"
+  ],
+  "src/ai/rulebook/geico-pa.js": [
+   "12-18 ~ 15-49"
+  ],
+  "src/ai/rulebook/geico.js": [
+   "12-18 ~ 17-58"
+  ],
+  "src/carriers/progressive.js": [
+   "12-17 ~ 502-1254"
+  ],
+  "src/ai/rulebook/general-pa.js": [
+   "13-17 ~ same file 13-17"
+  ],
+  "src/rules.js": [
+   "13-17 ~ 22-65"
+  ]
+ },
+ "src/ai/rulebook/general.js": {
+  "src/ai/rulebook/amwins.js": [
+   "9-38 ~ 10-68"
+  ],
+  "src/ai/rulebook/general-pa.js": [
+   "9-27 ~ 9-18"
+  ],
+  "src/ai/rulebook/progressive-pa.js": [
+   "9-37 ~ 9-53"
+  ],
+  "src/ai/rulebook/progressive.js": [
+   "9-37 ~ 10-102"
+  ],
+  "src/ai/rulebook/geico-pa.js": [
+   "12-38 ~ 13-49"
+  ],
+  "src/ai/rulebook/geico.js": [
+   "12-37 ~ 15-62"
+  ],
+  "src/ai/rulebook/general.js": [
+   "12-37 ~ same file 12-37"
+  ],
+  "src/carriers/progressive.js": [
+   "12-18 ~ 502-1254",
+   "20-26 ~ 502-1254"
+  ],
+  "src/rules.js": [
+   "13-18 ~ 22-65",
+   "21-26 ~ 22-65"
+  ]
+ },
+ "src/ai/rulebook/progressive-pa.js": {
+  "src/ai/rulebook/amwins.js": [
+   "9-53 ~ 10-67"
+  ],
+  "src/ai/rulebook/general-pa.js": [
+   "9-15 ~ 9-15",
+   "17-53 ~ 12-18"
+  ],
+  "src/ai/rulebook/general.js": [
+   "9-53 ~ 9-37"
+  ],
+  "src/ai/rulebook/progressive.js": [
+   "9-53 ~ 10-103"
+  ],
+  "src/ai/rulebook/geico-pa.js": [
+   "12-53 ~ 13-49"
+  ],
+  "src/ai/rulebook/geico.js": [
+   "12-53 ~ 15-61"
+  ],
+  "src/ai/rulebook/progressive-pa.js": [
+   "12-53 ~ same file 12-53"
+  ],
+  "src/carriers/progressive.js": [
+   "17-23 ~ 502-1254",
+   "25-34 ~ 502-1254",
+   "36-46 ~ 502-1254",
+   "48-53 ~ 502-1254"
+  ],
+  "src/rules.js": [
+   "18-23 ~ 22-65",
+   "26-34 ~ 22-65",
+   "37-46 ~ 22-65",
+   "49-53 ~ 22-65"
+  ]
+ },
+ "src/ai/rulebook/geico-pa.js": {
+  "src/ai/rulebook/amwins.js": [
+   "12-49 ~ 13-68"
+  ],
+  "src/ai/rulebook/geico-pa.js": [
+   "12-49 ~ same file 12-49"
+  ],
+  "src/ai/rulebook/geico.js": [
+   "9-49 ~ 11-62"
+  ],
+  "src/ai/rulebook/general-pa.js": [
+   "15-18 ~ 12-15",
+   "20-23 ~ 12-15",
+   "29-41 ~ 12-18",
+   "45-49 ~ 12-17"
+  ],
+  "src/ai/rulebook/general.js": [
+   "13-49 ~ 12-38"
+  ],
+  "src/ai/rulebook/progressive-pa.js": [
+   "13-49 ~ 12-53"
+  ],
+  "src/ai/rulebook/progressive.js": [
+   "13-49 ~ 13-103"
+  ],
+  "src/carriers/progressive.js": [
+   "29-34 ~ 502-1254",
+   "36-40 ~ 502-1254",
+   "45-49 ~ 502-1254"
+  ],
+  "src/rules.js": [
+   "30-34 ~ 22-65",
+   "37-40 ~ 22-65",
+   "46-49 ~ 22-65"
+  ]
+ },
+ "src/ai/rulebook/geico.js": {
+  "src/ai/rulebook/amwins.js": [
+   "14-64 ~ 13-70"
+  ],
+  "src/ai/rulebook/geico-pa.js": [
+   "11-45 ~ 9-49",
+   "49-62 ~ 13-49"
+  ],
+  "src/ai/rulebook/geico.js": [
+   "15-45 ~ same file 15-61",
+   "49-61 ~ same file 15-57"
+  ],
+  "src/ai/rulebook/general-pa.js": [
+   "17-23 ~ 12-18",
+   "30-33 ~ 12-15",
+   "35-43 ~ 12-18",
+   "49-58 ~ 13-18"
+  ],
+  "src/ai/rulebook/general.js": [
+   "15-45 ~ 12-37",
+   "49-62 ~ 13-37"
+  ],
+  "src/ai/rulebook/progressive-pa.js": [
+   "15-45 ~ 12-53",
+   "49-61 ~ 13-53"
+  ],
+  "src/ai/rulebook/progressive.js": [
+   "15-62 ~ 13-103"
+  ],
+  "src/carriers/progressive.js": [
+   "17-22 ~ 502-1254",
+   "35-42 ~ 502-1254",
+   "50-57 ~ 502-1254"
+  ],
+  "src/rules.js": [
+   "18-22 ~ 22-65",
+   "36-42 ~ 22-65",
+   "49-57 ~ 22-65"
+  ]
+ },
+ "src/answers/vehicles.js": {
+  "src/carriers/progressive.js": [
+   "10-13 ~ 125-128"
+  ]
+ },
+ "src/products/personal-auto/answers.js": {
+  "src/carriers/geico-pa.js": [
+   "382-396 ~ 193-496"
+  ],
+  "src/products/personal-auto/answers.js": [
+   "250-275 ~ same file 277-319",
+   "277-288 ~ same file 264-275",
+   "305-321 ~ same file 250-321",
+   "393-396 ~ same file 393-396"
+  ],
+  "src/carriers/progressive-pa.js": [
+   "318-323 ~ 201-206"
+  ],
+  "src/normalize.js": [
+   "73-73 ~ 927-927"
+  ],
+  "src/products/personal-auto/read.js": [
+   "136-139 ~ 139-142"
+  ],
+  "src/shared/parse.js": [
+   "153-156 ~ 85-88"
+  ]
+ },
+ "src/content/carriers/progressive-pa.js": {
+  "src/content/carriers/geico-pa.js": [
+   "10-27 ~ 14-30",
+   "121-131 ~ 377-385",
+   "297-384 ~ 429-516"
+  ]
+ },
+ "src/content/recorder.js": {
+  "src/content/carriers/geico-pa.js": [
+   "55-58 ~ 117-123"
+  ],
+  "src/kit/dom.js": [
+   "84-88 ~ 59-63",
+   "110-114 ~ 100-104"
+  ],
+  "src/kit/guard.js": [
+   "254-258 ~ 146-151",
+   "267-271 ~ 165-169"
+  ],
+  "src/kit/adapter.js": [
+   "444-444 ~ 436-436"
+  ]
+ },
+ "src/content/carriers/geico.js": {
+  "src/content/carriers/geico-pa.js": [
+   "50-57 ~ 284-291"
+  ]
+ },
+ "src/content/carriers/progressive.js": {
+  "src/content/carriers/progressive.js": [
+   "153-159 ~ same file 176-182",
+   "176-182 ~ same file 153-159"
+  ]
+ },
+ "src/kit/dom.js": {
+  "src/content/recorder.js": [
+   "59-63 ~ 84-88",
+   "100-104 ~ 110-114"
+  ]
+ },
+ "src/kit/guard.js": {
+  "src/content/recorder.js": [
+   "146-151 ~ 254-258",
+   "165-169 ~ 267-271"
+  ]
+ },
+ "src/kit/adapter.js": {
+  "src/content/recorder.js": [
+   "436-436 ~ 444-444"
+  ],
+  "src/kit/adapter.js": [
+   "16-26 ~ same file 16-26"
+  ],
+  "src/usage.js": [
+   "392-394 ~ 36-38"
+  ]
+ },
+ "src/intake-source.js": {
+  "src/intake-source.js": [
+   "10-49 ~ same file 10-66",
+   "51-66 ~ same file 10-66",
+   "114-115 ~ same file 114-115"
+  ]
+ },
+ "src/kit/drivers/select2.js": {
+  "src/kit/apply.js": [
+   "157-160 ~ 168-171",
+   "170-172 ~ 174-176",
+   "174-180 ~ 197-203"
+  ]
+ },
+ "src/kit/marks.js": {
+  "src/kit/marks.js": [
+   "79-82 ~ same file 95-98",
+   "95-98 ~ same file 79-82"
+  ]
+ },
+ "src/products/personal-auto/sections.js": {
+  "src/normalize.js": [
+   "6-7 ~ 345-363"
+  ],
+  "src/schema.js": [
+   "14-21 ~ 26-33",
+   "27-35 ~ 54-64",
+   "57-65 ~ 17-25",
+   "85-98 ~ 132-141"
+  ]
+ },
+ "src/products/personal-auto/read.js": {
+  "src/normalize.js": [
+   "80-84 ~ 803-808",
+   "167-168 ~ 1033-1034",
+   "170-177 ~ 994-1010"
+  ],
+  "src/products/personal-auto/answers.js": [
+   "139-142 ~ 136-139"
+  ],
+  "src/products/personal-auto/read.js": [
+   "180-181 ~ same file 249-250",
+   "249-250 ~ same file 180-181",
+   "310-314 ~ same file 310-314"
+  ]
+ },
+ "src/plan.js": {
+  "src/plan.js": [
+   "101-102 ~ same file 101-102",
+   "141-145 ~ same file 141-145",
+   "148-171 ~ same file 148-171"
+  ]
+ },
+ "src/redaction.js": {
+  "src/redaction.js": [
+   "23-29 ~ same file 23-29"
+  ]
+ },
+ "src/util.js": {
+  "src/util.js": [
+   "216-218 ~ same file 261-263",
+   "261-263 ~ same file 216-218"
+  ]
+ },
+ "src/whats-new.js": {
+  "src/whats-new.js": [
+   "44-75 ~ same file 44-75"
+  ]
+ }
+}

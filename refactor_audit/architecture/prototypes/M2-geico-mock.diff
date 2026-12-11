@@ -1,0 +1,175 @@
+--- a/scripts/geico-mock.mjs
++++ b/scripts/geico-mock.mjs
+@@ -188,14 +188,36 @@
+ ];
+ const STOP_STEPS = Object.keys(geico.stopSteps ?? {});
+ 
+-const browser = await chromium.launch({ headless: !headed });
+-const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+-page.setDefaultTimeout(10000);
+ const errors = [];
+-page.on('pageerror', (e) => errors.push(String(e.message)));
+-await page.addInitScript({ content: PRESS });
+ // The fixture is one file: anything it asks of a server is refused (and counted).
+ const refused = [];
++const refuse = (r) => { refused.push(r.request().url()); return r.abort(); };
++// A page of the mock: its errors kept, and the press of the page's own world in it before its scripts.
++async function mockPage() {
++  const opened = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
++  opened.on('pageerror', (e) => errors.push(String(e.message)));
++  await opened.addInitScript({ content: PRESS });
++  return opened;
++}
++// The extension's world on a page: an isolated world of that name, and what evaluates there.
++async function extensionWorld(target, worldName) {
++  const cdp = await target.context().newCDPSession(target);
++  const { frameTree } = await cdp.send('Page.getFrameTree');
++  const { executionContextId } = await cdp.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName });
++  return async (expression) => {
++    const r = await cdp.send('Runtime.evaluate', { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true });
++    if (r.exceptionDetails) throw new Error(`in the extension's world: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
++    return r.result.value;
++  };
++}
++// chrome.runtime's stand-ins: one that keeps what the recorder sends and tells its listeners, one that hears nothing.
++const HEARING_CHROME = `globalThis.chrome = { runtime: { id: 'geico-mock', sent: [],
++  sendMessage(msg) { this.sent.push(msg); return Promise.resolve(); },
++  onMessage: { listeners: new Set(), addListener(f) { this.listeners.add(f); }, removeListener(f) { this.listeners.delete(f); } } } }; true`;
++const DEAF_CHROME = `globalThis.chrome = { runtime: { id: 'geico-mock', sendMessage() { return Promise.resolve(); }, onMessage: { addListener() {}, removeListener() {} } } }; true`;
++const page = await mockPage();
++page.setDefaultTimeout(10000);
++await page.route(/^(https?|wss?):/i, refuse);
+ await page.route(/^(https?|wss?):/i, (r) => { refused.push(r.request().url()); return r.abort(); });
+ await page.goto(pathToFileURL(path.join(root, 'test/fixtures/geico/quote.html')).href);
+ await page.waitForFunction(() => window.__geicoMock?.view === 'business-class');
+@@ -203,17 +225,8 @@
+ // The extension's world: one isolated world for the kit and the recorder. The recorder's messages
+ // to the panel are kept here (a stand-in for chrome.runtime), and the panel's pause / resume are
+ // sent to it the same way.
+-const cdp = await page.context().newCDPSession(page);
+-const { frameTree } = await cdp.send('Page.getFrameTree');
+-const { executionContextId: world } = await cdp.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'TNI Rater Autofill (mock)' });
+-async function inWorld(expression) {
+-  const r = await cdp.send('Runtime.evaluate', { expression, contextId: world, awaitPromise: true, returnByValue: true });
+-  if (r.exceptionDetails) throw new Error(`in the extension's world: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+-  return r.result.value;
+-}
+-await inWorld(`globalThis.chrome = { runtime: { id: 'geico-mock', sent: [],
+-  sendMessage(msg) { this.sent.push(msg); return Promise.resolve(); },
+-  onMessage: { listeners: new Set(), addListener(f) { this.listeners.add(f); }, removeListener(f) { this.listeners.delete(f); } } } }; true`);
++const inWorld = await extensionWorld(page, 'TNI Rater Autofill (mock)');
++await inWorld(HEARING_CHROME);
+ await inWorld(KIT);
+ await inWorld(RECORDER);
+ const tellRecorder = (cmd) => inWorld(`for (const f of chrome.runtime.onMessage.listeners) f({ ra: 'recorder', cmd: ${JSON.stringify(cmd)} }); true`);
+@@ -623,23 +636,12 @@
+ // A quote page of its own (`query`: the mock's start options) with the extension's world, the kit and
+ // the recorder, as on the main run: `run` evaluates there, `heard` takes what the recorder said since.
+ async function sidePage(query, name) {
+-  const tab = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+-  tab.on('pageerror', (e) => errors.push(String(e.message)));
+-  await tab.addInitScript({ content: PRESS });
+-  await tab.route(/^(https?|wss?):/i, (r) => { refused.push(r.request().url()); return r.abort(); });
++  const tab = await mockPage();
++  await tab.route(/^(https?|wss?):/i, refuse);
+   await tab.goto(`${pathToFileURL(path.join(root, 'test/fixtures/geico/quote.html')).href}?${query}`);
+   await tab.waitForFunction(() => !!window.__geicoMock?.view);
+-  const session = await tab.context().newCDPSession(tab);
+-  const { frameTree: tree } = await session.send('Page.getFrameTree');
+-  const { executionContextId } = await session.send('Page.createIsolatedWorld', { frameId: tree.frame.id, worldName: `TNI Rater Autofill (mock, ${name})` });
+-  const run = async (expression) => {
+-    const r = await session.send('Runtime.evaluate', { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true });
+-    if (r.exceptionDetails) throw new Error(`in the extension's world: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+-    return r.result.value;
+-  };
+-  await run(`globalThis.chrome = { runtime: { id: 'geico-mock', sent: [],
+-    sendMessage(msg) { this.sent.push(msg); return Promise.resolve(); },
+-    onMessage: { listeners: new Set(), addListener(f) { this.listeners.add(f); }, removeListener(f) { this.listeners.delete(f); } } } }; true`);
++  const run = await extensionWorld(tab, `TNI Rater Autofill (mock, ${name})`);
++  await run(HEARING_CHROME);
+   await run(KIT);
+   await run(RECORDER);
+   const heard = async () => { await run('globalThis.__raterRecorder.poll(); true'); return run('chrome.runtime.sent.splice(0)'); };
+@@ -1132,21 +1134,12 @@
+ // offered, names it in its report, and prints. A fresh quote view (?view=quote&plans=no11), filled with
+ // the pay plan's rules and those two helpers only: no unit is saved there for the coverage rows.
+ async function noElevenPayments() {
+-  const tx = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+-  tx.on('pageerror', (e) => errors.push(String(e.message)));
+-  await tx.addInitScript({ content: PRESS });
+-  await tx.route(/^(https?|wss?):/i, (r) => { refused.push(r.request().url()); return r.abort(); });
++  const tx = await mockPage();
++  await tx.route(/^(https?|wss?):/i, refuse);
+   await tx.goto(`${pathToFileURL(path.join(root, 'test/fixtures/geico/quote.html')).href}?view=quote&plans=no11`);
+   await tx.waitForFunction(() => window.__geicoMock?.view === 'quote');
+-  const txCdp = await tx.context().newCDPSession(tx);
+-  const { frameTree: txFrames } = await txCdp.send('Page.getFrameTree');
+-  const { executionContextId: txWorld } = await txCdp.send('Page.createIsolatedWorld', { frameId: txFrames.frame.id, worldName: 'TNI Rater Autofill (mock, no 11 Payments)' });
+-  const run = async (expression) => {
+-    const r = await txCdp.send('Runtime.evaluate', { expression, contextId: txWorld, awaitPromise: true, returnByValue: true });
+-    if (r.exceptionDetails) throw new Error(`in the extension's world: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+-    return r.result.value;
+-  };
+-  await run(`globalThis.chrome = { runtime: { id: 'geico-mock', sendMessage() { return Promise.resolve(); }, onMessage: { addListener() {}, removeListener() {} } } }; true`);
++  const run = await extensionWorld(tx, 'TNI Rater Autofill (mock, no 11 Payments)');
++  await run(DEAF_CHROME);
+   await run(KIT);
+   const carrier = { ...geico, rules: geico.rules.filter((r) => r.field === 'GivePayPlanV2'), actions: geico.actions.filter((a) => ['morePayPlans', 'printProposal'].includes(a.id)) };
+   const plan = buildPlan(record, carrier, {});
+@@ -1186,11 +1179,9 @@
+ // a little under the 2 s, so the old wait never ends early by luck. A coverage changed, then a fill
+ // with Recalculate only: it is clicked once the page is quiet, the beat marked in its trace.
+ async function steadyBeat() {
+-  const bp = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+-  bp.on('pageerror', (e) => errors.push(String(e.message)));
++  const bp = await mockPage();
+   const ORIGIN = 'https://quote.mock.example';
+   const FILES = { '/quote.html': 'text/html', '/mock.js': 'text/javascript' };
+-  await bp.addInitScript({ content: PRESS });
+   await bp.route(/^(https?|wss?):/i, async (r) => {
+     const url = new URL(r.request().url());
+     if (url.origin === ORIGIN && url.pathname === '/api/session/check') {
+@@ -1205,15 +1196,8 @@
+   });
+   await bp.goto(`${ORIGIN}/quote.html?view=quote&beat=1900&delay=200`);
+   await bp.waitForFunction(() => window.__geicoMock?.view === 'quote' && window.__geicoMock.beats >= 4, null, { timeout: 20000 });
+-  const cdp = await bp.context().newCDPSession(bp);
+-  const { frameTree } = await cdp.send('Page.getFrameTree');
+-  const { executionContextId } = await cdp.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'TNI Rater Autofill (mock, steady beat)' });
+-  const run = async (expression) => {
+-    const r = await cdp.send('Runtime.evaluate', { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true });
+-    if (r.exceptionDetails) throw new Error(`in the extension's world: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+-    return r.result.value;
+-  };
+-  await run(`globalThis.chrome = { runtime: { id: 'geico-mock', sendMessage() { return Promise.resolve(); }, onMessage: { addListener() {}, removeListener() {} } } }; true`);
++  const run = await extensionWorld(bp, 'TNI Rater Autofill (mock, steady beat)');
++  await run(DEAF_CHROME);
+   await run(KIT);
+   // The agent's coverage change: the premium out of date.
+   const id = await bp.evaluate(() => [...document.querySelectorAll('#salesForm [for]')]
+@@ -1250,21 +1234,12 @@
+ // Recalculate waits until the agent has confirmed what is marked; then it is clicked once. A fresh
+ // quote view, filled with those cards' rules, the pay plan's and the Quote & Coverages helpers.
+ async function interchangeAndGl() {
+-  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+-  page.on('pageerror', (e) => errors.push(String(e.message)));
+-  await page.addInitScript({ content: PRESS });
+-  await page.route(/^(https?|wss?):/i, (r) => { refused.push(r.request().url()); return r.abort(); });
++  const page = await mockPage();
++  await page.route(/^(https?|wss?):/i, refuse);
+   await page.goto(`${pathToFileURL(path.join(root, 'test/fixtures/geico/quote.html')).href}?view=quote`);
+   await page.waitForFunction(() => window.__geicoMock?.view === 'quote');
+-  const cdp = await page.context().newCDPSession(page);
+-  const { frameTree } = await cdp.send('Page.getFrameTree');
+-  const { executionContextId } = await cdp.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'TNI Rater Autofill (mock, interchange and GL)' });
+-  const run = async (expression) => {
+-    const r = await cdp.send('Runtime.evaluate', { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true });
+-    if (r.exceptionDetails) throw new Error(`in the extension's world: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+-    return r.result.value;
+-  };
+-  await run(`globalThis.chrome = { runtime: { id: 'geico-mock', sendMessage() { return Promise.resolve(); }, onMessage: { addListener() {}, removeListener() {} } } }; true`);
++  const run = await extensionWorld(page, 'TNI Rater Autofill (mock, interchange and GL)');
++  await run(DEAF_CHROME);
+   await run(KIT);
+   const client = structuredClone(record);
+   Object.assign(client.trailerInfo, { interchange: true, interchangeLimit: '$50,000', hitch: 'Gooseneck' });

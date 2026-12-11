@@ -1,0 +1,210 @@
+--- a/scripts/geico-pa-mock.mjs
++++ b/scripts/geico-pa-mock.mjs
+@@ -20,39 +20,20 @@
+ //     stopping cleanly on Quote Summary and holding Driver Details / Payment Plan stopSteps.
+ 
+ import assert from 'node:assert/strict';
+-import fs from 'node:fs';
+ import http from 'node:http';
+-import path from 'node:path';
+-import { fileURLToPath } from 'node:url';
+-import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+ import { chromium } from 'playwright';
+-import { readIntakeFields } from '../src/intake.js';
+-import { readIntake } from '../src/intake-forms.js';
+ import { buildPlan } from '../src/plan.js';
+ import { geicoPa } from '../src/carriers/geico-pa.js';
+ import { advanceFor } from '../src/units.js';
+ import { readPremium } from '../src/premium.js';
+-import { kitCode } from './lib/kit.mjs';
++import { activeStep as stepOf, assertClean, headed, listenLocal, onlyOrigin, openWithKit, pageBundle, personalAutoRecord, setStep as setStepOf, src } from './lib/mock-page.mjs';
+ 
+-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+-const headed = process.argv.includes('--headed');
+-const src = (/** @type {string} */ rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+-
+-const KIT = [
+-  src('src/content/page-press.js'),
+-  src('src/content/field-key.js'),
+-  src('src/content/carriers/geico-pa.js'),
+-  await kitCode(),
+-].join('\n');
++const KIT = await pageBundle(['page-press.js', 'field-key.js', 'carriers/geico-pa.js']);
+ const HTML = src('test/fixtures/geico-pa/quote.html');
+ const GATEWAY_HTML = src('test/fixtures/geico-pa/gateway.html');
+ const PRINT_QUOTE_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GEICO Quote Proposal</title></head><body><h1>Mock GEICO Quote Proposal</h1></body></html>';
+ 
+-const pdfBytes = new Uint8Array(fs.readFileSync(path.join(root, 'test/fixtures/personal-auto/intake-current.pdf')));
+-const raw = await readIntakeFields(pdfjs, pdfBytes);
+-const intake = readIntake(raw, { today: new Date('2026-11-24') });
+-if ('error' in intake) throw new Error(intake.error);
+-const { record } = intake;
++const record = await personalAutoRecord();
+ 
+ let printQuoteRequests = 0;
+ const server = http.createServer((req, res) => {
+@@ -79,16 +60,14 @@
+   res.end(HTML);
+ });
+ 
+-await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+-const addr = /** @type {import('node:net').AddressInfo} */ (server.address());
+-const origin = `http://127.0.0.1:${addr.port}`;
++const origin = await listenLocal(server);
+ const url = `${origin}/test/fixtures/geico-pa/quote.html`;
+ const gatewayUrl = `${origin}/search-results`;
+ 
+ const browser = await chromium.launch({ headless: !headed });
+ try {
+   const context = await browser.newContext();
+-  await context.route('**/*', (route) => (route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort()));
++  await onlyOrigin(context, origin);
+   const page = await context.newPage();
+   /** @type {string[]} */
+   const errors = [];
+@@ -98,10 +77,7 @@
+   const popupPages = [];
+   context.on('page', (p) => { if (p !== page) popupPages.push(p); });
+ 
+-  const loadFresh = async () => {
+-    await page.goto(url, { waitUntil: 'domcontentloaded' });
+-    await page.addScriptTag({ content: KIT });
+-  };
++  const loadFresh = () => openWithKit(page, url, KIT);
+ 
+   /**
+    * Mirrors sidepanel/panel/fill.js `openFillDocument` + `safeDocumentUrl` for local practice mocks:
+@@ -155,19 +131,17 @@
+    * @param {{ advance?: any, doneSteps?: string[], openDownloadInPanel?: boolean }} [opts]
+    */
+   const fillCurrentStep = (rec = record, opts = {}) => fillOnPage(page, rec, opts);
+-  const activeStep = () => page.evaluate(() => /** @type {any} */ (globalThis).__raterAdapter.shared.step());
+-  const setStep = (/** @type {string} */ stepName) => page.evaluate((s) => /** @type {any} */ (window).__setStep(s), stepName);
++  const activeStep = () => stepOf(page);
++  const setStep = (/** @type {string} */ stepName) => setStepOf(page, stepName);
+ 
+   // --- 0. Gateway /search-results (ZIP replacement + dynamic Auto checkbox after Search Products; never auto-clicks buttons) ---
+   const gwPage = await context.newPage();
+   gwPage.on('pageerror', (e) => errors.push(String(e)));
+   try {
+-    await gwPage.goto(gatewayUrl, { waitUntil: 'domcontentloaded' });
+-    await gwPage.addScriptTag({ content: KIT });
+-    assert.equal(await gwPage.evaluate(() => /** @type {any} */ (globalThis).__raterAdapter.shared.step()), undefined);
++    await openWithKit(gwPage, gatewayUrl, KIT);
++    assert.equal(await stepOf(gwPage), undefined);
+     const rgw1 = await fillOnPage(gwPage);
+-    assert.equal(rgw1.failed.length, 0, `Gateway initial fill failed: ${JSON.stringify(rgw1.failed)}`);
+-    assert.equal(rgw1.unknown.length, 0, `Gateway initial fill unknown: ${JSON.stringify(rgw1.unknown)}`);
++    assertClean(rgw1, 'Gateway initial fill');
+     assert.equal(rgw1.advanced ?? null, null, 'Gateway must never auto-advance');
+     const gw1 = await gwPage.evaluate(() => ({
+       zip: /** @type {HTMLInputElement} */ (document.getElementById('start-quote-zip')).value,
+@@ -179,8 +153,7 @@
+     // Agent clicks Search Products -> LOB checkboxes appear dynamically -> follow-up fill ticks Auto only.
+     await gwPage.click('#btn-search-products');
+     const rgw2 = await fillOnPage(gwPage);
+-    assert.equal(rgw2.failed.length, 0, `Gateway LOB fill failed: ${JSON.stringify(rgw2.failed)}`);
+-    assert.equal(rgw2.unknown.length, 0, `Gateway LOB fill unknown: ${JSON.stringify(rgw2.unknown)}`);
++    assertClean(rgw2, 'Gateway LOB fill');
+     assert.equal(rgw2.advanced ?? null, null, 'Gateway must never auto-advance after LOB draw');
+     const gw2 = await gwPage.evaluate(() => ({
+       zip: /** @type {HTMLInputElement} */ (document.getElementById('start-quote-zip')).value,
+@@ -210,8 +183,7 @@
+   await setStep('Policyholder Information');
+   assert.equal(await activeStep(), 'Policyholder Information');
+   const r1 = await fillCurrentStep();
+-  assert.equal(r1.failed.length, 0, `Policyholder failed: ${JSON.stringify(r1.failed)}`);
+-  assert.equal(r1.unknown.length, 0, `Policyholder unknown: ${JSON.stringify(r1.unknown)}`);
++  assertClean(r1, 'Policyholder');
+   assert.equal(r1.kept.some((/** @type {any} */ k) => k.differs), false, `Prefilled Effective Date must not flag differs: ${JSON.stringify(r1.kept)}`);
+   assert.equal(r1.advanced, 'Save and Continue', 'Clear Policyholder step must auto-advance');
+   assert.equal(await activeStep(), 'Vehicle Prefill', 'Policyholder Save and Continue navigated to Vehicle Prefill');
+@@ -253,8 +225,7 @@
+   }));
+   assert.deepEqual(prefillDrawer, { currentCount: 0, completedCount: 1 });
+   const r1b = await fillCurrentStep();
+-  assert.equal(r1b.failed.length, 0, `Vehicle Prefill failed: ${JSON.stringify(r1b.failed)}`);
+-  assert.equal(r1b.unknown.length, 0, `Vehicle Prefill unknown: ${JSON.stringify(r1b.unknown)}`);
++  assertClean(r1b, 'Vehicle Prefill');
+   assert.ok(r1b.filled.some((/** @type {any} */ f) => f.key === 'prefill:AddVehicle'), `AddVehicle must fill with stable key prefill:AddVehicle: ${JSON.stringify(r1b.filled)}`);
+   assert.equal(r1b.advanced, 'Next', 'Vehicle Prefill must auto-advance via Next');
+   assert.equal(await activeStep(), 'Current Insurance', 'Vehicle Prefill Next navigated to Current Insurance');
+@@ -269,8 +240,7 @@
+   // --- 2. Current Insurance (Yes -> Select2 "Not Listed" -> XHR spawns Years + BI; "1-3 years" -> "1" standard -> auto-advances Next -> Vehicle Information) ---
+   assert.equal(await activeStep(), 'Current Insurance');
+   const r2 = await fillCurrentStep();
+-  assert.equal(r2.failed.length, 0, `Current Insurance failed: ${JSON.stringify(r2.failed)}`);
+-  assert.equal(r2.unknown.length, 0, `Current Insurance unknown: ${JSON.stringify(r2.unknown)}`);
++  assertClean(r2, 'Current Insurance');
+   assert.equal(r2.advanced, 'Next', 'Clear Current Insurance (1-3 years -> 1 standard) must auto-advance via Next');
+   assert.equal(await activeStep(), 'Vehicle Information', 'Current Insurance Next navigated to Vehicle Information');
+   const ciVals = await page.evaluate(() => {
+@@ -290,8 +260,7 @@
+   // --- 3. Vehicle Information (adds Vehicle 2 via XHR, decodes VIN 1, Primary Use settles before Annual Mileage; missing ownership length holds advance) ---
+   assert.equal(await activeStep(), 'Vehicle Information');
+   const r3 = await fillCurrentStep();
+-  assert.equal(r3.failed.length, 0, `Vehicle Info failed: ${JSON.stringify(r3.failed)}`);
+-  assert.equal(r3.unknown.length, 0, `Vehicle Info unknown: ${JSON.stringify(r3.unknown)}`);
++  assertClean(r3, 'Vehicle Info');
+   assert.equal(r3.advanced ?? null, null, 'Length of ownership blocker must hold auto-advance');
+   const vehVals = await page.evaluate(() => {
+     const colSel = (/** @type {number} */ col, /** @type {string} */ prefix) => {
+@@ -333,8 +302,7 @@
+   await setStep('Driver Information');
+   assert.equal(await activeStep(), 'Driver Information');
+   const r4 = await fillCurrentStep();
+-  assert.equal(r4.failed.length, 0, `Driver Info failed: ${JSON.stringify(r4.failed)}`);
+-  assert.equal(r4.unknown.length, 0, `Driver Info unknown: ${JSON.stringify(r4.unknown)}`);
++  assertClean(r4, 'Driver Info');
+   assert.equal(r4.advanced ?? null, null, 'Industry blocker must hold auto-advance');
+   const drvVals = await page.evaluate(() => {
+     const colVal = (/** @type {number} */ col, /** @type {string} */ prefix) => {
+@@ -402,8 +370,7 @@
+   await setStep('License History');
+   assert.equal(await activeStep(), 'License History');
+   const r5 = await fillCurrentStep();
+-  assert.equal(r5.failed.length, 0, `License History failed: ${JSON.stringify(r5.failed)}`);
+-  assert.equal(r5.unknown.length, 0, `License History unknown: ${JSON.stringify(r5.unknown)}`);
++  assertClean(r5, 'License History');
+   assert.equal(r5.advanced, 'Save and Continue', 'Clear License History must auto-advance');
+   assert.equal(await activeStep(), 'Select Drivers with Incidents');
+   const licVals = await page.evaluate(() => /** @type {any} */ (window).__lastLicenseHistoryVals);
+@@ -415,16 +382,14 @@
+   // --- 6. Select Drivers with Incidents (0 fields, clean record -> auto-advances via Next!) ---
+   assert.equal(await activeStep(), 'Select Drivers with Incidents');
+   const r6 = await fillCurrentStep();
+-  assert.equal(r6.failed.length, 0, `Incidents failed: ${JSON.stringify(r6.failed)}`);
+-  assert.equal(r6.unknown.length, 0, `Incidents unknown: ${JSON.stringify(r6.unknown)}`);
++  assertClean(r6, 'Incidents');
+   assert.equal(r6.advanced, 'Next', 'Clean Incidents step must auto-advance via Next');
+   assert.equal(await activeStep(), 'Groups or Organizations');
+ 
+   // --- 7. Groups or Organizations (keeps "Not a member..." -> auto-advances via Save and Continue to Quote Summary!) ---
+   assert.equal(await activeStep(), 'Groups or Organizations');
+   const r7 = await fillCurrentStep();
+-  assert.equal(r7.failed.length, 0, `Groups failed: ${JSON.stringify(r7.failed)}`);
+-  assert.equal(r7.unknown.length, 0, `Groups unknown: ${JSON.stringify(r7.unknown)}`);
++  assertClean(r7, 'Groups');
+   assert.equal(r7.advanced, 'Save and Continue', 'Clear Groups step must auto-advance to Quote Summary');
+   assert.equal(await activeStep(), 'Quote Summary');
+   const grpVal = await page.evaluate(() => {
+@@ -437,8 +402,7 @@
+   assert.equal(await activeStep(), 'Quote Summary');
+   const printHitsBefore8a = printQuoteRequests;
+   const r8a = await fillCurrentStep();
+-  assert.equal(r8a.failed.length, 0, `Quote Summary (100/300/100) failed: ${JSON.stringify(r8a.failed)}`);
+-  assert.equal(r8a.unknown.length, 0, `Quote Summary (100/300/100) unknown: ${JSON.stringify(r8a.unknown)}`);
++  assertClean(r8a, 'Quote Summary (100/300/100)');
+   assert.equal(r8a.advanced ?? null, null, 'Quote Summary must NEVER auto-advance');
+   assert.equal(await activeStep(), 'Quote Summary', 'Must stay on Quote Summary');
+   assert.equal(r8a.openDocumentUrl, `${origin}/PrintQuote?quote=mock`, 'openDownloadInPanel must return resolved /PrintQuote URL');
+@@ -592,8 +556,7 @@
+     const step = await activeStep();
+     visitedSteps.push(step);
+     const res = await fillCurrentStep(clearRec, { doneSteps });
+-    assert.equal(res.failed.length, 0, `Auto-advance step "${step}" failed: ${JSON.stringify(res.failed)}`);
+-    assert.equal(res.unknown.length, 0, `Auto-advance step "${step}" unknown: ${JSON.stringify(res.unknown)}`);
++    assertClean(res, `Auto-advance step "${step}"`);
+     if (step === 'Current Insurance') {
+       ({ years: chainCiYears, biLimits: chainCiBiLimits } = await page.evaluate(() => {
+         const sec = /** @type {HTMLElement} */ (/** @type {any} */ (window).__getPanel('Current Insurance'));

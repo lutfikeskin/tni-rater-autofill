@@ -1,0 +1,117 @@
+window 60 exact: raw lines inside duplicated windows: 1149
+    88 src/carriers/geico-pa.js
+    77 src/ai/decisions.js
+    69 src/content/carriers/geico-pa.js
+    61 src/content/carriers/progressive-pa.js
+    60 src/ai/luna.js
+    41 scripts/geico-mock.mjs
+    40 sidepanel/panel/assistant.js
+    35 sidepanel/panel/fill.js
+    34 scripts/geico-pa-mock.mjs
+    33 scripts/lib/proposals.mjs
+    33 scripts/progressive-pa-mock.mjs
+    29 server/index.mjs
+    29 src/normalize.js
+    26 src/kit/cursor.js
+    24 sidepanel/panel/coordinator.js
+    24 src/carriers/progressive-pa.js
+    23 scripts/ai-score.mjs
+    23 src/kit/locator.js
+    22 scripts/ai-cases.mjs
+    20 scripts/control-center/app.js
+    20 sidepanel/panel/guardian.js
+    20 src/kit/units.js
+    18 scripts/lib/control-center/tui-view.mjs
+    18 scripts/weekly-signals.mjs
+    17 server/dashboard.mjs
+    16 src/agent-defaults/registry.js
+    14 scripts/warehouse.mjs
+    13 scripts/ledger.mjs
+    12 scripts/captures.mjs
+    12 scripts/lib/events.mjs
+    12 scripts/transitions.mjs
+    11 scripts/lib/benchmark.mjs
+    10 scripts/ai-eval.mjs
+    10 scripts/bitrix-pull.mjs
+    10 scripts/review.mjs
+    10 scripts/sales-push.mjs
+     8 sidepanel/panel/ai-view.jsx
+     8 src/content/carriers/geico.js
+     8 src/content/recorder.js
+     8 src/kit/guard.js
+     7 preview/panel-shim.js
+     7 preview/preview.js
+     7 sidepanel/panel/scope.js
+     7 src/products/personal-auto/sections.js
+     7 src/schema.js
+     6 sidepanel/panel/dev-recording.js
+     6 src/util.js
+     5 scripts/answer-key-sheet.mjs
+     5 scripts/learn-rules.mjs
+     5 scripts/lib/ai-cases.mjs
+     5 scripts/lib/ai-score.mjs
+     5 scripts/lib/signals.mjs
+     5 src/ai/guardian.js
+     4 sidepanel/panel/tab.js
+     4 src/kit/apply.js
+     4 src/kit/drivers/select2.js
+     4 src/products/personal-auto/read.js
+     3 sidepanel/panel/checks-view.jsx
+     3 sidepanel/panel/details-view.jsx
+     2 scripts/lib/recording.mjs
+--- top pairs (windows, sample lines a/b)
+   336 src/content/carriers/geico-pa.js <> src/content/carriers/progressive-pa.js 438/440/440 | 305/307/307
+   189 scripts/ai-cases.mjs <> scripts/ai-score.mjs 19/21/21 | 21/23/23
+   171 src/ai/decisions.js <> src/ai/luna.js 177/177/177 | 105/105/105
+   169 scripts/control-center/app.js <> scripts/lib/control-center/tui-view.mjs 38/39/40 | 59/60/61
+   136 scripts/lib/events.mjs <> server/dashboard.mjs 53/53/53 | 51/51/51
+   109 scripts/lib/proposals.mjs <> scripts/lib/proposals.mjs 61/61/61 | 185/185/185
+   105 sidepanel/panel/coordinator.js <> sidepanel/panel/fill.js 510/510/510 | 358/358/358
+    85 src/carriers/geico-pa.js <> src/carriers/geico-pa.js 784/1162/1162 | 792/1183/1183
+    82 scripts/ai-cases.mjs <> scripts/ledger.mjs 19/21/21 | 28/30/30
+    82 scripts/ai-cases.mjs <> scripts/warehouse.mjs 19/21/21 | 31/32/32
+    73 scripts/ai-cases.mjs <> scripts/weekly-signals.mjs 19/21/21 | 29/31/31
+    69 sidepanel/panel/assistant.js <> sidepanel/panel/assistant.js 96/96/97 | 114/114/115
+    59 src/kit/apply.js <> src/kit/drivers/select2.js 168/168/168 | 157/157/157
+    59 src/kit/units.js <> src/kit/units.js 76/76/76 | 106/106/106
+    58 scripts/ai-cases.mjs <> scripts/bitrix-pull.mjs 19/21/21 | 12/14/14
+    58 scripts/ai-cases.mjs <> scripts/sales-push.mjs 19/21/21 | 16/18/18
+    57 scripts/geico-mock.mjs <> scripts/geico-mock.mjs 636/636/636 | 1212/1263/1212
+    57 sidepanel/panel/coordinator.js <> sidepanel/panel/tab.js 903/903/903 | 109/110/110
+    55 sidepanel/panel/fill.js <> sidepanel/panel/fill.js 801/801/801 | 823/823/823
+    54 scripts/geico-pa-mock.mjs <> scripts/progressive-pa-mock.mjs 22/22/22 | 9/9/9
+    45 scripts/lib/benchmark.mjs <> src/kit/locator.js 41/41/41 | 398/398/398
+    43 server/index.mjs <> server/index.mjs 883/883/883 | 966/966/966
+    43 src/products/personal-auto/sections.js <> src/schema.js 85/88/88 | 132/134/134
+    34 src/kit/locator.js <> src/kit/locator.js 332/332/332 | 357/357/357
+    34 src/normalize.js <> src/normalize.js 1453/1453/1453 | 1486/1486/1486
+    33 src/ai/decisions.js <> src/ai/guardian.js 108/108/109 | 144/144/145
+    30 sidepanel/panel/guardian.js <> sidepanel/panel/guardian.js 112/112/112 | 124/124/124
+    29 scripts/captures.mjs <> scripts/transitions.mjs 121/121/121 | 21/21/21
+    28 scripts/learn-rules.mjs <> scripts/lib/proposals.mjs 57/58/58 | 429/430/430
+    26 scripts/learn-rules.mjs <> scripts/learn-rules.mjs 68/68/68 | 101/101/101
+    26 src/kit/cursor.js <> src/kit/cursor.js 1137/1137/1137 | 1322/1322/1322
+    24 scripts/review.mjs <> scripts/warehouse.mjs 32/34/34 | 29/31/31
+    22 scripts/review.mjs <> scripts/weekly-signals.mjs 38/38/38 | 39/39/39
+    22 src/content/carriers/geico-pa.js <> src/content/carriers/geico.js 284/284/284 | 50/50/50
+    21 src/util.js <> src/util.js 216/216/216 | 261/261/261
+    20 scripts/ai-cases.mjs <> scripts/answer-key-sheet.mjs 39/39/39 | 44/44/44
+    19 src/carriers/geico-pa.js <> src/carriers/progressive-pa.js 912/912/912 | 353/353/353
+    18 src/content/recorder.js <> src/kit/guard.js 254/254/254 | 146/146/146
+    17 preview/panel-shim.js <> preview/preview.js 180/180/180 | 85/85/85
+    17 sidepanel/panel/coordinator.js <> sidepanel/panel/coordinator.js 1020/1020/1020 | 1030/1030/1030
+    16 src/ai/decisions.js <> src/ai/decisions.js 1105/1105/1105 | 1221/1221/1221
+    13 scripts/ai-eval.mjs <> scripts/ai-eval.mjs 575/575/575 | 608/608/608
+    12 src/normalize.js <> src/products/personal-auto/read.js 803/803/803 | 80/80/80
+    11 sidepanel/panel/dev-recording.js <> sidepanel/panel/fill.js 225/225/225 | 1606/1606/1606
+     9 src/ai/luna.js <> src/ai/luna.js 704/704/704 | 785/785/785
+     8 src/agent-defaults/registry.js <> src/agent-defaults/registry.js 58/58/58 | 70/70/70
+     7 scripts/lib/ai-cases.mjs <> scripts/lib/ai-score.mjs 33/33/33 | 126/126/126
+     6 sidepanel/panel/ai-view.jsx <> sidepanel/panel/ai-view.jsx 55/55/55 | 70/70/70
+     5 scripts/ai-cases.mjs <> scripts/review.mjs 19/21/21 | 34/35/35
+     5 sidepanel/panel/checks-view.jsx <> sidepanel/panel/details-view.jsx 32/32/32 | 31/31/31
+     4 scripts/geico-mock.mjs <> sidepanel/panel/scope.js 290/290/290 | 106/106/106
+     3 scripts/lib/signals.mjs <> server/dashboard.mjs 145/145/145 | 39/39/39
+     1 scripts/ai-score.mjs <> scripts/weekly-signals.mjs 29 | 35
+     1 scripts/lib/recording.mjs <> src/recording.js 429 | 96
+     1 src/carriers/progressive-pa.js <> src/carriers/progressive-pa.js 366 | 373
