@@ -266,6 +266,9 @@ function wire() {
     // A tab dragged into another window, or back: which tab this copy holds depends on its window.
     chrome.tabs.onAttached.addListener(refreshTab);
     chrome.tabs.onDetached.addListener(refreshTab);
+    // Site access given or withdrawn: whether a tab with no address is a rater the panel can't read.
+    chrome.permissions.onAdded.addListener(refreshTab);
+    chrome.permissions.onRemoved.addListener(refreshTab);
   }
   window.addEventListener('pagehide', () => flushPendingTextChanges());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPendingTextChanges(); });

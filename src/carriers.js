@@ -97,6 +97,23 @@ export function ratersSaid(raters = RATERS) {
   return `${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] ?? 'A rater'}.`;
 }
 
+// The manifest's host patterns for the carrier sites (`https://*.geico.com/*`), leaving out the
+// AI, usage and local hosts. A tab with no address is a site the extension may not read: one of
+// these the agent withheld (site access "on click"), or any other site (email, the agency system),
+// which Chrome never shows the address of. Only the first is "can't read this page".
+/**
+ * @param {readonly string[]} hostPermissions
+ * @param {readonly CarrierConfig[]} [carriers]
+ * @returns {string[]}
+ */
+export function raterOrigins(hostPermissions, carriers = CARRIERS) {
+  const real = carriers.filter((c) => c.id !== 'test');
+  return hostPermissions.filter((pattern) => {
+    const host = /^https:\/\/([^/]+)\//.exec(pattern)?.[1];
+    return !!host && real.some((c) => c.hosts.some((re) => re.test(host.replace(/^\*\./, 'www.'))));
+  });
+}
+
 /**
  * @param {string} url
  * @param {{ product?: string | null, carriers?: readonly CarrierConfig[] }} [options]
