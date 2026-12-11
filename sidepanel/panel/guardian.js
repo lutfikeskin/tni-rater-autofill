@@ -461,7 +461,7 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
  *   record: any,
  *   frames?: any[],
  *   snapshots?: any[],
- *   context: { carrier?: string | null, page?: string | null, active?: Record<string, number> },
+ *   context: { carrier?: string | null, page?: string | null, active?: Record<string, any> },
  *   cfg: any,
  *   auditQuote: Function,
  *   isStale?: () => boolean,

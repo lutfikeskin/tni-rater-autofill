@@ -1,4 +1,3 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // The side panel: rendering the client record.
 // One part of the panel; sidepanel.js wires the parts together.
 import { sourcePlace } from '../../src/intake-source.js';
@@ -508,11 +507,14 @@ function renderPickers() {
   if (!state.intake) return;
   const { record } = state.intake;
   const here = unitListsHere();
-  const pickers = [
+  /** @type {['drivers' | 'vehicles' | 'trailers', string, (it: any) => string][]} */
+  const specs = [
     ['drivers', 'Driver', (d) => [d.first, d.last].filter(Boolean).join(' ')],
     ['vehicles', 'Vehicle', (v) => [v.year, v.make, v.model].filter(Boolean).join(' ')],
     ['trailers', 'Trailer', (t) => [t.year, t.make, t.type].filter(Boolean).join(' ')],
-  ].filter(([list]) => here.includes(list) && (record[list] ?? []).length > 1)
+  ];
+  const pickers = specs
+    .filter(([list]) => here.includes(list) && (record[list] ?? []).length > 1)
     .map(([list, what, describe]) => ({ list, what, names: record[list].map((it, i) => `${i + 1}. ${describe(it) || what}`), active: state.active[list] ?? null }));
   // Said again only when what it shows changes.
   if (JSON.stringify(pickers) !== JSON.stringify(state.pickers ?? [])) state.pickers = pickers;
