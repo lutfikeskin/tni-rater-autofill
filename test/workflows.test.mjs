@@ -43,3 +43,15 @@ test('checks.yml runs renumbered Progressive fixtures and unpacked E2E_DEFAULTS=
   assert.match(browser, /run: npm run e2e -- --fixtures\n/);
   assert.match(browser, /run: npm run e2e -- --fixtures --renumber\n/);
 });
+
+// Scout review 2026-12-11: merged main was never tested, and the personal-auto mocks ran only by hand.
+test('checks.yml runs on every push to main and runs both personal-auto mocks', () => {
+  const checks = read('checks.yml');
+  assert.match(checks, /on:\n\s+pull_request:\n\s+push:\n\s+branches: \[main\]\n/);
+  // A push to main must not cancel the previous main run, and skill drift needs a PR base.
+  assert.match(checks, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
+  assert.match(checks, /skill-drift:\n\s+if: github\.event_name == 'pull_request'/);
+  const browser = checks.slice(checks.indexOf('\n  browser:'));
+  assert.match(browser, /run: npm run mock:geico-pa\n/);
+  assert.match(browser, /run: npm run mock:progressive-pa\n/);
+});

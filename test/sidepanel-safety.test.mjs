@@ -5074,7 +5074,12 @@ test('the page\'s list says what it shows: this page\'s report, an earlier one r
   assert.equal(state.feed.shown, false);
   // Off a rater: which to open, or why the page can't be read.
   assert.equal(state.cards.waiting, 'Open the client’s quote on one of these raters.');
+  // A tab with no address is unreadable only while a rater site's access is withheld (tab.js
+  // refreshTab); otherwise it is the agent's email or agency system, not a rater.
   state.tab.url = '';
+  context.renderSteps();
+  assert.equal(state.cards.waiting, 'Open the client’s quote on one of these raters.');
+  state.tab.unreadable = true;
   context.renderSteps();
   assert.equal(state.cards.waiting, 'The extension can’t read this page. Allow it on this site (toolbar icon or site access), then reload.');
   // Wired: the filters, the page menu and the way back, the key and Clear the marks (feed-view.jsx asks).
@@ -13729,6 +13734,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
       runtime: { onMessage: { addListener: noop } },
       tabs: { onActivated: { addListener: noop }, onCreated: { addListener: noop }, onUpdated: { addListener: noop }, onRemoved: { addListener: (fn) => { removedListener = fn; } }, onAttached: { addListener: noop }, onDetached: { addListener: noop } },
       windows: { onFocusChanged: { addListener: noop } },
+      permissions: { onAdded: { addListener: noop }, onRemoved: { addListener: noop } },
     },
     flushPendingTextChanges: (tabId) => { flushes.push(tabId === undefined ? 'all' : tabId); },
     forgetJournals: noop, forgetQuoteTab: noop, dropReports: noop, inheritQuoteState: noop, noteNewTab: noop,

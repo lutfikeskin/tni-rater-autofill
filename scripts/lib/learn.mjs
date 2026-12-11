@@ -92,7 +92,7 @@ export function questionOf(events) {
 export function finalAnswers(events, ids = fieldIdentities(events)) {
   const out = new Map();
   // Which rules filled an answer: its fill run's fingerprint of the rule files (`rules`, rulesHash
-  // in src/usage.js), shared with its fill_field events by `run`.
+  // in scripts/lib/rules-fingerprint.mjs), shared with its fill_field events by `run`.
   const rulesOf = new Map(events.filter((e) => e.type === 'fill_run' && e.run && e.rules).map((e) => [e.run, e.rules]));
   const get = (e) => {
     if (!e.session || !e.carrier) return null;
