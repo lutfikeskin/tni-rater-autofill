@@ -551,16 +551,12 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .unmark:hover { color: var(--ink-strong); text-decoration: underline; text-underline-offset: 2px; }
 .feed-total { font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* Unified Option B rows (Accent Bar + Inset Tray): 1-line collapsed rows; open row gets 3px
-   accent bar, stacked Label -> Answer + tag, and framed inset tray with slim footer actions. */
+/* Unified Option B rows (Inset Tray): 1-line collapsed rows; the open row stacks
+   Label -> Answer + tag above a framed inset tray with slim footer actions. */
 .rows { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; background: var(--surface); }
 .row { min-width: 0; border-top: 1px solid #eef3f8; background: var(--surface); transition: background 0.15s; scroll-margin-top: 36px; }
 .row:first-child { border-top: 0; }
-.row.open { background: var(--surface); box-shadow: inset 3px 0 0 var(--brand); }
-.row.open[data-tone="need"] { box-shadow: inset 3px 0 0 var(--mark-needs); }
-.row.open[data-tone="you"] { box-shadow: inset 3px 0 0 var(--success); }
-.row.open[data-tone="ai"] { box-shadow: inset 3px 0 0 var(--ai); }
-.row.open[data-tone="bad"] { box-shadow: inset 3px 0 0 var(--signal); }
+.row.open { background: var(--surface); }
 
 .row-head { width: 100%; display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: none; border: 0; text-align: left; }
 .row-head:hover:not(:disabled) { background: #f8fbff; }
@@ -585,7 +581,7 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .row:not(.open) .row-right .tag { display: none; }
 .row-chev { color: var(--ink-muted); font-size: 13px; line-height: 1; }
 /* Expanded Option B header: stacked Label -> Answer with source tag on right */
-.row.open .row-head { padding: 7px 10px 5px 12px; align-items: flex-start; }
+.row.open .row-head { padding: 7px 10px 5px 10px; align-items: flex-start; }
 .row.open .row-text { display: grid; gap: 1px; }
 .row.open .row-label { white-space: normal; overflow-wrap: anywhere; font-size: 13px; font-weight: 500; color: var(--ink-muted); }
 .row.open.need:not(.resolved) .row-label { font-size: 14.5px; font-weight: 600; color: var(--ink-strong); }
