@@ -12734,7 +12734,8 @@ test('a recording\'s fill marker says what went in, and AI applies and picks fro
   assert.match(ai, /\[\[a\], expected, guardToken, \{ stopSteps: Object\.keys\(ctx\.carrier\.stopSteps \?\? \{\}\), \.\.\.\(traced\(ctx\.tabId\) \? \{ trace: true \} : \{\}\) \}\]/);
   const agent = extractFunction('agentAnswer');
   assert.match(agent, /state\.fillingKind = 'pick';\s+state\.filling = true;/);
-  assert.match(agent, /by: 'agent', \.\.\.\(traced\(tabId\) \? \{ trace: true \} : \{\}\) \}\]/);
+  // (`by` carries a type-only cast to 'agent', for RaterKit's answer.)
+  assert.match(agent, /by: \/\*\* @type \{'agent'\} \*\/ \('agent'\), \.\.\.\(traced\(tabId\) \? \{ trace: true \} : \{\}\) \}\]/);
   // The traced tab: only the recording's own, while it runs.
   const at = SIDEPANEL.indexOf('const traced = ');
   const context = { state: { recording: { tabId: 4, stopping: false } } };

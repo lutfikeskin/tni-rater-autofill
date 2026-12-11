@@ -1704,3 +1704,139 @@
  * @typedef {{ tabId: number, run: string, world: 'MAIN' | 'ISOLATED' }} WatchedRun
  */
 
+/**
+ * What the page kit (src/kit/pagekit.js) puts on the page as `globalThis.__raterKit`: the methods the
+ * panel calls through executeScript (runKit in sidepanel/panel/fill.js types each call by the
+ * arguments it passes and the result it returns). A function injected that way can't import, so this
+ * is the one place the panel and the kit meet: the kit's assignment is checked against it, and so is
+ * every `globalThis.__raterKit?.name(...)` in an injected function. The methods that are the kit's
+ * own exports are typed as those, so a renamed or reshaped one shows up here. A frame without the
+ * kit answers null, so every call is optional.
+ * @typedef {object} RaterKit
+ * @property {number} version
+ * @property {string} build
+ * @property {(plan: PlanStep[], options?: FillOptions) => Promise<FillReport>} fill
+ * @property {() => any[]} timeline  the last fill's timeline, for one whose report never came back
+ * @property {typeof import('./src/kit/cursor.js').progress} progress
+ * @property {typeof import('./src/kit/cursor.js').stop} stop
+ * @property {typeof import('./src/kit/cursor.js').stopRun} stopRun
+ * @property {(answers: Array<{ key: string, label?: string, value: any, note?: string, expected?: any }>, expectedSnapshots?: string[] | null, guardToken?: string, options?: { stopSteps?: string[], by?: 'ai' | 'agent', trace?: boolean }) => Promise<any[]>} answer
+ * @property {typeof import('./src/kit/guard.js').answerEdits} answerEdits
+ * @property {typeof import('./src/kit/units.js').listed} listed
+ * @property {typeof import('./src/kit/units.js').unitList} unitList
+ * @property {typeof import('./src/kit/units.js').unitListsNow} unitListsNow
+ * @property {typeof import('./src/kit/units.js').unitFormsNow} unitFormsNow
+ * @property {typeof import('./src/kit/marks.js').markKey} markKey
+ * @property {typeof import('./src/kit/marks.js').reveal} reveal
+ * @property {typeof import('./src/kit/marks.js').aiBanner} aiBanner
+ * @property {typeof import('./src/kit/marks.js').clear} clear
+ * @property {typeof import('./src/kit/capture.js').readBack} readBack
+ * @property {typeof import('./src/kit/capture.js').present} present
+ * @property {typeof import('./src/kit/capture.js').capture} capture
+ * @property {typeof import('./src/kit/capture.js').decisionSnapshot} decisionSnapshot
+ * @property {typeof import('./src/kit/dom.js').receipt} receipt
+ * @property {typeof import('./src/kit/dom.js').signature} signature
+ * @property {typeof import('./src/kit/dom.js').stepKey} step
+ * @property {typeof import('./src/kit/adapter.js').pageBusy} busy
+ */
+
+/**
+ * `globalThis.__raterFieldKey` (src/content/field-key.js): the function that names a field, with its
+ * helpers on it.
+ * @typedef {((el: any, options?: { q?: string | number | null, radio?: boolean }) => string) & {
+ *   version: number, build: string,
+ *   rowKeyBase: (key: string) => string | null,
+ *   legacyKey: (el: any, options?: { q?: string | number | null }) => string | null,
+ *   dataName: (el: any) => string | null,
+ *   ref: (el: any) => string | null,
+ * }} FieldKeyReader
+ */
+
+
+/**
+ * One frame's answer to a call of the kit (runKit): what the injected function returned there, or
+ * null where the frame had no kit (a new document) or the function returned nothing.
+ * @template R
+ * @typedef {{ frameId: number, documentId?: string, result: Awaited<R> | null }} KitFrameResult
+ */
+
+/**
+ * One question's change as the recorder (src/content/recorder.js) reports it, in a `field_changes`
+ * message. `agent`: made by the agent's own hand, not the page or a fill.
+ * @typedef {object} RecorderChange
+ * @property {string} key
+ * @property {string | null} q
+ * @property {string} label
+ * @property {string} kind
+ * @property {any} combo
+ * @property {true} [date]
+ * @property {string} before
+ * @property {string} after
+ * @property {boolean} agent
+ */
+
+/**
+ * What the usage recorder says to the panel about the page it runs in, one shape per `event`
+ * (recorder.js `send`; the panel's onRecorderMessage, noteStep and noteLiveItems read them). `step` is
+ * the step on screen as the recorder reads it; `forms` the unit forms on screen (the kit's
+ * unitFormsNow), which only GEICO's page draws. A `recorder_error` names no page, and the events with
+ * no step say `step?: undefined`, so a listener may read it from any of them.
+ * @typedef {{ event: 'page_view', page: string, from: string | null, step?: string | null, fields: number, title?: string }
+ *   | { event: 'field_changes', page: string, step?: string | null, forms: ReturnType<typeof import('./src/kit/units.js').unitFormsNow> | null, changes: RecorderChange[] }
+ *   | { event: 'new_fields', page: string, step?: string | null, keys: string[] }
+ *   | { event: 'removed_fields', page: string, step?: undefined, keys: string[] }
+ *   | { event: 'new_messages', page: string, step?: undefined }
+ *   | { event: 'list_shown', page: string, step?: string | null }
+ *   | { event: 'step_shown', page: string, step: string }
+ *   | { event: 'agent_click', page: string, step?: string | null, text: string, forms?: ReturnType<typeof import('./src/kit/units.js').unitFormsNow> | null }
+ *   | { event: 'recorder_error', page?: undefined, step?: undefined, message: string, stack: string }} RecorderEvent
+ */
+
+/**
+ * A message of the extension's own that reaches the side panel through chrome.runtime.sendMessage,
+ * told apart by `ra` (and then `event`): the recorder's events (`usage`), a developer recording's
+ * batches of trace events (`trace`) and the panel copies' word to each other (`panel`: Pop out and
+ * Dock). Each listener (sidepanel.js) answers the `ra` it knows and leaves the rest.
+ * @typedef {({ ra: 'usage' } & RecorderEvent)
+ *   | { ra: 'trace', events: any[], dropped: number, v: number, recorder: number | null }
+ *   | { ra: 'panel', event: 'opened', id: string, at: number, popped: boolean }
+ *   | { ra: 'panel', event: 'handoff', id: string, to: string, intakeId: string | null, tabSteps: any[], stopScreens: any[], quoteStates: any[], layoutReadyTabs: number[] }} PanelMessage
+ */
+
+/**
+ * The part of chrome.runtime.MessageSender the panel's listeners read: the tab and frame a message came from.
+ * @typedef {{ tab?: Partial<chrome.tabs.Tab>, frameId?: number }} MessageSource
+ */
+
+/**
+ * A command the panel sends to a tab's page scripts (chrome.tabs.sendMessage): the recorder's pause
+ * and resume around a fill, and the stop of a developer recording's trace.
+ * @typedef {{ ra: 'recorder', cmd: 'pause' | 'resume' } | { ra: 'trace', cmd: 'stop' }} PageMessage
+ */
+
+/**
+ * What the extension keeps under a fixed key of chrome.storage.local, by key. Each key has one reader
+ * and writer module (the comments there say why and for how long), and a key that isn't here (the
+ * per-tab `doneActions:`, `unitForms:` and `keptWork:` records, whose key is built) is read where it
+ * is made. A stored shape changes only through a migration (src/storage-version.js). A get
+ * or set casts what it reads or writes to `Partial<StoredLocal>`, so a value under one of these keys
+ * is checked against it; nothing here runs.
+ * @typedef {object} StoredLocal
+ * @property {any[]} usageLog  the events not yet uploaded, as logged (sidepanel/usage-log.js; also its `usage_lost` marker, which UsageEvent leaves out)
+ * @property {any[]} usageRejected  the events the server refused, each with its `rejectedBecause`
+ * @property {number} usageSeq  the last event number of this computer
+ * @property {string} usageInstall  this copy's random id
+ * @property {Record<string, any>} settings  the panel's switches and the agent's initials
+ * @property {number} storageVersion  the stored data's version (src/storage-version.js)
+ * @property {string} whatsNewSeen  the newest version whose notes were said
+ * @property {string} updateReady  a downloaded version waiting for the extension to reload
+ * @property {{ left?: number, top?: number, width?: number, height?: number }} panelWindow  the popped-out window's last bounds
+ * @property {Record<string, number>} captureCounts  a developer capture's next number, per scenario
+ * @property {any[]} aiPendingDecisions  AI decisions awaiting the agent's approval, as fingerprints
+ * @property {string[]} testIntakes  intakes marked as a test run, newest last
+ * @property {any[]} agentEditedKeys  the keys the agent edited, scoped to an intake and tab
+ * @property {Record<string, number>} intakesSeen  when each intake (by fingerprint) was last loaded
+ * @property {number} keptWorkClear  a Clear of kept work that failed, and the time it covers
+ * @property {unknown} agentDefaults  the agent's defaults profiles, read whole (a shape it doesn't know is none)
+ * @property {boolean} agentDefaultsHidden  the developer hid the agent-defaults feature in this copy
+ */
