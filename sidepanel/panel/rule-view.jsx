@@ -1,7 +1,7 @@
 // The header's 2px progress rule in React: decorative width from what renderSite assigns to
 // state.siteTrack (done steps over total steps). The context line above carries the words.
 // One part of the panel; sidepanel.js mounts it (mountSiteRule).
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';

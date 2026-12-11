@@ -13,7 +13,7 @@
 // AI key never go into the panel's state.
 // One part of the panel; sidepanel.js mounts it (mountSettings, mountRecordingLine).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';

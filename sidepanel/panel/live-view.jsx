@@ -6,7 +6,7 @@
 // in place of the report while a fill on the tab in front runs.
 // One part of the panel; sidepanel.js mounts it (mountLive).
 import { memo, useLayoutEffect, useRef } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';
 import { fillShown, liveEntries, liveSource, phaseSaid } from './live.js';
