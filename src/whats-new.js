@@ -8,6 +8,13 @@
 
 /** @type {Record<string, string[]>} version (x.y.z) -> its lines, in the order said */
 const WHATS_NEW = {
+  '0.9.50': [
+    "On a page that isn't a rater, the panel says so instead of No access.",
+    "Intake answers like '6 months' in a number box are left for you, with a note.",
+    'GEICO keeps a list pick you made yourself when the page fills again.',
+    'If part of the panel breaks, it shows a Reload panel card, not a blank.',
+    'Keyboard focus rings show in full on every panel button.',
+  ],
   '0.9.49': [
     'The carrier and class suggestion card after intake is gone.',
   ],
