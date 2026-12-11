@@ -8,6 +8,13 @@
 
 /** @type {Record<string, string[]>} version (x.y.z) -> its lines, in the order said */
 const WHATS_NEW = {
+  '0.9.50': [
+    "A board lists this client's rater tabs; Open all raters opens each rater.",
+    'AI quote warnings check only answers the panel or you put in: fewer false ones.',
+    "Shorter panel text, and a page that isn't a rater says so, not No access.",
+    "'6 months' in a number box is left for you; GEICO keeps list picks you made.",
+    'A broken panel part shows a Reload card; keyboard focus rings show in full.',
+  ],
   '0.9.49': [
     'The carrier and class suggestion card after intake is gone.',
   ],
