@@ -153,3 +153,51 @@ test('parseExport handles empty exports and rejects non-object JSON with the 1-b
   assert.deepEqual(parseExport(''), { byDay: new Map(), events: 0 });
   assert.throws(() => parseExport(`${evLine('a', '2026-10-01')}\n\nnull\n`), /line 3/i);
 });
+
+// Scout review 2026-12-11: the pull read the whole export as one string, which fails near 512 MB.
+// It reads the stream a line at a time, from the real server (gzipped), and checks its size.
+test('logs-pull reads the real server\'s gzipped export as a stream and writes each day', async () => {
+  const { createServer } = await import('../server/index.mjs');
+  const dataDir = tmp();
+  const eventsDir = path.join(dataDir, 'events');
+  fs.mkdirSync(eventsDir, { recursive: true });
+  const days = { '2026-10-01': 2, '2026-10-02': 2500 };
+  for (const [day, n] of Object.entries(days)) fs.writeFileSync(path.join(eventsDir, `${day}.jsonl`), Array.from({ length: n }, (_, i) => `${evLine(`${day}-${i}`, day)}\n`).join(''));
+  // createServer's inferred options type leaves out dataDir (no default); it is required.
+  const server = createServer(/** @type {any} */ ({ dataDir, adminToken: 'secret' }));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const addr = server.address();
+  assert.ok(addr && typeof addr === 'object');
+  try {
+    const out = tmp();
+    const r = await runPull(`http://127.0.0.1:${addr.port}`, ['--out', out]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^2502 events .*\(2 days\)/);
+    for (const [day, n] of Object.entries(days)) {
+      assert.equal(fs.readFileSync(path.join(out, 'events', `${day}.jsonl`), 'utf8'), fs.readFileSync(path.join(eventsDir, `${day}.jsonl`), 'utf8'), `${day}: ${n} events as the server keeps them`);
+    }
+  } finally {
+    await new Promise((resolve) => server.close(() => resolve(undefined)));
+  }
+});
+
+test('logs-pull refuses an export cut off at a line\'s end (fewer bytes than the server said) and writes nothing', async () => {
+  const out = tmp();
+  const whole = `${evLine('a', '2026-10-01')}\n${evLine('b', '2026-10-02')}\n`;
+  const cut = `${evLine('a', '2026-10-01')}\n`;
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/x-ndjson', 'x-export-bytes': String(Buffer.byteLength(whole)) });
+    res.end(cut);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const addr = server.address();
+  assert.ok(addr && typeof addr === 'object');
+  try {
+    const r = await runPull(`http://127.0.0.1:${addr.port}`, ['--out', out]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /cut off: \d+ of \d+ bytes/);
+    assert.ok(!fs.existsSync(path.join(out, 'events')) || fs.readdirSync(path.join(out, 'events')).length === 0, 'nothing written');
+  } finally {
+    await new Promise((resolve) => server.close(() => resolve(undefined)));
+  }
+});
