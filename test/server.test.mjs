@@ -305,8 +305,6 @@ test('export: streamed in day order, gzipped when asked, with the bytes it holds
     const zipped = await new Promise((resolve, reject) => {
       http.get(`${base}/v1/export`, { headers: { authorization: 'Bearer admin', 'accept-encoding': 'gzip' } }, (res) => {
         const chunks = [];
-        // The last day grows while the export is sent: what is sent stops where it stood.
-        res.once('data', () => fs.appendFileSync(path.join(eventsDir, '2026-10-02.jsonl'), line('late', '2026-10-02')));
         res.on('data', (c) => chunks.push(c));
         res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
       }).on('error', reject);
@@ -316,6 +314,38 @@ test('export: streamed in day order, gzipped when asked, with the bytes it holds
     assert.equal(zipped.headers['x-export-bytes'], String(bytes));
     assert.ok(zipped.body.length < bytes / 5, `gzipped ${zipped.body.length} of ${bytes} bytes`);
     assert.equal(zlib.gunzipSync(zipped.body).toString('utf8'), line('a', '2026-10-01') + big);
+  });
+});
+
+// The review of #673: a day that grows while it is being sent is sent as it stood when the export
+// began. The client stops reading at its first chunk, so the server's read of a large day waits on
+// it; the day grows then, and what arrives must stop where the export's size said.
+test('export: a day file that grows mid-export is sent only up to its size when the export began', async () => {
+  const dataDir = tmp();
+  const eventsDir = path.join(dataDir, 'events');
+  fs.mkdirSync(eventsDir, { recursive: true });
+  const line = (id) => `${JSON.stringify({ id, receivedAt: '2026-10-02T12:00:00Z', type: 'page_view', pad: crypto.randomBytes(48).toString('hex') })}\n`;
+  const day = path.join(eventsDir, '2026-10-02.jsonl');
+  // About 8 MB: far more than the socket and stream buffers hold while the client is paused.
+  fs.writeFileSync(day, Array.from({ length: 50_000 }, (_, i) => line(`e${i}`)).join(''));
+  const before = fs.readFileSync(day);
+  await withServer({ dataDir, adminToken: 'admin' }, async ({ base }) => {
+    const got = await new Promise((resolve, reject) => {
+      http.get(`${base}/v1/export`, { headers: { authorization: 'Bearer admin' } }, (res) => {
+        const chunks = [];
+        res.once('data', () => {
+          res.pause();
+          fs.appendFileSync(day, line('late'));
+          setTimeout(() => res.resume(), 50);
+        });
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+        res.on('error', reject);
+      }).on('error', reject);
+    });
+    assert.equal(got.headers['x-export-bytes'], String(before.length));
+    assert.equal(got.body.length, before.length);
+    assert.ok(got.body.equals(before), 'the late line is not sent');
   });
 });
 
