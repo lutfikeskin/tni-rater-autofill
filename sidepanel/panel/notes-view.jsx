@@ -6,7 +6,7 @@
 // drawn into the report as renderReport (fill.js) builds it.
 // One part of the panel; sidepanel.js mounts the notes (mountNote, mountLoadError), renderReport a
 // report's head (headHost).
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';

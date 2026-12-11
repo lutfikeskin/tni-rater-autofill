@@ -5,7 +5,7 @@
 import * as usage from './usage-log.js';
 import { canRecord } from '../src/recording.js';
 import { inExtension, popped } from './panel/env.js';
-import { $, FILLS_HELD_NOTE, fillsHeld, migrateStoredData, restoreAiPending, state, storageSaid, store, forgetKeptWork, keptWorkCleared, forgetJournals, whenFrameLate } from './panel/core.js';
+import { $, FILLS_HELD_NOTE, fillsHeld, logCrash, migrateStoredData, restoreAiPending, state, storageSaid, store, forgetKeptWork, keptWorkCleared, forgetJournals, whenFrameLate } from './panel/core.js';
 import { loadFile, logProfile, logSettings, markTestRun, save } from './panel/intake.js';
 import { closeSettings, firstView, jumpTo, openSettings, pickUnit, render, setAllAnswers, setChecksAll, setFilter, setView, showEmpty } from './panel/record.js';
 import { onTabUpdated, refreshTab } from './panel/tab.js';
@@ -18,6 +18,7 @@ import { renderUsage, settingsActs, uploadNow, wireUsage } from './panel/usage-p
 import { PDF_FOCUS_ZOOM, PDF_ZOOMS, askFile, clearClient, clientNote, closeDetails, closePdf, drawPdf, newQuote, noteStep, openDetails, openPdf, openPdfInTab, pdfPage, pdfPan, pdfZoom, workSaid } from './panel/pdf-view.js';
 import { announceCopy, dock, keepPlace, onPanelMessage, popOut } from './panel/window.js';
 import { mountLive } from './panel/live-view.jsx';
+import { onViewCrash } from './panel/panel-root.jsx';
 import { mountDock, mountSteps } from './panel/steps-view.jsx';
 import { mountScreen } from './panel/screen-view.jsx';
 import { mountFeed } from './panel/feed-view.jsx';
@@ -42,6 +43,15 @@ import { showWhatsNew } from './panel/whats-new.js';
 import { showUpdateReady } from './panel/update-ready.js';
 import { overlayKey } from './panel/overlay-keys.js';
 import { flushSync } from 'react-dom';
+
+// A part of the panel that throws while drawing shows its own card (panel-root.jsx); the crash is
+// logged like any other the panel didn't catch, named by the part.
+onViewCrash((error, part) => {
+  const err = error instanceof Error ? error : new Error(String(error));
+  const named = new Error(`view ${part}: ${err.message}`);
+  if (err.stack) named.stack = err.stack;
+  logCrash(named);
+});
 
 // ---------------------------------------------------------------------------------------------
 // Wiring
