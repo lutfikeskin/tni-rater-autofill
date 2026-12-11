@@ -51,11 +51,12 @@ export function toInt(v) {
   return m ? Number(m[1]) : null;
 }
 
-// A year box: exactly one four-digit year ("2019"), else null. Not "since 2019", "2019/2020" or
-// "10 yrs": the caller keeps that text as written, for the agent. The bounds are the box's own.
+// A year box: exactly one four-digit year ("2019", or "2019." as a sentence ends), else null. Not
+// "since 2019", "2019/2020" or "10 yrs": the caller keeps that text as written, for the agent. The
+// bounds are the box's own.
 export function toYear(v) {
-  const s = clean(typeof v === 'number' ? String(v) : v);
-  return s != null && /^\d{4}$/.test(s) ? Number(s) : null;
+  const m = clean(typeof v === 'number' ? String(v) : v)?.match(/^(\d{4})\.?$/);
+  return m ? Number(m[1]) : null;
 }
 
 // A years-count box: one whole number, with a unit word after it ("5", "5 years", "1 yr"), else

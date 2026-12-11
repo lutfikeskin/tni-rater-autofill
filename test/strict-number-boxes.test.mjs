@@ -39,7 +39,7 @@ test('the strict readers', () => {
   const { toYear, toYears } = parse;
   for (const [v, n] of [['5', 5], ['5 years', 5], ['5 Years', 5], ['1 yr', 1], ['2 yrs', 2], ['1 year', 1], [' 12 ', 12], [7, 7], ['5 years.', 5], ['1 yr.', 1]]) assert.equal(toYears(v), n, String(v));
   for (const v of ['6 months', '18 mos', '3-5', '10+', '5+ years', 'since 2019', 'less than 1', '2 3', '1.5', 'about 5', '', 'N/A', null]) assert.equal(toYears(v), null, String(v));
-  for (const [v, n] of [['2019', 2019], [' 2019 ', 2019], [2019, 2019]]) assert.equal(toYear(v), n, String(v));
+  for (const [v, n] of [['2019', 2019], [' 2019 ', 2019], [2019, 2019], ['2019.', 2019]]) assert.equal(toYear(v), n, String(v));
   for (const v of ['since 2019', '2019/2020', '10 yrs', '19', '20199', '2019-2020', '2019.0', '', 'N/A', null]) assert.equal(toYear(v), null, String(v));
 });
 
@@ -126,6 +126,22 @@ test('personal auto: a vehicle year "2019/2020" is not read as 2019 (its "isn\'t
   const { record, warnings } = at('2019/2020');
   assert.equal(record.vehicles[0].year, null);
   assert.ok(warnings.some((w) => w.code === 'vehicle-year.invalid' && w.path === 'vehicles[0].year' && w.msg.includes('"2019/2020" isn\'t a year')), JSON.stringify(warnings));
+});
+
+// The same first-digits reading in personal auto's year licensed: "2015/2016" was 2015 and "10 yrs"
+// was 10, which GEICO PA's license-history answer and Progressive PA's years-licensed band read.
+test('personal auto: a year licensed that isn\'t one four-digit year stays as written, the agent\'s', () => {
+  const at = (yearLicensed) => /** @type {any} */ (readIntake({ ...personal, drv_year_licensed_1: yearLicensed }, { today: new Date('2026-11-23') }));
+  assert.equal(at('2010').record.drivers[0].yearLicensed, 2010);
+  assert.equal(at('2010.').record.drivers[0].yearLicensed, 2010);
+  for (const text of ['2015/2016', '10 yrs', '10', 'since 2015']) {
+    const { record, warnings } = at(text);
+    assert.equal(record.drivers[0].yearLicensed, text, `${text}: kept as written`);
+    assert.ok(warnings.some((w) => w.code === 'year-licensed.invalid' && w.path === 'drivers[0].yearLicensed' && w.msg.includes(`"${text}" isn't a year`)), text);
+  }
+  const none = at('N/A');
+  assert.equal(none.record.drivers[0].yearLicensed, null);
+  assert.ok(!none.warnings.some((w) => w.code === 'year-licensed.invalid'), 'no digit: blank, as before');
 });
 
 test('checkHolds follows the strict readers', () => {
