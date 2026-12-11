@@ -1522,7 +1522,8 @@
  * @property {Set<number>} [workspaceDirty]  claimed tabs that navigated or drew new questions since their last turn
  * @property {import('./sidepanel/panel/tiled-workspace.js').WorkspaceInbox} [workspaceInbox]  unsettled questions and approvals across all claimed tabs
  * @property {boolean} [boardInboxOpen]  whether the unified workspace inbox is expanded
- * @property {Record<number, { run: string, carrier: string, page: string | null, started: number, stopping: boolean }>} [fillingTabs]  tabs currently filling concurrently in the experimental tiled workspace
+ * @property {Record<number, { run: string, carrier: string, page: string | null, started: number, stopping: boolean, phase?: { name: string, what?: string } | null, filled?: number, judged?: number, seen?: number }>} [fillingTabs]  tabs currently filling concurrently in the experimental tiled workspace
+ * @property {Record<number, { status: string, retrying?: boolean }>} [watchingTabs]  tabs currently waiting for a post-Continue SPA step in the experimental tiled workspace
  * @property {any} [layoutLatest]
  * @property {number} [layoutErrors]
  * @property {Set<string>} [layoutErrorsLogged]

@@ -185,9 +185,14 @@ function noteQuoteTab(tabId, url) {
     return;
   }
   state.quoteTabs.add(tabId);
+  // A tab opened by a logo or Open all raters that reached a quote page other than the one opened
+  // releases its portal hold even when not in front (tiled workspace windows).
+  const opened = state.portalTabs.get(tabId);
+  const released = opened !== undefined && placeOf(url) !== opened;
+  if (released) state.portalTabs.delete(tabId);
   // Not entering a quote: what a start click showed of the tab is no one's evidence any more, and is
   // never kept for a later arrival.
-  if (!state.quoteEntries.has(tabId)) { state.quoteStarts.delete(tabId); return; }
+  if (!state.quoteEntries.has(tabId)) { state.quoteStarts.delete(tabId); if (released) persist(); return; }
   // Into a quote from there: it was started with the intake loaded now (none: no one's).
   state.quoteEntries.delete(tabId);
   const intakeId = currentIntake();
@@ -306,12 +311,13 @@ async function openPortal(url, { active = true } = {}) {
 async function openAllRaters(raters) {
   for (const r of raters) if (r.display?.portalUrl) await openPortal(r.display.portalUrl, { active: false });
 }
-// Whether automatic fills wait on the tab (the tab in front's address; another tab's stays held).
+// Whether automatic fills wait on the tab (the tab in front's address, or its last known address
+// from Chrome when tiled workspace watches another window).
 /** @param {number | undefined} [tabId] */
 function portalHold(tabId = state.tab?.id) {
   const opened = state.portalTabs.get(tabId);
   if (opened === undefined) return false;
-  const url = tabId === state.tab?.id ? state.tab?.url : null;
+  const url = tabId === state.tab?.id ? state.tab?.url : state.tabUrls.get(tabId);
   if (url && quotePage(url) && placeOf(url) !== opened) { state.portalTabs.delete(tabId); persist(); return false; }
   return true;
 }

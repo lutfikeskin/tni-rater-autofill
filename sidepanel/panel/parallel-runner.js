@@ -11,19 +11,22 @@ import { unitListSpecs, unitMissing, unitToAdd } from '../../src/units.js';
 import { knownStep } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { inExtension } from './env.js';
-import { keepJournal, persistDoneActions, retireAiOrigins, state, switchOn } from './core.js';
+import { keepJournal, persistDoneActions, persistAgentKeys, retireAiOrigins, state, switchOn } from './core.js';
 import { firstUnits } from './intake.js';
 import { planFor } from './plan-for.js';
-import { ensureRecorderOn, pageOf, tellRecorder } from './usage.js';
-import { fillContext, fillOptions, fillProblem, fillTimeline, flushFrameTimeouts, logFill, logFillError, rememberFill, renderBoard, renderSite, tabMaps } from './coordinator.js';
-import { assistAfterFill, noteMissingUnit, renderReport, runKit } from './fill.js';
+import { ensureRecorderOn, pageOf, samePage, tellRecorder } from './usage.js';
+import { fillContext, fillOptions, fillProblem, fillTimeline, flushFrameTimeouts, logFill, logFillError, rememberFill, renderBoard, renderDock, renderSite, stopFill, tabMaps } from './coordinator.js';
+import { assistAfterFill, continuedKey, noteMissingUnit, openFillDocument, renderReport, runKit } from './fill.js';
 import { fillErrorMessage, staleFill } from './fill-checks.js';
-import { fillSkip, fillSkipBy, hasAgentPageEdit, tabStep } from './scope.js';
+import { changeScopes, fillSkip, fillSkipBy, hasAgentPageEdit, pageEditScopes, tabStep } from './scope.js';
 import { quoteFinished, stopNoteFor } from './report-model.js';
+import { leftOf } from './report-rows.js';
 import { pendingAi } from './assistant.js';
 import { defaultsHold } from './agent-defaults/store.js';
-import { bindQuoteTab, noteTabUrl, releasePortal } from './quote-owner.js';
+import { bindQuoteTab, noteQuoteClick, noteTabUrl, releasePortal } from './quote-owner.js';
+import { attachRecordedTab, noteParallelFill } from './dev-recording.js';
 import {
+  clearAttemptCooldowns,
   fillAllCandidates,
   getAttemptCooldowns,
   getLastScheduledTabId,
@@ -31,12 +34,39 @@ import {
   recordWorkspaceAttempt,
   scheduleWorkspaceTick,
   setTabFilling,
+  setTabWatching,
+  setWorkspaceAutoRun,
+  stopAllParallelTabs,
+  stopParallelTab,
 } from './tiled-workspace.js';
 
 /** @import { CarrierConfig } from '../../types.js' */
 
 /** @param {CarrierConfig} carrier @param {string} url */
 const onQuoteUrl = (carrier, url) => !carrier.autoFillUrl || carrier.autoFillUrl.test(url);
+
+/** Active per-tab post-Continue signature watchers (`tabId -> { cancelled: boolean }`). */
+const stepWatchers = new Map();
+
+/** Cancels any active post-Continue step watcher for `tabId`. @param {number} tabId */
+function cancelParallelWatcher(tabId) {
+  const token = stepWatchers.get(tabId);
+  if (token) {
+    token.cancelled = true;
+    stepWatchers.delete(tabId);
+  }
+  setTabWatching(tabId, null);
+}
+
+/** Cancels all active post-Continue step watchers across every tab. */
+function cancelAllParallelWatchers() {
+  for (const [id, token] of stepWatchers.entries()) {
+    token.cancelled = true;
+    setTabWatching(id, null);
+  }
+  stepWatchers.clear();
+  if (state.watchingTabs && Object.keys(state.watchingTabs).length) state.watchingTabs = {};
+}
 
 /**
  * Checks whether `tabId` has an undismissed quote-state mismatch against the active intake.
@@ -48,6 +78,130 @@ function tabStateMismatch(tabId) {
   if (!stateMismatch(qs.code, state.intake.record)) return false;
   const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
   return !(qs.dismissed && intakeId && qs.dismissed === intakeId);
+}
+
+/**
+ * Per-tab mirror of `unitArrival` (`fill.js`) for background tiled tabs so Progressive's
+ * driver/trailer/vehicle list transitions record completion in `maps.doneActions`.
+ * @param {CarrierConfig} carrier
+ * @param {string} from
+ * @param {string} page
+ * @param {any} maps
+ * @param {number} tabId
+ */
+function noteUnitArrivalForTab(carrier, from, page, maps, tabId) {
+  let changed = false;
+  for (const [unitPage, listPage, list, marker] of /** @type {const} */ ([
+    [carrier?.driverPage, carrier?.driverList, 'drivers', 'driverEntered'],
+    [carrier?.trailerPage, carrier?.trailerList, 'trailers', 'trailerEntered'],
+  ])) {
+    if (!unitPage || from !== unitPage || page !== listPage) continue;
+    const named = maps.unitNamed?.list === list && maps.unitNamed.page === unitPage ? maps.unitNamed : null;
+    const index = named ? named.index : (maps.active?.[list] ?? 0);
+    if (index != null) {
+      maps.doneActions.add(`${marker}:${index}`);
+      changed = true;
+    }
+    if (named) maps.unitNamed = null;
+  }
+  if (carrier?.vehicleList && page === carrier.vehicleList && carrier.vehiclePages?.includes(from)) {
+    maps.doneActions.add(`vehicleReturned:${maps.active?.vehicles ?? 0}`);
+    changed = true;
+  }
+  if (changed) persistDoneActions(tabId, maps.doneActions);
+}
+
+/**
+ * Parallel counterpart of `watchNextStep` (`fill.js`) for single-URL SPA raters (AmWINS, GEICO,
+ * Progressive inline steps). Polls `kit.signature()` every 150ms on `tabId` until three agreeing
+ * changed reads confirm the next step arrived, then launches `fillTabParallel`. Retries Continue
+ * once after ~6s when `carrier.continueRetry !== false` and pauses with a clear notice if stuck.
+ * @param {CarrierConfig} carrier
+ * @param {string} page
+ * @param {string} before
+ * @param {string | null} doneKey
+ * @param {string | null} run
+ * @param {any} ctx
+ */
+async function watchNextStepParallel(carrier, page, before, doneKey, run, ctx) {
+  const tabId = ctx.tabId;
+  if (!Number.isInteger(tabId)) return;
+  if (!switchOn('autoFollowUps', 'auto-followups') && !switchOn('autoPages', 'auto-pages')) return;
+  cancelParallelWatcher(tabId);
+  const token = { cancelled: false };
+  stepWatchers.set(tabId, token);
+  setTabWatching(tabId, { status: 'Waiting for next step\u2026' });
+
+  let last = null;
+  let same = 0;
+  let unchanged = 0;
+  const retries = carrier.continueRetry !== false;
+  const patience = retries ? 40 : 120;
+  const maxReads = retries ? 200 : 400;
+
+  try {
+    for (let i = 0; i < maxReads; i++) {
+      await new Promise((r) => setTimeout(r, 150));
+      if (token.cancelled || staleFill(ctx) || !state.intake || !state.tiledOn || !state.workspaceAutoRun || state.closing || state.resetting) return;
+      const maps = tabMaps(tabId);
+      if (maps.autoPaused) return;
+      const knownUrl = state.tabUrls.get(tabId);
+      if (knownUrl && pageOf(knownUrl) !== page) return;
+
+      let now = null;
+      try {
+        const results = await runKit(tabId, carrier, () => {
+          const kit = globalThis.__raterKit;
+          return !kit || kit.busy() ? null : kit.signature();
+        }, [], [0]);
+        now = results.find((r) => r.frameId === 0)?.result ?? null;
+      } catch { return; }
+
+      if (token.cancelled || staleFill(ctx) || !state.intake || !state.tiledOn || !state.workspaceAutoRun) return;
+      const afterUrl = state.tabUrls.get(tabId);
+      if (afterUrl && pageOf(afterUrl) !== page) return;
+
+      same = now === last ? same + 1 : 0;
+      last = now;
+      const busy = !!state.fillingTabs?.[tabId] || (!!state.filling && state.fillingFor?.tabId === tabId);
+      if (now != null && now !== before && same >= 2) {
+        clearAttemptCooldowns(tabId);
+        if (busy) {
+          state.workspaceDirty?.add(tabId);
+          scheduleWorkspaceTick(200);
+        } else {
+          void fillTabParallel(tabId, { auto: 'page' });
+        }
+        return;
+      }
+
+      unchanged = now != null && now === before ? unchanged + 1 : 0;
+      if (retries && unchanged >= patience && doneKey && !busy && !maps.advanceRetried.has(doneKey)) {
+        maps.advanceRetried.add(doneKey);
+        maps.doneSteps.delete(doneKey);
+        keepJournal(tabId, { dropped: [`step:${doneKey}`] });
+        clearAttemptCooldowns(tabId);
+        setTabWatching(tabId, { status: 'Retrying Continue\u2026', retrying: true });
+        void fillTabParallel(tabId, { auto: 'page', retried: doneKey });
+        return;
+      }
+      if (unchanged >= patience && doneKey && !busy && (!retries || maps.advanceRetried.has(doneKey))) {
+        maps.autoPaused = true;
+        keepJournal(tabId);
+        fillProblem({ tabId, page, carrier }, "Continue didn't take: click it yourself.");
+        renderBoard();
+        if (!carrier.practice) {
+          usage.log({ type: 'fill_error', carrier: carrier.id, page, ...(run ? { run } : {}), auto: 'page', error: 'continue did not take' });
+        }
+        return;
+      }
+    }
+  } finally {
+    if (stepWatchers.get(tabId) === token) {
+      stepWatchers.delete(tabId);
+      setTabWatching(tabId, null);
+    }
+  }
 }
 
 /**
@@ -116,9 +270,9 @@ async function pickUnitForTab(carrier, page, ctx, maps) {
 /**
  * Runs one isolated, guarded fill on `tabId` concurrently with any other tabs in `state.fillingTabs`.
  * @param {number} tabId
- * @param {{ auto?: boolean | string, asked?: boolean }} [opts]
+ * @param {{ auto?: boolean | string, asked?: boolean, retried?: string | false }} [opts]
  */
-async function fillTabParallel(tabId, { auto = 'page', asked = false } = {}) {
+async function fillTabParallel(tabId, { auto = 'page', asked = false, retried = false } = {}) {
   if (!inExtension || !state.tiledOn || !state.intake || state.closing || state.resetting || state.newQuoteFailed) return;
   if (!Number.isInteger(tabId)) return;
   if (state.fillingTabs?.[tabId] || (state.filling && state.fillingFor?.tabId === tabId)) return;
@@ -153,17 +307,29 @@ async function fillTabParallel(tabId, { auto = 'page', asked = false } = {}) {
 
   // Re-check lock after the async chrome.tabs.get above.
   if (state.fillingTabs?.[tabId] || (state.filling && state.fillingFor?.tabId === tabId)) return;
+  cancelParallelWatcher(tabId);
 
-  const ctx = fillContext({ tabId, carrier, page, tabUrl: url, auto, overwrite: false, asked });
+  const ctx = /** @type {any} */ (fillContext({ tabId, carrier, page, tabUrl: url, auto, overwrite: false, asked }));
+  if (retried) ctx.retried = retried;
   ctx.active = { ...(maps.active ?? firstUnits()) };
   const started = Date.now();
   setTabFilling(tabId, { run: ctx.run, carrier: carrier.id, page, started, stopping: false });
   recordWorkspaceAttempt(tabId, page, state.tabSteps.get(tabId));
   renderBoard();
+  if (state.tab?.id === tabId) renderDock();
 
   let assistFrames = null;
   let shouldRecheck = false;
+  let fillNoted = false;
+  /** @type {{ before: string, doneKey: string | null } | null} */
+  let watchStep = null;
+  let delayedWakeMs = 0;
+  const stopProgress = watchParallelProgress(tabId, carrier, ctx.run);
+
   try {
+    if (state.recording && !state.recording.stopping) await attachRecordedTab(tabId, carrier);
+    noteParallelFill(tabId, { on: true, what: 'fill' });
+    fillNoted = true;
     await ensureRecorderOn(tabId, carrier);
     await tellRecorder('pause', tabId);
     await retireAiOrigins({ tabId, tabUrl: url, intake: ctx.intake, carrier });
@@ -180,6 +346,7 @@ async function fillTabParallel(tabId, { auto = 'page', asked = false } = {}) {
 
     const freshTab = await chrome.tabs.get(tabId).catch(() => null);
     if (!freshTab?.url || pageOf(freshTab.url) !== page) {
+      clearAttemptCooldowns(tabId);
       state.workspaceDirty?.add(tabId);
       shouldRecheck = true;
       return;
@@ -203,6 +370,7 @@ async function fillTabParallel(tabId, { auto = 'page', asked = false } = {}) {
     const results = await runKit(tabId, carrier, (p, o) => globalThis.__raterKit?.fill(p, o), [plan, options]);
     if (staleFill(ctx)) return;
     if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) {
+      clearAttemptCooldowns(tabId);
       state.workspaceDirty?.add(tabId);
       shouldRecheck = true;
       return;
@@ -213,11 +381,31 @@ async function fillTabParallel(tabId, { auto = 'page', asked = false } = {}) {
     noteMissingUnit(results, ctx);
     const frames = results.map((r) => r.result).filter(Boolean);
     if (frames.some((f) => f.fields > 0 || f.actions?.length)) maps.autoPages.add(page);
+    const wasUnreadRetried = !!maps.unreadRetried;
     const retrying = rememberFill(frames, ctx);
     const stopped = !!state.fillingTabs?.[tabId]?.stopping && frames.some((f) => f.halted);
     renderReport(frames, { ...ctx, plan, retrying, leftOut: !!results.leftOut, stopped });
+    const doneKey = continuedKey(frames, page, carrier, ctx.active);
+    if (ctx.retried && doneKey !== ctx.retried) ctx.retried = false;
     logFill(ctx, frames, results, started, plan);
-    if (frames.some((f) => f.advanced) || retrying) shouldRecheck = true;
+
+    // Post-fill bookkeeping & continuation (mirrors `afterFill` in fill.js for parallel tabs).
+    openFillDocument(frames, { carrier, tabUrl: url });
+    if (doneKey) maps.doneSteps.add(doneKey);
+
+    const clicked = frames.some((f) => f.actions?.some((a) => !a.failed && !a.halted));
+    const advanced = frames.find((f) => f.advanced && f.signatureBefore != null);
+    const moved = frames.some((f) => f.navigatedTo || f.advanced || f.halted);
+    const unreadRetry = !wasUnreadRetried && !!maps.unreadRetried && frames.some((f) => f.halted && f.stepUnread);
+
+    if (advanced && !maps.autoPaused) {
+      watchStep = { before: advanced.signatureBefore, doneKey };
+    } else if ((retrying || unreadRetry) && !maps.autoPaused) {
+      delayedWakeMs = 1500;
+    } else if (clicked && !moved && !maps.autoPaused && switchOn('autoFollowUps', 'auto-followups')) {
+      delayedWakeMs = 900;
+    }
+
     if (!frames.some((f) => f.halted)) assistFrames = frames;
   } catch (e) {
     if (staleFill(ctx)) return;
@@ -225,18 +413,142 @@ async function fillTabParallel(tabId, { auto = 'page', asked = false } = {}) {
     fillProblem(ctx, fillErrorMessage(ctx, e));
     logFillError(ctx, e, await fillTimeline(ctx));
   } finally {
+    stopProgress();
+    if (fillNoted) noteParallelFill(tabId, { on: false, what: 'fill', run: ctx.run, how: auto ? String(auto) : 'agent', page });
     setTabFilling(tabId, null);
     await tellRecorder('resume', tabId);
     flushFrameTimeouts(tabId, ctx);
     keepJournal(tabId);
     renderBoard();
     if (state.tab?.id === tabId) renderSite();
-    if (state.tiledOn && state.workspaceAutoRun && !state.closing) {
+    if (delayedWakeMs > 0 && state.tiledOn && state.workspaceAutoRun && !state.closing) {
+      setTimeout(() => {
+        if (staleFill(ctx) || !state.tiledOn || !state.workspaceAutoRun || state.closing || tabMaps(tabId).autoPaused) return;
+        clearAttemptCooldowns(tabId);
+        state.workspaceDirty?.add(tabId);
+        scheduleWorkspaceTick(50);
+      }, delayedWakeMs);
+    } else if (state.tiledOn && state.workspaceAutoRun && !state.closing) {
       scheduleWorkspaceTick(shouldRecheck ? 500 : 250);
     }
   }
+
+  if (watchStep && !staleFill(ctx)) {
+    void watchNextStepParallel(carrier, page, watchStep.before, watchStep.doneKey, ctx.run, ctx);
+  }
   if (assistFrames && state.tab?.id === tabId && !staleFill(ctx)) {
     assistAfterFill(assistFrames, { tabId, page, carrier }, false);
+  }
+}
+
+/**
+ * Handles recorder messages from non-front tiled tabs that `usage.js` (`onRecorderMessage`) skips
+ * because `sender.tab.id !== state.tab.id`:
+ * - `agent_click` (even before quote ownership): forwards to `noteQuoteClick` so starting a quote in
+ *   a non-front tiled portal window claims ownership for this intake automatically.
+ * - `page_view` (owned tabs): updates `visitedPages`, clears `repeatOnReturn` actions, and records
+ *   Progressive unit-list arrivals (`noteUnitArrivalForTab`).
+ * - `field_changes` (owned tabs): protects agent edits in `maps.agentKeys` & `maps.agentPageEdits`,
+ *   settles answered review items in `state.reports` so `report.left` drops to 0, answers the
+ *   recorder (`sendResponse({ ok: true })`), and wakes the runner.
+ * @param {any} msg
+ * @param {chrome.runtime.MessageSender} sender
+ * @param {(response?: any) => void} [sendResponse]
+ */
+function handleParallelMessage(msg, sender, sendResponse) {
+  if (!state.tiledOn || !state.intake || msg?.ra !== 'usage') return;
+  const tabId = sender?.tab?.id;
+  if (!Number.isInteger(tabId) || tabId === state.tab?.id) return;
+  const url = state.tabUrls.get(tabId) ?? sender.tab?.url;
+  const carrier = url ? carrierForUrl(url, { product: productOf(state.intake.record) }) : null;
+  if (!carrier) return;
+
+  if (msg.event === 'agent_click') {
+    noteQuoteClick(tabId, String(msg.text ?? ''), url);
+    return;
+  }
+
+  const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
+  if (!intakeId || state.quoteOwners.get(tabId) !== intakeId) return;
+
+  if (msg.event === 'page_view') {
+    const maps = tabMaps(tabId);
+    const from = msg.from ? samePage(msg.from) : null;
+    const page = msg.page ? samePage(msg.page) : pageOf(url);
+    if (from && page && from !== page) {
+      maps.visitedPages.add(from);
+      let cleared = false;
+      for (const a of /** @type {any[]} */ (carrier.actions ?? [])) {
+        if (!a.repeatOnReturn || ![].concat(a.page ?? []).includes(page)) continue;
+        for (const id of [...maps.doneActions]) {
+          if (id === a.id || id.startsWith(`${a.id}:`)) {
+            maps.doneActions.delete(id);
+            cleared = true;
+          }
+        }
+      }
+      if (cleared) persistDoneActions(tabId, maps.doneActions);
+      if (carrier.trailerPage || carrier.driverPage || carrier.vehicleList) {
+        noteUnitArrivalForTab(carrier, from, page, maps, tabId);
+      }
+    }
+    return;
+  }
+
+  if (msg.event === 'field_changes' && Array.isArray(msg.changes)) {
+    const byAgent = msg.changes.filter((/** @type {any} */ c) => c?.agent);
+    const page = msg.page ? samePage(msg.page) : pageOf(url);
+    const step = (msg.step ? knownStep(carrier, msg.step) : null) ?? state.tabSteps.get(tabId);
+    if (byAgent.length && page) {
+      const maps = tabMaps(tabId);
+      maps.agentPageEdits ??= new Set();
+      for (const scope of pageEditScopes(page, carrier, step, msg.forms, { active: maps.active, bound: maps.unitForms, shown: maps.unitShown })) {
+        maps.agentPageEdits.add(scope);
+      }
+      for (const scope of changeScopes(page, carrier, step, msg.forms, { active: maps.active, bound: maps.unitForms })) {
+        const keys = maps.agentKeys.get(scope) ?? new Set();
+        byAgent.forEach((/** @type {any} */ c) => { if (c.key) keys.add(c.key); });
+        maps.agentKeys.set(scope, keys);
+      }
+      persistAgentKeys(tabId, maps.agentKeys);
+      keepJournal(tabId);
+
+      // Settle answered items on this tab's current report so the board/inbox & runner see progress.
+      const answered = byAgent.filter((/** @type {any} */ c) => c.after !== '');
+      if (answered.length) {
+        let latest = null;
+        for (const r of state.reports.values()) {
+          if (r.tabId !== tabId || r.page !== page) continue;
+          if (step && r.step && r.step !== step) continue;
+          if (!latest || (r.at ?? 0) >= (latest.at ?? 0)) latest = r;
+        }
+        if (latest?.list?.length) {
+          let settledAny = false;
+          for (const item of latest.list) {
+            if (item.type !== 'need' || item.settled === 'answered') continue;
+            const change = answered.findLast((/** @type {any} */ c) => c.key === item.key);
+            if (change) {
+              item.settled = 'answered';
+              if (change.after) item.value = change.after;
+              settledAny = true;
+            }
+          }
+          if (settledAny) {
+            const counts = leftOf(latest.list);
+            latest.left = counts.left;
+            latest.otherLeft = counts.otherLeft;
+          }
+        }
+      }
+
+      clearAttemptCooldowns(tabId);
+      if (switchOn('autoFollowUps', 'auto-followups')) {
+        state.workspaceDirty?.add(tabId);
+        scheduleWorkspaceTick(600);
+      }
+      renderBoard();
+    }
+    sendResponse?.({ ok: true });
   }
 }
 
@@ -269,7 +581,7 @@ async function runParallelWorkspaceTick() {
     pageOf,
     aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
     finished: (carrier, report, page, step, tabId) => quoteFinished(carrier, report, page, step, doneOf(tabId)),
-    isStop: (carrier, page, tabId) => !!(state.stopScreens?.has(tabId) || stopNoteFor(carrier, page)),
+    isStop: (carrier, page, tabId) => !!(state.stopScreens?.has(tabId) || stopNoteFor(carrier, page, undefined, tabId)),
     onQuoteUrl,
   });
 
@@ -301,15 +613,135 @@ async function fillAllOpenQuotes() {
     fillingTabs: state.fillingTabs,
     frontFillingTabId: state.filling ? state.fillingFor?.tabId ?? state.tab?.id ?? null : null,
     pageOf,
-    isStop: (carrier, page, tabId) => !!(state.stopScreens?.has(tabId) || stopNoteFor(carrier, page)),
+    isStop: (carrier, page, tabId) => !!(state.stopScreens?.has(tabId) || stopNoteFor(carrier, page, undefined, tabId)),
     onQuoteUrl,
   });
   for (const t of targets) {
     noteTabUrl(t.tabId, t.url);
     state.workspaceDirty.delete(t.tabId);
+    clearAttemptCooldowns(t.tabId);
     void fillTabParallel(t.tabId, { auto: false, asked: true });
   }
   renderBoard();
 }
 
-export { fillAllOpenQuotes, fillTabParallel, runParallelWorkspaceTick };
+/**
+ * Lightweight live-phase poller for one concurrently filling tab so the board row (and dock when in
+ * front) shows what pagekit is doing (Reading the page, Waiting for the premium, Clicking Continue,
+ * judged/seen progress) instead of a static "Filling…" label.
+ * @param {number} tabId
+ * @param {CarrierConfig} carrier
+ * @param {string} run
+ */
+function watchParallelProgress(tabId, carrier, run) {
+  if (!inExtension) return () => {};
+  let busy = false;
+  let lastKey = '';
+  const timer = setInterval(async () => {
+    const cur = state.fillingTabs?.[tabId];
+    if (!cur || cur.run !== run || cur.stopping) { clearInterval(timer); return; }
+    if (busy) return;
+    busy = true;
+    try {
+      const frames = await chrome.scripting.executeScript({
+        target: { tabId, allFrames: true },
+        world: carrier?.world === 'MAIN' ? 'MAIN' : 'ISOLATED',
+        injectImmediately: true,
+        func: () => globalThis.__raterKit?.progress?.({}) ?? null,
+      });
+      const latest = state.fillingTabs?.[tabId];
+      if (!latest || latest.run !== run || latest.stopping) return;
+      const top = frames.find((x) => x.frameId === 0)?.result;
+      const phase = top ? top.phase ?? null : frames.find((x) => x.result?.phase)?.result?.phase ?? null;
+      const count = frames.reduce((n, x) => ({
+        judged: n.judged + (Number(x.result?.judged) || 0),
+        seen: n.seen + (Number(x.result?.seen) || 0),
+        filled: n.filled + (Array.isArray(x.result?.rows) ? x.result.rows.filter((/** @type {any} */ r) => !r.otherStep).length : 0),
+      }), { judged: 0, seen: 0, filled: 0 });
+      const key = `${phase?.name ?? ''}|${phase?.what ?? ''}|${count.judged}|${count.seen}|${count.filled}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      setTabFilling(tabId, { ...latest, phase, filled: count.filled, judged: count.judged, seen: count.seen });
+    } catch { /* navigating */ } finally {
+      busy = false;
+    }
+  }, 600);
+  return () => clearInterval(timer);
+}
+
+/**
+ * Stops one tab's parallel fill or SPA step watcher and pauses automatic filling on that tab until
+ * the agent explicitly resumes it (per-row Resume/Fill, Fill all, or dock Fill).
+ * @param {number} tabId
+ */
+async function stopTabWorkspace(tabId) {
+  cancelParallelWatcher(tabId);
+  const maps = tabMaps(tabId);
+  if (!maps.autoPaused) {
+    maps.autoPaused = true;
+    keepJournal(tabId);
+  }
+  const jobs = [];
+  if (inExtension && state.fillingTabs?.[tabId]) jobs.push(stopParallelTab(tabId, runKit));
+  if (inExtension && state.filling && state.fillingFor?.tabId === tabId) jobs.push(stopFill());
+  renderBoard();
+  renderDock();
+  if (jobs.length) await Promise.allSettled(jobs);
+  renderBoard();
+  renderDock();
+}
+
+/**
+ * Stops every running rater fill (parallel + front), cancels all SPA watchers, pauses each affected
+ * tab, and turns Auto-run off.
+ */
+async function stopAllWorkspace() {
+  setWorkspaceAutoRun(false);
+  const ids = new Set([
+    ...Object.keys(state.fillingTabs ?? {}).map(Number).filter(Number.isInteger),
+    ...Object.keys(state.watchingTabs ?? {}).map(Number).filter(Number.isInteger),
+  ]);
+  cancelAllParallelWatchers();
+  for (const id of ids) {
+    const maps = tabMaps(id);
+    if (!maps.autoPaused) {
+      maps.autoPaused = true;
+      keepJournal(id);
+    }
+  }
+  const jobs = [];
+  if (inExtension) jobs.push(stopAllParallelTabs(runKit));
+  if (inExtension && state.filling && state.fillingFor && !state.fillingFor.stopping) jobs.push(stopFill());
+  renderBoard();
+  renderDock();
+  if (jobs.length) await Promise.allSettled(jobs);
+  renderBoard();
+  renderDock();
+}
+
+/**
+ * Manually fills or resumes a single rater tab from its board row.
+ * @param {number} tabId
+ */
+async function fillSingleTabParallel(tabId) {
+  if (!inExtension || !state.tiledOn || !state.intake || state.closing || state.resetting || state.newQuoteFailed || defaultsHold()) return;
+  if (!Number.isInteger(tabId)) return;
+  if (state.fillingTabs?.[tabId] || (state.filling && state.fillingFor?.tabId === tabId)) return;
+  clearAttemptCooldowns(tabId);
+  state.workspaceDirty?.delete(tabId);
+  await fillTabParallel(tabId, { auto: false, asked: true });
+}
+
+export {
+  cancelAllParallelWatchers,
+  cancelParallelWatcher,
+  fillAllOpenQuotes,
+  fillSingleTabParallel,
+  fillTabParallel,
+  handleParallelMessage,
+  noteUnitArrivalForTab,
+  runParallelWorkspaceTick,
+  stopAllWorkspace,
+  stopTabWorkspace,
+  watchNextStepParallel,
+};

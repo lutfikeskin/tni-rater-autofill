@@ -407,6 +407,7 @@ const state = storeState({
   workspaceInbox: { items: [], count: 0 },
   boardInboxOpen: true,
   fillingTabs: {},
+  watchingTabs: {},
   viewTabs: new Map(), // tab id -> its order in this quote, for events' `view` (viewOf)
   layoutLatest: null, // the capture asked for last (waiting or queued), which later changes feed
   layoutErrors: 0,
@@ -601,7 +602,7 @@ panelStore.subscribe((stateNow) => {
 // Whether the kit is asked to say what it does (an AI answer or a pick from a row, as a fill is;
 // REC-14): a developer recording runs on this tab.
 /** @param {number | null | undefined} tabId */
-const traced = (tabId) => !!state.recording && !state.recording.stopping && state.recording.tabId === tabId;
+const traced = (tabId) => !!state.recording && !state.recording.stopping && (state.recording.tabId === tabId || !!state.recording.extras?.has?.(tabId));
 
 // A call into a tab's frames gave up on a frame that never answered, and went on without it (the
 // top frame alone, or nothing): `what` says which (the recorder's injection, its pause or resume,

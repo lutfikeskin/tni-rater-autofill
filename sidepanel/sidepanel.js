@@ -9,8 +9,8 @@ import { $, FILLS_HELD_NOTE, fillsHeld, migrateStoredData, restoreAiPending, sta
 import { loadFile, logProfile, logSettings, markTestRun, save } from './panel/intake.js';
 import { closeSettings, firstView, jumpTo, openSettings, pickUnit, render, setAllAnswers, setChecksAll, setFilter, setView, showEmpty } from './panel/record.js';
 import { focusWorkspaceTab, learnTabUrls, onTabUpdated, onWindowFocusChanged, refreshTab, showTab } from './panel/tab.js';
-import { ensureRecorder, flushPendingTextChanges, onRecorderMessage, pageOf } from './panel/usage.js';
-import { dismissState, dropReports, holdLayouts, inheritQuoteState, renderBoard, renderSteps, scrollBehavior, showPast, stopFill } from './panel/coordinator.js';
+import { ensureRecorder, ensureRecorderOn, flushPendingTextChanges, onRecorderMessage, pageOf } from './panel/usage.js';
+import { dismissState, dropReports, holdLayouts, inheritQuoteState, renderBoard, renderDock, renderSteps, scrollBehavior, showPast, stopFill } from './panel/coordinator.js';
 import { captureFromShortcut, capturePage, checkItems, clearMarks, fillPage, lookRight, noteLiveItems, refreshAnswers, resumeHeldFill, rowActs, runKit, showNextNeed, toggleRow } from './panel/fill.js';
 import { discardUnfinished, noteCaptured, noteRecording, onTraceMessage, recordedTabRemoved, recordedTabUpdated, recoverRecording, renderUnfinished, startRecording, stopRecording, toggleRecording } from './panel/dev-recording.js';
 import { aiActs, renderAiSettings, reviewIntake } from './panel/assistant.js';
@@ -37,11 +37,11 @@ import { mountSetup } from './panel/home-view.jsx';
 import { mountRecordingLine, mountSettings } from './panel/settings-view.jsx';
 import { answerDefaults, defaultsActs, loadDefaults, onDefaultsAnswer, setDefaultsShown } from './panel/agent-defaults/store.js';
 import { forgetQuoteTab, noteNewTab, openAllRaters, openPortal, registerPortalTab, restoreQuoteOwners, whenQuoteTabsChange } from './panel/quote-owner.js';
-import { loadTiledSetting, noteWorkspaceMessage, noteWorkspaceTabUpdated, openTiledWorkspace, resetWorkspaceRuntime, scheduleWorkspaceTick, setTabFilling, setTiledSetting, setWorkspaceAutoRun, setWorkspaceTickRunner, stopAllParallelTabs, stopParallelTab } from './panel/tiled-workspace.js';
-import { fillAllOpenQuotes, runParallelWorkspaceTick } from './panel/parallel-runner.js';
+import { loadTiledSetting, noteWorkspaceMessage, noteWorkspaceTabUpdated, openTiledWorkspace, resetWorkspaceRuntime, scheduleWorkspaceTick, setTabFilling, setTiledSetting, setWorkspaceAutoRun, setWorkspaceTickRunner, stopAllParallelTabs } from './panel/tiled-workspace.js';
+import { cancelAllParallelWatchers, cancelParallelWatcher, fillAllOpenQuotes, fillSingleTabParallel, handleParallelMessage, runParallelWorkspaceTick, stopAllWorkspace, stopTabWorkspace } from './panel/parallel-runner.js';
 import { mountBoard } from './panel/board-view.jsx';
 import { panelStore } from './panel/state-store.js';
-import { ratersFor } from '../src/carriers.js';
+import { carrierForUrl, ratersFor } from '../src/carriers.js';
 import { productOf } from '../src/products.js';
 import { fileReplacer } from './panel/file-drop.js';
 import { showWhatsNew } from './panel/whats-new.js';
@@ -166,7 +166,9 @@ function wire() {
       if (toOpen.size) openAllRaters(raters.filter((r) => toOpen.has(r.id)));
     },
     fillAll: () => { if (inExtension) fillAllOpenQuotes(); },
-    stopTab: (tabId) => { if (inExtension) stopParallelTab(tabId, runKit); },
+    fillTab: (tabId) => { if (inExtension) fillSingleTabParallel(tabId); },
+    stopTab: (tabId) => { stopTabWorkspace(tabId); },
+    stopAll: () => { stopAllWorkspace(); },
     toggleAutoRun: (on) => setWorkspaceAutoRun(on),
     answerInbox: async (item, choice, button) => {
       if (!inExtension || state.filling || state.fillingTabs?.[item.tabId] || !state.intake) return;
@@ -208,8 +210,9 @@ function wire() {
   });
   whenQuoteTabsChange(() => { renderBoard(); scheduleWorkspaceTick(); });
   panelStore.subscribe((now, was) => {
-    if (now.intake !== was.intake) { stopAllParallelTabs(runKit); resetWorkspaceRuntime(); }
+    if (now.intake !== was.intake) { cancelAllParallelWatchers(); stopAllParallelTabs(runKit); resetWorkspaceRuntime(); }
     if (was.filling && !now.filling) scheduleWorkspaceTick();
+    if (now.fillingTabs !== was.fillingTabs) renderDock();
     if (now.steps !== was.steps || now.dock !== was.dock || now.intake !== was.intake || now.rowsDrawn !== was.rowsDrawn || now.tiledOn !== was.tiledOn) renderBoard();
   });
   mountPickers($('pickers'), { pick: (list, i) => pickUnit(list, i) });
@@ -293,7 +296,7 @@ function wire() {
   // runs before Screen's focus-on-screen-change.
   mountDock($('dock-root'), {
     fill: (go) => fillPage({ continuing: go === 'continue' }),
-    stop: () => stopFill(),
+    stop: () => (state.fillingFor ? stopFill() : state.tab?.id != null && state.fillingTabs?.[state.tab.id] ? stopTabWorkspace(state.tab.id) : stopFill()),
     next: () => showNextNeed(),
     lookRight: (button) => { button.disabled = true; lookRight(state.tab?.id, pageOf(state.tab?.url), state.tab?.carrier, button); },
     approve: () => state.aiDocks.get(`${state.tab?.id}|${pageOf(state.tab?.url)}`)?.go(),
@@ -330,17 +333,34 @@ function wire() {
     // The step first: a field change or new question is scoped by the step it came with.
     chrome.runtime.onMessage.addListener(noteStep);
     chrome.runtime.onMessage.addListener(onRecorderMessage);
-    chrome.runtime.onMessage.addListener((msg, sender) => noteWorkspaceMessage(msg, sender, renderBoard));
+    chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+      handleParallelMessage(msg, sender, sendResponse);
+      noteWorkspaceMessage(msg, sender, renderBoard);
+    });
     // A frame left out of the panel's calls while its page hadn't come (framesReady) is here after all:
     // the recorder goes into it, so its questions are seen and filled as any that a page draws later.
-    whenFrameLate((tabId) => { if (state.tab?.id === tabId) ensureRecorder(); });
+    whenFrameLate((tabId) => {
+      if (state.tab?.id === tabId) ensureRecorder();
+      else if (state.tiledOn && state.intake && (state.quoteOwners.has(tabId) || state.portalTabs.has(tabId) || state.quoteEntries.has(tabId))) {
+        const url = state.tabUrls.get(tabId);
+        const carrier = url ? carrierForUrl(url, { product: productOf(state.intake.record) }) : null;
+        if (carrier) ensureRecorderOn(tabId, carrier);
+      }
+    });
     chrome.runtime.onMessage.addListener(noteLiveItems);
     chrome.runtime.onMessage.addListener(onPanelMessage);
     chrome.tabs.onActivated.addListener(refreshTab);
     chrome.tabs.onCreated.addListener((tab) => { if (state.layoutHold) state.layoutNewTabs.add(tab.id); inheritQuoteState(tab); noteNewTab(tab); });
     chrome.tabs.onUpdated.addListener(onTabUpdated);
-    chrome.tabs.onUpdated.addListener((id, change) => noteWorkspaceTabUpdated(id, change));
-    chrome.tabs.onRemoved.addListener((tabId) => { if (state.workspaceTab === tabId) state.workspaceTab = null; state.workspaceDirty?.delete(tabId); setTabFilling(tabId, null); flushPendingTextChanges(tabId); state.tabSteps.delete(tabId); state.stopScreens.delete(tabId); state.tabSessions.delete(tabId); state.quoteStates.delete(tabId); forgetJournals(tabId); forgetQuoteTab(tabId); dropReports((entry) => entry.tabId === tabId); });
+    chrome.tabs.onUpdated.addListener((id, change, tab) => {
+      const wsUpdated = noteWorkspaceTabUpdated(id, change);
+      if (state.tiledOn && change.status === 'complete' && id !== state.tab?.id && tab?.url && state.intake
+          && (wsUpdated || state.portalTabs.has(id) || state.quoteEntries.has(id))) {
+        const carrier = carrierForUrl(tab.url, { product: productOf(state.intake.record) });
+        if (carrier) ensureRecorderOn(id, carrier);
+      }
+    });
+    chrome.tabs.onRemoved.addListener((tabId) => { cancelParallelWatcher(tabId); if (state.workspaceTab === tabId) state.workspaceTab = null; state.workspaceDirty?.delete(tabId); setTabFilling(tabId, null); flushPendingTextChanges(tabId); state.tabSteps.delete(tabId); state.stopScreens.delete(tabId); state.tabSessions.delete(tabId); state.quoteStates.delete(tabId); forgetJournals(tabId); forgetQuoteTab(tabId); dropReports((entry) => entry.tabId === tabId); });
     chrome.windows.onFocusChanged.addListener(onWindowFocusChanged);
     // A tab dragged into another window, or back: which tab this copy holds depends on its window.
     chrome.tabs.onAttached.addListener(refreshTab);

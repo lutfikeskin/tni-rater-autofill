@@ -140,7 +140,7 @@ const fillOptionsFor = (carrier, extra, autoAdvance, active, unitsListed, fill, 
   skip: [...(maps.agentKeys?.get(editScope(page)) ?? [])],
   // A developer recording runs on this tab: the kit says what it waits for and does (its `trace`,
   // docs/developer-recording.md). A fill is only ever on the tab in front.
-  ...(state.recording && !state.recording.stopping && state.recording.tabId === fill.tabId ? { trace: true } : {}),
+  ...(state.recording && !state.recording.stopping && (state.recording.tabId === fill.tabId || !!state.recording.extras?.has?.(fill.tabId)) ? { trace: true } : {}),
   // In MAIN world, clicking a target="_blank" download/proposal link after an async fill has no
   // user gesture and Chrome's popup blocker swallows it. Ask the kit to hand back the same-origin
   // URL so the panel opens it via chrome.tabs.create.
@@ -448,7 +448,7 @@ async function autoFill(page) {
   const drawn = state.autoDrawn === page;
   state.autoDrawn = null;
   // The client may have been cleared while this fill was waiting to run.
-  if (state.autoPaused || state.filling || state.closing || state.resetting || state.newQuoteFailed || !state.intake || !state.tab?.carrier || pageOf(state.tab?.url) !== page) return;
+  if (state.autoPaused || state.filling || state.fillingTabs?.[state.tab?.id] || state.closing || state.resetting || state.newQuoteFailed || !state.intake || !state.tab?.carrier || pageOf(state.tab?.url) !== page) return;
   // Nor on a tab whose quote wasn't started with this intake (quote-owner.js).
   if (stopNoteFor(state.tab.carrier, page) || stateIssue() || defaultsHold() || quoteOwnerIssue() || portalHold()) return;
   const { id: tabId, carrier } = state.tab;
@@ -467,7 +467,7 @@ async function autoFill(page) {
   if (staleFill(ctx) || state.tab?.id !== tabId) return;
   // A fill the agent started while the list was read (Fill this page, Looks right) goes first;
   // this one follows it rather than running beside it.
-  if (state.filling) { state.autoPending = true; if (drawn) state.autoDrawn = page; return; }
+  if (state.filling || state.fillingTabs?.[tabId]) { state.autoPending = true; if (drawn) state.autoDrawn = page; return; }
   state.fillingLock = ctx.run;
   state.fillingKind = 'fill';
   state.filling = true;
@@ -1293,6 +1293,15 @@ function renderBoard() {
     reports: state.reports.values(),
     tabSteps: state.tabSteps,
     fillingTabs: state.fillingTabs,
+    tabSessions: state.tabSessions,
+    frontAutoPaused: state.autoPaused,
+    stopLabel: (carrier, page, step, tabId) => {
+      if (!stopNoteFor(carrier, page, step, tabId)) return null;
+      const screen = state.stopScreens?.get(tabId);
+      if (screen?.page === page && screen.name) return screen.name;
+      if (step && carrier?.stopSteps?.[step]) return step;
+      return page || 'Stop page';
+    },
     front: state.tab?.id,
     pageOf,
     aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
@@ -1644,6 +1653,18 @@ function dockFor() {
   // quiet follow-up, or one on another quote tab, ran with no Stop under buttons that did nothing).
   const f = state.fillingFor;
   if (state.filling && fillShown(f)) return fillingSaid(f);
+  const pf = state.tab?.id != null ? state.fillingTabs?.[state.tab.id] : null;
+  if (pf) {
+    return fillingSaid({
+      tabId: state.tab.id,
+      carrier: state.tab.carrier,
+      stopping: !!pf.stopping,
+      filled: pf.filled ?? 0,
+      phase: pf.phase ?? null,
+      rows: [],
+      count: pf.seen ? { judged: pf.judged ?? 0, seen: pf.seen } : null,
+    });
+  }
   if (!carrier) {
     return state.tab && !state.tab.url
       ? { phase: 'off', ...DOCK.unreadable }
@@ -1758,7 +1779,8 @@ function fillingSaid(f) {
 // badge follow it (markTab).
 function renderDock() {
   const d = dockFor();
-  state.dock = { ...d, hidden: state.settingsOpen && d.button !== 'fill-stop', report: state.reportFor?.at && d.phase !== 'filling' ? String(state.reportFor.at) : '', busy: !!state.filling, paused: pausedSaid(d) };
+  const frontParallel = state.tab?.id != null && !!state.fillingTabs?.[state.tab.id];
+  state.dock = { ...d, hidden: state.settingsOpen && d.button !== 'fill-stop', report: state.reportFor?.at && d.phase !== 'filling' ? String(state.reportFor.at) : '', busy: !!(state.filling || frontParallel), paused: pausedSaid(d) };
   markTab(d);
   noteTurn(d);
 }

@@ -10296,7 +10296,7 @@ test('automatic filling paused on the tab in front is said under the dock\'s wor
   state.tab = { id: 7, carrier: null };
   assert.equal(context.pausedSaid({ phase: 'ready' }), '');
   // The dock carries it (renderDock), and the agent's own Fill lifts it (fillPage).
-  assert.match(extractFunction('renderDock'), /busy: !!state\.filling, paused: pausedSaid\(d\) \};/);
+  assert.match(extractFunction('renderDock'), /busy: !!\(state\.filling \|\| frontParallel\), paused: pausedSaid\(d\) \};/);
   assert.match(extractFunction('fillPage'), /if \(!auto && state\.autoPaused\) \{ state\.autoPaused = false;/);
   assert.match(extractFunction('fillPage'), /if \(!auto\) releasePortal\(state\.tab\.id\);/);
 });
@@ -13741,7 +13741,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
     closeSummary: noop, openSummary: noop, render: noop, clearClient: noop, storageSaid: noop, newQuote: noop,
     mountChecks: noop, mountDetails: noop, showEmpty: noop, mountSummary: noop, saveSummary: noop, mountCards: noop,
     openPortal: noop, mountBoard: noop, whenQuoteTabsChange: noop, renderBoard: noop, panelStore: { subscribe: noop }, mountPickers: noop, pickUnit: noop, mountFeed: noop, setFilter: noop, showPast: noop,
-    setWorkspaceTickRunner: noop, runParallelWorkspaceTick: noop, setTabFilling: noop, onWindowFocusChanged: noop, noteWorkspaceMessage: noop, noteWorkspaceTabUpdated: noop,
+    setWorkspaceTickRunner: noop, runParallelWorkspaceTick: noop, setTabFilling: noop, onWindowFocusChanged: noop, noteWorkspaceMessage: noop, noteWorkspaceTabUpdated: noop, cancelParallelWatcher: noop, cancelAllParallelWatchers: noop, handleParallelMessage: noop, fillSingleTabParallel: noop, stopTabWorkspace: noop, stopAllWorkspace: noop, renderDock: noop,
     clearMarks: noop, mountPdf: noop, closePdf: noop, openPdfInTab: noop, pdfZoom: noop, PDF_FOCUS_ZOOM: 2,
     pdfPage: noop, PDF_ZOOMS: [1, 2], pdfPan: noop, drawPdf: noop, overlayKey: noop, mountDock: noop,
     fillPage: noop, stopFill: noop, showNextNeed: noop, lookRight: noop, pageOf: noop, dismissState: noop,

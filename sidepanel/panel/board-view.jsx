@@ -10,15 +10,18 @@ import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';
 import { choiceSaid } from './report-model.js';
+import { phaseSaid } from './live.js';
 
 /** @import { Board, BoardRow, BoardTab } from './rater-board.js' */
-/** @import { InboxItem, TabFillEntry, WorkspaceInbox } from './tiled-workspace.js' */
+/** @import { InboxItem, TabFillEntry, TabWatchEntry, WorkspaceInbox } from './tiled-workspace.js' */
 /**
  * @typedef {{
  *   show?: (tabId: number) => void,
  *   openAll?: () => void,
  *   fillAll?: () => void,
+ *   fillTab?: (tabId: number) => void,
  *   stopTab?: (tabId: number) => void,
+ *   stopAll?: () => void,
  *   toggleAutoRun?: (on: boolean) => void,
  *   answerInbox?: (item: InboxItem, choice: string, button: HTMLButtonElement | null) => void,
  *   markInbox?: (item: InboxItem) => void,
@@ -33,16 +36,36 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** @param {number} at */
 const timeSaid = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
+/**
+ * Formats a concise live phase label for a concurrently filling tab row.
+ * @param {TabFillEntry} f
+ */
+function livePhaseText(f) {
+  if (f.stopping) return 'Stopping\u2026';
+  const base = f.phase ? phaseSaid(f.phase, f.filled ?? 0)[0] : 'Filling\u2026';
+  if (f.seen && f.seen > 0) return `${base} (${Math.min(f.judged ?? 0, f.seen)}/${f.seen})`;
+  return base;
+}
+
 // What a tab's row says: its step, then what is left for the agent there, as of its last fill when it
 // isn't in front. What the panel hasn't seen there is said so, never as 0 or not done.
 /** @param {BoardTab} t @returns {{ step: string | null, notes: { text: string, tone: string }[], asOf: string | null }} */
 function tabSaid(t) {
-  if (t.waiting) return { step: null, notes: [{ text: 'Opened · sign in and start the quote', tone: '' }], asOf: null };
+  if (t.waiting) return { step: null, notes: [{ text: 'Opened \u00b7 sign in and start the quote', tone: '' }], asOf: null };
   const step = t.step ? `${t.step.name} ${t.step.index + 1}/${t.step.count}` : null;
-  if (!t.seen) return { step, notes: [{ text: t.front ? 'Not filled yet' : 'Bring it forward to see', tone: '' }], asOf: null };
+  if (t.stopName && !t.done) {
+    return { step, notes: [{ text: `Stopped: ${t.stopName}`, tone: 'bad' }], asOf: !t.front && t.at ? `as of ${timeSaid(t.at)}` : null };
+  }
+  if (!t.seen) {
+    const notes = [];
+    if (t.paused) notes.push({ text: 'Paused', tone: 'warn' });
+    notes.push({ text: t.front ? 'Not filled yet' : 'Bring it forward to see', tone: '' });
+    return { step, notes, asOf: null };
+  }
   /** @type {{ text: string, tone: string }[]} */
   const notes = [];
   if (t.done) notes.push({ text: 'Quote done', tone: 'done' });
+  if (t.paused && !t.done) notes.push({ text: 'Paused', tone: 'warn' });
   if (t.left) notes.push({ text: `${t.left} need${t.left === 1 ? 's' : ''} you`, tone: 'warn' });
   if (t.ai) notes.push({ text: count(t.ai, 'AI pick'), tone: 'active' });
   if (!notes.length) notes.push({ text: 'Nothing left on its page', tone: '' });
@@ -58,11 +81,11 @@ function summarySaid(rows) {
   const parts = [`${rows.filter((r) => r.tabs.length).length} of ${rows.length} open`];
   if (need) parts.push(`${need} need${need === 1 ? 's' : ''} you`);
   if (done) parts.push(`${done} done`);
-  return parts.join(' · ');
+  return parts.join(' \u00b7 ');
 }
 
-/** @param {{ row: BoardRow, fillingTabs: Record<number, TabFillEntry>, act: BoardActions }} props */
-function RaterRow({ row, fillingTabs, act }) {
+/** @param {{ row: BoardRow, tiledOn: boolean, fillingTabs: Record<number, TabFillEntry>, watchingTabs: Record<number, TabWatchEntry>, act: BoardActions }} props */
+function RaterRow({ row, tiledOn, fillingTabs, watchingTabs, act }) {
   if (!row.tabs.length) {
     return (
       <li className="board-row none" data-carrier={row.carrier}>
@@ -75,8 +98,19 @@ function RaterRow({ row, fillingTabs, act }) {
   return row.tabs.map((t) => {
     const said = tabSaid(t);
     const activeFill = fillingTabs[t.tabId] ?? null;
+    const watching = !activeFill ? (watchingTabs[t.tabId] ?? null) : null;
+    const running = !!activeFill || !!watching;
+    const showResume = tiledOn && !running && !t.waiting && !t.done && !t.stopName && (!!t.paused || !t.seen);
     return (
-      <li key={t.tabId} className="board-row" data-carrier={row.carrier} data-tab={t.tabId} data-filling={activeFill ? '1' : undefined}>
+      <li
+        key={t.tabId}
+        className="board-row"
+        data-carrier={row.carrier}
+        data-tab={t.tabId}
+        data-filling={activeFill ? '1' : undefined}
+        data-watching={watching ? '1' : undefined}
+        data-paused={t.paused ? '1' : undefined}
+      >
         <div className="board-row-inner">
           <button type="button" className="board-go" aria-current={t.front ? 'true' : undefined}
             title={t.front ? `${row.name} is in front` : `Bring ${row.name} to the front`} onClick={() => act.show?.(t.tabId)}>
@@ -84,19 +118,30 @@ function RaterRow({ row, fillingTabs, act }) {
             <span className="board-name">{row.name}</span>
             {said.step && <span className="board-step">{said.step}</span>}
             {activeFill
-              ? <span className="board-note" data-state="active">{activeFill.stopping ? 'Stopping…' : 'Filling…'}</span>
-              : said.notes.map((n) => <span key={n.text} className="board-note" data-state={n.tone || undefined}>{n.text}</span>)}
-            {!activeFill && said.asOf && <span className="board-asof muted">{said.asOf}</span>}
+              ? <span className="board-note" data-state="active">{livePhaseText(activeFill)}</span>
+              : watching
+                ? <span className="board-note" data-state="active">{watching.status}</span>
+                : said.notes.map((n) => <span key={n.text} className="board-note" data-state={n.tone || undefined}>{n.text}</span>)}
+            {!running && said.asOf && <span className="board-asof muted">{said.asOf}</span>}
           </button>
-          {activeFill ? (
+          {running ? (
             <button
               type="button"
               className="ghost small board-stop"
-              disabled={activeFill.stopping}
-              aria-label={`Stop filling ${row.name}`}
+              disabled={!!activeFill?.stopping}
+              aria-label={`Stop ${row.name}`}
               onClick={() => act.stopTab?.(t.tabId)}
             >
               Stop
+            </button>
+          ) : showResume ? (
+            <button
+              type="button"
+              className="ghost small board-resume"
+              aria-label={t.paused ? `Resume ${row.name}` : `Fill ${row.name}`}
+              onClick={() => act.fillTab?.(t.tabId)}
+            >
+              {t.paused ? 'Resume' : 'Fill'}
             </button>
           ) : null}
         </div>
@@ -181,6 +226,8 @@ function InboxRow({ item, busy, act }) {
 const EMPTY_INBOX = { items: [], count: 0 };
 /** @type {Record<number, TabFillEntry>} */
 const EMPTY_FILLING = {};
+/** @type {Record<number, TabWatchEntry>} */
+const EMPTY_WATCHING = {};
 
 /** @param {{ act?: BoardActions }} props */
 function RaterBoard({ act = {} }) {
@@ -193,12 +240,15 @@ function RaterBoard({ act = {} }) {
   const frontBusy = useStore(panelStore, (s) => !!s.filling);
   /** @type {Record<number, TabFillEntry>} */
   const fillingTabs = useStore(panelStore, (s) => s.fillingTabs ?? EMPTY_FILLING);
+  /** @type {Record<number, TabWatchEntry>} */
+  const watchingTabs = useStore(panelStore, (s) => s.watchingTabs ?? EMPTY_WATCHING);
   /** @type {WorkspaceInbox} */
   const inbox = useStore(panelStore, (s) => s.workspaceInbox ?? EMPTY_INBOX);
   const inboxOpen = useStore(panelStore, (s) => s.boardInboxOpen !== false);
   if (!board || settings || !board.rows.length) return null;
   const toggle = () => panelStore.setState({ boardOpen: !open });
   const toggleInbox = () => panelStore.setState({ boardInboxOpen: !inboxOpen });
+  const anyActive = frontBusy || Object.keys(fillingTabs).length > 0 || Object.keys(watchingTabs).length > 0;
   const openLabel = tiledOn ? (board.toOpen.length ? 'Open & tile' : 'Tile windows') : 'Open all raters';
   const openDisabled = tiledOn ? false : !board.toOpen.length;
   const openTitle = tiledOn
@@ -223,6 +273,17 @@ function RaterBoard({ act = {} }) {
               >
                 Fill all
               </button>
+              {anyActive ? (
+                <button
+                  type="button"
+                  id="workspace-stop-all"
+                  className="stop small board-stop-all"
+                  title="Stops every running rater fill and pauses Auto-run."
+                  onClick={() => act.stopAll?.()}
+                >
+                  Stop all
+                </button>
+              ) : null}
               <button
                 type="button"
                 id="workspace-autorun"
@@ -240,7 +301,13 @@ function RaterBoard({ act = {} }) {
           </button>
         </div>
       </div>
-      {open && <ul id="rater-board-rows" className="board-rows">{board.rows.map((row) => <RaterRow key={row.carrier} row={row} fillingTabs={fillingTabs} act={act} />)}</ul>}
+      {open && (
+        <ul id="rater-board-rows" className="board-rows">
+          {board.rows.map((row) => (
+            <RaterRow key={row.carrier} row={row} tiledOn={tiledOn} fillingTabs={fillingTabs} watchingTabs={watchingTabs} act={act} />
+          ))}
+        </ul>
+      )}
       {tiledOn && inbox.count > 0 ? (
         <div id="workspace-inbox" className="workspace-inbox">
           <button type="button" id="workspace-inbox-title" className="board-title inbox-toggle" aria-expanded={inboxOpen} aria-controls="workspace-inbox-list" onClick={toggleInbox}>
@@ -264,4 +331,4 @@ function mountBoard(host, act) {
   flushSync(() => root.render(<RaterBoard act={act} />));
 }
 
-export { RaterBoard, mountBoard, summarySaid, tabSaid };
+export { RaterBoard, livePhaseText, mountBoard, summarySaid, tabSaid };

@@ -220,7 +220,7 @@ async function ensureRecorder() {
   const tabId = state.tab.id;
   // The developer recording's trace goes in with the recorder, whose readers it uses, into the tab
   // being recorded only (again after each page load).
-  const trace = state.recording?.tabId === tabId && !state.recording.stopping ? ['src/content/trace.js'] : [];
+  const trace = state.recording && !state.recording.stopping && (state.recording.tabId === tabId || !!state.recording.extras?.has?.(tabId)) ? ['src/content/trace.js'] : [];
   // The carrier's page adapter goes into the recorder's world too, first: how its fields are keyed
   // (field-key.js) and its pages drawn (the recorder) are its own. The kit's world gets its own copy
   // (injectKit): on Progressive that is the page's world, which this one can't see.
@@ -259,7 +259,7 @@ async function ensureRecorder() {
 // relying on `state.tab`). Leaves existing `ensureRecorder()` untouched.
 async function ensureRecorderOn(tabId, carrier) {
   if (!inExtension || !state.intake || !Number.isInteger(tabId) || !carrier) return;
-  const trace = state.recording?.tabId === tabId && !state.recording.stopping ? ['src/content/trace.js'] : [];
+  const trace = state.recording && !state.recording.stopping && (state.recording.tabId === tabId || !!state.recording.extras?.has?.(tabId)) ? ['src/content/trace.js'] : [];
   const adapter = carrier.pageAdapter ? [carrier.pageAdapter] : [];
   const files = [...adapter, 'src/content/field-key.js', 'src/content/recorder.js', ...trace];
   const inject = (target) => {

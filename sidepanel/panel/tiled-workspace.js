@@ -21,7 +21,8 @@ const TILED_STORAGE_KEY = 'experimentalTiledWorkspace';
 /** @typedef {{ left: number, top: number, width: number, height: number }} WindowRect */
 /** @typedef {{ panel: WindowRect, tiles: WindowRect[] }} TileLayout */
 /** @typedef {{ tabId: number, mode: 'page' | 'follow-up', page: string | null }} WorkspaceNext */
-/** @typedef {{ run: string, carrier: string, page: string | null, started: number, stopping: boolean }} TabFillEntry */
+/** @typedef {{ run: string, carrier: string, page: string | null, started: number, stopping: boolean, phase?: { name: string, what?: string } | null, filled?: number, judged?: number, seen?: number }} TabFillEntry */
+/** @typedef {{ status: string, retrying?: boolean }} TabWatchEntry */
 /**
  * @typedef {{
  *   id: string, kind: 'need' | 'look-right' | 'ai-approve',
@@ -172,7 +173,7 @@ function pickReadyWorkspaceTabs({
     if (stopScreens.has(tabId) || isStop(carrier, page, tabId)) continue;
     const report = reportOn(all, tabId, page, step);
     const ai = aiWaiting(tabId, page, url);
-    const seen = !!report?.fields;
+    const seen = !!(report && !report.unfilled && (report.fields || report.empty || report.error || report.held || report.halted || report.advanced));
     if (seen && ai === 0 && finished(carrier, report, page, report.step ?? step, tabId)) continue;
     if (seen && (report.left > 0 || ai > 0 || report.held || report.waiting || report.covered || report.halted || report.error)) continue;
 
@@ -392,6 +393,22 @@ function setTabFilling(tabId, entry) {
 }
 
 /**
+ * Immutably updates `state.watchingTabs` on the panel store so React views redraw immediately.
+ * @param {number} tabId
+ * @param {TabWatchEntry | null} entry
+ */
+function setTabWatching(tabId, entry) {
+  const prev = state.watchingTabs ?? {};
+  if (entry) {
+    state.watchingTabs = { ...prev, [tabId]: entry };
+  } else if (tabId in prev) {
+    const next = { ...prev };
+    delete next[tabId];
+    state.watchingTabs = next;
+  }
+}
+
+/**
  * Stops one concurrently filling tab via `pagekit.stop(run)`.
  * @param {number} tabId
  * @param {(tabId: number, carrier: any, fn: (id: string) => any, args?: any[]) => Promise<any>} runKit
@@ -414,11 +431,21 @@ async function stopAllParallelTabs(runKit) {
   await Promise.allSettled(ids.map((id) => stopParallelTab(id, runKit)));
 }
 
+/**
+ * Clears all attempt cooldown entries for one tab so newly arrived pages/steps/helpers run without waiting.
+ * @param {number} tabId
+ */
+function clearAttemptCooldowns(tabId) {
+  const prefix = `${tabId}|`;
+  for (const k of [...attemptCooldowns.keys()]) if (k.startsWith(prefix)) attemptCooldowns.delete(k);
+}
+
 function resetWorkspaceRuntime() {
   cancelWorkspaceTick();
   lastScheduledTabId = null;
   attemptCooldowns.clear();
   state.workspaceTab = null;
+  state.watchingTabs = {};
   state.workspaceDirty?.clear();
 }
 
@@ -543,12 +570,12 @@ async function openTiledWorkspace({ raters, board, registerPortalTab, popOutAt, 
  * @param {chrome.runtime.MessageSender} sender
  * @param {() => void} onBoardChanged
  */
-function noteWorkspaceMessage(msg, sender, onBoardChanged) {
-  if (!state.tiledOn || !state.intake || msg?.ra !== 'usage') return;
+function noteWorkspaceMessage(msg, sender, onBoardChanged = () => {}) {
+  if (!state.tiledOn || !state.intake || msg?.ra !== 'usage') return false;
   const tabId = sender?.tab?.id;
-  if (!Number.isInteger(tabId)) return;
+  if (!Number.isInteger(tabId)) return false;
   const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
-  if (!intakeId || state.quoteOwners.get(tabId) !== intakeId) return;
+  if (!intakeId || state.quoteOwners.get(tabId) !== intakeId) return false;
   const url = state.tabUrls.get(tabId) ?? sender.tab?.url;
   const carrier = url ? carrierForUrl(url, { product: productOf(state.intake.record) }) : null;
   let changed = false;
@@ -557,18 +584,25 @@ function noteWorkspaceMessage(msg, sender, onBoardChanged) {
     if (step && state.tabSteps.get(tabId) !== step) {
       state.tabSteps.set(tabId, step);
       state.stopScreens?.delete(tabId);
+      clearAttemptCooldowns(tabId);
       changed = true;
     }
   }
-  if (['page_view', 'step_shown', 'new_fields', 'list_shown'].includes(msg.event)) {
+  const unitListStep = msg.event === 'removed_fields' && !!carrier?.unitLists?.some((s) => {
+    const cur = (msg.step ? knownStep(carrier, msg.step) : null) ?? state.tabSteps.get(tabId);
+    return !!cur && s.steps.includes(cur);
+  });
+  if (['page_view', 'step_shown', 'new_fields', 'list_shown'].includes(msg.event) || unitListStep) {
     if (msg.event === 'page_view' && tabId !== state.tab?.id) state.stopScreens?.delete(tabId);
     if (tabId !== state.tab?.id || state.fillingTabs?.[tabId]) {
+      clearAttemptCooldowns(tabId);
       state.workspaceDirty?.add(tabId);
       changed = true;
       scheduleWorkspaceTick();
     }
   }
   if (changed) onBoardChanged();
+  return changed;
 }
 
 /**
@@ -577,18 +611,21 @@ function noteWorkspaceMessage(msg, sender, onBoardChanged) {
  * @param {{ url?: string, status?: string }} change
  */
 function noteWorkspaceTabUpdated(tabId, change) {
-  if (!state.tiledOn || !state.intake) return;
-  if (!change.url && change.status !== 'complete') return;
+  if (!state.tiledOn || !state.intake) return false;
+  if (!change.url && change.status !== 'complete') return false;
   const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
-  if (!intakeId || state.quoteOwners.get(tabId) !== intakeId) return;
+  if (!intakeId || state.quoteOwners.get(tabId) !== intakeId) return false;
+  clearAttemptCooldowns(tabId);
   state.workspaceDirty?.add(tabId);
   scheduleWorkspaceTick();
+  return true;
 }
 
 export {
   TILED_RELEASED_TO_AGENTS,
   TILED_STORAGE_KEY,
   cancelWorkspaceTick,
+  clearAttemptCooldowns,
   collectInboxItems,
   fillAllCandidates,
   getAttemptCooldowns,
@@ -603,6 +640,7 @@ export {
   resetWorkspaceRuntime,
   scheduleWorkspaceTick,
   setTabFilling,
+  setTabWatching,
   setTiledSetting,
   setWorkspaceAutoRun,
   setWorkspaceTickRunner,
