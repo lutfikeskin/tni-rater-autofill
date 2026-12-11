@@ -1,0 +1,1113 @@
+{
+ "constants": {
+  "MAX_COLLECTED_ANSWERS": 60,
+  "SUPERSEDED_NOTES_CODES": [
+   "ai.ntl",
+   "ai.coverage-change",
+   "ai.years-in-business",
+   "ai.gl",
+   "ai.driver-exclusion",
+   "ai.owner-not-driving",
+   "ai.trailer-interchange",
+   "ai.filings-mentioned",
+   "ai.prior-lapse",
+   "ai.ownership-split"
+  ],
+  "frozen": true
+ },
+ "collect-full": [
+  {
+   "id": "f0",
+   "key": "k1",
+   "label": "Years in business",
+   "section": "Business",
+   "value": "5",
+   "path": "applicant.years",
+   "controlKind": "text",
+   "source": "filled"
+  },
+  {
+   "id": "f1",
+   "key": null,
+   "label": "Garaging ZIP",
+   "section": null,
+   "value": "30301",
+   "path": null,
+   "controlKind": "text",
+   "source": "filled"
+  },
+  {
+   "id": "f2",
+   "key": "k7",
+   "label": "Kept one",
+   "section": null,
+   "value": "Yes",
+   "path": null,
+   "controlKind": "checkbox",
+   "source": "kept"
+  },
+  {
+   "id": "f3",
+   "key": "k8",
+   "label": "Agent field",
+   "section": "S",
+   "value": "typed",
+   "path": "a.b",
+   "controlKind": "radio",
+   "source": "agent"
+  },
+  {
+   "id": "f4",
+   "key": "k11",
+   "label": "Object result",
+   "section": null,
+   "value": "v",
+   "path": "p",
+   "controlKind": null,
+   "source": "agent"
+  }
+ ],
+ "collect-default-agentChanged": [
+  {
+   "id": "f0",
+   "key": "k1",
+   "label": "Years in business",
+   "section": "Business",
+   "value": "5",
+   "path": "applicant.years",
+   "controlKind": "text",
+   "source": "filled"
+  },
+  {
+   "id": "f1",
+   "key": null,
+   "label": "Garaging ZIP",
+   "section": null,
+   "value": "30301",
+   "path": null,
+   "controlKind": "text",
+   "source": "filled"
+  },
+  {
+   "id": "f2",
+   "key": "k7",
+   "label": "Kept one",
+   "section": null,
+   "value": "Yes",
+   "path": null,
+   "controlKind": "checkbox",
+   "source": "kept"
+  }
+ ],
+ "collect-max-2": [
+  {
+   "id": "f0",
+   "key": "k1",
+   "label": "Years in business",
+   "section": "Business",
+   "value": "5",
+   "path": "applicant.years",
+   "controlKind": "text",
+   "source": "filled"
+  },
+  {
+   "id": "f1",
+   "key": null,
+   "label": "Garaging ZIP",
+   "section": null,
+   "value": "30301",
+   "path": null,
+   "controlKind": "text",
+   "source": "filled"
+  }
+ ],
+ "collect-empty": [],
+ "collect-non-arrays": [],
+ "collect-filled-then-agent": [
+  {
+   "id": "f0",
+   "key": "z",
+   "label": "Z label",
+   "section": null,
+   "value": "filled",
+   "path": null,
+   "controlKind": "text",
+   "source": "filled"
+  }
+ ],
+ "collect-agent-then-filled": [
+  {
+   "id": "f0",
+   "key": "z",
+   "label": "Z label",
+   "section": "Sec",
+   "value": "agent",
+   "path": "r.p",
+   "controlKind": "text",
+   "source": "agent"
+  }
+ ],
+ "finding-keys": [
+  "ai.gl",
+  "f.x:key1",
+  "f.x:some label",
+  "f.x",
+  "",
+  "",
+  ""
+ ],
+ "card-null-cases": [
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "card-full": {
+  "tone": "warn",
+  "title": "5 potential mismatches to check",
+  "text": "The AI assistant spotted possible differences between the intake and this quote. Advisory check only — does not block continuing.",
+  "notes": [
+   "Nothing on the carrier page was changed."
+  ],
+  "sections": [
+   {
+    "heading": "Coverage checks",
+    "items": [
+     "Liability: Coverage differs"
+    ]
+   },
+   {
+    "heading": "Underwriting checks",
+    "items": [
+     "Owner drives"
+    ]
+   },
+   {
+    "heading": "Field checks",
+    "items": [
+     "Field wrong",
+     "garaging ZIP mismatch"
+    ]
+   },
+   {
+    "heading": "Quote checks",
+    "items": [
+     "Other thing"
+    ]
+   }
+  ],
+  "compare": [],
+  "actions": [
+   {
+    "label": "Dismiss",
+    "className": "ghost",
+    "onClick": "[function 0]"
+   }
+  ],
+  "role": "[undefined]"
+ },
+ "card-no-dismiss": {
+  "tone": "warn",
+  "title": "1 potential mismatch to check",
+  "text": "The AI assistant spotted possible differences between the intake and this quote. Advisory check only — does not block continuing.",
+  "notes": [
+   "Nothing on the carrier page was changed."
+  ],
+  "sections": [
+   {
+    "heading": "Coverage checks",
+    "items": [
+     "Liability: Coverage differs"
+    ]
+   }
+  ],
+  "compare": [],
+  "actions": [],
+  "role": "[undefined]"
+ },
+ "card-dismissed": {
+  "tone": "warn",
+  "title": "2 potential mismatches to check",
+  "text": "The AI assistant spotted possible differences between the intake and this quote. Advisory check only — does not block continuing.",
+  "notes": [
+   "Nothing on the carrier page was changed."
+  ],
+  "sections": [
+   {
+    "heading": "Underwriting checks",
+    "items": [
+     "Owner drives"
+    ]
+   },
+   {
+    "heading": "Quote checks",
+    "items": [
+     "Other thing"
+    ]
+   }
+  ],
+  "compare": [],
+  "actions": [],
+  "role": "[undefined]"
+ },
+ "card-all-dismissed": null,
+ "unavailable": [
+  {
+   "tone": "info",
+   "title": "Quote check unavailable (advisory only)",
+   "text": "The AI assistant could not run the quote check. Continuing is not blocked.",
+   "notes": [],
+   "sections": [],
+   "compare": [],
+   "actions": [],
+   "role": "[undefined]"
+  },
+  {
+   "tone": "info",
+   "title": "Quote check unavailable (advisory only)",
+   "text": "The AI assistant could not run the quote check. Continuing is not blocked.",
+   "notes": [],
+   "sections": [],
+   "compare": [],
+   "actions": [
+    {
+     "label": "Dismiss",
+     "className": "ghost",
+     "onClick": "[function 0]"
+    }
+   ],
+   "role": "[undefined]"
+  }
+ ],
+ "parse-lines": [
+  {
+   "businessYears": null,
+   "businessSince": 2015
+  },
+  {
+   "businessYears": null,
+   "businessSince": 1999
+  },
+  null,
+  null,
+  {
+   "businessYears": null,
+   "businessSince": 2020
+  },
+  {
+   "businessYears": 12,
+   "businessSince": null
+  },
+  {
+   "businessYears": 5,
+   "businessSince": null
+  },
+  {
+   "businessYears": 8,
+   "businessSince": null
+  },
+  {
+   "businessYears": 3,
+   "businessSince": null
+  },
+  {
+   "businessYears": 15,
+   "businessSince": null
+  },
+  null,
+  null,
+  null,
+  null,
+  null,
+  {
+   "businessYears": null,
+   "businessSince": 2024
+  }
+ ],
+ "fallback": [
+  false,
+  false,
+  true,
+  false,
+  false,
+  false,
+  false
+ ],
+ "notes-decisions-ok-years-match": {
+  "result": {
+   "results": [
+    {
+     "yearsStated": true,
+     "line": "12 years in business"
+    }
+   ],
+   "warnings": [
+    {
+     "code": "ai.gl"
+    }
+   ],
+   "flagged": 1,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "model": "gpt-6-luna",
+   "engine": "decisions"
+  },
+  "calls": [
+   [
+    "dec",
+    3,
+    [
+     "redact",
+     "today"
+    ]
+   ]
+  ]
+ },
+ "notes-decisions-vague-falls-back": {
+  "result": {
+   "warnings": [
+    {
+     "code": "ai.gl"
+    },
+    {
+     "code": "ai.prior-lapse"
+    }
+   ],
+   "tokensIn": 103,
+   "tokensOut": 51,
+   "modelCalls": 2,
+   "cachedTokens": 4,
+   "reasoningTokens": 0,
+   "cacheWriteTokens": 0,
+   "model": "gen-model",
+   "engine": "fallback"
+  },
+  "calls": [
+   [
+    "dec",
+    3,
+    [
+     "redact",
+     "today"
+    ]
+   ],
+   [
+    "gen",
+    3,
+    [
+     "redact",
+     "today"
+    ]
+   ]
+  ]
+ },
+ "notes-decisions-vague-fallback-fails": {
+  "result": {
+   "results": [
+    {
+     "yearsStated": true,
+     "line": "about a decade"
+    }
+   ],
+   "warnings": [
+    {
+     "code": "ai.prior-lapse"
+    },
+    {
+     "code": "ai.gl"
+    }
+   ],
+   "tokensIn": 10,
+   "tokensOut": 3,
+   "modelCalls": 2,
+   "model": "gpt-6-luna",
+   "engine": "decisions"
+  },
+  "calls": [
+   [
+    "dec",
+    3,
+    [
+     "redact",
+     "today"
+    ]
+   ],
+   [
+    "gen",
+    3,
+    [
+     "redact",
+     "today"
+    ]
+   ]
+  ]
+ },
+ "notes-decisions-vague-no-generative": {
+  "result": {
+   "results": [
+    {
+     "yearsStated": true,
+     "line": "about a decade"
+    }
+   ],
+   "warnings": [
+    {
+     "code": "ai.prior-lapse"
+    },
+    {
+     "code": "ai.gl"
+    }
+   ],
+   "tokensIn": 3,
+   "tokensOut": 1,
+   "modelCalls": 1,
+   "model": "gpt-6-luna",
+   "engine": "decisions"
+  },
+  "calls": [
+   [
+    "dec",
+    3,
+    [
+     "redact",
+     "today"
+    ]
+   ]
+  ]
+ },
+ "notes-decisions-error-falls-back": {
+  "result": {
+   "warnings": [
+    {
+     "code": "ai.gl"
+    }
+   ],
+   "tokensIn": 107,
+   "tokensOut": 52,
+   "modelCalls": 2,
+   "cachedTokens": 4,
+   "model": "gen-model",
+   "engine": "fallback"
+  },
+  "calls": [
+   [
+    "dec",
+    3,
+    [
+     "redact",
+     "today"
+    ]
+   ],
+   [
+    "gen",
+    3,
+    [
+     "redact",
+     "today"
+    ]
+   ]
+  ]
+ },
+ "notes-generative-only": {
+  "result": {
+   "warnings": [
+    {
+     "code": "ai.gl"
+    }
+   ],
+   "tokensIn": 100,
+   "tokensOut": 50,
+   "modelCalls": 1,
+   "cachedTokens": 4,
+   "model": "gen-model",
+   "engine": "default"
+  },
+  "calls": [
+   [
+    "gen",
+    3,
+    [
+     "redact",
+     "today"
+    ]
+   ]
+  ]
+ },
+ "notes-nothing-ready": {
+  "result": null,
+  "calls": []
+ },
+ "notes-no-cfg": {
+  "result": null,
+  "calls": []
+ },
+ "notes-decisions-error-no-generative": {
+  "thrown": {
+   "error": "Error",
+   "message": "decisions down"
+  },
+  "calls": [
+   [
+    "dec",
+    3,
+    [
+     "today"
+    ]
+   ]
+  ]
+ },
+ "notes-string-intake-years": {
+  "results": [
+   {
+    "yearsStated": true,
+    "line": "12 years in business"
+   }
+  ],
+  "warnings": [
+   {
+    "code": "ai.gl"
+   }
+  ],
+  "flagged": 1,
+  "tokensIn": 10,
+  "tokensOut": 5,
+  "model": "gpt-6-luna",
+  "engine": "decisions"
+ },
+ "notes-since-match-unflagged": {
+  "results": [
+   {
+    "yearsStated": true,
+    "businessSince": 2020
+   }
+  ],
+  "warnings": [],
+  "flagged": 0,
+  "model": "gpt-6-luna",
+  "engine": "decisions"
+ },
+ "names-decisions-ok": {
+  "result": {
+   "names": [
+    "a"
+   ],
+   "model": "gpt-6-luna",
+   "engine": "decisions"
+  },
+  "calls": [
+   [
+    "dec",
+    2,
+    null
+   ]
+  ]
+ },
+ "names-decisions-error-falls-back": {
+  "result": {
+   "names": [
+    "b"
+   ],
+   "tokensIn": 3,
+   "modelCalls": 1,
+   "model": "m",
+   "engine": "fallback"
+  },
+  "calls": [
+   [
+    "dec",
+    2,
+    null
+   ],
+   [
+    "gen",
+    2,
+    null
+   ]
+  ]
+ },
+ "names-generative-only": {
+  "result": {
+   "names": [
+    "b"
+   ],
+   "model": "m",
+   "engine": "default"
+  },
+  "calls": [
+   [
+    "gen",
+    2,
+    null
+   ]
+  ]
+ },
+ "names-nothing-ready": {
+  "result": null,
+  "calls": []
+ },
+ "names-error-no-generative": {
+  "error": "Error",
+  "message": "down"
+ },
+ "audit-silent": [
+  null,
+  null,
+  null,
+  null
+ ],
+ "audit-clean": {
+  "out": {
+   "result": {
+    "clean": true,
+    "findings": [],
+    "ms": 5,
+    "checked": 2,
+    "riskScore": 0.1
+   },
+   "card": null
+  },
+  "log": [
+   {
+    "type": "ai_audit",
+    "carrier": "geico",
+    "page": "Coverages",
+    "model": "gpt-6-luna",
+    "session": "s1",
+    "intakeId": "i1",
+    "ms": "number",
+    "checked": 2,
+    "flagged": 0,
+    "riskScore": 0.1,
+    "riskConfidence": null,
+    "codes": [],
+    "tokensIn": 0,
+    "tokensOut": 0,
+    "modelCalls": 0
+   }
+  ],
+  "cards": [],
+  "dismissed": []
+ },
+ "audit-findings": {
+  "out": {
+   "result": {
+    "findings": [
+     {
+      "code": "c1",
+      "category": "coverage",
+      "msg": "Liability differs"
+     },
+     {
+      "code": "f1",
+      "category": "field",
+      "key": "k2",
+      "msg": "ZIP mismatch"
+     }
+    ],
+    "ms": 9,
+    "tokensIn": 30,
+    "tokensOut": 4,
+    "modelCalls": 1,
+    "seen": {
+     "answers": 2,
+     "ctx": {
+      "carrier": "geico",
+      "page": "Coverages"
+     },
+     "opts": [
+      "isStale"
+     ]
+    }
+   },
+   "card": {
+    "tone": "warn",
+    "title": "2 potential mismatches to check",
+    "text": "The AI assistant spotted possible differences between the intake and this quote. Advisory check only — does not block continuing.",
+    "notes": [
+     "Nothing on the carrier page was changed."
+    ],
+    "sections": [
+     {
+      "heading": "Coverage checks",
+      "items": [
+       "Liability differs"
+      ]
+     },
+     {
+      "heading": "Field checks",
+      "items": [
+       "ZIP mismatch"
+      ]
+     }
+    ],
+    "compare": [],
+    "actions": [
+     {
+      "label": "Dismiss",
+      "className": "ghost",
+      "onClick": "[function 0]"
+     }
+    ],
+    "role": "[undefined]"
+   }
+  },
+  "log": [
+   {
+    "type": "ai_audit",
+    "carrier": "geico",
+    "page": "Coverages",
+    "model": "gpt-6-luna",
+    "session": "s1",
+    "intakeId": "i1",
+    "ms": "number",
+    "checked": 2,
+    "flagged": 2,
+    "riskScore": null,
+    "riskConfidence": null,
+    "codes": [
+     "c1",
+     "f1"
+    ],
+    "tokensIn": 30,
+    "tokensOut": 4,
+    "modelCalls": 1
+   }
+  ],
+  "cards": [
+   {
+    "tone": "warn",
+    "title": "2 potential mismatches to check",
+    "text": "The AI assistant spotted possible differences between the intake and this quote. Advisory check only — does not block continuing.",
+    "notes": [
+     "Nothing on the carrier page was changed."
+    ],
+    "sections": [
+     {
+      "heading": "Coverage checks",
+      "items": [
+       "Liability differs"
+      ]
+     },
+     {
+      "heading": "Field checks",
+      "items": [
+       "ZIP mismatch"
+      ]
+     }
+    ],
+    "compare": [],
+    "actions": [
+     {
+      "label": "Dismiss",
+      "className": "ghost",
+      "onClick": "[function 0]"
+     }
+    ],
+    "role": "[undefined]"
+   }
+  ],
+  "dismissed": [
+   [
+    "c1",
+    "f1:k2"
+   ]
+  ],
+  "dismissedCodes": {
+   "set": [
+    "zzz",
+    "c1",
+    "f1:k2"
+   ]
+  }
+ },
+ "audit-stale": {
+  "out": null,
+  "log": [
+   {
+    "type": "ai_audit",
+    "carrier": "geico",
+    "page": "Coverages",
+    "model": "gpt-6-luna",
+    "session": "s1",
+    "intakeId": "i1",
+    "ms": "number",
+    "checked": 2,
+    "flagged": 2,
+    "riskScore": null,
+    "riskConfidence": null,
+    "codes": [
+     "c1",
+     "f1"
+    ],
+    "tokensIn": 0,
+    "tokensOut": 0,
+    "modelCalls": 0,
+    "error": "Audit discarded: the page or intake changed."
+   }
+  ],
+  "cards": [],
+  "dismissed": []
+ },
+ "audit-practice": {
+  "out": {
+   "result": {
+    "findings": [
+     {
+      "code": "c1",
+      "category": "coverage",
+      "msg": "Liability differs"
+     },
+     {
+      "code": "f1",
+      "category": "field",
+      "key": "k2",
+      "msg": "ZIP mismatch"
+     }
+    ],
+    "ms": 1
+   },
+   "card": {
+    "tone": "warn",
+    "title": "2 potential mismatches to check",
+    "text": "The AI assistant spotted possible differences between the intake and this quote. Advisory check only — does not block continuing.",
+    "notes": [
+     "Nothing on the carrier page was changed."
+    ],
+    "sections": [
+     {
+      "heading": "Coverage checks",
+      "items": [
+       "Liability differs"
+      ]
+     },
+     {
+      "heading": "Field checks",
+      "items": [
+       "ZIP mismatch"
+      ]
+     }
+    ],
+    "compare": [],
+    "actions": [
+     {
+      "label": "Dismiss",
+      "className": "ghost",
+      "onClick": "[function 0]"
+     }
+    ],
+    "role": "[undefined]"
+   }
+  },
+  "log": [],
+  "cards": [
+   {
+    "tone": "warn",
+    "title": "2 potential mismatches to check",
+    "text": "The AI assistant spotted possible differences between the intake and this quote. Advisory check only — does not block continuing.",
+    "notes": [
+     "Nothing on the carrier page was changed."
+    ],
+    "sections": [
+     {
+      "heading": "Coverage checks",
+      "items": [
+       "Liability differs"
+      ]
+     },
+     {
+      "heading": "Field checks",
+      "items": [
+       "ZIP mismatch"
+      ]
+     }
+    ],
+    "compare": [],
+    "actions": [
+     {
+      "label": "Dismiss",
+      "className": "ghost",
+      "onClick": "[function 0]"
+     }
+    ],
+    "role": "[undefined]"
+   }
+  ],
+  "dismissed": []
+ },
+ "audit-no-ms": [
+  {
+   "type": "ai_audit",
+   "carrier": "geico",
+   "page": "Coverages",
+   "model": "gpt-6-luna",
+   "session": "s1",
+   "intakeId": "i1",
+   "ms": "number",
+   "checked": 2,
+   "flagged": 0,
+   "riskScore": null,
+   "riskConfidence": null,
+   "codes": [],
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0
+  }
+ ],
+ "audit-unconfigured": {
+  "out": {
+   "clean": false,
+   "unavailable": true,
+   "findings": [],
+   "card": null,
+   "error": "Server said 501 for Acme Hauling LLC"
+  },
+  "log": [
+   {
+    "type": "ai_audit",
+    "carrier": "geico",
+    "page": "Coverages",
+    "model": "gpt-6-luna",
+    "session": "s1",
+    "intakeId": "i1",
+    "ms": "number",
+    "checked": 2,
+    "flagged": 0,
+    "riskScore": null,
+    "riskConfidence": null,
+    "codes": [],
+    "tokensIn": 3,
+    "tokensOut": 0,
+    "modelCalls": 0,
+    "error": "Server said 501 for Acme Hauling LLC"
+   }
+  ],
+  "cards": [],
+  "dismissed": []
+ },
+ "audit-404": {
+  "out": {
+   "clean": false,
+   "unavailable": true,
+   "findings": [],
+   "card": null,
+   "error": "nope"
+  },
+  "log": [
+   {
+    "type": "ai_audit",
+    "carrier": "geico",
+    "page": "Coverages",
+    "model": "gpt-6-luna",
+    "session": "s1",
+    "intakeId": "i1",
+    "ms": "number",
+    "checked": 2,
+    "flagged": 0,
+    "riskScore": null,
+    "riskConfidence": null,
+    "codes": [],
+    "tokensIn": 0,
+    "tokensOut": 0,
+    "modelCalls": 0,
+    "error": "nope"
+   }
+  ],
+  "cards": [],
+  "dismissed": []
+ },
+ "audit-runtime-error": {
+  "out": {
+   "clean": false,
+   "unavailable": true,
+   "findings": [],
+   "card": {
+    "tone": "info",
+    "title": "Quote check unavailable (advisory only)",
+    "text": "The AI assistant could not run the quote check. Continuing is not blocked.",
+    "notes": [],
+    "sections": [],
+    "compare": [],
+    "actions": [
+     {
+      "label": "Dismiss",
+      "className": "ghost",
+      "onClick": "[function 1]"
+     }
+    ],
+    "role": "[undefined]"
+   },
+   "error": "Timeout talking about Acme Hauling LLC and Pat"
+  },
+  "log": [
+   {
+    "type": "ai_audit",
+    "carrier": "geico",
+    "page": "Coverages",
+    "model": "gpt-6-luna",
+    "session": "s1",
+    "intakeId": "i1",
+    "ms": "number",
+    "checked": 2,
+    "flagged": 0,
+    "riskScore": null,
+    "riskConfidence": null,
+    "codes": [],
+    "tokensIn": 0,
+    "tokensOut": 0,
+    "modelCalls": 0,
+    "error": "Timeout talking about Acme Hauling LLC and Pat"
+   }
+  ],
+  "cards": [
+   {
+    "tone": "info",
+    "title": "Quote check unavailable (advisory only)",
+    "text": "The AI assistant could not run the quote check. Continuing is not blocked.",
+    "notes": [],
+    "sections": [],
+    "compare": [],
+    "actions": [
+     {
+      "label": "Dismiss",
+      "className": "ghost",
+      "onClick": "[function 1]"
+     }
+    ],
+    "role": "[undefined]"
+   }
+  ],
+  "dismissed": []
+ },
+ "audit-runtime-error-stale": {
+  "out": {
+   "clean": false,
+   "unavailable": true,
+   "findings": [],
+   "card": null,
+   "error": "plain string failure"
+  },
+  "log": [
+   {
+    "type": "ai_audit",
+    "carrier": "geico",
+    "page": "Coverages",
+    "model": "gpt-6-luna",
+    "session": "s1",
+    "intakeId": "i1",
+    "ms": "number",
+    "checked": 2,
+    "flagged": 0,
+    "riskScore": null,
+    "riskConfidence": null,
+    "codes": [],
+    "tokensIn": 0,
+    "tokensOut": 0,
+    "modelCalls": 0,
+    "error": "plain string failure"
+   }
+  ],
+  "cards": [],
+  "dismissed": []
+ }
+}

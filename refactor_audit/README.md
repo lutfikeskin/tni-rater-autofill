@@ -1,0 +1,61 @@
+# Halve-LOC refactor audit
+
+The record of the "cut production code by half" refactor on branch `refactor/halve-loc`: how the
+code is measured, the baseline, what the tests pin, and the progress log.
+
+## Commands (fixed at baseline)
+
+| What | Command |
+|---|---|
+| Measure lines and tokens | `node refactor_audit/measure.mjs <out-dir>` |
+| Public-surface snapshot | `node refactor_audit/surface.mjs <out.json>` |
+| Suppression counts | `node refactor_audit/suppressions.mjs <out.tsv>` |
+| Full check after each commit | `refactor_audit/check.sh` (frozen-file hashes, `npm test`, characterization suite, typecheck, lint) |
+| CI browser jobs, locally | `refactor_audit/e2e.sh <log-dir>` (package, every `mock:*`, `e2e --fixtures` with and without `--renumber`, `mock:luna`, `e2e:extension` plain and `E2E_DEFAULTS=advanced`) |
+| Characterization suite | `node --test "tests/characterization/*.test.mjs"` (`npm test` does not reach `tests/`) |
+
+## Measurement
+
+- **Scope**: every tracked or new (not ignored) `.js .mjs .cjs .jsx .ts .tsx .css .html` file except
+  `test/`, `tests/`, `lib/` (vendored pdf.js and fflate), `dist/`, `node_modules/` and
+  `vitest.config.js` (test config). This folder's own scripts are counted on both sides. A file
+  created anywhere else is counted automatically. JSON data files outside the excluded folders are
+  counted separately (`data-files.csv`) to show no logic moved into data.
+- **Formatting**: each run copies the files to a temporary folder and formats the copy with
+  `npx --yes prettier@3.6.2 --config refactor_audit/prettierrc.json --no-editorconfig --write .`
+  (100 columns, single quotes). The working tree is never reformatted. A formatter failure stops the run.
+- **Lines**: `cloc 2.12 --by-file --csv --quiet --skip-uniqueness --strip-str-comments`, code column.
+  `--strip-str-comments` is needed: without it a `/*` inside a string made cloc read 560 lines of
+  `scripts/luna-mock.mjs` as a comment. Each file is cross-checked against an independent count
+  (lines with a character outside the parser's comment ranges); baseline disagreements are ±1–2
+  lines per file (shebang lines), listed in `summary.json`.
+- **Tokens**: `tokens.mjs`, on the formatted copy. JavaScript is parsed with oxc
+  (`rolldown/utils`): each literal and each template piece is one token, comments none, the rest
+  is split into identifiers, numbers and punctuators. CSS and HTML: words, quoted strings and
+  punctuation marks, comments removed.
+
+## Baseline (`baseline/`)
+
+| File | What |
+|---|---|
+| `environment.txt` | source commit, Node, cloc and Prettier versions, suite timings |
+| `measure/` | `summary.json`, `files.csv` (per file: code, comment, blank, tokens, AST nodes), `data-files.csv` |
+| `npm-test.log`, `typecheck.log`, `lint.log` | the project's checks, all green |
+| `e2e/` | the CI browser jobs: 11 of 11 passed |
+| `coverage-node.tsv` | line coverage per file from the node:test suite, without and with the characterization tests |
+| `coverage-classes.tsv` | how each file is exercised: node-covered, Vitest-imported, extracted by name into the panel harness, run as the page bundle, an e2e harness, spawned by tests, or untested |
+| `test-hashes.sha256` | SHA-256 of every file under `test/`, `tests/characterization/`, the test and type/lint config, `package.json` and `.github/` |
+| `surface.json` | exports with kinds and parameters, runtime shapes of importable modules, env vars, CLI flags, server routes, npm scripts, manifest, managed schema |
+| `suppressions.tsv` | `@ts-nocheck`, `@ts-ignore`, disable comments, `any`, catch clauses, swallowed promises |
+
+## Pins (`pins/`)
+
+What the frozen tests fix, which decides the legal refactoring moves:
+
+- `panel-vm-extracted.tsv`: the panel's top-level declarations, and whether tests take them out by
+  name and run them in a sandbox (`test/sidepanel-safety.test.mjs` and two others). Such a
+  function keeps its name and declaration form and may call no helper the sandbox lacks.
+- `text-pinned-tests.tsv`: the 72 tests that failed when every production file was only
+  reformatted with Prettier: they match exact source text.
+- `test-reach.tsv`: how many test files import each production file (directly, transitively)
+  or read it as text.

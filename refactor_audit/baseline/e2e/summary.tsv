@@ -1,0 +1,12 @@
+job	exit	seconds
+package	0	3
+mock-amwins	0	17
+mock-amwins-reversed	0	15
+mock-geico	0	155
+mock-geico-pa	0	69
+mock-progressive-pa	0	24
+e2e-fixtures	0	127
+e2e-fixtures-renumber	0	127
+mock-luna	0	65
+e2e-extension	0	33
+e2e-extension-advanced	0	35

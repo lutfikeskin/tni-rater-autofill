@@ -1,0 +1,5 @@
+
+> tni-rater-autofill@0.9.50 mock:progressive-pa
+> node scripts/progressive-pa-mock.mjs
+
+Progressive PA mock OK: 76 answers across 5 steps, auto-advance verified (Named Insured->Products, Additional Details->Coverages->Portfolio), held on invalid VIN & Portfolio, new-policy reason left for the agent, 0 failures, stopStep held, premium $2,618.

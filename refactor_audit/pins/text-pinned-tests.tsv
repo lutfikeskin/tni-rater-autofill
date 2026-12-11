@@ -1,0 +1,73 @@
+test_file	test_name
+test/daily.test.mjs:303	the Claude workflow never runs on an issue labelled as a daily or weekly review
+test/extension-e2e-host.test.mjs:13	the store e2e opens the mock as AmWINS itself, from its Commercial Lines
+test/extension-e2e-host.test.mjs:38	the e2e browser resolves no name but this machine's, for what no route sees
+test/fill-watch.test.mjs:70	the panel says each fill as watchFill begins it and that it ended as it stops; the worker listens
+test/geico-mock-options.test.mjs:36	the GEICO mock fills with every option the panel gives a fill, and no other
+test/kept-work.test.mjs:88	Chrome starting deletes what is past its day, panel open or not
+test/new-carrier.test.mjs:85	every registry names each carrier with rules, or says here why not
+test/pagekit.test.mjs:4435	every press and nudge of the cursor reads the fill's deadline just before it
+test/pagekit.test.mjs:10347	progress says what the fill waits on, and nothing while it answers
+test/recording.test.mjs:688	every wait in the fill engine says what it is for, the trace keeps the word, and the report has words for it
+test/sidepanel-safety.test.mjs:472	overlapping tab refreshes: the latest wins, and one overtaken stops where it waited
+test/sidepanel-safety.test.mjs:585	every kit call the panel makes is guarded: a frame without the kit answers null, never throws
+test/sidepanel-safety.test.mjs:608	the fill hands the kit the named-form check and what this tab's fills gave
+test/sidepanel-safety.test.mjs:961	fill report says Continue wasn't clicked when something was open over it
+test/sidepanel-safety.test.mjs:1297	Clear always asks first, and Change file asks once the agent has done work
+test/sidepanel-safety.test.mjs:2662	a tab’s continued steps, pause, filled pages and quote state outlive the panel (FLOW-06)
+test/sidepanel-safety.test.mjs:2726	a tab’s journal written before it is read back keeps what was stored, each tab its own retried Continues
+test/sidepanel-safety.test.mjs:2761	what the panel takes out of a tab’s journal before reading it back stays out
+test/sidepanel-safety.test.mjs:2807	the agent's corrections and checks of an intake come back after a browser restart, for a day
+test/sidepanel-safety.test.mjs:4753	after an intake is loaded, a tab gives layouts only once it shows a new page or is filled
+test/sidepanel-safety.test.mjs:4868	after an intake is loaded, only a tab opened since may give its first page without a new page or fill
+test/sidepanel-safety.test.mjs:4888	after Luna's picks go in (with the recorder paused), the page's layout is asked for
+test/sidepanel-safety.test.mjs:5010	the page's list says what it shows: this page's report, an earlier one read-only, or the fill going in
+test/sidepanel-safety.test.mjs:5113	the panel follows the active tab of its own browser window, or popped out, of the window the agent last used
+test/sidepanel-safety.test.mjs:5223	a Pop out or Dock that didn't work, a PDF that couldn't be read and a usage log that can't be saved are said as notes
+test/sidepanel-safety.test.mjs:5677	fills take their view before waiting, stop pages log theirs, and a reopened panel keeps the quote's views
+test/sidepanel-safety.test.mjs:5690	a manual capture is numbered in its scenario, keeps a redacted note and scenario, and is only downloaded
+test/sidepanel-safety.test.mjs:7163	a fill whose page moved on before it began fills nothing, and only the agent's own says so
+test/sidepanel-safety.test.mjs:7199	a follow-up fill lists its answers with their sources and groups, as the report does
+test/sidepanel-safety.test.mjs:7432	after a hold lifts, the page whose opening fill it held fills as on opening, once
+test/sidepanel-safety.test.mjs:7701	editing a source field in the panel recomputes what derives from it and refreshes that row
+test/sidepanel-safety.test.mjs:8162	marking a test run remembers the PDF on this computer and logs it once per change
+test/sidepanel-safety.test.mjs:8181	the agent's settings are logged whole: on load, on opening, and on each change
+test/sidepanel-safety.test.mjs:8213	a problem report names the fill it is about: view, run, step and what held Continue
+test/sidepanel-safety.test.mjs:8246	the agent's own button clicks are logged redacted, with a known step only
+test/sidepanel-safety.test.mjs:8441	Luna's GL and driver-gender check cards set the record as the agent's edit, or dismiss
+test/sidepanel-safety.test.mjs:8562	a stop is the carrier's stop page or, on a one-address application, a step that is the agent's
+test/sidepanel-safety.test.mjs:8872	the header, the dock and review mode say the carrier as its display says it
+test/sidepanel-safety.test.mjs:8928	a red card says the client's current insurance is with the carrier the tab is on, and stops nothing
+test/sidepanel-safety.test.mjs:9226	the kit is told the stop steps by name, and the plan's units with the forms they were filled on
+test/sidepanel-safety.test.mjs:9618	a step the kit couldn't read pauses nothing, and an automatic fill there is tried once more until a fill reads a step
+test/sidepanel-safety.test.mjs:10203	a page with nothing to fill and nothing left offers Continue, a fill that replaces nothing
+test/sidepanel-safety.test.mjs:10241	Settings closed with focus in it gives focus back to its button, however it closed
+test/sidepanel-safety.test.mjs:10299	automatic filling paused on the tab in front is said under the dock's word, on every page, until a Fill lifts it
+test/sidepanel-safety.test.mjs:10415	watchFill says a quiet automatic fill as one once it has gone on QUIET_MS, and autoFill holds the dock from its start
+test/sidepanel-safety.test.mjs:10435	the business profile is logged on load, after a correction settles, and on opening, only when it changed
+test/sidepanel-safety.test.mjs:10512	runKit puts the kit only into frames that lack this build, and calls again where a document was replaced meanwhile
+test/sidepanel-safety.test.mjs:10619	the panel keeps only the recorded tab's trace events, redacted with their frame and a fill by their time, and says it took them
+test/sidepanel-safety.test.mjs:11110	the frames a call is made in leave out one whose document never loads, until it does
+test/sidepanel-safety.test.mjs:11242	a fill an intake change let go of leaves the next holder's lock and the recorder alone as it ends
+test/sidepanel-safety.test.mjs:11418	the PDF opens at the panel's width, a marked item at 200%, and pans or zooms with the wheel
+test/sidepanel-safety.test.mjs:11434	the PDF sheet: what openPdf and drawPdf say, the page copied onto the sheet's canvas, and its buttons wired as before
+test/sidepanel-safety.test.mjs:11542	the client strip: the name opens client details, and Change file, New quote and Clear are buttons in view, no menu
+test/sidepanel-safety.test.mjs:11574	New quote with this intake loads the kept PDF again as the same file, after the page marks and this intake's tab records go
+test/sidepanel-safety.test.mjs:11664	the quote is done where TNI stops on the rater: the finishing action clicked on its step, nothing left
+test/sidepanel-safety.test.mjs:11746	an agent change on the finishing step after the print, or a stopped fill, is not "Quote done"
+test/sidepanel-safety.test.mjs:11959	This page never says a halted fill is done, nor one still waiting on the agent, and a stop screen comes first
+test/sidepanel-safety.test.mjs:12240	Sound when the quote is done is a Filling switch, on by default, kept on this computer and never logged
+test/sidepanel-safety.test.mjs:12430	the NTL-with-cargo check follows the agent's edits
+test/sidepanel-safety.test.mjs:12473	an edit of auto liability or NTL keeps the intake's NTL items in step
+test/sidepanel-safety.test.mjs:12598	the AI key is put in its box and read from it, never into the panel's state; Save, Enter and Escape
+test/sidepanel-safety.test.mjs:12648	every snapshot read gives a frame without the kit null instead of throwing
+test/sidepanel-safety.test.mjs:12746	a recording's fill marker says what went in, and AI applies and picks from a row ask the kit to say what they do
+test/sidepanel-safety.test.mjs:12796	the recording follows its own tab whatever tab the panel follows, says when the panel is away, and ends with the tab
+test/sidepanel-safety.test.mjs:12854	a recording copies in the usage events of its own quote as they are logged, and its fill ends name their run
+test/sidepanel-safety.test.mjs:13012	a problem report is logged with its kind, and the footer says its reference
+test/storage-version.test.mjs:107	the panel migrates the stored data first, one copy at a time, and logs a failure without its message
+test/trace.test.mjs:483	every wait the fill engine names is kept by the trace and said by the report
+test/update-ready.test.mjs:62	the worker keeps a downloaded version and drops it once one is installed
+test/usage.test.mjs:101	a fill_field names its rule's concept and TNI entry from the plan it was given
+test/usage.test.mjs:130	a fill_field says when its answer read the agent's correction, and the panel tells the plan
+test/panel/agent-defaults.test.jsx	report rows from a fill and from a follow-up both carry the agent's own default

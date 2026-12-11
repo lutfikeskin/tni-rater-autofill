@@ -1,0 +1,8 @@
+file,lang,code
+.claude/launch.json,JSON,44
+.oxlintrc.json,JSON,17
+manifest.json,JSON,60
+package.json,JSON,86
+src/managed-schema.json,JSON,30
+tsconfig.json,JSON,17
+tsconfig.node.json,JSON,8

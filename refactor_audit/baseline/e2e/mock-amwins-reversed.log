@@ -1,0 +1,38 @@
+
+> tni-rater-autofill@0.9.50 mock:amwins
+> node scripts/amwins-mock.mjs --reversed
+
+## Insured Info (3.0 s, 3 rounds)
+filled 41: inspection contact name · inspection contact office phone · inspection contact email · name · owner name · owner dob · Mailing Address · City · mailing state · Zip · business phone · entity type · yrs in business · year business established · Address · City ·  · Zip · Nature Of Business · Retail store or service operations % of total sales? · Type to search · Description Of Operations · waiver type ·  · DOT · MC · is non profit · is single contact · Same as mailing address? · has additional interest · filling required · valued loss runs · any prior loss · dot number · mc number · how long federal operating authority active · how long with current carrier · federal bmc91 · federal liability mcs90 · federal cargo bmc32 · can provide claim free loss run
+→ Save & Continue
+
+## Drivers (0.3 s, 2 rounds)
+filled 9:  ·  · First Name · Last Name · Date Of Birth · Driver License · License State · Gender · License Year (First issued)
+noData: Marital Status
+stopped: needs you: Marital Status
+
+(agent answered "Marital Status")
+## Drivers (0.3 s, 1 rounds)
+filled 0: 
+→ Save & Continue
+
+## Vehicles (2.4 s, 5 rounds)
+filled 19: List VINs (one VIN per line) · Location · Location · Location · Body Type · Body Type · Body Type · $ .00 · $ .00 · $ .00 · Usage Type · Usage Type · Usage Type · Radius · Radius · Radius · permanently attached equipment 2 · permanently attached equipment 1 · permanently attached equipment 0
+clicked: Import Data · Import Valid Records
+→ Save & Continue
+
+## Coverage (0.4 s, 2 rounds)
+filled 10: uninsured motorists limit · medical payment · comprehensive deductible · collision deductible · towing and labor reimbursement · 6 · csl liability limit · uninsured motorists · Transportation Expense/ Rental Reimbursement · has waiver of collision
+→ Save & Continue
+
+## Underwriting (1.2 s, 3 rounds)
+filled 13: any vehicle not owned · vehicle leased · mvr verification · owned unscheduled vehicle · convictions moving violations · transporting hazardous material · use their auto · vehicle maintenance program · vehicle used by family · recruiting method · covered by wc · other topic · Disclosure Details
+noData: I declare that the information provided is true, complete and correct to the best of my knowledge and belief. My client understands that personal information, i
+clicked: Default all answers to "No"
+stopped: needs you: I declare that the information provided is true, complete and correct to the best of my knowledge and belief. My client understands that personal information, i
+
+Filling time: 7.6 s
+Steps seen: Insured Info → Drivers → Vehicles → Coverage → Underwriting · Save & Continue ×4 · Import Data ×1, Import Valid Records ×1 · Default all No ×1 · Submit never clicked
+
+All 132 answers as expected (rows imported in reverse order).
+Reached the declaration: everything before it was filled; the declaration and Submit are the agent's.

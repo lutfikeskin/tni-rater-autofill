@@ -1,0 +1,9 @@
+source commit: 98ca1566c75a7e1e749d5dcff8f50d5ff27fe975 (main, v0.9.50)
+branch: refactor/halve-loc
+date: 2026-12-11T16:52:42Z
+node: v26.13.1 (.nvmrc says 22; CI uses 22)
+platform: Darwin arm64
+cloc: 2.12
+prettier: 3.6.2 via npx (measurement copy only)
+npm test wall time: 57.5 s (node:test 48.1 s for 2349 tests; vitest 8.6 s for 262 tests)
+typecheck wall time: 1.4 s

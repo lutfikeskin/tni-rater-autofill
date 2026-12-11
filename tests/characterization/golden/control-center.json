@@ -1,0 +1,376 @@
+{
+ "options": [
+  {
+   "dataDir": "<root>/server-data",
+   "tests": null,
+   "timeZone": "America/New_York",
+   "port": 8790,
+   "offline": false
+  },
+  {
+   "dataDir": "<root>/x/data",
+   "tests": "<root>/x/tests.json",
+   "timeZone": "Europe/Istanbul",
+   "port": 9000,
+   "offline": true
+  },
+  {
+   "error": "Error",
+   "message": "--data needs a value."
+  },
+  {
+   "error": "Error",
+   "message": "--data needs a value."
+  },
+  {
+   "error": "Error",
+   "message": "--tz Not/AZone: not a time zone."
+  }
+ ],
+ "default-tz": "America/New_York",
+ "checks": [
+  "none",
+  "none",
+  "passing",
+  "running",
+  "running",
+  "running",
+  "failing",
+  "failing",
+  "failing",
+  "passing"
+ ],
+ "github-ok": {
+  "at": "<time>",
+  "ok": true,
+  "prs": [
+   {
+    "number": 7,
+    "title": "PR seven",
+    "branch": "b7",
+    "draft": true,
+    "review": "APPROVED",
+    "checks": "passing",
+    "updatedAt": "2026-01-01"
+   },
+   {
+    "number": 8,
+    "title": "PR eight",
+    "branch": "b8",
+    "draft": false,
+    "review": null,
+    "checks": "running",
+    "updatedAt": "2026-01-02"
+   }
+  ],
+  "reviewIssues": [
+   {
+    "number": 1,
+    "title": "Daily",
+    "kind": "daily",
+    "updatedAt": "2026-01-03"
+   },
+   {
+    "number": 2,
+    "title": "Weekly",
+    "kind": "weekly",
+    "updatedAt": "2026-01-04"
+   }
+  ],
+  "openIssues": 4,
+  "runs": [
+   {
+    "name": "run1",
+    "branch": "main",
+    "status": "completed",
+    "conclusion": "success",
+    "event": "push",
+    "createdAt": "2026-01-02"
+   },
+   {
+    "name": "run2",
+    "branch": "main",
+    "status": "completed",
+    "conclusion": null,
+    "event": "push",
+    "createdAt": "2026-01-03"
+   },
+   {
+    "name": "run4",
+    "branch": "main",
+    "status": "completed",
+    "conclusion": null,
+    "event": "push",
+    "createdAt": "2026-01-05"
+   },
+   {
+    "name": "run5",
+    "branch": "main",
+    "status": "completed",
+    "conclusion": "success",
+    "event": "push",
+    "createdAt": "2026-01-06"
+   },
+   {
+    "name": "run7",
+    "branch": "main",
+    "status": "completed",
+    "conclusion": "success",
+    "event": "push",
+    "createdAt": "2026-01-08"
+   },
+   {
+    "name": "run8",
+    "branch": "main",
+    "status": "completed",
+    "conclusion": null,
+    "event": "push",
+    "createdAt": "2026-01-09"
+   },
+   {
+    "name": "run10",
+    "branch": "main",
+    "status": "completed",
+    "conclusion": null,
+    "event": "push",
+    "createdAt": "2026-01-02"
+   }
+  ]
+ },
+ "github-calls": [
+  [
+   "pr",
+   "list",
+   "--limit",
+   "12",
+   "--json",
+   "number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,updatedAt"
+  ],
+  [
+   "issue",
+   "list",
+   "--state",
+   "open",
+   "--limit",
+   "30",
+   "--json",
+   "number,title,labels,updatedAt"
+  ],
+  [
+   "run",
+   "list",
+   "--limit",
+   "12",
+   "--json",
+   "name,status,conclusion,headBranch,createdAt,event,databaseId"
+  ]
+ ],
+ "github-failed": {
+  "at": "<time>",
+  "ok": false,
+  "error": "gh is not installed",
+  "prs": [],
+  "reviewIssues": [],
+  "openIssues": null,
+  "runs": []
+ },
+ "github-failed-string": {
+  "at": "<time>",
+  "ok": false,
+  "error": "plain",
+  "prs": [],
+  "reviewIssues": [],
+  "openIssues": null,
+  "runs": []
+ },
+ "offline-snapshot": {
+  "keys": [
+   "at",
+   "timeZone",
+   "offline",
+   "livePollMs",
+   "config",
+   "live",
+   "liveFacts",
+   "liveHistory",
+   "ops",
+   "analytics",
+   "github",
+   "findings",
+   "actions",
+   "runs",
+   "errors"
+  ],
+  "timeZone": "UTC",
+  "offline": true,
+  "livePollMs": 15000,
+  "config": {
+   "dataDir": "<data>",
+   "testList": "<root>/reviews/test-intakes.txt",
+   "testListWarning": null,
+   "warehouse": null
+  },
+  "live": null,
+  "liveFacts": null,
+  "liveHistory": [],
+  "ops": null,
+  "analytics": {
+   "file": "<data>/warehouse.duckdb",
+   "ok": false,
+   "error": "No warehouse: run npm run pull, then npm run warehouse.",
+   "timeZone": "UTC",
+   "results": {},
+   "sqls": {
+    "overview": "SELECT\n      (SELECT count(*) FROM v_quotes) AS quotes,\n      (SELECT count(DISTINCT intake_id) FROM v_quotes) AS intakes,\n      (SELECT count(*) FROM v_quotes WHERE profile_source IS NOT NULL) AS with_profile,\n      (SELECT count(*) FROM quotes WHERE is_test) AS test_runs,\n      (SELECT count(*) FROM v_quote_premium) AS premiums,\n      (SELECT count(*) FROM deals) AS deals,\n      (SELECT min(started_at) FROM v_quotes) AS first_quote,\n      (SELECT max(started_at) FROM v_quotes) AS last_quote,\n      b.built_at, b.commit, b.dirty, b.events, b.last_event, b.bitrix_pulled_at\n    FROM build_info b",
+    "funnel": "SELECT qc.carrier,\n      count(*) AS n,\n      count(*) FILTER (WHERE qc.outcome = 'done') AS done,\n      count(*) FILTER (WHERE qc.outcome = 'declined') AS declined,\n      count(*) FILTER (WHERE qc.outcome = 'stopped') AS stopped,\n      round(100.0 * count(*) FILTER (WHERE qc.outcome = 'done') / count(*), 1) AS done_pct,\n      round(100.0 * count(*) FILTER (WHERE qc.outcome = 'declined') / count(*), 1) AS declined_pct,\n      sum(qc.logins) AS logins_mid_quote\n    FROM quote_carriers qc JOIN v_quotes q USING (session)\n    GROUP BY 1 ORDER BY n DESC",
+    "weekly": "WITH w AS (\n      SELECT date_trunc('week', q.started_at)::date AS week,\n        count(DISTINCT q.session) AS quotes,\n        count(*) AS carrier_rows,\n        count(DISTINCT q.session) FILTER (WHERE qc.outcome = 'done') AS done_somewhere,\n        count(DISTINCT q.session) FILTER (WHERE qc.outcome = 'declined') AS declined_somewhere,\n        count(DISTINCT q.agent) AS agents\n      FROM v_quotes q JOIN quote_carriers qc USING (session) GROUP BY 1),\n    span AS (SELECT unnest(generate_series(min(week), max(week), INTERVAL 7 DAY))::date AS week FROM w)\n    SELECT span.week::VARCHAR AS week, coalesce(w.quotes, 0) AS quotes, coalesce(w.carrier_rows, 0) AS carrier_rows,\n      coalesce(w.done_somewhere, 0) AS done_somewhere, coalesce(w.declined_somewhere, 0) AS declined_somewhere, coalesce(w.agents, 0) AS agents\n    FROM span LEFT JOIN w USING (week) ORDER BY span.week",
+    "autofill": "WITH a AS (\n      SELECT a.carrier, a.answered_by, a.corrected, a.rule_source FROM answers a JOIN v_quotes q USING (session))\n    SELECT carrier,\n      count(*) AS n,\n      count(*) FILTER (WHERE answered_by = 'autofill') AS autofill,\n      count(*) FILTER (WHERE answered_by = 'agent') AS agent,\n      count(*) FILTER (WHERE answered_by = 'page') AS page_default,\n      count(*) FILTER (WHERE answered_by IS NULL) AS unseen,\n      round(100.0 * count(*) FILTER (WHERE answered_by = 'autofill') / nullif(count(*) FILTER (WHERE answered_by IS NOT NULL), 0), 1) AS autofill_pct,\n      count(*) FILTER (WHERE corrected) AS corrected,\n      round(100.0 * count(*) FILTER (WHERE corrected) / nullif(count(*) FILTER (WHERE answered_by = 'autofill' OR corrected), 0), 2) AS corrected_pct\n    FROM a GROUP BY 1 ORDER BY n DESC",
+    "ruleSources": "SELECT coalesce(a.rule_source, '(not logged)') AS rule_source,\n      count(*) AS n,\n      count(*) FILTER (WHERE a.corrected) AS corrected,\n      round(100.0 * count(*) FILTER (WHERE a.corrected) / count(*), 2) AS corrected_pct,\n      count(DISTINCT a.session) AS quotes\n    FROM answers a JOIN v_quotes q USING (session)\n    WHERE a.answered_by = 'autofill' OR a.corrected\n    GROUP BY 1 ORDER BY n DESC",
+    "topCorrected": "SELECT a.carrier, min(a.label) AS label, any_value(a.rule_source) AS rule_source,\n      count(DISTINCT a.session) FILTER (WHERE a.corrected) AS corrected_quotes,\n      count(DISTINCT a.session) FILTER (WHERE a.answered_by = 'autofill' OR a.corrected) AS autofilled_quotes,\n      round(100.0 * count(DISTINCT a.session) FILTER (WHERE a.corrected) / nullif(count(DISTINCT a.session) FILTER (WHERE a.answered_by = 'autofill' OR a.corrected), 0), 1) AS corrected_pct\n    FROM answers a JOIN v_quotes q USING (session)\n    GROUP BY a.carrier, a.question\n    HAVING count(DISTINCT a.session) FILTER (WHERE a.corrected) >= 3\n    ORDER BY corrected_quotes DESC, corrected_pct DESC LIMIT 15",
+    "leftToAgent": "SELECT a.carrier, min(a.label) AS label, min(a.page) AS page,\n      count(DISTINCT a.session) AS quotes,\n      count(DISTINCT a.session) FILTER (WHERE a.answered_by = 'agent') AS agent_answered\n    FROM answers a JOIN v_quotes q USING (session)\n    WHERE a.left_to_agent\n    GROUP BY a.carrier, a.question\n    ORDER BY quotes DESC LIMIT 15",
+    "premiums": "SELECT p.carrier,\n      count(*) AS n,\n      round(median(p.total)) AS median,\n      round(quantile_cont(p.total, 0.25)) AS p25,\n      round(quantile_cont(p.total, 0.75)) AS p75,\n      count(*) FILTER (WHERE q.vehicles > 0) AS n_per_unit,\n      round(median(p.total / q.vehicles) FILTER (WHERE q.vehicles > 0)) AS median_per_unit\n    FROM v_quote_premium p JOIN v_quotes q USING (session)\n    WHERE p.term_months = 12\n    GROUP BY 1 ORDER BY n DESC",
+    "headToHead": "WITH g AS (SELECT session, total FROM v_quote_premium WHERE carrier = 'geico' AND term_months = 12),\n         p AS (SELECT session, total FROM v_quote_premium WHERE carrier = 'progressive' AND term_months = 12)\n    SELECT count(*) AS n,\n      count(*) FILTER (WHERE g.total < p.total) AS geico_lower,\n      count(*) FILTER (WHERE p.total < g.total) AS progressive_lower,\n      count(*) FILTER (WHERE p.total = g.total) AS tied,\n      round(100.0 * count(*) FILTER (WHERE g.total < p.total) / nullif(count(*), 0), 1) AS geico_lower_pct,\n      round(median(greatest(g.total, p.total) / least(g.total, p.total)), 2) AS median_gap_ratio,\n      round(median(abs(g.total - p.total))) AS median_gap_dollars\n    FROM g JOIN p USING (session)",
+    "quoteTime": "SELECT qc.carrier,\n      count(*) AS n,\n      round(median(date_diff('second', qc.first_at, qc.last_at)) / 60.0, 1) AS median_min,\n      round(quantile_cont(date_diff('second', qc.first_at, qc.last_at), 0.25) / 60.0, 1) AS p25_min,\n      round(quantile_cont(date_diff('second', qc.first_at, qc.last_at), 0.75) / 60.0, 1) AS p75_min\n    FROM quote_carriers qc JOIN v_quotes q USING (session)\n    WHERE qc.outcome = 'done'\n    GROUP BY 1 ORDER BY n DESC",
+    "states": "WITH per AS (\n      SELECT q.session, coalesce(q.state, '(none)') AS state,\n        bool_or(qc.outcome = 'done') AS done, bool_or(qc.outcome = 'declined') AS declined\n      FROM v_quotes q JOIN quote_carriers qc USING (session) GROUP BY 1, 2)\n    SELECT state, count(*) AS n,\n      round(100.0 * count(*) FILTER (WHERE done) / count(*), 1) AS done_pct,\n      round(100.0 * count(*) FILTER (WHERE declined) / count(*), 1) AS declined_pct\n    FROM per GROUP BY 1 ORDER BY n DESC LIMIT 12",
+    "classes": "WITH low AS (SELECT session, min(total) AS best FROM v_quote_premium WHERE term_months = 12 GROUP BY 1),\n         per AS (\n      SELECT q.session, coalesce(lower(trim(q.business_class)), '(none)') AS business_class,\n        bool_or(qc.outcome = 'done') AS done, bool_or(qc.outcome = 'declined') AS declined\n      FROM v_quotes q JOIN quote_carriers qc USING (session) GROUP BY 1, 2)\n    SELECT per.business_class, count(*) AS n,\n      round(100.0 * count(*) FILTER (WHERE done) / count(*), 1) AS done_pct,\n      round(100.0 * count(*) FILTER (WHERE declined) / count(*), 1) AS declined_pct,\n      count(low.best) AS n_priced,\n      round(median(low.best)) AS median_best_premium\n    FROM per LEFT JOIN low USING (session)\n    GROUP BY 1 ORDER BY n DESC LIMIT 12",
+    "fleet": "WITH low AS (SELECT session, min(total) AS best FROM v_quote_premium WHERE term_months = 12 GROUP BY 1),\n         per AS (\n      SELECT q.session, q.vehicles,\n        CASE WHEN q.vehicles IS NULL OR q.vehicles = 0 THEN '(unknown)' WHEN q.vehicles = 1 THEN '1' WHEN q.vehicles <= 3 THEN '2-3'\n             WHEN q.vehicles <= 9 THEN '4-9' ELSE '10+' END AS units,\n        bool_or(qc.outcome = 'done') AS done, bool_or(qc.outcome = 'declined') AS declined\n      FROM v_quotes q JOIN quote_carriers qc USING (session) GROUP BY 1, 2)\n    SELECT units, count(*) AS n,\n      round(100.0 * count(*) FILTER (WHERE done) / count(*), 1) AS done_pct,\n      round(100.0 * count(*) FILTER (WHERE declined) / count(*), 1) AS declined_pct,\n      count(low.best) AS n_priced,\n      round(median(low.best)) AS median_best_premium,\n      round(median(low.best / per.vehicles) FILTER (WHERE per.vehicles > 0)) AS median_per_unit\n    FROM per LEFT JOIN low USING (session)\n    GROUP BY 1 ORDER BY min(coalesce(per.vehicles, 0))",
+    "authority": "WITH per AS (\n      SELECT q.session,\n        CASE WHEN q.dot = 'given' THEN 'USDOT given' WHEN q.dot_within_60_days THEN 'new venture' ELSE 'no USDOT, unknown' END AS authority,\n        bool_or(qc.outcome = 'done') AS done, bool_or(qc.outcome = 'declined') AS declined,\n        bool_or(qc.carrier = 'geico' AND qc.outcome = 'declined') AS geico_declined, bool_or(qc.carrier = 'geico') AS on_geico\n      FROM v_quotes q JOIN quote_carriers qc USING (session)\n      WHERE q.profile_source IS NOT NULL GROUP BY 1, 2)\n    SELECT authority, count(*) AS n,\n      round(100.0 * count(*) FILTER (WHERE done) / count(*), 1) AS done_pct,\n      round(100.0 * count(*) FILTER (WHERE declined) / count(*), 1) AS declined_pct,\n      count(*) FILTER (WHERE on_geico) AS n_geico,\n      round(100.0 * count(*) FILTER (WHERE geico_declined) / nullif(count(*) FILTER (WHERE on_geico), 0), 1) AS geico_declined_pct\n    FROM per GROUP BY 1 ORDER BY n DESC",
+    "agents": "WITH c AS (\n      SELECT a.session, count(*) FILTER (WHERE a.answered_by = 'autofill' OR a.corrected) AS auto, count(*) FILTER (WHERE a.corrected) AS corrected\n      FROM answers a GROUP BY 1),\n    s AS (SELECT session, bool_or(sold_at IS NOT NULL) AS sold FROM v_quote_sales GROUP BY 1),\n    o AS (SELECT session, bool_or(outcome = 'done') AS done FROM quote_carriers GROUP BY 1)\n    SELECT coalesce(q.agent, '(no initials)') AS agent, count(*) AS n,\n      round(100.0 * count(*) FILTER (WHERE o.done) / count(*), 1) AS done_pct,\n      round(100.0 * sum(c.corrected) / nullif(sum(c.auto), 0), 2) AS corrected_pct,\n      count(s.session) AS n_on_deal,\n      count(*) FILTER (WHERE s.sold) AS sold_after_quote,\n      max(q.started_at) AS last_quote\n    FROM v_quotes q LEFT JOIN c USING (session) LEFT JOIN s USING (session) LEFT JOIN o USING (session)\n    GROUP BY 1 ORDER BY n DESC",
+    "versions": "WITH c AS (\n      SELECT a.session, count(*) FILTER (WHERE a.answered_by = 'autofill' OR a.corrected) AS auto, count(*) FILTER (WHERE a.corrected) AS corrected\n      FROM answers a GROUP BY 1)\n    SELECT q.version, any_value(q.channel) AS channel, count(*) AS n,\n      sum(c.auto) AS autofilled, round(100.0 * sum(c.corrected) / nullif(sum(c.auto), 0), 2) AS corrected_pct,\n      min(q.started_at)::date::VARCHAR AS first_day\n    FROM v_quotes q LEFT JOIN c USING (session)\n    WHERE q.version IS NOT NULL\n    GROUP BY 1 HAVING count(*) >= 10 ORDER BY first_day DESC, n DESC LIMIT 12",
+    "sales": "WITH b AS (SELECT max(bitrix_pulled_at) AS pulled FROM build_info)\n    SELECT\n      (SELECT count(*) FROM v_quotes) AS quotes,\n      count(DISTINCT s.session) AS on_a_deal,\n      count(DISTINCT s.deal_id) AS deals,\n      count(DISTINCT s.session) FILTER (WHERE s.client_before) AS client_before,\n      count(DISTINCT s.session) FILTER (WHERE s.sold_at IS NOT NULL) AS sold_after_quote,\n      count(DISTINCT s.session) FILTER (WHERE NOT s.client_before AND b.pulled >= s.started_at + INTERVAL 60 DAY) AS known_60d,\n      count(DISTINCT s.session) FILTER (WHERE NOT s.client_before AND b.pulled >= s.started_at + INTERVAL 60 DAY AND s.sold_within_60_days) AS sold_60d,\n      round(100.0 * count(DISTINCT s.session) FILTER (WHERE NOT s.client_before AND b.pulled >= s.started_at + INTERVAL 60 DAY AND s.sold_within_60_days)\n        / nullif(count(DISTINCT s.session) FILTER (WHERE NOT s.client_before AND b.pulled >= s.started_at + INTERVAL 60 DAY), 0), 1) AS sold_60d_pct,\n      median(s.days_to_sale) AS median_days_to_sale\n    FROM v_quote_sales s CROSS JOIN b",
+    "salesByCarrier": "SELECT qc.carrier, qc.outcome,\n      count(DISTINCT s.session) AS n,\n      count(DISTINCT s.session) FILTER (WHERE s.sold_at IS NOT NULL) AS sold_after_quote,\n      round(100.0 * count(DISTINCT s.session) FILTER (WHERE s.sold_at IS NOT NULL) / nullif(count(DISTINCT s.session), 0), 1) AS sold_pct,\n      median(s.days_to_sale) AS median_days_to_sale\n    FROM v_quote_sales s JOIN quote_carriers qc USING (session)\n    WHERE NOT s.client_before\n    GROUP BY 1, 2 ORDER BY 1, n DESC",
+    "salesWeekly": "SELECT date_trunc('week', started_at)::date::VARCHAR AS week,\n      count(DISTINCT deal_id) FILTER (WHERE NOT client_before) AS new_clients,\n      count(DISTINCT deal_id) FILTER (WHERE NOT client_before AND sold_at IS NOT NULL) AS sold,\n      count(DISTINCT deal_id) FILTER (WHERE client_before) AS existing_clients\n    FROM v_quote_sales\n    GROUP BY 1 ORDER BY 1 DESC LIMIT 26",
+    "bitrixSold": "WITH b AS (SELECT max(bitrix_since) AS since FROM build_info),\n    first_quote AS (SELECT qd.deal_id, min(q.started_at) AS at FROM quote_deals qd JOIN v_quotes q USING (session) GROUP BY 1),\n    s AS (SELECT deal_id, moved_at FROM deal_stages WHERE stage_semantics = 'success')\n    SELECT date_trunc('week', s.moved_at)::date::VARCHAR AS week,\n      count(*) AS sold,\n      count(*) FILTER (WHERE f.at <= s.moved_at) AS quoted_by_tool\n    FROM s CROSS JOIN b LEFT JOIN first_quote f USING (deal_id)\n    WHERE s.moved_at >= greatest(coalesce(b.since, TIMESTAMPTZ '1970-01-01'), (SELECT min(started_at) FROM v_quotes))\n    GROUP BY 1 ORDER BY 1 DESC LIMIT 26",
+    "salesStages": "SELECT stage_name, any_value(stage_semantics) AS kind, count(DISTINCT deal_id) AS deals,\n      count(DISTINCT deal_id) FILTER (WHERE sold_at IS NOT NULL) AS sold_after_quote\n    FROM v_quote_sales WHERE NOT client_before\n    GROUP BY 1 ORDER BY deals DESC LIMIT 25",
+    "salesAgents": "WITH b AS (SELECT max(bitrix_pulled_at) AS pulled FROM build_info)\n    SELECT coalesce(s.agent, '(no initials)') AS agent,\n      count(DISTINCT s.deal_id) AS n,\n      count(DISTINCT s.deal_id) FILTER (WHERE s.sold_at IS NOT NULL) AS sold,\n      count(DISTINCT s.deal_id) FILTER (WHERE b.pulled >= s.started_at + INTERVAL 60 DAY) AS known_60d,\n      round(100.0 * count(DISTINCT s.deal_id) FILTER (WHERE b.pulled >= s.started_at + INTERVAL 60 DAY AND s.sold_within_60_days)\n        / nullif(count(DISTINCT s.deal_id) FILTER (WHERE b.pulled >= s.started_at + INTERVAL 60 DAY), 0), 1) AS sold_60d_pct,\n      median(s.days_to_sale) AS median_days_to_sale\n    FROM v_quote_sales s CROSS JOIN b\n    WHERE NOT s.client_before\n    GROUP BY 1 ORDER BY n DESC LIMIT 30",
+    "salesRecent": "WITH s AS (\n      SELECT deal_id, min(sold_at) AS sold_at, any_value(stage_name) AS stage_name, bool_or(client_before) AS client_before,\n        min(started_at) AS first_quote, count(DISTINCT session) AS quotes, string_agg(DISTINCT coalesce(agent, '–'), ', ') AS agents,\n        arg_max(session, started_at) AS session\n      FROM v_quote_sales WHERE sold_at IS NOT NULL GROUP BY 1)\n    SELECT s.deal_id, s.sold_at, s.stage_name, s.client_before, s.quotes, s.agents, s.session,\n      date_diff('day', s.first_quote, s.sold_at) AS days_from_first_quote,\n      (SELECT string_agg(DISTINCT c.carrier, ', ') FROM quote_deals qd JOIN quote_carriers c USING (session) WHERE qd.deal_id = s.deal_id) AS carriers\n    FROM s ORDER BY s.sold_at DESC LIMIT 30",
+    "salesOpen": "WITH b AS (SELECT max(bitrix_pulled_at) AS pulled FROM build_info),\n    s AS (\n      SELECT deal_id, any_value(stage_name) AS stage_name, any_value(stage_semantics) AS kind, max(started_at) AS last_quote,\n        count(DISTINCT session) AS quotes, string_agg(DISTINCT coalesce(agent, '–'), ', ') AS agents, arg_max(session, started_at) AS session\n      FROM v_quote_sales WHERE NOT client_before AND sold_at IS NULL GROUP BY 1)\n    SELECT s.deal_id, s.stage_name, s.last_quote, s.quotes, s.agents, s.session,\n      date_diff('day', s.last_quote, b.pulled) AS days_since_quote,\n      (SELECT min(p.total) FROM quote_deals qd JOIN v_quote_premium p USING (session) WHERE qd.deal_id = s.deal_id) AS best_premium\n    FROM s CROSS JOIN b\n    WHERE s.kind = 'process' AND s.stage_name NOT IN ('Not interested for now', 'Expired & Archived')\n      AND s.last_quote >= b.pulled - INTERVAL 60 DAY\n    ORDER BY s.last_quote DESC LIMIT 40"
+   }
+  },
+  "github": null,
+  "findings": [
+   {
+    "level": "watch",
+    "area": "data",
+    "text": "No warehouse: run npm run pull, then npm run warehouse."
+   }
+  ],
+  "actions": [
+   {
+    "id": "refresh",
+    "label": "Refresh everything",
+    "does": "Pull the usage log, pull Bitrix deals (read-only), rebuild the warehouse. Writes server-data only.",
+    "reach": "local",
+    "confirm": null,
+    "refresh": true
+   },
+   {
+    "id": "pull",
+    "label": "Pull usage log",
+    "does": "npm run pull: download every event from the usage server into server-data/events (whole or nothing).",
+    "reach": "local",
+    "confirm": null,
+    "refresh": true
+   },
+   {
+    "id": "bitrix",
+    "label": "Pull Bitrix deals",
+    "does": "npm run bitrix: read deals, stages and intake hashes (list/get only) into server-data/bitrix.",
+    "reach": "local",
+    "confirm": null,
+    "refresh": true
+   },
+   {
+    "id": "warehouse",
+    "label": "Rebuild warehouse",
+    "does": "npm run warehouse: rebuild server-data/warehouse.duckdb from the pulled log and deals.",
+    "reach": "local",
+    "confirm": null,
+    "refresh": true
+   },
+   {
+    "id": "serverCheck",
+    "label": "Check deployed server",
+    "does": "Is the usage server running this checkout's server/index.mjs?",
+    "reach": "reads",
+    "confirm": null,
+    "refresh": false
+   },
+   {
+    "id": "deployDryRun",
+    "label": "Deploy check (dry run)",
+    "does": "npm run deploy:server -- --dry-run: says whether a deploy would go ahead. Deploys nothing.",
+    "reach": "reads",
+    "confirm": null,
+    "refresh": false
+   },
+   {
+    "id": "dailyDry",
+    "label": "Daily review (dry run)",
+    "does": "npm run daily on the data as pulled, over the last 24 hours: prints the comment it would post, posts nothing.",
+    "reach": "reads",
+    "confirm": null,
+    "refresh": false
+   },
+   {
+    "id": "review",
+    "label": "Weekly review report",
+    "does": "npm run review: writes reviews/review-<date>.md from the pulled log.",
+    "reach": "local",
+    "confirm": null,
+    "refresh": false
+   },
+   {
+    "id": "test",
+    "label": "Run tests",
+    "does": "npm test: the node and vitest suites.",
+    "reach": "local",
+    "confirm": null,
+    "refresh": false
+   },
+   {
+    "id": "typecheck",
+    "label": "Type check",
+    "does": "npm run typecheck: both programs.",
+    "reach": "reads",
+    "confirm": null,
+    "refresh": false
+   },
+   {
+    "id": "pushSales",
+    "label": "Push sales page",
+    "does": "npm run push-sales: send v_quote_sales (initials, times, deal ids, stages) to the usage server's sales page.",
+    "reach": "remote",
+    "confirm": "push",
+    "refresh": false
+   },
+   {
+    "id": "dailyPost",
+    "label": "Daily review (post)",
+    "does": "npm run daily -- --post: pull, review, and comment on the daily-review issue on GitHub. Main checkout only.",
+    "reach": "remote",
+    "confirm": "post",
+    "refresh": false
+   },
+   {
+    "id": "deployServer",
+    "label": "Deploy usage server",
+    "does": "npm run deploy:server: deploy origin's default branch to Railway and wait for it. Refuses anything else.",
+    "reach": "remote",
+    "confirm": "deploy",
+    "refresh": false
+   }
+  ],
+  "runs": [],
+  "errors": {}
+ },
+ "offline-parts": [
+  "analytics",
+  "analytics",
+  "ops",
+  "ops"
+ ],
+ "lookup-no-warehouse": {
+  "status": 404
+ }
+}

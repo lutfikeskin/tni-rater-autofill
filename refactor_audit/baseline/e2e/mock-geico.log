@@ -1,0 +1,111 @@
+
+> tni-rater-autofill@0.9.50 mock:geico
+> node scripts/geico-mock.mjs
+
+## Business Class & USDOT · Business Class & USDOT · 3.5 s, 10 rounds · filled 7: Does the customer's business have a current GEICO commercial · Does the customer have a USDOT Number registered to themselv · What is the customer's USDOT number? · Please choose what best describes the customer's business. · Please give us a little more information about what the cust · Do any of your customer's vehicles require team driving or s · Do any of the customer's vehicles or loads require a hazardo
+  needs you: USDOT Information
+## Business Class & USDOT · Business Class & USDOT · 0.0 s, 1 rounds · filled 0
+  (agent answered TeamDrivingOrSlipSeatingYesNo: Yes)
+## Business Class & USDOT · Business Class & USDOT · 0.1 s, 1 rounds · filled 0
+  (agent pressed Next)
+## Business & Owner Info · Business & Owner Info · 3.5 s, 15 rounds · filled 13: Business Owner First Name · Business Owner Last Name · Date of Birth · Marital Status · Is the owner a driver on the policy? · Please confirm the owner's phone number · What's the customer's email address? · Street address (label not captured) · Unit Number · Unit Type · Business ownership type: · What is the customer's business name? · Please confirm the business phone number
+  needs you: Coverage Start Date The earliest date the customer can pick 
+## Business & Owner Info · Business & Owner Info · 0.0 s, 1 rounds · filled 0
+  (agent typed GiveEmail)
+  (agent typed GiveLastName)
+## Business & Owner Info · Business & Owner Info · 0.1 s, 1 rounds · filled 0
+  (agent pressed Next)
+## Vehicles: owner check · Vehicles · 1.7 s, 8 rounds · filled 6: What is the customer's business name? · Business Owner First Name · Date of Birth · Unit Number · 5-Digit ZIP Code · City
+  needs you: Business Owner Social Security Number
+## Vehicles: owner check · Vehicles · 0.0 s, 1 rounds · filled 0
+  (agent pressed Next)
+## Vehicles: vehicle 1 · Vehicles · 3.2 s, 10 rounds · filled 5: Entering the customer's VIN can help speed things up. Do you · vin · Does the customer have any customizations? · What is the farthest one-way distance (in miles) this vehicl · Is this vehicle ever used for personal use?
+  needs you: Which of the following best describes the customer's vehicle · What is the Gross Vehicle Weight (GVW)?
+## Vehicles: vehicle 1 · Vehicles · 0.0 s, 1 rounds · filled 0
+  (agent pressed Next)
+  (the panel moved to vehicle 2: the next to add)
+## Vehicles: vehicle 2 · Vehicles · 9.0 s, 15 rounds · filled 8: What would the customer like to add? · Year · Make · Model · Which of the following best describes the customer's vehicle · Does the customer have any customizations? · What is the farthest one-way distance (in miles) this vehicl · Is this vehicle ever used for personal use?
+  needs you: Entering the customer's VIN can help speed things up. Do you · vin · What is the Gross Vehicle Weight (GVW)?
+  clicked: Add Vehicle or Trailer · Next
+  gone from the page since: What would the customer like to add?
+## Vehicles: vehicle 2 · Vehicles · 0.0 s, 1 rounds · filled 0
+  (agent picked vehicle 1 in the panel)
+## Vehicles: vehicle 2 (picker on vehicle 1) · Vehicles · 0.0 s, 1 rounds · filled 0
+  checks: Entering the customer's VIN can help speed things up. Do you
+  held: this vehicle form may be another unit's
+  (agent picked "201-300")
+  (agent picked vehicle 2 in the panel)
+## Vehicles: vehicle 2 · Vehicles · 0.0 s, 1 rounds · filled 0
+  (agent answered YesNoPreQuoteHaveFullVinActivity: No)
+## Vehicles: vehicle 2 · Vehicles · 0.1 s, 1 rounds · filled 0
+  (agent picked "2022")
+## Vehicles: vehicle 2 · Vehicles · 3.6 s, 5 rounds · filled 2: Make · Model
+## Vehicles: vehicle 2 · Vehicles · 0.0 s, 1 rounds · filled 0
+  (agent picked "Flatbed Truck")
+## Vehicles: vehicle 2 · Vehicles · 0.0 s, 1 rounds · filled 0
+  (agent pressed Next)
+  (agent turned "Click Continue when the page is done" off)
+## Vehicles: list · Vehicles · 0.4 s, 1 rounds · filled 0
+  (agent clicked Add Vehicle or Trailer)
+## Vehicles: or trailer · Vehicles · 1.4 s, 3 rounds · filled 1: What would the customer like to add?
+  (agent pressed Next)
+  (agent picked "2016")
+## Vehicles: trailer 1 · Vehicles · 1.8 s, 6 rounds · filled 4: Which of the following best describes the customer's trailer · Would the customer like to add comprehensive or collision co · What is the total value of the customizations or modificatio · give cost excluding permanently attached equipment
+## Vehicles: trailer 1 · Vehicles · 0.0 s, 1 rounds · filled 0
+  (agent pressed Next)
+  (agent turned "Click Continue when the page is done" on)
+## Vehicles: list · Vehicles · 0.8 s, 1 rounds · filled 0
+  → Looks Good
+  (the panel moved to driver 2: the next to add)
+## Drivers & Incidents: owner · Drivers & Incidents · 1.2 s, 5 rounds · filled 3: SAMPLE's Driver License State · We just need a little more info about this driver. Do they n · Does this driver have a CDL?
+  → Next
+## Drivers & Incidents: driver 2 · Drivers & Incidents · 5.1 s, 11 rounds · filled 6: First Name · Last Name · Date of Birth · Driver's License State · What is their relationship to the business? · Does this driver have a CDL?
+  clicked: Add Driver
+  → Save and Continue
+## Drivers & Incidents: list · Drivers & Incidents · 0.8 s, 1 rounds · filled 0
+  → Looks Good
+## Additional Business Info · Additional Business Info · 2.2 s, 11 rounds · filled 9: How many years has this business been operating? · How many employees does the customer's business have, includ · Does the customer currently have personal or commercial auto · How long has the customer been with their current auto insur · What bodily injury limits does the customer currently have o · What kind of liability insurance does the customer currently · Does the customer need to add a named additional insured or  · Does the customer have a contract that requires a blanket ad · Is the customer required to provide proof of insurance/filin
+  → Next
+  (agent picked "$750,000 Combined Single Limit")
+## Quote & Coverages · Quote & Coverages · 14.7 s, 23 rounds · filled 17: Liability Coverage · Medical Payments (MED) · 2019 RAM 1500 1FTBR3X89MKA12346 Coverage is recommended for  · 2022 RAM 2500 Coverage is recommended for this vehicle becau · 2019 RAM 1500 1FTBR3X89MKA12346 Coverage is recommended for  · 2022 RAM 2500 Coverage is recommended for this vehicle becau · 2019 RAM 1500 1FTBR3X89MKA12346 Comprehensive or fire & thef · 2022 RAM 2500 Comprehensive or fire & theft, and collision c · 2019 RAM 1500 1FTBR3X89MKA12346 Comprehensive or Fire & Thef · 2022 RAM 2500 Comprehensive or Fire & Theft Coverage is reco · 2019 RAM 1500 1FTBR3X89MKA12346 Coverage is recommended for  · 2022 RAM 2500 Coverage is recommended for this vehicle becau · Does the customer require Motor Truck Cargo Coverage? · Does the customer require coverage for mobile or modular hom · Will the customer be hauling household goods or cotton that  · Select up to four commodities the customer hauls the most · Motor Truck Cargo
+  failed: Bodily Injury or Combined Single Limit Liability (the page changed your answer when it recalculated (it was "$750,000 Combined Single Limit"): answer it again, then click Recalculate yourself.) · Uninsured Motorist Bodily Injury (includes Underinsured) (the page changed this answer when it recalculated (to "$750,000 Combined Single Limit"), and the fill put it back: click Recalculate yourself, then check the answer is kept.) · Recalculate (the page changed 2 answers when it recalculated (marked above), so the premium may not be for the answers shown. Check them and click Recalculate yourself: the fill clicks it once a quote.)
+  clicked: Motor Truck Cargo · Recalculate
+  (agent picked "$750,000 Combined Single Limit")
+  (agent pressed Recalculate)
+## Quote & Coverages · Quote & Coverages · 1.1 s, 5 rounds · filled 1: give pay plan v2
+  clicked: View More Payment Plans · Print Quote Proposal
+  premium: $1,877 (due today $1,877)
+## Quote & Coverages · Quote & Coverages · 0.0 s, 1 rounds · filled 0
+  premium: $1,877 (due today $1,877)
+  (agent pressed Next)
+## Final Quote Details · Final Quote Details · 0.0 s, 0 rounds · filled 0
+  halted: This step is yours: nothing is filled or clicked here.
+  (agent pressed Next)
+## MVR & CLUE · MVR & CLUE · 0.0 s, 0 rounds · filled 0
+  halted: This step is yours: nothing is filled or clicked here.
+  (agent pressed Next)
+## Payment Information · Payment Information · 0.0 s, 0 rounds · filled 0
+  halted: This step is yours: nothing is filled or clicked here.
+## USDOT screen · buttons Business Class & USDOT, Add USDOT Number, Skip · stop: USDOT Number
+  (agent pressed Skip: owner-verification)
+## Gateway Start New Quote · carried over 30301 · filled 68102
+  (agent typed another ZIP: 68105 after the next fill)
+## Slow select2 (first press dropped) · business description "For Hire Trucking" · pressed ×2 · 4.3 s
+## Slow select2 (drawn 4.5 s after the press) · business description "For Hire Trucking" · pressed ×1 · 5.6 s
+## Agent's select2 pick · the fill's own "For Hire Trucking" · recorder: ref:GivePrimaryBusinessDescription agent=false
+  (the agent's "Accountant" · guard: ref:GivePrimaryBusinessDescription · recorder: ref:GivePrimaryBusinessDescription agent=true)
+  (follow-up fill: "Accountant", filled 0)
+Buttons the extension pressed with the button's own part: 7 of 7
+## Quote & Coverages without 11 Payments · 6 rounds · filled 9 Payments
+  said: The page doesn't offer "11 Payments" here: the fill picked "9 Payments", the plan with the most payments GEICO offers.
+  clicked: View More Payment Plans · Print Quote Proposal
+## Quote & Coverages without 11 Payments, filled again · 2 rounds · kept give pay plan v2
+## Quote & Coverages with trailer interchange and GL · 17 rounds · opened Trailer Interchange, Motor Truck General Liability · clicked openInterchange, openGl · to confirm How many non-owned trailers will the customer haul?; Select most common trailer type; Trailer Interchange
+## Quote & Coverages with trailer interchange and GL, confirmed · 7 rounds · clicked recalculate, morePayPlans, printProposal · Recalculate ×1
+## Quote & Coverages with a 1.9 s beat · Recalculate clicked 1.6 s into the fill · 10 of 13 traced requests on the beat (13 beats)
+Filling time: 54.7 s over 33 fills
+Reports made to agree with the page at the end: 30 fills, 6.7 ms in all (0.7 ms at most), 1 page read(s) at most each, 0 item(s) gone dropped, 1 answer(s) gone, 0 choice(s) given again
+Views: business-class → business-class → business-owner → business-owner → owner-verification → vehicle-form → vehicle-list → vehicle-or-trailer → vehicle-form → vehicle-list → vehicle-or-trailer → trailer-form → vehicle-list → owner-driver → driver-list → add-driver → driver-list → business-info → quote → quote → quote → final-quote-details → mvr-and-clue → payment-information
+Recalculate ×2 (premium rated) · agent's protected keys: s:Business Class & USDOT 1, s:Business & Owner Info 2, f:Id_YesNoPreQuoteHaveFullVinActivity_24303 4, v1 4, f:Id_GiveOtherVehicleType_25339 1, tr0 1, s:Quote & Coverages 1
+
+All 100 answers as expected; every needs-you item left for the agent; vehicle 2 and driver 2 added by the extension, once each; continued only where nothing was left for the agent; nothing clicked or filled that is the agent's.

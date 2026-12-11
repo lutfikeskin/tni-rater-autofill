@@ -1,0 +1,264 @@
+file	code_lines	node_line_cov_pct	test_importers_transitive	vm_extracted_pct	tests_naming_path	class
+.claude/skills/verify-tni-rater/scripts/doctor.mjs	149		0		0	untested
+background.js	43		0		8	spawned/named by tests
+kit-globals.d.ts	6		0		1	spawned/named by tests
+preview/panel-shim.js	215		0		0	untested
+preview/preview.js	236		0		0	untested
+scripts/ai-cases.mjs	84	97	0		2	node-covered>=80
+scripts/ai-eval.mjs	1119	97.9	2		2	node-covered>=80
+scripts/ai-score.mjs	101	96.6	0		1	node-covered>=80
+scripts/amwins-mock.mjs	395		0		1	e2e harness (runs itself)
+scripts/answer-key-sheet.mjs	93	96.9	0		1	node-covered>=80
+scripts/bakeoff-score.mjs	113		0		1	spawned/named by tests
+scripts/benchmark.mjs	365	72.6	0		2	node-covered<80
+scripts/bitrix-pull.mjs	41		0		1	spawned/named by tests
+scripts/build-layouts.mjs	28	90.3	0		1	node-covered>=80
+scripts/captures.mjs	166	100	1		2	node-covered>=80
+scripts/concepts.mjs	18		0		1	spawned/named by tests
+scripts/control-center-tui.mjs	79		0		0	untested
+scripts/control-center.mjs	192	81.6	1		1	node-covered>=80
+scripts/control-center/app.js	1729		0		2	spawned/named by tests
+scripts/control-center/charts.js	90		0		0	untested
+scripts/coverage.mjs	93	62	0		4	node-covered<80
+scripts/daily-issue.mjs	102		0		2	spawned/named by tests
+scripts/daily.mjs	54		0		4	spawned/named by tests
+scripts/deploy-server.mjs	61		0		0	untested
+scripts/e2e.mjs	251		0		2	e2e harness (runs itself)
+scripts/extension-e2e.mjs	1157		0		1	e2e harness (runs itself)
+scripts/find-intake.mjs	37		0		0	untested
+scripts/geico-fixture.mjs	1420	25.6	1		1	node-covered<80
+scripts/geico-mock.mjs	1987		0		3	e2e harness (runs itself)
+scripts/geico-pa-mock.mjs	850		0		0	e2e harness (runs itself)
+scripts/intake-mocks.mjs	540		0		1	e2e harness (runs itself)
+scripts/learn-rules.mjs	125	87.7	0		2	node-covered>=80
+scripts/ledger.mjs	296	83.2	0		4	node-covered>=80
+scripts/lib/agent-defaults.mjs	58	100	14		3	node-covered>=80
+scripts/lib/ai-cases.mjs	206	100	2		2	node-covered>=80
+scripts/lib/ai-score.mjs	497	99.8	3		1	node-covered>=80
+scripts/lib/answer-key.mjs	550	98	1		1	node-covered>=80
+scripts/lib/benchmark.mjs	408	93.7	2		2	node-covered>=80
+scripts/lib/bitrix.mjs	280	94.8	1		1	node-covered>=80
+scripts/lib/carrier-reports.mjs	66	100	22		2	node-covered>=80
+scripts/lib/central.mjs	45	98.1	3		2	node-covered>=80
+scripts/lib/concepts.mjs	63	100	1		1	node-covered>=80
+scripts/lib/conditions.mjs	185	100	21		2	node-covered>=80
+scripts/lib/control-center/actions.mjs	269	100	1		1	node-covered>=80
+scripts/lib/control-center/analytics.mjs	419	99.1	1		1	node-covered>=80
+scripts/lib/control-center/center.mjs	173	41.1	1		1	node-covered<80
+scripts/lib/control-center/findings.mjs	207	85.6	1		1	node-covered>=80
+scripts/lib/control-center/github.mjs	116	50	1		1	node-covered<80
+scripts/lib/control-center/live.mjs	141	98.5	1		1	node-covered>=80
+scripts/lib/control-center/lookup.mjs	260	100	1		1	node-covered>=80
+scripts/lib/control-center/ops.mjs	121	86.7	1		1	node-covered>=80
+scripts/lib/control-center/tui-view.mjs	1434	79.1	1		1	node-covered<80
+scripts/lib/coverage.mjs	177	100	19		4	node-covered>=80
+scripts/lib/daily-run.mjs	211	98.1	1		1	node-covered>=80
+scripts/lib/daily.mjs	389	99.4	12		4	node-covered>=80
+scripts/lib/deploy.mjs	51	100	2		2	node-covered>=80
+scripts/lib/drift.mjs	248	100	1		2	node-covered>=80
+scripts/lib/events.mjs	88	100	21		6	node-covered>=80
+scripts/lib/intake-pdfs.mjs	34	100	0		0	node-covered>=80
+scripts/lib/kit.mjs	24	100	4		4	node-covered>=80
+scripts/lib/layouts.mjs	365	100	21		4	node-covered>=80
+scripts/lib/learn.mjs	551	100	11		3	node-covered>=80
+scripts/lib/ledger.mjs	729	99.5	2		4	node-covered>=80
+scripts/lib/logs-pull.mjs	89	100	1		2	node-covered>=80
+scripts/lib/package.mjs	222	99.2	2		3	node-covered>=80
+scripts/lib/privacy.mjs	22	100	4		4	node-covered>=80
+scripts/lib/proposals.mjs	578	97.2	2		3	node-covered>=80
+scripts/lib/recording.mjs	950	99.8	2		2	node-covered>=80
+scripts/lib/release.mjs	64	100	1		1	node-covered>=80
+scripts/lib/replay-server.mjs	70	87.2	1		1	node-covered>=80
+scripts/lib/rules-fingerprint.mjs	17	100	2		2	node-covered>=80
+scripts/lib/sales-push.mjs	39	93.8	1		1	node-covered>=80
+scripts/lib/session.mjs	144	100	2		1	node-covered>=80
+scripts/lib/signals.mjs	1169	100	9		7	node-covered>=80
+scripts/lib/transitions.mjs	132	100	4		3	node-covered>=80
+scripts/lib/warehouse-enrich.mjs	269	98.3	1		1	node-covered>=80
+scripts/lib/warehouse.mjs	631	100	3		3	node-covered>=80
+scripts/lib/zip.mjs	19	100	1		1	node-covered>=80
+scripts/logs-pull.mjs	44	100	0		2	node-covered>=80
+scripts/logs-push.mjs	54		0		0	untested
+scripts/luna-mock.mjs	1320		0		0	e2e harness (runs itself)
+scripts/package.mjs	115		0		3	spawned/named by tests
+scripts/progressive-pa-mock.mjs	514		0		0	e2e harness (runs itself)
+scripts/recording.mjs	48		0		2	spawned/named by tests
+scripts/refresh-fixtures.mjs	34		0		0	untested
+scripts/release-notes.mjs	56		0		0	untested
+scripts/replay.mjs	9		0		0	untested
+scripts/review.mjs	430	86	0		3	node-covered>=80
+scripts/rule-proposals.mjs	100	97.1	0		3	node-covered>=80
+scripts/sales-push.mjs	55		0		1	spawned/named by tests
+scripts/schema-gate.mjs	32	100	0		1	node-covered>=80
+scripts/server-check.mjs	14		0		1	spawned/named by tests
+scripts/session.mjs	30		0		1	spawned/named by tests
+scripts/skill-drift.mjs	109	88	1		1	node-covered>=80
+scripts/summarize-usage.mjs	170	94.6	0		1	node-covered>=80
+scripts/transitions.mjs	110	91.7	0		3	node-covered>=80
+scripts/vendor.mjs	26		0		0	untested
+scripts/warehouse.mjs	106	93.9	0		3	node-covered>=80
+scripts/weekly-signals.mjs	98	100	0		3	node-covered>=80
+server/address.mjs	217	95.5	14		1	node-covered>=80
+server/agent-defaults.mjs	33	100	15		3	node-covered>=80
+server/dashboard.mjs	695	100	14		3	node-covered>=80
+server/index.mjs	1977	98.6	14		13	node-covered>=80
+server/sales.mjs	268	100	14		1	node-covered>=80
+sidepanel/panel/agent-defaults/store.js	356		22		5	vitest-imported
+sidepanel/panel/agent-defaults/view.jsx	400		7		5	vitest-imported
+sidepanel/panel/ai-view.jsx	214		24		3	vitest-imported
+sidepanel/panel/announce.js	25		25		2	vitest-imported
+sidepanel/panel/ask-focus.js	24		7		0	vitest-imported
+sidepanel/panel/assistant.js	1665		22	92	2	vm-extracted (panel harness)
+sidepanel/panel/board-view.jsx	122		1		1	vitest-imported
+sidepanel/panel/cards-view.jsx	125		25		1	vitest-imported
+sidepanel/panel/checks-view.jsx	353		3		3	vitest-imported
+sidepanel/panel/client-view.jsx	281		5		6	vitest-imported
+sidepanel/panel/coordinator.js	2585		22	89	10	vm-extracted (panel harness)
+sidepanel/panel/core.js	1562		22	56	14	vm-extracted (panel harness)
+sidepanel/panel/decisions-assist.js	105	61.1	24		2	node-covered<80
+sidepanel/panel/details-view.jsx	175		2		2	vitest-imported
+sidepanel/panel/dev-recording.js	407		22	95	0	vm-extracted (panel harness)
+sidepanel/panel/env.js	9		22	0	1	vitest-imported
+sidepanel/panel/feed-view.jsx	291		5		5	vitest-imported
+sidepanel/panel/file-drop.js	48		1		1	vitest-imported
+sidepanel/panel/fill-checks.js	88		22	61	1	vm-extracted (panel harness)
+sidepanel/panel/fill-watch.js	39		22		1	vitest-imported
+sidepanel/panel/fill.js	2160		22	91	10	vm-extracted (panel harness)
+sidepanel/panel/guardian.js	464	32.2	24		2	node-covered<80
+sidepanel/panel/help-link.jsx	23		30		1	vitest-imported
+sidepanel/panel/home-view.jsx	40		1		1	vitest-imported
+sidepanel/panel/intake.js	464		22	79	3	vm-extracted (panel harness)
+sidepanel/panel/live-view.jsx	130		1		1	vitest-imported
+sidepanel/panel/live.js	48		22	73	0	vm-extracted (panel harness)
+sidepanel/panel/messages.js	351	100	29		6	node-covered>=80
+sidepanel/panel/notes-view.jsx	53		22		2	vitest-imported
+sidepanel/panel/overlay-keys.js	38		1		1	vitest-imported
+sidepanel/panel/panel-root.jsx	55		35		1	vitest-imported
+sidepanel/panel/pdf-sheet-view.jsx	197		2		2	vitest-imported
+sidepanel/panel/pdf-view.js	538		22	87	1	vm-extracted (panel harness)
+sidepanel/panel/plan-for.js	17	100	24	0	4	node-covered>=80
+sidepanel/panel/quote-owner.js	228		22		2	vitest-imported
+sidepanel/panel/quote-summary.js	369		2		3	vitest-imported
+sidepanel/panel/rater-board.js	86		22		1	vitest-imported
+sidepanel/panel/record.js	644		22	94	3	vm-extracted (panel harness)
+sidepanel/panel/report-model.js	205		22	100	0	vm-extracted (panel harness)
+sidepanel/panel/report-rows.js	193		22	99	7	vm-extracted (panel harness)
+sidepanel/panel/report-view.jsx	400		22		4	vitest-imported
+sidepanel/panel/review-groups.js	34		1		1	vitest-imported
+sidepanel/panel/review-view.jsx	8		1		2	vitest-imported
+sidepanel/panel/roving-focus.js	38		10		0	vitest-imported
+sidepanel/panel/rule-view.jsx	19		1		1	vitest-imported
+sidepanel/panel/scope.js	206		22	100	0	vm-extracted (panel harness)
+sidepanel/panel/screen-view.jsx	135		7		2	vitest-imported
+sidepanel/panel/screen.js	48	98.5	28		1	node-covered>=80
+sidepanel/panel/settings-summary.js	13	100	4		1	node-covered>=80
+sidepanel/panel/settings-view.jsx	620		3		5	vitest-imported
+sidepanel/panel/site-view.jsx	15		1		1	vitest-imported
+sidepanel/panel/state-store.js	33	100	37	0	25	node-covered>=80
+sidepanel/panel/steps-view.jsx	250		7		8	vitest-imported
+sidepanel/panel/summary-view.jsx	173		3		3	vitest-imported
+sidepanel/panel/tab-mark.js	46		22		0	vitest-imported
+sidepanel/panel/tab.js	291		22	88	2	vm-extracted (panel harness)
+sidepanel/panel/update-ready.js	50		0		1	spawned/named by tests
+sidepanel/panel/usage-panel.js	312		22	98	0	vm-extracted (panel harness)
+sidepanel/panel/usage.js	499		22	97	3	vm-extracted (panel harness)
+sidepanel/panel/whats-new.js	45		1		1	vitest-imported
+sidepanel/panel/window.js	152		0	100	0	vm-extracted (panel harness)
+sidepanel/recording.js	198	100	23		1	node-covered>=80
+sidepanel/sidepanel.js	507		0	100	8	vm-extracted (panel harness)
+sidepanel/usage-log.js	453	55.4	25		10	node-covered<80
+src/agent-defaults/index.js	148	95.2	54		7	node-covered>=80
+src/agent-defaults/overlay.js	117	100	54		2	node-covered>=80
+src/agent-defaults/registry.js	91	100	55		2	node-covered>=80
+src/ai/common.js	423	100	40		15	node-covered>=80
+src/ai/decisions.js	1415	93.3	32		5	node-covered>=80
+src/ai/guardian.js	533	95.8	25		1	node-covered>=80
+src/ai/luna.js	1186	100	36		11	node-covered>=80
+src/ai/providers.js	94	100	25		3	node-covered>=80
+src/ai/rulebook/amwins.js	216	100	47		0	node-covered>=80
+src/ai/rulebook/geico-pa.js	169	100	47		1	node-covered>=80
+src/ai/rulebook/geico.js	216	100	47		0	node-covered>=80
+src/ai/rulebook/general-pa.js	35	100	47		0	node-covered>=80
+src/ai/rulebook/general.js	115	100	47		1	node-covered>=80
+src/ai/rulebook/progressive-pa.js	206	100	47		0	node-covered>=80
+src/ai/rulebook/progressive.js	407	100	47		0	node-covered>=80
+src/ai/tni-rules.js	24	100	47		10	node-covered>=80
+src/answers/claims.js	9	100	94		0	node-covered>=80
+src/answers/classes.js	13	100	95		0	node-covered>=80
+src/answers/contact.js	9	100	94		0	node-covered>=80
+src/answers/courses.js	10	100	94		0	node-covered>=80
+src/answers/filings.js	34	100	95		1	node-covered>=80
+src/answers/insurance.js	84	100	94		1	node-covered>=80
+src/answers/owner.js	174	100	98		5	node-covered>=80
+src/answers/state.js	2	100	95		1	node-covered>=80
+src/answers/vehicles.js	30	100	95		1	node-covered>=80
+src/carriers.js	87	95.9	82		27	node-covered>=80
+src/carriers/amwins.js	1362	100	93		21	node-covered>=80
+src/carriers/geico-pa.js	2024	99	83		5	node-covered>=80
+src/carriers/geico.js	2788	100	89		19	node-covered>=80
+src/carriers/progressive-pa.js	1614	98.3	84		4	node-covered>=80
+src/carriers/progressive.js	3402	100	93		22	node-covered>=80
+src/concepts.js	212	100	3		2	node-covered>=80
+src/content/carriers/amwins.js	18		0		1	page-bundle (jsdom via build) + e2e
+src/content/carriers/geico-pa.js	415		0		2	page-bundle (jsdom via build) + e2e
+src/content/carriers/geico.js	63		0		3	page-bundle (jsdom via build) + e2e
+src/content/carriers/progressive-pa.js	328		0		1	page-bundle (jsdom via build) + e2e
+src/content/carriers/progressive.js	303		0		2	page-bundle (jsdom via build) + e2e
+src/content/field-key.js	66		0		7	page-bundle (jsdom via build) + e2e
+src/content/page-press.js	28		0		1	page-bundle (jsdom via build) + e2e
+src/content/recorder.js	873		0		7	page-bundle (jsdom via build) + e2e
+src/content/trace.js	759		0		1	page-bundle (jsdom via build) + e2e
+src/fill-watch.js	38	100	1		1	node-covered>=80
+src/intake-forms.js	36	100	25		3	node-covered>=80
+src/intake-source.js	127	100	24		2	node-covered>=80
+src/intake.js	37	100	36		15	node-covered>=80
+src/kept-work.js	57	100	24		2	node-covered>=80
+src/kit/actions.js	220	67.8	2		3	page-bundle (jsdom via build) + e2e
+src/kit/adapter.js	362	77.8	6		4	page-bundle (jsdom via build) + e2e
+src/kit/apply.js	344	55.6	3		1	page-bundle (jsdom via build) + e2e
+src/kit/capture.js	256	65.2	1		1	page-bundle (jsdom via build) + e2e
+src/kit/cursor.js	3351	8.2	1		2	page-bundle (jsdom via build) + e2e
+src/kit/dom.js	625	78.7	5		3	page-bundle (jsdom via build) + e2e
+src/kit/drivers/address.js	185	28.4	3		0	page-bundle (jsdom via build) + e2e
+src/kit/drivers/select2.js	237	40.7	3		1	page-bundle (jsdom via build) + e2e
+src/kit/guard.js	191	30.3	3		0	page-bundle (jsdom via build) + e2e
+src/kit/locator.js	583	73.4	5		2	page-bundle (jsdom via build) + e2e
+src/kit/marks.js	112	43	2		1	page-bundle (jsdom via build) + e2e
+src/kit/pagekit.js	323		0		2	page-bundle (jsdom via build) + e2e
+src/kit/rename-shape.js	16	100	68		1	node-covered>=80
+src/kit/text.js	48	85.1	7		2	node-covered>=80
+src/kit/trace.js	54	75	6		0	page-bundle (jsdom via build) + e2e
+src/kit/units.js	259	37.6	4		1	page-bundle (jsdom via build) + e2e
+src/normalize.js	2157	99.9	96		18	node-covered>=80
+src/plan.js	627	100	64		28	node-covered>=80
+src/premium.js	66	100	31		6	node-covered>=80
+src/product-parts.js	18	100	23		1	node-covered>=80
+src/products.js	10	100	29		4	node-covered>=80
+src/products/personal-auto/answers.js	261	98.4	85		1	node-covered>=80
+src/products/personal-auto/form.js	179	100	25		1	node-covered>=80
+src/products/personal-auto/index.js	18	100	25		0	node-covered>=80
+src/products/personal-auto/read.js	560	99.5	25		1	node-covered>=80
+src/products/personal-auto/sections.js	233	100	26		1	node-covered>=80
+src/quote-state.js	26	100	96		2	node-covered>=80
+src/rates.js	2	100	31		0	node-covered>=80
+src/recording.js	103	100	24		1	node-covered>=80
+src/redaction.js	81	100	71		1	node-covered>=80
+src/resolution.js	51	100	85		4	node-covered>=80
+src/restricted.js	13	100	12		3	node-covered>=80
+src/rules.js	223	100	78		2	node-covered>=80
+src/schema.js	248	100	64		7	node-covered>=80
+src/shared/address-verify.js	37	100	23		1	node-covered>=80
+src/shared/address.js	562	99.5	98		2	node-covered>=80
+src/shared/parse.js	147	99.3	99		2	node-covered>=80
+src/shared/record-paths.js	27	100	98		3	node-covered>=80
+src/standards.js	15	100	96		4	node-covered>=80
+src/states.js	53	100	101		2	node-covered>=80
+src/storage-version.js	33	100	23		1	node-covered>=80
+src/tab-mark.js	157	96.4	23		3	node-covered>=80
+src/units.js	140	100	27		6	node-covered>=80
+src/usage-schema.js	206	100	72		6	node-covered>=80
+src/usage.js	721	100	68		17	node-covered>=80
+src/util.js	262	100	98		6	node-covered>=80
+src/whats-new.js	102	100	3		3	node-covered>=80
+types.js	0		1		9	spawned/named by tests
+vite.config.js	111	70.6	1		2	node-covered<80

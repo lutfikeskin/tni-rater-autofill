@@ -1,0 +1,34 @@
+
+> tni-rater-autofill@0.9.50 e2e:extension
+> node scripts/extension-e2e.mjs
+
+ext id cbpjccegchfackokbiogplhdekblkccj
+usage server http://127.0.0.1:63601
+MOCK ERROR Failed to load resource: net::ERR_FAILED https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css
+MOCK ERROR Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:8792/test/fixtures/amwins/CL%20-%20Business%20Auto%201%20HTML_files/saved_resource.html
+{"t":"2026-12-11T16:48:55.277Z","level":"info","method":"GET","route":"/v1/health","status":200,"ms":1}
+site: AmWINS (practice)
+Channel unpacked: {"recording":true,"defaults":true,"defaultsSwitch":true,"advanced":true}
+{"t":"2026-12-11T16:48:55.622Z","level":"info","method":"POST","route":"/v1/events","status":200,"ms":6,"agent":null,"accepted":3,"duplicates":0,"rejected":0}
+fill btn: Fill this page hint: This tab’s quote wasn’t started with this intake. Nothing fills here by itself.
+Recording: {"id":"amwins-unnamed-20261211-1948-90e0","ended":true,"events":216,"counts":{"page":2,"burst":2,"request":0,"fill":2,"note":1,"moment":1,"usage":0,"kit run":4,"kit answer":41,"kit wait":5,"kit press":1},"layout":"page-capture","fillRun":true}
+Step: Drivers saves: 1 needs: Marital Status
+Step: Underwriting saves: 4 needs: 
+Kit put into the page: 1 times, 184 executeScript calls in all, over 4 Save & Continue (0.3 and 46.0 per Continue)
+Panel document scrolled at most: 0
+Kept after the reloads: {"additionalInterest":"0","valuedLossRuns":"0","claimFreeLossRuns":"0","currentCarrier":"1 TO 2 YEARS","licenseYear":"2005","secondLicenseYear":"2012","secondGender":"MALE","maritalStatus":"SINGLE","secondMaritalStatus":"DIVORCED","vehicleLeased":"0","declaration":false,"entityType":"LLC","yrsInBusiness":"5+","mailingState":"Illinois","natureOfBusiness":"TRANSPORTATION","ownerDob":"02/03/1988","driverFirst":"Jordan Avery","driverDob":"02/03/1988","gender":"MALE","usage":"FOR HIRE","bodyType":"Cargo Van","medicalPayment":"$5,000","symbol6":true,"towing":"$75","um":"$100K","comp":"$1,000","prior0":"NO PRIOR","prior1":"NO PRIOR","prior2":"NO PRIOR"}
+After Prev: {"step":"Coverage","saves":4}
+MOCK {"saves":4,"submitted":false,"lookups":1,"imports":1,"decodes":0,"defaults":1,"steps":["Insured Info","Drivers","Vehicles","Coverage","Underwriting","Coverage"],"reloads":4,"prevs":1}
+REPORT ✓This page is done10 answers in. Clicked “Save & Continue” for you.✓csl liability limit$1MFrom the intake▸IntakeAuto liability limit: $1M CSLChange answerSee in intake✓medical payment$5,000TNI standard▸Answer: $5,000Change answer✓Liability coverage auto symbol6TNI standard▸Answer: 6✓uninsured motoristsYesTNI standard▸Answer: YesChange answer✓uninsured motorists limit$100KTNI standard▸Answer: $100KChange answer✓comprehensive deductible$1,000TNI standard▸Answer: $1,000Change answer✓collision deductible$1,000TNI standard▸Answer: $1,000Change answer✓has waiver of collisionNoTNI standard▸Answer: NoChange answer✓towing and labor reimbursement$75TNI standard▸Answer: $75Change answer✓Transportation Expense/ Rental Reimbursement$40 day / $1,200 totalTNI standard▸Answer: $40 day / $1,200 totalChange answer•Exclude Medical Paymentsleft as the page had itTNI standard▸The fill left it as the page had it.•Exclude Uninsured Motoristsleft as the page had itTNI standard▸The fill left it as the page had it.•Exclude Comprehensive Coverageleft as the page had itTNI standard▸The fill left it as the page had it.•Exclude Collision Coverageleft as the page had itTNI standard▸The fill left it as the page had it.•Exlude Towing & Laborleft as the page had itTNI standard▸The fill left it as the page had it.•Exlucde Transportation Expense/ Rental Reimbursementleft as the page had itTNI standard▸The fill left it as the page had it.•Exclude Medical Paymentsleft as the page had itTNI standard▸The fill left 
+Earlier pages: This page, Insured Info, Drivers, Vehicles, Underwriting
+Quote summary: {"visited":["Insured Info","Drivers","Vehicles","Coverage","Underwriting"],"pages":["Insured Info","Drivers","Vehicles","Coverages","Underwriting"],"rows":133,"boxes":0,"medical":["medical payment","$5,000","TNI standard"],"file":"quote-summary-Sample-Expedite-LLC-2026-12-11-16-49.html","bytes":15651,"saved":"Saved quote-summary-Sample-Expedite-LLC-2026-12-11-16-49.html to Downloads. It holds the client’s answers: keep it as you keep their file.","pageUnchanged":true}
+{"t":"2026-12-11T16:49:22.728Z","level":"info","method":"POST","route":"/v1/events","status":200,"ms":5,"agent":null,"accepted":3,"duplicates":0,"rejected":0}
+{"t":"2026-12-11T16:49:22.947Z","level":"info","method":"GET","route":"/v1/health","status":200,"ms":0}
+Restored pages: This page, Insured Info, Drivers, Vehicles, Underwriting
+Popped out: {"panels":1,"step":"Coverage","submitted":false,"declared":false,"dock":true,"popOut":false} •csl liability limitleft as the page had itOn the page▸The fill left it as the page had it.•medical paymentleft as the page had itTNI standard▸The fill left it as the page had it.✓Liability coverage auto symbol6TNI standard▸Answer: 6•uninsured motoristsleft as the page had itTNI standard▸The fill le
+{"t":"2026-12-11T16:49:24.920Z","level":"info","method":"POST","route":"/v1/events","status":200,"ms":5,"agent":null,"accepted":1,"duplicates":0,"rejected":0}
+{"t":"2026-12-11T16:49:24.994Z","level":"info","method":"POST","route":"/v1/events","status":200,"ms":4,"agent":null,"accepted":1,"duplicates":0,"rejected":0}
+Back to the side panel: {"dockedOk":true,"gaveWayOk":true,"submitted":false,"declared":false}
+Usage: 8 events to the local server (intake_loaded, agent_settings, intake_profile, intake_edit), 0 requests off this machine (0 to production)
+Errors: 0
+OK: a developer recording of the first fill saved its page, fill and panel events and a layout, and the report read it, manual facts held Continue, trusted agent answers survived reloads, going back stayed there, an earlier step showed read-only, the quote summary listed the steps read-only and saved its HTML file, the panel popped out alone with the earlier steps’ reports, filled and went back to the side panel, declaration and Submit stayed untouched, usage went only to the local server, nothing left this machine, and nothing logged an error.

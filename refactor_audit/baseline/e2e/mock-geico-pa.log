@@ -1,0 +1,5 @@
+
+> tni-rater-autofill@0.9.50 mock:geico-pa
+> node scripts/geico-pa-mock.mjs
+
+GEICO PA Phase 3 mock OK: gateway /search-results (ZIP + Auto, buttons never auto-clicked), 58 answers across 9 quote steps (including Vehicle Prefill AddVehicle + mutual exclusivity + auto-advance and 3+ years -> 2 to 10 years), openDownloadInPanel /PrintQuote tab opening + fallback + silent-revert/.form-message guards, 9-step clear auto-advance chain stopped cleanly on Quote Summary, Driver Details & Payment Plan stopSteps held.

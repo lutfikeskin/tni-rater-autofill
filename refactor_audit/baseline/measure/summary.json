@@ -1,0 +1,116 @@
+{
+  "commit": "98ca1566c75a7e1e749d5dcff8f50d5ff27fe975",
+  "formatter": "npx --yes prettier@3.6.2 --config refactor_audit/prettierrc.json --no-editorconfig --log-level warn --write . (run on a temporary copy)",
+  "counter": "cloc 2.12 --by-file --csv --quiet --skip-uniqueness --strip-str-comments . (code column)",
+  "tokenizer": "refactor_audit/tokens.mjs (oxc via rolldown/utils parseSync)",
+  "files": 275,
+  "total": {
+    "code": 94660,
+    "tokens": 698658,
+    "astNodes": 500997
+  },
+  "byTopDir": {
+    ".claude": {
+      "files": 1,
+      "code": 149,
+      "tokens": 1259
+    },
+    "(root)": {
+      "files": 4,
+      "code": 160,
+      "tokens": 1069
+    },
+    "preview": {
+      "files": 3,
+      "code": 560,
+      "tokens": 4290
+    },
+    "refactor_audit": {
+      "files": 4,
+      "code": 496,
+      "tokens": 4092
+    },
+    "scripts": {
+      "files": 97,
+      "code": 30512,
+      "tokens": 249172
+    },
+    "server": {
+      "files": 6,
+      "code": 3334,
+      "tokens": 27122
+    },
+    "sidepanel": {
+      "files": 67,
+      "code": 24548,
+      "tokens": 171620
+    },
+    "src": {
+      "files": 93,
+      "code": 34901,
+      "tokens": 240034
+    }
+  },
+  "parseErrorFiles": [],
+  "crossCheck": {
+    "independentTotal": 94614,
+    "disagreements": [
+      ".claude/skills/verify-tni-rater/scripts/doctor.mjs: cloc 149, parser 148",
+      "scripts/ai-cases.mjs: cloc 84, parser 83",
+      "scripts/ai-eval.mjs: cloc 1119, parser 1118",
+      "scripts/ai-score.mjs: cloc 101, parser 100",
+      "scripts/amwins-mock.mjs: cloc 395, parser 394",
+      "scripts/answer-key-sheet.mjs: cloc 93, parser 92",
+      "scripts/bakeoff-score.mjs: cloc 113, parser 112",
+      "scripts/benchmark.mjs: cloc 365, parser 364",
+      "scripts/bitrix-pull.mjs: cloc 41, parser 40",
+      "scripts/build-layouts.mjs: cloc 28, parser 27",
+      "scripts/captures.mjs: cloc 166, parser 165",
+      "scripts/concepts.mjs: cloc 18, parser 17",
+      "scripts/control-center-tui.mjs: cloc 79, parser 78",
+      "scripts/control-center.mjs: cloc 192, parser 191",
+      "scripts/coverage.mjs: cloc 93, parser 92",
+      "scripts/daily-issue.mjs: cloc 102, parser 101",
+      "scripts/daily.mjs: cloc 54, parser 53",
+      "scripts/deploy-server.mjs: cloc 61, parser 60",
+      "scripts/e2e.mjs: cloc 251, parser 250",
+      "scripts/extension-e2e.mjs: cloc 1157, parser 1156",
+      "scripts/find-intake.mjs: cloc 37, parser 36",
+      "scripts/geico-fixture.mjs: cloc 1420, parser 1421",
+      "scripts/geico-mock.mjs: cloc 1987, parser 1986",
+      "scripts/geico-pa-mock.mjs: cloc 850, parser 849",
+      "scripts/intake-mocks.mjs: cloc 540, parser 539",
+      "scripts/learn-rules.mjs: cloc 125, parser 124",
+      "scripts/ledger.mjs: cloc 296, parser 295",
+      "scripts/lib/answer-key-sheet.html: cloc 1067, parser 1065",
+      "scripts/lib/carrier-reports.mjs: cloc 66, parser 65",
+      "scripts/logs-pull.mjs: cloc 44, parser 43",
+      "scripts/logs-push.mjs: cloc 54, parser 53",
+      "scripts/luna-mock.mjs: cloc 1320, parser 1319",
+      "scripts/package.mjs: cloc 115, parser 114",
+      "scripts/progressive-pa-mock.mjs: cloc 514, parser 513",
+      "scripts/recording.mjs: cloc 48, parser 47",
+      "scripts/refresh-fixtures.mjs: cloc 34, parser 33",
+      "scripts/release-notes.mjs: cloc 56, parser 55",
+      "scripts/replay.mjs: cloc 9, parser 8",
+      "scripts/review.mjs: cloc 430, parser 429",
+      "scripts/rule-proposals.mjs: cloc 100, parser 99",
+      "scripts/sales-push.mjs: cloc 55, parser 54",
+      "scripts/schema-gate.mjs: cloc 32, parser 31",
+      "scripts/server-check.mjs: cloc 14, parser 13",
+      "scripts/session.mjs: cloc 30, parser 29",
+      "scripts/summarize-usage.mjs: cloc 170, parser 169",
+      "scripts/transitions.mjs: cloc 110, parser 109",
+      "scripts/vendor.mjs: cloc 26, parser 25",
+      "scripts/warehouse.mjs: cloc 106, parser 105",
+      "scripts/weekly-signals.mjs: cloc 98, parser 97",
+      "server/index.mjs: cloc 1977, parser 1976",
+      "sidepanel/panel/client-view.jsx: cloc 281, parser 283",
+      "sidepanel/panel/settings-view.jsx: cloc 620, parser 621"
+    ]
+  },
+  "data": {
+    "files": 7,
+    "code": 262
+  }
+}

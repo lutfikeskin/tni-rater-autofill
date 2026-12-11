@@ -1,0 +1,1269 @@
+{
+ "build": {
+  "version": "9.9.9",
+  "channel": "source",
+  "commit": null
+ },
+ "constants": {
+  "MANAGED_KEYS": [
+   "serverUrl",
+   "serverToken",
+   "aiOn",
+   "lunaAuto",
+   "agent"
+  ],
+  "DEFAULT_SERVER": "https://usage-server-production.up.railway.app",
+  "DEFAULT_TOKEN": "f1bc92546c9f329c321dbc6a33611c07",
+  "UPLOAD_TIMEOUT_MS": 20000
+ },
+ "session-start": {
+  "id": "<uuid>",
+  "intakeId": "intake-1",
+  "keySalt": "<uuid>"
+ },
+ "session-restored": {
+  "keySalt": "<uuid>",
+  "id": "old",
+  "intakeId": "i0"
+ },
+ "session-cleared": null,
+ "last-save-initial": {
+  "state": "ok"
+ },
+ "last-upload-initial": {
+  "state": "idle"
+ },
+ "settings": {
+  "empty": {},
+  "saved": {
+   "agent": "ab",
+   "aiOn": true,
+   "serverUrl": "http://own.test",
+   "serverToken": "own-token"
+  },
+  "managed": {
+   "serverUrl": "https://policy.test",
+   "serverToken": "policy-token",
+   "aiOn": false,
+   "agent": "xy"
+  },
+  "managedInvalid": {},
+  "managedThrows": {},
+  "policySource": {
+   "serverUrl": "http://own.test",
+   "aiOn": true,
+   "agent": "ab",
+   "serverToken": "own-token"
+  },
+  "policyStore": {
+   "serverUrl": "https://policy.test",
+   "aiOn": true,
+   "agent": "ab"
+  },
+  "initials": "ab",
+  "initialsCleared": "XY",
+  "serverOwn": {
+   "serverUrl": "http://own.test",
+   "serverToken": "own-token"
+  },
+  "serverStore": {
+   "serverUrl": "https://policy.test",
+   "serverToken": "policy-token",
+   "managed": true,
+   "locked": true
+  },
+  "serverPolicy": {
+   "serverUrl": "https://policy.test",
+   "serverToken": "policy-token",
+   "managed": true
+  },
+  "serverDefaultWithPolicyToken": {
+   "serverUrl": "https://usage-server-production.up.railway.app",
+   "serverToken": "policy-token"
+  },
+  "serverDefault": {
+   "serverUrl": "https://usage-server-production.up.railway.app",
+   "serverToken": "f1bc92546c9f329c321dbc6a33611c07"
+  },
+  "serverBlank": {
+   "serverUrl": "",
+   "serverToken": ""
+  },
+  "serverOwnMatchesPolicy": {
+   "serverUrl": "http://own.test",
+   "serverToken": "policy-token"
+  }
+ },
+ "log-stored": {
+  "settings": {
+   "agent": "QA"
+  },
+  "usageInstall": "<uuid>",
+  "usageSeq": 5,
+  "usageLog": [
+   {
+    "id": "<uuid>",
+    "t": "<time>",
+    "v": "9.9.9",
+    "schema": 14,
+    "channel": "source",
+    "agent": "QA",
+    "install": "<uuid>",
+    "session": "<uuid>",
+    "intakeId": "intake-2",
+    "seq": 1,
+    "type": "nested_from_hook"
+   },
+   {
+    "id": "<uuid>",
+    "t": "<time>",
+    "v": "9.9.9",
+    "schema": 14,
+    "channel": "source",
+    "agent": "QA",
+    "install": "<uuid>",
+    "session": "<uuid>",
+    "intakeId": "intake-2",
+    "seq": 2,
+    "type": "page_view",
+    "page": "A"
+   },
+   {
+    "id": "<uuid>",
+    "t": "<time>",
+    "v": "9.9.9",
+    "schema": 14,
+    "channel": "source",
+    "agent": "QA",
+    "install": "<uuid>",
+    "session": "own-session",
+    "intakeId": "own-intake",
+    "seq": 3,
+    "type": "fill_run"
+   },
+   {
+    "id": "<uuid>",
+    "t": "<time>",
+    "v": "9.9.9",
+    "schema": 14,
+    "channel": "source",
+    "agent": "QA",
+    "install": "<uuid>",
+    "session": "<uuid>",
+    "intakeId": "intake-2",
+    "seq": 4,
+    "type": "agent_click"
+   },
+   {
+    "id": "<uuid>",
+    "t": "<time>",
+    "v": "9.9.9",
+    "schema": 14,
+    "channel": "source",
+    "agent": "QA",
+    "install": "<uuid>",
+    "session": "<uuid>",
+    "intakeId": "intake-2",
+    "seq": 5,
+    "type": "after_unhook"
+   }
+  ]
+ },
+ "log-tapped": [
+  {
+   "events": [
+    {
+     "type": "nested_from_hook"
+    }
+   ],
+   "at": {
+    "t": "<time>",
+    "session": "<uuid>"
+   }
+  },
+  {
+   "events": [
+    {
+     "type": "page_view",
+     "page": "A"
+    },
+    {
+     "type": "fill_run",
+     "session": "own-session",
+     "intakeId": "own-intake"
+    }
+   ],
+   "at": {
+    "t": "<time>",
+    "session": "<uuid>"
+   }
+  },
+  {
+   "events": [
+    {
+     "type": "agent_click"
+    }
+   ],
+   "at": {
+    "t": "<time>",
+    "session": "<uuid>"
+   }
+  }
+ ],
+ "log-hooked": [
+  [
+   "page_view",
+   "fill_run"
+  ],
+  [
+   "agent_click"
+  ]
+ ],
+ "counts": [
+  {
+   "queued": 5,
+   "rejected": 0
+  },
+  5,
+  {
+   "n": 5,
+   "seq": 5
+  }
+ ],
+ "clear-mismatch": false,
+ "clear-seq-mismatch": false,
+ "clear-match": true,
+ "after-clear": [
+  {
+   "queued": 0,
+   "rejected": 0
+  },
+  5
+ ],
+ "clear-unconditional": [
+  true,
+  {
+   "queued": 0,
+   "rejected": 0
+  }
+ ],
+ "last-save": {
+  "state": "ok"
+ },
+ "cap": {
+  "length": 20000,
+  "first": {
+   "id": "old3",
+   "type": "page_view"
+  },
+  "last": {
+   "id": "<uuid>",
+   "t": "<time>",
+   "v": "9.9.9",
+   "schema": 14,
+   "channel": "source",
+   "agent": null,
+   "install": "<uuid>",
+   "session": null,
+   "intakeId": null,
+   "seq": 3,
+   "type": "usage_lost",
+   "count": 7
+  },
+  "beforeLast": {
+   "id": "<uuid>",
+   "t": "<time>",
+   "v": "9.9.9",
+   "schema": 14,
+   "channel": "source",
+   "agent": null,
+   "install": "<uuid>",
+   "session": null,
+   "intakeId": null,
+   "seq": 2,
+   "type": "new_two"
+  }
+ },
+ "save-error": {
+  "state": "error",
+  "at": "<time>",
+  "message": "QUOTA_BYTES quota exceeded"
+ },
+ "save-ok-again": {
+  "state": "ok"
+ },
+ "export": {
+  "exported": 2,
+  "clicks": [
+   {
+    "href": "string",
+    "download": "rater-usage-EX-<day>.json"
+   }
+  ],
+  "data": {
+   "tool": "tni-rater-autofill",
+   "kind": "usage-log",
+   "version": "9.9.9",
+   "exportedAt": "<time>",
+   "agent": "EX",
+   "events": [
+    {
+     "id": "r1",
+     "type": "refused",
+     "rejectedBecause": "x"
+    },
+    {
+     "id": "<uuid>",
+     "t": "<time>",
+     "v": "9.9.9",
+     "schema": 14,
+     "channel": "source",
+     "agent": "EX",
+     "install": "<uuid>",
+     "session": null,
+     "intakeId": null,
+     "seq": 1,
+     "type": "a"
+    }
+   ]
+  },
+  "type": "application/json",
+  "settings": {
+   "agent": "EX",
+   "lastExport": "<time>",
+   "lastExportCount": 2
+  }
+ },
+ "upload": {
+  "off": {
+   "status": {
+    "state": "off"
+   },
+   "requests": [],
+   "log": [],
+   "rejected": []
+  },
+  "health-ok": {
+   "status": {
+    "state": "ok",
+    "at": "<time>",
+    "sent": 0
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/health",
+     "method": "GET",
+     "auth": "Bearer tok",
+     "events": null
+    }
+   ],
+   "log": [],
+   "rejected": []
+  },
+  "health-error": {
+   "status": {
+    "state": "error",
+    "at": "<time>",
+    "message": "server said 503"
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/health",
+     "method": "GET",
+     "auth": null,
+     "events": null
+    }
+   ],
+   "log": [],
+   "rejected": []
+  },
+  "health-unreachable": {
+   "status": {
+    "state": "error",
+    "at": "<time>",
+    "message": "can't reach http://s.test"
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/health",
+     "method": "GET",
+     "auth": null,
+     "events": null
+    }
+   ],
+   "log": [],
+   "rejected": []
+  },
+  "health-timeout": {
+   "status": {
+    "state": "error",
+    "at": "<time>",
+    "message": "http://s.test didn't answer in time"
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/health",
+     "method": "GET",
+     "auth": null,
+     "events": null
+    }
+   ],
+   "log": [],
+   "rejected": []
+  },
+  "sent": {
+   "status": {
+    "state": "ok",
+    "at": "<time>",
+    "sent": 3
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1",
+      "e2"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [],
+   "rejected": []
+  },
+  "refused-some": {
+   "status": {
+    "state": "ok",
+    "at": "<time>",
+    "sent": 2
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1",
+      "e2"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [],
+   "rejected": [
+    [
+     "e2",
+     "unknown field"
+    ]
+   ]
+  },
+  "bad-receipt": {
+   "status": {
+    "state": "error",
+    "at": "<time>",
+    "message": "the server's reply didn't confirm the upload; the events stay here"
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [
+    "e0",
+    "e1"
+   ],
+   "rejected": []
+  },
+  "server-error": {
+   "status": {
+    "state": "error",
+    "at": "<time>",
+    "message": "server said 500: boom"
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [
+    "e0",
+    "e1"
+   ],
+   "rejected": []
+  },
+  "server-error-no-json": {
+   "status": {
+    "state": "error",
+    "at": "<time>",
+    "message": "server said 502: status 502"
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [
+    "e0",
+    "e1"
+   ],
+   "rejected": []
+  },
+  "unreachable": {
+   "status": {
+    "state": "error",
+    "at": "<time>",
+    "message": "can't reach http://s.test"
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [
+    "e0",
+    "e1"
+   ],
+   "rejected": []
+  },
+  "timeout": {
+   "status": {
+    "state": "error",
+    "at": "<time>",
+    "message": "http://s.test didn't answer in time; the events stay here"
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [
+    "e0",
+    "e1"
+   ],
+   "rejected": []
+  },
+  "too-large-split": {
+   "status": {
+    "state": "ok",
+    "at": "<time>",
+    "sent": 4
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1",
+      "e2",
+      "e3"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    },
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    },
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e2",
+      "e3"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [],
+   "rejected": []
+  },
+  "one-too-large": {
+   "status": {
+    "state": "ok",
+    "at": "<time>",
+    "sent": 1
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0",
+      "e1"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    },
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e0"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    },
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "e1"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [],
+   "rejected": [
+    [
+     "e0",
+     "request too large"
+    ]
+   ]
+  },
+  "retry-parked": {
+   "status": {
+    "state": "ok",
+    "at": "<time>",
+    "sent": 3
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "ai_suggest",
+      "newer",
+      "e0"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [],
+   "rejected": [
+    [
+     "bad",
+     "invalid"
+    ]
+   ]
+  },
+  "ids-for-old-events": {
+   "status": {
+    "state": "ok",
+    "at": "<time>",
+    "sent": 1
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "old_no_id"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [],
+   "rejected": []
+  },
+  "big-batch": {
+   "status": {
+    "state": "ok",
+    "at": "<time>",
+    "sent": 501
+   },
+   "requests": [
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk",
+      "bulk"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    },
+    {
+     "url": "http://s.test/v1/events",
+     "method": "POST",
+     "auth": null,
+     "events": [
+      "bulk"
+     ],
+     "agent": "UP",
+     "version": "9.9.9"
+    }
+   ],
+   "log": [],
+   "rejected": []
+  }
+ },
+ "fates": [
+  "queued",
+  "sent",
+  "refused",
+  "unknown"
+ ]
+}

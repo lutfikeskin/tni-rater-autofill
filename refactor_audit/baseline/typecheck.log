@@ -1,0 +1,5 @@
+
+> tni-rater-autofill@0.9.50 typecheck
+> tsc -p . && tsc -p tsconfig.node.json
+
+npm run typecheck  4.02s user 0.64s system 322% cpu 1.442 total

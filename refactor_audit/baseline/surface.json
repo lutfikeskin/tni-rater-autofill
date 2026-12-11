@@ -1,0 +1,3789 @@
+{
+  "exportsByFile": {
+    "scripts/ai-eval.mjs": {
+      "DEFAULT_CASES_PATH": "const CallExpression",
+      "DEFAULT_NOTES_PATH": "const CallExpression",
+      "DEFAULT_NAMES_PATH": "const CallExpression",
+      "PROVIDERS": "const CallExpression",
+      "CALIBRATION_THRESHOLDS": "const CallExpression",
+      "DECISIONS_INPUT_COST_PER_MILLION_USD": "const Literal",
+      "DECISIONS_OUTPUT_COST_PER_MILLION_USD": "const Literal",
+      "readCases": "function(file = DEFAULT_CASES_PATH)",
+      "providerItems": "function(entry)",
+      "providerContext": "function(entry)",
+      "safeLiveResult": "function(entries, providerCases, { provider = 'luna' } = {})",
+      "runProvider": "async function(entries, { env = process.env, clock = performance, call = callModel, config = lunaConfig(env) } = {})",
+      "runDecisionsProvider": "async function(entries, { env = process.env, clock = performance, call = callDecisions, config = decisionsConfig(env), thresholds } = {})",
+      "estimateDecisionsCost": "function(tokensIn)",
+      "computeCalibration": "function(result, entries, { confidenceThresholds = CALIBRATION_THRESHOLDS, marginThresholds = CALIBRATION_THRESHOLDS, } = {})",
+      "scoreResult": "function(result, entries)",
+      "readNotesCases": "function(file = DEFAULT_NOTES_PATH)",
+      "readNamesCases": "function(file = DEFAULT_NAMES_PATH)",
+      "runNotes": "function(entries, { call = callModel, config, clock = performance } = {})",
+      "runNames": "function(entries, { call = callModel, config, clock = performance } = {})",
+      "runDecisionsNotes": "function(entries, { call = callDecisions, config, clock = performance, thresholds } = {})",
+      "runDecisionsNames": "function(entries, { call = callDecisions, config, clock = performance, threshold } = {})",
+      "scoreNotes": "function(result, entries)",
+      "scoreNames": "function(result, entries)",
+      "requestKey": "const (body) =>",
+      "savingCall": "function(call, store)",
+      "replayCall": "function(store)",
+      "compareProviders": "function(lunaScored, decisionsScored, lunaResult, decisionsResult, entries)",
+      "formatBakeoffTable": "function(comparison)",
+      "parseArgs": "function(args)",
+      "main": "async function(args = process.argv.slice(2))"
+    },
+    "scripts/bakeoff-score.mjs": {
+      "score": "function(result)"
+    },
+    "scripts/captures.mjs": {
+      "readCaptures": "function(paths)",
+      "captureStory": "function(captures)"
+    },
+    "scripts/control-center.mjs": {
+      "handler": "function(center, { port, token })"
+    },
+    "scripts/control-center/charts.js": {
+      "esc": "const (s) =>",
+      "stackedColumns": "function(rows, { height = 120 } = {})",
+      "splitBar": "function(parts)",
+      "meter": "function(share, { tone = 'brand', title = '' } = {})",
+      "range": "function(r, max, { unit = fmt, tone = 'brand' } = {})",
+      "sparkline": "function(values, { height = 28, tone = 'brand', label = '' } = {})",
+      "heatmap": "function(matrix)"
+    },
+    "scripts/coverage.mjs": {
+      "loadLayouts": "function(paths)",
+      "report": "function(layouts)"
+    },
+    "scripts/geico-fixture.mjs": {
+      "OUT": "const CallExpression",
+      "FAKE": "const ObjectExpression",
+      "PREFILLS": "const ObjectExpression",
+      "build": "function(rawDir)",
+      "TOKEN_PATTERNS": "const ArrayExpression",
+      "privacyFindings": "function(html, secrets = new Map())"
+    },
+    "scripts/lib/agent-defaults.mjs": {
+      "AGENT_DEFAULT_SOURCE": "alias of AGENT_DEFAULT_SOURCE",
+      "isOwnDefault": "const (source) =>",
+      "sessionDefaults": "function(events)",
+      "replayer": "function(events)",
+      "defaultSaid": "function(d)",
+      "defaultsInForce": "function(events, sessions)"
+    },
+    "scripts/lib/ai-cases.mjs": {
+      "aiCases": "function(all, { since = null, excludeSessions = null } = {})",
+      "ENGINES": "const ArrayExpression",
+      "crossCheckScore": "function(cases)",
+      "scoreCases": "function(cases, answerOf, checkOf = () => null)",
+      "withRules": "function({ request, carrier })"
+    },
+    "scripts/lib/ai-score.mjs": {
+      "PUT_IN": "const NewExpression",
+      "KEPT_OFF": "const NewExpression",
+      "sameChoice": "function(a, b, kind = null)",
+      "wilson": "function(k, n)",
+      "outcomeIndex": "function(events)",
+      "aiScore": "function(all, { since = null, excludeSessions = null, minIntakes = 3, threshold = 0.9 } = {})",
+      "SIDE_REVIEWS": "const NewExpression",
+      "requestStats": "function(asks)",
+      "summarize": "function(records, { minIntakes = 3, threshold = 0.9 } = {})",
+      "compareScores": "function(before, after, { maxDrop = null } = {})",
+      "markdown": "function(s, { noTestList = false, since = null, comparison = null } = {})"
+    },
+    "scripts/lib/answer-key.mjs": {
+      "KEY_KIND": "const Literal",
+      "answerKind": "function(answer)",
+      "byIdOnly": "const (question) =>",
+      "quotePage": "alias of quotePage",
+      "keyable": "const (row) =>",
+      "readKey": "function(json)",
+      "unitName": "function(unit)",
+      "unitPath": "function(path, unit)",
+      "listPath": "const (path) =>",
+      "keyCells": "function(rows)",
+      "keyEntry": "function(key, c)",
+      "wanted": "function(answer, record, unit)",
+      "keyVerdict": "function(step, want, choice)",
+      "agentVerdict": "function(truth, want, choice, record)",
+      "scoreCell": "function(c, entry)",
+      "RESULTS": "const ArrayExpression",
+      "keyEntries": "function(key)",
+      "scoreKey": "function(rows, key, { tests = null } = {})",
+      "rightPercent": "const (t) =>",
+      "keyByQuestion": "function(scored, result)",
+      "compareKey": "function(before, after)",
+      "sheetModel": "function(rows, { key = null } = {})",
+      "sheetHtml": "function(model)"
+    },
+    "scripts/lib/benchmark.mjs": {
+      "choiceVerdict": "function(step, answer, options = null)",
+      "textVerdict": "function(step, answer, record)",
+      "activeOf": "function(unit)",
+      "shown": "const (step, kind) =>",
+      "benchmark": "function(events, { carriers, raws, detail = false })",
+      "summarize": "function(rows)",
+      "byQuestion": "function(rows)",
+      "CHANGES": "const ArrayExpression",
+      "changeKind": "function(was, now)",
+      "compareRuns": "function(before, after)"
+    },
+    "scripts/lib/bitrix.mjs": {
+      "WEBHOOK_FILE": "const CallExpression",
+      "FIRST_SINCE": "const Literal",
+      "webhookUrl": "function()",
+      "bitrixClient": "function(base, fetcher = fetch)",
+      "itemFieldName": "function(name)",
+      "intakeFields": "function(fields)",
+      "emptyState": "const (category = 0) =>",
+      "readBitrixState": "function(file)",
+      "writeBitrixState": "function(file, state)",
+      "pullBitrix": "async function(bx, state, { since = null, now = new Date(), log = () => {} } = {})",
+      "bitrixRows": "function(state, quotes)"
+    },
+    "scripts/lib/carrier-reports.mjs": {
+      "CARRIER_REPORTS": "const ObjectExpression",
+      "REPORT_KEYS": "const ArrayExpression",
+      "reportsOf": "const (carrier) =>",
+      "carrierRefusal": "function(carrier, blocker)"
+    },
+    "scripts/lib/central.mjs": {
+      "CENTRAL_SERVER": "const Literal",
+      "serverUrl": "const () =>",
+      "uploadToken": "const () =>",
+      "adminToken": "const () =>",
+      "checkServer": "async function(base, local, fetchImpl = fetch)",
+      "schemaGate": "async function(base, local, fetchImpl = fetch)"
+    },
+    "scripts/lib/concepts.mjs": {
+      "questionId": "const (r) =>",
+      "RULE_SETS": "const () =>",
+      "conceptMatrix": "function(sets = RULE_SETS())",
+      "conceptMarkdown": "function(sets = RULE_SETS())"
+    },
+    "scripts/lib/conditions.mjs": {
+      "fieldId": "function(f)",
+      "MIN_LAYOUTS": "const Literal",
+      "inferShowWhen": "function(snapshots, { min = MIN_LAYOUTS } = {})",
+      "inferShowWhenByGroup": "function(groups, opts)"
+    },
+    "scripts/lib/control-center/actions.mjs": {
+      "ACTIONS": "const ObjectExpression",
+      "actionRunner": "function({ dataDir, tests, env = process.env, spawnImpl = spawn, history = 20 })",
+      "actionList": "const () =>"
+    },
+    "scripts/lib/control-center/analytics.mjs": {
+      "MIN_N": "const Literal",
+      "ANALYTICS": "const ObjectExpression",
+      "plain": "function(v)",
+      "runAnalytics": "async function(file, { timeZone = 'America/New_York', names = Object.keys(ANALYTICS) } = {})"
+    },
+    "scripts/lib/control-center/center.mjs": {
+      "DEFAULT_TIME_ZONE": "const Literal",
+      "centerOptions": "function(argv)",
+      "createCenter": "function({ dataDir, tests = null, timeZone = DEFAULT_TIME_ZONE, offline = false, livePollMs = 15_000, githubPollMs = 120_000, opsPollMs = 60_000 })"
+    },
+    "scripts/lib/control-center/findings.mjs": {
+      "carrierName": "const (c) =>",
+      "findings": "function({ live, liveFacts, ops, analytics, now = Date.now() })"
+    },
+    "scripts/lib/control-center/github.mjs": {
+      "checksOf": "function(rollup = [])",
+      "readGithub": "async function({ run = gh } = {})"
+    },
+    "scripts/lib/control-center/live.mjs": {
+      "readLive": "async function({ base = serverUrl(), token = adminToken(), fetchImpl = fetch, now = Date.now } = {})",
+      "liveHistory": "function(size = 120)",
+      "liveFacts": "function(r)"
+    },
+    "scripts/lib/control-center/lookup.mjs": {
+      "queryKind": "function(q)",
+      "isSessionId": "const (s) =>",
+      "lookup": "async function(file, q)",
+      "quoteRecord": "async function(file, session)"
+    },
+    "scripts/lib/control-center/ops.mjs": {
+      "hourOf": "function(iso, timeZone)",
+      "opsSummary": "function(stored, { now = Date.now(), window = '7d', testIntakes = [], testAgents = [], timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone } = {})",
+      "opsReader": "function(dataDir)"
+    },
+    "scripts/lib/control-center/tui-view.mjs": {
+      "VIEWS": "const ParenthesizedExpression",
+      "bigNumber": "function(frame, x, y, value, style, clip)",
+      "createScreen": "function(io)"
+    },
+    "scripts/lib/coverage.mjs": {
+      "fieldStatus": "function(f, carrier, page = null, fields = null)",
+      "claimingRule": "function(f, carrier, page = null, fields = null)",
+      "coverage": "function(layout, carrier, { mockIds = null } = {})",
+      "idsInHtml": "function(file)"
+    },
+    "scripts/lib/daily-run.mjs": {
+      "refusal": "function({ post, pull, branch, defaultBranch, worktree, fetched, ahead = 0, behind = 0 })",
+      "LOCK_MINUTES": "const Literal",
+      "takeLock": "function(file, now = Date.now())",
+      "readState": "function(file)",
+      "writeState": "function(file, state)",
+      "pullStart": "function(since, data)",
+      "fileTag": "const (now, dryRun) =>",
+      "runDaily": "function({ root, args, data }, { step, gitInfo, now = () => new Date(), out = console.log, err = console.error })"
+    },
+    "scripts/lib/daily.mjs": {
+      "receivedAt": "const (e) =>",
+      "lastSuccess": "const (runs) =>",
+      "DOWNLOAD_STEP": "const Literal",
+      "windowStart": "function(run, steps = [], now = new Date())",
+      "questionId": "function(carrier, page, f)",
+      "uncoveredQuestions": "function(events, since)",
+      "QUIET_HOURS": "const Literal",
+      "lastReceipts": "function(events, tests = new Set())",
+      "quietStretch": "function({ lastReceived, since = null, until = null }, now = new Date())",
+      "ALERTS": "const ObjectExpression",
+      "alerts": "function(events, limits = ALERTS)",
+      "decide": "function(facts, openIssues = [], now = new Date())",
+      "commentBody": "function(facts, today = new Date().toISOString().slice(0, 10))",
+      "alertLines": "function(raised)",
+      "untrusted": "function(v, max = 120)"
+    },
+    "scripts/lib/deploy.mjs": {
+      "imageFiles": "function(dockerfile)",
+      "dirtyFiles": "function(porcelain)",
+      "deployProblem": "function({ fetched, head, upstream, defaultBranch, dirty })",
+      "waitForSame": "async function(check, { deadlineMs, intervalMs, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) })"
+    },
+    "scripts/lib/drift.mjs": {
+      "DRIFT": "const ObjectExpression",
+      "fixedAnswer": "function(rule)",
+      "optionFits": "function(answer, options)",
+      "driftAlerts": "function(events, { tests = new Set(), since = null, asOf = null, limits = DRIFT, only = null } = {})"
+    },
+    "scripts/lib/events.mjs": {
+      "readEvents": "function(paths)",
+      "loadEvents": "function(paths, stored = readEvents(paths))",
+      "isCarrierEvent": "const (e) =>",
+      "isPageLayout": "const (e) =>",
+      "quoteSessions": "function(events)",
+      "sessionContexts": "function(events)",
+      "quotePage": "function(carrier, page)"
+    },
+    "scripts/lib/intake-pdfs.mjs": {
+      "readIntakes": "async function(folders, wanted)"
+    },
+    "scripts/lib/kit.mjs": {
+      "KIT_ENTRY": "const Literal",
+      "KIT_OUTPUT": "const Literal",
+      "buildKit": "async function()",
+      "kitCode": "const async () =>"
+    },
+    "scripts/lib/layouts.mjs": {
+      "STEPPED": "const NewExpression",
+      "layoutStep": "function(e)",
+      "ENTITY_PAGES": "const NewExpression",
+      "layoutKey": "const (carrier, c = {}) =>",
+      "fieldIdentities": "function(events)",
+      "buildLayouts": "function(events, { stepped = STEPPED, entityPages = ENTITY_PAGES } = {})"
+    },
+    "scripts/lib/learn.mjs": {
+      "agentsOwn": "const (o) =>",
+      "questionOf": "function(events)",
+      "finalAnswers": "function(events, ids = fieldIdentities(events))",
+      "newestRules": "function(events)",
+      "learn": "function(all, { carriers = [], minIntakes = 5, threshold = 0.9, rules: rulesOpt, excludeSessions = null } = {})",
+      "decision": "const (answer) =>"
+    },
+    "scripts/lib/ledger.mjs": {
+      "parseItemLine": "function(line)",
+      "parseLedger": "function(body, { title = '', comments = [] } = {})",
+      "unknownField": "function(type, path)",
+      "parsePattern": "function(src)",
+      "parseSignature": "function(raw)",
+      "matches": "const (cl, e) =>",
+      "scenarioOf": "function(p)",
+      "compareVersions": "function(a, b)",
+      "fixOf": "function(commits, git)",
+      "buildContains": "function(build, fix, git)",
+      "buildKey": "const (e) =>",
+      "buildName": "const (e) =>",
+      "gitEnv": "const (env = process.env) =>",
+      "gitReader": "function(cwd, main = 'origin/main')",
+      "judgePattern": "function(p, events, containsOf, testSessions = new Set(), history = events)",
+      "combine": "function(statuses)",
+      "judgeItem": "function(item, events, contains, testSessions = new Set(), history = events)",
+      "MIN_TREND_QUOTES": "const Literal",
+      "NUMBERS": "const ArrayExpression",
+      "cellNumber": "function(cell, pick = 0)",
+      "weeklyRows": "function(kpis, previous, { createdAt = null } = {})",
+      "inPeriod": "const (events, since) =>",
+      "markdown": "function(r)"
+    },
+    "scripts/lib/logs-pull.mjs": {
+      "parseExport": "function(text)",
+      "readExport": "async function(body, expectedBytes)",
+      "writeDays": "function(dir, byDay, { allowShrink = false } = {})"
+    },
+    "scripts/lib/package.mjs": {
+      "STAMPED": "const ArrayExpression",
+      "buildId": "const (texts) =>",
+      "stampBuild": "function(text, build)",
+      "PROVENANCE_FILE": "const Literal",
+      "stampProvenance": "function(text, { channel, commit })",
+      "zipName": "function(version, { label = null, commit = null } = {})",
+      "PACKAGED": "const ArrayExpression",
+      "mapsZipName": "const (zip) =>",
+      "withoutMapUrl": "function(code)",
+      "VENDORED": "const ObjectExpression",
+      "packageOf": "function(id)",
+      "noticesPlugin": "function(found)",
+      "NOTICES_FILE": "const Literal",
+      "thirdPartyNotices": "function(root, names)",
+      "packagedCommit": "function(root)",
+      "provenancePlugin": "function(stamp)",
+      "RULES_FILE": "const Literal",
+      "stampRules": "function(text, hash)",
+      "rulesOf": "const (root) =>",
+      "stampCarrierRules": "function(text, hashes)",
+      "carrierRulesOf": "const async (root, carriers = RULE_CARRIERS) =>",
+      "rulesPlugin": "function(root)",
+      "bundledPanelFile": "const (rel) =>",
+      "kitSourceFile": "const (rel) =>",
+      "DEV_KEY": "const Literal",
+      "DEV_EXTENSION_ID": "const Literal",
+      "devManifest": "const (manifest) =>",
+      "DEV_COMMANDS": "const ArrayExpression",
+      "LOCAL_PAGES_FILE": "const Literal",
+      "withoutLocalPages": "function(text)",
+      "LOCAL_HOST": "const Literal",
+      "storeManifest": "const (manifest) =>",
+      "extensionId": "function(key)"
+    },
+    "scripts/lib/privacy.mjs": {
+      "PII_PATTERNS": "const ObjectExpression",
+      "findPii": "function(text)"
+    },
+    "scripts/lib/proposals.mjs": {
+      "KINDS": "const CallExpression",
+      "PROPOSAL_PROVIDERS": "const CallExpression",
+      "NONE": "const Literal",
+      "MAX_EXPLANATION": "const Literal",
+      "intakeFields": "function()",
+      "proposalRequest": "function(c, { rules = rulebookFor(c.carrier), fields = intakeFields(), limit = MAX_REQUEST_CHARS } = {})",
+      "parseProposal": "function(json, c, req)",
+      "scoreProposal": "function(p, c)",
+      "proposeRules": "async function(candidates, { apiKey, call = callModel, max = 20, rules = rulebookFor, fields = intakeFields() })",
+      "decisionsProposalRequest": "function(c, { rules = rulebookFor(c.carrier), fields = intakeFields(), concepts = CONCEPTS, model = DECISIONS_MODEL, limit = 220_000, } = {})",
+      "parseDecisionsProposal": "function(json, c, req)",
+      "proposeRulesWithDecisions": "async function(candidates, { apiKey, call = callDecisions, max = 20, rules = rulebookFor, fields = intakeFields(), concepts = CONCEPTS, model = DECISIONS_MODEL, })",
+      "proposeRulesHybrid": "async function(candidates, { apiKey, decisionsCall = callDecisions, lunaCall = callModel, max = 20, rules = rulebookFor, fields = intakeFields(), concepts = CONCEPTS, })",
+      "proposalsMarkdown": "function(candidates, drafted, { generated = new Date().toISOString().slice(0, 10), quotes = 0, intakes = 0, minIntakes = 5, testRunsLeftOut = 0 } = {})"
+    },
+    "scripts/lib/recording.mjs": {
+      "readRecording": "function(source)",
+      "cliArgs": "function(argv)",
+      "recordingReport": "function({ manifest, events })",
+      "recordingSummary": "function({ manifest, events })",
+      "compareReport": "function(a, b)"
+    },
+    "scripts/lib/release.mjs": {
+      "LOG_FORMAT": "const Literal",
+      "parseLog": "function(text)",
+      "prTitle": "function({ subject, body })",
+      "releaseNotes": "function({ previous, commits })",
+      "broughtBy": "function(git, target, before)",
+      "releaseOf": "function(git, version, ref = 'HEAD')"
+    },
+    "scripts/lib/replay-server.mjs": {
+      "createReplayServer": "function(root)"
+    },
+    "scripts/lib/rules-fingerprint.mjs": {
+      "codeOnly": "function(text, file = 'rules.js')",
+      "rulesHash": "async function(texts, files = [])"
+    },
+    "scripts/lib/sales-push.mjs": {
+      "salesRowsSql": "const (since) =>",
+      "toSalesPush": "function(rows, { builtAt, pulledAt, since })"
+    },
+    "scripts/lib/session.mjs": {
+      "problemJoin": "function(report, events)",
+      "sessionCommand": "function(id)",
+      "problemLines": "function({ run, fields, layouts })",
+      "sessionTimeline": "function(id, events)",
+      "sessionStory": "function(id, events)"
+    },
+    "scripts/lib/signals.mjs": {
+      "mask": "const (s) =>",
+      "RESTRICTED": "const Identifier",
+      "TYPED_FROM_INTAKE_MIN_QUOTES": "const Literal",
+      "TYPED_FROM_INTAKE_MIN_SHARE": "const Literal",
+      "isRestricted": "const (action) =>",
+      "MIN_TEST_PREFIX": "const Literal",
+      "NO_TEST_LIST": "const Literal",
+      "readTestList": "function({ tests = null, root = REPO } = {})",
+      "testSessionsOf": "function(all, testIntakes = [], { agents = [] } = {})",
+      "learnerTestRuns": "function(events, testIntakes = [], { agents = [] } = {})",
+      "quoteOutcomes": "function(events, quotes)",
+      "renamesToReview": "function(runs, { root = REPO } = {})",
+      "signals": "function(all, { since = null, top: n = 12, testIntakes = [], testAgents = [], answerKey = null, root = REPO } = {})",
+      "markdown": "function(s, { noTestList = false } = {})"
+    },
+    "scripts/lib/transitions.mjs": {
+      "diff": "function(before, after)",
+      "layoutTransitions": "function(events, { stepped = STEPPED } = {})",
+      "summarizeTransitions": "function(list)"
+    },
+    "scripts/lib/warehouse-enrich.mjs": {
+      "CARGO_SEGMENTS": "const CallExpression",
+      "RISK_TIER_RUBRIC": "const CallExpression",
+      "PROBLEM_ROOT_CAUSES": "const CallExpression",
+      "buildQuoteEnrichRequest": "function(row, { model = DECISIONS_MODEL } = {})",
+      "parseQuoteEnrichResponse": "function(json)",
+      "buildProblemEnrichRequest": "function(row, { model = DECISIONS_MODEL } = {})",
+      "parseProblemEnrichResponse": "function(json)",
+      "enrichWarehouseBatch": "async function({ quotes = [], problems = [] }, { apiKey = '', call = callDecisions, dryRun = false, maxQuotes = 500, maxProblems = 500, model = DECISIONS_MODEL } = {})"
+    },
+    "scripts/lib/warehouse.mjs": {
+      "TABLES": "const ObjectExpression",
+      "VIEWS": "const ObjectExpression",
+      "schemaSql": "function()",
+      "eventRows": "function(stored)",
+      "warehouseRows": "function(events, { testIntakes = [], testAgents = [] } = {})",
+      "writeWarehouse": "async function(file, tables)"
+    },
+    "scripts/lib/zip.mjs": {
+      "zipDirectory": "function(directory)"
+    },
+    "scripts/skill-drift.mjs": {
+      "listSkills": "function(files)",
+      "watchedBy": "function(text, scripts)",
+      "drift": "function(skills, changed, acked = new Set())",
+      "removedNotes": "function(diff, acked = new Set())",
+      "acks": "function(log)"
+    },
+    "server/address.mjs": {
+      "ADDRESS_MAX_CHARS": "const Literal",
+      "ADDRESS_TIMEOUT_MS": "const Literal",
+      "ADDRESS_DAILY_LIMIT": "const Literal",
+      "ADDRESS_CACHE_MAX": "const Literal",
+      "ADDRESS_CACHE_TTL_MS": "const BinaryExpression",
+      "GOOGLE_ADDRESS_URL": "const Literal",
+      "addressDailyLimitFrom": "function(raw)",
+      "addressRequestError": "function(body)",
+      "parseGoogleValidationResponse": "function(json)",
+      "createAddressHandler": "function({ apiKey, dailyLimit = ADDRESS_DAILY_LIMIT, fetchImpl = globalThis.fetch, clock = Date.now, timeoutMs = ADDRESS_TIMEOUT_MS, apiUrl = GOOGLE_ADDRESS_URL, })"
+    },
+    "server/agent-defaults.mjs": {
+      "AGENT_DEFAULT_SOURCE": "const Literal",
+      "AGENT_DEFAULT_FIELDS": "const ObjectExpression",
+      "AGENT_DEFAULT_RUN_FIELDS": "const ObjectExpression",
+      "DEFAULTS_SHAPE": "const (v) =>",
+      "cleanAgentDefaults": "function(out, drop)"
+    },
+    "server/dashboard.mjs": {
+      "WINDOWS": "const ObjectExpression",
+      "MIN_DASHBOARD_TOKEN": "const Literal",
+      "quoteSessions": "function(events)",
+      "testSessions": "function(events, testIntakes = [])",
+      "testIntakesFrom": "const (raw) =>",
+      "prepare": "function(events)",
+      "aiSummary": "function(live)",
+      "summarize": "function(stored, { now = Date.now(), window = '7d', includeTests = false, testIntakes = [] } = {})",
+      "eventReader": "function(eventsDir)",
+      "renderDashboard": "function(s, { refreshSeconds = 60 } = {})"
+    },
+    "server/index.mjs": {
+      "MAX_CONTEXT_BYTES": "const BinaryExpression",
+      "SERVER_HASH": "const CallExpression",
+      "logLine": "function(fields, level = 'info')",
+      "UPLOAD_LIMITS": "const ObjectExpression",
+      "MIN_FREE_MB": "const Literal",
+      "minFreeBytesFrom": "function(raw)",
+      "extensionIdsFrom": "function(raw)",
+      "LUNA_MODEL": "const Literal",
+      "LUNA_MAX_CHARS": "const Literal",
+      "LUNA_TIMEOUT_MS": "const Literal",
+      "LUNA_DAILY_LIMIT": "const Literal",
+      "lunaDailyLimitFrom": "function(raw, fallback = LUNA_DAILY_LIMIT)",
+      "LUNA_DAILY_TOKENS": "const Literal",
+      "lunaDailyTokensFrom": "const (raw) =>",
+      "lunaRequestError": "function(b)",
+      "DECISIONS_MODEL": "const Literal",
+      "DECISIONS_URL": "const Literal",
+      "DECISIONS_MAX_CHARS": "const Literal",
+      "DECISIONS_MAX_QUESTIONS": "const Literal",
+      "DECISIONS_MAX_OPTIONS": "const Literal",
+      "DECISIONS_MAX_SCORE_LEVELS": "const Literal",
+      "DECISIONS_TIMEOUT_MS": "const Literal",
+      "DECISIONS_DAILY_LIMIT": "const Literal",
+      "DECISIONS_DAILY_TOKENS": "const Literal",
+      "decisionsDailyLimitFrom": "const (raw) =>",
+      "decisionsDailyTokensFrom": "const (raw) =>",
+      "decisionsRequestError": "function(b)",
+      "startupError": "function({ host, token })",
+      "COMMON": "alias of COMMON",
+      "SCHEMA_VERSION": "alias of SCHEMA_VERSION",
+      "EVENT_FIELDS": "const CallExpression",
+      "SUMMARY_SHAPE": "const CallExpression",
+      "fillWaits": "const (v) =>",
+      "ambiguousContinue": "const (v) =>",
+      "RUN_FIELDS": "const ObjectExpression",
+      "validTimeline": "function(v)",
+      "COMMON_SHAPES": "const ObjectExpression",
+      "FIELD_SOURCES": "const ArrayExpression",
+      "ID_LIKE": "alias of ID_LIKE",
+      "LIMIT": "alias of LIMIT",
+      "PROFILE_UNITS": "alias of PROFILE_UNITS",
+      "PROFILE": "const ObjectExpression",
+      "createServer": "function({ dataDir, token = '', adminToken = '', openaiKey = '', openaiUrl = 'https://api.openai.com/v1/responses', lunaDailyLimit = LUNA_DAILY_LIMIT, lunaDailyTokens = LUNA_DAILY_TOKENS, lunaTimeoutMs = LUNA_TIMEOUT_MS, decisionsUrl = DECISIONS_URL, decisionsDailyLimit = DECISIONS_DAILY_LIMIT, decisionsDailyTokens = DECISIONS_DAILY_TOKENS, decisionsTimeoutMs = DECISIONS_TIMEOUT_MS, googleAddressKey = '', googleAddressUrl, addressDailyLimit = addressDailyLimitFrom(undefined), addressTimeoutMs = ADDRESS_TIMEOUT_MS, fetchImpl = globalThis.fetch, dashboardToken = '', testIntakes = [], dashboardCacheMs = DASHBOARD_CACHE_MS, clock = Date.now, uploadLimits = UPLOAD_LIMITS, clientIpHeader = '', minFreeBytes = MIN_FREE_MB * MB, freeSpace = freeSpaceOf(dataDir), extensionIds = null } = {})"
+    },
+    "server/sales.mjs": {
+      "MAX_SALES_ROWS": "const Literal",
+      "MAX_SALES_BYTES": "const BinaryExpression",
+      "salesPushFrom": "function(body, receivedAt)",
+      "storeSales": "function(dataDir, push)",
+      "readSales": "function(dataDir)",
+      "summarizeSales": "function(push)",
+      "renderSales": "function(s, { now = Date.now() } = {})"
+    },
+    "sidepanel/panel/agent-defaults/store.js": {
+      "defaultsShownFor": "const (channel, hidden) =>",
+      "DEFAULTS_CARRIERS": "const CallExpression",
+      "loadDefaults": "async function()",
+      "defaultsHold": "function()",
+      "quoteStarting": "function()",
+      "settingsDefaults": "function()",
+      "fillDefaultsHash": "function()",
+      "isOwnDefault": "const (item, list) =>",
+      "initialsChanged": "async function(value)",
+      "onDefaultsAnswer": "function(fn)",
+      "answerDefaults": "async function(choice)",
+      "refreshDefaults": "function()",
+      "setDefaultsShown": "async function(on)",
+      "defaultsActs": "function()"
+    },
+    "sidepanel/panel/agent-defaults/view.jsx": {
+      "TniDefaults": "function({ act })",
+      "DefaultsChip": "function()",
+      "DefaultsDevSwitch": "function({ act })"
+    },
+    "sidepanel/panel/ai-view.jsx": {
+      "AiCard": "alias of AiCard",
+      "AiHolder": "alias of AiHolder",
+      "GuardianCard": "alias of GuardianCard",
+      "aiHolder": "alias of aiHolder",
+      "guardianHolder": "alias of guardianHolder"
+    },
+    "sidepanel/panel/announce.js": {
+      "ANNOUNCE_MS": "alias of ANNOUNCE_MS",
+      "announce": "alias of announce",
+      "useAnnounce": "alias of useAnnounce"
+    },
+    "sidepanel/panel/ask-focus.js": {
+      "useAskFocus": "function(open)"
+    },
+    "sidepanel/panel/assistant.js": {
+      "aiActs": "alias of aiActs",
+      "aiDecisionEvent": "alias of aiDecisionEvent",
+      "aiSettings": "alias of aiSettings",
+      "applyCheckChoice": "alias of applyCheckChoice",
+      "claimsTextEdited": "alias of claimsTextEdited",
+      "ntlAnswerEdited": "alias of ntlAnswerEdited",
+      "ntlCargoEdited": "alias of ntlCargoEdited",
+      "ntlNotesItem": "alias of ntlNotesItem",
+      "ntlPrimaryEdited": "alias of ntlPrimaryEdited",
+      "pendingAi": "alias of pendingAi",
+      "remarkAi": "alias of remarkAi",
+      "renderAiSettings": "alias of renderAiSettings",
+      "reviewClaimsBox": "alias of reviewClaimsBox",
+      "reviewDriverGender": "alias of reviewDriverGender",
+      "reviewIntake": "alias of reviewIntake",
+      "runAssist": "alias of runAssist",
+      "syncAiBanner": "alias of syncAiBanner"
+    },
+    "sidepanel/panel/board-view.jsx": {
+      "RaterBoard": "alias of RaterBoard",
+      "mountBoard": "alias of mountBoard",
+      "summarySaid": "alias of summarySaid",
+      "tabSaid": "alias of tabSaid"
+    },
+    "sidepanel/panel/cards-view.jsx": {
+      "Cards": "alias of Cards",
+      "IssueCard": "alias of IssueCard",
+      "mountCards": "alias of mountCards"
+    },
+    "sidepanel/panel/checks-view.jsx": {
+      "CheckCard": "alias of CheckCard",
+      "Checks": "alias of Checks",
+      "FocusCheck": "alias of FocusCheck",
+      "Pickers": "alias of Pickers",
+      "mountChecks": "alias of mountChecks",
+      "mountPickers": "alias of mountPickers"
+    },
+    "sidepanel/panel/client-view.jsx": {
+      "ClientHead": "alias of ClientHead",
+      "mountClient": "alias of mountClient"
+    },
+    "sidepanel/panel/coordinator.js": {
+      "announce": "alias of announce",
+      "cancelLayouts": "alias of cancelLayouts",
+      "dismissState": "alias of dismissState",
+      "dropReports": "alias of dropReports",
+      "fillContext": "alias of fillContext",
+      "fillOptions": "alias of fillOptions",
+      "fillProblem": "alias of fillProblem",
+      "fillTimeline": "alias of fillTimeline",
+      "holdLayouts": "alias of holdLayouts",
+      "inheritQuoteState": "alias of inheritQuoteState",
+      "intakeEdited": "alias of intakeEdited",
+      "issueSaid": "alias of issueSaid",
+      "logFill": "alias of logFill",
+      "logFillError": "alias of logFillError",
+      "noteChangedAfterDone": "alias of noteChangedAfterDone",
+      "notePageMoved": "alias of notePageMoved",
+      "noteQuoteDone": "alias of noteQuoteDone",
+      "noteQuoteState": "alias of noteQuoteState",
+      "noteStaleFill": "alias of noteStaleFill",
+      "noteStaleFills": "alias of noteStaleFills",
+      "onQuotePage": "alias of onQuotePage",
+      "pageMoved": "alias of pageMoved",
+      "putReport": "alias of putReport",
+      "recordLayout": "alias of recordLayout",
+      "recount": "alias of recount",
+      "rememberFill": "alias of rememberFill",
+      "renderBoard": "alias of renderBoard",
+      "renderDock": "alias of renderDock",
+      "renderSite": "alias of renderSite",
+      "renderSteps": "alias of renderSteps",
+      "resetViews": "alias of resetViews",
+      "rulesFingerprint": "alias of rulesFingerprint",
+      "runPendingPage": "alias of runPendingPage",
+      "scheduleAutoFill": "alias of scheduleAutoFill",
+      "scheduleLayout": "alias of scheduleLayout",
+      "scrollBehavior": "alias of scrollBehavior",
+      "seedQuoteState": "alias of seedQuoteState",
+      "showFinish": "alias of showFinish",
+      "showOwnerNote": "alias of showOwnerNote",
+      "showPast": "alias of showPast",
+      "showReport": "alias of showReport",
+      "showStateNote": "alias of showStateNote",
+      "showStopPage": "alias of showStopPage",
+      "stateIssue": "alias of stateIssue",
+      "stopFill": "alias of stopFill",
+      "stopFillFirst": "alias of stopFillFirst",
+      "stopPageIsOurs": "alias of stopPageIsOurs",
+      "tabMaps": "alias of tabMaps",
+      "unlockAudio": "alias of unlockAudio",
+      "viewOf": "alias of viewOf",
+      "watchFill": "alias of watchFill"
+    },
+    "sidepanel/panel/core.js": {
+      "$": "alias of $",
+      "framesReady": "alias of framesReady",
+      "logCrash": "alias of logCrash",
+      "noteFrameTimeout": "alias of noteFrameTimeout",
+      "traced": "alias of traced",
+      "whenFrameLate": "alias of whenFrameLate",
+      "storageSaid": "alias of storageSaid",
+      "FILLS_HELD_NOTE": "alias of FILLS_HELD_NOTE",
+      "fillsHeld": "alias of fillsHeld",
+      "holdFills": "alias of holdFills",
+      "releaseFills": "alias of releaseFills",
+      "aiActionCurrent": "alias of aiActionCurrent",
+      "aiAnswerOrigin": "alias of aiAnswerOrigin",
+      "aiCacheSignature": "alias of aiCacheSignature",
+      "aiCurrentAnswerPresent": "alias of aiCurrentAnswerPresent",
+      "aiDecisionBlocks": "alias of aiDecisionBlocks",
+      "aiFingerprint": "alias of aiFingerprint",
+      "aiItemFingerprint": "alias of aiItemFingerprint",
+      "aiLiveFieldHash": "alias of aiLiveFieldHash",
+      "aiOriginRecord": "alias of aiOriginRecord",
+      "aiQuestionHash": "alias of aiQuestionHash",
+      "aiRetiredSignatures": "alias of aiRetiredSignatures",
+      "aiSafeText": "alias of aiSafeText",
+      "aiSettledOnPage": "alias of aiSettledOnPage",
+      "aiSnapshotFieldMatches": "alias of aiSnapshotFieldMatches",
+      "clearAgentKeys": "alias of clearAgentKeys",
+      "discardAiSuggestions": "alias of discardAiSuggestions",
+      "doneRestored": "alias of doneRestored",
+      "forgetKeptReports": "alias of forgetKeptReports",
+      "keepReport": "alias of keepReport",
+      "memory": "alias of memory",
+      "migrateStoredData": "alias of migrateStoredData",
+      "persistAgentKeys": "alias of persistAgentKeys",
+      "persistAiPending": "alias of persistAiPending",
+      "persistDoneActions": "alias of persistDoneActions",
+      "persistGuardedEdits": "alias of persistGuardedEdits",
+      "persistUnitForms": "alias of persistUnitForms",
+      "pruneAgentRecords": "alias of pruneAgentRecords",
+      "restoreAgentKeys": "alias of restoreAgentKeys",
+      "restoreAiPending": "alias of restoreAiPending",
+      "restoreDoneActions": "alias of restoreDoneActions",
+      "restoreReports": "alias of restoreReports",
+      "retireAiOrigins": "alias of retireAiOrigins",
+      "settleRejectedAi": "alias of settleRejectedAi",
+      "snapshotFingerprint": "alias of snapshotFingerprint",
+      "snapshotHashMatches": "alias of snapshotHashMatches",
+      "snapshotsEqual": "alias of snapshotsEqual",
+      "state": "alias of state",
+      "store": "alias of store",
+      "switchOn": "alias of switchOn",
+      "testIntakes": "alias of testIntakes",
+      "clearKeptWork": "alias of clearKeptWork",
+      "forgetKeptWork": "alias of forgetKeptWork",
+      "keptWorkCleared": "alias of keptWorkCleared",
+      "keptWorkLocal": "alias of keptWorkLocal",
+      "forgetJournals": "alias of forgetJournals",
+      "keepJournal": "alias of keepJournal",
+      "restoreJournal": "alias of restoreJournal"
+    },
+    "sidepanel/panel/decisions-assist.js": {
+      "assistPageWithDecisions": "async function(items, context, cfg, { suggest, suggestWithDecisions, verifyWithDecisions }, opts = {})"
+    },
+    "sidepanel/panel/details-view.jsx": {
+      "Details": "alias of Details",
+      "mountDetails": "alias of mountDetails"
+    },
+    "sidepanel/panel/dev-recording.js": {
+      "discardUnfinished": "alias of discardUnfinished",
+      "noteCaptured": "alias of noteCaptured",
+      "noteFollowed": "alias of noteFollowed",
+      "noteRecording": "alias of noteRecording",
+      "onTraceMessage": "alias of onTraceMessage",
+      "recordedTabRemoved": "alias of recordedTabRemoved",
+      "recordedTabUpdated": "alias of recordedTabUpdated",
+      "recoverRecording": "alias of recoverRecording",
+      "renderUnfinished": "alias of renderUnfinished",
+      "startRecording": "alias of startRecording",
+      "stopRecording": "alias of stopRecording",
+      "takeMoment": "alias of takeMoment",
+      "toggleRecording": "alias of toggleRecording"
+    },
+    "sidepanel/panel/env.js": {
+      "inExtension": "alias of inExtension",
+      "panelCopy": "alias of panelCopy",
+      "popped": "alias of popped"
+    },
+    "sidepanel/panel/feed-view.jsx": {
+      "Feed": "alias of Feed",
+      "mountFeed": "alias of mountFeed"
+    },
+    "sidepanel/panel/file-drop.js": {
+      "fileReplacer": "alias of fileReplacer"
+    },
+    "sidepanel/panel/fill-checks.js": {
+      "fillCurrent": "alias of fillCurrent",
+      "fillErrorMessage": "alias of fillErrorMessage",
+      "fillErrorText": "alias of fillErrorText",
+      "layoutErrorKind": "alias of layoutErrorKind",
+      "safeDocumentUrl": "alias of safeDocumentUrl",
+      "sameLayoutScope": "alias of sameLayoutScope",
+      "staleFill": "alias of staleFill",
+      "stepOfResults": "alias of stepOfResults",
+      "superseded": "alias of superseded"
+    },
+    "sidepanel/panel/fill-watch.js": {
+      "fillEnded": "alias of fillEnded",
+      "fillRunning": "alias of fillRunning"
+    },
+    "sidepanel/panel/fill.js": {
+      "afterFill": "alias of afterFill",
+      "answerOf": "alias of answerOf",
+      "answeredOnPage": "alias of answeredOnPage",
+      "appendRows": "alias of appendRows",
+      "assistAfterFill": "alias of assistAfterFill",
+      "captureFromShortcut": "alias of captureFromShortcut",
+      "capturePage": "alias of capturePage",
+      "checkItems": "alias of checkItems",
+      "clearMarks": "alias of clearMarks",
+      "drawRow": "alias of drawRow",
+      "fillPage": "alias of fillPage",
+      "liveFrames": "alias of liveFrames",
+      "liveItems": "alias of liveItems",
+      "lookRight": "alias of lookRight",
+      "noteLiveItems": "alias of noteLiveItems",
+      "noteMissingUnit": "alias of noteMissingUnit",
+      "openFillDocument": "alias of openFillDocument",
+      "pickListItem": "alias of pickListItem",
+      "refreshAnswers": "alias of refreshAnswers",
+      "renderReport": "alias of renderReport",
+      "resumeHeldFill": "alias of resumeHeldFill",
+      "rowActs": "alias of rowActs",
+      "runKit": "alias of runKit",
+      "showNextNeed": "alias of showNextNeed",
+      "toggleRow": "alias of toggleRow",
+      "unitArrival": "alias of unitArrival",
+      "worldFor": "alias of worldFor"
+    },
+    "sidepanel/panel/guardian.js": {
+      "MAX_COLLECTED_ANSWERS": "const Literal",
+      "SUPERSEDED_NOTES_CODES": "const CallExpression",
+      "collectEnteredAnswers": "function(frames = [], snapshots = [], { max = MAX_COLLECTED_ANSWERS, agentChanged = () => false } = {})",
+      "guardianFindingKey": "function(f)",
+      "guardianCardFromResult": "function(result, { onDismiss, dismissedCodes = null } = {})",
+      "guardianUnavailableCard": "function({ onDismiss } = {})",
+      "parseBusinessYearsFromLine": "function(line, currentYear = new Date().getFullYear())",
+      "needsYearsExtractionFallback": "function(results, currentYear = new Date().getFullYear())",
+      "triageNotes": "async function(record, cfg, { reviewNotesWithDecisions, reviewNotes, redact, today = new Date() })",
+      "triageDriverNames": "async function(record, cfg, { reviewDriverNamesWithDecisions, reviewDriverNames })",
+      "runQuoteAudit": "async function({ record, frames = [], snapshots = [], context, cfg, auditQuote, isStale, onCard, onDismiss, onLog, dismissedCodes = null, origin = null, practice = false, agentChanged, })"
+    },
+    "sidepanel/panel/help-link.jsx": {
+      "HELP_TOPICS": "alias of HELP_TOPICS",
+      "HelpLink": "alias of HelpLink"
+    },
+    "sidepanel/panel/home-view.jsx": {
+      "SetupCard": "alias of SetupCard",
+      "mountSetup": "alias of mountSetup"
+    },
+    "sidepanel/panel/intake.js": {
+      "applyVerifiedAddress": "function(intake, verified)",
+      "verifyIntakeAddress": "async function(intake, rawOrText, deps = {})",
+      "firstUnits": "alias of firstUnits",
+      "loadFile": "alias of loadFile",
+      "logProfile": "alias of logProfile",
+      "logSettings": "alias of logSettings",
+      "markTestRun": "alias of markTestRun",
+      "problemContext": "alias of problemContext",
+      "profileLater": "alias of profileLater",
+      "profileTimer": "alias of profileTimer",
+      "save": "alias of save"
+    },
+    "sidepanel/panel/live-view.jsx": {
+      "LiveView": "alias of LiveView",
+      "entryKeys": "alias of entryKeys",
+      "mountLive": "alias of mountLive"
+    },
+    "sidepanel/panel/live.js": {
+      "DOCK_PHASES": "alias of DOCK_PHASES",
+      "QUIET_MS": "alias of QUIET_MS",
+      "fillShown": "alias of fillShown",
+      "liveEntries": "alias of liveEntries",
+      "liveOf": "alias of liveOf",
+      "liveSource": "alias of liveSource",
+      "phaseSaid": "alias of phaseSaid"
+    },
+    "sidepanel/panel/messages.js": {
+      "DOCK": "const ObjectExpression",
+      "FILLING": "const ObjectExpression",
+      "CONTINUE": "const ObjectExpression",
+      "REPORT": "const ObjectExpression",
+      "CHECKS": "const ObjectExpression",
+      "SOURCE": "const ObjectExpression",
+      "SCREEN": "const ObjectExpression",
+      "SETTINGS": "const ObjectExpression",
+      "NEEDS": "const ObjectExpression",
+      "FEED": "const ObjectExpression"
+    },
+    "sidepanel/panel/notes-view.jsx": {
+      "LoadError": "alias of LoadError",
+      "Note": "alias of Note",
+      "ReportHead": "alias of ReportHead",
+      "mountLoadError": "alias of mountLoadError",
+      "mountNote": "alias of mountNote",
+      "mountReportHead": "alias of mountReportHead"
+    },
+    "sidepanel/panel/overlay-keys.js": {
+      "overlayKey": "alias of overlayKey",
+      "tabStops": "alias of tabStops"
+    },
+    "sidepanel/panel/panel-root.jsx": {
+      "PanelBoundary": "alias of PanelBoundary",
+      "createRoot": "alias of createRoot",
+      "onViewCrash": "alias of onViewCrash"
+    },
+    "sidepanel/panel/pdf-sheet-view.jsx": {
+      "PdfSheet": "alias of PdfSheet",
+      "mountPdf": "alias of mountPdf"
+    },
+    "sidepanel/panel/pdf-view.js": {
+      "PDF_FOCUS_ZOOM": "alias of PDF_FOCUS_ZOOM",
+      "PDF_ZOOMS": "alias of PDF_ZOOMS",
+      "askFile": "alias of askFile",
+      "clearClient": "alias of clearClient",
+      "clientNote": "alias of clientNote",
+      "closeDetails": "alias of closeDetails",
+      "closePdf": "alias of closePdf",
+      "drawPdf": "alias of drawPdf",
+      "keepPdf": "alias of keepPdf",
+      "newQuote": "alias of newQuote",
+      "noteStep": "alias of noteStep",
+      "openDetails": "alias of openDetails",
+      "openPdf": "alias of openPdf",
+      "openPdfInTab": "alias of openPdfInTab",
+      "pdfAvailable": "alias of pdfAvailable",
+      "pdfPage": "alias of pdfPage",
+      "pdfPageSaid": "alias of pdfPageSaid",
+      "pdfPan": "alias of pdfPan",
+      "pdfZoom": "alias of pdfZoom",
+      "workSaid": "alias of workSaid"
+    },
+    "sidepanel/panel/plan-for.js": {
+      "planFor": "function(record, carrier, active = {})",
+      "onPlanRuleError": "function(fn)",
+      "onPlanEdits": "function(fn)"
+    },
+    "sidepanel/panel/quote-owner.js": {
+      "bindQuoteTab": "alias of bindQuoteTab",
+      "forgetQuoteTab": "alias of forgetQuoteTab",
+      "noteNewTab": "alias of noteNewTab",
+      "noteQuoteClick": "alias of noteQuoteClick",
+      "noteQuoteTab": "alias of noteQuoteTab",
+      "noteTabUrl": "alias of noteTabUrl",
+      "openAllRaters": "alias of openAllRaters",
+      "openPortal": "alias of openPortal",
+      "portalHold": "alias of portalHold",
+      "quoteOwnerIssue": "alias of quoteOwnerIssue",
+      "releasePortal": "alias of releasePortal",
+      "restoreQuoteOwners": "alias of restoreQuoteOwners",
+      "settleQuoteEntries": "alias of settleQuoteEntries",
+      "whenQuoteTabsChange": "alias of whenQuoteTabsChange"
+    },
+    "sidepanel/panel/quote-summary.js": {
+      "SOURCES": "alias of SOURCES",
+      "closeSummary": "alias of closeSummary",
+      "summaryNow": "alias of summaryNow",
+      "openSummary": "alias of openSummary",
+      "saveSummary": "alias of saveSummary",
+      "summaryEvent": "alias of summaryEvent",
+      "downloadSummary": "alias of downloadSummary",
+      "quoteSummary": "alias of quoteSummary",
+      "summaryFileName": "alias of summaryFileName",
+      "summaryHtml": "alias of summaryHtml",
+      "summaryRow": "alias of summaryRow"
+    },
+    "sidepanel/panel/rater-board.js": {
+      "boardRows": "alias of boardRows"
+    },
+    "sidepanel/panel/record.js": {
+      "changedFromRead": "function(intake, path)",
+      "followChecks": "function(intake, path, value, year = new Date().getFullYear())",
+      "agentEdit": "alias of agentEdit",
+      "checkShown": "alias of checkShown",
+      "closeSettings": "alias of closeSettings",
+      "decideLater": "alias of decideLater",
+      "firstView": "alias of firstView",
+      "jumpTo": "alias of jumpTo",
+      "openKeyForm": "alias of openKeyForm",
+      "openSettings": "alias of openSettings",
+      "pickUnit": "alias of pickUnit",
+      "releaseDiscardedForms": "alias of releaseDiscardedForms",
+      "render": "alias of render",
+      "renderPickers": "alias of renderPickers",
+      "renderSections": "alias of renderSections",
+      "renderWarnings": "alias of renderWarnings",
+      "setAllAnswers": "alias of setAllAnswers",
+      "setChecksAll": "alias of setChecksAll",
+      "setFilter": "alias of setFilter",
+      "setView": "alias of setView",
+      "showEmpty": "alias of showEmpty",
+      "showScreen": "alias of showScreen",
+      "toggleDone": "alias of toggleDone"
+    },
+    "sidepanel/panel/report-model.js": {
+      "agentPickable": "alias of agentPickable",
+      "answerItems": "alias of answerItems",
+      "answerSources": "alias of answerSources",
+      "choiceSaid": "alias of choiceSaid",
+      "choicesOf": "alias of choicesOf",
+      "currentReportKey": "alias of currentReportKey",
+      "earlierReports": "alias of earlierReports",
+      "finishingAction": "alias of finishingAction",
+      "finishLeftOk": "alias of finishLeftOk",
+      "groupRows": "alias of groupRows",
+      "itemsLeft": "alias of itemsLeft",
+      "looseText": "alias of looseText",
+      "quoteFinished": "alias of quoteFinished",
+      "reportKey": "alias of reportKey",
+      "reportTitle": "alias of reportTitle",
+      "reviewItems": "alias of reviewItems",
+      "stopNoteFor": "alias of stopNoteFor",
+      "stopPageRefusal": "alias of stopPageRefusal"
+    },
+    "sidepanel/panel/report-rows.js": {
+      "answerRecord": "alias of answerRecord",
+      "defaultFilter": "alias of defaultFilter",
+      "leftOf": "alias of leftOf",
+      "listCounts": "alias of listCounts",
+      "needId": "alias of needId",
+      "needRecord": "alias of needRecord",
+      "needSay": "alias of needSay",
+      "nowSaid": "alias of nowSaid",
+      "optionsSaid": "alias of optionsSaid",
+      "reopenRow": "alias of reopenRow",
+      "rowClass": "alias of rowClass",
+      "rowHead": "alias of rowHead",
+      "setHead": "alias of setHead",
+      "settleRow": "alias of settleRow",
+      "showLive": "alias of showLive",
+      "worthRank": "alias of worthRank"
+    },
+    "sidepanel/panel/report-view.jsx": {
+      "AnswerBody": "alias of AnswerBody",
+      "Note": "alias of Note",
+      "ReportRows": "alias of ReportRows",
+      "mountRows": "alias of mountRows",
+      "setJumpToPath": "alias of setJumpToPath"
+    },
+    "sidepanel/panel/review-groups.js": {
+      "reviewGroups": "alias of reviewGroups",
+      "reviewRowHead": "alias of reviewRowHead"
+    },
+    "sidepanel/panel/review-view.jsx": {
+      "Review": "alias of Review",
+      "mountReview": "alias of mountReview"
+    },
+    "sidepanel/panel/roving-focus.js": {
+      "handleRovingKey": "alias of handleRovingKey",
+      "rovingItems": "alias of rovingItems"
+    },
+    "sidepanel/panel/rule-view.jsx": {
+      "SiteRule": "alias of SiteRule",
+      "mountSiteRule": "alias of mountSiteRule"
+    },
+    "sidepanel/panel/scope.js": {
+      "agentEdited": "alias of agentEdited",
+      "changeScopes": "alias of changeScopes",
+      "editScope": "alias of editScope",
+      "fillSkip": "alias of fillSkip",
+      "fillSkipBy": "alias of fillSkipBy",
+      "formScoped": "alias of formScoped",
+      "hasAgentPageEdit": "alias of hasAgentPageEdit",
+      "pageEditScope": "alias of pageEditScope",
+      "pageEditScopes": "alias of pageEditScopes",
+      "stepScope": "alias of stepScope",
+      "tabStep": "alias of tabStep",
+      "unitNameFor": "alias of unitNameFor",
+      "unitScope": "alias of unitScope"
+    },
+    "sidepanel/panel/screen-view.jsx": {
+      "Screen": "alias of Screen",
+      "doneFacts": "alias of doneFacts",
+      "headShown": "alias of headShown",
+      "mountScreen": "alias of mountScreen"
+    },
+    "sidepanel/panel/screen.js": {
+      "screenFor": "function({ intake = null, view = null, settingsOpen = false, dock = null } = {})"
+    },
+    "sidepanel/panel/settings-summary.js": {
+      "modeSaid": "alias of modeSaid"
+    },
+    "sidepanel/panel/settings-view.jsx": {
+      "mountRecordingLine": "alias of mountRecordingLine",
+      "mountSettings": "alias of mountSettings",
+      "RecordingLine": "alias of RecordingLine",
+      "Settings": "alias of Settings"
+    },
+    "sidepanel/panel/site-view.jsx": {
+      "SiteTrack": "alias of SiteTrack",
+      "mountSiteTrack": "alias of mountSiteTrack"
+    },
+    "sidepanel/panel/state-store.js": {
+      "panelStore": "alias of panelStore",
+      "storeState": "alias of storeState"
+    },
+    "sidepanel/panel/steps-view.jsx": {
+      "Dock": "alias of Dock",
+      "Steps": "alias of Steps",
+      "mountDock": "alias of mountDock",
+      "mountSteps": "alias of mountSteps"
+    },
+    "sidepanel/panel/summary-view.jsx": {
+      "Summary": "alias of Summary",
+      "mountSummary": "alias of mountSummary"
+    },
+    "sidepanel/panel/tab-mark.js": {
+      "markTab": "alias of markTab"
+    },
+    "sidepanel/panel/tab.js": {
+      "learnTabUrls": "alias of learnTabUrls",
+      "onTabUpdated": "alias of onTabUpdated",
+      "quoteHere": "alias of quoteHere",
+      "refreshTab": "alias of refreshTab",
+      "showTab": "alias of showTab"
+    },
+    "sidepanel/panel/update-ready.js": {
+      "showUpdateReady": "alias of showUpdateReady",
+      "reloadHeldBy": "alias of reloadHeldBy",
+      "reloadNow": "alias of reloadNow",
+      "updateCard": "alias of updateCard"
+    },
+    "sidepanel/panel/usage-panel.js": {
+      "problemSaid": "alias of problemSaid",
+      "renderUsage": "alias of renderUsage",
+      "settingsActs": "alias of settingsActs",
+      "setupItems": "alias of setupItems",
+      "uploadNow": "alias of uploadNow",
+      "wireUsage": "alias of wireUsage"
+    },
+    "sidepanel/panel/usage.js": {
+      "TEXT_SETTLE_MS": "alias of TEXT_SETTLE_MS",
+      "ensureRecorder": "alias of ensureRecorder",
+      "flushPendingTextChanges": "alias of flushPendingTextChanges",
+      "onRecorderMessage": "alias of onRecorderMessage",
+      "pageOf": "alias of pageOf",
+      "samePage": "alias of samePage",
+      "tellRecorder": "alias of tellRecorder"
+    },
+    "sidepanel/panel/whats-new.js": {
+      "showWhatsNew": "alias of showWhatsNew",
+      "whatsNewCard": "alias of whatsNewCard"
+    },
+    "sidepanel/panel/window.js": {
+      "announceCopy": "alias of announceCopy",
+      "dock": "alias of dock",
+      "keepPlace": "alias of keepPlace",
+      "onPanelMessage": "alias of onPanelMessage",
+      "popOut": "alias of popOut"
+    },
+    "sidepanel/recording.js": {
+      "fileSystem": "const ObjectExpression",
+      "RecordingStore": "class { constructor, durable, static start, beat, static unfinished, static reopen, add, persist, addLayout, layoutFiles, events, zip, discard }"
+    },
+    "sidepanel/usage-log.js": {
+      "build": "const () =>",
+      "lastSave": "const () =>",
+      "startSession": "function(intakeId)",
+      "restoreSession": "const (s) =>",
+      "currentSession": "const () =>",
+      "settings": "async function()",
+      "saveSettings": "async function(patch)",
+      "MANAGED_KEYS": "const CallExpression",
+      "managedSettings": "async function()",
+      "settingsWithPolicy": "async function(channel = PROVENANCE.channel)",
+      "agentInitials": "async function()",
+      "onLogged": "function(fn)",
+      "beforeLog": "function(fn)",
+      "log": "function(...events)",
+      "counts": "async function()",
+      "count": "async function()",
+      "logMark": "async function()",
+      "exportLog": "async function()",
+      "DEFAULT_SERVER": "const Literal",
+      "DEFAULT_TOKEN": "const Literal",
+      "serverConfig": "async function(channel = PROVENANCE.channel)",
+      "UPLOAD_TIMEOUT_MS": "const Literal",
+      "lastUpload": "const () =>",
+      "upload": "function({ timeoutMs = UPLOAD_TIMEOUT_MS } = {})",
+      "eventFate": "async function(id)",
+      "clearLog": "async function({ expected } = {})"
+    },
+    "src/agent-defaults/index.js": {
+      "AGENT_DEFAULT_SOURCE": "alias of AGENT_DEFAULT_SOURCE",
+      "REGISTRY": "alias of REGISTRY",
+      "amountSaid": "alias of amountSaid",
+      "RELEASED_TO_AGENTS": "const Literal",
+      "setAgentDefaultsOn": "function(value)",
+      "agentDefaultsOn": "const () =>",
+      "setActiveDefaults": "function(profile)",
+      "onDefaultsError": "function(fn)",
+      "effectiveDefaults": "function(profile, carrierId)",
+      "overlayFor": "function(carrierId)",
+      "rulebookRewriteFor": "function(carrierId)",
+      "makeRulebookRewrite": "function(effective, carrierId)",
+      "isAgentDefault": "const (item, list) =>",
+      "carrierOverrides": "function(profile, carrierId)",
+      "defaultsForLog": "function(profile)",
+      "profileFromLog": "function(defaults)",
+      "replayOverlay": "function(defaults, carrierId)",
+      "defaultsHash": "function(profile)"
+    },
+    "src/agent-defaults/overlay.js": {
+      "AGENT_DEFAULT_SOURCE": "const Literal",
+      "amountSaid": "const (amount) =>",
+      "liabilityAmount": "function(text)",
+      "makeOverlay": "function(effective, carrierId)",
+      "safeOverlay": "function(overlay, onError = () => {})"
+    },
+    "src/agent-defaults/registry.js": {
+      "REGISTRY": "const CallExpression",
+      "entryOf": "const (id) =>"
+    },
+    "src/ai/common.js": {
+      "LEAVE": "const Literal",
+      "stableJson": "function(value)",
+      "assistContextKey": "function(record, active, carrier = null)",
+      "manualOnlyReason": "function(item)",
+      "neverReason": "function(item)",
+      "collectItems": "function(frames)",
+      "intakePathOf": "function(path)",
+      "intakeValue": "function(record, path)",
+      "entityOf": "function(item, record)",
+      "rowsFor": "function(items, record, active = {})",
+      "pseudonymizeChoices": "function(items, record)",
+      "pageAnswers": "function(snapshots, items, record)",
+      "scopedIntake": "function(record, active, rows = {})",
+      "rulesSent": "function(carrier)",
+      "evidenceFor": "function(context)",
+      "AssistError": "class {  }",
+      "RequestTooLarge": "class {  }"
+    },
+    "src/ai/decisions.js": {
+      "DECISIONS_MODEL": "const Literal",
+      "DECISIONS_API_URL": "const Literal",
+      "DECISIONS_POLICY_VERSION": "const Literal",
+      "TIMEOUT_MS": "const Literal",
+      "MAX_QUESTIONS": "const Literal",
+      "MAX_CHOICE_OPTIONS": "const Literal",
+      "MAX_REQUEST_CHARS": "const Literal",
+      "MAX_NOTE_LINES": "const Literal",
+      "MAX_NAMES": "const Literal",
+      "isDecisionsProxyUnavailable": "const (url) =>",
+      "resetDecisionsProxyState": "const () =>",
+      "DEFAULT_THRESHOLDS": "const CallExpression",
+      "NOTE_TRAP_DETECTORS": "const CallExpression",
+      "indexAnswers": "function(json, errorMessage)",
+      "readPredicate": "function(answers, name, errorMessage)",
+      "readChoice": "function(answers, name, allowed, errorMessage)",
+      "extractDecisionsUsage": "function(json)",
+      "decisionsPromptHash": "async function(carrier)",
+      "buildDecisionsRequest": "function(items, context, { model = DECISIONS_MODEL } = {})",
+      "parseDecisionsResponse": "function(json, items, built, { thresholds = {} } = {})",
+      "callDecisions": "async function({ apiKey, proxy = null, body, fetchImpl = globalThis.fetch, timeoutMs = TIMEOUT_MS, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), })",
+      "suggestWithDecisions": "async function(items, context, config, { call = callDecisions, isStale = () => false, trace = null, thresholds = {}, model = DECISIONS_MODEL, capture = null, } = {})",
+      "buildDecisionsNotesRequest": "function(record, { redact = (s) => s, today = new Date(), model = DECISIONS_MODEL } = {})",
+      "parseDecisionsNotesResponse": "function(json, { lines, ids }, { thresholds = {} } = {})",
+      "decisionsNotesWarnings": "function(results, review = {})",
+      "reviewNotesWithDecisions": "async function(record, config, { call = callDecisions, redact, today, thresholds = {}, model = DECISIONS_MODEL, } = {})",
+      "buildDecisionsNameRequest": "function(record, { model = DECISIONS_MODEL } = {})",
+      "parseDecisionsNameResponse": "function(json, { ids }, { threshold = DEFAULT_THRESHOLDS.nameProb } = {})",
+      "reviewDriverNamesWithDecisions": "async function(record, config, { call = callDecisions, threshold = DEFAULT_THRESHOLDS.nameProb, model = DECISIONS_MODEL, } = {})",
+      "buildDecisionsVerifyRequest": "function(suggestions, context, { model = DECISIONS_MODEL } = {})",
+      "parseDecisionsVerifyResponse": "function(json, suggestions, built, { thresholds = {} } = {})",
+      "verifyWithDecisions": "async function(suggestions, context, config, { call = callDecisions, isStale = () => false, thresholds = {}, model = DECISIONS_MODEL, } = {})",
+      "RequestTooLarge": "alias of RequestTooLarge"
+    },
+    "src/ai/guardian.js": {
+      "GUARDIAN_POLICY_VERSION": "const Literal",
+      "GUARDIAN_DEFAULT_THRESHOLD": "const Literal",
+      "MAX_GUARDIAN_FIELDS": "const Literal",
+      "COVERAGE_CHECKS": "const CallExpression",
+      "CONTRADICTION_CHECKS": "const CallExpression",
+      "RISK_LEVELS": "const CallExpression",
+      "buildGuardianRequest": "function(record, enteredAnswers, context = {}, { model = DECISIONS_MODEL } = {})",
+      "parseGuardianResponse": "function(json, built, { thresholds = {} } = {})",
+      "auditQuote": "async function(record, enteredAnswers, context = {}, config = {}, { call = callDecisions, isStale = () => false, thresholds = {}, model = DECISIONS_MODEL, } = {})"
+    },
+    "src/ai/luna.js": {
+      "DEFAULT_MODEL": "const Literal",
+      "isLunaModel": "const (name) =>",
+      "API_URL": "const Literal",
+      "POLICY_VERSION": "const Literal",
+      "MAX_REQUEST_CHARS": "const Literal",
+      "OLD_SERVER_CHARS": "const Literal",
+      "TIMEOUT_MS": "const Literal",
+      "buildRequest": "function(items, context, { limit = MAX_REQUEST_CHARS } = {})",
+      "citedSaid": "function(source)",
+      "citedRuleFull": "function(source)",
+      "responseData": "function(json)",
+      "parseResponse": "function(json, items, body)",
+      "buildVerification": "function(suggestions, context, { limit = MAX_REQUEST_CHARS } = {})",
+      "promptHash": "async function(carrier)",
+      "verifyResponse": "function(json, suggestions)",
+      "restsOnClientText": "function(sources)",
+      "OldServerLimit": "class {  }",
+      "callModel": "async function({ apiKey, proxy = null, body, fetchImpl = globalThis.fetch, timeoutMs = TIMEOUT_MS, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) })",
+      "suggest": "async function(items, context, config, options = {})",
+      "claimsTruncated": "function(text)",
+      "noteLines": "function(text)",
+      "buildNotesReview": "function(record, { redact = (s) => s, today = new Date() } = {})",
+      "parseNotesReview": "function(json, { lines, ids, year = new Date().getFullYear() })",
+      "GL_CHOICES": "const CallExpression",
+      "notesWarnings": "function(results, { quotedFragments = [], ntlSet = false, intakeYears = null, yearsRange = false, yearsUnread = false, yearsText = null, year = new Date().getFullYear(), lines = null, fromNotes = [] } = {})",
+      "reviewNotes": "async function(record, config, { call = callModel, redact, today } = {})",
+      "NAME_GUESSES": "const CallExpression",
+      "firstNameOf": "function(value)",
+      "buildNameReview": "function(record)",
+      "parseNameReview": "function(json, { ids })",
+      "genderChoices": "const (index) =>",
+      "nameWarnings": "function(results, { names }, record)",
+      "reviewDriverNames": "async function(record, config, { call = callModel } = {})"
+    },
+    "src/ai/providers.js": {
+      "PROVIDERS": "const CallExpression",
+      "settingsFrom": "function(saved = {}, server = {})",
+      "suggest": "const (items, context, config, opts) =>",
+      "reviewNotes": "const (record, config, opts) =>",
+      "reviewDriverNames": "const (record, config, opts) =>",
+      "suggestWithDecisions": "const (items, context, config, opts) =>",
+      "verifyWithDecisions": "const (suggestions, context, config, opts) =>",
+      "reviewNotesWithDecisions": "const (record, config, opts) =>",
+      "reviewDriverNamesWithDecisions": "const (record, config, opts) =>",
+      "auditQuote": "const (record, enteredAnswers, context, config, opts) =>"
+    },
+    "src/ai/rulebook/amwins.js": {
+      "amwins": "const ObjectExpression"
+    },
+    "src/ai/rulebook/geico-pa.js": {
+      "geicoPa": "const ObjectExpression"
+    },
+    "src/ai/rulebook/geico.js": {
+      "geico": "const ObjectExpression"
+    },
+    "src/ai/rulebook/general-pa.js": {
+      "generalPa": "const ObjectExpression"
+    },
+    "src/ai/rulebook/general.js": {
+      "general": "const ObjectExpression"
+    },
+    "src/ai/rulebook/progressive-pa.js": {
+      "progressivePa": "const ObjectExpression"
+    },
+    "src/ai/rulebook/progressive.js": {
+      "progressive": "const ObjectExpression"
+    },
+    "src/ai/tni-rules.js": {
+      "GENERAL": "const Identifier",
+      "GENERAL_PA": "const Identifier",
+      "CARRIER_PARTS": "const ObjectExpression",
+      "generalFor": "const (carrier) =>",
+      "rulebookFor": "function(carrier, { rewrite = null } = {})"
+    },
+    "src/answers/claims.js": {
+      "incidentRowNote": "const (what) =>"
+    },
+    "src/answers/classes.js": {
+      "EXPEDITER": "const Literal",
+      "FREIGHT_HAULER": "const Literal",
+      "isExpediter": "const (r) =>",
+      "isFreightHauler": "const (r) =>",
+      "isGeneralFreightHauler": "const (r) =>",
+      "EXPEDITING_OR_GENERAL_FREIGHT": "const Literal",
+      "namesExpeditingOrGeneralFreight": "const (r) =>"
+    },
+    "src/answers/contact.js": {
+      "phoneDigits": "function(r)",
+      "phoneNote": "function(r)"
+    },
+    "src/answers/courses.js": {
+      "defensiveMention": "const (r) =>",
+      "militaryCourse": "const (r) =>"
+    },
+    "src/answers/filings.js": {
+      "filingsIntent": "const (text) =>"
+    },
+    "src/answers/insurance.js": {
+      "currentlyInsured": "const (r) =>",
+      "priorExpirationCurrent": "const (r) =>",
+      "onlyNotAuto": "const (r) =>",
+      "onlyNoPop": "const (r) =>",
+      "currentlyInsuredAnswer": "const (r) =>",
+      "currentlyInsuredSource": "const (r) =>",
+      "notAutoType": "const (r) =>",
+      "noPopText": "const (r) =>",
+      "currentlyInsuredNote": "const (r) =>",
+      "continuousCoverageAnswer": "const (r) =>",
+      "continuousCoverageSource": "const (r) =>",
+      "continuousCoverageNote": "const (r) =>",
+      "priorLimit": "const (r) =>",
+      "priorBoxValue": "const (key) =>",
+      "priorBoxIgnored": "const (r) =>",
+      "priorBoxSource": "const (r) =>",
+      "priorBoxNote": "const (r, key) =>"
+    },
+    "src/answers/owner.js": {
+      "nameWords": "function(name)",
+      "ownerIsDriver": "function(ownerName, d)",
+      "ownerRow": "function(r)",
+      "ownerRowNameDiffers": "function(r)",
+      "ownerDrivesSaid": "function(r)",
+      "ownerDrivesAnswered": "function(intake, { edit, restore, check })",
+      "ownerNoPending": "function(r)",
+      "nonDrivingOwnerRow": "function(r)",
+      "driverExcluded": "function(r, d)",
+      "ownerRowExcluded": "function(r, d)",
+      "ownerExcluded": "function(r)",
+      "ownerDrives": "function(r)",
+      "ownerDrivesSource": "function(r)",
+      "ownerDrivesWarn": "function(r)",
+      "ownerDailyOps": "function(r)",
+      "ownerDailyOpsSource": "function(r)",
+      "owner": "function(r)",
+      "ownerDobNote": "function(r)"
+    },
+    "src/answers/state.js": {
+      "garagingIs": "const (record, code) =>"
+    },
+    "src/answers/vehicles.js": {
+      "vehicleValueNote": "const (r, a) =>",
+      "recentModel": "const (r, a) =>",
+      "financing": "const (own) =>",
+      "vehicleFinancing": "const (r) =>",
+      "vehicleFinancingNote": "const (r) =>",
+      "trailerFinancing": "const (r) =>",
+      "trailerFinancingNote": "const (r) =>"
+    },
+    "src/carriers.js": {
+      "CARRIERS": "const ArrayExpression",
+      "RATERS": "const CallExpression",
+      "ratersFor": "const (product = null) =>",
+      "ratersSaid": "function(raters = RATERS)",
+      "raterOrigins": "function(hostPermissions, carriers = CARRIERS)",
+      "carrierForUrl": "function(url, { product = null, carriers = CARRIERS } = {})",
+      "quoteProgress": "function(carrier, page, step)",
+      "stopScreen": "function(carrier, buttons)"
+    },
+    "src/carriers/amwins.js": {
+      "amwins": "const ObjectExpression"
+    },
+    "src/carriers/geico-pa.js": {
+      "geicoProviderChoice": "function(carrier)",
+      "geicoPriorYearsChoice": "function(raw)",
+      "geicoPriorBiChoice": "function(limit)",
+      "hadInsuranceLast30Days": "function(exp, today = new Date())",
+      "policyExpiration": "function(exp, today = new Date())",
+      "geicoOwnershipLength": "function(v, today = new Date())",
+      "geicoAnnualMileageBand": "function(raw)",
+      "geicoAnnualMileageChoice": "function(raw)",
+      "geicoEducationChoice": "function(edu)",
+      "geicoEmploymentChoice": "function(occ)",
+      "substantialLicenseHistory": "function(d, today = new Date())",
+      "geicoAgeFirstLicensed": "function(d, today = new Date())",
+      "geicoPa": "const ObjectExpression"
+    },
+    "src/carriers/geico.js": {
+      "geico": "const ObjectExpression"
+    },
+    "src/carriers/progressive-pa.js": {
+      "progressivePa": "const ObjectExpression"
+    },
+    "src/carriers/progressive.js": {
+      "progressive": "const ObjectExpression"
+    },
+    "src/concepts.js": {
+      "CONCEPTS": "const CallExpression"
+    },
+    "src/fill-watch.js": {
+      "watchedRun": "function(msg)",
+      "createFillWatch": "function(api)"
+    },
+    "src/intake-forms.js": {
+      "INTAKE_FORMS": "const ArrayExpression",
+      "detectIntakeForm": "function(raw, forms = INTAKE_FORMS)",
+      "readIntake": "function(raw, opts = {})"
+    },
+    "src/intake-source.js": {
+      "sourceFields": "function(path, rows = {})",
+      "sourcePlace": "function(paths, intake)"
+    },
+    "src/intake.js": {
+      "readIntakeFields": "async function(pdfjs, bytes)",
+      "readIntakePlaces": "async function(pdfjs, bytes)"
+    },
+    "src/kept-work.js": {
+      "KEPT_WORK_PREFIX": "const Literal",
+      "KEPT_WORK_MS": "const BinaryExpression",
+      "keptWorkOf": "function(intake, get, now = Date.now())",
+      "checksOn": "function(warnings, checks)",
+      "keptFresh": "const (kept, now = Date.now()) =>",
+      "pruneKeptWork": "async function(local, { now = Date.now(), except, all = false, before } = {})"
+    },
+    "src/kit/actions.js": {
+      "NEVER_ADVANCE": "alias of NEVER_ADVANCE",
+      "NEVER_CLICK": "alias of NEVER_CLICK",
+      "COVERED": "const Literal",
+      "COVERED_HELPER": "const Literal",
+      "closedSection": "const (a) =>",
+      "coveredBy": "function(el)",
+      "pressButton": "function(el, { late = null, kit = false } = {})",
+      "insideOf": "const (el, selector) =>",
+      "findAdvanceButton": "function(pattern, options = {})",
+      "advanceAmbiguity": "function(pattern, options = {})",
+      "isNear": "function(el, near, re)",
+      "findButton": "function(step, { disabledToo = false } = {})",
+      "downloadLinkUrl": "function(el)",
+      "agentPress": "const () =>"
+    },
+    "src/kit/adapter.js": {
+      "NO_ADAPTER": "const ObjectExpression",
+      "setAdapterHooks": "function(hooks)",
+      "adapter": "function()",
+      "withAdapter": "const (base, role) =>",
+      "closestOwn": "const (el, role) =>",
+      "fieldRef": "const (el) =>",
+      "dataName": "const (el) =>",
+      "pageBusy": "function()",
+      "setComponentPrefix": "const (prefix) =>",
+      "partsUndefined": "function(onlyLook = false)",
+      "recentRequests": "const ArrayExpression",
+      "watchingRequests": "const () =>",
+      "isBeat": "function(address, start)",
+      "perfNow": "const () =>",
+      "requestSentSince": "function(since)",
+      "watchRequests": "function()",
+      "stopWaitsWhen": "function(stopped)",
+      "waitsStopped": "const () =>",
+      "INTERRUPTED": "const Literal",
+      "pause": "async function(ms)",
+      "tallyWaits": "function()",
+      "waitsTallied": "function()",
+      "noteOwnAction": "function()",
+      "settle": "async function({ quietMs = 250, maxMs = 15000, requests = null, why = null, abort = waitsStopped, since = false } = {})",
+      "pageAt": "const (loc) =>",
+      "currentPage": "const () =>",
+      "ratesStale": "function()",
+      "premiumReady": "function()"
+    },
+    "src/kit/apply.js": {
+      "extraRowKeys": "const NewExpression",
+      "waitedOut": "const NewExpression",
+      "unpicked": "const NewExpression",
+      "waitedOutUndrawn": "const NewExpression",
+      "WAIT_MS": "const Literal",
+      "WAIT_ROUND_MS": "const Literal",
+      "AFTER_WAIT_QUIET_MS": "const Literal",
+      "LOAD_MS": "const Literal",
+      "LOAD_RESULT_MS": "const Literal",
+      "LOAD_QUIET_MS": "const Literal",
+      "LOAD_HALT": "const Literal",
+      "KEPT_WATCH_MS": "const Literal",
+      "FILL_BUDGET_MS": "const BinaryExpression",
+      "BUDGET_HALT": "const Literal",
+      "ONCE_UNVERIFIED": "const Literal",
+      "NOTHING_LEFT": "const Literal",
+      "AGENT_PRESSED": "const Literal",
+      "CONTINUE_REFUSED": "const Literal",
+      "RESET_QUIET_MS": "const Literal",
+      "noMatch": "const (step, options) =>",
+      "summaryAccepted": "function(step, controls)",
+      "{\n  assign,\n  matchOption,\n  matchHow,\n  holdingCondition,\n  moneyTokens,\n  businessNameKey,\n  uniqueBusinessNames,\n  heldFormNote,\n  unitName,\n  unitNoun,\n  unmatchedRowNote,\n  witnessName,\n}": "const destructured",
+      "drivers": "const ArrayExpression",
+      "apply": "async function(step, c, stopped = () => false)",
+      "TYPING_WAIT_MS": "const Literal",
+      "agreesWith": "function(step, c)",
+      "exceedsTarget": "function(step, c)",
+      "looseMatch": "function(step, c)",
+      "looseNote": "const (step, loose, kept = false) =>"
+    },
+    "src/kit/capture.js": {
+      "CAPTURE_OPTIONS": "const Literal",
+      "withoutTyped": "function(text, controls)",
+      "listOwner": "function(list)",
+      "captureOptions": "function(c, r)",
+      "capture": "function(plan, redact = [])",
+      "readBack": "function(items, steps = [])",
+      "present": "function(items, hidden = [], steps = [])",
+      "decisionSnapshot": "function()"
+    },
+    "src/kit/cursor.js": {
+      "getRunning": "const () =>",
+      "progress": "function(seen = null)",
+      "stop": "function(run = null)",
+      "stopRun": "function(run)",
+      "resolveItems": "function(report, plan)",
+      "fill": "async function(plan, { overwrite = false, maxRounds = 60, skip = [], keepMarks = false, doneActions = [], replaceChoices = false, visitedPages = [], advance = null, batch = false, doneSteps = [], stopPages = [], stopSteps = [], premiumPages = null, units = null, skipBy = null, takenBack = null, hold = false, confirmed = null, run = null, loadResultMs = LOAD_RESULT_MS, budgetMs = FILL_BUDGET_MS, deadline = null, filledBefore = [], expectPage = null, formUnit = null, givenBefore = {}, pager = null, restarted = false, openDownloadInPanel = false } = {})"
+    },
+    "src/kit/dom.js": {
+      "SKIP_INPUT_TYPES": "const NewExpression",
+      "ADDRESS_SEARCH": "const Literal",
+      "REVIEW_LISTS": "const ArrayExpression",
+      "VEHICLE_LABEL": "const Literal",
+      "CONTROL_SELECTOR": "const Literal",
+      "drawnParent": "const (n) =>",
+      "shadowOf": "function(el)",
+      "deepQueryAll": "function(root, selector, out = [])",
+      "radioHost": "function(r)",
+      "slotText": "function(host, name)",
+      "buttonText": "function(el)",
+      "hostDisabled": "const (el) =>",
+      "isVisible": "function(el)",
+      "textOutsideControls": "function(root)",
+      "countControls": "const (el) =>",
+      "byId": "function(el, id)",
+      "withoutCalendar": "function(text)",
+      "labelFor": "function(el)",
+      "legendHolder": "function(radios)",
+      "legendWords": "function(radios)",
+      "radioGroupLabel": "function(radios, optionTexts, raw = false)",
+      "isRequired": "function(el, label)",
+      "sectionOf": "function(el)",
+      "fieldKey": "function(c)",
+      "safeMatches": "function(el, selector)",
+      "shownControl": "function(controls, cond)",
+      "otherStep": "const (el) =>",
+      "getHiddenOk": "const () =>",
+      "setHiddenOk": "const (val) =>",
+      "getControlReads": "const () =>",
+      "collectControls": "function()",
+      "hiddenKeys": "function(controls)",
+      "keyIndex": "function(controls)",
+      "controlOf": "function(index, key, label)",
+      "optionsOf": "function(c)",
+      "describe": "function(c)",
+      "optionOn": "const (o) =>",
+      "textValue": "const (el) =>",
+      "hasValue": "function(c)",
+      "selectedText": "function(c)",
+      "invalidControl": "function(c)",
+      "shownNow": "function(c)",
+      "setNativeValue": "function(el, value)",
+      "textFor": "function(step, c)",
+      "hasOptions": "const (options) =>",
+      "cssPath": "function(el)",
+      "rated": "function(a)",
+      "stepBars": "const () =>",
+      "barStep": "function()",
+      "stepKey": "function()",
+      "stepIs": "function(names, key = stepKey())",
+      "getKnownStopSteps": "const () =>",
+      "addStopSteps": "function(steps)",
+      "stopStepOn": "function(stopSteps)",
+      "receipt": "function()",
+      "signature": "function()"
+    },
+    "src/kit/drivers/address.js": {
+      "createAddressDriver": "function(kit)"
+    },
+    "src/kit/drivers/select2.js": {
+      "createSelect2Drivers": "function(kit)"
+    },
+    "src/kit/guard.js": {
+      "EDIT_HALT": "const Literal",
+      "BUTTON_HALT": "const Literal",
+      "EDIT_HALT_ANSWERS": "const Literal",
+      "STOP_HALT": "const Literal",
+      "STOP_STEP_HALT": "const Literal",
+      "STEP_UNREAD_HALT": "const Literal",
+      "TYPING_MS": "const Literal",
+      "watchTyping": "function()",
+      "activeNow": "function()",
+      "focusedControl": "function()",
+      "typingElsewhere": "function(el)",
+      "guardEdits": "function(onEdit)",
+      "getAnswerEditSession": "const () =>",
+      "answerEdits": "function(command = 'read', token = '')"
+    },
+    "src/kit/locator.js": {
+      "ruleRegex": "function(source)",
+      "createLocator": "function(kit)"
+    },
+    "src/kit/marks.js": {
+      "MARK": "const Literal",
+      "COLORS": "const ObjectExpression",
+      "SOLID_MARKS": "const NewExpression",
+      "BANNER_ID": "const Literal",
+      "highlightTargets": "function(c)",
+      "mark": "function(c, status, note)",
+      "clear": "function()",
+      "markKey": "function(key, label, status = 'filled', note = '')",
+      "reveal": "function(key, label)",
+      "aiBanner": "function(lines)"
+    },
+    "src/kit/rename-shape.js": {
+      "RENAME_SHAPE_MAX": "const Literal",
+      "renameShape": "function(el)",
+      "isRenameShape": "const (now) =>"
+    },
+    "src/kit/text.js": {
+      "STATE_NAMES": "const CallExpression",
+      "sleep": "const (ms) =>",
+      "squash": "const (s) =>",
+      "humanize": "const (s) =>",
+      "oneLine": "const (s) =>",
+      "loose": "function(v)",
+      "multiValue": "const (v, options = []) =>",
+      "isPlaceholderOption": "const (text) =>"
+    },
+    "src/kit/trace.js": {
+      "isTracing": "const () =>",
+      "setTracing": "const (value) =>",
+      "traceReset": "const () =>",
+      "kitTrace": "function(what, detail = {})",
+      "traceTail": "function(n = 40)"
+    },
+    "src/kit/units.js": {
+      "setKnownUnitMarkers": "const (markers) =>",
+      "getFillUnits": "const () =>",
+      "setFillUnits": "const (units) =>",
+      "unitFormsOf": "function(controls, steps)",
+      "unitFormsNow": "function()",
+      "listed": "function(items)",
+      "unitList": "function(selector, items)",
+      "unitListsNow": "function()",
+      "makePager": "function(plan, pager, startPage)"
+    },
+    "src/normalize.js": {
+      "ROWS": "const ArrayExpression",
+      "MARITAL_FIELDS": "const ArrayExpression",
+      "isLongHaul": "const (text) =>",
+      "parseRadius": "function(v)",
+      "parseLimitDeductible": "function(v)",
+      "NTL_WORDS": "const Literal",
+      "intakeNotes": "const (record) =>",
+      "insurerTenure": "const (record) =>",
+      "tenureBand": "const (tenure, band) =>",
+      "nonTruckingAnswer": "const (v) =>",
+      "cdlStandard": "const (driver) =>",
+      "cdlAnswer": "const (driver) =>",
+      "ntlMention": "const (text) =>",
+      "NTL_RATES": "const Literal",
+      "ntlCheckMessage": "const (line) =>",
+      "NTL_FORM_MESSAGE": "const TemplateLiteral",
+      "ntlWithCargo": "const (record) =>",
+      "NTL_CARGO_MESSAGE": "const Literal",
+      "ntlUndecided": "const (record) =>",
+      "ntlWithPrimary": "const (record) =>",
+      "ntlNoDotFilings": "const (record) =>",
+      "NTL_PRIMARY_MESSAGE": "const Literal",
+      "ntlDotFilingsHold": "const (record) =>",
+      "ntlHeld": "const (source) =>",
+      "ntlHoldOr": "const (note) =>",
+      "ntlFilingsMessage": "const (record) =>",
+      "yearsInBusinessFromNotes": "function(boxes, year)",
+      "ownershipFromNotes": "function(notes)",
+      "KNOWN_FIELDS": "const NewExpression",
+      "UNKNOWN_INTAKE_ERROR": "const Literal",
+      "isCommercialAutoIntake": "function(raw)",
+      "normalizeIntake": "function(raw, { today = new Date() } = {})",
+      "noNumberEdit": "function(intake, path)",
+      "parseEdit": "function(kind, text, path = '')",
+      "checkHolds": "function(code, value, year)",
+      "rederive": "function(record, path, { today = new Date(), keep, intake } = {})"
+    },
+    "src/plan.js": {
+      "SOURCES": "const ArrayExpression",
+      "AGENT_SOURCES": "const ArrayExpression",
+      "supportedClass": "function(record, carrier)",
+      "reviewWarn": "function(record, carrier)",
+      "buildPlan": "function(record, carrier, active = {}, { overlay = null, edited = null, onRuleError = null } = {})",
+      "redactionTerms": "function(record)"
+    },
+    "src/premium.js": {
+      "PREMIUM_EVENT": "const Literal",
+      "premiumHere": "const (carrier, page, step) =>",
+      "readPremium": "function(text)",
+      "notePremium": "async function({ key, read, premium, log, step = null, seen })"
+    },
+    "src/product-parts.js": {
+      "partsOf": "const (record) =>",
+      "sectionsOf": "const (record) =>",
+      "fieldInfo": "const (path, record) =>",
+      "rederive": "const (record, path, options) =>"
+    },
+    "src/products.js": {
+      "PRODUCTS": "const ArrayExpression",
+      "DEFAULT_PRODUCT": "const Literal",
+      "productOf": "function(record)"
+    },
+    "src/products/personal-auto/answers.js": {
+      "RIDESHARE_OR_DELIVERY": "const Literal",
+      "SR22_NOTES": "const Literal",
+      "MILITARY_NOTES": "const Literal",
+      "EXCLUDED_WORD": "const Literal",
+      "NON_LICENSE_WORD": "const Literal",
+      "isValidLicenseNumber": "function(lic)",
+      "EXTRA_RESIDENTS": "const Literal",
+      "INCIDENT_NOTES": "const Literal",
+      "notesOf": "const (r) =>",
+      "stateFullName": "const (code) =>",
+      "todayMmDdYyyy": "const (d = new Date()) =>",
+      "insuredDriver": "const (r) =>",
+      "orderedDrivers": "const (r) =>",
+      "driverAt": "const (r, i) =>",
+      "vehicleAt": "const (r, i) =>",
+      "driverFirstMiddle": "function(d)",
+      "dashedPhone": "function(raw)",
+      "exactDurationMonths": "function(s)",
+      "addressMonths": "function(text)",
+      "recentlyMoved": "function(r)",
+      "driverLooksExcluded": "function(r, i)",
+      "parseVehicleUse": "function(use)",
+      "commuteDaysValue": "function(v)",
+      "commuteMilesValue": "function(v)",
+      "parseAnnualMiles": "function(miles)",
+      "parseNonEmployedCategory": "function(occ)",
+      "normalizeDeductible": "const (ded) =>",
+      "resolveVehicleDeductible": "function(r, i, field)",
+      "parseSplitLiability": "function(limit)",
+      "stripGlassDeductible": "function(raw)"
+    },
+    "src/products/personal-auto/form.js": {
+      "DRIVER_ROWS": "const ArrayExpression",
+      "VEHICLE_ROWS": "const ArrayExpression",
+      "LIENHOLDER_ROWS": "const ArrayExpression",
+      "FIELDS": "const NewExpression",
+      "OLD_FIELDS": "const ObjectExpression",
+      "formVersion": "function(raw)",
+      "fieldsOf": "function(raw)"
+    },
+    "src/products/personal-auto/index.js": {
+      "PERSONAL_AUTO_FORM": "const ObjectExpression",
+      "PERSONAL_AUTO_PARTS": "const ObjectExpression"
+    },
+    "src/products/personal-auto/read.js": {
+      "UNKNOWN_FORM_ERROR": "const Literal",
+      "splitNameAndBirth": "function(box)",
+      "splitLicense": "function(box)",
+      "readPersonalAuto": "function(raw, { today = new Date() } = {})"
+    },
+    "src/products/personal-auto/sections.js": {
+      "SECTIONS": "const ArrayExpression",
+      "fieldInfo": "function(path)"
+    },
+    "src/quote-state.js": {
+      "stateCode": "function(value)",
+      "quoteStatePick": "function(carrier, page, change)",
+      "stateMismatch": "function(code, record)"
+    },
+    "src/rates.js": {
+      "RATES_STALE": "const Literal"
+    },
+    "src/recording.js": {
+      "RECORDING_VERSION": "const Literal",
+      "canRecord": "function(channel)",
+      "recordingId": "function(carrier, scenario, date = new Date(), random = Math.random)",
+      "stampEvents": "function(events, { frame = 0, fillingAt = () => false, redact = (s) => s, stepName = () => null } = {})",
+      "newManifest": "function({ id, carrier, scenario, started, build, intake = null, test = false, session = null, rules = null, defaultsHash = null, settings = null, platform = null })",
+      "recordingFiles": "function(manifest, events, layouts = {})"
+    },
+    "src/redaction.js": {
+      "redactionPattern": "function(term)",
+      "scrubPatterns": "function(s)",
+      "hasPrivateOptions": "function(target)",
+      "sanitizeFieldLabel": "function(label, target)"
+    },
+    "src/resolution.js": {
+      "stepResolution": "function(step)",
+      "LIST_STATUS": "const ObjectExpression",
+      "itemResolution": "function(item, list, answer)",
+      "resolutionOf": "function(item, list = 'noData')",
+      "isStandard": "const (item, list) =>",
+      "agentsAlone": "const (item) =>"
+    },
+    "src/restricted.js": {
+      "NEVER_ADVANCE": "const NewExpression",
+      "NEVER_CLICK": "const NewExpression",
+      "cleanAdvanceLabel": "function(s)"
+    },
+    "src/rules.js": {
+      "GENERIC_RULES": "const ArrayExpression"
+    },
+    "src/schema.js": {
+      "SECTIONS": "const ArrayExpression",
+      "NOT_ON_INTAKE": "const NewExpression",
+      "fieldInfo": "function(path)"
+    },
+    "src/shared/address-verify.js": {
+      "VERIFY_TIMEOUT_MS": "const Literal",
+      "verifyAddress": "async function(raw, parsed, options)"
+    },
+    "src/shared/address.js": {
+      "parseAddress": "function(raw)",
+      "readGaraging": "function(box)",
+      "zip5": "function(r)",
+      "zipValue": "function(r)",
+      "zipNote": "function(r)",
+      "streetParts": "function(r)",
+      "unitParts": "function(r)",
+      "streetWithUnit": "function(r)",
+      "streetLine": "function(r, options)",
+      "streetMatchTokens": "function(r)",
+      "mergeStandardizedAddress": "function(current, verified, options)"
+    },
+    "src/shared/parse.js": {
+      "clean": "function(v)",
+      "toMoney": "function(v)",
+      "cleanMultiline": "function(v)",
+      "yesNo": "function(v)",
+      "toInt": "function(v)",
+      "toYear": "function(v)",
+      "toYears": "function(v)",
+      "toDate": "function(v)",
+      "toPhone": "function(v)",
+      "vinProblem": "function(vin)",
+      "vinUnreadable": "function(vin)",
+      "splitName": "function(first, last)",
+      "plainLicense": "const (s) =>",
+      "parseLicense": "function(v)"
+    },
+    "src/shared/record-paths.js": {
+      "get": "function(obj, path)",
+      "set": "function(obj, path, value)",
+      "listOf": "function(path)"
+    },
+    "src/standards.js": {
+      "STANDARDS": "const CallExpression",
+      "STANDARD_IDS": "const CallExpression",
+      "usd": "const (amount) =>",
+      "usdK": "const (amount, k = 'k') =>"
+    },
+    "src/states.js": {
+      "STATES": "const ObjectExpression"
+    },
+    "src/storage-version.js": {
+      "STORAGE_VERSION_KEY": "const Literal",
+      "MIGRATIONS": "const ArrayExpression",
+      "STORAGE_VERSION": "const MemberExpression",
+      "migrateStorage": "async function(area, migrations = MIGRATIONS)"
+    },
+    "src/tab-mark.js": {
+      "MARKS": "const ObjectExpression",
+      "markFor": "function(dock, marked = true)",
+      "TURN_DELAY": "const Literal",
+      "CLOSE_GRACE": "const Literal",
+      "createTabMarker": "function(api, { turnDelay = TURN_DELAY, closeGrace = CLOSE_GRACE } = {})"
+    },
+    "src/units.js": {
+      "unitListSpecs": "function(carrier, record)",
+      "unitToAdd": "function(carrier, record, step, seen, { unitForms = {}, done = new Set() } = {})",
+      "unitMissing": "function(next, plan)",
+      "unitMissingItem": "function(carrier, record, { list, index })",
+      "unitExtraRowsItem": "function(carrier, lists, extra)",
+      "advanceFor": "function(carrier, unitsListed = false)"
+    },
+    "src/usage-schema.js": {
+      "SCHEMA_VERSION": "const Literal",
+      "COMMON": "const ArrayExpression",
+      "EVENT_FIELDS": "const ObjectExpression",
+      "ID_LIKE": "const Literal",
+      "LIMIT": "const NewExpression",
+      "PROFILE_UNITS": "const Literal"
+    },
+    "src/usage.js": {
+      "FILL_FIELD_OPTIONS": "const Literal",
+      "waitSummary": "function(frames)",
+      "ambiguousContinue": "function(frames)",
+      "LOG_KEY": "const Literal",
+      "MAX_EVENTS": "const Literal",
+      "sha256Hex": "async function(data)",
+      "intakeSummary": "async function(pdfBytes, raw, result)",
+      "ID_LIKE": "alias of ID_LIKE",
+      "LIMIT": "alias of LIMIT",
+      "PROFILE_UNITS": "alias of PROFILE_UNITS",
+      "intakeProfile": "function(record, { redact = (s) => s, today = new Date() } = {})",
+      "normalizeForMatch": "function(v)",
+      "compareText": "function(expected, actual)",
+      "matchIntake": "function(record, typed)",
+      "redactor": "function(terms)",
+      "platformOf": "function(nav = globalThis.navigator)",
+      "checkDismissedEvent": "function(x, { redact = (v) => v, keySalt } = {})",
+      "agentSettingsEvent": "function(saved = {}, { overwrite = false, reason, changed, centralServer, defaults } = {})",
+      "clientErrorEvent": "function(err, { where, redact = (x) => x } = {})",
+      "loggedTimeline": "function(timeline, redact, keySalt)",
+      "tidyLabel": "const (s) =>",
+      "fieldChangeEvent": "function(change, { record, filled, redact, labels, choices, keySalt, step })",
+      "STEP_MAX": "const Literal",
+      "knownStep": "function(carrier, headings)",
+      "RULE_FILES": "const ArrayExpression",
+      "RULE_CARRIERS": "const CallExpression",
+      "carrierRuleFiles": "const (carrier) =>",
+      "fillEvents": "function(frames, { carrier, page, view, overwrite, auto = false, ms, redact, keySalt, run, rules, carrierRules, settings, step, defaultsHash, background = false, retried = false, keptLogged, plan = null })",
+      "aiAuditEvent": "function(result, { carrier = null, page = null, view = null, model = null, ms = null, error = null, redact = (s) => s } = {})"
+    },
+    "src/util.js": {
+      "STATES": "re-export STATES from ./states.js",
+      "otherNotes": "const (record) =>",
+      "noProofOfPrior": "function(policy)",
+      "noPriorInsurance": "function(policy)",
+      "noCargoDeductible": "const (record) =>",
+      "GENERAL_FREIGHT": "const Literal",
+      "haulsGeneralFreight": "const (record) =>",
+      "CAR_PARTS": "const Literal",
+      "haulsCarParts": "const (record) =>",
+      "CARS": "const Literal",
+      "carPartsMixed": "const (record) =>",
+      "carPartsMixedNote": "const (record) =>",
+      "cargoCommodity": "const (record) =>",
+      "CARGO_DEDUCTIBLE_NOTE": "const Literal",
+      "glRequested": "const (record) =>",
+      "glUnrequested": "const (record) =>",
+      "glAnswer": "const (answer) =>",
+      "oilGasNote": "const (record) =>",
+      "GL_OIL_GAS": "const ObjectExpression",
+      "interchangeRequested": "const (record) =>",
+      "interchangeUnrequested": "const (record) =>",
+      "INTERCHANGE_TRAILERS": "const Literal",
+      "interchangeLimitPick": "function(record, listed)",
+      "interchangeLimitNote": "const (record, listed, carrier) =>",
+      "interchangeLimitRaised": "const (record, listed, carrier) =>",
+      "interchangeLimitSource": "const (record, listed) =>",
+      "interchangeTrailerTypes": "const (record) =>",
+      "interchangeTrailerType": "const (record, types) =>",
+      "interchangeTypeSaid": "const (record, types, { carrier, what, shown = (x) => x }) =>",
+      "sameCarrier": "function(name, carrierId)",
+      "quotedCarrierPolicy": "function(policy, carrierId)",
+      "untypedCarrierPolicy": "function(policy, carrierId)",
+      "quotedCarriersOf": "function(policy)",
+      "priorPolicyCurrent": "function(record, policy = record?.priorInsurance?.[0])",
+      "priorPolicyExpiredBy": "function(record, policy = record?.priorInsurance?.[0])",
+      "priorPolicyExpired": "function(record, policy = record?.priorInsurance?.[0])",
+      "priorInsuranceAssumed": "function(record, policy = record?.priorInsurance?.[0])",
+      "priorPolicyNotAuto": "function(policy)",
+      "companyName": "function(name)",
+      "companyStructure": "function(name)",
+      "companyStructureWarn": "const (name) =>",
+      "companyStructureNote": "const (name) =>",
+      "HAZ_HAUL": "const Literal"
+    },
+    "src/whats-new.js": {
+      "WHATS_NEW": "alias of WHATS_NEW",
+      "WHATS_NEW_LINE_MAX": "alias of WHATS_NEW_LINE_MAX",
+      "compareVersions": "alias of compareVersions",
+      "whatsNewSince": "alias of whatsNewSince"
+    },
+    "vite.config.js": {
+      "default": "CallExpression"
+    }
+  },
+  "runtime": {
+    "scripts/lib/agent-defaults.mjs": {
+      "AGENT_DEFAULT_SOURCE": "string:\"agent-default\"",
+      "defaultSaid": "function/1",
+      "defaultsInForce": "function/2",
+      "isOwnDefault": "function/1",
+      "replayer": "function/1",
+      "sessionDefaults": "function/1"
+    },
+    "scripts/lib/ai-cases.mjs": {
+      "ENGINES": "array:0132d6b510be123f",
+      "aiCases": "function/1",
+      "crossCheckScore": "function/1",
+      "scoreCases": "function/2",
+      "withRules": "function/1"
+    },
+    "scripts/lib/ai-score.mjs": {
+      "KEPT_OFF": "Set:d863c36edf4f00f2",
+      "PUT_IN": "Set:491a6cfc7ec516d5",
+      "SIDE_REVIEWS": "Set:2b862f526c9190fa",
+      "aiScore": "function/1",
+      "compareScores": "function/2",
+      "markdown": "function/1",
+      "outcomeIndex": "function/1",
+      "requestStats": "function/1",
+      "sameChoice": "function/2",
+      "summarize": "function/1",
+      "wilson": "function/2"
+    },
+    "scripts/lib/answer-key.mjs": {
+      "KEY_KIND": "string:\"tni-answer-key\"",
+      "RESULTS": "array:8f9199375429c8ef",
+      "agentVerdict": "function/4",
+      "answerKind": "function/1",
+      "byIdOnly": "function/1",
+      "compareKey": "function/2",
+      "keyByQuestion": "function/2",
+      "keyCells": "function/1",
+      "keyEntries": "function/1",
+      "keyEntry": "function/2",
+      "keyVerdict": "function/3",
+      "keyable": "function/1",
+      "listPath": "function/1",
+      "quotePage": "function/2",
+      "readKey": "function/1",
+      "rightPercent": "function/1",
+      "scoreCell": "function/2",
+      "scoreKey": "function/2",
+      "sheetHtml": "function/1",
+      "sheetModel": "function/1",
+      "unitName": "function/1",
+      "unitPath": "function/2",
+      "wanted": "function/3"
+    },
+    "scripts/lib/benchmark.mjs": {
+      "CHANGES": "array:61ec8c3c4ad635dc",
+      "activeOf": "function/1",
+      "benchmark": "function/2",
+      "byQuestion": "function/1",
+      "changeKind": "function/2",
+      "choiceVerdict": "function/2",
+      "compareRuns": "function/2",
+      "shown": "function/2",
+      "summarize": "function/1",
+      "textVerdict": "function/3"
+    },
+    "scripts/lib/bitrix.mjs": {
+      "FIRST_SINCE": "string:\"2026-10-01T00:00:00Z\"",
+      "WEBHOOK_FILE": "string:\"/Users/lutfikeskin/.config/tni-rater/bitrix-webhook\"",
+      "bitrixClient": "function/1",
+      "bitrixRows": "function/2",
+      "emptyState": "function/0",
+      "intakeFields": "function/1",
+      "itemFieldName": "function/1",
+      "pullBitrix": "function/2",
+      "readBitrixState": "function/1",
+      "webhookUrl": "function/0",
+      "writeBitrixState": "function/2"
+    },
+    "scripts/lib/carrier-reports.mjs": {
+      "CARRIER_REPORTS": "Object:2faaaa2c3c590aa5",
+      "REPORT_KEYS": "array:a7e86caa8ab0aed6",
+      "carrierRefusal": "function/2",
+      "reportsOf": "function/1"
+    },
+    "scripts/lib/central.mjs": {
+      "CENTRAL_SERVER": "string:\"https://usage-server-production.up.railway.app\"",
+      "adminToken": "function/0",
+      "checkServer": "function/2",
+      "schemaGate": "function/2",
+      "serverUrl": "function/0",
+      "uploadToken": "function/0"
+    },
+    "scripts/lib/concepts.mjs": {
+      "RULE_SETS": "function/0",
+      "conceptMarkdown": "function/0",
+      "conceptMatrix": "function/0",
+      "questionId": "function/1"
+    },
+    "scripts/lib/conditions.mjs": {
+      "MIN_LAYOUTS": "number:2",
+      "fieldId": "function/1",
+      "inferShowWhen": "function/1",
+      "inferShowWhenByGroup": "function/2"
+    },
+    "scripts/lib/control-center/actions.mjs": {
+      "ACTIONS": "Object:75683439ea23cf8b",
+      "actionList": "function/0",
+      "actionRunner": "function/1"
+    },
+    "scripts/lib/control-center/analytics.mjs": {
+      "ANALYTICS": "Object:824566f005a49dc5",
+      "MIN_N": "number:10",
+      "plain": "function/1",
+      "runAnalytics": "function/1"
+    },
+    "scripts/lib/control-center/center.mjs": {
+      "DEFAULT_TIME_ZONE": "string:\"America/New_York\"",
+      "centerOptions": "function/1",
+      "createCenter": "function/1"
+    },
+    "scripts/lib/control-center/findings.mjs": {
+      "carrierName": "function/1",
+      "findings": "function/1"
+    },
+    "scripts/lib/control-center/github.mjs": {
+      "checksOf": "function/0",
+      "readGithub": "function/0"
+    },
+    "scripts/lib/control-center/live.mjs": {
+      "liveFacts": "function/1",
+      "liveHistory": "function/0",
+      "readLive": "function/0"
+    },
+    "scripts/lib/control-center/lookup.mjs": {
+      "isSessionId": "function/1",
+      "lookup": "function/2",
+      "queryKind": "function/1",
+      "quoteRecord": "function/2"
+    },
+    "scripts/lib/control-center/ops.mjs": {
+      "hourOf": "function/2",
+      "opsReader": "function/1",
+      "opsSummary": "function/1"
+    },
+    "scripts/lib/control-center/tui-view.mjs": {
+      "VIEWS": "array:05f4ed6cec06e3d4",
+      "bigNumber": "function/6",
+      "createScreen": "function/1"
+    },
+    "scripts/lib/coverage.mjs": {
+      "claimingRule": "function/2",
+      "coverage": "function/2",
+      "fieldStatus": "function/2",
+      "idsInHtml": "function/1"
+    },
+    "scripts/lib/daily-run.mjs": {
+      "LOCK_MINUTES": "number:60",
+      "fileTag": "function/2",
+      "pullStart": "function/2",
+      "readState": "function/1",
+      "refusal": "function/1",
+      "runDaily": "function/2",
+      "takeLock": "function/1",
+      "writeState": "function/2"
+    },
+    "scripts/lib/daily.mjs": {
+      "ALERTS": "Object:8bbe9712b0835137",
+      "DOWNLOAD_STEP": "string:\"Download the usage log\"",
+      "QUIET_HOURS": "number:48",
+      "alertLines": "function/1",
+      "alerts": "function/1",
+      "commentBody": "function/1",
+      "decide": "function/1",
+      "lastReceipts": "function/1",
+      "lastSuccess": "function/1",
+      "questionId": "function/3",
+      "quietStretch": "function/1",
+      "receivedAt": "function/1",
+      "uncoveredQuestions": "function/2",
+      "untrusted": "function/1",
+      "windowStart": "function/1"
+    },
+    "scripts/lib/deploy.mjs": {
+      "deployProblem": "function/1",
+      "dirtyFiles": "function/1",
+      "imageFiles": "function/1",
+      "waitForSame": "function/2"
+    },
+    "scripts/lib/drift.mjs": {
+      "DRIFT": "Object:9bfec4e03af64d82",
+      "driftAlerts": "function/1",
+      "fixedAnswer": "function/1",
+      "optionFits": "function/2"
+    },
+    "scripts/lib/events.mjs": {
+      "isCarrierEvent": "function/1",
+      "isPageLayout": "function/1",
+      "loadEvents": "function/1",
+      "quotePage": "function/2",
+      "quoteSessions": "function/1",
+      "readEvents": "function/1",
+      "sessionContexts": "function/1"
+    },
+    "scripts/lib/intake-pdfs.mjs": {
+      "readIntakes": "function/2"
+    },
+    "scripts/lib/kit.mjs": {
+      "KIT_ENTRY": "string:\"src/kit/pagekit.js\"",
+      "KIT_OUTPUT": "string:\"src/content/pagekit.js\"",
+      "buildKit": "function/0",
+      "kitCode": "function/0"
+    },
+    "scripts/lib/layouts.mjs": {
+      "ENTITY_PAGES": "Map:df8d24a1b2f9179f",
+      "STEPPED": "Set:f0580e4a08e9af7b",
+      "buildLayouts": "function/1",
+      "fieldIdentities": "function/1",
+      "layoutKey": "function/1",
+      "layoutStep": "function/1"
+    },
+    "scripts/lib/learn.mjs": {
+      "agentsOwn": "function/1",
+      "decision": "function/1",
+      "finalAnswers": "function/1",
+      "learn": "function/1",
+      "newestRules": "function/1",
+      "questionOf": "function/1"
+    },
+    "scripts/lib/ledger.mjs": {
+      "MIN_TREND_QUOTES": "number:10",
+      "NUMBERS": "array:7803dbaf47e7884f",
+      "buildContains": "function/3",
+      "buildKey": "function/1",
+      "buildName": "function/1",
+      "cellNumber": "function/1",
+      "combine": "function/1",
+      "compareVersions": "function/2",
+      "fixOf": "function/2",
+      "gitEnv": "function/0",
+      "gitReader": "function/1",
+      "inPeriod": "function/2",
+      "judgeItem": "function/3",
+      "judgePattern": "function/3",
+      "markdown": "function/1",
+      "matches": "function/2",
+      "parseItemLine": "function/1",
+      "parseLedger": "function/1",
+      "parsePattern": "function/1",
+      "parseSignature": "function/1",
+      "scenarioOf": "function/1",
+      "unknownField": "function/2",
+      "weeklyRows": "function/2"
+    },
+    "scripts/lib/logs-pull.mjs": {
+      "parseExport": "function/1",
+      "readExport": "function/2",
+      "writeDays": "function/2"
+    },
+    "scripts/lib/package.mjs": {
+      "DEV_COMMANDS": "array:26c2828bd300aa6d",
+      "DEV_EXTENSION_ID": "string:\"cbpjccegchfackokbiogplhdekblkccj\"",
+      "DEV_KEY": "string:\"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr8PERxTmrlU9kI7ekp0/yiAtNNZDXioK/SAqXCvMioK80wbfdItULEKpQ979/bcqcEuS83yugqAdMigTwhHAAyFCMDLzAY8G8jx0QiY8F/I8/SRezncn7K9QnFNzyTa2a2YtuuLUkUiAxwmo3w0CUK5gAAclVI8bCfeHnWbK0RHQXPw6R1ktfm3e+Z8U2++oy/4ytgEMhyVi0Jt0GoXkTymjoPUpGgRTEW5mRxuG7uZXVH/LbiW5RbYtpLfvzyZ0SmvY4w2lG6z91saRDN1qVeaL+Fx14nmeNo3WLsIZT5eSYrCHt+qX8wjff9zHY0r5O2GRvAp0Kw9Yyp4UDPKSyQIDAQAB\"",
+      "LOCAL_HOST": "RegExp:c7f0e1cf2d48b711",
+      "LOCAL_PAGES_FILE": "string:\"src/carriers.js\"",
+      "NOTICES_FILE": "string:\"THIRD_PARTY_NOTICES.txt\"",
+      "PACKAGED": "array:add879ec632735d4",
+      "PROVENANCE_FILE": "string:\"sidepanel/usage-log.js\"",
+      "RULES_FILE": "string:\"sidepanel/panel/coordinator.js\"",
+      "STAMPED": "array:81d38c1c015b2ae8",
+      "VENDORED": "Object:aad8960438591aa9",
+      "buildId": "function/1",
+      "bundledPanelFile": "function/1",
+      "carrierRulesOf": "function/1",
+      "devManifest": "function/1",
+      "extensionId": "function/1",
+      "kitSourceFile": "function/1",
+      "mapsZipName": "function/1",
+      "noticesPlugin": "function/1",
+      "packageOf": "function/1",
+      "packagedCommit": "function/1",
+      "provenancePlugin": "function/1",
+      "rulesOf": "function/1",
+      "rulesPlugin": "function/1",
+      "stampBuild": "function/2",
+      "stampCarrierRules": "function/2",
+      "stampProvenance": "function/2",
+      "stampRules": "function/2",
+      "storeManifest": "function/1",
+      "thirdPartyNotices": "function/2",
+      "withoutLocalPages": "function/1",
+      "withoutMapUrl": "function/1",
+      "zipName": "function/1"
+    },
+    "scripts/lib/privacy.mjs": {
+      "PII_PATTERNS": "Object:3cb9db6d1274101b",
+      "findPii": "function/1"
+    },
+    "scripts/lib/proposals.mjs": {
+      "KINDS": "array:a74a3f4f4d7f6b82",
+      "MAX_EXPLANATION": "number:400",
+      "NONE": "string:\"__none__\"",
+      "PROPOSAL_PROVIDERS": "array:b1957c2b8f3140be",
+      "decisionsProposalRequest": "function/1",
+      "intakeFields": "function/0",
+      "parseDecisionsProposal": "function/3",
+      "parseProposal": "function/3",
+      "proposalRequest": "function/1",
+      "proposalsMarkdown": "function/2",
+      "proposeRules": "function/2",
+      "proposeRulesHybrid": "function/2",
+      "proposeRulesWithDecisions": "function/2",
+      "scoreProposal": "function/2"
+    },
+    "scripts/lib/recording.mjs": {
+      "cliArgs": "function/1",
+      "compareReport": "function/2",
+      "readRecording": "function/1",
+      "recordingReport": "function/1",
+      "recordingSummary": "function/1"
+    },
+    "scripts/lib/release.mjs": {
+      "LOG_FORMAT": "string:\"%H%x1f%s%x1f%b%x1e\"",
+      "broughtBy": "function/3",
+      "parseLog": "function/1",
+      "prTitle": "function/1",
+      "releaseNotes": "function/1",
+      "releaseOf": "function/2"
+    },
+    "scripts/lib/replay-server.mjs": {
+      "createReplayServer": "function/1"
+    },
+    "scripts/lib/rules-fingerprint.mjs": {
+      "codeOnly": "function/1",
+      "rulesHash": "function/1"
+    },
+    "scripts/lib/sales-push.mjs": {
+      "salesRowsSql": "function/1",
+      "toSalesPush": "function/2"
+    },
+    "scripts/lib/session.mjs": {
+      "problemJoin": "function/2",
+      "problemLines": "function/1",
+      "sessionCommand": "function/1",
+      "sessionStory": "function/2",
+      "sessionTimeline": "function/2"
+    },
+    "scripts/lib/signals.mjs": {
+      "MIN_TEST_PREFIX": "number:8",
+      "NO_TEST_LIST": "string:\"No test-run list: the maintainer's test quotes are counted as agents' work (fixture intakes and intakes marked as a test are still left out). Pass --tests <file>; from a git worktree, the main checkout's reviews/test-intakes.txt.\"",
+      "RESTRICTED": "RegExp:adf2712352eec764",
+      "TYPED_FROM_INTAKE_MIN_QUOTES": "number:3",
+      "TYPED_FROM_INTAKE_MIN_SHARE": "number:0.2",
+      "isRestricted": "function/1",
+      "learnerTestRuns": "function/1",
+      "markdown": "function/1",
+      "mask": "function/1",
+      "quoteOutcomes": "function/2",
+      "readTestList": "function/0",
+      "renamesToReview": "function/1",
+      "signals": "function/1",
+      "testSessionsOf": "function/1"
+    },
+    "scripts/lib/transitions.mjs": {
+      "diff": "function/2",
+      "layoutTransitions": "function/1",
+      "summarizeTransitions": "function/1"
+    },
+    "scripts/lib/warehouse-enrich.mjs": {
+      "CARGO_SEGMENTS": "Object:00f785159a7176f7",
+      "PROBLEM_ROOT_CAUSES": "Object:0248f258bb111642",
+      "RISK_TIER_RUBRIC": "array:216750933f0716d7",
+      "buildProblemEnrichRequest": "function/1",
+      "buildQuoteEnrichRequest": "function/1",
+      "enrichWarehouseBatch": "function/1",
+      "parseProblemEnrichResponse": "function/1",
+      "parseQuoteEnrichResponse": "function/1"
+    },
+    "scripts/lib/warehouse.mjs": {
+      "TABLES": "Object:000bb67e0782f70c",
+      "VIEWS": "Object:9d5ba91d35c1e148",
+      "eventRows": "function/1",
+      "schemaSql": "function/0",
+      "warehouseRows": "function/1",
+      "writeWarehouse": "function/2"
+    },
+    "scripts/lib/zip.mjs": {
+      "zipDirectory": "function/1"
+    },
+    "src/agent-defaults/index.js": {
+      "AGENT_DEFAULT_SOURCE": "string:\"agent-default\"",
+      "REGISTRY": "array:ac4b369ff3e105b7",
+      "RELEASED_TO_AGENTS": "boolean:false",
+      "agentDefaultsOn": "function/0",
+      "amountSaid": "function/1",
+      "carrierOverrides": "function/2",
+      "defaultsForLog": "function/1",
+      "defaultsHash": "function/1",
+      "effectiveDefaults": "function/2",
+      "isAgentDefault": "function/2",
+      "makeRulebookRewrite": "function/2",
+      "onDefaultsError": "function/1",
+      "overlayFor": "function/1",
+      "profileFromLog": "function/1",
+      "replayOverlay": "function/2",
+      "rulebookRewriteFor": "function/1",
+      "setActiveDefaults": "function/1",
+      "setAgentDefaultsOn": "function/1"
+    },
+    "src/agent-defaults/overlay.js": {
+      "AGENT_DEFAULT_SOURCE": "string:\"agent-default\"",
+      "amountSaid": "function/1",
+      "liabilityAmount": "function/1",
+      "makeOverlay": "function/2",
+      "safeOverlay": "function/1"
+    },
+    "src/agent-defaults/registry.js": {
+      "REGISTRY": "array:ac4b369ff3e105b7",
+      "entryOf": "function/1"
+    },
+    "src/ai/common.js": {
+      "AssistError": "class",
+      "LEAVE": "string:\"__leave__\"",
+      "RequestTooLarge": "class",
+      "assistContextKey": "function/2",
+      "collectItems": "function/1",
+      "entityOf": "function/2",
+      "evidenceFor": "function/1",
+      "intakePathOf": "function/1",
+      "intakeValue": "function/2",
+      "manualOnlyReason": "function/1",
+      "neverReason": "function/1",
+      "pageAnswers": "function/3",
+      "pseudonymizeChoices": "function/2",
+      "rowsFor": "function/2",
+      "rulesSent": "function/1",
+      "scopedIntake": "function/2",
+      "stableJson": "function/1"
+    },
+    "src/ai/decisions.js": {
+      "DECISIONS_API_URL": "string:\"https://api.openai.com/v1/decisions\"",
+      "DECISIONS_MODEL": "string:\"gpt-6-luna\"",
+      "DECISIONS_POLICY_VERSION": "string:\"openai-decisions-v1\"",
+      "DEFAULT_THRESHOLDS": "Object:5862673c834943bf",
+      "MAX_CHOICE_OPTIONS": "number:255",
+      "MAX_NAMES": "number:20",
+      "MAX_NOTE_LINES": "number:20",
+      "MAX_QUESTIONS": "number:400",
+      "MAX_REQUEST_CHARS": "number:220000",
+      "NOTE_TRAP_DETECTORS": "array:8e437fd789165bdb",
+      "RequestTooLarge": "class",
+      "TIMEOUT_MS": "number:30000",
+      "buildDecisionsNameRequest": "function/1",
+      "buildDecisionsNotesRequest": "function/1",
+      "buildDecisionsRequest": "function/2",
+      "buildDecisionsVerifyRequest": "function/2",
+      "callDecisions": "function/1",
+      "decisionsNotesWarnings": "function/1",
+      "decisionsPromptHash": "function/1",
+      "extractDecisionsUsage": "function/1",
+      "indexAnswers": "function/2",
+      "isDecisionsProxyUnavailable": "function/1",
+      "parseDecisionsNameResponse": "function/2",
+      "parseDecisionsNotesResponse": "function/2",
+      "parseDecisionsResponse": "function/3",
+      "parseDecisionsVerifyResponse": "function/3",
+      "readChoice": "function/4",
+      "readPredicate": "function/3",
+      "resetDecisionsProxyState": "function/0",
+      "reviewDriverNamesWithDecisions": "function/2",
+      "reviewNotesWithDecisions": "function/2",
+      "suggestWithDecisions": "function/3",
+      "verifyWithDecisions": "function/3"
+    },
+    "src/ai/guardian.js": {
+      "CONTRADICTION_CHECKS": "array:1b9939c425a2891b",
+      "COVERAGE_CHECKS": "array:5afa27bee48def4d",
+      "GUARDIAN_DEFAULT_THRESHOLD": "number:0.75",
+      "GUARDIAN_POLICY_VERSION": "string:\"openai-guardian-v1\"",
+      "MAX_GUARDIAN_FIELDS": "number:40",
+      "RISK_LEVELS": "array:c48c5ef888c19548",
+      "auditQuote": "function/2",
+      "buildGuardianRequest": "function/2",
+      "parseGuardianResponse": "function/2"
+    },
+    "src/ai/luna.js": {
+      "API_URL": "string:\"https://api.openai.com/v1/responses\"",
+      "DEFAULT_MODEL": "string:\"gpt-6-luna\"",
+      "GL_CHOICES": "array:6e81116b40d236e9",
+      "MAX_REQUEST_CHARS": "number:120000",
+      "NAME_GUESSES": "array:73a141692f7ae549",
+      "OLD_SERVER_CHARS": "number:48000",
+      "OldServerLimit": "class",
+      "POLICY_VERSION": "string:\"luna-evidence-v7\"",
+      "TIMEOUT_MS": "number:55000",
+      "buildNameReview": "function/1",
+      "buildNotesReview": "function/1",
+      "buildRequest": "function/2",
+      "buildVerification": "function/2",
+      "callModel": "function/1",
+      "citedRuleFull": "function/1",
+      "citedSaid": "function/1",
+      "claimsTruncated": "function/1",
+      "firstNameOf": "function/1",
+      "genderChoices": "function/1",
+      "isLunaModel": "function/1",
+      "nameWarnings": "function/3",
+      "noteLines": "function/1",
+      "notesWarnings": "function/1",
+      "parseNameReview": "function/2",
+      "parseNotesReview": "function/2",
+      "parseResponse": "function/3",
+      "promptHash": "function/1",
+      "responseData": "function/1",
+      "restsOnClientText": "function/1",
+      "reviewDriverNames": "function/2",
+      "reviewNotes": "function/2",
+      "suggest": "function/3",
+      "verifyResponse": "function/2"
+    },
+    "src/ai/providers.js": {
+      "PROVIDERS": "Object:7b151b1f0c1d26c9",
+      "auditQuote": "function/5",
+      "reviewDriverNames": "function/3",
+      "reviewDriverNamesWithDecisions": "function/3",
+      "reviewNotes": "function/3",
+      "reviewNotesWithDecisions": "function/3",
+      "settingsFrom": "function/0",
+      "suggest": "function/4",
+      "suggestWithDecisions": "function/4",
+      "verifyWithDecisions": "function/4"
+    },
+    "src/ai/rulebook/amwins.js": {
+      "amwins": "Object:03b64e0ea695d8cf"
+    },
+    "src/ai/rulebook/geico-pa.js": {
+      "geicoPa": "Object:009631ff8df9fce7"
+    },
+    "src/ai/rulebook/geico.js": {
+      "geico": "Object:09bb3e66cedd8b79"
+    },
+    "src/ai/rulebook/general-pa.js": {
+      "generalPa": "Object:5fc1882d284e5e20"
+    },
+    "src/ai/rulebook/general.js": {
+      "general": "Object:78330b2bae59e860"
+    },
+    "src/ai/rulebook/progressive-pa.js": {
+      "progressivePa": "Object:b798fe861bb9ea0c"
+    },
+    "src/ai/rulebook/progressive.js": {
+      "progressive": "Object:61e5bb2ccc857328"
+    },
+    "src/ai/tni-rules.js": {
+      "CARRIER_PARTS": "Object:72c559c2b86fc793",
+      "GENERAL": "Object:78330b2bae59e860",
+      "GENERAL_PA": "Object:5fc1882d284e5e20",
+      "generalFor": "function/1",
+      "rulebookFor": "function/1"
+    },
+    "src/answers/claims.js": {
+      "incidentRowNote": "function/1"
+    },
+    "src/answers/classes.js": {
+      "EXPEDITER": "RegExp:62786e3b06d3f416",
+      "EXPEDITING_OR_GENERAL_FREIGHT": "RegExp:58b6090684e7477a",
+      "FREIGHT_HAULER": "RegExp:c82fe74694e0c212",
+      "isExpediter": "function/1",
+      "isFreightHauler": "function/1",
+      "isGeneralFreightHauler": "function/1",
+      "namesExpeditingOrGeneralFreight": "function/1"
+    },
+    "src/answers/contact.js": {
+      "phoneDigits": "function/1",
+      "phoneNote": "function/1"
+    },
+    "src/answers/courses.js": {
+      "defensiveMention": "function/1",
+      "militaryCourse": "function/1"
+    },
+    "src/answers/filings.js": {
+      "filingsIntent": "function/1"
+    },
+    "src/answers/insurance.js": {
+      "continuousCoverageAnswer": "function/1",
+      "continuousCoverageNote": "function/1",
+      "continuousCoverageSource": "function/1",
+      "currentlyInsured": "function/1",
+      "currentlyInsuredAnswer": "function/1",
+      "currentlyInsuredNote": "function/1",
+      "currentlyInsuredSource": "function/1",
+      "noPopText": "function/1",
+      "notAutoType": "function/1",
+      "onlyNoPop": "function/1",
+      "onlyNotAuto": "function/1",
+      "priorBoxIgnored": "function/1",
+      "priorBoxNote": "function/2",
+      "priorBoxSource": "function/1",
+      "priorBoxValue": "function/1",
+      "priorExpirationCurrent": "function/1",
+      "priorLimit": "function/1"
+    },
+    "src/answers/owner.js": {
+      "driverExcluded": "function/2",
+      "nameWords": "function/1",
+      "nonDrivingOwnerRow": "function/1",
+      "owner": "function/1",
+      "ownerDailyOps": "function/1",
+      "ownerDailyOpsSource": "function/1",
+      "ownerDobNote": "function/1",
+      "ownerDrives": "function/1",
+      "ownerDrivesAnswered": "function/2",
+      "ownerDrivesSaid": "function/1",
+      "ownerDrivesSource": "function/1",
+      "ownerDrivesWarn": "function/1",
+      "ownerExcluded": "function/1",
+      "ownerIsDriver": "function/2",
+      "ownerNoPending": "function/1",
+      "ownerRow": "function/1",
+      "ownerRowExcluded": "function/2",
+      "ownerRowNameDiffers": "function/1"
+    },
+    "src/answers/state.js": {
+      "garagingIs": "function/2"
+    },
+    "src/answers/vehicles.js": {
+      "financing": "function/1",
+      "recentModel": "function/2",
+      "trailerFinancing": "function/1",
+      "trailerFinancingNote": "function/1",
+      "vehicleFinancing": "function/1",
+      "vehicleFinancingNote": "function/1",
+      "vehicleValueNote": "function/2"
+    },
+    "src/carriers.js": {
+      "CARRIERS": "array:a3194ad2ae884c14",
+      "RATERS": "array:f6fdb18a0d0dbe43",
+      "carrierForUrl": "function/1",
+      "quoteProgress": "function/3",
+      "raterOrigins": "function/1",
+      "ratersFor": "function/0",
+      "ratersSaid": "function/0",
+      "stopScreen": "function/2"
+    },
+    "src/carriers/amwins.js": {
+      "amwins": "Object:b49278dcb965b4f2"
+    },
+    "src/carriers/geico-pa.js": {
+      "geicoAgeFirstLicensed": "function/1",
+      "geicoAnnualMileageBand": "function/1",
+      "geicoAnnualMileageChoice": "function/1",
+      "geicoEducationChoice": "function/1",
+      "geicoEmploymentChoice": "function/1",
+      "geicoOwnershipLength": "function/1",
+      "geicoPa": "Object:e5b98f856c98fdf8",
+      "geicoPriorBiChoice": "function/1",
+      "geicoPriorYearsChoice": "function/1",
+      "geicoProviderChoice": "function/1",
+      "hadInsuranceLast30Days": "function/1",
+      "policyExpiration": "function/1",
+      "substantialLicenseHistory": "function/1"
+    },
+    "src/carriers/geico.js": {
+      "geico": "Object:4f120e8a4f1df646"
+    },
+    "src/carriers/progressive-pa.js": {
+      "progressivePa": "Object:e31d41d9f62a6340"
+    },
+    "src/carriers/progressive.js": {
+      "progressive": "Object:3c0976dfb6959cb7"
+    },
+    "src/concepts.js": {
+      "CONCEPTS": "Object:b547d417fc32e0de"
+    },
+    "src/content/carriers/amwins.js": {},
+    "src/content/carriers/geico-pa.js": {},
+    "src/content/carriers/geico.js": {},
+    "src/content/carriers/progressive-pa.js": {},
+    "src/content/carriers/progressive.js": {},
+    "src/content/field-key.js": {},
+    "src/content/page-press.js": {
+      "notImportableInNode": "ReferenceError: document is not defined"
+    },
+    "src/content/recorder.js": {
+      "notImportableInNode": "ReferenceError: addEventListener is not defined"
+    },
+    "src/content/trace.js": {},
+    "src/fill-watch.js": {
+      "createFillWatch": "function/1",
+      "watchedRun": "function/1"
+    },
+    "src/intake-forms.js": {
+      "INTAKE_FORMS": "array:7cdd3a111199a5c8",
+      "detectIntakeForm": "function/1",
+      "readIntake": "function/1"
+    },
+    "src/intake-source.js": {
+      "sourceFields": "function/1",
+      "sourcePlace": "function/2"
+    },
+    "src/intake.js": {
+      "readIntakeFields": "function/2",
+      "readIntakePlaces": "function/2"
+    },
+    "src/kept-work.js": {
+      "KEPT_WORK_MS": "number:86400000",
+      "KEPT_WORK_PREFIX": "string:\"keptWork:\"",
+      "checksOn": "function/2",
+      "keptFresh": "function/1",
+      "keptWorkOf": "function/2",
+      "pruneKeptWork": "function/1"
+    },
+    "src/kit/actions.js": {
+      "COVERED": "string:\"something on the page is open over Continue: close it, then fill again\"",
+      "COVERED_HELPER": "string:\"something on the page is open over it\"",
+      "NEVER_ADVANCE": "RegExp:adf2712352eec764",
+      "NEVER_CLICK": "RegExp:e72d64c85387dbda",
+      "advanceAmbiguity": "function/1",
+      "agentPress": "function/0",
+      "closedSection": "function/1",
+      "coveredBy": "function/1",
+      "downloadLinkUrl": "function/1",
+      "findAdvanceButton": "function/1",
+      "findButton": "function/1",
+      "insideOf": "function/2",
+      "isNear": "function/3",
+      "pressButton": "function/1"
+    },
+    "src/kit/adapter.js": {
+      "INTERRUPTED": "string:\"the agent interrupted filling\"",
+      "NO_ADAPTER": "Object:fbc6e57ee2654e6f",
+      "adapter": "function/0",
+      "closestOwn": "function/2",
+      "currentPage": "function/0",
+      "dataName": "function/1",
+      "fieldRef": "function/1",
+      "isBeat": "function/2",
+      "noteOwnAction": "function/0",
+      "pageAt": "function/1",
+      "pageBusy": "function/0",
+      "partsUndefined": "function/0",
+      "pause": "function/1",
+      "perfNow": "function/0",
+      "premiumReady": "function/0",
+      "ratesStale": "function/0",
+      "recentRequests": "array:4f53cda18c2baa0c",
+      "requestSentSince": "function/1",
+      "setAdapterHooks": "function/1",
+      "setComponentPrefix": "function/1",
+      "settle": "function/0",
+      "stopWaitsWhen": "function/1",
+      "tallyWaits": "function/0",
+      "waitsStopped": "function/0",
+      "waitsTallied": "function/0",
+      "watchRequests": "function/0",
+      "watchingRequests": "function/0",
+      "withAdapter": "function/2"
+    },
+    "src/kit/apply.js": {
+      "AFTER_WAIT_QUIET_MS": "number:800",
+      "AGENT_PRESSED": "string:\"you clicked a button during the fill: Continue is yours\"",
+      "BUDGET_HALT": "string:\"The fill ran for 5 minutes and stopped there: check the page, then fill again.\"",
+      "CONTINUE_REFUSED": "string:\"the page did not accept Continue: check its message\"",
+      "FILL_BUDGET_MS": "number:300000",
+      "KEPT_WATCH_MS": "number:15000",
+      "LOAD_HALT": "string:\"The page was still loading after a minute: wait for it, then fill again.\"",
+      "LOAD_MS": "number:60000",
+      "LOAD_QUIET_MS": "number:1000",
+      "LOAD_RESULT_MS": "number:20000",
+      "NOTHING_LEFT": "string:\"nothing left for you on the page\"",
+      "ONCE_UNVERIFIED": "string:\"it was clicked, but the page showed no current premium afterwards. Check the page and click Recalculate yourself: the fill clicks it once a quote.\"",
+      "RESET_QUIET_MS": "number:1000",
+      "TYPING_WAIT_MS": "number:10000",
+      "WAIT_MS": "number:8000",
+      "WAIT_ROUND_MS": "number:400",
+      "agreesWith": "function/2",
+      "apply": "function/2",
+      "assign": "function/2",
+      "businessNameKey": "function/1",
+      "drivers": "array:87be04c287c7181b",
+      "exceedsTarget": "function/2",
+      "extraRowKeys": "Map:c0d2a7776c88211d",
+      "heldFormNote": "function/1",
+      "holdingCondition": "function/3",
+      "looseMatch": "function/2",
+      "looseNote": "function/2",
+      "matchHow": "function/2",
+      "matchOption": "function/2",
+      "moneyTokens": "function/1",
+      "noMatch": "function/2",
+      "summaryAccepted": "function/2",
+      "uniqueBusinessNames": "function/1",
+      "unitName": "function/1",
+      "unitNoun": "function/1",
+      "unmatchedRowNote": "function/1",
+      "unpicked": "WeakMap:44136fa355b3678a",
+      "waitedOut": "WeakSet:44136fa355b3678a",
+      "waitedOutUndrawn": "WeakMap:44136fa355b3678a",
+      "witnessName": "function/1"
+    },
+    "src/kit/capture.js": {
+      "CAPTURE_OPTIONS": "number:250",
+      "capture": "function/1",
+      "captureOptions": "function/2",
+      "decisionSnapshot": "function/0",
+      "listOwner": "function/1",
+      "present": "function/1",
+      "readBack": "function/1",
+      "withoutTyped": "function/2"
+    },
+    "src/kit/cursor.js": {
+      "fill": "function/1",
+      "getRunning": "function/0",
+      "progress": "function/0",
+      "resolveItems": "function/2",
+      "stop": "function/0",
+      "stopRun": "function/1"
+    },
+    "src/kit/dom.js": {
+      "ADDRESS_SEARCH": "string:\"input[type=search][aria-autocomplete=list][aria-controls]:not(.select2-search__field)\"",
+      "CONTROL_SELECTOR": "string:\"input:not([type=hidden]), select, textarea\"",
+      "REVIEW_LISTS": "array:8346f6e38f3ad148",
+      "SKIP_INPUT_TYPES": "Set:b897ac8e972e5f6e",
+      "VEHICLE_LABEL": "RegExp:920a5b99d63662d6",
+      "addStopSteps": "function/1",
+      "barStep": "function/0",
+      "buttonText": "function/1",
+      "byId": "function/2",
+      "collectControls": "function/0",
+      "controlOf": "function/3",
+      "countControls": "function/1",
+      "cssPath": "function/1",
+      "deepQueryAll": "function/2",
+      "describe": "function/1",
+      "drawnParent": "function/1",
+      "fieldKey": "function/1",
+      "getControlReads": "function/0",
+      "getHiddenOk": "function/0",
+      "getKnownStopSteps": "function/0",
+      "hasOptions": "function/1",
+      "hasValue": "function/1",
+      "hiddenKeys": "function/1",
+      "hostDisabled": "function/1",
+      "invalidControl": "function/1",
+      "isRequired": "function/2",
+      "isVisible": "function/1",
+      "keyIndex": "function/1",
+      "labelFor": "function/1",
+      "legendHolder": "function/1",
+      "legendWords": "function/1",
+      "optionOn": "function/1",
+      "optionsOf": "function/1",
+      "otherStep": "function/1",
+      "radioGroupLabel": "function/2",
+      "radioHost": "function/1",
+      "rated": "function/1",
+      "receipt": "function/0",
+      "safeMatches": "function/2",
+      "sectionOf": "function/1",
+      "selectedText": "function/1",
+      "setHiddenOk": "function/1",
+      "setNativeValue": "function/2",
+      "shadowOf": "function/1",
+      "shownControl": "function/2",
+      "shownNow": "function/1",
+      "signature": "function/0",
+      "slotText": "function/2",
+      "stepBars": "function/0",
+      "stepIs": "function/1",
+      "stepKey": "function/0",
+      "stopStepOn": "function/1",
+      "textFor": "function/2",
+      "textOutsideControls": "function/1",
+      "textValue": "function/1",
+      "withoutCalendar": "function/1"
+    },
+    "src/kit/drivers/address.js": {
+      "createAddressDriver": "function/1"
+    },
+    "src/kit/drivers/select2.js": {
+      "createSelect2Drivers": "function/1"
+    },
+    "src/kit/guard.js": {
+      "BUTTON_HALT": "string:\"You clicked a button that changed the page during filling. Review before resuming.\"",
+      "EDIT_HALT": "string:\"An agent edit interrupted filling. Review before resuming.\"",
+      "EDIT_HALT_ANSWERS": "string:\"an agent edit interrupted applying the answers; review the page, then request fresh suggestions\"",
+      "STEP_UNREAD_HALT": "string:\"The step on screen could not be read (the progress bar and the page title disagree): fill again once the page settles.\"",
+      "STOP_HALT": "string:\"You stopped the fill. Nothing more was filled or clicked.\"",
+      "STOP_STEP_HALT": "string:\"This step is yours: nothing is filled or clicked here.\"",
+      "TYPING_MS": "number:1500",
+      "activeNow": "function/0",
+      "answerEdits": "function/0",
+      "focusedControl": "function/0",
+      "getAnswerEditSession": "function/0",
+      "guardEdits": "function/1",
+      "typingElsewhere": "function/1",
+      "watchTyping": "function/0"
+    },
+    "src/kit/locator.js": {
+      "createLocator": "function/1",
+      "ruleRegex": "function/1"
+    },
+    "src/kit/marks.js": {
+      "BANNER_ID": "string:\"rater-autofill-ai-banner\"",
+      "COLORS": "Object:ab624c591ae9d02f",
+      "MARK": "string:\"data-rater-autofill\"",
+      "SOLID_MARKS": "Set:465d0f13aa0046e9",
+      "aiBanner": "function/1",
+      "clear": "function/0",
+      "highlightTargets": "function/1",
+      "mark": "function/3",
+      "markKey": "function/2",
+      "reveal": "function/2"
+    },
+    "src/kit/pagekit.js": {},
+    "src/kit/rename-shape.js": {
+      "RENAME_SHAPE_MAX": "number:80",
+      "isRenameShape": "function/1",
+      "renameShape": "function/1"
+    },
+    "src/kit/text.js": {
+      "STATE_NAMES": "Object:0ef84ea5dacc833e",
+      "humanize": "function/1",
+      "isPlaceholderOption": "function/1",
+      "loose": "function/1",
+      "multiValue": "function/1",
+      "oneLine": "function/1",
+      "sleep": "function/1",
+      "squash": "function/1"
+    },
+    "src/kit/trace.js": {
+      "isTracing": "function/0",
+      "kitTrace": "function/1",
+      "setTracing": "function/1",
+      "traceReset": "function/0",
+      "traceTail": "function/0"
+    },
+    "src/kit/units.js": {
+      "getFillUnits": "function/0",
+      "listed": "function/1",
+      "makePager": "function/3",
+      "setFillUnits": "function/1",
+      "setKnownUnitMarkers": "function/1",
+      "unitFormsNow": "function/0",
+      "unitFormsOf": "function/2",
+      "unitList": "function/2",
+      "unitListsNow": "function/0"
+    },
+    "src/normalize.js": {
+      "KNOWN_FIELDS": "Set:cbf88f5d68d72720",
+      "MARITAL_FIELDS": "array:cc65170c00589a15",
+      "NTL_CARGO_MESSAGE": "string:\"NTL and cargo both asked for. The motor carrier usually covers cargo: confirm with the client, or set Cargo to No.\"",
+      "NTL_FORM_MESSAGE": "string:\"Auto liability is Non-Trucking, so Non-trucking liability is set to Yes. On Progressive, with cargo or general liability too, the rest of Rates is yours.\"",
+      "NTL_PRIMARY_MESSAGE": "string:\"Both non-trucking liability (NTL) and primary auto liability asked for. Confirm which one; until then USDOT and filings questions are yours.\"",
+      "NTL_RATES": "string:\"On Progressive, with cargo or general liability too, the rest of Rates is yours.\"",
+      "NTL_WORDS": "RegExp:db401630e6786ad2",
+      "ROWS": "array:f6bd10506e9a4dae",
+      "UNKNOWN_INTAKE_ERROR": "string:\"This PDF doesn't look like the TNI Commercial Quote Application (its form fields don't match).\"",
+      "cdlAnswer": "function/1",
+      "cdlStandard": "function/1",
+      "checkHolds": "function/3",
+      "insurerTenure": "function/1",
+      "intakeNotes": "function/1",
+      "isCommercialAutoIntake": "function/1",
+      "isLongHaul": "function/1",
+      "noNumberEdit": "function/2",
+      "nonTruckingAnswer": "function/1",
+      "normalizeIntake": "function/1",
+      "ntlCheckMessage": "function/1",
+      "ntlDotFilingsHold": "function/1",
+      "ntlFilingsMessage": "function/1",
+      "ntlHeld": "function/1",
+      "ntlHoldOr": "function/1",
+      "ntlMention": "function/1",
+      "ntlNoDotFilings": "function/1",
+      "ntlUndecided": "function/1",
+      "ntlWithCargo": "function/1",
+      "ntlWithPrimary": "function/1",
+      "ownershipFromNotes": "function/1",
+      "parseEdit": "function/2",
+      "parseLimitDeductible": "function/1",
+      "parseRadius": "function/1",
+      "rederive": "function/2",
+      "tenureBand": "function/2",
+      "yearsInBusinessFromNotes": "function/2"
+    },
+    "src/plan.js": {
+      "AGENT_SOURCES": "array:ead96e8e3998ddf9",
+      "SOURCES": "array:0486b8a143835175",
+      "buildPlan": "function/2",
+      "redactionTerms": "function/1",
+      "reviewWarn": "function/2",
+      "supportedClass": "function/2"
+    },
+    "src/premium.js": {
+      "PREMIUM_EVENT": "string:\"quote_premium\"",
+      "notePremium": "function/1",
+      "premiumHere": "function/3",
+      "readPremium": "function/1"
+    },
+    "src/product-parts.js": {
+      "fieldInfo": "function/2",
+      "partsOf": "function/1",
+      "rederive": "function/3",
+      "sectionsOf": "function/1"
+    },
+    "src/products.js": {
+      "DEFAULT_PRODUCT": "string:\"commercial-auto\"",
+      "PRODUCTS": "array:8fea06dc4f26a045",
+      "productOf": "function/1"
+    },
+    "src/products/personal-auto/answers.js": {
+      "EXCLUDED_WORD": "RegExp:d10e959761e9cd85",
+      "EXTRA_RESIDENTS": "RegExp:37dcbfa4d9306cb4",
+      "INCIDENT_NOTES": "RegExp:6e3eba7950160263",
+      "MILITARY_NOTES": "RegExp:b53521abfebfd349",
+      "NON_LICENSE_WORD": "RegExp:0c108b7bee6a43cc",
+      "RIDESHARE_OR_DELIVERY": "RegExp:d9efe61edfc718fb",
+      "SR22_NOTES": "RegExp:d1a08077042d1ad9",
+      "addressMonths": "function/1",
+      "commuteDaysValue": "function/1",
+      "commuteMilesValue": "function/1",
+      "dashedPhone": "function/1",
+      "driverAt": "function/2",
+      "driverFirstMiddle": "function/1",
+      "driverLooksExcluded": "function/2",
+      "exactDurationMonths": "function/1",
+      "insuredDriver": "function/1",
+      "isValidLicenseNumber": "function/1",
+      "normalizeDeductible": "function/1",
+      "notesOf": "function/1",
+      "orderedDrivers": "function/1",
+      "parseAnnualMiles": "function/1",
+      "parseNonEmployedCategory": "function/1",
+      "parseSplitLiability": "function/1",
+      "parseVehicleUse": "function/1",
+      "recentlyMoved": "function/1",
+      "resolveVehicleDeductible": "function/3",
+      "stateFullName": "function/1",
+      "stripGlassDeductible": "function/1",
+      "todayMmDdYyyy": "function/0",
+      "vehicleAt": "function/2"
+    },
+    "src/products/personal-auto/form.js": {
+      "DRIVER_ROWS": "array:f5baf0e4336fd53b",
+      "FIELDS": "Set:74fcf520da95af4d",
+      "LIENHOLDER_ROWS": "array:49a64717d5d4cb19",
+      "OLD_FIELDS": "Object:bdaa77cf3e960805",
+      "VEHICLE_ROWS": "array:f6bd10506e9a4dae",
+      "fieldsOf": "function/1",
+      "formVersion": "function/1"
+    },
+    "src/products/personal-auto/index.js": {
+      "PERSONAL_AUTO_FORM": "Object:9dc8a53698f05916",
+      "PERSONAL_AUTO_PARTS": "Object:65934ffde633a47a"
+    },
+    "src/products/personal-auto/read.js": {
+      "UNKNOWN_FORM_ERROR": "string:\"This PDF doesn't look like the TNI Personal Auto Insurance Quote Application. Make sure you selected the fillable intake PDF.\"",
+      "readPersonalAuto": "function/1",
+      "splitLicense": "function/1",
+      "splitNameAndBirth": "function/1"
+    },
+    "src/products/personal-auto/sections.js": {
+      "SECTIONS": "array:05feedbb3f51d5f9",
+      "fieldInfo": "function/1"
+    },
+    "src/quote-state.js": {
+      "quoteStatePick": "function/3",
+      "stateCode": "function/1",
+      "stateMismatch": "function/2"
+    },
+    "src/rates.js": {
+      "RATES_STALE": "RegExp:dbe58ad20d07d346"
+    },
+    "src/recording.js": {
+      "RECORDING_VERSION": "number:2",
+      "canRecord": "function/1",
+      "newManifest": "function/1",
+      "recordingFiles": "function/2",
+      "recordingId": "function/2",
+      "stampEvents": "function/1"
+    },
+    "src/redaction.js": {
+      "hasPrivateOptions": "function/1",
+      "redactionPattern": "function/1",
+      "sanitizeFieldLabel": "function/2",
+      "scrubPatterns": "function/1"
+    },
+    "src/resolution.js": {
+      "LIST_STATUS": "Object:ae628eb65d79b68f",
+      "agentsAlone": "function/1",
+      "isStandard": "function/2",
+      "itemResolution": "function/3",
+      "resolutionOf": "function/1",
+      "stepResolution": "function/1"
+    },
+    "src/restricted.js": {
+      "NEVER_ADVANCE": "RegExp:adf2712352eec764",
+      "NEVER_CLICK": "RegExp:e72d64c85387dbda",
+      "cleanAdvanceLabel": "function/1"
+    },
+    "src/rules.js": {
+      "GENERIC_RULES": "array:bec4916b777c04a5"
+    },
+    "src/schema.js": {
+      "NOT_ON_INTAKE": "Set:3e176202e69f3945",
+      "SECTIONS": "array:5d16c1934417c5aa",
+      "fieldInfo": "function/1"
+    },
+    "src/shared/address-verify.js": {
+      "VERIFY_TIMEOUT_MS": "number:2500",
+      "verifyAddress": "function/3"
+    },
+    "src/shared/address.js": {
+      "mergeStandardizedAddress": "function/3",
+      "parseAddress": "function/1",
+      "readGaraging": "function/1",
+      "streetLine": "function/2",
+      "streetMatchTokens": "function/1",
+      "streetParts": "function/1",
+      "streetWithUnit": "function/1",
+      "unitParts": "function/1",
+      "zip5": "function/1",
+      "zipNote": "function/1",
+      "zipValue": "function/1"
+    },
+    "src/shared/parse.js": {
+      "clean": "function/1",
+      "cleanMultiline": "function/1",
+      "parseLicense": "function/1",
+      "plainLicense": "function/1",
+      "splitName": "function/2",
+      "toDate": "function/1",
+      "toInt": "function/1",
+      "toMoney": "function/1",
+      "toPhone": "function/1",
+      "toYear": "function/1",
+      "toYears": "function/1",
+      "vinProblem": "function/1",
+      "vinUnreadable": "function/1",
+      "yesNo": "function/1"
+    },
+    "src/shared/record-paths.js": {
+      "get": "function/2",
+      "listOf": "function/1",
+      "set": "function/3"
+    },
+    "src/standards.js": {
+      "STANDARDS": "Object:c043eec3881cc359",
+      "STANDARD_IDS": "Object:e71a9adbc4fb571e",
+      "usd": "function/1",
+      "usdK": "function/1"
+    },
+    "src/states.js": {
+      "STATES": "Object:783dcc3fe984e124"
+    },
+    "src/storage-version.js": {
+      "MIGRATIONS": "array:3430546b7a2bfd48",
+      "STORAGE_VERSION": "number:1",
+      "STORAGE_VERSION_KEY": "string:\"storageVersion\"",
+      "migrateStorage": "function/1"
+    },
+    "src/tab-mark.js": {
+      "CLOSE_GRACE": "number:5000",
+      "MARKS": "Object:6735c923da1fc7b6",
+      "TURN_DELAY": "number:1500",
+      "createTabMarker": "function/1",
+      "markFor": "function/1"
+    },
+    "src/units.js": {
+      "advanceFor": "function/1",
+      "unitExtraRowsItem": "function/3",
+      "unitListSpecs": "function/2",
+      "unitMissing": "function/2",
+      "unitMissingItem": "function/3",
+      "unitToAdd": "function/4"
+    },
+    "src/usage-schema.js": {
+      "COMMON": "array:0b9f955897929d04",
+      "EVENT_FIELDS": "Object:45182564145871b5",
+      "ID_LIKE": "RegExp:b72b8d589c0762ad",
+      "LIMIT": "RegExp:ee70b59443990dbd",
+      "PROFILE_UNITS": "number:50",
+      "SCHEMA_VERSION": "number:14"
+    },
+    "src/usage.js": {
+      "FILL_FIELD_OPTIONS": "number:250",
+      "ID_LIKE": "RegExp:b72b8d589c0762ad",
+      "LIMIT": "RegExp:ee70b59443990dbd",
+      "LOG_KEY": "string:\"usageLog\"",
+      "MAX_EVENTS": "number:20000",
+      "PROFILE_UNITS": "number:50",
+      "RULE_CARRIERS": "array:80109c88e8a73164",
+      "RULE_FILES": "array:80a31de10b183c7b",
+      "STEP_MAX": "number:120",
+      "agentSettingsEvent": "function/0",
+      "aiAuditEvent": "function/1",
+      "ambiguousContinue": "function/1",
+      "carrierRuleFiles": "function/1",
+      "checkDismissedEvent": "function/1",
+      "clientErrorEvent": "function/1",
+      "compareText": "function/2",
+      "fieldChangeEvent": "function/2",
+      "fillEvents": "function/2",
+      "intakeProfile": "function/1",
+      "intakeSummary": "function/3",
+      "knownStep": "function/2",
+      "loggedTimeline": "function/3",
+      "matchIntake": "function/2",
+      "normalizeForMatch": "function/1",
+      "platformOf": "function/0",
+      "redactor": "function/1",
+      "sha256Hex": "function/1",
+      "tidyLabel": "function/1",
+      "waitSummary": "function/1"
+    },
+    "src/util.js": {
+      "CARGO_DEDUCTIBLE_NOTE": "string:\"The intake gives a cargo limit but no deductible: choose the cargo limit and deductible yourself (the deductible is usually $1,000 or $2,500).\"",
+      "CARS": "RegExp:ccce620328f175b1",
+      "CAR_PARTS": "RegExp:cefe8b7183a1839e",
+      "GENERAL_FREIGHT": "RegExp:c41b1729c0fff425",
+      "GL_OIL_GAS": "Object:66b89fad066303e5",
+      "HAZ_HAUL": "RegExp:a6747d9b0048ca1c",
+      "INTERCHANGE_TRAILERS": "string:\"1\"",
+      "STATES": "Object:783dcc3fe984e124",
+      "carPartsMixed": "function/1",
+      "carPartsMixedNote": "function/1",
+      "cargoCommodity": "function/1",
+      "companyName": "function/1",
+      "companyStructure": "function/1",
+      "companyStructureNote": "function/1",
+      "companyStructureWarn": "function/1",
+      "glAnswer": "function/1",
+      "glRequested": "function/1",
+      "glUnrequested": "function/1",
+      "haulsCarParts": "function/1",
+      "haulsGeneralFreight": "function/1",
+      "interchangeLimitNote": "function/3",
+      "interchangeLimitPick": "function/2",
+      "interchangeLimitRaised": "function/3",
+      "interchangeLimitSource": "function/2",
+      "interchangeRequested": "function/1",
+      "interchangeTrailerType": "function/2",
+      "interchangeTrailerTypes": "function/1",
+      "interchangeTypeSaid": "function/3",
+      "interchangeUnrequested": "function/1",
+      "noCargoDeductible": "function/1",
+      "noPriorInsurance": "function/1",
+      "noProofOfPrior": "function/1",
+      "oilGasNote": "function/1",
+      "otherNotes": "function/1",
+      "priorInsuranceAssumed": "function/1",
+      "priorPolicyCurrent": "function/1",
+      "priorPolicyExpired": "function/1",
+      "priorPolicyExpiredBy": "function/1",
+      "priorPolicyNotAuto": "function/1",
+      "quotedCarrierPolicy": "function/2",
+      "quotedCarriersOf": "function/1",
+      "sameCarrier": "function/2",
+      "untypedCarrierPolicy": "function/2"
+    },
+    "src/whats-new.js": {
+      "WHATS_NEW": "Object:584e3a673010c658",
+      "WHATS_NEW_LINE_MAX": "number:80",
+      "compareVersions": "function/2",
+      "whatsNewSince": "function/2"
+    }
+  },
+  "envVars": {
+    "scripts/daily-issue.mjs": [
+      "DEFAULT_BRANCH"
+    ],
+    "scripts/daily.mjs": [
+      "DEFAULT_BRANCH"
+    ],
+    "scripts/extension-e2e.mjs": [
+      "E2E_CHANNEL",
+      "E2E_DEFAULTS",
+      "E2E_EXT_DIR"
+    ],
+    "scripts/lib/bitrix.mjs": [
+      "RATER_BITRIX_WEBHOOK"
+    ],
+    "scripts/lib/central.mjs": [
+      "RATER_ADMIN_TOKEN",
+      "RATER_SERVER",
+      "RATER_TOKEN"
+    ],
+    "scripts/rule-proposals.mjs": [
+      "OPENAI_API_KEY"
+    ],
+    "scripts/schema-gate.mjs": [
+      "GITHUB_ACTIONS",
+      "SCHEMA_GATE_EVERY_MS"
+    ],
+    "server/index.mjs": [
+      "DATA_DIR",
+      "GOOGLE_ADDRESS_KEY",
+      "HOST",
+      "OPENAI_API_KEY",
+      "PORT",
+      "RATER_ADDRESS_DAILY_LIMIT",
+      "RATER_ADMIN_TOKEN",
+      "RATER_CLIENT_IP_HEADER",
+      "RATER_DASHBOARD_TOKEN",
+      "RATER_DECISIONS_DAILY_LIMIT",
+      "RATER_DECISIONS_DAILY_TOKENS",
+      "RATER_EXTENSION_IDS",
+      "RATER_LUNA_DAILY_LIMIT",
+      "RATER_LUNA_DAILY_TOKENS",
+      "RATER_MIN_FREE_MB",
+      "RATER_TEST_INTAKES",
+      "RATER_TOKEN"
+    ]
+  },
+  "cliFlags": {
+    ".claude/skills/verify-tni-rater/scripts/doctor.mjs": [
+      "--name-only",
+      "--porcelain"
+    ],
+    "scripts/ai-cases.mjs": [
+      "--json",
+      "--out",
+      "--short",
+      "--since",
+      "--tests"
+    ],
+    "scripts/ai-eval.mjs": [
+      "--cases",
+      "--live",
+      "--names-cases",
+      "--notes-cases",
+      "--out",
+      "--provider",
+      "--replay",
+      "--responses",
+      "--score"
+    ],
+    "scripts/ai-score.mjs": [
+      "--against",
+      "--json",
+      "--max-drop",
+      "--out",
+      "--save",
+      "--since",
+      "--tests"
+    ],
+    "scripts/amwins-mock.mjs": [
+      "--headed",
+      "--no-batch",
+      "--reversed"
+    ],
+    "scripts/answer-key-sheet.mjs": [
+      "--intakes",
+      "--key",
+      "--out",
+      "--tests"
+    ],
+    "scripts/bakeoff-score.mjs": [
+      "--details"
+    ],
+    "scripts/benchmark.mjs": [
+      "--against",
+      "--intakes",
+      "--key",
+      "--out",
+      "--save",
+      "--tests"
+    ],
+    "scripts/build-layouts.mjs": [
+      "--out"
+    ],
+    "scripts/captures.mjs": [
+      "--out"
+    ],
+    "scripts/concepts.mjs": [
+      "--check"
+    ],
+    "scripts/coverage.mjs": [
+      "--json",
+      "--md"
+    ],
+    "scripts/daily-issue.mjs": [
+      "--body-file",
+      "--branch",
+      "--description",
+      "--failed",
+      "--force",
+      "--json",
+      "--label",
+      "--limit",
+      "--post",
+      "--state",
+      "--status",
+      "--title",
+      "--workflow"
+    ],
+    "scripts/daily.mjs": [
+      "--abbrev-ref",
+      "--absolute-git-dir",
+      "--count",
+      "--data",
+      "--git-common-dir",
+      "--left-right",
+      "--quiet",
+      "--short"
+    ],
+    "scripts/deploy-server.mjs": [
+      "--ci",
+      "--dry-run",
+      "--porcelain",
+      "--quiet",
+      "--service",
+      "--short",
+      "--untracked-files=all"
+    ],
+    "scripts/e2e.mjs": [
+      "--fixtures",
+      "--headed",
+      "--renumber",
+      "--update"
+    ],
+    "scripts/extension-e2e.mjs": [
+      "--disable-extensions-except=${ext}",
+      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
+      "--load-extension=${ext}",
+      "--no-proxy-server"
+    ],
+    "scripts/geico-fixture.mjs": [
+      "--check",
+      "--dry-run",
+      "--from",
+      "--git-common-dir",
+      "--path-format=absolute"
+    ],
+    "scripts/geico-mock.mjs": [
+      "--headed"
+    ],
+    "scripts/geico-pa-mock.mjs": [
+      "--headed"
+    ],
+    "scripts/intake-mocks.mjs": [
+      "--headed",
+      "--lookup-check"
+    ],
+    "scripts/learn-rules.mjs": [
+      "--json",
+      "--min",
+      "--out",
+      "--rules",
+      "--tests",
+      "--threshold"
+    ],
+    "scripts/ledger.mjs": [
+      "--json",
+      "--label",
+      "--last",
+      "--ledger",
+      "--limit",
+      "--main",
+      "--out",
+      "--repo",
+      "--search",
+      "--since",
+      "--state",
+      "--tests"
+    ],
+    "scripts/lib/ai-score.mjs": [
+      "--save"
+    ],
+    "scripts/lib/control-center/actions.mjs": [
+      "--bitrix",
+      "--data",
+      "--dry-run",
+      "--no-pull",
+      "--out",
+      "--post",
+      "--since",
+      "--tests",
+      "--warehouse"
+    ],
+    "scripts/lib/control-center/center.mjs": [
+      "--offline"
+    ],
+    "scripts/lib/control-center/github.mjs": [
+      "--json",
+      "--limit",
+      "--state"
+    ],
+    "scripts/lib/daily-run.mjs": [
+      "--failed",
+      "--failed-step",
+      "--log",
+      "--md",
+      "--no-pull",
+      "--out",
+      "--post",
+      "--review",
+      "--server",
+      "--server-note",
+      "--since",
+      "--summary",
+      "--until"
+    ],
+    "scripts/lib/ledger.mjs": [
+      "--ancestry-path",
+      "--format=%H",
+      "--is-ancestor",
+      "--quiet",
+      "--reverse",
+      "--verify"
+    ],
+    "scripts/lib/package.mjs": [
+      "--porcelain",
+      "--short=10"
+    ],
+    "scripts/lib/recording.mjs": [
+      "--compare",
+      "--out"
+    ],
+    "scripts/lib/release.mjs": [
+      "--first-parent",
+      "--format=%H",
+      "--is-ancestor",
+      "--reverse"
+    ],
+    "scripts/logs-pull.mjs": [
+      "--allow-shrink"
+    ],
+    "scripts/luna-mock.mjs": [
+      "--disable-extensions-except=${ext}",
+      "--load-extension=${ext}"
+    ],
+    "scripts/package.mjs": [
+      "--label"
+    ],
+    "scripts/progressive-pa-mock.mjs": [
+      "--headed"
+    ],
+    "scripts/release-notes.mjs": [
+      "--before",
+      "--first-parent",
+      "--format=${LOG_FORMAT}",
+      "--out",
+      "--ref",
+      "--version"
+    ],
+    "scripts/replay.mjs": [
+      "--port"
+    ],
+    "scripts/review.mjs": [
+      "--all",
+      "--out",
+      "--since",
+      "--summary",
+      "--tests"
+    ],
+    "scripts/rule-proposals.mjs": [
+      "--json",
+      "--live",
+      "--max",
+      "--min",
+      "--out",
+      "--provider",
+      "--tests",
+      "--threshold"
+    ],
+    "scripts/schema-gate.mjs": [
+      "--wait"
+    ],
+    "scripts/server-check.mjs": [
+      "--md"
+    ],
+    "scripts/session.mjs": [
+      "--out"
+    ],
+    "scripts/skill-drift.mjs": [
+      "--format=%B",
+      "--name-only"
+    ],
+    "scripts/summarize-usage.mjs": [
+      "--json"
+    ],
+    "scripts/transitions.mjs": [
+      "--out"
+    ],
+    "scripts/warehouse.mjs": [
+      "--bitrix",
+      "--out",
+      "--porcelain",
+      "--tests",
+      "--untracked-files=no"
+    ],
+    "scripts/weekly-signals.mjs": [
+      "--all",
+      "--intakes",
+      "--json",
+      "--key",
+      "--out",
+      "--since",
+      "--tests"
+    ]
+  },
+  "routes": {
+    "server/dashboard.mjs": [
+      "/dashboard/sales"
+    ],
+    "server/index.mjs": [
+      "/dashboard",
+      "/dashboard/sales",
+      "/privacy",
+      "/v1/address",
+      "/v1/days",
+      "/v1/decisions",
+      "/v1/events",
+      "/v1/export",
+      "/v1/health",
+      "/v1/luna",
+      "/v1/sales"
+    ]
+  },
+  "npmScripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "test": "node --test \"test/*.test.mjs\" && vitest run --passWithNoTests",
+    "panel": "vite build",
+    "panel:watch": "vite build --watch",
+    "preview": "vite",
+    "lint": "oxlint",
+    "skills:drift": "node scripts/skill-drift.mjs",
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
+    "server": "node server/index.mjs",
+    "learn": "node scripts/learn-rules.mjs server-data",
+    "proposals": "node scripts/rule-proposals.mjs server-data",
+    "layouts": "node scripts/build-layouts.mjs server-data",
+    "transitions": "node scripts/transitions.mjs server-data",
+    "captures": "node scripts/captures.mjs layouts",
+    "recording": "node scripts/recording.mjs",
+    "session": "node scripts/session.mjs",
+    "summary": "node scripts/summarize-usage.mjs server-data",
+    "signals": "node scripts/weekly-signals.mjs server-data",
+    "ledger": "node scripts/ledger.mjs",
+    "concepts": "node scripts/concepts.mjs",
+    "replay": "node scripts/replay.mjs",
+    "bakeoff:score": "node scripts/bakeoff-score.mjs test/bakeoff/answer-key.json",
+    "package": "node scripts/package.mjs",
+    "review": "node scripts/review.mjs server-data",
+    "e2e": "node scripts/e2e.mjs",
+    "mock:amwins": "node scripts/amwins-mock.mjs",
+    "mock:geico": "node scripts/geico-mock.mjs",
+    "mock:geico-pa": "node scripts/geico-pa-mock.mjs",
+    "mock:progressive-pa": "node scripts/progressive-pa-mock.mjs",
+    "test:intakes": "node scripts/intake-mocks.mjs",
+    "mock:luna": "node scripts/luna-mock.mjs",
+    "ai:eval": "node scripts/ai-eval.mjs",
+    "ai:score": "node scripts/ai-score.mjs server-data",
+    "ai:cases": "node scripts/ai-cases.mjs server-data",
+    "e2e:extension": "node scripts/extension-e2e.mjs",
+    "pull": "node scripts/logs-pull.mjs",
+    "daily": "node scripts/daily.mjs",
+    "deploy:server": "node scripts/deploy-server.mjs",
+    "push-logs": "node scripts/logs-push.mjs",
+    "coverage": "node scripts/coverage.mjs server-data",
+    "benchmark": "node scripts/benchmark.mjs server-data",
+    "warehouse": "node scripts/warehouse.mjs",
+    "bitrix": "node scripts/bitrix-pull.mjs",
+    "push-sales": "node scripts/sales-push.mjs",
+    "cc": "node scripts/control-center.mjs",
+    "cc:tui": "node scripts/control-center-tui.mjs",
+    "key:sheet": "node scripts/answer-key-sheet.mjs server-data",
+    "fixtures:progressive": "node scripts/refresh-fixtures.mjs"
+  },
+  "bin": null,
+  "manifest": {
+    "manifest_version": 3,
+    "name": "TNI Rater Autofill",
+    "version": "0.9.50",
+    "description": "Fills Progressive, AmWINS and GEICO quotes from a TNI quote application PDF, with AI tips for questions left to the agent.",
+    "minimum_chrome_version": "140",
+    "icons": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    },
+    "permissions": [
+      "sidePanel",
+      "scripting",
+      "storage",
+      "unlimitedStorage"
+    ],
+    "host_permissions": [
+      "https://*.foragentsonly.com/*",
+      "https://*.progressive.com/*",
+      "https://*.geico.com/*",
+      "https://*.amwinsadmittedplacement.com/*",
+      "https://api.openai.com/*",
+      "https://usage-server-production.up.railway.app/*",
+      "http://localhost/*",
+      "http://127.0.0.1/*"
+    ],
+    "background": {
+      "service_worker": "background.js",
+      "type": "module"
+    },
+    "storage": {
+      "managed_schema": "src/managed-schema.json"
+    },
+    "side_panel": {
+      "default_path": "sidepanel/sidepanel.html"
+    },
+    "action": {
+      "default_title": "Open Rater Autofill",
+      "default_icon": {
+        "16": "icons/icon-16.png",
+        "32": "icons/icon-32.png"
+      }
+    },
+    "commands": {
+      "capture-page": {
+        "suggested_key": {
+          "default": "Alt+Shift+C"
+        },
+        "description": "Capture the quote page's layout (with the side panel open)"
+      },
+      "record-toggle": {
+        "suggested_key": {
+          "default": "Alt+Shift+R"
+        },
+        "description": "Start or stop a developer recording (developer copies only)"
+      }
+    }
+  },
+  "managedSchema": {
+    "type": "object",
+    "properties": {
+      "serverUrl": {
+        "title": "Usage server",
+        "description": "The collection server's address (https://host). Empty: no server, export only. It must be at a host the extension's manifest allows (host_permissions). In an unpacked copy an agent's own setting under Settings, Advanced still wins; the store copy uses this server (else TNI's) and takes none of the agent's.",
+        "type": "string"
+      },
+      "serverToken": {
+        "title": "Upload token",
+        "description": "The upload token for that server (or for TNI's central server when no server is set). Never shown in the panel. In the store copy the agent can't set a token of their own.",
+        "type": "string"
+      },
+      "aiOn": {
+        "title": "Suggest answers",
+        "description": "Default for Settings, AI, Suggest answers. The agent can change it.",
+        "type": "boolean"
+      },
+      "lunaAuto": {
+        "title": "Put checked picks in",
+        "description": "Default for Settings, AI, Put checked picks in. The agent can change it.",
+        "type": "boolean"
+      },
+      "agent": {
+        "title": "Initials",
+        "description": "The agent's initials (1 to 6 letters or digits), for a computer one agent uses. The agent's own initials in Settings still win.",
+        "type": "string"
+      }
+    }
+  },
+  "sha256OfThis": "31ed4fad22b9e132d1941e781c8255ccc90faa35714a1c95e8b3f303f62ee93a"
+}

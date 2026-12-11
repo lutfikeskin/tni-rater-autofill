@@ -1,0 +1,592 @@
+{
+ "none-ready": {
+  "result": null,
+  "calls": []
+ },
+ "prefer-decisions-ok": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": true
+    }
+   ],
+   "tokensIn": 5,
+   "engine": "decisions"
+  },
+  "calls": [
+   [
+    "suggestWithDecisions",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ]
+  ]
+ },
+ "prefer-decisions-error-fallback": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": true
+    },
+    {
+     "key": "b",
+     "autoOk": false
+    },
+    {
+     "key": "c",
+     "autoOk": true,
+     "leave": true
+    }
+   ],
+   "tokensIn": 13,
+   "tokensOut": 2,
+   "promptHash": "ph",
+   "cachedTokens": 0,
+   "reasoningTokens": 0,
+   "cacheWriteTokens": 0,
+   "modelCalls": 1,
+   "engine": "fallback"
+  },
+  "calls": [
+   [
+    "suggestWithDecisions",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ]
+  ]
+ },
+ "prefer-decisions-error-fallback-no-usage": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": true
+    },
+    {
+     "key": "b",
+     "autoOk": false
+    },
+    {
+     "key": "c",
+     "autoOk": true,
+     "leave": true
+    }
+   ],
+   "tokensIn": 10,
+   "tokensOut": 2,
+   "promptHash": "ph",
+   "engine": "fallback"
+  },
+  "calls": [
+   [
+    "suggestWithDecisions",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ]
+  ]
+ },
+ "decisions-only": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": true
+    }
+   ],
+   "tokensIn": 5,
+   "engine": "decisions"
+  },
+  "calls": [
+   [
+    "suggestWithDecisions",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ]
+  ]
+ },
+ "primary-only": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": true
+    },
+    {
+     "key": "b",
+     "autoOk": false
+    },
+    {
+     "key": "c",
+     "autoOk": true,
+     "leave": true
+    }
+   ],
+   "tokensIn": 10,
+   "tokensOut": 2,
+   "promptHash": "ph"
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ]
+  ]
+ },
+ "no-auto-picks": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": false
+    }
+   ],
+   "tokensIn": 1
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ]
+  ]
+ },
+ "primary-no-suggestions": {
+  "result": {
+   "tokensIn": 1
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ]
+  ]
+ },
+ "stale-before-verify": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": true
+    },
+    {
+     "key": "b",
+     "autoOk": false
+    },
+    {
+     "key": "c",
+     "autoOk": true,
+     "leave": true
+    }
+   ],
+   "tokensIn": 10,
+   "tokensOut": 2,
+   "promptHash": "ph"
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "isStale",
+     "trace"
+    ]
+   ]
+  ]
+ },
+ "verified-agree": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": true,
+     "crossModelVerified": true
+    }
+   ],
+   "tokensIn": 14,
+   "tokensOut": 2,
+   "promptHash": "ph",
+   "cachedTokens": 0,
+   "reasoningTokens": 0,
+   "cacheWriteTokens": 0,
+   "modelCalls": 1,
+   "crossModelVerified": true
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "verifyWithDecisions",
+    4,
+    []
+   ]
+  ]
+ },
+ "verified-demoted-count": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": false
+    }
+   ],
+   "tokensIn": 10,
+   "tokensOut": 2,
+   "promptHash": "ph",
+   "cachedTokens": 0,
+   "reasoningTokens": 0,
+   "cacheWriteTokens": 0,
+   "modelCalls": 0,
+   "crossModelVerified": false
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "verifyWithDecisions",
+    4,
+    []
+   ]
+  ]
+ },
+ "verified-demoted-flag": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": false,
+     "crossModelVerified": false
+    }
+   ],
+   "tokensIn": 10,
+   "tokensOut": 2,
+   "promptHash": "ph",
+   "cachedTokens": 0,
+   "reasoningTokens": 0,
+   "cacheWriteTokens": 0,
+   "modelCalls": 0,
+   "crossModelVerified": false
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "verifyWithDecisions",
+    4,
+    []
+   ]
+  ]
+ },
+ "verified-no-suggestions": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": false,
+     "verified": false,
+     "crossModelVerified": false
+    },
+    {
+     "key": "b",
+     "autoOk": false
+    },
+    {
+     "key": "c",
+     "autoOk": false,
+     "leave": true,
+     "verified": false,
+     "crossModelVerified": false
+    }
+   ],
+   "tokensIn": 12,
+   "tokensOut": 2,
+   "promptHash": "ph",
+   "cachedTokens": 0,
+   "reasoningTokens": 0,
+   "cacheWriteTokens": 0,
+   "modelCalls": 0,
+   "crossModelVerified": false
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "verifyWithDecisions",
+    4,
+    []
+   ]
+  ]
+ },
+ "verify-unavailable-501": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": true
+    },
+    {
+     "key": "b",
+     "autoOk": false
+    },
+    {
+     "key": "c",
+     "autoOk": true,
+     "leave": true
+    }
+   ],
+   "tokensIn": 10,
+   "tokensOut": 2,
+   "promptHash": "ph"
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "verifyWithDecisions",
+    4,
+    []
+   ]
+  ]
+ },
+ "verify-unavailable-404": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": true
+    },
+    {
+     "key": "b",
+     "autoOk": false
+    },
+    {
+     "key": "c",
+     "autoOk": true,
+     "leave": true
+    }
+   ],
+   "tokensIn": 10,
+   "tokensOut": 2,
+   "promptHash": "ph"
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "verifyWithDecisions",
+    4,
+    []
+   ]
+  ]
+ },
+ "verify-transient": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": false,
+     "verified": false,
+     "crossModelVerified": false
+    },
+    {
+     "key": "b",
+     "autoOk": false
+    },
+    {
+     "key": "c",
+     "autoOk": false,
+     "leave": true,
+     "verified": false,
+     "crossModelVerified": false
+    }
+   ],
+   "tokensIn": 19,
+   "tokensOut": 3,
+   "promptHash": "ph",
+   "cachedTokens": 0,
+   "reasoningTokens": 0,
+   "cacheWriteTokens": 0,
+   "modelCalls": 0,
+   "crossModelVerified": false
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "verifyWithDecisions",
+    4,
+    []
+   ]
+  ]
+ },
+ "verify-transient-no-usage": {
+  "result": {
+   "suggestions": [
+    {
+     "key": "a",
+     "autoOk": false,
+     "verified": false,
+     "crossModelVerified": false
+    },
+    {
+     "key": "b",
+     "autoOk": false
+    },
+    {
+     "key": "c",
+     "autoOk": false,
+     "leave": true,
+     "verified": false,
+     "crossModelVerified": false
+    }
+   ],
+   "tokensIn": 10,
+   "tokensOut": 2,
+   "promptHash": "ph",
+   "crossModelVerified": false
+  },
+  "calls": [
+   [
+    "suggest",
+    4,
+    [
+     "capture",
+     "trace"
+    ]
+   ],
+   [
+    "verifyWithDecisions",
+    4,
+    []
+   ]
+  ]
+ },
+ "prefer-decisions-error-no-primary": {
+  "error": "Error",
+  "message": "boom"
+ },
+ "stale-during-verify": {
+  "thrown": {
+   "error": "Error",
+   "message": "stale"
+  },
+  "usage": {
+   "tokensIn": 12,
+   "tokensOut": 2,
+   "cachedTokens": 1,
+   "reasoningTokens": 0,
+   "cacheWriteTokens": 0,
+   "modelCalls": 0
+  },
+  "promptHash": "ph"
+ },
+ "stale-during-verify-own-hash": {
+  "usage": {
+   "tokensIn": 10,
+   "tokensOut": 2,
+   "cachedTokens": 0,
+   "reasoningTokens": 0,
+   "cacheWriteTokens": 0,
+   "modelCalls": 0
+  },
+  "promptHash": "own"
+ },
+ "primary-throws": {
+  "error": "Error",
+  "message": "primary down"
+ },
+ "calls": [
+  [
+   "suggest",
+   4,
+   []
+  ],
+  [
+   "suggest",
+   4,
+   []
+  ]
+ ]
+}

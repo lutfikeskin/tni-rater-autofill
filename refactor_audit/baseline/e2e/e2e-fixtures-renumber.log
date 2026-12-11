@@ -1,0 +1,16 @@
+
+> tni-rater-autofill@0.9.50 e2e
+> node scripts/e2e.mjs --fixtures --renumber
+
+test/fixtures/progressive/progressive_FL_expediter_van.json … 79/110 filled, 1 failed
+test/fixtures/progressive/progressive_IA_expediter_van.json … 79/101 filled, 1 failed
+test/bakeoff/course-MD-expediter-van.json … 64/79 filled, 2 failed
+test/fixtures/progressive/progressive_IN_expediter_van.json … 86/112 filled, 2 failed
+test/fixtures/progressive/progressive_NJ_expediter_van.json … 54/78 filled, 1 failed
+test/fixtures/progressive/progressive_NC_freight-hauler_box-truck.json … 73/95 filled, 4 failed
+test/fixtures/progressive/progressive_MD_expediter_van.json … 77/105 filled, 4 failed
+test/fixtures/progressive/progressive_OH_expediter_van.json … 76/104 filled, 5 failed
+test/fixtures/progressive/progressive_PA_expediter_van.json … 82/111 filled, 1 failed
+
+reviews/e2e-2026-12-11.md
+No regressions.
