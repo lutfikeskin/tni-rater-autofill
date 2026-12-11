@@ -85,6 +85,10 @@
     <!-- Canvas screen head (#screen-head, with #screen-title h2): drawn by screen-view.jsx (mountScreen). -->
     <div id="screen-root"></div>
 
+    <!-- The client's raters: each rater's tab for this client, its step and what waits on the agent
+         there, and Open all raters. Drawn by board-view.jsx (mountBoard) while an intake is loaded. -->
+    <div id="board-root"></div>
+
     <!-- No intake loaded -->
     <section id="home" class="pane">
       <a class="help-link" href="guide.html#home" target="_blank" rel="noopener" aria-label="Help: starting a quote" title="Help: starting a quote" data-help="home">?</a>

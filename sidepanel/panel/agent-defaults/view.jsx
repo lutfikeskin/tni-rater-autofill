@@ -1,4 +1,3 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // Settings → Your defaults: the
 // agent's own amounts in place of TNI's standards, kept in a profile the agent picks, never under their
 // initials alone. One folded row, as AI's, that says the profile and how many amounts it changes; Per
@@ -16,6 +15,9 @@ import { DEFAULTS_CARRIERS } from './store.js';
 import { useAskFocus } from '../ask-focus.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** @param {{ value: any } | { ask: true } | null | undefined} pick */
+const pickedValue = (pick) => (pick && 'value' in pick ? pick.value ?? null : null);
 
 // One standard's row: TNI's amount first, then every amount all carriers sell.
 function DefaultRow({ entry, value, onPick }) {
@@ -75,7 +77,7 @@ function Advanced({ profile, act }) {
           <div key={carrier.id} className="defaults-carrier" id={`defaults-${carrier.id}`}>
             <div className="eyebrow">{carrier.name}</div>
             {REGISTRY.filter((e) => !e.locked && e.choices[carrier.id]).map((entry) => (
-              <CarrierRow key={entry.id} carrier={carrier} entry={entry} basic={'value' in (basic[entry.id] ?? {}) ? basic[entry.id].value : null}
+              <CarrierRow key={entry.id} carrier={carrier} entry={entry} basic={pickedValue(basic[entry.id])}
                 pick={profile.carriers?.[carrier.id]?.[entry.id] ?? null} onPick={(v) => act.setCarrier(carrier.id, entry.id, v)} />
             ))}
           </div>
@@ -149,7 +151,7 @@ export function TniDefaults({ act }) {
                 </div>
               )}
               {active ? REGISTRY.filter((e) => !e.locked).map((entry) => (
-                <DefaultRow key={entry.id} entry={entry} value={active.values?.[entry.id]?.value ?? null} onPick={(v) => act.set(entry.id, v)} />
+                <DefaultRow key={entry.id} entry={entry} value={pickedValue(active.values?.[entry.id])} onPick={(v) => act.set(entry.id, v)} />
               )) : null}
               {active ? <Advanced profile={active} act={act} /> : null}
             </>

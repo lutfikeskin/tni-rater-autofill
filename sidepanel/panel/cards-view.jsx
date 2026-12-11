@@ -1,4 +1,3 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // The cards at the top of the page view in React: the rater to open while the tab in front is none,
 // another rater's tab in front while the panel stays on the quote tab (showHeldNote),
 // then what's wrong or different about this tab's quote, above its answers: the client's current
@@ -67,6 +66,7 @@ const NOTES = [
 // `cards.waiting`: why there is nothing to fill here (no rater in front), or null. Under it, each
 // rater's logo (its `display`, carriers.js) is a button that opens its agent site in a new tab
 // (`act.portal`, with the URL): a page the agent asked for, where nothing is filled by itself.
+/** @param {{ act?: { portal?: (url: string) => void } }} props */
 function Cards({ act = {} }) {
   const cards = useStore(panelStore, (s) => s.cards) ?? {};
   const product = useStore(panelStore, (s) => productOf(s.intake?.record));
@@ -95,6 +95,7 @@ function Cards({ act = {} }) {
 }
 
 // Draws the cards into their place at the top of the page view (#cards-root), before it returns.
+/** @param {HTMLElement} host @param {{ portal?: (url: string) => void }} [act] */
 function mountCards(host, act = {}) {
   const root = createRoot(host);
   flushSync(() => root.render(<Cards act={act} />));

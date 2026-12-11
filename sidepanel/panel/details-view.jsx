@@ -78,7 +78,7 @@ function Details({ act }) {
       <div id="details-scrim" className="drawer-scrim" onClick={() => act.close()} />
       <section className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="details-title" aria-describedby="details-sub" data-empty={showEmpty ? 'shown' : 'hidden'}>
         <div className="sheet-head">
-          <div className="grow"><h2 id="details-title">Client details</h2><p id="details-sub" className="sheet-sub">Your edits are what gets filled.</p></div>
+          <div className="grow"><h2 id="details-title">Client details</h2></div>
           {/* Fields the intake leaves blank are hidden unless flagged, to keep the list short (showEmpty). */}
           <button type="button" id="details-empty" className="link small subtle" aria-pressed={showEmpty} hidden={!details?.toggle} onClick={() => act.showEmpty()}>{details?.toggle ?? ''}</button>
           <HelpLink topic="details" />

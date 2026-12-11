@@ -1,4 +1,3 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // The side panel: the Luna assistant.
 // One part of the panel; sidepanel.js wires the parts together.
 import { ntlMention, ntlCheckMessage, intakeNotes, nonTruckingAnswer, ntlWithCargo, NTL_CARGO_MESSAGE, NTL_FORM_MESSAGE, ntlWithPrimary, NTL_PRIMARY_MESSAGE } from '../../src/normalize.js';
@@ -325,6 +324,7 @@ function reviewIntake(opts) {
 
 // A check card's own buttons (Luna's GL and driver-gender items): set the field as the agent's
 // edit, then mark the item checked. Only these fields and values: the item is stored data.
+/** @type {[RegExp, (boolean | string)[]][]} */
 const CHOICE_FIELDS = [[/^coverage\.hasGl$/, [true]], [/^drivers\[\d+\]\.gender$/, ['FEMALE', 'MALE']]];
 async function applyCheckChoice(i, choice) {
   const w = state.intake?.warnings[i];
@@ -375,6 +375,7 @@ async function runGuardian(frames, ctx, cfg, origin) {
     dismissedCodes: guardianDismissed,
     origin,
     practice: !!ctx.carrier?.practice,
+    agentChanged: (key) => key != null && agentEdited(ctx.page, key),
     onDismiss,
     onLog: (event) => usage.log(event),
     onCard: (card) => {
@@ -484,6 +485,7 @@ async function runAssist(frames, ctx) {
     // cross-check its picks), else Decisions alone.
     const logged = { type: 'ai_suggest', carrier: ctx.carrier.id, page: ctx.page, model: cfg.model, items: missing.length, blocked: blocked.length,
       engine: cfg.ready || !cfg.decisionsReady ? 'luna' : 'decisions', session: origin?.id ?? null, intakeId: origin?.intakeId ?? null };
+    /** @type {(value?: any) => void} */
     let answered = () => {};
     const sigs = missing.map(sigOf);
     const pending = new Promise((resolve) => { answered = resolve; });

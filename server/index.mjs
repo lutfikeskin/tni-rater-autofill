@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // Usage-log collection server for the rater autofill extension.
 //
 //   node server/index.mjs                  # http://127.0.0.1:8787, data in ./server-data
@@ -496,6 +495,36 @@ const freeSpaceOf = (dir) => () => {
   return s.bavail * s.bsize;
 };
 
+/**
+ * @param {{
+ *   dataDir?: string,
+ *   token?: string,
+ *   adminToken?: string,
+ *   openaiKey?: string,
+ *   openaiUrl?: string,
+ *   lunaDailyLimit?: number,
+ *   lunaDailyTokens?: number,
+ *   lunaTimeoutMs?: number,
+ *   decisionsUrl?: string,
+ *   decisionsDailyLimit?: number,
+ *   decisionsDailyTokens?: number,
+ *   decisionsTimeoutMs?: number,
+ *   googleAddressKey?: string,
+ *   googleAddressUrl?: string,
+ *   addressDailyLimit?: number,
+ *   addressTimeoutMs?: number,
+ *   fetchImpl?: typeof globalThis.fetch,
+ *   dashboardToken?: string,
+ *   testIntakes?: string[],
+ *   dashboardCacheMs?: number,
+ *   clock?: () => number,
+ *   uploadLimits?: typeof UPLOAD_LIMITS,
+ *   clientIpHeader?: string,
+ *   minFreeBytes?: number,
+ *   freeSpace?: () => number,
+ *   extensionIds?: string[] | null,
+ * }} [opts]
+ */
 export function createServer({ dataDir, token = '', adminToken = '', openaiKey = '', openaiUrl = 'https://api.openai.com/v1/responses',
   lunaDailyLimit = LUNA_DAILY_LIMIT, lunaDailyTokens = LUNA_DAILY_TOKENS, lunaTimeoutMs = LUNA_TIMEOUT_MS,
   decisionsUrl = DECISIONS_URL, decisionsDailyLimit = DECISIONS_DAILY_LIMIT, decisionsDailyTokens = DECISIONS_DAILY_TOKENS, decisionsTimeoutMs = DECISIONS_TIMEOUT_MS,
@@ -708,7 +737,9 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       if (!(typeof out.total === 'number' && Number.isFinite(out.total) && out.total > 0 && out.total < 100_000_000)) return { error: 'quote_premium needs a total' };
       const amount = (x) => x === null || (typeof x === 'number' && Number.isFinite(x) && x > 0 && x < 100_000_000);
       const count = (max) => (x) => x === null || (Number.isSafeInteger(x) && x > 0 && x <= max);
-      for (const [k, ok] of [['total', amount], ['dueToday', amount], ['payment', amount], ['termMonths', count(36)], ['payments', count(60)]]) if (out[k] !== undefined && !ok(out[k])) drop(k);
+      /** @type {[string, (x: any) => boolean][]} */
+      const checks = [['total', amount], ['dueToday', amount], ['payment', amount], ['termMonths', count(36)], ['payments', count(60)]];
+      for (const [k, ok] of checks) if (out[k] !== undefined && !ok(out[k])) drop(k);
     }
     if (out.type === 'intake_profile') {
       for (const group of Object.keys(PROFILE)) {
@@ -1277,7 +1308,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     clientIpHeader: process.env.RATER_CLIENT_IP_HEADER || '', minFreeBytes: minFreeBytesFrom(process.env.RATER_MIN_FREE_MB),
     extensionIds });
   server.listen(port, host, () => {
-    logLine({ msg: `rater usage server on http://${host}:${server.address().port}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)  (Decisions on, ${decisionsDailyLimit} requests and ${decisionsDailyTokens} tokens a day)` : ''}${googleAddressKey ? `  (Address on, ${addressDailyLimit} requests a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`, port: server.address().port });
+    const addr = server.address();
+    const boundPort = typeof addr === 'object' && addr ? addr.port : port;
+    logLine({ msg: `rater usage server on http://${host}:${boundPort}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)  (Decisions on, ${decisionsDailyLimit} requests and ${decisionsDailyTokens} tokens a day)` : ''}${googleAddressKey ? `  (Address on, ${addressDailyLimit} requests a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`, port: boundPort });
   });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
   // Anything outside a request's guard still stops the server, visibly: a timestamped log line and a

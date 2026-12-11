@@ -12,13 +12,15 @@ import { useEffect, useRef } from 'react';
  * @param {boolean} open whether the question is asked now
  */
 export function useAskFocus(open) {
-  /** @type {{ current: HTMLElement | null }} */
+  // Callers attach these refs to <button>, <div>, <select>, etc., whose React 19 element refs are
+  // invariant against HTMLElement.
+  /** @type {import('react').RefObject<any>} */
   const opener = useRef(null);
-  /** @type {{ current: HTMLElement | null }} */
+  /** @type {import('react').RefObject<any>} */
   const cancel = useRef(null);
-  /** @type {{ current: HTMLElement | null }} */
+  /** @type {import('react').RefObject<any>} */
   const group = useRef(null);
-  /** @type {{ current: HTMLElement | null }} */
+  /** @type {import('react').RefObject<any>} */
   const fallback = useRef(null);
   const was = useRef(false);
   // Closed with the focus in it: the focus is the asker's until the agent moves it elsewhere, also on

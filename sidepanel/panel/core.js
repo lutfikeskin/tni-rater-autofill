@@ -393,7 +393,12 @@ const state = storeState({
   quoteStarts: new Map(), // tab id -> the intake whose start-button click opened the tab, until it reaches a quote (quote-owner.js)
   quoteArrivals: new Map(), // tab id -> { intakeId, at }: a started tab's first binding on a quote, while its bounce through the start page and back is still the start's own (quote-owner.js)
   quoteTabs: new Set(), // tabs last seen on one of the carrier's quote pages (quote-owner.js)
-  portalTabs: new Map(), // tabs a rater's logo opened -> the page it opened (quote-owner.js portalHold)
+  portalTabs: new Map(), // tabs a rater's logo or Open all raters opened -> the page it opened (quote-owner.js portalHold)
+  tabUrls: new Map(), // tab id -> its address as Chrome last said it, for the board of the client's raters (tab.js noteTabUrl)
+  // The board of the client's raters (rater-board.js, drawn by board-view.jsx): { rows, toOpen }, or
+  // null with no intake; `boardOpen`: its rows shown, else its one-line summary.
+  board: null,
+  boardOpen: true,
   viewTabs: new Map(), // tab id -> its order in this quote, for events' `view` (viewOf)
   layoutLatest: null, // the capture asked for last (waiting or queued), which later changes feed
   layoutErrors: 0,

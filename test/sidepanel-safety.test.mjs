@@ -231,7 +231,7 @@ const HELPERS_END = SIDEPANEL.indexOf('\n\n// Watch the rater tab', HELPERS_STAR
 const PAGE_HELPERS = SIDEPANEL.slice(HELPERS_START, HELPERS_END);
 // The recorder's wait on a loading tab (tab.js): its constants and its poll's two module-level variables.
 const LOADING_POLL_CONSTANTS = [...SIDEPANEL.matchAll(/^const (LOADING_POLL_MS|LOADING_POLL_LIMIT|LOADING_READ_MS) = \d+;$/gm)].map((m) => m[0]).join('\n');
-const FUNCTIONS = `${LOADING_POLL_CONSTANTS}\n` + ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'checkTopFrame', 'showHeldNote', 'quoteHere', 'backToQuote', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
+const FUNCTIONS = `${LOADING_POLL_CONSTANTS}\n` + ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'checkTopFrame', 'showHeldNote', 'quoteHere', 'backToQuote', 'focusTab', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
 
 function harness() {
   const state = {
@@ -7225,7 +7225,7 @@ test('answerSource quotes the real intake fields for edited derived rows instead
   vm.runInNewContext(extractFunction('answerSource'), context);
 
   const editedDerived = context.answerSource({ kind: 'edited', path: 'amwins.q15', from: ['drivers[0].dob'], value: '04/29/1971' });
-  assert.equal(editedDerived.title, MESSAGES.SOURCE.open.edited);
+  assert.equal(editedDerived.title, null, 'the row\'s Your edit tag says it: the open row doesn\'t again');
   assert.equal(editedDerived.quote, `${fieldInfo('drivers[0].dob').label}: 04/29/1971`);
   assert.doesNotMatch(editedDerived.quote, /amwins\.q15|not on the intake/);
 
@@ -11683,7 +11683,7 @@ test('the quote is done where TNI stops on the rater: the finishing action click
   d.state.doneActions = done;
   const word = d.dock();
   assert.deepEqual([word.phase, word.eyebrow, word.title, word.button ?? null, word.label, word.alt], ['finished', 'Quote done', 'The quote proposal is printed', 'dock-summary', 'Quote summary', 'fill-again']);
-  assert.equal(word.sub, 'This is where TNI stops on GEICO. Nothing is submitted or bound.');
+  assert.equal(word.sub, 'This is where TNI stops on GEICO.');
   // (quoteFinished reads the done actions of the state it was extracted with: the same Set.)
   done.delete('printProposal');
   assert.equal(d.dock().phase, 'yours', 'not printed: moving on is the agent\'s, as before');
@@ -12232,7 +12232,7 @@ test('Progressive\'s quote is done at Print, Email, Fax, and the dock says so in
   const prog = { name: 'Progressive', finishedBy: 'print', finishedSaid: 'Print, Email, Fax was clicked', actions: [{ id: 'print', page: 'CoveragesRates' }] };
   const d = dockHarness({ carrier: prog, url: 'CoveragesRates', extra: { showReport: () => report, quoteFinished: () => true } });
   const word = d.dock();
-  assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub], ['finished', 'Quote done', 'Print, Email, Fax was clicked', 'This is where TNI stops on Progressive. Nothing is submitted or bound.']);
+  assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub], ['finished', 'Quote done', 'Print, Email, Fax was clicked', 'This is where TNI stops on Progressive.']);
   const g = dockHarness({ carrier: { name: 'GEICO', finishedBy: 'printProposal', actions: [] }, extra: { showReport: () => report, quoteFinished: () => true } });
   assert.equal(g.dock().title, 'The quote proposal is printed', 'GEICO as before');
 });
@@ -12329,7 +12329,7 @@ const DECLARATION = { name: 'Declaration', key: 'accept', label: 'I declare that
 test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else left', () => {
   assert.equal(amwins.finishedBy, undefined, 'no button ends it');
   assert.deepEqual(JSON.parse(JSON.stringify(amwins.finishedAt)), { id: 'declaration', steps: ['Underwriting'], left: ['Declaration'],
-    said: 'Tick the declaration, then click Submit', sub: 'Both are yours on AmWINS. Nothing is ticked, submitted or bound for you.' });
+    said: 'Tick the declaration, then click Submit', sub: '' });
   assert.ok(amwins.rules.some((r) => r.selector === '#accept' && r.name === 'Declaration' && r.source === 'attestation' && !('value' in r)), 'the declaration is still never filled');
   const context = { state: { tab: { id: 7, url: 'app' }, doneActions: new Set(), tabSteps: new Map([[7, 'Underwriting']]) }, pageOf: (u) => u };
   vm.runInNewContext(extractFunction('quoteFinished'), context);
@@ -12345,7 +12345,7 @@ test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else
   const d = dockHarness({ carrier: amwins, step: 'Underwriting', extra: { showReport: () => report, quoteFinished: context.quoteFinished } });
   const word = d.dock();
   assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub, word.button ?? null, word.alt],
-    ['finished', 'Quote done', 'Tick the declaration, then click Submit', 'Both are yours on AmWINS. Nothing is ticked, submitted or bound for you.', 'dock-summary', 'fill-again']);
+    ['finished', 'Quote done', 'Tick the declaration, then click Submit', '', 'dock-summary', 'fill-again']);
 });
 
 test('the AmWINS fill that reaches the declaration chimes once; one that leaves more doesn\'t', () => {
@@ -13764,7 +13764,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
     clientNote: noop, workSaid: noop, mountClient: noop, closeDetails: noop, openDetails: noop, openPdf: noop,
     closeSummary: noop, openSummary: noop, render: noop, clearClient: noop, storageSaid: noop, newQuote: noop,
     mountChecks: noop, mountDetails: noop, showEmpty: noop, mountSummary: noop, saveSummary: noop, mountCards: noop,
-    openPortal: noop, mountPickers: noop, pickUnit: noop, mountFeed: noop, setFilter: noop, showPast: noop,
+    openPortal: noop, mountBoard: noop, whenQuoteTabsChange: noop, renderBoard: noop, panelStore: { subscribe: noop }, mountPickers: noop, pickUnit: noop, mountFeed: noop, setFilter: noop, showPast: noop,
     clearMarks: noop, mountPdf: noop, closePdf: noop, openPdfInTab: noop, pdfZoom: noop, PDF_FOCUS_ZOOM: 2,
     pdfPage: noop, PDF_ZOOMS: [1, 2], pdfPan: noop, drawPdf: noop, overlayKey: noop, mountDock: noop,
     fillPage: noop, stopFill: noop, showNextNeed: noop, lookRight: noop, pageOf: noop, dismissState: noop,

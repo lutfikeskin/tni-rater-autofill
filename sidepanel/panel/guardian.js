@@ -26,7 +26,7 @@ export const SUPERSEDED_NOTES_CODES = Object.freeze([
 ]);
 
 /**
- * @typedef {{ id: string, key: string | null, label: string, section: string | null, value: string, path: string | null, controlKind: string | null, source: 'filled' | 'kept' | 'snapshot' }} EnteredAnswer
+ * @typedef {{ id: string, key: string | null, label: string, section: string | null, value: string, path: string | null, controlKind: string | null, source: 'filled' | 'kept' | 'agent' }} EnteredAnswer
  * @typedef {{ code: string, category: 'coverage' | 'contradiction' | 'field' | string, severity: 'high' | 'medium' | string, label?: string, fieldId?: string, key?: string, path?: string, answer?: string, probability?: number, confidence?: number, msg: string }} GuardianFinding
  * @typedef {{ findings: GuardianFinding[], riskScore: number | null, riskConfidence: number | null, clean: boolean, checked: number, tokensIn?: number, tokensOut?: number, cachedTokens?: number, reasoningTokens?: number, cacheWriteTokens?: number, modelCalls?: number, ms?: number }} GuardianResult
  * @typedef {{ tone: string, title: string, text: string | null, notes: string[], sections: { heading: string | null, items: string[] }[], compare: [string, string][], actions: { label: string, className: string, onClick: () => void }[], role?: string }} GuardianCardData
@@ -52,28 +52,31 @@ function snapshotFieldsOf(frame) {
 }
 
 /**
- * Collect entered carrier answers from fill report frames and/or page decision snapshots.
+ * The answers the quote check judges: what the fill put in or kept (fill report frames), and
+ * what the agent changed on the page (`agentChanged`, read from the page's decision snapshot).
+ * An answer the page already held and nobody touched (its proposed dates, a default checkbox)
+ * isn't sent: the intake can't speak to it, so the model could only guess a mismatch.
  * Pure and read-only: never mutates inputs.
  * @param {any[]} [frames]
  * @param {any[]} [snapshots]
- * @param {{ max?: number }} [options]
+ * @param {{ max?: number, agentChanged?: (key: string | null) => boolean }} [options]
  * @returns {EnteredAnswer[]}
  */
-export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_COLLECTED_ANSWERS } = {}) {
+export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_COLLECTED_ANSWERS, agentChanged = () => false } = {}) {
   /** @type {Map<string, EnteredAnswer>} */
   const byId = new Map();
   let seq = 0;
 
-  /** @param {Omit<EnteredAnswer, 'id'>} entry */
-  const put = (entry) => {
+  /** @param {Omit<EnteredAnswer, 'id'>} entry @param {boolean} [enrichOnly] adds nothing new */
+  const put = (entry, enrichOnly = false) => {
     const label = cleanText(entry.label);
     const value = cleanText(entry.value);
     if (!label || !value) return;
     const dedupeKey = entry.key ? `k:${entry.key}` : `l:${label.toLowerCase()}`;
     const existing = byId.get(dedupeKey);
     if (existing) {
-      // Prefer explicit fill/kept answers over raw snapshot reads, keeping path/section/controlKind when known.
-      if (existing.source === 'snapshot' && entry.source !== 'snapshot') {
+      // Prefer explicit fill/kept answers over the page's reading, keeping path/section/controlKind when known.
+      if (existing.source === 'agent' && entry.source !== 'agent') {
         byId.set(dedupeKey, {
           ...existing,
           ...entry,
@@ -91,7 +94,7 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
       }
       return;
     }
-    if (byId.size >= max) return;
+    if (enrichOnly || byId.size >= max) return;
     byId.set(dedupeKey, {
       id: `f${seq++}`,
       key: entry.key || null,
@@ -143,8 +146,8 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
         value,
         path: field.rulePath ?? field.path ?? null,
         controlKind: field.kind ?? field.controlKind ?? null,
-        source: 'snapshot',
-      });
+        source: 'agent',
+      }, !agentChanged(field.key ?? null));
     }
   }
 
@@ -458,7 +461,7 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
  *   record: any,
  *   frames?: any[],
  *   snapshots?: any[],
- *   context: { carrier?: string | null, page?: string | null, active?: Record<string, number> },
+ *   context: { carrier?: string | null, page?: string | null, active?: Record<string, any> },
  *   cfg: any,
  *   auditQuote: Function,
  *   isStale?: () => boolean,
@@ -468,6 +471,7 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
  *   dismissedCodes?: Set<string> | null,
  *   origin?: { id?: string | null, intakeId?: string | null } | null,
  *   practice?: boolean,
+ *   agentChanged?: (key: string | null) => boolean,
  * }} params
  */
 export async function runQuoteAudit({
@@ -484,9 +488,10 @@ export async function runQuoteAudit({
   dismissedCodes = null,
   origin = null,
   practice = false,
+  agentChanged,
 }) {
   if (!cfg?.on || !cfg?.decisionsReady || !record) return null;
-  const enteredAnswers = collectEnteredAnswers(frames, snapshots);
+  const enteredAnswers = collectEnteredAnswers(frames, snapshots, { agentChanged });
   if (!enteredAnswers.length) return null;
 
   const started = Date.now();

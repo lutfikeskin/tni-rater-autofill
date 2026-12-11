@@ -1,4 +1,3 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // The side panel's live fill view in React: the answers going in now, one row each as the page takes
 // them, the items left for the agent as the fill judges them (top to bottom: only questions above
 // where it has got to), all in the page's order (liveEntries), and a row for the one coming: read
@@ -23,7 +22,7 @@ const NEED_SAID = { failed: 'Couldn’t fill' };
 
 // An answer in, tagged with where it came from in the report's words (liveSource). Drawn again only
 // when what it shows changes, or it stops being the fresh one.
-const AnswerRow = memo(function AnswerRow({ label, shown, source, fresh }) {
+const AnswerRow = memo(/** @param {{ label: any, shown: any, source: string | null, fresh: boolean }} props */ function AnswerRow({ label, shown, source, fresh }) {
   const tag = source ? SOURCE.tag[source] : null;
   return (
     <div className={`row${fresh ? ' fresh' : ''}`}>
@@ -37,7 +36,7 @@ const AnswerRow = memo(function AnswerRow({ label, shown, source, fresh }) {
 });
 
 // A question the fill has judged is the agent's: one it couldn't fill, or one that needs their answer.
-const NeedRow = memo(function NeedRow({ label, kind }) {
+const NeedRow = memo(/** @param {{ label: any, kind: string }} props */ function NeedRow({ label, kind }) {
   const failed = kind === 'failed';
   return (
     <div className={`row need${failed ? ' failed' : ''}`}>
