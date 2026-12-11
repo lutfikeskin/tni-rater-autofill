@@ -6,6 +6,7 @@ import { createRoot, onViewCrash } from '../../sidepanel/panel/panel-root.jsx';
 // message, no way back and no log. Each root now shows a card, logs the crash, and the rest draws on.
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+/** @returns {import('react').ReactNode} */
 function Broken() {
   throw new Error('drawing failed');
 }
@@ -17,7 +18,7 @@ afterEach(() => {
 
 test('a part that throws shows its card and is logged by name; the other parts still draw', async () => {
   const crashes = [];
-  onViewCrash((error, part) => crashes.push([part, error.message]));
+  onViewCrash((error, part) => crashes.push([part, error instanceof Error ? error.message : String(error)]));
   vi.spyOn(console, 'error').mockImplementation(() => {});
   document.body.innerHTML = '<div id="cards-root"></div><div id="feed-root"></div>';
   const cards = createRoot(document.getElementById('cards-root'));
