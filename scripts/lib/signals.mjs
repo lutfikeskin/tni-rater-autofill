@@ -4,7 +4,8 @@
 // errors, signs the carrier changed a page, fields the server dropped, the AI assistant by build,
 // and each problem report with its build and what the fill was doing around it.
 //
-// A reporter only: counts and lists, no suggestions (learn.mjs owns those). For the weekly review
+// A reporter only: counts and lists, no suggestions (learn.mjs owns those), but for the fieldAliases
+// line Renames to review proposes for a renamed field (renamesToReview). For the weekly review
 // (.claude/skills/weekly-review), where "which build" tells a problem already fixed from a live one.
 
 import fs from 'node:fs';
@@ -199,24 +200,27 @@ export function quoteOutcomes(events, quotes) {
 }
 
 // Renames to review: each known question a carrier's page showed under another data-model name, by
-// (carrier, page, field -> now), with its runs, installs and first and last day, and what the rule
-// would need: the `fieldAliases` line for a parsed new name, or, when the page adapter couldn't read
-// the new id, its masked shape (src/kit/rename-shape.js); and where the rule is. A proposal only,
-// never an edit: a "rename" may be another question sharing the wording (Progressive's DBA became
-// its own rule, DBAPrefillOptions), so the maintainer decides.
+// (carrier, page, field -> now), a one-address carrier's step its page, with its runs, installs and
+// first and last day, and what the rule would need: the `fieldAliases` line for a parsed new name, or,
+// when the page adapter couldn't read the new id, its masked shape (src/kit/rename-shape.js); and
+// where the rule is. A proposal only, never an edit: a "rename" may be another question sharing the
+// wording (Progressive's DBA became its own rule, DBAPrefillOptions), so the maintainer decides.
+// A line is given only for a name of letters, digits, _ and . (a data-model name, as fieldKeyOf in
+// src/usage.js reads one): the log is uploaded text.
 export function renamesToReview(runs, { root = REPO } = {}) {
   const found = new Map();
   for (const r of runs) {
     // One run counts once per rename, however many boxes of it showed the same one.
     const seen = new Set();
+    const page = r.step ? pageOf(r) : r.page ?? null;
     for (const x of r.renamed ?? []) {
       if (!x || typeof x !== 'object' || typeof x.field !== 'string') continue;
       const now = typeof x.now === 'string' && x.now ? x.now : null;
       // Masked shapes of one field count together (an id with random letters differs every load); the
       // row shows the first and how many different ones there were.
       const shape = isRenameShape(now);
-      const key = JSON.stringify([r.carrier ?? null, r.page ?? null, x.field, shape ? 'shape' : now]);
-      const c = found.get(key) ?? { carrier: r.carrier ?? null, page: r.page ?? null, field: x.field, now, shape, shapes: new Set(), runs: 0, installs: new Set(), first: null, last: null };
+      const key = JSON.stringify([r.carrier ?? null, page, x.field, shape ? 'shape' : now]);
+      const c = found.get(key) ?? { carrier: r.carrier ?? null, page, field: x.field, now, shape, shapes: new Set(), runs: 0, installs: new Set(), first: null, last: null };
       if (shape) c.shapes.add(now);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -248,7 +252,7 @@ export function renamesToReview(runs, { root = REPO } = {}) {
     const next = at < 0 ? -1 : src.lines.slice(at + 1, at + 3).findIndex((l) => /\bfield:|^\s*\{/.test(l));
     const own = at < 0 ? [] : src.lines.slice(at, next < 0 ? at + 3 : at + 1 + next);
     const have = at < 0 ? null : own.join(' ').match(/fieldAliases:\s*\[([^\]]*)\]/)?.[1].trim() ?? null;
-    const quoted = c.now ? `'${c.now.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'` : null;
+    const quoted = c.now && !c.shape && /^[\w.]+$/.test(c.now) ? `'${c.now}'` : null;
     const aliased = Boolean(quoted && have && have.split(',').some((a) => a.trim() === quoted || a.trim() === `"${c.now}"`));
     // A new name that is another rule's own field is a different question, not a rename.
     const other = c.now && !c.shape && src ? src.lines.findIndex((l) => fieldOf(l) === c.now) : -1;
@@ -259,7 +263,7 @@ export function renamesToReview(runs, { root = REPO } = {}) {
       ruleMatches: hits.length,
       aliased,
       otherRule: other < 0 ? null : `${src.file}:${other + 1}`,
-      alias: c.now && !c.shape && !aliased && other < 0 ? `fieldAliases: [${have ? `${have}, ` : ''}${quoted}]` : null,
+      alias: quoted && !aliased && other < 0 ? `fieldAliases: [${have ? `${have}, ` : ''}${quoted}]` : null,
     };
   }).sort((a, b) => b.installs - a.installs || b.runs - a.runs || String(a.field).localeCompare(b.field));
 }
@@ -745,8 +749,8 @@ export function markdown(s, { noTestList = false } = {}) {
   L.push('## What held Continue', '', `Blockers at the end of fill runs, by the number of quotes they held.`, '', ...list(s.blockers, ' quotes'), '');
   L.push('## Restricted actions by the extension', '', s.restricted.length ? '**Safety finding: the extension clicked something that reads as a restricted action.**' : 'None: every click the extension made was a helper or a continuation.', ...(s.restricted.length ? list(s.restricted, ' runs') : []), '', `Its clicks: ${s.actions.map(([a, c]) => `${a} ×${c}`).join(', ') || 'none'}.`, '');
   L.push('## Signs a carrier changed a page', '', ...list(s.pageChanges, ' runs'), '');
-  L.push('## Renames to review', '', 'Known questions whose data-model name was not on the page while their wording was (left with the agent), by carrier, page and old -> new name; test runs included. A proposal only: check that the new control is the same question (it may be another one with the same wording) before adding the line to the rule. A new name the page adapter could not read is shown as the masked shape of its id or name (`id:` or `name:`, digits as #): the adapter has to learn it first.', '',
-    ...(s.renames?.length ? s.renames.flatMap((r) => [`- ${r.carrier} ${r.page}: \`${r.field}\` -> ${r.now ? `\`${r.now}\`${r.shape ? ` (masked shape, not a parsed name${r.shapes > 1 ? `; ${r.shapes} different ones` : ''})` : ''}` : 'new name not logged (a build before shapes)'} · ${r.runs} runs, ${r.installs} install(s), ${r.first ?? '?'} to ${r.last ?? '?'} · ${r.rule ? `rule ${r.rule}${r.ruleMatches > 1 ? ` (first of ${r.ruleMatches} rules naming it: check)` : ''}` : 'rule not found'}${r.aliased ? ' · already in its fieldAliases (an older run, or not yet released)' : ''}${r.otherRule ? ` · the new name is another rule's field (${r.otherRule}): probably a different question` : ''}`,
+  L.push('## Renames to review', '', 'Known questions whose data-model name was not on the page while their wording was (left with the agent), by carrier, page and old -> new name; test runs included. A proposal only: check that the new control is the same question (it may be another one with the same wording) before adding the line to the rule. A new name the page adapter could not read is shown as the masked shape of its id or name (`id:` or `name:`; digits, and runs that read as an id, as #): the adapter has to learn it first.', '',
+    ...(s.renames?.length ? s.renames.flatMap((r) => [`- ${r.carrier} ${r.page}: \`${r.field}\` -> ${r.now ? `\`${r.now}\`${r.shape ? ` (masked shape, not a parsed name${r.shapes > 1 ? `; ${r.shapes} different ones` : ''})` : ''}` : 'new name not logged (a build before shapes, or a box with no usable id or name)'} · ${r.runs} runs, ${r.installs} install(s), ${r.first ?? '?'} to ${r.last ?? '?'} · ${r.rule ? `rule ${r.rule}${r.ruleMatches > 1 ? ` (first of ${r.ruleMatches} rules naming it: check)` : ''}` : 'rule not found'}${r.aliased ? ' · already in its fieldAliases (an older run, or not yet released)' : ''}${r.otherRule ? ` · the new name is another rule's field (${r.otherRule}): probably a different question` : ''}${r.now && !r.shape && !r.alias && !r.aliased && !r.otherRule ? ' · not a data-model name: no line proposed' : ''}`,
       ...(r.alias ? [`  - add to the rule: \`${r.alias}\``] : [])]) : ['None.']), '');
   L.push('## Fills of a hidden tab', '', 'Fill runs while the quote tab was in the background or its page hidden, where Chrome slows timers: their median time against the other runs on that carrier.', '',
     ...(Object.keys(s.hiddenFills ?? {}).length ? Object.entries(s.hiddenFills).map(([c, h]) => `- ${c}: ${h.background} in the background, ${h.hidden} hidden, of ${h.runs} runs · median ${h.medianMs ?? '—'} ms against ${h.medianMsOthers ?? '—'} ms`) : ['None.']), '');
