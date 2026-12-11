@@ -1085,8 +1085,9 @@ function renderSite() {
   const logo = /** @type {HTMLImageElement} */ ($('site-logo'));
   const caption = $('site-caption');
   const carrier = state.tab?.carrier;
-  // No URL means the browser isn't letting the extension see this site (site access / permissions).
-  const noAccess = inExtension && state.tab && !state.tab.url;
+  // A rater site the agent withheld access to (tab.js refreshTab): another site with no address is
+  // just not a rater.
+  const noAccess = inExtension && !!state.tab?.unreadable;
   // Retain the carrier text as an image-error fallback and for the panel harness.
   site.textContent = !inExtension ? 'Preview only' : carrier ? carrier.name : noAccess ? 'No access to this page' : 'Not a rater page';
   // On a rater page, its logo, page and place in the quote; elsewhere the panel's own name (the
@@ -1318,7 +1319,7 @@ function renderSteps() {
   state.cards = {
     ...state.cards,
     waiting: onRater ? null : !inExtension ? 'Filling works only in the Chrome extension.'
-      : state.tab && !state.tab.url ? 'The extension can’t read this page. Allow it on this site (toolbar icon or site access), then reload.'
+      : state.tab?.unreadable ? 'The extension can’t read this page. Allow it on this site (toolbar icon or site access), then reload.'
         : 'Open the client’s quote on one of these raters.',
     fill: error ? issueSaid({ title: 'Filling didn’t finish', text: error, role: 'alert' }) : notice ? issueSaid({ tone: 'quiet', title: notice }) : null,
   };
@@ -1602,7 +1603,7 @@ function dockFor() {
   const f = state.fillingFor;
   if (state.filling && fillShown(f)) return fillingSaid(f);
   if (!carrier) {
-    return state.tab && !state.tab.url
+    return state.tab?.unreadable
       ? { phase: 'off', ...DOCK.unreadable }
       : { phase: 'off', ...DOCK.openRater, sub: checksSaid ?? ratersSaid(ratersFor(state.intake ? productOf(state.intake.record) : null)) };
   }
