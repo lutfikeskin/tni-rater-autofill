@@ -474,6 +474,12 @@ test('License History, Incidents, Groups, and Quote Summary coverages, actions, 
   assert.deepEqual([mo3.kind, mo3.source, mo3.tni], ['pick-not', 'standard', 'geico-pa.license-month']);
   assert.deepEqual(mo3.value, { not: '^(?:please select|select)$' });
 
+  // Review of #664: year licensed written as text ("10 yrs") is not blank; both notes quote it.
+  const textYear = { dob: '04/10/1980', yearLicensed: '10 yrs', licenseState: 'TN' };
+  assert.deepEqual(substantialLicenseHistory(textYear, new Date('2026-11-24')), { value: null, source: 'fact', note: 'Year licensed on the intake is "10 yrs", not a year — confirm U.S. license history.' });
+  assert.deepEqual(geicoAgeFirstLicensed(textYear, new Date('2026-11-24')), { value: null, source: 'fact', note: 'Year licensed on the intake is "10 yrs", not a year — confirm age first licensed in the U.S.' });
+  assert.match(substantialLicenseHistory({ ...textYear, yearLicensed: null }, new Date('2026-11-24')).note, /year licensed is blank/);
+
   // geicoAgeFirstLicensed edge cases: current-year birthday guard, non-US, out-of-bounds, missing.
   assert.equal(geicoAgeFirstLicensed({ dob: '04/10/2008', yearLicensed: 2024, licenseState: 'TN' }, new Date('2026-11-24')).value, '16');
   assert.equal(geicoAgeFirstLicensed({ dob: '04/10/2010', yearLicensed: 2026, licenseState: 'TN' }, new Date('2026-11-24')).value, '16');

@@ -923,7 +923,10 @@ export function buildDecisionsNotesRequest(record, { redact = (s) => s, today = 
   const a = record?.applicant ?? {};
   const yearsRange = a.yearsInBusiness == null && a.yearsInBusinessRange === true;
   const yearsUnread = a.yearsInBusiness == null && a.yearsInBusinessUnread === true;
-  const intakeYears = yearsRange || yearsUnread ? null : a.yearsInBusiness ?? a.yearsExperience ?? null;
+  // Years under own authority the reader kept as written ("6 months", "3-5"): not a number of years
+  // to compare, and not blank either; the plan leaves it to the agent (review of #664).
+  const yearsText = a.yearsInBusiness == null && typeof a.yearsExperience === 'string' ? a.yearsExperience : null;
+  const intakeYears = yearsRange || yearsUnread || yearsText != null ? null : a.yearsInBusiness ?? a.yearsExperience ?? null;
   const inClaims = new Set(noteFragments(record?.claims?.text).map(redact));
   const fromNotes = noteFragments(record?.notes?.text).map(redact).filter((l) => !inClaims.has(l));
 
@@ -937,6 +940,7 @@ export function buildDecisionsNotesRequest(record, { redact = (s) => s, today = 
     truncated: claimsTruncated(notes),
     ntlSet: ntl === true,
     intakeYears,
+    yearsText,
     yearsRange,
     yearsUnread,
     year: today.getFullYear(),
@@ -1058,6 +1062,8 @@ export function decisionsNotesWarnings(results, review = {}) {
         ? `AI assistant: the claims box or Additional Notes may state how long the business has run: "${yearsLine.line}". The intake's notes give years in business as a range, so it is left to you. Check Years in business or Year established here.`
         : review.yearsUnread
           ? `AI assistant: the claims box or Additional Notes may state how long the business has run: "${yearsLine.line}". The intake's notes state years in business, but not as one number, so it is left to you. Check Years in business or Year established here.`
+          : review.yearsText != null
+            ? `AI assistant: the claims box or Additional Notes may state how long the business has run: "${yearsLine.line}". The intake's years under own authority read "${review.yearsText}", not one number, so it is left to you. Check Years in business or Year established here.`
           : review.intakeYears == null
             ? `AI assistant: the claims box or Additional Notes may state how long the business has run: "${yearsLine.line}". Years in business is blank on the intake, so the quote gets 0 (New Venture). Check Years in business or Year established here.`
             : `AI assistant: the claims box or Additional Notes may state how long the business has run: "${yearsLine.line}", while the intake gives ${review.intakeYears}. Check Years in business here.`,
