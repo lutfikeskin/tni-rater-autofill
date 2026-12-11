@@ -14,6 +14,7 @@ import { isStandard, resolutionOf } from './resolution.js';
 import { hasPrivateOptions, redactionPattern, sanitizeFieldLabel, scrubPatterns } from './redaction.js';
 import { ID_LIKE, LIMIT, PROFILE_UNITS } from './usage-schema.js';
 import { CARRIERS } from './carriers.js';
+import { RENAME_SHAPE_MAX, isRenameShape } from './kit/rename-shape.js';
 
 // Max dropdown options kept on a fill_field event (matches page_layout's CAPTURE_OPTIONS so
 // 1,600-option controls such as GEICO GivePrimaryBusinessDescription stay well under MAX_EVENT_BYTES).
@@ -536,7 +537,10 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
     // The carrier probably changed the page (pagekit fill): known fields reworded or renamed.
     pageChanged: frames.some((f) => f.pageChanged),
     reworded: all('reworded').length,
-    renamed: all('renamed').slice(0, 12).map((x) => ({ name: redact(x.name), field: x.field ?? null, now: x.now ?? null })),
+    // `now`: the new data-model name, kept as read, as a key's is (fieldKeyOf); or, when the page
+    // adapter couldn't read it, the masked shape of the field's id or name (src/kit/rename-shape.js),
+    // redacted like prose and short.
+    renamed: all('renamed').slice(0, 12).map((x) => ({ name: redact(x.name), field: x.field ?? null, now: isRenameShape(x.now) ? redact(x.now).slice(0, RENAME_SHAPE_MAX) : x.now ?? null })),
     // A fill that halted or failed an answer: the waits, presses and answers before it (one frame's).
     ...(timeline ? { timeline } : {}),
   }];

@@ -1816,3 +1816,16 @@ test('ai_audit event is accepted with value-free fields and drops out-of-shape v
   assert.equal(good.dropped, undefined);
   assert.deepEqual(bad.dropped.sort(), ['codes', 'error', 'riskConfidence', 'riskScore']);
 });
+
+// A renamed entry's `now` is a parsed name or a masked shape ("id:Id_GiveFirstName_Applicant_#"):
+// both are stored as sent, in the fill_run's own field.
+test('a fill_run keeps a masked shape in a renamed entry', async () => {
+  const dataDir = tmp();
+  const renamed = [{ name: 'First name', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#' }, { name: 'Name', field: 'A.B', now: 'A.C' }];
+  await withServer({ dataDir }, async ({ post }) => {
+    assert.equal((await (await post({ events: [ev({ renamed })] })).json()).accepted, 1);
+  });
+  const [row] = stored(dataDir);
+  assert.deepEqual(row.renamed, renamed);
+  assert.equal(row.dropped, undefined);
+});

@@ -19,6 +19,7 @@ import {
   findAdvanceButton, findButton, pressButton, downloadLinkUrl, coveredBy, agentPress,
 } from "./actions.js";
 import { mark, clear } from "./marks.js";
+import { renameShape } from "./rename-shape.js";
 import { makePager, setFillUnits, getFillUnits, setKnownUnitMarkers, unitFormsNow } from "./units.js";
 import { guardEdits, EDIT_HALT, BUTTON_HALT, STOP_HALT, STOP_STEP_HALT, STEP_UNREAD_HALT } from "./guard.js";
 import { kitTrace } from "./trace.js";
@@ -822,7 +823,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
       // Known questions whose wording changed (answered, and flagged when answered), and fields that
       // read like a known question whose data-model name isn't on the page (left for the agent).
       for (const p of allPairs.filter((x) => x.reworded && here(x.control))) flag(state.report.reworded, { label: p.control.label, key: fieldKey(p.control), name: p.step.name, field: p.step.field });
-      for (const [c, step] of renamed) if (here(c)) flag(state.report.renamed, { label: c.label, key: fieldKey(c), name: step.name, field: step.field, now: c.ref ?? null });
+      for (const [c, step] of renamed) if (here(c)) flag(state.report.renamed, { label: c.label, key: fieldKey(c), name: step.name, field: step.field, now: c.ref ?? renameShape(c.el ?? c.radios?.[0]) });
       // A per-unit question's row naming a unit no step's unit matched (none of the intake's
       // vehicles or trailers, or two alike): a known question left to the agent, named by its row.
       for (const [c, step] of unmatched) {
