@@ -25,6 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadEvents, quoteSessions } from './lib/events.mjs';
 import { loadLayouts, report as coverageReport } from './coverage.mjs';
+import { driftAlerts } from './lib/drift.mjs';
 import { alerts, receivedAt, uncoveredQuestions, lastReceipts } from './lib/daily.mjs';
 import { questionOf } from './lib/learn.mjs';
 import { readTestList, signals, testSessionsOf } from './lib/signals.mjs';
@@ -259,7 +260,8 @@ if (opt('summary')) {
     newQuestions: uncovered.new,
     uncoveredTotal: uncovered.total,
     // What needs the maintainer before the weekly review, from the agents' events of the period.
-    alerts: alerts(live),
+    // And the drift canary (drift.mjs): the whole log's store channel, not the period's, is its history.
+    alerts: [...alerts(live), ...driftAlerts(all, { tests, since: from })],
     // The newest receipt in the whole log, test runs left out, and each install's: the daily heartbeat.
     ...lastReceipts(all, tests),
   }, null, 1));
