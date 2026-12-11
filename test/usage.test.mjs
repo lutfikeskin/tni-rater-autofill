@@ -11,7 +11,7 @@ import { readIntakeFields } from '../src/intake.js';
 import { normalizeIntake } from '../src/normalize.js';
 import { redactionTerms } from '../src/plan.js';
 import { sanitizeFieldLabel } from '../src/redaction.js';
-import { intakeSummary, intakeProfile, sha256Hex, matchIntake, compareText, fieldChangeEvent, fillEvents, redactor, rulesHash, RULE_FILES, STEP_MAX, knownStep, clientErrorEvent, agentSettingsEvent, platformOf, checkDismissedEvent } from '../src/usage.js';
+import { intakeSummary, intakeProfile, sha256Hex, matchIntake, compareText, fieldChangeEvent, fillEvents, redactor, RULE_FILES, STEP_MAX, knownStep, clientErrorEvent, agentSettingsEvent, platformOf, checkDismissedEvent } from '../src/usage.js';
 
 const bytes = new Uint8Array(fs.readFileSync(new URL('./fixtures/sample-intake.pdf', import.meta.url)));
 const raw = await readIntakeFields(pdfjs, bytes.slice());
@@ -424,12 +424,6 @@ test('fill events carry their run, the rules fingerprint, the settings in force 
   const change = fieldChangeEvent({ key: 'k', label: 'Owner', kind: 'select', before: '', after: 'Yes', agent: true }, { record, filled: new Map(), redact, step: 'Drivers / Jordan Avery' });
   assert.equal(change.step, 'Drivers / [client]');
   assert.equal('step' in fieldChangeEvent({ key: 'k', label: 'Owner', kind: 'select', before: '', after: 'Yes', agent: true }, { record, filled: new Map(), redact }), false);
-  // The rules fingerprint: the first 12 hex of SHA-256 over the rule files' text, in their order.
-  const texts = RULE_FILES.map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
-  const hash = await rulesHash(texts);
-  assert.match(hash, /^[0-9a-f]{12}$/);
-  assert.equal(hash, (await sha256Hex(texts.join('\n'))).slice(0, 12));
-  assert.notEqual(await rulesHash([...texts.slice(0, -1), `${texts.at(-1)}\n// changed`]), hash, 'a rule change changes it');
   // Codex on PR #65 (f8d6215): every module the plan, normalization and carriers import changes
   // the answers, so the fingerprint covers their whole import graph.
   const reached = new Set();

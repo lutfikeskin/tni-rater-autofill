@@ -26,7 +26,7 @@ Only these exceptions get to crawl away.
 
 Two more leashes, because this repository counts them:
 
-- Report only, never edit, in the files `RULE_FILES` in `src/usage.js` lists. Their text is the rules fingerprint the learner groups live quotes by. A comment deleted there splits that data with no rule change behind it. List each kill there as `DEFERRED` with the line.
+- In the files `RULE_FILES` in `src/usage.js` lists, and in the carriers' page adapters, the rules fingerprint the learner groups live quotes by hashes the code, not the text (`scripts/lib/rules-fingerprint.mjs`). A comment edit there leaves it as it was, so those comments are meat like any other. Their code is not: a changed character of code moves every fingerprint, so I touch only comments there.
 - A comment a test cites or matches stays. Grep `test/` for the file's name and the comment's words before killing it.
 
 That list is my only leash. When I am not sure a keep clause applies, the comment dies. Everything else is meat.

@@ -152,9 +152,10 @@ function givenEarlier(tabId) {
   return kept && kept.scope === usage.currentSession()?.intakeId ? Object.fromEntries(kept.given) : {};
 }
 
-// Which rules this copy fills with, on every fill_run: the rule files' fingerprint (src/usage.js
-// rulesHash), stamped here by the panel's build from the files it bundles (scripts/lib/package.mjs
-// rulesPlugin). Null where the panel runs unbuilt (the tests, the preview); then the run carries none.
+// Which rules this copy fills with, on every fill_run: the rule files' fingerprint (rulesHash in
+// scripts/lib/rules-fingerprint.mjs), stamped here by the panel's build from the files it bundles
+// (scripts/lib/package.mjs rulesPlugin). Null where the panel runs unbuilt (the tests, the
+// preview); then the run carries none.
 const RULES_VERSION = null;
 const rulesVersion = RULES_VERSION;
 // Each carrier's own fingerprint, { carrier id: fingerprint } (src/usage.js carrierRuleFiles;
