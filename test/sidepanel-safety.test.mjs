@@ -7225,7 +7225,7 @@ test('answerSource quotes the real intake fields for edited derived rows instead
   vm.runInNewContext(extractFunction('answerSource'), context);
 
   const editedDerived = context.answerSource({ kind: 'edited', path: 'amwins.q15', from: ['drivers[0].dob'], value: '04/29/1971' });
-  assert.equal(editedDerived.title, MESSAGES.SOURCE.open.edited);
+  assert.equal(editedDerived.title, null, 'the row\'s Your edit tag says it: the open row doesn\'t again');
   assert.equal(editedDerived.quote, `${fieldInfo('drivers[0].dob').label}: 04/29/1971`);
   assert.doesNotMatch(editedDerived.quote, /amwins\.q15|not on the intake/);
 
@@ -11539,22 +11539,21 @@ test('the PDF sheet: what openPdf and drawPdf say, the page copied onto the shee
 // clicks to start the next client); the name card opens the client details, and the file tools are
 // buttons in view, with New quote with this intake beside them. The steps name the intake, then the
 // page in front filled and reviewed: "Confirm" read as the quote's end on every page.
-test('the client strip: the name opens client details, and Change file, New quote and Clear are buttons in view, no menu', () => {
+test('the client strip: the name is plain text, and Change file, New quote and Clear are buttons in view, no menu', () => {
   const html = fs.readFileSync(new URL('../sidepanel/sidepanel.html', import.meta.url), 'utf8');
   // The header is drawn by client-view.jsx (React PR 9, 2026-11-01): what it draws and that its
   // buttons say whether client details are open, test/panel/client-view.test.jsx.
   const view = fs.readFileSync(new URL('../sidepanel/panel/client-view.jsx', import.meta.url), 'utf8');
   assert.match(html, /<section id="quote" class="client" hidden>\s+(<!--[\s\S]*?-->\s+)?<div id="client-root"><\/div>/);
-  assert.match(view, /<button type="button" id="client-card" className="client-title" aria-controls="details-view" aria-expanded=\{detailsOpen\}/);
-  assert.match(view, /<span id="client-name" className="client-name"[^>]*>\{client\?\.name \?\? ''\}<\/span>\s+<\/button>\s+<p id="client-meta" className="client-meta" hidden=\{onRater \|\| !client\?\.meta\}>[\s\S]*?\(client\?\.meta \?\? ''\)\}\s+<\/p>/, 'name in the top-bar button, intake meta on the context line (its counts with icons, else its words)');
+  assert.match(view, /<div id="client-card" className="client-title">/);
+  assert.match(view, /<span id="client-name" className="client-name"[^>]*>\{client\?\.name \?\? ''\}<\/span>\s+<\/div>\s+<p id="client-meta" className="client-meta" hidden=\{onRater \|\| !client\?\.meta\}>[\s\S]*?\(client\?\.meta \?\? ''\)\}\s+<\/p>/, 'name in the top-bar button, intake meta on the context line (its counts with icons, else its words)');
   const toolsAt = view.indexOf('<div className="client-tools">');
   const tools = view.slice(toolsAt, view.indexOf('</div>', toolsAt));
   for (const id of ['open-pdf', 'replace', 'new-quote', 'clear-client']) assert.match(tools, new RegExp(`id="${id}"`), id);
   assert.doesNotMatch(html + view, /file-menu-btn|details-btn|⋯/);
-  assert.match(extractFunction('wire'), /mountClient\(\$\('client-root'\), \{\s+details: \(\) => \(state\.detailsOpen \? closeDetails\(\) : openDetails\(\)\),/);
-  // Both openers say whether client details are open, from the same state: the name (client-view.jsx)
-  // and the checks' All client details row (test/panel/checks-view.test.jsx).
-  assert.match(view, /const detailsOpen = useStore\(panelStore, \(s\) => !!s\.detailsOpen\);/);
+  // Client details opens from the checks' All client details row only (the maintainer, 2026-12-11:
+  // the name is not a button).
+  assert.match(extractFunction('wire'), /mountClient\(\$\('client-root'\), \{\s+pdf: \(\) => openPdf\(\),/);
   assert.match(extractFunction('wire'), /mountChecks\(\$\('check-view'\), \{\s+openDetails: \(\) => openDetails\(\),\s+showAll: \(\) => setChecksAll\(true\),\s+showOne: \(\) => setChecksAll\(false\),\s+\}\);/, 'the checks view opens client details and toggles focus/list mode through act');
   assert.match(extractFunction('askFile'), /state\.fileConfirmFrom = from;/, 'Cancel gives focus back to the button that asked');
   // New quote is off while answers go in: renderSteps says it, the header draws it.
@@ -11683,7 +11682,7 @@ test('the quote is done where TNI stops on the rater: the finishing action click
   d.state.doneActions = done;
   const word = d.dock();
   assert.deepEqual([word.phase, word.eyebrow, word.title, word.button ?? null, word.label, word.alt], ['finished', 'Quote done', 'The quote proposal is printed', 'dock-summary', 'Quote summary', 'fill-again']);
-  assert.equal(word.sub, 'This is where TNI stops on GEICO. Nothing is submitted or bound.');
+  assert.equal(word.sub, 'This is where TNI stops on GEICO.');
   // (quoteFinished reads the done actions of the state it was extracted with: the same Set.)
   done.delete('printProposal');
   assert.equal(d.dock().phase, 'yours', 'not printed: moving on is the agent\'s, as before');
@@ -12232,7 +12231,7 @@ test('Progressive\'s quote is done at Print, Email, Fax, and the dock says so in
   const prog = { name: 'Progressive', finishedBy: 'print', finishedSaid: 'Print, Email, Fax was clicked', actions: [{ id: 'print', page: 'CoveragesRates' }] };
   const d = dockHarness({ carrier: prog, url: 'CoveragesRates', extra: { showReport: () => report, quoteFinished: () => true } });
   const word = d.dock();
-  assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub], ['finished', 'Quote done', 'Print, Email, Fax was clicked', 'This is where TNI stops on Progressive. Nothing is submitted or bound.']);
+  assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub], ['finished', 'Quote done', 'Print, Email, Fax was clicked', 'This is where TNI stops on Progressive.']);
   const g = dockHarness({ carrier: { name: 'GEICO', finishedBy: 'printProposal', actions: [] }, extra: { showReport: () => report, quoteFinished: () => true } });
   assert.equal(g.dock().title, 'The quote proposal is printed', 'GEICO as before');
 });
@@ -12329,7 +12328,7 @@ const DECLARATION = { name: 'Declaration', key: 'accept', label: 'I declare that
 test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else left', () => {
   assert.equal(amwins.finishedBy, undefined, 'no button ends it');
   assert.deepEqual(JSON.parse(JSON.stringify(amwins.finishedAt)), { id: 'declaration', steps: ['Underwriting'], left: ['Declaration'],
-    said: 'Tick the declaration, then click Submit', sub: 'Both are yours on AmWINS. Nothing is ticked, submitted or bound for you.' });
+    said: 'Tick the declaration, then click Submit', sub: '' });
   assert.ok(amwins.rules.some((r) => r.selector === '#accept' && r.name === 'Declaration' && r.source === 'attestation' && !('value' in r)), 'the declaration is still never filled');
   const context = { state: { tab: { id: 7, url: 'app' }, doneActions: new Set(), tabSteps: new Map([[7, 'Underwriting']]) }, pageOf: (u) => u };
   vm.runInNewContext(extractFunction('quoteFinished'), context);
@@ -12345,7 +12344,7 @@ test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else
   const d = dockHarness({ carrier: amwins, step: 'Underwriting', extra: { showReport: () => report, quoteFinished: context.quoteFinished } });
   const word = d.dock();
   assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub, word.button ?? null, word.alt],
-    ['finished', 'Quote done', 'Tick the declaration, then click Submit', 'Both are yours on AmWINS. Nothing is ticked, submitted or bound for you.', 'dock-summary', 'fill-again']);
+    ['finished', 'Quote done', 'Tick the declaration, then click Submit', '', 'dock-summary', 'fill-again']);
 });
 
 test('the AmWINS fill that reaches the declaration chimes once; one that leaves more doesn\'t', () => {

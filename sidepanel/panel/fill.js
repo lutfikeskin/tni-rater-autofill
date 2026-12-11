@@ -1285,16 +1285,17 @@ function answerSource(rec) {
   const known = (path) => Boolean(path && (fieldInfo(path, state.intake?.record).label !== path || get(state.intake?.record ?? {}, path) !== undefined));
   const said = (path) => `${fieldInfo(path, state.intake?.record).label}: ${SOURCE.value(get(state.intake?.record ?? {}, path))}`;
   const quoteFrom = (from, path) => (from?.length ? from.map(said).join(' · ') : known(path) ? said(path) : SOURCE.answer(rec.value));
+  // The row's tag already says where a non-intake answer came from: its open row doesn't say it again.
   const [title, quote] = {
     intake: [open.intake(place ? pdfPageSaid(place.page, ', page ') : null), quoteFrom(rec.from, rec.path)],
-    derived: [open.derived, (rec.from ?? []).map(said).join(' · ')],
-    standard: [open.standard, SOURCE.answer(rec.value)],
-    own: [open.own, open.ownQuote(rec.value)],
-    edited: [open.edited, quoteFrom(rec.from, rec.path)],
-    page: open.page,
-    clicked: [open.clicked, `“${rec.value}”`],
-    yours: open.yours,
-    changed: open.changed,
+    derived: [null, (rec.from ?? []).map(said).join(' · ')],
+    standard: [null, SOURCE.answer(rec.value)],
+    own: [null, open.ownQuote(rec.value)],
+    edited: [null, quoteFrom(rec.from, rec.path)],
+    page: [null, open.page[1]],
+    clicked: [null, `“${rec.value}”`],
+    yours: [null, open.yours[1]],
+    changed: [null, open.changed[1]],
   }[kind];
   return { tag: kind === 'intake' ? null : tag, quiet: kind === 'intake' ? tag.title : null, title, quote, place,
     seeTitle: kind === 'edited' ? SOURCE.see.edited : kind === 'derived' ? SOURCE.see.derived : SOURCE.see.other };

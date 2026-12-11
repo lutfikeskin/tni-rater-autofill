@@ -12,7 +12,7 @@ An agent drops a TNI quote application PDF into the side panel, sees which clien
 ## How to get to it (user POV)
 
 - Drop the PDF onto the side panel, or choose **Choose a PDF**.
-- Choose **All client details**: the row under the intake checks, or the client's name at the top.
+- Choose **All client details**: the row under the intake checks.
 
 ## Driving it with the panel lane
 

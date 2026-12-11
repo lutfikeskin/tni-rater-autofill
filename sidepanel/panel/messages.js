@@ -32,7 +32,7 @@ export const DOCK = {
   fillAgain: 'Fill this page again',
   error: { eyebrow: 'Didn\u2019t finish', title: 'Check the page, then fill again', sub: 'Your changes are kept.' },
   // The quote done where TNI stops on the rater (the carrier's own words first: finishedAt, finishedSaid).
-  finished: (carrier) => ({ eyebrow: 'Quote done', title: 'The quote proposal is printed', sub: `This is where TNI stops on ${carrier}. Nothing is submitted or bound.`, label: 'Quote summary', altLabel: 'Fill this page again' }),
+  finished: (carrier) => ({ eyebrow: 'Quote done', title: 'The quote proposal is printed', sub: `This is where TNI stops on ${carrier}.`, label: 'Quote summary', altLabel: 'Fill this page again' }),
   stoppedFill: (filled) => ({ eyebrow: 'Stopped', title: `${filled} filled before you stopped`, sub: 'Fill again to finish. Your changes are kept.', label: 'Fill this page again' }),
   // AI picks waiting for the agent's approval (`n` of them, `waiting` not rejected; `continues`:
   // approving also continues; `canContinue`: Continue would be next).
@@ -210,7 +210,7 @@ export const SETTINGS = {
 // explanation (never calling it answered).
 export const NEEDS = {
   vinFix: 'Correct it in client details',
-  markDoneNote: 'Mark done leaves this field as the page has it: the panel won\u2019t fill it or wait on it.',
+  markDoneNote: 'The panel stops filling and waiting on it.',
   markActionNote: 'Mark done stops waiting on this step for this quote.',
 };
 

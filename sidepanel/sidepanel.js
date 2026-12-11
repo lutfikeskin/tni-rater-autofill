@@ -99,7 +99,7 @@ function wire() {
     fill: () => setView('page'),
     confirm: () => { setView('page'); refreshAnswers(); checkItems(); },
   });
-  // The client's name opens or closes client details; the intake PDF; the file tools. Change file,
+  // The intake PDF and the file tools. Change file,
   // and a PDF dropped on the panel (below): straight to the file picker or loaded, unless the agent
   // has corrected or checked this intake (a different file starts over), and a PDF dropped while
   // answers go in is refused (file-drop.js). Clear, and New quote: always asked first.
@@ -108,17 +108,15 @@ function wire() {
   // The file popover's Cancel (its button, a click outside it, and Escape in overlayKey's list below).
   const cancelAskFile = () => { state.fileConfirm = null; replacing.answered(false); render(); $(state.fileConfirmFrom ?? 'replace')?.focus(); };
   mountClient($('client-root'), {
-    details: () => (state.detailsOpen ? closeDetails() : openDetails()),
     pdf: () => openPdf(),
     summary: () => (state.summary ? closeSummary() : openSummary()),
     replace: () => replacing.replace(),
     newQuote: () => {
       if (state.filling) return;
-      askFile('new-quote', 'Start another quote with this intake? This quote\u2019s fills, marks and clicks are forgotten; the intake, your corrections and checks stay. The carrier\u2019s site isn\u2019t changed.', 'New quote');
+      askFile('new-quote', 'Fills and marks are forgotten. The intake and your edits stay.', 'New quote');
     },
     clear: () => {
-      const name = state.intake?.record.applicant.name || state.intake?.record.applicant.owner1 || 'this client';
-      askFile('clear', `Clear ${name}? Your corrections, checks and reports go. The carrier's site isn't changed.`, 'Clear this client');
+      askFile('clear', 'Your edits, checks and reports go.', 'Clear this client');
     },
     cancel: cancelAskFile,
     yes: () => {

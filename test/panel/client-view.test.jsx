@@ -13,15 +13,15 @@ beforeEach(() => { state = storeState({ client: null, tab: null, clientNote: nul
 afterEach(cleanup);
 
 const $ = (container, sel) => container.querySelector(sel);
-const acts = (calls) => Object.fromEntries(['details', 'pdf', 'summary', 'replace', 'newQuote', 'clear', 'yes', 'cancel'].map((name) => [name, () => calls.push(name)]));
+const acts = (calls) => Object.fromEntries(['pdf', 'summary', 'replace', 'newQuote', 'clear', 'yes', 'cancel'].map((name) => [name, () => calls.push(name)]));
 
-test('the header: client name in the top-bar disclosure, context-line meta hidden when a rater is in front, and tools in order', () => {
+test('the header: client name as plain text in the top bar, context-line meta hidden when a rater is in front, and tools in order', () => {
   const calls = [];
   const { container } = render(<ClientHead act={acts(calls)} />);
   act(() => { state.client = { name: 'Acme Hauling LLC', title: 'acme.pdf · 61 answers', meta: 'Maryland · 2 drivers · 1 vehicle', pdf: true, ask: null }; });
   const card = $(container, '#client-card');
   const meta = $(container, '#client-meta');
-  expect([card.tagName, card.className, card.getAttribute('aria-controls'), card.getAttribute('aria-expanded')]).toEqual(['BUTTON', 'client-title', 'details-view', 'false']);
+  expect([card.tagName, card.className, card.getAttribute('aria-controls')]).toEqual(['DIV', 'client-title', null]);
   expect(card.querySelector('#client-meta')).toBeNull();
   expect([card.textContent, $(container, '#client-name').title, meta.textContent, meta.hidden])
     .toEqual(['Acme Hauling LLC', 'acme.pdf · 61 answers', 'Maryland · 2 drivers · 1 vehicle', false]);
@@ -35,16 +35,12 @@ test('the header: client name in the top-bar disclosure, context-line meta hidde
   expect(meta.hidden).toBe(true);
   act(() => { state.tab = { id: 2, carrier: null }; });
   expect(meta.hidden).toBe(false);
-  fireEvent.click(card);
-  expect(calls).toEqual(['details']);
-  act(() => { state.detailsOpen = true; });
-  expect(card.getAttribute('aria-expanded')).toBe('true');
   // The tools, in this order, each asking for its own thing.
   const tools = [...container.querySelectorAll('.client-tools .btn-group > button')];
   expect(tools.map((b) => b.id)).toEqual(['open-pdf', 'quote-summary', 'replace', 'new-quote', 'clear-client']);
   expect(tools.map((b) => b.getAttribute('aria-label'))).toEqual(['Intake PDF', 'Quote summary', 'Change file', 'New quote with this intake', 'Clear this client']);
   for (const b of tools) fireEvent.click(b);
-  expect(calls.slice(1)).toEqual(['pdf', 'summary', 'replace', 'newQuote', 'clear']);
+  expect(calls).toEqual(['pdf', 'summary', 'replace', 'newQuote', 'clear']);
 });
 
 test('the PDF button only with the PDF kept; New quote off while answers go in; empty meta stays hidden', () => {

@@ -30,7 +30,7 @@ test('a PDF dropped with nothing done on this intake (or none loaded) is loaded,
 test('once the agent corrected or checked this intake, a PDF dropped asks Change file\'s question, and loads only on Yes', () => {
   state.intake = { agentEdited: ['applicant.name', 'drivers[0].dob'], done: [3] };
   replacing.replace(pdf('next.pdf'));
-  expect(calls).toEqual([['ask', 'You corrected 2 answers and checked 1 item. A different file starts over; the same file keeps it.', 'Use this file']]);
+  expect(calls).toEqual([['ask', 'You corrected 2 answers and checked 1 item. A different file starts over.', 'Use this file']]);
   replacing.answered(true);
   expect(calls.slice(1)).toEqual([['load', 'next.pdf']]);
   // Cancel forgets it: a later Yes (Change file's own) opens the picker, never the PDF dropped.
@@ -40,7 +40,7 @@ test('once the agent corrected or checked this intake, a PDF dropped asks Change
   replacing.replace();
   replacing.answered(true);
   expect(calls.map((c) => c[0])).toEqual(['ask', 'ask', 'pick']);
-  expect(calls[1]).toEqual(['ask', 'You corrected 2 answers and checked 1 item. A different file starts over; the same file keeps it.', 'Choose a file']);
+  expect(calls[1]).toEqual(['ask', 'You corrected 2 answers and checked 1 item. A different file starts over.', 'Choose a file']);
 });
 
 test('a PDF dropped while answers go in is refused with a note, and so is a Yes given once a fill began', () => {
