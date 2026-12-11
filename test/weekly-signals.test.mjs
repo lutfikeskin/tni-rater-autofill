@@ -702,7 +702,9 @@ test('signals proposes fieldAliases lines for renamed questions, and never edits
   const run = (day, install, renamed, page = 'BusinessOwnerInfo', carrier = 'progressive') => ({ id: crypto.randomUUID(), t: `${day}T10:00:00Z`, receivedAt: `${day}T10:00:00Z`, session: `s-${day}-${install}`, install, carrier, page, type: 'fill_run', renamed });
   const home = { name: 'Home', field: 'Home.Address', now: 'Home.AddressOptions' };
   const events = [
-    run('2026-12-01', 'a', [home, home]), run('2026-12-03', 'b', [home]), run('2026-12-02', 'a', [{ name: 'Year', field: 'Cdl.Year', now: "Cdl.It's" }]),
+    run('2026-12-01', 'a', [home, home]), run('2026-12-03', 'b', [home]), run('2026-12-02', 'a', [{ name: 'Year', field: 'Cdl.Year', now: 'Cdl.New' }]),
+    // Uploaded text that isn't a data-model name (a quote, a bracket) gets no line to paste into a rule.
+    run('2026-12-02', 'a', [{ name: 'Odd', field: 'Odd.Field', now: "Odd.It's']; evil()" }]),
     run('2026-12-02', 'a', [{ name: 'First', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#' }, { name: 'Gone', field: 'Nope', now: null }], 'Owner', 'geico'),
   ];
   const s = signals(events, { since: '2026-12-01', root });
@@ -710,7 +712,8 @@ test('signals proposes fieldAliases lines for renamed questions, and never edits
   assert.deepEqual([by['Home.Address'].runs, by['Home.Address'].installs, by['Home.Address'].first, by['Home.Address'].last], [2, 2, '2026-12-01', '2026-12-03']);
   assert.equal(by['Home.Address'].rule, 'src/carriers/progressive.js:2');
   assert.equal(by['Home.Address'].alias, "fieldAliases: ['Home.AddressOptions']");
-  assert.equal(by['Cdl.Year'].alias, "fieldAliases: ['Cdl.Old', 'Cdl.It\\'s']");
+  assert.equal(by['Cdl.Year'].alias, "fieldAliases: ['Cdl.Old', 'Cdl.New']", 'added to the rule\'s own aliases');
+  assert.equal(by['Odd.Field'].alias, null, 'no line for a name that isn\'t a data-model name');
   assert.equal(by.GiveFirstName.alias, null);
   assert.equal(by.GiveFirstName.shape, true);
   assert.equal(by.Nope.now, null);
@@ -731,6 +734,14 @@ test('signals proposes fieldAliases lines for renamed questions, and never edits
   assert.match(text, /add to the rule: `fieldAliases: \['Home\.AddressOptions'\]`/);
   assert.match(text, /\(masked shape, not a parsed name\)/);
   assert.match(text, /new name not logged/);
+  assert.match(text, /not a data-model name: no line proposed/);
+  // A one-address carrier's step is its page: the owner's step and the drivers' are two rows.
+  const owner = { name: 'First', field: 'GiveFirstName', now: 'GiveFirstName2' };
+  const stepped = signals([
+    { ...run('2026-12-01', 'a', [owner], '/quote', 'geico'), step: 'Business & Owner Info' },
+    { ...run('2026-12-01', 'a', [owner], '/quote', 'geico'), step: 'Drivers' },
+  ], { since: '2026-12-01', root });
+  assert.deepEqual(stepped.renames.map((r) => r.page).sort(), ['/quote › Business & Owner Info', '/quote › Drivers']);
   assert.equal(fs.readFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), 'utf8'), before2);
   assert.deepEqual(signals([], { root }).renames, []);
 });
