@@ -941,3 +941,17 @@ test('review and learn-rules honor agent: lines in --tests, including earlier qu
   assert.match(md, /\| Quotes started \| 3 \(VA 2, MD 1\) · 2 test run\(s\) left out \|/);
   assert.match(md, /2 test runs left out\./, 'learn-rules child run also got the agent: line');
 });
+
+// Scout review 2026-12-11: the review summed a `cached` field the panel never logs, so the cached
+// share of AI input always read 0.
+test('the review counts cached AI input from cachedTokens', async (t) => {
+  const { execFileSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rater-review-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'events'));
+  const ask = (id, extra) => ({ id, t: at(1), session: 's', carrier: 'progressive', type: 'ai_suggest', engine: 'decisions', model: 'm', ms: 900, items: 1, suggested: 1, tokensIn: 1000, tokensOut: 50, ...extra });
+  fs.writeFileSync(path.join(dir, 'events', '2026-10-05.jsonl'), [ask('a1', { cachedTokens: 600 }), ask('a2', { cachedTokens: 200 }), ask('a3', { cached: 100 })].map((e) => JSON.stringify(e)).join('\n'));
+  const out = path.join(dir, 'review.md');
+  execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/review.mjs', import.meta.url)), dir, '--all', '--out', out], { stdio: 'ignore' });
+  assert.match(fs.readFileSync(out, 'utf8'), /Tokens: 3,000 in \(900 cached\), 150 out\./);
+});

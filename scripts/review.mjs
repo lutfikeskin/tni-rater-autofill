@@ -184,7 +184,9 @@ else {
   if (Object.keys(errors).length) p('Errors:', ...Object.entries(errors).map(([m, n]) => `- ${n}× ${m}`), '');
   const tokensIn = sum(asks, 'tokensIn');
   const tokensOut = sum(asks, 'tokensOut');
-  if (tokensIn || tokensOut) p(`Tokens: ${tokensIn.toLocaleString()} in (${sum(asks, 'cached').toLocaleString()} cached), ${tokensOut.toLocaleString()} out.`, '');
+  // The panel logs `cachedTokens`; the first AI events (October 2026) named it `cached`.
+  const cached = sum(asks, 'cachedTokens') + sum(asks, 'cached');
+  if (tokensIn || tokensOut) p(`Tokens: ${tokensIn.toLocaleString()} in (${cached.toLocaleString()} cached), ${tokensOut.toLocaleString()} out.`, '');
   if (aiRows.length) {
     p('Per question: agreed = accepted + approved, disagreed = dismissed + rejected. A question the AI keeps getting right is a candidate for a plain TNI rule; one it keeps getting wrong needs a rule or a better prompt.', '');
     p('| Question | Agreed | Disagreed | Auto | Failed | AI chose |', '| --- | --- | --- | --- | --- | --- |');
