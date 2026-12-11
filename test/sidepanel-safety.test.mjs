@@ -11539,21 +11539,22 @@ test('the PDF sheet: what openPdf and drawPdf say, the page copied onto the shee
 // clicks to start the next client); the name card opens the client details, and the file tools are
 // buttons in view, with New quote with this intake beside them. The steps name the intake, then the
 // page in front filled and reviewed: "Confirm" read as the quote's end on every page.
-test('the client strip: the name is plain text, and Change file, New quote and Clear are buttons in view, no menu', () => {
+test('the client strip: the name opens client details, and Change file, New quote and Clear are buttons in view, no menu', () => {
   const html = fs.readFileSync(new URL('../sidepanel/sidepanel.html', import.meta.url), 'utf8');
   // The header is drawn by client-view.jsx (React PR 9, 2026-11-01): what it draws and that its
   // buttons say whether client details are open, test/panel/client-view.test.jsx.
   const view = fs.readFileSync(new URL('../sidepanel/panel/client-view.jsx', import.meta.url), 'utf8');
   assert.match(html, /<section id="quote" class="client" hidden>\s+(<!--[\s\S]*?-->\s+)?<div id="client-root"><\/div>/);
-  assert.match(view, /<div id="client-card" className="client-title">/);
-  assert.match(view, /<span id="client-name" className="client-name"[^>]*>\{client\?\.name \?\? ''\}<\/span>\s+<\/div>\s+<p id="client-meta" className="client-meta" hidden=\{onRater \|\| !client\?\.meta\}>[\s\S]*?\(client\?\.meta \?\? ''\)\}\s+<\/p>/, 'name in the top-bar button, intake meta on the context line (its counts with icons, else its words)');
+  assert.match(view, /<button type="button" id="client-card" className="client-title" aria-controls="details-view" aria-expanded=\{detailsOpen\}/);
+  assert.match(view, /<span id="client-name" className="client-name"[^>]*>\{client\?\.name \?\? ''\}<\/span>\s+<\/button>\s+<p id="client-meta" className="client-meta" hidden=\{onRater \|\| !client\?\.meta\}>[\s\S]*?\(client\?\.meta \?\? ''\)\}\s+<\/p>/, 'name in the top-bar button, intake meta on the context line (its counts with icons, else its words)');
   const toolsAt = view.indexOf('<div className="client-tools">');
   const tools = view.slice(toolsAt, view.indexOf('</div>', toolsAt));
   for (const id of ['open-pdf', 'replace', 'new-quote', 'clear-client']) assert.match(tools, new RegExp(`id="${id}"`), id);
   assert.doesNotMatch(html + view, /file-menu-btn|details-btn|⋯/);
-  // Client details opens from the checks' All client details row only (the maintainer, 2026-12-11:
-  // the name is not a button).
-  assert.match(extractFunction('wire'), /mountClient\(\$\('client-root'\), \{\s+pdf: \(\) => openPdf\(\),/);
+  assert.match(extractFunction('wire'), /mountClient\(\$\('client-root'\), \{\s+details: \(\) => \(state\.detailsOpen \? closeDetails\(\) : openDetails\(\)\),/);
+  // Both openers say whether client details are open, from the same state: the name (client-view.jsx)
+  // and the checks' All client details row (test/panel/checks-view.test.jsx).
+  assert.match(view, /const detailsOpen = useStore\(panelStore, \(s\) => !!s\.detailsOpen\);/);
   assert.match(extractFunction('wire'), /mountChecks\(\$\('check-view'\), \{\s+openDetails: \(\) => openDetails\(\),\s+showAll: \(\) => setChecksAll\(true\),\s+showOne: \(\) => setChecksAll\(false\),\s+\}\);/, 'the checks view opens client details and toggles focus/list mode through act');
   assert.match(extractFunction('askFile'), /state\.fileConfirmFrom = from;/, 'Cancel gives focus back to the button that asked');
   // New quote is off while answers go in: renderSteps says it, the header draws it.

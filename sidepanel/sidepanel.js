@@ -99,7 +99,7 @@ function wire() {
     fill: () => setView('page'),
     confirm: () => { setView('page'); refreshAnswers(); checkItems(); },
   });
-  // The intake PDF and the file tools. Change file,
+  // The client's name opens or closes client details; the intake PDF; the file tools. Change file,
   // and a PDF dropped on the panel (below): straight to the file picker or loaded, unless the agent
   // has corrected or checked this intake (a different file starts over), and a PDF dropped while
   // answers go in is refused (file-drop.js). Clear, and New quote: always asked first.
@@ -108,6 +108,7 @@ function wire() {
   // The file popover's Cancel (its button, a click outside it, and Escape in overlayKey's list below).
   const cancelAskFile = () => { state.fileConfirm = null; replacing.answered(false); render(); $(state.fileConfirmFrom ?? 'replace')?.focus(); };
   mountClient($('client-root'), {
+    details: () => (state.detailsOpen ? closeDetails() : openDetails()),
     pdf: () => openPdf(),
     summary: () => (state.summary ? closeSummary() : openSummary()),
     replace: () => replacing.replace(),

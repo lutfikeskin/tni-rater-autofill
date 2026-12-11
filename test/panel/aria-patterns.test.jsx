@@ -47,8 +47,12 @@ test('each Filling and assistant switch in Settings is a named switch that Space
 });
 
 test('the buttons that open client details, the answer key, the AI key\'s box and your defaults are disclosures', async () => {
-  // Client details: the checks' All client details row (act.openDetails), and the drawer it names.
+  // Client details: the client's name and the checks' All client details row (act.details,
+  // act.openDetails: openDetails / closeDetails set state.detailsOpen), and the drawer they name.
   const details = () => act(() => { state.detailsOpen = !state.detailsOpen; });
+  const head = render(<><ClientHead act={quiet({ details })} /><div id="details-view" /></>);
+  await checkPattern(head.container.querySelector('#client-card'), 'disclosure');
+  cleanup();
   // Checks in both focus mode (open checks > 0) and full-list mode: #details-row stays a disclosure,
   // and neither view-switching link in #steps carries aria-expanded.
   act(() => {

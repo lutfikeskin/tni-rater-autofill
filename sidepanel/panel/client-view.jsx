@@ -1,4 +1,4 @@
-// The client's header in React: their name, the intake
+// The client's header in React: their name (a button to every answer on the intake), the intake
 // half of the context line when no rater is in front, the intake PDF and the file tools always in
 // view (no menu to open first), the file tools' question before the agent's work would go, and the
 // line about the file just loaded. Drawn from what render() says (state.client), state.tab,
@@ -60,11 +60,12 @@ function usePopover(open, from, cancel) {
   return box;
 }
 
-// `act`: pdf, summary (the quote summary), replace,
+// `act`: details (the name: client details open or closed), pdf, summary (the quote summary), replace,
 // newQuote, clear, and the question's yes and cancel.
 function ClientHead({ act }) {
   const client = useStore(panelStore, (s) => s.client);
   const onRater = useStore(panelStore, (s) => !!s.tab?.carrier);
+  const detailsOpen = useStore(panelStore, (s) => !!s.detailsOpen);
   const newQuoteOff = useStore(panelStore, (s) => !!s.newQuoteOff);
   const note = useStore(panelStore, (s) => s.clientNote);
   const ask = client?.ask;
@@ -90,9 +91,10 @@ function ClientHead({ act }) {
   return (
     <>
       <div className="client-head">
-        <div id="client-card" className="client-title">
+        <button type="button" id="client-card" className="client-title" aria-controls="details-view" aria-expanded={detailsOpen}
+          title="Client details: every answer on the intake, to read or correct" onClick={() => act.details()}>
           <span id="client-name" className="client-name" title={client?.title}>{client?.name ?? ''}</span>
-        </div>
+        </button>
         <p id="client-meta" className="client-meta" hidden={onRater || !client?.meta}>
           {client?.counts ? (
             <>
