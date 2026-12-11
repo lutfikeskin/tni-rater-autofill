@@ -196,6 +196,21 @@ test('a fill run that clicked a lost Continue again says so, and no other does',
   assert.deepEqual([retried.retried, 'retried' in plain], [true, false]);
 });
 
+// A Continue pressed with another separate Continue on the page (pagekit advanceAmbiguity, log only):
+// the fill_run keeps counts and flags, rebuilt from numbers, and nothing for one that has none.
+test('a fill run keeps the counts of an ambiguous Continue, and nothing a page could have written', () => {
+  const ctx = { carrier: 'amwins', page: 'Step', overwrite: false, ms: 1, redact: (t) => t };
+  const [seen] = fillEvents([{ fields: 3, advanced: 'Continue', ambiguousContinue: { n: 3, dialog: 1, form: 1, pair: 0, clickedDialog: false, text: 'Sample Freight LLC' } }], ctx);
+  assert.deepEqual(seen.ambiguousContinue, { n: 3, dialog: 1, form: 1, pair: 0, clickedDialog: false });
+  // The most the kit reports (its counts clamped at 50, the others at 49) is kept whole.
+  const most = { n: 50, dialog: 50, form: 0, pair: 49, clickedDialog: false };
+  assert.deepEqual(fillEvents([{ fields: 3, advanced: 'Next', ambiguousContinue: most }], ctx)[0].ambiguousContinue, most);
+  for (const bad of [{ n: 1, dialog: 0, form: 0, pair: 0, clickedDialog: false }, { n: '2', dialog: 0, form: 0, pair: 0, clickedDialog: false }, { n: 51, dialog: 0, form: 0, pair: 50, clickedDialog: false }, { n: 2, dialog: 0, form: 0, pair: 0 }, 'Continue']) {
+    assert.equal('ambiguousContinue' in fillEvents([{ fields: 3, advanced: 'Continue', ambiguousContinue: bad }], ctx)[0], false, JSON.stringify(bad));
+  }
+  assert.equal('ambiguousContinue' in fillEvents([{ fields: 3, advanced: 'Continue' }], ctx)[0], false, 'a single Continue says nothing');
+});
+
 test('dropdown changes keep the option text, minus client names', () => {
   const filled = new Map([['2B9D', { path: 'progressive.q2B9D', shown: 'More than 500 miles' }]]);
   const e = fieldChangeEvent({ key: '2B9D', q: '2B9D', label: 'Farthest distance', kind: 'select', before: 'More than 500 miles', after: '500 miles', agent: true }, { record, filled, redact });

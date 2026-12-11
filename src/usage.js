@@ -42,7 +42,23 @@ export function waitSummary(frames) {
   return Object.keys(out).length ? out : null;
 }
 
-/** @import { AgentSettingsEvent, CheckDismissedEvent, ClientErrorEvent, ClientRecord, FieldChangeEvent, FillFieldEvent, FillItem, FillReport, FillRunWaits, IntakeProfileEvent, IntakeResult, IntakeSummary, PlanStep, TimelineEvent, UsageEvent } from '../types.js' */
+// The Continue a fill pressed had another separate button reading as Continue: the frame's counts
+// and flags (pagekit advanceAmbiguity), rebuilt from numbers and one boolean so nothing else passes;
+// null when no frame says so. The server keeps the same shape (server/index.mjs ambiguousContinue).
+/**
+ * @param {Partial<FillReport>[]} frames
+ * @returns {AmbiguousContinue | null}
+ */
+export function ambiguousContinue(frames) {
+  for (const f of frames) {
+    const a = f?.ambiguousContinue;
+    if (!a || !['n', 'dialog', 'form', 'pair'].every((k) => Number.isSafeInteger(a[k]) && a[k] >= 0 && a[k] <= 50) || a.n < 2 || typeof a.clickedDialog !== 'boolean') continue;
+    return { n: a.n, dialog: a.dialog, form: a.form, pair: a.pair, clickedDialog: a.clickedDialog };
+  }
+  return null;
+}
+
+/** @import { AgentSettingsEvent, AmbiguousContinue, CheckDismissedEvent, ClientErrorEvent, ClientRecord, FieldChangeEvent, FillFieldEvent, FillItem, FillReport, FillRunWaits, IntakeProfileEvent, IntakeResult, IntakeSummary, PlanStep, TimelineEvent, UsageEvent } from '../types.js' */
 
 export const LOG_KEY = 'usageLog';
 export const MAX_EVENTS = 20000;
@@ -504,6 +520,7 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
   // The fill's waits by what they were for, summed over its frames (pagekit tracedFill's
   // `waits`; REC-09, audit 2026-11-07): counts and ms only.
   const waits = waitSummary(frames);
+  const ambiguous = ambiguousContinue(frames);
   /** @type {UsageEvent[]} */
   const events = [{
     type: 'fill_run', carrier, page, view, overwrite, auto, ms,
@@ -515,6 +532,9 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
     // The second click of a Continue whose page stayed unchanged (the panel's watchNextStep, audit 2026-11-07,
     // FLOW-11): the weekly review counts them to judge whether the retry is still needed.
     ...(retried ? { retried: true } : {}),
+    // The Continue pressed had another separate button reading as Continue (pagekit advanceAmbiguity;
+    // log only, the press is unchanged): counts and flags, kept as numbers so no page text reaches it.
+    ...(ambiguous ? { ambiguousContinue: ambiguous } : {}),
     ...(waits ? { waits } : {}),
     fields: frames.reduce((n, f) => n + (f.fields ?? 0), 0),
     rounds: Math.max(0, ...frames.map((f) => f.rounds ?? 0)),

@@ -16,7 +16,7 @@ import {
 } from "./dom.js";
 import {
   COVERED, COVERED_HELPER, closedSection,
-  findAdvanceButton, findButton, pressButton, downloadLinkUrl, coveredBy, agentPress,
+  findAdvanceButton, advanceAmbiguity, findButton, pressButton, downloadLinkUrl, coveredBy, agentPress,
 } from "./actions.js";
 import { mark, clear } from "./marks.js";
 import { renameShape } from "./rename-shape.js";
@@ -2628,6 +2628,9 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
           state.report.blockers.push(COVERED);
         } else if (button && approved && !thisFill.timeUp()) {
           const text = cleanAdvanceLabel(buttonText(button)).slice(0, 40);
+          // Log only, counts and flags: another separate button reads as Continue too. The press stays
+          // `found`'s (the same page, nothing awaited since); read before `pressedAt`, never holding it.
+          try { const ambiguous = advanceAmbiguity(advance.text, advance); if (ambiguous) state.report.ambiguousContinue = ambiguous; } catch { /* log only */ }
           // On one-address applications (AmWINS) the side panel waits for the questions to change.
           state.report.signatureBefore = signature();
           // Stamped before the click so any request started by pressButton() has startTime >= pressedAt

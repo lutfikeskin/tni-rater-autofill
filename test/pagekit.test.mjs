@@ -10165,6 +10165,103 @@ test('a page the plan has questions for that shows none yet is reported not draw
   assert.equal(report.advanceDue, undefined);
 });
 
+// Ambiguous Continue, log only (weekly review, report 03): findAdvanceButton presses the first visible
+// match in document order; another separate button reading as Continue is counted, never a reason to
+// press another one or none. Counts and flags, no button words.
+test('a Continue with another separate Continue on the page is pressed as before, and the report counts the other', async () => {
+  const press = async (build, advance = { text: '^continue$' }) => {
+    const h = harness({ ext: true, search: '?pageName=VehicleSummary' });
+    const buttons = build(h);
+    for (const b of buttons) b.onclick = () => { b._clicked = (b._clicked ?? 0) + 1; };
+    const report = await h.kit.fill([], { maxRounds: 2, advance });
+    return { report, clicked: buttons.map((b) => b._clicked ?? 0), seen: report.ambiguousContinue ? plain(report.ambiguousContinue) : null };
+  };
+  // Two separate Continue buttons: the first is pressed, as on main; the pair is counted.
+  let r = await press((h) => [addButton(h, 'Continue'), addButton(h, 'Continue')]);
+  assert.deepEqual([r.clicked, r.report.advanced], [[1, 0], 'Continue']);
+  assert.deepEqual(r.seen, { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false }, 'both outside any form, the same words: a pair');
+  // A top and bottom bar of one form, the same words: a pair.
+  r = await press((h) => {
+    const form = new FakeNode('form');
+    const top = new FakeNode('button', { textContent: 'Continue' });
+    const bottom = new FakeNode('button', { textContent: 'Continue' });
+    form.append(top, bottom);
+    h.document.body.append(form);
+    return [top, bottom];
+  });
+  assert.deepEqual([r.clicked, r.seen], [[1, 0], { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false }]);
+  // Another form's Continue.
+  r = await press((h) => {
+    const one = new FakeNode('form');
+    const two = new FakeNode('form');
+    const a = new FakeNode('button', { textContent: 'Continue' });
+    const b = new FakeNode('button', { textContent: 'Continue' });
+    one.append(a);
+    two.append(b);
+    h.document.body.append(one, two);
+    return [a, b];
+  });
+  assert.deepEqual([r.clicked, r.seen], [[1, 0], { n: 2, dialog: 0, form: 1, pair: 0, clickedDialog: false }]);
+  // A confirmation dialog's Continue earlier in the DOM: it is the one pressed, as on main, and said so.
+  r = await press((h) => {
+    const dialog = new FakeNode('div', { role: 'dialog' });
+    const inDialog = new FakeNode('button', { textContent: 'Continue' });
+    dialog.append(inDialog);
+    h.document.body.append(dialog);
+    return [inDialog, addButton(h, 'Continue')];
+  });
+  assert.deepEqual([r.clicked, r.seen], [[1, 0], { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true }]);
+  // The dialog's Continue after the page's: the page's is pressed, the dialog's is counted.
+  r = await press((h) => {
+    const page = addButton(h, 'Continue');
+    const dialog = new FakeNode('div', { attrs: { 'aria-modal': 'true' } });
+    const inDialog = new FakeNode('button', { textContent: 'Continue' });
+    dialog.append(inDialog);
+    h.document.body.append(dialog);
+    return [page, inDialog];
+  });
+  assert.deepEqual([r.clicked, r.seen], [[1, 0], { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: false }]);
+  // A nested pair (a link wrapping its button) is one button; so is a single Continue: nothing logged.
+  r = await press((h) => {
+    const outer = new FakeNode('a', { textContent: 'Continue' });
+    const inner = new FakeNode('button', { textContent: 'Continue' });
+    outer.append(inner);
+    h.document.body.append(outer);
+    return [outer, inner];
+  });
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[0, 1], undefined]);
+  // So is a button host and the button in its shadow root (contains() stops at the root): the host
+  // is pressed, as on main, and nothing logged. Two such hosts are two buttons.
+  const hosted = (h) => {
+    const host = new FakeNode('x-button', { role: 'button', textContent: 'Continue' });
+    const inner = new FakeNode('button', { textContent: 'Continue' });
+    host.attachShadow({ mode: 'open' }).append(inner);
+    h.document.body.append(host);
+    return [host, inner];
+  };
+  r = await press((h) => hosted(h));
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1, 0], undefined]);
+  r = await press((h) => [...hosted(h), ...hosted(h)]);
+  assert.deepEqual([r.clicked, r.seen], [[1, 0, 0, 0], { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false }]);
+  // More Continues than the log keeps (a long pager of Next links): counted up to 50, not dropped;
+  // the others at most 49, as n counts the one pressed.
+  r = await press((h) => Array.from({ length: 60 }, () => addButton(h, 'Continue')));
+  assert.deepEqual([r.clicked.indexOf(1), r.clicked.filter(Boolean).length, r.seen], [0, 1, { n: 50, dialog: 0, form: 0, pair: 49, clickedDialog: false }]);
+  r = await press((h) => [addButton(h, 'Continue')]);
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1], undefined]);
+  // A second button that is not Continue, or is disabled, or hidden by `notWithin`, is no other.
+  r = await press((h) => [addButton(h, 'Continue'), addButton(h, 'Back'), addButton(h, 'Continue', { disabled: true })]);
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[1, 0, 0], undefined]);
+  r = await press((h) => {
+    const chooser = new FakeNode('div', { id: 'Id_Chooser_1' });
+    const inside = new FakeNode('button', { textContent: 'Continue' });
+    chooser.append(inside);
+    h.document.body.append(chooser);
+    return [inside, addButton(h, 'Continue')];
+  }, { text: '^continue$', notWithin: '[id^="Id_Chooser_"]' });
+  assert.deepEqual([r.clicked, r.report.ambiguousContinue], [[0, 1], undefined], 'GEICO\'s chooser Next stays out, as before');
+});
+
 // AZ live recording, 2026-11-05: the business type's Search opened its popup 2.6 s after the click
 // (its first request 0.3 s after it). The fill's wait after the click had ended by then, and it
 // pressed "Ok, start quote." while the popup loaded. Now the Search waits for the page it opens

@@ -556,7 +556,9 @@ async function autoFill(page) {
         announce(`Filled ${n} follow-up question${n === 1 ? '' : 's'} automatically.`);
       }
       if (current) recordLayout(page);
-    } else if (ctx.listNote || frames.some((f) => f.advanceDue || f.held || f.unlisted)) logFill(ctx, frames, results, started, plan);
+    // A follow-up that answered nothing is logged when it says something of Continue: held, none,
+    // not listed, or pressed with another Continue on the page (`ambiguousContinue`, weekly review).
+    } else if (ctx.listNote || frames.some((f) => f.advanceDue || f.held || f.unlisted || f.ambiguousContinue)) logFill(ctx, frames, results, started, plan);
     else noteFillPremium(ctx, frames, results);
   } catch (e) {
     if (staleFill(ctx)) { noteStaleFill(ctx); return; }

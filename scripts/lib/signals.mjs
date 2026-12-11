@@ -462,6 +462,17 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
     // which names the page (Save Quote, say), isn't read as a restricted action.
     if (r.retried && r.advanced) tally(actions, `${RETRIED}${r.carrier} ${r.page}`);
   }
+  // A Continue pressed while another separate button read as Continue too (`ambiguousContinue`, log
+  // only: the press is unchanged): per carrier, page and step (one-address carriers' steps share a
+  // page), by what the others are (in a dialog, in another form, a top and bottom bar's pair), to
+  // decide whether Continue needs a refusal there.
+  const ambiguousContinues = new Map();
+  for (const r of allRuns) {
+    const a = r.ambiguousContinue;
+    if (!a || !Number.isSafeInteger(a.n)) continue;
+    const kinds = [a.dialog ? `${a.dialog} in a dialog${a.clickedDialog ? ' (the pressed one too)' : ''}` : '', a.form ? `${a.form} in another form` : '', a.pair ? `${a.pair} same-words pair` : ''].filter(Boolean);
+    tally(ambiguousContinues, `${where(r)}: ${a.n} buttons${kinds.length ? `, ${kinds.join(', ')}` : ''}`);
+  }
   const restricted = [...actions].filter(([a]) => clickedAction(a));
 
   const fillErrors = new Map();
@@ -667,6 +678,7 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
     renames: renamesToReview(allRuns, { root }),
     hiddenFills,
     actions: top(actions, 40),
+    ambiguousContinues: top(ambiguousContinues, n),
     restricted,
     fillErrors: top(fillErrors, n),
     layoutErrors: top(layoutErrors, n),
@@ -747,6 +759,7 @@ export function markdown(s, { noTestList = false } = {}) {
   }
   L.push('## Fill failures by reason', '', 'Each question once per quote, page and unit, by why it failed (its code; `kit.exception` is an error of the kit itself, a defect rather than a refusal; a build before codes by its text).', '', ...list(s.failedCodes), '', ...list(s.failed), '');
   L.push('## What held Continue', '', `Blockers at the end of fill runs, by the number of quotes they held.`, '', ...list(s.blockers, ' quotes'), '');
+  L.push('## Continue pressed with another Continue on the page', '', 'Fill runs that pressed Continue while another separate button read as Continue too (log only: the press is the first one in the page, as before), by carrier, page and step and what the others are.', '', ...list(s.ambiguousContinues, ' runs'), '');
   L.push('## Restricted actions by the extension', '', s.restricted.length ? '**Safety finding: the extension clicked something that reads as a restricted action.**' : 'None: every click the extension made was a helper or a continuation.', ...(s.restricted.length ? list(s.restricted, ' runs') : []), '', `Its clicks: ${s.actions.map(([a, c]) => `${a} ×${c}`).join(', ') || 'none'}.`, '');
   L.push('## Signs a carrier changed a page', '', ...list(s.pageChanges, ' runs'), '');
   L.push('## Renames to review', '', 'Known questions whose data-model name was not on the page while their wording was (left with the agent), by carrier, page and old -> new name; test runs included. A proposal only: check that the new control is the same question (it may be another one with the same wording) before adding the line to the rule. A new name the page adapter could not read is shown as the masked shape of its id or name (`id:` or `name:`; digits, and runs that read as an id, as #): the adapter has to learn it first.', '',
