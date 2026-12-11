@@ -14,7 +14,7 @@ import { GuardianCard, guardianHolder } from '../../sidepanel/panel/ai-view.jsx'
 afterEach(cleanup);
 
 describe('collectEnteredAnswers', () => {
-  test('collects filled, kept, and snapshot answers, deduplicates by key, and ignores gone/otherStep/blank items', () => {
+  test("collects filled and kept answers and the agent's page changes, deduplicates by key, and ignores gone/otherStep/blank items", () => {
     const frames = [
       {
         filled: [
@@ -42,12 +42,25 @@ describe('collectEnteredAnswers', () => {
       },
     ];
 
-    const out = collectEnteredAnswers(frames, snapshots);
+    const out = collectEnteredAnswers(frames, snapshots, { agentChanged: (key) => key === 'k-haz' });
     expect(out.map((x) => [x.key, x.label, x.value, x.controlKind, x.source])).toEqual([
       ['k-al', 'Auto Liability Limit', '$1,000,000 CSL', 'select', 'filled'],
       ['k-cargo', 'Cargo Limit', '$100,000', 'text', 'kept'],
-      ['k-haz', 'Hazmat Placards', 'No', 'radio', 'snapshot'],
+      ['k-haz', 'Hazmat Placards', 'No', 'radio', 'agent'],
     ]);
+  });
+
+  test("leaves out what the page already held and nobody changed (its proposed dates, a default checkbox)", () => {
+    const frames = [{ filled: [{ key: 'k-np', label: 'Is this a Non-Profit?', now: 'No', controlKind: 'radio' }] }];
+    const snapshots = [{
+      result: JSON.stringify(['https://example.test/quote', [
+        { key: 'k-np', label: 'Is this a Non-Profit?', kind: 'radio', current: 'No' },
+        { key: 'k-eff', label: 'Proposed Effective Date', kind: 'text', current: '12/11/2026' },
+        { key: 'k-exp', label: 'Proposed Expiration Date', kind: 'text', current: '12/11/2027' },
+        { key: 'k-none', label: 'NONE', kind: 'checkbox', current: 'unchecked' },
+      ]]),
+    }];
+    expect(collectEnteredAnswers(frames, snapshots).map((x) => x.key)).toEqual(['k-np']);
   });
 });
 

@@ -1938,9 +1938,9 @@ function showOwnerNote() {
   const issue = state.intake ? quoteOwnerIssue() : null;
   if (!issue) { state.cards = { ...state.cards, owner: null }; return; }
   const name = state.tab.carrier?.name ?? 'rater';
-  const began = issue.owner ? 'This tab’s quote was started with another intake.' : 'This tab’s quote was open before this intake was loaded.';
+  const began = issue.owner ? 'Started with another intake.' : 'Open before this intake was loaded.';
   state.cards = { ...state.cards, owner: issueSaid({ tone: 'warn', title: `Is this ${name} quote this client’s?`,
-    text: `${began} It may be another client’s quote. Nothing fills here by itself: not pages as they open, follow-ups or Continue. Start this client’s quote from ${name}’s own start page, or, if this quote is theirs, say so or use Fill this page.`,
+    text: `${began} Nothing fills here until you confirm.`,
     actions: [{ label: 'It’s this client’s quote', className: 'tinted', onClick: claimQuote }] }) };
 }
 

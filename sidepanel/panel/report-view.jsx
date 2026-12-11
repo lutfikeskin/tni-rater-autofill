@@ -96,7 +96,7 @@ function AnswerBody({ rec, ctx, act }) {
     <div className="row-tray">
       <div className="row-tray-info">
         <div className="src-box">
-          <span className="src-title">{source.title}</span>
+          {source.title ? <span className="src-title">{source.title}</span> : null}
           {source.quote ? <span className="src-quote">{source.quote}</span> : null}
         </div>
         <div className="change-slot">
@@ -166,7 +166,7 @@ const NeedRow = memo(/** @param {{ rec: Record<string, any>, v?: number, ctx: an
         <div className="row-tray">
           <div className="row-tray-info">
             <Note note={rec.note} />
-            <p className="why">{x.why}<span className="page-now">{nowSaid(rec.now)}</span></p>
+            <p className="why">{x.why}{rec.finish ? null : <span className="page-now">{nowSaid(rec.now)}</span>}</p>
             <div className="ai-slot">{rec.aiCard ? <AiCard card={rec.aiCard} /> : null}</div>
             {!marked ? (
               rec.pickable ? <Choices options={rec.options} pressed={rec.pressed} aiPick={rec.aiPick} onPick={(choice, button) => act.pickRow(rec, choice, ctx, button)} />

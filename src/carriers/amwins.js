@@ -567,7 +567,7 @@ export const amwins = {
   // done, the declaration and Submit are the agent's, and chimes once (sidepanel quoteFinished,
   // rememberFill). The declaration is never ticked and Submit never clicked.
   finishedAt: { id: 'declaration', steps: ['Underwriting'], left: ['Declaration'],
-    said: 'Tick the declaration, then click Submit', sub: 'Both are yours on AmWINS. Nothing is ticked, submitted or bound for you.' },
+    said: 'Tick the declaration, then click Submit', sub: '' },
   // Every rule of a repeating section is repeated per row (perRow).
   rules: perRow([
     // --- Start (/commerciallines) --------------------------------------------------------------
@@ -774,6 +774,6 @@ export const amwins = {
     { concept: 'underwriting.other-disclosures', tni: 'amwins.disclose', name: 'Other topics to disclose (standard: Yes)', label: '^other topic$', kind: 'bool', source: 'standard', value: () => true, replace: true },
     { concept: 'underwriting.other-disclosures', name: 'Disclosure details (from the intake)', label: '^disclosure details$', source: 'derived', value: disclosure, warn: disclosureWarn },
     // The declaration is the agent's to make.
-    { concept: 'quote.declaration', selector: '#accept', name: 'Declaration', kind: 'bool', source: 'attestation', note: 'The declaration is yours to confirm; never ticked. Then Submit (yours too).' },
+    { concept: 'quote.declaration', selector: '#accept', name: 'Declaration', kind: 'bool', source: 'attestation', note: 'The declaration is yours. Then submit.' },
   ]),
 };

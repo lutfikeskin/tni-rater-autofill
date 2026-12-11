@@ -375,6 +375,7 @@ async function runGuardian(frames, ctx, cfg, origin) {
     dismissedCodes: guardianDismissed,
     origin,
     practice: !!ctx.carrier?.practice,
+    agentChanged: (key) => key != null && agentEdited(ctx.page, key),
     onDismiss,
     onLog: (event) => usage.log(event),
     onCard: (card) => {

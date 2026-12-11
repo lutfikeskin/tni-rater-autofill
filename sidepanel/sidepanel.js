@@ -114,11 +114,10 @@ function wire() {
     replace: () => replacing.replace(),
     newQuote: () => {
       if (state.filling) return;
-      askFile('new-quote', 'Start another quote with this intake? This quote\u2019s fills, marks and clicks are forgotten; the intake, your corrections and checks stay. The carrier\u2019s site isn\u2019t changed.', 'New quote');
+      askFile('new-quote', 'Fills and marks are forgotten. The intake and your edits stay.', 'New quote');
     },
     clear: () => {
-      const name = state.intake?.record.applicant.name || state.intake?.record.applicant.owner1 || 'this client';
-      askFile('clear', `Clear ${name}? Your corrections, checks and reports go. The carrier's site isn't changed.`, 'Clear this client');
+      askFile('clear', 'Your edits, checks and reports go.', 'Clear this client');
     },
     cancel: cancelAskFile,
     yes: () => {

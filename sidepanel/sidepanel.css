@@ -156,7 +156,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .primary:hover:not(:disabled) { background-color: var(--brand-dark); border-color: var(--brand-dark); }
 .stop { color: var(--ink-strong); background-color: var(--surface); border: 1px solid var(--border-control); }
 .stop:hover:not(:disabled) { background-color: var(--surface-hover); border-color: var(--ink-secondary); }
-:is(.ghost, .tinted, .primary, .stop, .danger-solid, .tools-pill, .opt-btn, .client-title, .top-right .icon-btn):active:not(:disabled) { box-shadow: var(--btn-shade-pressed); }
+:is(.ghost, .tinted, .primary, .stop, .danger-solid, .tools-pill, .opt-btn, .top-right .icon-btn):active:not(:disabled) { box-shadow: var(--btn-shade-pressed); }
 .big { min-height: 38px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; }
 .small-btn { min-height: 28px; padding: 0 10px; font-size: 13px; }
 .link { min-height: 24px; background: none; border: 0; padding: 0; color: var(--brand); font-weight: 500; font-size: 13px; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
@@ -214,9 +214,10 @@ body:has(#settings:not([hidden])) .panel-head,
 .client { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; align-items: center; pointer-events: none; }
 #client-root, .client-head { display: contents; }
 #client-card, .client-tools, .client-meta, .file-confirm, .client-note, .steps { pointer-events: auto; }
-/* The client's name: top-bar disclosure button to every answer on the intake (the drawer). */
-.client-title { grid-row: bar; grid-column: 1; justify-self: start; max-width: calc(100% - 12px); min-width: 0; display: flex; align-items: center; min-height: 26px; margin: 4px 4px 4px 10px; padding: 2px 8px; border: 1px solid var(--border-queued); border-radius: var(--radius-md); background-color: var(--surface); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(15, 23, 42, 0.03) 100%); box-shadow: var(--btn-shade-light); text-align: left; }
-.client-title:hover, .client-title[aria-expanded="true"] { background-color: var(--surface-hover); border-color: var(--border-strong); }
+/* The client's name: top-bar disclosure to every answer on the intake (the drawer), drawn as the
+   name, not a button: underlined on hover and while the drawer is open. */
+.client-title { grid-row: bar; grid-column: 1; justify-self: start; max-width: calc(100% - 12px); min-width: 0; display: flex; align-items: center; min-height: 26px; margin: 4px 4px 4px 10px; padding: 2px 0; border: 0; border-radius: var(--radius-sm, 4px); background: none; box-shadow: none; text-align: left; cursor: pointer; }
+.client-title:hover .client-name, .client-title[aria-expanded="true"] .client-name { text-decoration: underline; text-underline-offset: 3px; }
 .client-name { display: block; min-width: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .client-meta { grid-row: ctx; grid-column: 1 / -1; margin: 0; padding: 0 10px 5px; font-size: 13px; line-height: 1.3; color: var(--ink-muted); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 #client-meta:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
@@ -551,16 +552,12 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .unmark:hover { color: var(--ink-strong); text-decoration: underline; text-underline-offset: 2px; }
 .feed-total { font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* Unified Option B rows (Accent Bar + Inset Tray): 1-line collapsed rows; open row gets 3px
-   accent bar, stacked Label -> Answer + tag, and framed inset tray with slim footer actions. */
+/* Unified Option B rows (Inset Tray): 1-line collapsed rows; the open row stacks
+   Label -> Answer + tag above a framed inset tray with slim footer actions. */
 .rows { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; background: var(--surface); }
 .row { min-width: 0; border-top: 1px solid #eef3f8; background: var(--surface); transition: background 0.15s; scroll-margin-top: 36px; }
 .row:first-child { border-top: 0; }
-.row.open { background: var(--surface); box-shadow: inset 3px 0 0 var(--brand); }
-.row.open[data-tone="need"] { box-shadow: inset 3px 0 0 var(--mark-needs); }
-.row.open[data-tone="you"] { box-shadow: inset 3px 0 0 var(--success); }
-.row.open[data-tone="ai"] { box-shadow: inset 3px 0 0 var(--ai); }
-.row.open[data-tone="bad"] { box-shadow: inset 3px 0 0 var(--signal); }
+.row.open { background: var(--surface); }
 
 .row-head { width: 100%; display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: none; border: 0; text-align: left; }
 .row-head:hover:not(:disabled) { background: #f8fbff; }
@@ -585,7 +582,7 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .row:not(.open) .row-right .tag { display: none; }
 .row-chev { color: var(--ink-muted); font-size: 13px; line-height: 1; }
 /* Expanded Option B header: stacked Label -> Answer with source tag on right */
-.row.open .row-head { padding: 7px 10px 5px 12px; align-items: flex-start; }
+.row.open .row-head { padding: 7px 10px 5px 10px; align-items: flex-start; }
 .row.open .row-text { display: grid; gap: 1px; }
 .row.open .row-label { white-space: normal; overflow-wrap: anywhere; font-size: 13px; font-weight: 500; color: var(--ink-muted); }
 .row.open.need:not(.resolved) .row-label { font-size: 14.5px; font-weight: 600; color: var(--ink-strong); }

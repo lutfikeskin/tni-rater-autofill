@@ -69,7 +69,7 @@ test('the next client\'s answers never fill the last client\'s open quote by the
   expect(quoteOwnerIssue(1)).toEqual({ owner: 'A', intakeId: 'B' });
   await heldThere('AddVehicle');
   expect(state.cards.owner.title).toBe('Is this Progressive quote this client’s?');
-  expect(state.cards.owner.text).toMatch(/^This tab’s quote was started with another intake\. It may be another client’s quote\. Nothing fills here by itself/);
+  expect(state.cards.owner.text).toMatch(/^Started with another intake\. Nothing fills here until you confirm\./);
   expect(state.cards.owner.actions.map((a) => a.label)).toEqual(['It’s this client’s quote']);
 
   // B's own quote, started on tab 2, fills as before.
@@ -91,7 +91,7 @@ test('a quote first seen mid-quote, never started with this intake, waits for th
   expect(state.quoteOwners.has(5)).toBe(false);
   expect(quoteOwnerIssue(5)).toEqual({ owner: null, intakeId: 'B' });
   await heldThere('AddDriver');
-  expect(state.cards.owner.text).toMatch(/^This tab’s quote was open before this intake was loaded\./);
+  expect(state.cards.owner.text).toMatch(/^Open before this intake was loaded\./);
   // Its next page is still no one's.
   noteQuoteTab(5, QUOTE('AddVehicle'));
   expect(quoteOwnerIssue(5)).toEqual({ owner: null, intakeId: 'B' });
