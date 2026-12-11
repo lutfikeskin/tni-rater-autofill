@@ -1,6 +1,6 @@
 // Golden-master helper for the characterization tests (halve-LOC refactor, Phase 0).
 // A value is turned into plain JSON (functions, undefined, Maps, Sets, Dates and errors named)
-// and compared with tests/characterization/golden/<suite>.json, recorded once from the code
+// and compared with test/characterization/golden/<suite>.json, recorded once from the code
 // before the refactor. CHARACTERIZE_RECORD=1 writes the recordings; the committed files are
 // hashed in refactor_audit/baseline/test-hashes.sha256, so a later re-recording is caught.
 import assert from 'node:assert/strict';

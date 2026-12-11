@@ -5,10 +5,6 @@ kit-globals.d.ts,TypeScript,6,3,1,37,39,6
 preview/index.html,HTML,109,0,0,517,0,109
 preview/panel-shim.js,JavaScript,215,27,10,1774,1249,215
 preview/preview.js,JavaScript,236,27,18,1999,1495,236
-refactor_audit/measure.mjs,JavaScript,177,33,7,1436,1049,177
-refactor_audit/suppressions.mjs,JavaScript,54,4,2,443,320,54
-refactor_audit/surface.mjs,JavaScript,177,26,8,1465,1104,177
-refactor_audit/tokens.mjs,JavaScript,88,32,5,748,561,88
 scripts/ai-cases.mjs,JavaScript,84,14,6,777,600,83
 scripts/ai-eval.mjs,JavaScript,1119,47,57,8610,6593,1118
 scripts/ai-score.mjs,JavaScript,101,17,8,928,707,100
@@ -91,6 +87,10 @@ scripts/luna-mock.mjs,JavaScript,1320,103,14,9434,7135,1319
 scripts/package.mjs,JavaScript,115,23,7,1092,827,114
 scripts/progressive-pa-mock.mjs,JavaScript,514,20,17,3381,2589,513
 scripts/recording.mjs,JavaScript,48,9,2,406,314,47
+scripts/refactor-audit/measure.mjs,JavaScript,177,33,7,1438,1050,177
+scripts/refactor-audit/suppressions.mjs,JavaScript,54,4,2,445,321,54
+scripts/refactor-audit/surface.mjs,JavaScript,179,28,8,1484,1112,179
+scripts/refactor-audit/tokens.mjs,JavaScript,88,32,5,748,561,88
 scripts/refresh-fixtures.mjs,JavaScript,34,7,2,265,200,33
 scripts/release-notes.mjs,JavaScript,56,15,3,448,338,55
 scripts/replay.mjs,JavaScript,9,0,1,114,87,8

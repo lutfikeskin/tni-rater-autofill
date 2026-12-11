@@ -206,7 +206,7 @@
   "livePollMs": 15000,
   "config": {
    "dataDir": "<data>",
-   "testList": "<root>/reviews/test-intakes.txt",
+   "testList": "<data>/test-intakes.txt",
    "testListWarning": null,
    "warehouse": null
   },

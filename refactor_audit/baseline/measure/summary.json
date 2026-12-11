@@ -1,13 +1,13 @@
 {
-  "commit": "98ca1566c75a7e1e749d5dcff8f50d5ff27fe975",
+  "commit": "80fec6bb375f0070eed81756c1c4da8126d0397d",
   "formatter": "npx --yes prettier@3.6.2 --config refactor_audit/prettierrc.json --no-editorconfig --log-level warn --write . (run on a temporary copy)",
   "counter": "cloc 2.12 --by-file --csv --quiet --skip-uniqueness --strip-str-comments . (code column)",
-  "tokenizer": "refactor_audit/tokens.mjs (oxc via rolldown/utils parseSync)",
+  "tokenizer": "scripts/refactor-audit/tokens.mjs (oxc via rolldown/utils parseSync)",
   "files": 275,
   "total": {
-    "code": 94660,
-    "tokens": 698658,
-    "astNodes": 500997
+    "code": 94662,
+    "tokens": 698681,
+    "astNodes": 501007
   },
   "byTopDir": {
     ".claude": {
@@ -25,15 +25,10 @@
       "code": 560,
       "tokens": 4290
     },
-    "refactor_audit": {
-      "files": 4,
-      "code": 496,
-      "tokens": 4092
-    },
     "scripts": {
-      "files": 97,
-      "code": 30512,
-      "tokens": 249172
+      "files": 101,
+      "code": 31010,
+      "tokens": 253287
     },
     "server": {
       "files": 6,
@@ -53,7 +48,7 @@
   },
   "parseErrorFiles": [],
   "crossCheck": {
-    "independentTotal": 94614,
+    "independentTotal": 94616,
     "disagreements": [
       ".claude/skills/verify-tni-rater/scripts/doctor.mjs: cloc 149, parser 148",
       "scripts/ai-cases.mjs: cloc 84, parser 83",

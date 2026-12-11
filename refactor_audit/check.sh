@@ -9,7 +9,7 @@ shasum -a 256 -c --quiet refactor_audit/baseline/test-hashes.sha256
 echo '== npm test'
 npm test
 echo '== characterization'
-node --test "tests/characterization/*.test.mjs"
+node --test "test/characterization/*.test.mjs"
 echo '== typecheck'
 npm run typecheck
 echo '== lint'

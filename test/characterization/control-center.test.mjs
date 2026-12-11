@@ -72,9 +72,13 @@ test('readGithub with a stand-in gh', async () => {
   golden.check('github-failed-string', stable(await readGithub({ run: async () => { throw 'plain'; } }), '/never'));
 });
 
+// The test list is given (`tests`): without one the center reads the main checkout's
+// reviews/test-intakes.txt, a local file, and the recording would differ between computers.
 test('an offline center on an empty data folder', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-char-'));
-  const center = createCenter({ dataDir: dir, offline: true, tests: null, timeZone: 'UTC' });
+  const tests = path.join(dir, 'test-intakes.txt');
+  fs.writeFileSync(tests, '# test runs\nagent: zz\n0123456789abcdef0123\n');
+  const center = createCenter({ dataDir: dir, offline: true, tests, timeZone: 'UTC' });
   const parts = [];
   const off = center.on((part) => parts.push(part));
   await center.start();

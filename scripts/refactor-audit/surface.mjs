@@ -1,5 +1,5 @@
 // Public-surface snapshot for the halve-LOC refactor: run at baseline and at the end, then diff.
-// Usage: node refactor_audit/surface.mjs <out.json>
+// Usage: node scripts/refactor-audit/surface.mjs <out.json>
 //
 // Per production JavaScript file (the scope of measure.mjs): exported names with their kind and
 // parameter list (from the oxc AST). Per module under src/ and scripts/lib/ that Node can import:
@@ -13,9 +13,10 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseSync } from 'rolldown/utils';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const JS = /\.(js|mjs|cjs|jsx|ts|tsx)$/;
-const EXCLUDED = [/^test\//, /^tests\//, /^lib\//, /^dist\//, /^node_modules\//, /^refactor_audit\//, /^vitest\.config\.js$/];
+// The audit's own scripts (scripts/refactor-audit/) are tooling, not the product's surface.
+const EXCLUDED = [/^test\//, /^tests\//, /^lib\//, /^dist\//, /^node_modules\//, /^refactor_audit\//, /^scripts\/refactor-audit\//, /^vitest\.config\.js$/];
 const RUNTIME = [/^src\/.*\.js$/, /^scripts\/lib\/.*\.mjs$/];
 
 /**
@@ -45,14 +46,16 @@ function staticExports(file) {
       }
     }
   };
+  /** @param {import('@oxc-project/types').ModuleExportName} n */
+  const nameOf = (n) => (n.type === 'Literal' ? n.value : n.name);
   for (const node of program.body) {
     if (node.type === 'ExportNamedDeclaration') {
       if (node.declaration) describe(node.declaration);
-      for (const s of node.specifiers ?? []) out[s.exported.name ?? s.exported.value] = node.source ? `re-export ${s.local.name ?? s.local.value} from ${node.source.value}` : `alias of ${s.local.name}`;
+      for (const s of node.specifiers ?? []) out[nameOf(s.exported)] = node.source ? `re-export ${nameOf(s.local)} from ${node.source.value}` : `alias of ${nameOf(s.local)}`;
     } else if (node.type === 'ExportDefaultDeclaration') {
       out.default = node.declaration.type;
     } else if (node.type === 'ExportAllDeclaration') {
-      out[`* from ${node.source.value}`] = node.exported ? `as ${node.exported.name}` : 'all';
+      out[`* from ${node.source.value}`] = node.exported ? `as ${nameOf(node.exported)}` : 'all';
     }
   }
   return out;

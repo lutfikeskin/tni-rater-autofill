@@ -7,18 +7,19 @@ code is measured, the baseline, what the tests pin, and the progress log.
 
 | What | Command |
 |---|---|
-| Measure lines and tokens | `node refactor_audit/measure.mjs <out-dir>` |
-| Public-surface snapshot | `node refactor_audit/surface.mjs <out.json>` |
-| Suppression counts | `node refactor_audit/suppressions.mjs <out.tsv>` |
+| Measure lines and tokens | `node scripts/refactor-audit/measure.mjs <out-dir>` |
+| Public-surface snapshot | `node scripts/refactor-audit/surface.mjs <out.json>` |
+| Suppression counts | `node scripts/refactor-audit/suppressions.mjs <out.tsv>` |
 | Full check after each commit | `refactor_audit/check.sh` (frozen-file hashes, `npm test`, characterization suite, typecheck, lint) |
 | CI browser jobs, locally | `refactor_audit/e2e.sh <log-dir>` (package, every `mock:*`, `e2e --fixtures` with and without `--renumber`, `mock:luna`, `e2e:extension` plain and `E2E_DEFAULTS=advanced`) |
-| Characterization suite | `node --test "tests/characterization/*.test.mjs"` (`npm test` does not reach `tests/`) |
+| Characterization suite | `node --test "test/characterization/*.test.mjs"` (`npm test`'s glob, `test/*.test.mjs`, does not reach the subfolder) |
 
 ## Measurement
 
 - **Scope**: every tracked or new (not ignored) `.js .mjs .cjs .jsx .ts .tsx .css .html` file except
   `test/`, `tests/`, `lib/` (vendored pdf.js and fflate), `dist/`, `node_modules/` and
-  `vitest.config.js` (test config). This folder's own scripts are counted on both sides. A file
+  `vitest.config.js` (test config). The audit's own scripts (`scripts/refactor-audit/`) are counted
+  on both sides. A file
   created anywhere else is counted automatically. JSON data files outside the excluded folders are
   counted separately (`data-files.csv`) to show no logic moved into data.
 - **Formatting**: each run copies the files to a temporary folder and formats the copy with
@@ -29,7 +30,7 @@ code is measured, the baseline, what the tests pin, and the progress log.
   `scripts/luna-mock.mjs` as a comment. Each file is cross-checked against an independent count
   (lines with a character outside the parser's comment ranges); baseline disagreements are ±1–2
   lines per file (shebang lines), listed in `summary.json`.
-- **Tokens**: `tokens.mjs`, on the formatted copy. JavaScript is parsed with oxc
+- **Tokens**: `scripts/refactor-audit/tokens.mjs`, on the formatted copy. JavaScript is parsed with oxc
   (`rolldown/utils`): each literal and each template piece is one token, comments none, the rest
   is split into identifiers, numbers and punctuators. CSS and HTML: words, quoted strings and
   punctuation marks, comments removed.
@@ -44,7 +45,7 @@ code is measured, the baseline, what the tests pin, and the progress log.
 | `e2e/` | the CI browser jobs: 11 of 11 passed |
 | `coverage-node.tsv` | line coverage per file from the node:test suite, without and with the characterization tests |
 | `coverage-classes.tsv` | how each file is exercised: node-covered, Vitest-imported, extracted by name into the panel harness, run as the page bundle, an e2e harness, spawned by tests, or untested |
-| `test-hashes.sha256` | SHA-256 of every file under `test/`, `tests/characterization/`, the test and type/lint config, `package.json` and `.github/` |
+| `test-hashes.sha256` | SHA-256 of every file under `test/` (the characterization tests included), the test and type/lint config, `package.json` and `.github/` |
 | `surface.json` | exports with kinds and parameters, runtime shapes of importable modules, env vars, CLI flags, server routes, npm scripts, manifest, managed schema |
 | `suppressions.tsv` | `@ts-nocheck`, `@ts-ignore`, disable comments, `any`, catch clauses, swallowed promises |
 
@@ -59,3 +60,27 @@ What the frozen tests fix, which decides the legal refactoring moves:
   reformatted with Prettier: they match exact source text.
 - `test-reach.tsv`: how many test files import each production file (directly, transitively)
   or read it as text.
+
+## Phases 1 and 2
+
+- `inventory.md`: the 77 files over 300 measured lines, classified (essential, duplicated, dead,
+  boilerplate, over-engineered) with estimated savings; scanners' full tables in `inventory/`.
+- `dead_code.md`: dead-code candidates, the evidence, and what was ruled out.
+- `architecture.md`: the target layout, the function map, the Phase 3 commit plan and the
+  projection (about 98% of baseline); `architecture/` holds the study it rests on.
+- `progress.md`: one row per refactor commit.
+
+## Changes to the baseline after it was first recorded
+
+- `tests/characterization/control-center.test.mjs` first read the main checkout's local
+  `reviews/test-intakes.txt` (not in git), so its recording differed on another computer. It now
+  gives the center its own test list; the recording and the hash manifest were refreshed before any
+  production code changed (no refactor commit exists yet).
+- The baseline commit (80fec6bb) put the audit scripts in `refactor_audit/` and the characterization
+  tests in `tests/characterization/`. Once tracked, they failed `test/typecheck-config.test.mjs`:
+  the maintainer's rule (audit 2026-11-07, QA-08) is that every tracked JavaScript file is in a
+  type-checked program, and both tsconfigs are frozen. They moved to `scripts/refactor-audit/` and
+  `test/characterization/` (the goal named `tests/characterization/`; the repository's test folder
+  is `test/`), with type fixes only (the recordings still match). The baseline was then measured
+  again: 94,662 code lines and 698,681 tokens (+2 lines and +23 tokens, all in the audit's own
+  surface script; production code unchanged; the surface snapshot lists the same 1,612 exports).

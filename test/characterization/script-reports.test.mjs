@@ -40,6 +40,7 @@ test('coverage: layouts from files and folders, and the report', () => {
 test('geico-fixture: the privacy gate', () => {
   golden.check('constants', { FAKE, PREFILLS, TOKEN_PATTERNS: TOKEN_PATTERNS.map(String) });
   const committed = fs.readFileSync(path.join(ROOT, 'test/fixtures/geico/quote.html'), 'utf8');
+  /** @type {Record<string, [string, Map<string, string>]>} */
   const samples = {
     committed: [committed, new Map()],
     clean: ['<html><body><p>client@example.test (402) 555-0100</p><script src="mock.js"></script></body></html>', new Map()],

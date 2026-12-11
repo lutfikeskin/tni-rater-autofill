@@ -3,9 +3,6 @@ file	tsNocheck	tsIgnore	tsExpectError	lintDisable	jsdocAny	catchClause	emptyCatc
 background.js	0	0	0	0	0	7	0	1
 preview/panel-shim.js	1	0	0	0	0	3	0	0
 preview/preview.js	1	0	0	0	0	5	0	0
-refactor_audit/suppressions.mjs	1	1	1	0	2	0	0	0
-refactor_audit/surface.mjs	0	0	0	0	4	0	0	0
-refactor_audit/tokens.mjs	0	0	0	0	1	0	0	0
 scripts/ai-cases.mjs	0	0	0	0	0	3	0	0
 scripts/ai-eval.mjs	1	0	0	0	13	3	0	0
 scripts/ai-score.mjs	0	0	0	0	0	3	0	0
@@ -63,6 +60,9 @@ scripts/logs-pull.mjs	0	0	0	0	0	1	0	0
 scripts/logs-push.mjs	0	0	0	0	0	1	0	0
 scripts/luna-mock.mjs	1	0	0	0	0	8	0	3
 scripts/progressive-pa-mock.mjs	0	0	0	0	8	0	0	0
+scripts/refactor-audit/suppressions.mjs	1	1	1	0	2	0	0	0
+scripts/refactor-audit/surface.mjs	0	0	0	0	4	0	0	0
+scripts/refactor-audit/tokens.mjs	0	0	0	0	1	0	0	0
 scripts/review.mjs	0	0	0	0	0	2	0	0
 scripts/rule-proposals.mjs	0	0	0	0	0	1	0	0
 scripts/sales-push.mjs	0	0	0	0	0	1	0	0

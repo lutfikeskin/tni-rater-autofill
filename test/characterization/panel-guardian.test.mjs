@@ -186,7 +186,7 @@ test('runQuoteAudit: silent, clean, findings, stale, dismissal, practice and fai
     const log = [];
     const cards = [];
     const dismissed = [];
-    const out = await runQuoteAudit({ record, frames, context, cfg, origin: { id: 's1', intakeId: 'i1' }, onLog: (e) => log.push({ ...e, ms: typeof e.ms }), onCard: (c) => cards.push(c), onDismiss: (keys) => dismissed.push(keys), ...over });
+    const out = await runQuoteAudit({ record, frames, context, cfg, auditQuote: async () => ({}), origin: { id: 's1', intakeId: 'i1' }, onLog: (e) => log.push({ ...e, ms: typeof e.ms }), onCard: (c) => cards.push(c), onDismiss: (keys) => dismissed.push(keys), ...over });
     return { out, log, cards, dismissed };
   };
   golden.check('audit-silent', [

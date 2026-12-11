@@ -3,17 +3,17 @@
 // change after refactor_audit/baseline/ was recorded.
 //
 // 1. Lists production files: tracked and untracked-but-not-ignored files with a code extension,
-//    minus the excluded paths (tests, test config, vendored libraries, build output). This audit
-//    folder is counted on both sides. A file created later anywhere outside those exclusions is
+//    minus the excluded paths (tests, test config, vendored libraries, build output). The audit's
+//    own scripts (scripts/refactor-audit/) are counted on both sides. A file created later anywhere outside those exclusions is
 //    counted automatically.
 // 2. Copies them to a temporary folder and formats the copy with Prettier (pinned version, the
 //    fixed config in refactor_audit/prettierrc.json). The working tree is never reformatted.
-// 3. Counts the formatted copy: cloc's "code" column per file, and tokens (refactor_audit/tokens.mjs).
+// 3. Counts the formatted copy: cloc's "code" column per file, and tokens (scripts/refactor-audit/tokens.mjs).
 //    Each file's cloc count is cross-checked against an independent count (lines with a character
 //    outside the parser's comment ranges); disagreements are listed in summary.json.
 // Any formatter failure or file cloc did not count stops the run: no silent undercount.
 //
-// Usage: node refactor_audit/measure.mjs <out-dir>
+// Usage: node scripts/refactor-audit/measure.mjs <out-dir>
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,12 +21,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { countTokens } from './tokens.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PRETTIER = 'prettier@3.6.2';
 const PRETTIER_CONFIG = path.join(ROOT, 'refactor_audit', 'prettierrc.json');
 const CLOC_ARGS = ['--by-file', '--csv', '--quiet', '--skip-uniqueness', '--strip-str-comments', '.'];
 const CODE_EXT = /\.(js|mjs|cjs|jsx|ts|tsx|css|html)$/;
-// Excluded from production code: tests (incl. tests/characterization), test config, vendored
+// Excluded from production code: tests (incl. test/characterization), test config, vendored
 // libraries and build output.
 const EXCLUDED = [/^test\//, /^tests\//, /^lib\//, /^dist\//, /^node_modules\//, /^vitest\.config\.js$/];
 const DATA_EXT = /\.json$/;
@@ -113,7 +113,7 @@ const summary = {
   commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(),
   formatter: `npx --yes ${PRETTIER} --config refactor_audit/prettierrc.json --no-editorconfig --log-level warn --write . (run on a temporary copy)`,
   counter: `cloc ${execFileSync('cloc', ['--version'], { encoding: 'utf8' }).trim()} ${CLOC_ARGS.join(' ')} (code column)`,
-  tokenizer: 'refactor_audit/tokens.mjs (oxc via rolldown/utils parseSync)',
+  tokenizer: 'scripts/refactor-audit/tokens.mjs (oxc via rolldown/utils parseSync)',
   files: production.length,
   total,
   byTopDir: byTopDir(code.rows),

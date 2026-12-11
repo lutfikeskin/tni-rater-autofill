@@ -21,7 +21,8 @@ globalThis.chrome = /** @type {any} */ ({
   },
   runtime: { getManifest: () => ({ version: '9.9.9' }) },
 });
-const usage = await import('../../sidepanel/usage-log.js?characterization=chrome');
+// A fresh copy of the module (its own query), loaded after the stand-in chrome is in place.
+const usage = await import(new URL('../../sidepanel/usage-log.js?characterization=chrome', import.meta.url).href);
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g;

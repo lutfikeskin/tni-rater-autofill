@@ -1,12 +1,12 @@
 // Counts suppressions and error-swallowing patterns in production files, per file and in total,
 // so the end state can be checked for "no new suppressions". Usage:
-//   node refactor_audit/suppressions.mjs <out.tsv>
+//   node scripts/refactor-audit/suppressions.mjs <out.tsv>
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const JS = /\.(js|mjs|cjs|jsx|ts|tsx)$/;
 const EXCLUDED = [/^test\//, /^tests\//, /^lib\//, /^dist\//, /^node_modules\//, /^vitest\.config\.js$/];
 const PATTERNS = {
