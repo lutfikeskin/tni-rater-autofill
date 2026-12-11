@@ -6,6 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import net from 'node:net';
+import http from 'node:http';
+import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createServer, extensionIdsFrom, startupError, SERVER_HASH, EVENT_FIELDS, PROFILE, lunaRequestError, LUNA_MAX_CHARS, LUNA_TIMEOUT_MS, decisionsRequestError, DECISIONS_MODEL, DECISIONS_MAX_CHARS, DECISIONS_MAX_QUESTIONS, DECISIONS_MAX_OPTIONS, DECISIONS_MAX_SCORE_LEVELS, DECISIONS_TIMEOUT_MS, DECISIONS_DAILY_LIMIT, DECISIONS_DAILY_TOKENS, decisionsDailyLimitFrom, decisionsDailyTokensFrom, UPLOAD_LIMITS, minFreeBytesFrom, LUNA_DAILY_TOKENS, lunaDailyTokensFrom, SCHEMA_VERSION } from '../server/index.mjs';
@@ -271,6 +273,49 @@ test('the preflight is only for the extension ids set, when set', async () => {
     assert.equal(other.status, 403);
     assert.equal(other.headers.get('access-control-allow-origin'), null);
     assert.equal((await ask(`moz-extension://${store}`)).status, 403, 'a Firefox origin with the same id is another extension');
+  });
+});
+
+// Scout review 2026-12-11: the export was read whole into memory and sent at once; a client read it as
+// one string, which fails near 512 MB. It streams day after day, gzipped when asked, with its size.
+test('export: streamed in day order, gzipped when asked, with the bytes it holds; a day growing meanwhile is cut where it stood', async () => {
+  const dataDir = tmp();
+  const eventsDir = path.join(dataDir, 'events');
+  fs.mkdirSync(eventsDir, { recursive: true });
+  const line = (id, day) => `${JSON.stringify({ id, receivedAt: `${day}T12:00:00Z`, type: 'page_view' })}\n`;
+  const big = Array.from({ length: 3000 }, (_, i) => line(`b${i}`, '2026-10-02')).join('');
+  fs.writeFileSync(path.join(eventsDir, '2026-10-01.jsonl'), line('a', '2026-10-01'));
+  fs.writeFileSync(path.join(eventsDir, '2026-10-02.jsonl'), big);
+  fs.writeFileSync(path.join(eventsDir, '2026-10-03.jsonl'), '');
+  const bytes = Buffer.byteLength(line('a', '2026-10-01')) + Buffer.byteLength(big);
+  await withServer({ dataDir, adminToken: 'admin' }, async ({ base }) => {
+    const plain = await new Promise((resolve, reject) => {
+      http.get(`${base}/v1/export`, { headers: { authorization: 'Bearer admin' } }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+      }).on('error', reject);
+    });
+    assert.equal(plain.headers['content-encoding'], undefined);
+    assert.equal(plain.headers['content-length'], String(bytes));
+    assert.equal(plain.headers['x-export-bytes'], String(bytes));
+    assert.equal(plain.headers['x-export-days'], '3');
+    assert.equal(plain.body.toString('utf8'), line('a', '2026-10-01') + big);
+
+    const zipped = await new Promise((resolve, reject) => {
+      http.get(`${base}/v1/export`, { headers: { authorization: 'Bearer admin', 'accept-encoding': 'gzip' } }, (res) => {
+        const chunks = [];
+        // The last day grows while the export is sent: what is sent stops where it stood.
+        res.once('data', () => fs.appendFileSync(path.join(eventsDir, '2026-10-02.jsonl'), line('late', '2026-10-02')));
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+      }).on('error', reject);
+    });
+    assert.equal(zipped.headers['content-encoding'], 'gzip');
+    assert.equal(zipped.headers['content-length'], undefined);
+    assert.equal(zipped.headers['x-export-bytes'], String(bytes));
+    assert.ok(zipped.body.length < bytes / 5, `gzipped ${zipped.body.length} of ${bytes} bytes`);
+    assert.equal(zlib.gunzipSync(zipped.body).toString('utf8'), line('a', '2026-10-01') + big);
   });
 });
 

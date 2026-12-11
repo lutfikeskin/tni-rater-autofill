@@ -26,7 +26,7 @@ flowchart LR
 | Variable | What it does |
 | --- | --- |
 | `RATER_TOKEN` | The upload token, also built into the extension. Required: bound to anything but loopback without it, the server refuses to start. |
-| `RATER_ADMIN_TOKEN` | Reading the logs (`/v1/export`), `metrics` on `/v1/health`, pushing sales rows. |
+| `RATER_ADMIN_TOKEN` | Reading the logs (`/v1/export`: streamed day by day, gzipped for a client that sends `Accept-Encoding: gzip`, with its uncompressed size in `x-export-bytes` so a client can tell a cut-off export; `npm run pull` checks it), `metrics` on `/v1/health`, pushing sales rows. |
 | `OPENAI_API_KEY` | TNI's key for Luna and the decisions proxy; without it `/v1/luna` and `/v1/decisions` answer 501. |
 | `RATER_LUNA_DAILY_LIMIT`, `RATER_LUNA_DAILY_TOKENS` | Luna's requests and tokens a UTC day, all agents together (default 5000 and 10,000,000; `0` refuses every request). |
 | `RATER_DECISIONS_DAILY_LIMIT`, `RATER_DECISIONS_DAILY_TOKENS` | The same for `/v1/decisions` (default 10,000 and 50,000,000; `0` disables). |
