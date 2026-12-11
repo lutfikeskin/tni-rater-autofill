@@ -231,7 +231,7 @@ const HELPERS_END = SIDEPANEL.indexOf('\n\n// Watch the rater tab', HELPERS_STAR
 const PAGE_HELPERS = SIDEPANEL.slice(HELPERS_START, HELPERS_END);
 // The recorder's wait on a loading tab (tab.js): its constants and its poll's two module-level variables.
 const LOADING_POLL_CONSTANTS = [...SIDEPANEL.matchAll(/^const (LOADING_POLL_MS|LOADING_POLL_LIMIT|LOADING_READ_MS) = \d+;$/gm)].map((m) => m[0]).join('\n');
-const FUNCTIONS = `${LOADING_POLL_CONSTANTS}\n` + ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'checkTopFrame', 'showHeldNote', 'quoteHere', 'backToQuote', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
+const FUNCTIONS = `${LOADING_POLL_CONSTANTS}\n` + ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'checkTopFrame', 'showHeldNote', 'quoteHere', 'backToQuote', 'focusTab', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
 
 function harness() {
   const state = {
@@ -13764,7 +13764,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
     clientNote: noop, workSaid: noop, mountClient: noop, closeDetails: noop, openDetails: noop, openPdf: noop,
     closeSummary: noop, openSummary: noop, render: noop, clearClient: noop, storageSaid: noop, newQuote: noop,
     mountChecks: noop, mountDetails: noop, showEmpty: noop, mountSummary: noop, saveSummary: noop, mountCards: noop,
-    openPortal: noop, mountPickers: noop, pickUnit: noop, mountFeed: noop, setFilter: noop, showPast: noop,
+    openPortal: noop, mountBoard: noop, whenQuoteTabsChange: noop, renderBoard: noop, panelStore: { subscribe: noop }, mountPickers: noop, pickUnit: noop, mountFeed: noop, setFilter: noop, showPast: noop,
     clearMarks: noop, mountPdf: noop, closePdf: noop, openPdfInTab: noop, pdfZoom: noop, PDF_FOCUS_ZOOM: 2,
     pdfPage: noop, PDF_ZOOMS: [1, 2], pdfPan: noop, drawPdf: noop, overlayKey: noop, mountDock: noop,
     fillPage: noop, stopFill: noop, showNextNeed: noop, lookRight: noop, pageOf: noop, dismissState: noop,

@@ -21,6 +21,7 @@ import { checkShown, renderPickers, renderWarnings, showScreen } from './record.
 import { pageOf, tellRecorder } from './usage.js';
 import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pickListItem, renderReport, resumeHeldFill, runKit, worldFor } from './fill.js';
 import { pendingAi } from './assistant.js';
+import { boardRows } from './rater-board.js';
 import { openPdf, pdfAvailable, pdfPageSaid } from './pdf-view.js';
 import { editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep, unitNameFor, unitScope } from './scope.js';
 import { fillCurrent, fillErrorMessage, fillErrorText, layoutErrorKind, sameLayoutScope, staleFill, stepOfResults, superseded } from './fill-checks.js';
@@ -1275,6 +1276,31 @@ function pageTabSaid({ onRater, filling, fillingIn = 0, error, stopped, filled, 
   return { tone: 'done', note: `${report.filled} filled${report.auto ? ' automatically' : ''}` };
 }
 
+// The board of the client's raters (rater-board.js): each rater of the intake's product, its tabs for
+// this client, and what the panel holds of each. Drawn again whenever the steps or the dock are
+// (after every fill, recount, AI pick and tab switch: sidepanel.js) and when a tab's address or owner
+// changes (quote-owner.js whenQuoteTabsChange). Read from the panel's own state
+// only: nothing is asked of a page or said aloud.
+function renderBoard() {
+  if (!state.intake) { state.board = null; return; }
+  const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
+  const doneOf = (tabId) => (tabId === state.tab?.id ? state.doneActions : state.tabSessions.get(tabId)?.doneActions ?? new Set());
+  state.board = boardRows({
+    intakeId,
+    product: productOf(state.intake.record),
+    owners: state.quoteOwners,
+    portals: state.portalTabs,
+    entries: state.quoteEntries,
+    urls: state.tabUrls,
+    reports: state.reports.values(),
+    tabSteps: state.tabSteps,
+    front: state.tab?.id,
+    pageOf,
+    aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
+    finished: (carrier, report, page, step, tabId) => quoteFinished(carrier, report, page, step, doneOf(tabId)),
+  });
+}
+
 function renderSteps() {
   // Pop out or Dock: never while a fill runs.
   $('pop-out').hidden = !inExtension || popped;
@@ -1958,4 +1984,4 @@ function stopPageIsOurs() {
   return !state.layoutHold || state.layoutReadyTabs.has(state.tab?.id);
 }
 
-export { announce, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };
+export { announce, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderBoard, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };
