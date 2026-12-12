@@ -38,6 +38,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `02ef1131` | Unify live and offline quote membership and period counts | 88,736 | 652,623 | 88,587 | 651,364 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `deeda720` | Separate dashboard summaries, archive reader and HTML output | 88,745 | 652,740 | 88,596 | 651,481 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `96fa2b25` | Type-check weekly events and share counts | 88,740 | 652,503 | 88,591 | 651,244 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `2de4d91f` | Split weekly reporting into focused modules | 88,831 | 653,028 | 88,682 | 651,769 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -149,6 +150,17 @@ pages. Computing the receipt cutoff once per period reduced the median time
 for summarize from 9.11 to 4.35 ms in 17 alternating pairs after three warmups.
 The update to the tracked weekly-review guide explains how to reconcile
 different test lists across the two reports.
+
+### Reporting checks
+
+The dashboard split retains the six HTML outputs and the same test marking,
+period filters and archive ordering. The weekly report split preserves all 14
+exports at the original path. Six reports from 3,840 synthetic events matched
+original JSON and Markdown byte for byte. Across 19 alternating pairs after
+four warmups, the median computation took 9.84 ms versus 10.05 ms originally.
+The renderer shares heading and ranking formatting while keeping custom safety
+and failure messages separate. The same comparison includes empty lists,
+per-quote counts and builds.
 
 ## Earlier goal
 

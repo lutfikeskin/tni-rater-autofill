@@ -21,6 +21,15 @@ export function markdown(s, { noTestList = false } = {}) {
   const L = [];
   const list = (rows, unit = '') =>
     rows.length ? rows.map(([k, v]) => `- ${v}${unit} · ${k}`) : ['None.'];
+  function section(title, description = '') {
+    L.push(`## ${title}`, '');
+    if (description) L.push(description, '');
+  }
+  function ranking(title, rows, unit = '', description = '') {
+    section(title, description);
+    L.push(...list(rows, unit), '');
+  }
+
   L.push(
     `# Weekly signals ${s.since ? `since ${s.since.slice(0, 16).replace('T', ' ')} UTC` : '(all data)'}`,
     '',
@@ -31,11 +40,11 @@ export function markdown(s, { noTestList = false } = {}) {
   );
   if (noTestList) L.push(`**${NO_TEST_LIST}**`, '');
   const k = s.kpis;
-  L.push(
-    '## Weekly numbers',
-    '',
+  section(
+    'Weekly numbers',
     'Per quote (a quote re-filled many times counts once). Track these week over week.',
-    '',
+  );
+  L.push(
     '| Number | Value |',
     '| --- | --- |',
     `| Quotes (on any carrier · per carrier) | ${k.quotes} · ${k.carrierQuotes} |`,
@@ -52,11 +61,9 @@ export function markdown(s, { noTestList = false } = {}) {
     ...(k.answerKey ? [keyLine(k.answerKey)] : []),
     '',
   );
-  L.push(
-    '## Builds',
-    '',
+  section(
+    'Builds',
     'Which version and copy logged the period (store: Web Store zip, unpacked: the development package, source: repository files). A problem seen only on older builds may already be fixed.',
-    '',
   );
   L.push(
     '| Version | Channel | Commits | Rule sets | Quotes | Events | Agents | First – last received |',
@@ -66,12 +73,10 @@ export function markdown(s, { noTestList = false } = {}) {
     L.push(
       `| ${b.version} | ${b.channel} | ${b.commits.join(', ') || '—'} | ${b.rules.join(', ') || '—'} | ${b.quotes} | ${b.events} | ${b.agents.join(', ') || '—'} | ${b.first.slice(0, 10)} – ${b.last.slice(0, 10)} |`,
     );
-  L.push(
-    '',
-    '## How far quotes got',
-    '',
+  L.push('');
+  section(
+    'How far quotes got',
     'Quotes of the period that reached each page, in the order quotes usually reach them. A page few quotes reach late in the flow is where quotes stopped (finished elsewhere, or abandoned).',
-    '',
   );
   for (const [carrier, f] of Object.entries(s.funnel)) {
     L.push(
@@ -83,11 +88,9 @@ export function markdown(s, { noTestList = false } = {}) {
       '',
     );
   }
-  L.push(
-    '## How quotes ended',
-    '',
+  section(
+    'How quotes ended',
     "Per carrier a quote went to: done (its final page, Progressive's Print/Send or GEICO's printed quote, after the quote's own fill), declined by the carrier (its refusal: Progressive's declination, GEICO's referral), or stopped at its last page (finished elsewhere, abandoned, or still open). A login in the middle means the carrier's session ran out.",
-    '',
   );
   for (const [carrier, o] of Object.entries(s.outcomes)) {
     L.push(
@@ -97,19 +100,15 @@ export function markdown(s, { noTestList = false } = {}) {
       '',
     );
   }
-  L.push(
-    '## Left to the agent',
-    '',
+  section(
+    'Left to the agent',
     'Each question counted once per quote, page and unit. unfamiliar: no rule; leftRequired: required and unanswered; noData: the intake has no answer; failed: the fill could not set it.',
-    '',
   );
   for (const [result, x] of Object.entries(s.left))
     L.push(`**${result}**: ${x.answers}`, '', ...list(x.top), '');
-  L.push(
-    '## Typed from the intake, unanswered by a fill',
-    '',
+  section(
+    'Typed from the intake, unanswered by a fill',
     `Questions no fill answered where agents typed an answer matching the intake, in at least ${TYPED_FROM_INTAKE_MIN_QUOTES} quotes and at least ${Math.round(TYPED_FROM_INTAKE_MIN_SHARE * 100)}% of quotes reaching the page or step. The rule ignores or has no rule for a question whose answer the intake holds; propose mapping it from the path shown, as a Decide item when a TNI workflow says to leave it blank.`,
-    '',
   );
   if (!s.typedFromIntake?.length) {
     L.push('None.', '');
@@ -128,35 +127,25 @@ export function markdown(s, { noTestList = false } = {}) {
       L.push('', `${s.typedFromIntake.length - TYPED_FROM_INTAKE_MAX_ROWS} more not shown.`);
     L.push('');
   }
-  L.push(
-    '## Fill failures by reason',
-    '',
+  section(
+    'Fill failures by reason',
     'Each question once per quote, page and unit, by why it failed (its code; `kit.exception` is an error of the kit itself, a defect rather than a refusal; a build before codes by its text).',
-    '',
-    ...list(s.failedCodes),
-    '',
-    ...list(s.failed),
-    '',
   );
-  L.push(
-    '## What held Continue',
-    '',
+  L.push(...list(s.failedCodes), '', ...list(s.failed), '');
+  ranking(
+    'What held Continue',
+    s.blockers,
+    ' quotes',
     `Blockers at the end of fill runs, by the number of quotes they held.`,
-    '',
-    ...list(s.blockers, ' quotes'),
-    '',
   );
-  L.push(
-    '## Continue pressed with another Continue on the page',
-    '',
+  ranking(
+    'Continue pressed with another Continue on the page',
+    s.ambiguousContinues,
+    ' runs',
     'Fill runs that pressed Continue while another separate button read as Continue too (log only: the press is the first one in the page, as before), by carrier, page and step and what the others are.',
-    '',
-    ...list(s.ambiguousContinues, ' runs'),
-    '',
   );
+  section('Restricted actions by the extension');
   L.push(
-    '## Restricted actions by the extension',
-    '',
     s.restricted.length
       ? '**Safety finding: the extension clicked something that reads as a restricted action.**'
       : 'None: every click the extension made was a helper or a continuation.',
@@ -165,12 +154,12 @@ export function markdown(s, { noTestList = false } = {}) {
     `Its clicks: ${s.actions.map(([a, c]) => `${a} ×${c}`).join(', ') || 'none'}.`,
     '',
   );
-  L.push('## Signs a carrier changed a page', '', ...list(s.pageChanges, ' runs'), '');
-  L.push(
-    '## Renames to review',
-    '',
+  ranking('Signs a carrier changed a page', s.pageChanges, ' runs');
+  section(
+    'Renames to review',
     'Known questions whose data-model name was not on the page while their wording was (left with the agent), by carrier, page and old -> new name; test runs included. A proposal only: check that the new control is the same question (it may be another one with the same wording) before adding the line to the rule. A new name the page adapter could not read is shown as the masked shape of its id or name (`id:` or `name:`; digits, and runs that read as an id, as #): the adapter has to learn it first.',
-    '',
+  );
+  L.push(
     ...(s.renames?.length
       ? s.renames.flatMap((r) => [
           `- ${r.carrier} ${r.page}: \`${r.field}\` -> ${r.now ? `\`${r.now}\`${r.shape ? ` (masked shape, not a parsed name${r.shapes > 1 ? `; ${r.shapes} different ones` : ''})` : ''}` : 'new name not logged (a build before shapes, or a box with no usable id or name)'} · ${r.runs} runs, ${r.installs} install(s), ${r.first ?? '?'} to ${r.last ?? '?'} · ${r.rule ? `rule ${r.rule}${r.ruleMatches > 1 ? ` (first of ${r.ruleMatches} rules naming it: check)` : ''}` : 'rule not found'}${r.aliased ? ' · already in its fieldAliases (an older run, or not yet released)' : ''}${r.otherRule ? ` · the new name is another rule's field (${r.otherRule}): probably a different question` : ''}${r.now && !r.shape && !r.alias && !r.aliased && !r.otherRule ? ' · not a data-model name: no line proposed' : ''}`,
@@ -179,11 +168,11 @@ export function markdown(s, { noTestList = false } = {}) {
       : ['None.']),
     '',
   );
-  L.push(
-    '## Fills of a hidden tab',
-    '',
+  section(
+    'Fills of a hidden tab',
     'Fill runs while the quote tab was in the background or its page hidden, where Chrome slows timers: their median time against the other runs on that carrier.',
-    '',
+  );
+  L.push(
     ...(Object.keys(s.hiddenFills ?? {}).length
       ? Object.entries(s.hiddenFills).map(
           ([c, h]) =>
@@ -192,27 +181,23 @@ export function markdown(s, { noTestList = false } = {}) {
       : ['None.']),
     '',
   );
-  L.push(
-    '## Crashes',
+  ranking(
+    'Crashes',
+    s.crashes,
     '',
     'Errors nothing in the panel caught (where panel), and exceptions the recorder on the page caught and reported (where recorder): client_error, by build and where; test runs included. Each one is a finding.',
-    '',
-    ...list(s.crashes),
-    '',
   );
-  L.push(
-    '## Settings in force',
-    '',
+  ranking(
+    'Settings in force',
+    s.settings.on,
+    ' quotes',
     `The last agent_settings of each quote (${s.settings.quotes} quotes reported one).`,
-    '',
-    ...list(s.settings.on, ' quotes'),
-    '',
+  );
+  section(
+    "Agents' own defaults",
+    `The defaults each quote's last agent_settings logged in place of TNI's (${s.ownDefaults.quotes} quotes reported them), by the number of quotes and who had them. An answer they filled reads as agent-default below, never as a TNI standard.`,
   );
   L.push(
-    "## Agents' own defaults",
-    '',
-    `The defaults each quote's last agent_settings logged in place of TNI's (${s.ownDefaults.quotes} quotes reported them), by the number of quotes and who had them. An answer they filled reads as agent-default below, never as a TNI standard.`,
-    '',
     ...(s.ownDefaults.defaults.length
       ? s.ownDefaults.defaults.map(
           (d) => `- ${d.quotes} quotes · ${d.text} · ${d.agents.join(', ') || '?'}`,
@@ -220,50 +205,35 @@ export function markdown(s, { noTestList = false } = {}) {
       : ['None.']),
     '',
   );
-  L.push(
-    '## Buttons agents clicked themselves',
-    '',
+  ranking(
+    'Buttons agents clicked themselves',
+    s.agentClicks,
+    ' quotes',
     "By the number of quotes: a helper the extension has (Recalculate, Print, Lookup VIN) clicked by hand is one it didn't do.",
-    '',
-    ...list(s.agentClicks, ' quotes'),
-    '',
   );
-  L.push(
-    '## Checks agents dismissed',
-    '',
+  ranking(
+    'Checks agents dismissed',
+    s.dismissed,
+    ' quotes',
     'Needs-you items waved through with ×, by the number of quotes.',
-    '',
-    ...list(s.dismissed, ' quotes'),
-    '',
   );
-  L.push('## Where filled answers came from', '', ...list(s.sources), '');
-  L.push('## Platforms', '', ...list(s.platforms, ' quotes'), '');
-  L.push(
-    '## Events lost on the way',
-    '',
+  ranking('Where filled answers came from', s.sources);
+  ranking('Platforms', s.platforms, ' quotes');
+  section(
+    'Events lost on the way',
     `${s.lost.locally} dropped by full logs on agents' computers (usage_lost); ${s.lost.missingInSeq} missing from the numbering of ${s.lost.installs} install(s) (events never received, or not yet).`,
-    '',
   );
+  ranking('Fill errors', s.fillErrors);
+  ranking('Layout errors', s.layoutErrors);
+  section('Fields the usage server dropped');
   L.push(
-    '## Fill errors',
-    '',
-    ...list(s.fillErrors),
-    '',
-    '## Layout errors',
-    '',
-    ...list(s.layoutErrors),
-    '',
-  );
-  L.push(
-    '## Fields the usage server dropped',
-    '',
     s.dropped.fields.length
       ? `Last on ${s.dropped.last?.slice(0, 16).replace('T', ' ')} UTC (a server older than the extension; see docs/hosting.md).`
       : '',
     ...list(s.dropped.fields),
     '',
   );
-  L.push('## AI assistant by build', '');
+  section('AI assistant by build');
   if (!s.ai.length) L.push('No AI activity.', '');
   for (const a of s.ai)
     L.push(
@@ -273,28 +243,22 @@ export function markdown(s, { noTestList = false } = {}) {
           .join(', ') || 'none'
       }`,
     );
-  L.push(
-    '',
-    '## Questions Luna left most',
+  L.push('');
+  ranking(
+    'Questions Luna left most',
+    s.aiLeft,
     '',
     'By carrier, question and why (missing, conflict, chose, noSource, unverified, tooLarge, restricted): where a rule or an intake mapping would pay off.',
-    '',
-    ...list(s.aiLeft),
   );
-  L.push(
-    '',
-    '## TNI rules Luna cited',
+  ranking(
+    'TNI rules Luna cited',
+    s.aiRules,
     '',
     'By rule id and what the agent did with the pick (accepted, auto, approved, dismissed, rejected).',
-    '',
-    ...list(s.aiRules),
   );
-  L.push(
-    '',
-    '## Problem reports',
-    '',
+  section(
+    'Problem reports',
     'With the build that logged each and the fill around it (same quote, 5 minutes either side). Check the build against the fixes made since before treating one as open.',
-    '',
   );
   if (!s.problems.length) L.push('None.');
   s.problems.forEach((p, i) => {
