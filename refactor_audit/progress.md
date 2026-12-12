@@ -149,6 +149,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `88ad27dd` | Separate assistant decisions and evidence | 89,589 | 660,295 | 89,440 | 659,036 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `5d118dc1` | Keep PDF drawing out of the record import cycle | 89,588 | 660,342 | 89,439 | 659,083 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `c9269aca` | Isolate quote state, fill options and status models | 89,641 | 660,993 | 89,492 | 659,734 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `e3f6cb52` | Compose quote workflow controllers | 89,771 | 662,008 | 89,622 | 660,749 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1182,6 +1183,10 @@ Tab sessions, option resolution, stored reports, premium evidence, post-edit cha
 ### Quote workflow composition
 
 The coordinator retains both timeout deletion sites, automatic fill execution, stop-before-reset, build fingerprints and existing exports. The dock, visible steps, progress, evidence, site status, layout scheduling, follow-up queue and result handling now receive their callbacks explicitly. All 43 top-level function declarations from the preceding coordinator have identical syntax trees after relocation, ignoring source locations. The separate checks passed 651 Node and 795 Vitest tests and preserved 561 panel exports. The remaining import cycle is confined to the entry modules and assistant application and cards. The full original carrier note now lives with the site status logic.
+
+### Manual fill composition
+
+The fill entry retains unconditional recorder injection, timeout accounting and held-page checks. Active-unit matching, document routing, transitions, field reconciliation, focus, row updates, guarded manual choices, report rendering, actions and developer captures have separate modules. Both the omitted-driver decisions and the Florida Continue decision remain with unit matching. Compared all 53 previously top-level function bodies as syntax trees, with no differences. The draft preserved 569 panel JS exports, passed 651 focused Node cases and 795 Vitest cases. The six remaining cyclic imports still need decoupling.
 
 ## Earlier goal
 

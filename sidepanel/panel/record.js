@@ -30,7 +30,7 @@ const {
   closeSettings, decideLater, openKeyForm, openSettings, openPdf, openDetails, setAllAnswers,
   setChecksAll, setFilter, setView, jumpTo,
 } = recordNavigation({
-  showScreen, renderAiSettings, refreshAnswers, render, renderSections,
+  showScreen, renderAiSettings, refreshAnswers: () => refreshAnswers(), render, renderSections,
   renderSteps: () => renderSteps(),
   scrollBehavior: () => scrollBehavior(),
 });

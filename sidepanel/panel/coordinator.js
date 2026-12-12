@@ -11,7 +11,8 @@ import { retireAiOrigins } from './core/origins.js';
 import { state } from './core/state.js';
 import { checkShown, openPdf, renderWarnings, showScreen } from './record.js';
 import { pageOf, tellRecorder } from './usage/watch.js';
-import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pickListItem, renderReport, resumeHeldFill } from './fill.js';
+import { afterFill, appendRows, assistAfterFill, fillPage, renderReport, resumeHeldFill } from './fill.js';
+import { noteMissingUnit, pickListItem } from './fill/units.js';
 import { runKit } from './fill/kit.js';
 import { fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, tabStep } from './scope.js';
 import { fillCurrent, fillErrorMessage, staleFill, stepOfResults } from './fill-checks.js';
@@ -69,7 +70,7 @@ const { renderSite, showOwnerNote, showStateNote, noteQuoteState, seedQuoteState
   openPdf: (target) => openPdf(target),
 });
 const { cancelLayouts, holdLayouts, recordLayout, scheduleLayout, intakeEdited } = quoteLayouts({
-  showStateNote, renderSite, afterFill,
+  showStateNote, renderSite, afterFill: (...args) => afterFill(...args),
 });
 const { scheduleAutoFill, runPendingPage } = fillQueue({ fillPage, autoFill });
 const rememberFill = fillResults({ scheduleAutoFill, noteQuoteState });
