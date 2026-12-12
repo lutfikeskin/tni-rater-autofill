@@ -138,6 +138,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `195206a5` | Separate retained reports from live rendering | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `870328a1` | REVERTED — PDF session and reset split | 89,469 | 659,495 | 89,320 | 658,236 | 2,032 Node, 945/946 Vitest, 23 characterization. Defaults PDF failure case timed out. Hashes, typecheck, lint, skill drift, package and three extension jobs passed |
 | `0ba390cb` | Restore public save path and preserve failed defaults case | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `c80ee672` | Freeze the exact stylesheet loader and its verified inputs | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1078,6 +1079,24 @@ the safety file against its approved retirement commit and hash, and all
 seven final paths against both the patch and their hashes. All earlier
 manifests remain intact. The 620 staged Node checks, typecheck and lint
 passed. This commit changes no production source.
+
+### Restore the public save call while separating PDF responsibilities
+
+The intake loader calls keepPdf through pdf-view.js. For New quote the
+loader registers its restart callback through the new onQuoteReload
+export. This removes the reverse import. The two assignments of a
+nonempty state.intake are in intake.js for a new PDF and sidepanel.js for
+a stored session. Both evaluate the registration before assigning it.
+The callback runs only on restarting an existing quote, at the same
+point after the persistent hold is released. The signed-off zoom and
+restart decisions remain at the public entry.
+
+The revised split preserves 476 existing names at 55 panel JS paths.
+The 668 Node checks and 51 Vitest defaults and reset cases passed on the
+branch before committing, as did typecheck, lint and the dated-notes
+check. A separate draft also passed 651 Node and 795 Vitest cases.
+The panel graph has one seven-module cycle. Intake and PDF reset are
+outside that cycle.
 
 ## Earlier goal
 

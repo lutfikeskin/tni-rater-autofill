@@ -24,12 +24,17 @@ import { cancelLayouts, dropReports, holdLayouts, resetViews, stopFillFirst } fr
 import { stopRecording } from './dev-recording.js';
 import { ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, reviewIntake } from './assistant.js';
 import { uploadNow } from './usage-panel.js';
-import { clientNote, keepPdf, workSaid } from './pdf-view.js';
+import { clientNote, workSaid } from './pdf/messages.js';
+import { keepPdf, onQuoteReload } from './pdf-view.js';
 import { quoteStarting, refreshDefaults } from './agent-defaults/store.js';
 import { settleQuoteEntries } from './quote-owner.js';
 
 // ---------------------------------------------------------------------------------------------
 // Loading the intake PDF
+
+// Both a file selection here and a session restored in sidepanel.js load this module
+// before a quote can restart. Use the same loader for the saved PDF in either case.
+onQuoteReload(loadFile);
 
 // `reset`: the same intake loaded again for a new quote (newQuote), not a file the agent chose.
 async function loadFile(file, { reset = false } = {}) {
