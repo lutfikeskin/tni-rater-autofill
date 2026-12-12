@@ -13,10 +13,10 @@ import { needId, setHead } from '../report-rows.js';
 import { editScope, hasAgentPageEdit, tabStep } from '../scope.js';
 import { aiDecisionEvent } from './events.js';
 import { pendingAi, syncAiBanner } from './pending.js';
-import { applyAi } from './apply.js';
 
 /**
  * @param {{
+ *   applyAi: ReturnType<typeof import('./approval.js').guardedApproval>,
  *   tabMaps: typeof import('../coordinator.js').tabMaps,
  *   fillPage: typeof import('../fill.js').fillPage,
  *   drawRow: typeof import('../fill.js').drawRow,
@@ -24,7 +24,7 @@ import { applyAi } from './apply.js';
  *   renderSteps: typeof import('../coordinator.js').renderSteps,
  * }} actions
  */
-export function suggestionCards({ tabMaps, fillPage, drawRow, recount, renderSteps }) {
+export function suggestionCards({ applyAi, tabMaps, fillPage, drawRow, recount, renderSteps }) {
   // Each suggestion goes on its question's row (AI suggests …, Use this answer / No thanks; its pick
   // marked among the row's own choices), and each pick the AI put in itself says so there, purple,
   // with Approve and Reject; the dock approves them all. Above the list: Use all, and any suggestion

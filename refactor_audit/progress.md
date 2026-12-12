@@ -154,6 +154,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `7a1ac87b` | Propose panel and injected script reader checks only | 89,934 | 663,077 | 89,785 | 661,818 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `b6d754a5` | Protect the nested product boundary and deployed import tree | 89,934 | 663,077 | 89,785 | 661,818 | 3,003 passed, frozen check, types, lint, skill drift passed |
 | `4a874cbb` | Compare the tracked branch and isolated proposal, with a new module map | 89,934 | 663,077 | 89,785 | 661,818 | 3,003 passed, frozen check, types, lint, skill drift passed |
+| `4d5462c1` | Freeze the approved panel wiring readers | 89,934 | 663,077 | 89,785 | 661,818 | 3,003 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1247,6 +1248,10 @@ An initial zero-context diff scan and JS syntax tree comparison covered the trac
 ### Approved panel wiring readers
 
 The maintainer approved the three proposed patches after the checkpoint at 4a874cbb. Applied [panel wiring](panel-wiring.patch) first. The four file hashes match the reviewed copy exactly. The check retains the earlier styles and parts hashes at their respective commits and compares the new exact diff to the approved patch. The [ten cases](test_mapping_wiring.md) retain their expectations. The Windows line is scheduled with the injection readers, after both changes to the shared file.
+
+### Remove the last panel import cycle
+
+The coordinator constructs the client editor, assistant reviews, guarded application, page assistance and manual fill once. Each controller receives callbacks for actions owned by the others. These callbacks run on edits and page events. Entry modules still expose the same actions. The 134 panel JS and JSX files have no remaining import cycle. All 587 pre-change export names across 101 panel JS paths were present, with five additions at the coordinator. All 28 top-level function declarations from the five affected entries matched their prior syntax trees. The 18 boundary and source checks, dated decision scan, typecheck and lint passed in the staged tree.
 
 ## Earlier goal
 

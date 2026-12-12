@@ -9,9 +9,12 @@ import { switchOn } from './core/controls.js';
 import { keepJournal } from './core/journal.js';
 import { retireAiOrigins } from './core/origins.js';
 import { state } from './core/state.js';
-import { checkShown, openPdf, renderWarnings, showScreen } from './record.js';
+import { checkShown, clientRecord, renderDock, showScreen } from './record/client.js';
 import { pageOf, tellRecorder } from './usage/watch.js';
-import { afterFill, appendRows, assistAfterFill, fillPage, renderReport, resumeHeldFill } from './fill.js';
+import { manualFill } from './fill/dispatch.js';
+import { intakeAssistance } from './assistant/requests.js';
+import { guardedApproval } from './assistant/approval.js';
+import { pageAssistance } from './assistant/page.js';
 import { noteMissingUnit, pickListItem } from './fill/units.js';
 import { runKit } from './fill/kit.js';
 import { fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, tabStep } from './scope.js';
@@ -26,7 +29,6 @@ import { filledReport, reportShown } from './coordinator/reports.js';
 import { noteFillPremium } from './coordinator/premium.js';
 import { showStopPage } from './coordinator/stop.js';
 import { stateIssue } from './coordinator/state.js';
-import { quoteDock } from './coordinator/dock.js';
 import { quoteSteps } from './coordinator/steps.js';
 import { fillProgress } from './coordinator/progress.js';
 import { fillEvidence } from './coordinator/evidence.js';
@@ -57,7 +59,7 @@ const rulesFingerprint = () => rulesVersion;
 
 // Carrier notes in coordinator/site.js retain TNI's 2026-10-26 decisions on existing
 // insurance, including W44-27, R9, T10 and the policy-type exception in question 18.
-const renderDock = quoteDock({ checkShown });
+
 const { renderSteps, recount, fillProblem, showPast, showFinish, scrollBehavior } = quoteSteps({
   checkShown, renderDock, showScreen,
 });
@@ -66,14 +68,45 @@ const { logFill, logFillError, fillTimeline, noteStaleFill, notePageMoved } = fi
   rulesVersion, carrierRulesOf, fillProblem,
 });
 const { renderSite, showOwnerNote, showStateNote, noteQuoteState, seedQuoteState, dismissState } = quoteSite({
-  quotedCarrierPolicy, renderWarnings, renderSteps, resumeHeldFill,
-  openPdf: (target) => openPdf(target),
+  quotedCarrierPolicy, renderSteps,
+  renderWarnings: () => client.renderWarnings(),
+  resumeHeldFill: () => manual.resumeHeldFill(),
+  openPdf: (target) => client.openPdf(target),
 });
 const { cancelLayouts, holdLayouts, recordLayout, scheduleLayout, intakeEdited } = quoteLayouts({
-  showStateNote, renderSite, afterFill: (...args) => afterFill(...args),
+  showStateNote, renderSite, afterFill: (...args) => manual.afterFill(...args),
 });
-const { scheduleAutoFill, runPendingPage } = fillQueue({ fillPage, autoFill });
+const { scheduleAutoFill, runPendingPage } = fillQueue({ autoFill, fillPage: (options) => manual.fillPage(options) });
 const rememberFill = fillResults({ scheduleAutoFill, noteQuoteState });
+
+// Cross-controller calls happen only in response to an edit, a fill or a page event.
+// Each callback closes over the same controllers regardless of the entry imported first.
+const client = clientRecord({
+  renderSite, renderSteps, scrollBehavior, intakeEdited, scheduleLayout,
+  refreshAnswers: () => manual.refreshAnswers(),
+  applyCheckChoice: (index, choice) => assistant.applyCheckChoice(index, choice),
+  claimsTextEdited: (intake) => assistant.claimsTextEdited(intake),
+  ntlAnswerEdited: (intake, path) => assistant.ntlAnswerEdited(intake, path),
+  ntlCargoEdited: (intake) => assistant.ntlCargoEdited(intake),
+  ntlPrimaryEdited: (intake) => assistant.ntlPrimaryEdited(intake),
+  reviewClaimsBox: (options) => assistant.reviewClaimsBox(options),
+  reviewDriverGender: (options) => assistant.reviewDriverGender(options),
+});
+const assistant = intakeAssistance(client);
+const applyAi = guardedApproval({
+  scheduleAutoFill, scheduleLayout, resumeHeldFill: () => manual.resumeHeldFill(),
+});
+const runAssist = pageAssistance({
+  applyAi, openSettings: client.openSettings, recount, renderSteps,
+  fillPage: (options) => manual.fillPage(options),
+});
+const manual = manualFill({
+  openPdf: client.openPdf, showScreen, runAssist, fillProblem, fillTimeline, logFill,
+  logFillError, notePageMoved, noteStaleFill, recordLayout, recount, rememberFill,
+  renderDock, renderSite, renderSteps, runPendingPage, scheduleAutoFill, scheduleLayout,
+  scrollBehavior, showFinish, showOwnerNote, showStateNote, watchFill,
+});
+const { afterFill, appendRows, assistAfterFill, fillPage, renderReport, resumeHeldFill } = manual;
 
 // Before the intake is replaced or cleared (Change file, a PDF dropped, Clear this client): a fill
 // running on any tab is stopped as Stop does (stopFill: the answer going in finishes, nothing more
@@ -271,6 +304,7 @@ async function autoFill(page) {
   if (assistFrames && !unread) assistAfterFill(assistFrames, { tabId, page, carrier }, followUp);
 }
 
+export { client, assistant, applyAi, runAssist, manual };
 export { announce, cancelLayouts, dismissState, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, intakeEdited, logFill, logFillError, notePageMoved, noteQuoteState, noteStaleFill, pageMoved, recordLayout, recount, rememberFill, renderDock, renderSite, renderSteps, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, tabMaps, watchFill };
 export { dropReports, putReport, showReport } from './coordinator/reports.js';
 export { inheritQuoteState } from './coordinator/state.js';
