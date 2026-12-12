@@ -2,7 +2,8 @@
 
 ## Current review
 
-Start with [the Phase 2 proposal](architecture.md). Production is unchanged.
+Phase 3 is approved. See [the running measurements](progress.md#phase-3) and
+the [original Phase 2 proposal](architecture.md) reviewed at `0f826521`.
 The [Phase 1 mapping](test_mapping.md) is a frozen review artifact. Its status and
 old line numbers describe `537e3693`. The maintainer subsequently approved the
 317 proposed retirements, unused setup and the empty update-ready file.
