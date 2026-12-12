@@ -71,6 +71,11 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `7984730f` | Separate schema and row conversion from database writing | 88,643 | 654,721 | 88,494 | 653,462 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `df78dd9f` | Simplify ledger evidence and count distinct sessions | 88,641 | 654,599 | 88,492 | 653,340 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `f21c62cd` | Separate parsing, build checks, trends and Markdown | 88,656 | 654,670 | 88,507 | 653,411 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `cc725098` | Share recording event tests and answer tallies | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `71020bad` | Initial recording split, reverted | 88,662 | 654,728 | 88,513 | 653,469 | Frozen hashes passed. Node 2,031 passed, 1 failed (trace wait label scan). Suite stopped. Measurement and skill drift passed. |
+| `e14e7597` | Revert the recording split and restore cc725098 exactly | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `a07daa6a` | Share original wait-label table, reverted | 88,665 | 654,763 | 88,516 | 653,504 | Frozen hashes and 2,032 Node tests passed. Vitest 945 passed, one timed out in panel safety. Suite stopped. Measurement and skill drift passed. |
+| `734d005d` | Revert after panel timeout and verify the original tree | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -453,6 +458,12 @@ The original module judges evidence and keeps the public API. The parser uses th
 Share the kit event predicates and one-line normalization. Count kept answers while recording the last attempt, collect press names once, and reuse wait durations. The distinct predicates still let old recordings with only a start or duration contribute where they did before. Use the project's trace and manifest types in place of the loose annotations.
 
 An early comparison draft omitted the final period on identical button sequences. The frozen check caught it and the wording was restored before committing. All 33 recording tests passed. Against `2e7fb877` compared 36 synthetic recordings, their full report text, summary JSON and the mutations to event objects. All matched. All 1,296 ordered comparisons also matched. For a 582-event recording the report and summary medians changed −0.19% and −2.63%. Comparing the 1,296 pairs took 4.12% less time, each measured over 21 alternating samples.
+
+### Recording modules and verification history
+
+The first split moved the wait descriptions. The frozen check in `test/trace.test.mjs:483` reads the dictionary in `scripts/lib/recording.mjs`. Reverted `71020bad`, verified that `e14e7597` restored the exact tree of `cc725098` and ran the full checks successfully. The second split retained the actual dictionary. All Node and trace tests passed. The intake switch and failed transport case at `tests/replacement/panel/safety-06.test.js:847` timed out after five seconds. The panel test uses both fake timers and real event-loop turns. It has no identified dependency on the CLI recording report. A separate kit test job overlapped that run. The cause is unproven. Reverted `a07daa6a` and verified the exact restored tree at `734d005d`. No changes to tests, configuration, timeouts or retry behavior.
+
+The revised split keeps both Markdown renderers with their shared wait dictionary. Input reads ZIP or directory data and parses the CLI. Event predicates and formatting support the action, outcome and timing modules. The timeline orders events and associates actions and waits. The summary module returns just the numeric and event data. The original malformed JSON line handler moved to input. The 60 trace and recording tests, 36 synthetic recording comparisons and 1,296 pairwise comparisons passed before commit. Report, summary and comparison timing changes were −0.79%, +0.34% and −3.66%. Run the post-commit suite without parallel verification jobs.
 
 ## Earlier goal
 
