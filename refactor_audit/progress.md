@@ -141,6 +141,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `c80ee672` | Freeze the exact stylesheet loader and its verified inputs | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `858f369b` | Separate PDF session and sheet while preserving public save calls | 89,473 | 659,510 | 89,324 | 658,251 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `a64e108d` | Separate recorder edits and share the settle timer | 89,486 | 659,562 | 89,337 | 658,303 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `bb417bba` | Consolidate controls and split panel styles | 89,474 | 659,447 | 89,325 | 658,188 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1134,6 +1135,18 @@ changed controls. It is separate from the packaged workflow checks.
 
 The 4,247-line sheet becomes 4,235 lines including the entry imports,
 with no part over 381 code lines.
+
+### Panel startup and controls
+
+The panel entry restores the quote, installs the crash reporter and
+starts the panel. panel/wire.js connects events and views. Opening a
+review row and showing the review list now share the routine that
+closes open needs and hides All answers. Opening a need keeps that row
+expanded. Listener order, the initial migration and bindings for the
+keyboard, window, tabs, settings and recording are unchanged.
+The original entry measured 507 lines. The entry now measures 93 and
+wiring 408. The staged preflight passed 698 Node checks, typecheck, lint
+and the dated-notes check.
 
 ## Earlier goal
 
