@@ -11,7 +11,8 @@ import { state } from './core/state.js';
 import { popped } from './env.js';
 import { rulesFingerprint } from './coordinator.js';
 import { fillDefaultsHash } from './agent-defaults/store.js';
-import { ensureRecorder, flushPendingTextChanges } from './usage.js';
+import { flushPendingTextChanges } from './usage/edits.js';
+import { ensureRecorder } from './usage/watch.js';
 import { runKit } from './fill/kit.js';
 import { planFor } from './plan-for.js';
 

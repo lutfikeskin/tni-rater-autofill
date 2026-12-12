@@ -139,6 +139,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `870328a1` | REVERTED — PDF session and reset split | 89,469 | 659,495 | 89,320 | 658,236 | 2,032 Node, 945/946 Vitest, 23 characterization. Defaults PDF failure case timed out. Hashes, typecheck, lint, skill drift, package and three extension jobs passed |
 | `0ba390cb` | Restore public save path and preserve failed defaults case | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `c80ee672` | Freeze the exact stylesheet loader and its verified inputs | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `858f369b` | Separate PDF session and sheet while preserving public save calls | 89,473 | 659,510 | 89,324 | 658,251 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1097,6 +1098,20 @@ branch before committing, as did typecheck, lint and the dated-notes
 check. A separate draft also passed 651 Node and 795 Vitest cases.
 The panel graph has one seven-module cycle. Intake and PDF reset are
 outside that cycle.
+
+### Settle text edits without loading recorder handlers
+
+Only usage/edits.js owns the pending change, its 4-second timer and the
+rules for matching a field to the same session, form, page and agent.
+Beginning and extending an edit now arm the same timer at one site.
+Non-text edits still log immediately. The beforeLog registration is
+still done when usage.js loads. Fill, record and developer recording
+can flush without importing the incoming-message handler. The pending
+payload now uses RecorderChange and the field event and session types.
+
+The 668 focused Node cases passed along with typecheck and lint.
+All 497 names at 59 existing panel JS paths remained available.
+The panel's mutual dependency group dropped from seven modules to six.
 
 ## Earlier goal
 

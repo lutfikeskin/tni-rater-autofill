@@ -22,7 +22,8 @@ import { memory, persistAgentKeys, persistDoneActions, persistGuardedEdits } fro
 import { runKit, worldFor } from './fill/kit.js';
 import { save } from './intake/save.js';
 import { renderPickers, showScreen } from './record.js';
-import { ensureRecorder, flushPendingTextChanges, pageOf, tellRecorder } from './usage.js';
+import { flushPendingTextChanges } from './usage/edits.js';
+import { ensureRecorder, pageOf, tellRecorder } from './usage/watch.js';
 import { announce, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteStaleFill, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderDock, renderSite, renderSteps, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, showFinish, showOwnerNote, showStateNote, showStopPage, stateIssue, tabMaps, viewOf, watchFill } from './coordinator.js';
 import { aiDecisionEvent, remarkAi, runAssist, syncAiBanner } from './assistant.js';
 import { openPdf } from './pdf/sheet.js';
