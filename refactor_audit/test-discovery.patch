@@ -1,0 +1,18 @@
+diff --git a/tsconfig.node.json b/tsconfig.node.json
+index 4a18da22b80445a8d0422b5a429de1e283b04748..714adee5006e425b76f04c6ea2267b789ae7e515 100644
+--- a/tsconfig.node.json
++++ b/tsconfig.node.json
+@@ -6 +6 @@
+-  "include": ["types.js", "kit-globals.d.ts", "vite.config.js", "vitest.config.js", "server", "scripts", "test", ".claude/skills"],
++  "include": ["types.js", "kit-globals.d.ts", "vite.config.js", "vitest.config.js", "server", "scripts", "test", "tests", ".claude/skills"],
+diff --git a/vitest.config.js b/vitest.config.js
+index fd099ec03ed301221d709ef3baed4349b31e9090..54a951fda4cb12a16ca5d527f1e7536aaa0b198a 100644
+--- a/vitest.config.js
++++ b/vitest.config.js
+@@ -3 +3,2 @@
+-// node --test; Vitest doesn't run them.
++// node --test; Vitest doesn't run them. The behavior tests that replaced the ones reading the
++// source's text (tests/replacement/, refactor_audit/test_mapping.md) run here too.
+@@ -11 +12 @@ export default defineConfig({
+-    include: ['test/**/*.test.jsx'],
++    include: ['test/**/*.test.jsx', 'tests/**/*.test.{js,jsx}'],
