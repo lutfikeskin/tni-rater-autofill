@@ -113,6 +113,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `735f9968` | Share provider scoring and case validation with offline guide | 89,040 | 656,448 | 88,891 | 655,189 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `35387122` | Separate evaluation modules and keep original CLI imports | 89,088 | 656,623 | 88,939 | 655,364 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `492d6e34` | Share personal auto field reads and vehicle answers | 89,067 | 656,451 | 88,918 | 655,192 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `20a6ecc7` | Separate personal auto field access, drivers, vehicles and policy assembly | 89,091 | 656,717 | 88,942 | 655,458 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -712,6 +713,26 @@ the applicant and policy. Separate modules handle form access, driver rows
 and discounts, and vehicle rows and liens. The same 1,058 comparisons passed
 with median 45.84 vs 50.06 microseconds. The TNI middle initial decision
 stays with the driver reader and is referenced at the original entry point.
+
+The split also passed all 11 browser jobs. Both Progressive runs still
+matched each original layout. Counting every module, the personal-auto
+reader now has 563 lines versus 560. Its largest part has 242 lines.
+
+### Control center presentation
+
+The web and terminal versions now share tab labels, amount, elapsed time and
+percentage formatting, and the rules for reporting step progress. Web digit
+shortcuts follow the ordered view registry. The terminal keeps its existing
+five-tab order and compact time labels. The HTTP handler serves the added
+`/format.js` through the existing asset allowlist.
+
+Before committing, the original and the draft matched on 312 synthetic
+terminal screens and keypress outcomes across four window sizes. A local
+browser comparison checked 13 steps including navigation, PDF hashing,
+escaping, filter changes, action confirmation and cancellation. It matched
+DOM output and API requests. No uploaded customer data or real actions were
+used. The previous inactive-window failure was isolated to the Dock timer
+as recorded above.
 
 ## Earlier goal
 
