@@ -97,6 +97,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `eecf4825` | Keep delayed writes and redraws bound to the originating panel | 89,240 | 658,023 | 89,091 | 656,764 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `392ebc5d` | Share list storage and tab-record operations | 89,150 | 657,380 | 89,001 | 656,121 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `aca92f4c` | Share typed plan values and action scope indexing | 89,117 | 657,091 | 88,968 | 655,832 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `e1edbaf3` | Separate plan actions, evidence, typed values and redaction | 89,127 | 657,147 | 88,978 | 655,888 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -599,6 +600,10 @@ After the panel changes passed the full gate, reapplied the typed resolution cha
 The entry retains field planning, per-rule recovery, classification and the public exports. Four leaves in src/plan handle actions, indexed paths and typed values, rule-read evidence and redaction. Actions import the values helper. The existing evidence proxy and its fallback moved with their purpose. The TNI decision dated 2026-10-21 is next to the action policy, with a pointer in the entry. The five plan files measure 388, 87, 12, 51 and 62 code lines respectively. Added the four shared paths to RULE_FILES and the matching learning guide. All five carrier fingerprints changed as expected for a shared rule change. The usage entry kept all 30 named exports.
 
 The same 886 full comparisons and 12 callback and scope scenarios agreed, including order, error output, evidence and redaction. Against the original builder, 21 paired median samples gave −0.80% Progressive, −2.09% GEICO, −2.56% AmWINS, −1.57% GEICO PA, −1.25% Progressive PA and −2.69% local. The longer generic-only measurement was +4.32%. The focused checks passed 137 Node and 10 Vitest cases.
+
+### Proposed panel source loader
+
+[Review and results](test_mapping_panel.md) include the [23-line insertion](panel-source.patch) and [625 unchanged cases](panel-source-cases.tsv). The proposal has only been applied in disposable copies. The original clone passed 2,981 tests. In the current clone all mapped cases passed but the separate intake-switch failure branch timed out, for 3,000 of 3,001 overall. The diagnostic reproduced a stop wait extending beyond the simulated five seconds. The repository still uses the original helper and hashes.
 
 ## Earlier goal
 

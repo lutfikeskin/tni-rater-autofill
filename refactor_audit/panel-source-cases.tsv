@@ -1,0 +1,626 @@
+original_anchor	proposed_anchor	unchanged_test_title	0f826521_with_patch	e1edbaf3_with_patch
+test/ai-post-dispatch-failure.test.mjs:92:1	test/ai-post-dispatch-failure.test.mjs:92:1	applyAi post-dispatch failure keeps Continue blocked with Confirm/Reject on the card and across reload	pass	pass
+test/ai-post-dispatch-failure.test.mjs:159:1	test/ai-post-dispatch-failure.test.mjs:159:1	Reject on an unconfirmed post-dispatch card marks the field needs and keeps Continue blocked	pass	pass
+test/ai-post-dispatch-failure.test.mjs:175:1	test/ai-post-dispatch-failure.test.mjs:175:1	Confirm on an unconfirmed pick logs approved; on a rejected one, rejected_confirmed	pass	pass
+test/consistency.test.mjs:30:1	test/consistency.test.mjs:30:1	every usage event type the extension sends is one the server accepts	pass	pass
+test/consistency.test.mjs:37:1	test/consistency.test.mjs:37:1	fill events carry only fields the server keeps (nothing silently dropped)	pass	pass
+test/consistency.test.mjs:63:1	test/consistency.test.mjs:63:1	the server keeps every answer source the plan gives, and agent-default	pass	pass
+test/consistency.test.mjs:68:1	test/consistency.test.mjs:68:1	field change events carry only fields the server keeps	pass	pass
+test/consistency.test.mjs:85:1	test/consistency.test.mjs:85:1	carrier ids and the extension's version are in the shapes the server keeps	pass	pass
+test/consistency.test.mjs:106:1	test/consistency.test.mjs:106:1	the event contract is shared, and its version goes up whenever it changes	pass	pass
+test/consistency.test.mjs:133:1	test/consistency.test.mjs:133:1	the business profile the extension builds is one the server keeps whole	pass	pass
+test/consistency.test.mjs:162:1	test/consistency.test.mjs:162:1	profiles of real intakes, odd values included, are ones the server keeps whole	pass	pass
+test/consistency.test.mjs:183:1	test/consistency.test.mjs:183:1	legacy AI evidence is accepted only on decisions and current clients do not emit it	pass	pass
+test/consistency.test.mjs:194:1	test/consistency.test.mjs:194:1	every permission the manifest asks for has its justification in the store guide	pass	pass
+test/consistency.test.mjs:202:1	test/consistency.test.mjs:202:1	the manifest allows every carrier site and the usage server	pass	pass
+test/consistency.test.mjs:215:1	test/consistency.test.mjs:215:1	every carrier's Continue lists the known pages or steps it may continue on, and no stop or fenced one	pass	pass
+test/consistency.test.mjs:238:1	test/consistency.test.mjs:238:1	the manifest fits the Chrome Web Store limits	pass	pass
+test/consistency.test.mjs:245:1	test/consistency.test.mjs:245:1	manifest and package versions match	pass	pass
+test/consistency.test.mjs:249:1	test/consistency.test.mjs:249:1	committed fixtures and captures hold no client data	pass	pass
+test/consistency.test.mjs:272:1	test/consistency.test.mjs:272:1	no file under layouts/ is tracked in git	pass	pass
+test/consistency.test.mjs:288:1	test/consistency.test.mjs:288:1	commands named in AGENTS.md and the README exist	pass	pass
+test/consistency.test.mjs:327:1	test/consistency.test.mjs:327:1	a misspelled path is found, in a folder, at the root or in a link	pass	pass
+test/consistency.test.mjs:333:1	test/consistency.test.mjs:333:1	paths the README, AGENTS.md and docs/ name are in the repository	pass	pass
+test/consistency.test.mjs:349:1	test/consistency.test.mjs:349:1	every NOT_TRACKED path is still named by a document	pass	pass
+test/pagekit.test.mjs:617:1	test/pagekit.test.mjs:617:1	reinjection reuses the installed pagekit and preserves its state	pass	pass
+test/pagekit.test.mjs:625:1	test/pagekit.test.mjs:625:1	a fill says how long its page was hidden, and nothing when it was in view	pass	pass
+test/pagekit.test.mjs:647:1	test/pagekit.test.mjs:647:1	anonymous repeated carrier fields have distinct keys and protecting one does not skip the others	pass	pass
+test/pagekit.test.mjs:678:1	test/pagekit.test.mjs:678:1	a checkbox repeated per row under one name gets a key per row: an answer or edit stays on its vehicle	pass	pass
+test/pagekit.test.mjs:710:1	test/pagekit.test.mjs:710:1	a generic label rule never answers inside a carrier row section	pass	pass
+test/pagekit.test.mjs:731:1	test/pagekit.test.mjs:731:1	an agent-confirmed missing-intake choice is resolved while prefilled values and explicit notes still require review	pass	pass
+test/pagekit.test.mjs:746:1	test/pagekit.test.mjs:746:1	anonymous radio options share one answer key while separate groups stay distinct	pass	pass
+test/pagekit.test.mjs:770:1	test/pagekit.test.mjs:770:1	an existing blank driver row prevents a duplicate Add Driver action	pass	pass
+test/pagekit.test.mjs:782:1	test/pagekit.test.mjs:782:1	DOT lookup chooses the matching business, not the first returned name	pass	pass
+test/pagekit.test.mjs:797:1	test/pagekit.test.mjs:797:1	NoHit: the first word replaces the whole first name Progressive put there (W44-30)	pass	pass
+test/pagekit.test.mjs:809:1	test/pagekit.test.mjs:809:1	vehicle-named additional coverage q200F is mapped and does not block Rates filling	pass	pass
+test/pagekit.test.mjs:824:1	test/pagekit.test.mjs:824:1	TX refrigeration options fill from the intake without an AI review stop	pass	pass
+test/pagekit.test.mjs:850:1	test/pagekit.test.mjs:850:1	an edit kept under an old question id leaves answers on the page as they are	pass	pass
+test/pagekit.test.mjs:869:1	test/pagekit.test.mjs:869:1	Freight Hauler searches the remote business dropdown and verifies a collapsed General Freight summary	pass	pass
+test/pagekit.test.mjs:893:1	test/pagekit.test.mjs:893:1	currency formatting preserves accepted vehicle values but rejects a different amount	pass	pass
+test/pagekit.test.mjs:908:1	test/pagekit.test.mjs:908:1	Duck Creek uppercase U/P component prefixes expose stable question ids	pass	pass
+test/pagekit.test.mjs:922:1	test/pagekit.test.mjs:922:1	recorder reports uppercase Duck Creek question ids from the executed parser	pass	pass
+test/pagekit.test.mjs:936:1	test/pagekit.test.mjs:936:1	accepted answers survive a server redraw and are marked on the fresh control	pass	pass
+test/pagekit.test.mjs:953:1	test/pagekit.test.mjs:953:1	a server redraw that rejects the answer is flagged and keeps the helper from running	pass	pass
+test/pagekit.test.mjs:974:1	test/pagekit.test.mjs:974:1	unfamiliar required controls warn in yellow without blocking known fields or helpers	pass	pass
+test/pagekit.test.mjs:996:1	test/pagekit.test.mjs:996:1	a TNI standard gets its own mark, an intake answer the filled green, and a standard to confirm the check color	pass	pass
+test/pagekit.test.mjs:1030:1	test/pagekit.test.mjs:1030:1	the side panel key shows the page marks in the page kit colors	pass	pass
+test/pagekit.test.mjs:1040:1	test/pagekit.test.mjs:1040:1	repeated question ids without a vehicle hint stay yellow, and a hint picks the right row	pass	pass
+test/pagekit.test.mjs:1062:1	test/pagekit.test.mjs:1062:1	per-vehicle Rates rows each get their own vehicle, including rows without the vehicle in the label	pass	pass
+test/pagekit.test.mjs:1087:1	test/pagekit.test.mjs:1087:1	each vehicle row of a repeated question has its own field key	pass	pass
+test/pagekit.test.mjs:1110:1	test/pagekit.test.mjs:1110:1	two vehicles that read the same leave their rows to the agent	pass	pass
+test/pagekit.test.mjs:1135:1	test/pagekit.test.mjs:1135:1	a page showing one vehicle at a time is answered by the active vehicle only	pass	pass
+test/pagekit.test.mjs:1148:1	test/pagekit.test.mjs:1148:1	a per-vehicle step without year/make/model answers only as the active vehicle, and names no row	pass	pass
+test/pagekit.test.mjs:1166:1	test/pagekit.test.mjs:1166:1	rows of several vehicles without their names are not given to the active vehicle	pass	pass
+test/pagekit.test.mjs:1181:1	test/pagekit.test.mjs:1181:1	step.ignore makes a known optional question safe to leave untouched	pass	pass
+test/pagekit.test.mjs:1194:1	test/pagekit.test.mjs:1194:1	agent skip protects a corrected field while a later field can fill	pass	pass
+test/pagekit.test.mjs:1211:1	test/pagekit.test.mjs:1211:1	ignored reviews leave unknown, repeated and invalid fields untouched while other fields fill	pass	pass
+test/pagekit.test.mjs:1234:1	test/pagekit.test.mjs:1234:1	selected Agent Fax Cover Page is preserved without stopping Print-page filling	pass	pass
+test/pagekit.test.mjs:1249:1	test/pagekit.test.mjs:1249:1	the Print page is filled and Print/Send is left to the agent, preserving fax cover	pass	pass
+test/pagekit.test.mjs:1274:1	test/pagekit.test.mjs:1274:1	action prerequisites are conjunctive and unsafe Start Quote buttons never click	pass	pass
+test/pagekit.test.mjs:1299:1	test/pagekit.test.mjs:1299:1	a helper the agent must otherwise do says so when it cannot be clicked, and a unique one never guesses	pass	pass
+test/pagekit.test.mjs:1331:1	test/pagekit.test.mjs:1331:1	a helper that opens the next page leaves that page's questions to its own fill	pass	pass
+test/pagekit.test.mjs:1354:1	test/pagekit.test.mjs:1354:1	Progressive: the fill after a helper opened the page begins sooner; answers and Continue wait less	pass	pass
+test/pagekit.test.mjs:1384:1	test/pagekit.test.mjs:1384:1	a traced wait says the last change and the last moment it was held that it saw itself	pass	pass
+test/pagekit.test.mjs:1402:1	test/pagekit.test.mjs:1402:1	Progressive: in a frame inside the page, an answer waits 150 ms after the request it set off	pass	pass
+test/pagekit.test.mjs:1427:1	test/pagekit.test.mjs:1427:1	Progressive: the page changed after the helper's fill, so the next one waits the full 400 ms	pass	pass
+test/pagekit.test.mjs:1449:1	test/pagekit.test.mjs:1449:1	Progressive: an agent's Continue during the fill's own Continue request is held, and the fill ends when the page is done	pass	pass
+test/pagekit.test.mjs:1485:1	test/pagekit.test.mjs:1485:1	Progressive: a Continue the page refuses in the browser is not reported as continued; one it sends on is	pass	pass
+test/pagekit.test.mjs:1512:1	test/pagekit.test.mjs:1512:1	Progressive: a slow Continue click handler is not read as refused (#590)	pass	pass
+test/pagekit.test.mjs:1535:1	test/pagekit.test.mjs:1535:1	Progressive: a Continue request in performance.getEntriesByType without observer delivery is not refused; no request still refuses (#590)	pass	pass
+test/pagekit.test.mjs:1571:1	test/pagekit.test.mjs:1571:1	Progressive: a pre-click request 1-3 ms before Continue does not mask a refusal (#590)	pass	pass
+test/pagekit.test.mjs:1602:1	test/pagekit.test.mjs:1602:1	Progressive: a Continue request queued in observer.takeRecords() is not refused when the resource buffer is full (#590)	pass	pass
+test/pagekit.test.mjs:1639:1	test/pagekit.test.mjs:1639:1	Progressive: a background poll during Continue settle does not mask a refusal (#590)	pass	pass
+test/pagekit.test.mjs:1685:1	test/pagekit.test.mjs:1685:1	Progressive: a refused Continue stays refused when a background beat runs across 4+ periods during settle (#590)	pass	pass
+test/pagekit.test.mjs:1722:1	test/pagekit.test.mjs:1722:1	Progressive: a fill that returns early uses up the helper's settled page	pass	pass
+test/pagekit.test.mjs:1742:1	test/pagekit.test.mjs:1742:1	Progressive: another page with the same questions as the helper's gets the full start wait	pass	pass
+test/pagekit.test.mjs:1762:1	test/pagekit.test.mjs:1762:1	a list that loads after another answer is given time; an unlabeled field is named after its rule	pass	pass
+test/pagekit.test.mjs:1784:1	test/pagekit.test.mjs:1784:1	the trailer page gets the trailer's answers and the vehicle page the vehicle's, under the same names	pass	pass
+test/pagekit.test.mjs:1804:1	test/pagekit.test.mjs:1804:1	Rates rows of a vehicle and a trailer each get their own answer	pass	pass
+test/pagekit.test.mjs:1860:1	test/pagekit.test.mjs:1860:1	Rates with its units in groups: the fill shows each group, answers every unit, and comes back	pass	pass
+test/pagekit.test.mjs:1908:1	test/pagekit.test.mjs:1908:1	a helper's "do it yourself" note is not shown once what it adds is already in	pass	pass
+test/pagekit.test.mjs:1928:1	test/pagekit.test.mjs:1928:1	a left-alone question whose wording changed is a check for the agent	pass	pass
+test/pagekit.test.mjs:1945:1	test/pagekit.test.mjs:1945:1	a field with no caption of its own, found by its data-model name, is not taken for reworded	pass	pass
+test/pagekit.test.mjs:1965:1	test/pagekit.test.mjs:1965:1	listed() says which VINs the page shows, as whole runs	pass	pass
+test/pagekit.test.mjs:1978:1	test/pagekit.test.mjs:1978:1	a yes/no answer is never typed into a text box with its question's wording	pass	pass
+test/pagekit.test.mjs:1991:1	test/pagekit.test.mjs:1991:1	a Rates button waits while a required question on the page is empty	pass	pass
+test/pagekit.test.mjs:2009:1	test/pagekit.test.mjs:2009:1	a needs-you helper item holds later helpers until the agent has been to the page that settles it	pass	pass
+test/pagekit.test.mjs:2034:1	test/pagekit.test.mjs:2034:1	a data-model name fenced off this page does not keep a text rule from its field	pass	pass
+test/pagekit.test.mjs:2047:1	test/pagekit.test.mjs:2047:1	vehicle ZIP: Progressive's own ZIP is left when the intake has none; empty at the end stays the agent's	pass	pass
+test/pagekit.test.mjs:2109:1	test/pagekit.test.mjs:2109:1	an unfamiliar question that went away during the fill is not reported	pass	pass
+test/pagekit.test.mjs:2134:1	test/pagekit.test.mjs:2134:1	a helper verified by its link going away counts only when the link is gone	pass	pass
+test/pagekit.test.mjs:2193:1	test/pagekit.test.mjs:2193:1	only a markable helper's reminder can be marked done, by its scoped id	pass	pass
+test/pagekit.test.mjs:2234:1	test/pagekit.test.mjs:2234:1	Rates: Recalculate first when the rates are out of date, then the bill plan once the new premium shows	pass	pass
+test/pagekit.test.mjs:2257:1	test/pagekit.test.mjs:2257:1	back from the bill plan: Recalculate again only when the rates are out of date, then Print	pass	pass
+test/pagekit.test.mjs:2287:1	test/pagekit.test.mjs:2287:1	a fill whose page the agent moved on stops there, and clicks nothing on the next page	pass	pass
+test/pagekit.test.mjs:2310:1	test/pagekit.test.mjs:2310:1	an ExtJS button the agent clicks during a fill is theirs: the fill clicks nothing after it	pass	pass
+test/pagekit.test.mjs:2329:1	test/pagekit.test.mjs:2329:1	bill plans wait for recalculate and a fresh visible premium	pass	pass
+test/pagekit.test.mjs:2361:1	test/pagekit.test.mjs:2361:1	cargo Done verifies a collapsed retained result and rejects expanded or changed cargo	pass	pass
+test/pagekit.test.mjs:2406:1	test/pagekit.test.mjs:2406:1	general liability Done verifies a closed section that keeps the limit	pass	pass
+test/pagekit.test.mjs:2439:1	test/pagekit.test.mjs:2439:1	a coverage section by any name: its Done counts only with its questions gone	pass	pass
+test/pagekit.test.mjs:2479:1	test/pagekit.test.mjs:2479:1	trailer interchange: the tile once the number is in, and Done verified as a closed section that keeps the limit	pass	pass
+test/pagekit.test.mjs:2536:1	test/pagekit.test.mjs:2536:1	trailer interchange closed on the page: doneInterchange is done unclicked	pass	pass
+test/pagekit.test.mjs:2550:1	test/pagekit.test.mjs:2550:1	non-owned trailer physical damage under other ids: the number, the tile, and the matching full-dollar limit	pass	pass
+test/pagekit.test.mjs:2567:1	test/pagekit.test.mjs:2567:1	general liability on the intake: the fill clicks the "+" in its row, not cargo's	pass	pass
+test/pagekit.test.mjs:2594:1	test/pagekit.test.mjs:2594:1	cargo closed by the agent: cargo counts as done and the fill clicks general liability's "+"	pass	pass
+test/pagekit.test.mjs:2636:1	test/pagekit.test.mjs:2636:1	general liability closed by the agent: its Done counts as done, by the same section check	pass	pass
+test/pagekit.test.mjs:2663:1	test/pagekit.test.mjs:2663:1	trusted agent gesture plus input protects the edit and reports no filled answer	pass	pass
+test/pagekit.test.mjs:2689:1	test/pagekit.test.mjs:2689:1	during a fill, a trusted change counts as an agent edit only when the gesture was on that control or its label	pass	pass
+test/pagekit.test.mjs:2718:1	test/pagekit.test.mjs:2718:1	portal-invalid retained answers are flagged and keep helpers waiting	pass	pass
+test/pagekit.test.mjs:2733:1	test/pagekit.test.mjs:2733:1	non-int numeric choices do not round a requested amount to a larger option	pass	pass
+test/pagekit.test.mjs:2749:1	test/pagekit.test.mjs:2749:1	integer radius values still choose a covering band	pass	pass
+test/pagekit.test.mjs:2764:1	test/pagekit.test.mjs:2764:1	decoded vehicle values are verified without overwriting a mismatch	pass	pass
+test/pagekit.test.mjs:2777:1	test/pagekit.test.mjs:2777:1	roadside chooses the first Selected option and preserves an existing selected variant	pass	pass
+test/pagekit.test.mjs:2795:1	test/pagekit.test.mjs:2795:1	Print/Send cannot send email even when the delivery checkbox is otherwise ignored	pass	pass
+test/pagekit.test.mjs:2811:1	test/pagekit.test.mjs:2811:1	standard business and home ZIP/City controls sharing an intake path remain recognized	pass	pass
+test/pagekit.test.mjs:2835:1	test/pagekit.test.mjs:2835:1	business ZIP/City found by name need no Street Address anchor	pass	pass
+test/pagekit.test.mjs:2844:1	test/pagekit.test.mjs:2844:1	blank optional address detail and blank DOT do not stop standard business-page filling	pass	pass
+test/pagekit.test.mjs:2878:1	test/pagekit.test.mjs:2878:1	For Hire Trucking collapses to a verified summary and the revealed trucker dropdown fills	pass	pass
+test/pagekit.test.mjs:2912:1	test/pagekit.test.mjs:2912:1	home address takes the first offered option with or without DOT and collapses manual boxes	pass	pass
+test/pagekit.test.mjs:2943:1	test/pagekit.test.mjs:2943:1	home address retains manual entry when no address suggestion is offered	pass	pass
+test/pagekit.test.mjs:2954:1	test/pagekit.test.mjs:2954:1	home address uses offered USDOT address when Primary Business Address is absent	pass	pass
+test/pagekit.test.mjs:2969:1	test/pagekit.test.mjs:2969:1	More about the business: Primary Business Address takes the first offered option, not the intake street	pass	pass
+test/pagekit.test.mjs:3013:1	test/pagekit.test.mjs:3013:1	More about the business: Verify Address is pressed once after the first address is picked	pass	pass
+test/pagekit.test.mjs:3024:1	test/pagekit.test.mjs:3024:1	More about the business: Verify Address is not pressed on a verified page or with "Enter a different address"	pass	pass
+test/pagekit.test.mjs:3037:1	test/pagekit.test.mjs:3037:1	More about the business: a first option of "Enter a different address" is the agent's, with a note	pass	pass
+test/pagekit.test.mjs:3058:1	test/pagekit.test.mjs:3058:1	answer() asked with trace says what it does, and by whom; without it, nothing	pass	pass
+test/pagekit.test.mjs:3084:1	test/pagekit.test.mjs:3084:1	unfamiliar questions carry their options for the AI, and answer() puts in a choice and marks it purple	pass	pass
+test/pagekit.test.mjs:3111:1	test/pagekit.test.mjs:3111:1	AI banner lists pending selections at the bottom of the page and markKey re-marks a field	pass	pass
+test/pagekit.test.mjs:3132:1	test/pagekit.test.mjs:3132:1	report items carry the place of their field on the page, in document order	pass	pass
+test/pagekit.test.mjs:3166:1	test/pagekit.test.mjs:3166:1	reveal scrolls a field into view and rings its mark briefly, changing nothing on the page	pass	pass
+test/pagekit.test.mjs:3205:1	test/pagekit.test.mjs:3205:1	readBack reports what each field shows now, row by row, and changes nothing on the page	pass	pass
+test/pagekit.test.mjs:3253:1	test/pagekit.test.mjs:3253:1	home address box: whole address typed, first suggestion picked, ZIP/city then checked	pass	pass
+test/pagekit.test.mjs:3280:1	test/pagekit.test.mjs:3280:1	home address box without a suggestion is flagged for the agent	pass	pass
+test/pagekit.test.mjs:3291:1	test/pagekit.test.mjs:3291:1	Add Vehicle inside the Add menu: the menu is opened first, then Add Vehicle clicked	pass	pass
+test/pagekit.test.mjs:3307:1	test/pagekit.test.mjs:3307:1	business type list picks General Freight Trucking when offered, else For Hire Trucking, never another business	pass	pass
+test/pagekit.test.mjs:3335:1	test/pagekit.test.mjs:3335:1	the business type popup with no list: Trucking typed in its own box, its own Search pressed, then the pick	pass	pass
+test/pagekit.test.mjs:3413:1	test/pagekit.test.mjs:3413:1	AZ: the business type popup in a frame of its own is searched, picked and continued there	pass	pass
+test/pagekit.test.mjs:3436:1	test/pagekit.test.mjs:3436:1	a frame that turns into another page than the top's does not begin again	pass	pass
+test/pagekit.test.mjs:3450:1	test/pagekit.test.mjs:3450:1	a frame's fill begun again keeps the page the panel asked for	pass	pass
+test/pagekit.test.mjs:3466:1	test/pagekit.test.mjs:3466:1	the agent's business type in the popup's list stays, and COMMON TYPES isn't picked beside it	pass	pass
+test/pagekit.test.mjs:3485:1	test/pagekit.test.mjs:3485:1	a business type with no exact match reaches Luna with the list, the class and what they haul	pass	pass
+test/pagekit.test.mjs:3506:1	test/pagekit.test.mjs:3506:1	the business type popup's Continue follows the fill's own pick only	pass	pass
+test/pagekit.test.mjs:3528:1	test/pagekit.test.mjs:3528:1	with the business type popup open, the page's Continue behind it is never pressed	pass	pass
+test/pagekit.test.mjs:3544:1	test/pagekit.test.mjs:3544:1	Progressive: Continue only on the pages its advance lists, never on a page it doesn't know	pass	pass
+test/pagekit.test.mjs:3576:1	test/pagekit.test.mjs:3576:1	AmWINS: Save & Continue only on the steps its advance lists, never on a step it doesn't know	pass	pass
+test/pagekit.test.mjs:3607:1	test/pagekit.test.mjs:3607:1	LA business description: Trucking searched for, then General Freight Trucking, else For Hire Trucking, never another business	pass	pass
+test/pagekit.test.mjs:3632:1	test/pagekit.test.mjs:3632:1	an empty unfamiliar question keeps Continue from being clicked, even when not marked required	pass	pass
+test/pagekit.test.mjs:3646:1	test/pagekit.test.mjs:3646:1	a ZIP+4 from the carrier agrees with the intake ZIP	pass	pass
+test/pagekit.test.mjs:3655:1	test/pagekit.test.mjs:3655:1	Recalculate is skipped (not waited for) when the rates are current, and Print goes ahead	pass	pass
+test/pagekit.test.mjs:3668:1	test/pagekit.test.mjs:3668:1	a helper that waited earlier in the fill and was clicked later does not keep Continue waiting	pass	pass
+test/pagekit.test.mjs:3688:1	test/pagekit.test.mjs:3688:1	a lookup whose button the page took away once the VIN was typed is not left waiting	pass	pass
+test/pagekit.test.mjs:3706:1	test/pagekit.test.mjs:3706:1	each filled answer carries its timing and side effects (revealed / removed / changed)	pass	pass
+test/pagekit.test.mjs:3723:1	test/pagekit.test.mjs:3723:1	Google address autocomplete (hidden .pac-item list): first suggestion picked with arrow down + enter	pass	pass
+test/pagekit.test.mjs:3753:1	test/pagekit.test.mjs:3753:1	Google address autocomplete (.pac-item) after fallback retry clicks the suggestion when arrow+enter is ignored	pass	pass
+test/pagekit.test.mjs:3784:1	test/pagekit.test.mjs:3784:1	labels: our own mark tooltip and a date picker calendar are never taken as the question	pass	pass
+test/pagekit.test.mjs:3797:1	test/pagekit.test.mjs:3797:1	type-ahead list (select2): types the search, picks the single result that matches; several or none go to the agent	pass	pass
+test/pagekit.test.mjs:3834:1	test/pagekit.test.mjs:3834:1	a trailer make the list lacks is the agent's with its note, never Not Listed; a listed one is picked	pass	pass
+test/pagekit.test.mjs:3849:1	test/pagekit.test.mjs:3849:1	a yes/no answer never takes an option only beginning with the word: "No" is not "Not sure", "None" or "Not applicable"	pass	pass
+test/pagekit.test.mjs:3870:1	test/pagekit.test.mjs:3870:1	a choice's fallbacks match whole words, and an option matched by one is filled and checked (amber), naming how and what	pass	pass
+test/pagekit.test.mjs:3902:1	test/pagekit.test.mjs:3902:1	Progressive's current BI limit: the intake's "State Minimum" fills "State Minimum or less" as its alias, with no check	pass	pass
+test/pagekit.test.mjs:3914:1	test/pagekit.test.mjs:3914:1	a type-ahead pick holds its answer by the write's rule: one reading exactly so wins, one only containing it is checked	pass	pass
+test/pagekit.test.mjs:3960:1	test/pagekit.test.mjs:3960:1	a dropdown with no usable label is found by one of its options	pass	pass
+test/pagekit.test.mjs:3968:1	test/pagekit.test.mjs:3968:1	an answer the page clears or overwrites after it was kept is given again; a step marked replace overwrites a lookup value	pass	pass
+test/pagekit.test.mjs:3985:1	test/pagekit.test.mjs:3985:1	Save & Continue counts as Continue; Save & Exit and Submit never do	pass	pass
+test/pagekit.test.mjs:4004:1	test/pagekit.test.mjs:4004:1	a field the page fills itself (emptyNote) is flagged only when it stays empty	pass	pass
+test/pagekit.test.mjs:4015:1	test/pagekit.test.mjs:4015:1	a default to confirm (warn) is filled, flagged yellow and holds Continue until the agent changes or dismisses it	pass	pass
+test/pagekit.test.mjs:4036:1	test/pagekit.test.mjs:4036:1	progress rows carry each answer's source	pass	pass
+test/pagekit.test.mjs:4056:1	test/pagekit.test.mjs:4056:1	progress says how many questions the fill has judged of the fields it read	pass	pass
+test/pagekit.test.mjs:4074:1	test/pagekit.test.mjs:4074:1	Stop halts a running fill after the answer going in; progress counts what is in	pass	pass
+test/pagekit.test.mjs:4100:1	test/pagekit.test.mjs:4100:1	Stop during a wait on a page that stays busy ends the fill within one wake, and nothing more is written	pass	pass
+test/pagekit.test.mjs:4130:1	test/pagekit.test.mjs:4130:1	a fill that begins stops one still running in its frame; stopRun stops only its own run	pass	pass
+test/pagekit.test.mjs:4164:1	test/pagekit.test.mjs:4164:1	two fills waiting on the same stopped fill take over in turn; only the newest runs	pass	pass
+test/pagekit.test.mjs:4186:1	test/pagekit.test.mjs:4186:1	a fill whose first wait throws is no longer running; the next fill begins at once	pass	pass
+test/pagekit.test.mjs:4204:1	test/pagekit.test.mjs:4204:1	a fill whose fresh-page check throws is no longer running either	pass	pass
+test/pagekit.test.mjs:4222:1	test/pagekit.test.mjs:4222:1	Stop while the fill waits for a busy page to begin keeps its reason and ends at once	pass	pass
+test/pagekit.test.mjs:4237:1	test/pagekit.test.mjs:4237:1	a fill stops once it has run 5 minutes in all, and the report says so	pass	pass
+test/pagekit.test.mjs:4261:1	test/pagekit.test.mjs:4261:1	a frame's fill begun again keeps the time it had left	pass	pass
+test/pagekit.test.mjs:4278:1	test/pagekit.test.mjs:4278:1	Stop while an address box waits for its suggestions: nothing is picked and no fallback is written	pass	pass
+test/pagekit.test.mjs:4292:1	test/pagekit.test.mjs:4292:1	Stop while a list waits for its options (a plain list, select2's search, Progressive's combo): nothing is picked, at once	pass	pass
+test/pagekit.test.mjs:4339:1	test/pagekit.test.mjs:4339:1	a fill meant for another page than the top frame shows fills nothing and names the page found	pass	pass
+test/pagekit.test.mjs:4355:1	test/pagekit.test.mjs:4355:1	progress sends only the rows the panel has not seen from its list	pass	pass
+test/pagekit.test.mjs:4378:1	test/pagekit.test.mjs:4378:1	batch mode answers every visible question in one round and still checks each answer	pass	pass
+test/pagekit.test.mjs:4396:1	test/pagekit.test.mjs:4396:1	answers given one at a time go down the page, and what an answer reveals under it comes next	pass	pass
+test/pagekit.test.mjs:4422:1	test/pagekit.test.mjs:4422:1	a batch round gives no answer more once the page held it past the fill's time	pass	pass
+test/pagekit.test.mjs:4435:1	test/pagekit.test.mjs:4435:1	every press and nudge of the cursor reads the fill's deadline just before it	pass	pass
+test/pagekit.test.mjs:4442:1	test/pagekit.test.mjs:4442:1	a batch round keeps the order its rules are written in	pass	pass
+test/pagekit.test.mjs:4454:1	test/pagekit.test.mjs:4454:1	an answer the page marks invalid after another change is picked again, then left to the agent if it stays invalid	pass	pass
+test/pagekit.test.mjs:4474:1	test/pagekit.test.mjs:4474:1	rates helpers wait while the liability limit differs from the intake; a limit the agent set counts as resolved	pass	pass
+test/pagekit.test.mjs:4494:1	test/pagekit.test.mjs:4494:1	a DOT lookup listing the matching business name twice still counts as one match	pass	pass
+test/pagekit.test.mjs:4562:1	test/pagekit.test.mjs:4562:1	USDOT belongs: Yes when the registered name matches or is not shown; a different name, none to check, or an answer there is the agent's	pass	pass
+test/pagekit.test.mjs:4598:1	test/pagekit.test.mjs:4598:1	USDOT belongs: an invalid answer, a late registered name and an agent edit keep the identity check	pass	pass
+test/pagekit.test.mjs:4644:1	test/pagekit.test.mjs:4644:1	AI answers refuse changed values, options, sections and page snapshots	pass	pass
+test/pagekit.test.mjs:4671:1	test/pagekit.test.mjs:4671:1	fields that reappear already answered (a step shown again) are never counted as the agent's edits	pass	pass
+test/pagekit.test.mjs:4686:1	test/pagekit.test.mjs:4686:1	a capture keeps up to 250 choices per question and says when a list was cut	pass	pass
+test/pagekit.test.mjs:4699:1	test/pagekit.test.mjs:4699:1	a capture only reads the page: no DOM writes, events, focus, values or widget calls	pass	pass
+test/pagekit.test.mjs:4736:1	test/pagekit.test.mjs:4736:1	a fill reports each combo's choices under the key the recorder gives its changes	pass	pass
+test/pagekit.test.mjs:4785:1	test/pagekit.test.mjs:4785:1	a kit left in the page by another build (an extension reload or update) is replaced	pass	pass
+test/pagekit.test.mjs:4800:1	test/pagekit.test.mjs:4800:1	on a carrier stop page (Progressive DeclinationNotice) the kit fills and clicks nothing	pass	pass
+test/pagekit.test.mjs:4828:1	test/pagekit.test.mjs:4828:1	a capture names the step on screen from its visible headings	pass	pass
+test/pagekit.test.mjs:4834:1	test/pagekit.test.mjs:4834:1	a capture keeps the messages on screen and any open dropdown list, never a staff list	pass	pass
+test/pagekit.test.mjs:4850:1	test/pagekit.test.mjs:4850:1	a capture takes typed text out of messages, and keeps no choices of a list whose question is unknown	pass	pass
+test/pagekit.test.mjs:4875:1	test/pagekit.test.mjs:4875:1	typed text is taken out of messages from boxes question discovery skips: search boxes, editable regions	pass	pass
+test/pagekit.test.mjs:4886:1	test/pagekit.test.mjs:4886:1	a capture scrubs non-intake VINs/addresses and dynamic client controls without over-redacting (W49-03)	pass	pass
+test/pagekit.test.mjs:4916:1	test/pagekit.test.mjs:4916:1	Progressive questions are found by name or text: renumbered, the same answers go to the same questions	pass	pass
+test/pagekit.test.mjs:4949:1	test/pagekit.test.mjs:4949:1	an old question number now on another question gets nothing from the rule written for it	pass	pass
+test/pagekit.test.mjs:4969:1	test/pagekit.test.mjs:4969:1	a step with only a question number finds nothing	pass	pass
+test/pagekit.test.mjs:4978:1	test/pagekit.test.mjs:4978:1	the cargo row and the cargo section both read "Motor Trucking Cargo": each gets the cargo answer	pass	pass
+test/pagekit.test.mjs:4995:1	test/pagekit.test.mjs:4995:1	a reworded question is answered and flagged; a renamed field is reported and left; names beat texts	pass	pass
+test/pagekit.test.mjs:5037:1	test/pagekit.test.mjs:5037:1	Progressive's premium and stale-rates wording are recognized	pass	pass
+test/pagekit.test.mjs:5050:1	test/pagekit.test.mjs:5050:1	ZIP+4 on either side is the same ZIP	pass	pass
+test/pagekit.test.mjs:5064:1	test/pagekit.test.mjs:5064:1	Continue is not clicked on a page whose questions have not drawn yet	pass	pass
+test/pagekit.test.mjs:5079:1	test/pagekit.test.mjs:5079:1	a button that shows only once the page took an answer: the answer is picked again, once	pass	pass
+test/pagekit.test.mjs:5112:1	test/pagekit.test.mjs:5112:1	Progressive cargo: Add a commodity adds the one row the intake needs, never a second	pass	pass
+test/pagekit.test.mjs:5151:1	test/pagekit.test.mjs:5151:1	a question whose wording carries a date is not flagged as reworded when the date moves	pass	pass
+test/pagekit.test.mjs:5173:1	test/pagekit.test.mjs:5173:1	More About Business: telematics from the ELD box, Snapshot Pro, dashcams and the Smart Haul email the agent's, none unfamiliar (W45-01)	pass	pass
+test/pagekit.test.mjs:5216:1	test/pagekit.test.mjs:5216:1	Progressive More About Business: the telematics vendor is the intake's ELD brand when listed, else the agent's with the brand quoted (W48-10)	pass	pass
+test/pagekit.test.mjs:5255:1	test/pagekit.test.mjs:5255:1	the defensive driver discount asked about an Armed Forces course is TNI's No, not a reworded check (W44-32)	pass	pass
+test/pagekit.test.mjs:5271:1	test/pagekit.test.mjs:5271:1	a civilian defensive driving course in the notes: the Armed Forces wording stays TNI's No, the old wording the agent's	pass	pass
+test/pagekit.test.mjs:5297:1	test/pagekit.test.mjs:5297:1	Progressive's incident rows on Add Driver are the agent's facts, never filled from the claims notes (W48-04)	pass	pass
+test/pagekit.test.mjs:5330:1	test/pagekit.test.mjs:5330:1	Progressive's anti-theft device: None when nothing is selected, Progressive's own choice kept (keepPreset, W44-32)	pass	pass
+test/pagekit.test.mjs:5351:1	test/pagekit.test.mjs:5351:1	Progressive's anti-theft device selected by the page after the fill gave None: its choice is kept, not given None again (keepPreset)	pass	pass
+test/pagekit.test.mjs:5377:1	test/pagekit.test.mjs:5377:1	Progressive's gross vehicle weight and annual mileage, each on its own: the list's first option when the VIN lookup left it empty, its own choice kept (keepPreset)	pass	pass
+test/pagekit.test.mjs:5432:1	test/pagekit.test.mjs:5432:1	rows in another order than the intake: each unit's answers land on the row with its VIN	pass	pass
+test/pagekit.test.mjs:5444:1	test/pagekit.test.mjs:5444:1	a VIN the import rejected has no row: that unit stays the agent's, named without its VIN; the others fill	pass	pass
+test/pagekit.test.mjs:5461:1	test/pagekit.test.mjs:5461:1	two rows with one VIN, or rows without VINs (before the import), give that unit no row	pass	pass
+test/pagekit.test.mjs:5479:1	test/pagekit.test.mjs:5479:1	a row showing a VIN the intake doesn't have: left as it is, one check naming its place, Continue held	pass	pass
+test/pagekit.test.mjs:5499:1	test/pagekit.test.mjs:5499:1	extra-row acknowledgement survives redraw and reorder, holds Continue until confirmed	pass	pass
+test/pagekit.test.mjs:5530:1	test/pagekit.test.mjs:5530:1	extra-row acknowledgement is separate for duplicates and expires in a new document	pass	pass
+test/pagekit.test.mjs:5555:1	test/pagekit.test.mjs:5555:1	extra-row acknowledgement expires after removal even if the same VIN returns	pass	pass
+test/pagekit.test.mjs:5570:1	test/pagekit.test.mjs:5570:1	duplicate extra-row acknowledgement follows its DOM row and redraw needs fresh confirmation	pass	pass
+test/pagekit.test.mjs:5595:1	test/pagekit.test.mjs:5595:1	verify revealed: a question appearing or an answer changing counts; a redraw of the same page does not	pass	pass
+test/pagekit.test.mjs:5656:1	test/pagekit.test.mjs:5656:1	verify revealed: a lookup already shown for the VIN on the page is done without a click	pass	pass
+test/pagekit.test.mjs:5670:3	test/pagekit.test.mjs:5670:3	verify revealed: an already-shown lookup with its button absent records completion before Continue	pass	pass
+test/pagekit.test.mjs:5670:3	test/pagekit.test.mjs:5670:3	verify revealed: an already-shown lookup with its button disabled records completion before Continue	pass	pass
+test/pagekit.test.mjs:5688:1	test/pagekit.test.mjs:5688:1	verify revealed: an absent lookup with a shown result still waits for its prerequisites	pass	pass
+test/pagekit.test.mjs:5703:1	test/pagekit.test.mjs:5703:1	verify revealed: an already-shown decode that is not the intake vehicle is named for the agent	pass	pass
+test/pagekit.test.mjs:5714:1	test/pagekit.test.mjs:5714:1	verify revealed: a decoded vehicle that is not this VIN's, or not decoded yet, is still clicked	pass	pass
+test/pagekit.test.mjs:5739:1	test/pagekit.test.mjs:5739:1	verify revealed: a USDOT already verified for the number on the page is done without a click	pass	pass
+test/pagekit.test.mjs:5763:1	test/pagekit.test.mjs:5763:1	verify revealed: a click that redraws the result unchanged counts when it shows for this VIN	pass	pass
+test/pagekit.test.mjs:5781:1	test/pagekit.test.mjs:5781:1	verify { appears }: more matching elements than before the click, or any when there were none	pass	pass
+test/pagekit.test.mjs:5799:1	test/pagekit.test.mjs:5799:1	the real USDOT plan recognizes an already shown no-record result	pass	pass
+test/pagekit.test.mjs:5820:1	test/pagekit.test.mjs:5820:1	extra-row acknowledgement survives an unrelated step with no visible witnesses	pass	pass
+test/pagekit.test.mjs:5844:1	test/pagekit.test.mjs:5844:1	one intake vehicle value targets its VIN behind an extra quote row with the real AmWINS plan	pass	pass
+test/pagekit.test.mjs:5870:1	test/pagekit.test.mjs:5870:1	a filled answer that read the agent's correction is marked edited; the others are not	pass	pass
+test/pagekit.test.mjs:5895:1	test/pagekit.test.mjs:5895:1	the fill report says which answers are TNI standards; review mode makes them check items	pass	pass
+test/pagekit.test.mjs:5922:1	test/pagekit.test.mjs:5922:1	a blank claims answer is TNI's standard No: the page's No is kept, not a needs-you item	pass	pass
+test/pagekit.test.mjs:5943:1	test/pagekit.test.mjs:5943:1	AmWINS' copy-to-another-product box after Submit is left as the page has it, not unfamiliar (W46-09)	pass	pass
+test/pagekit.test.mjs:5963:1	test/pagekit.test.mjs:5963:1	AmWINS' Loss History rows are the agent's facts, never filled from the claims notes (W48-04)	pass	pass
+test/pagekit.test.mjs:6004:1	test/pagekit.test.mjs:6004:1	AmWINS review mode confirms differing retained standard choices before Continue	pass	pass
+test/pagekit.test.mjs:6048:1	test/pagekit.test.mjs:6048:1	a fact step is reported manualOnly and kept from the AI	pass	pass
+test/pagekit.test.mjs:6064:1	test/pagekit.test.mjs:6064:1	an invalid retained client fact stays manual-only across duplicate report rows	pass	pass
+test/pagekit.test.mjs:6093:1	test/pagekit.test.mjs:6093:1	an agent edit during the wait before Continue stops the Continue and is a blocker	pass	pass
+test/pagekit.test.mjs:6125:1	test/pagekit.test.mjs:6125:1	an answer the carrier rewrites during the wait before Continue fails, and Continue waits	pass	pass
+test/pagekit.test.mjs:6174:1	test/pagekit.test.mjs:6174:1	with hold, Continue waits for the receipt the agent approved, and a changed page is held again	pass	pass
+test/pagekit.test.mjs:6212:1	test/pagekit.test.mjs:6212:1	the receipt is the same inside a fill and out when a hidden rule's field is collapsed	pass	pass
+test/pagekit.test.mjs:6235:1	test/pagekit.test.mjs:6235:1	a Stop for a fill that hasn't begun here halts it as it starts	pass	pass
+test/pagekit.test.mjs:6254:1	test/pagekit.test.mjs:6254:1	without hold, a done page continues as before; receipt reads only	pass	pass
+test/pagekit.test.mjs:6271:1	test/pagekit.test.mjs:6271:1	an agent edit while AI answers go in protects that question and stops the remaining answers	pass	pass
+test/pagekit.test.mjs:6305:1	test/pagekit.test.mjs:6305:1	a question the agent edits while AI answers go in, that was not among them, gets a protected item of its own	pass	pass
+test/pagekit.test.mjs:6328:1	test/pagekit.test.mjs:6328:1	a bulk helper is not clicked while an answer the agent gave is on the page; the other questions still fill one by one	pass	pass
+test/pagekit.test.mjs:6367:1	test/pagekit.test.mjs:6367:1	AmWINS hazard exposure: the intake's hazmat Yes replaces the No that "Default all answers to No" gave; otherwise it stays No	pass	pass
+test/pagekit.test.mjs:6399:3	test/pagekit.test.mjs:6399:3	a detached dropdown pick (aria-controls) during AI apply protects the combo and halts later answers	pass	pass
+test/pagekit.test.mjs:6399:3	test/pagekit.test.mjs:6399:3	a detached dropdown pick (aria-owns) during AI apply protects the combo and halts later answers	pass	pass
+test/pagekit.test.mjs:6399:3	test/pagekit.test.mjs:6399:3	a detached dropdown pick (focused) during AI apply protects the combo and halts later answers	pass	pass
+test/pagekit.test.mjs:6488:3	test/pagekit.test.mjs:6488:3	a select2 pick by the agent (4.0.13) protects its list and halts later answers	pass	pass
+test/pagekit.test.mjs:6488:3	test/pagekit.test.mjs:6488:3	a select2 pick by the agent (4.0.13, an id select2 changed) protects its list and halts later answers	pass	pass
+test/pagekit.test.mjs:6488:3	test/pagekit.test.mjs:6488:3	a select2 pick by the agent (4.0.13, an option in an optgroup) protects its list and halts later answers	pass	pass
+test/pagekit.test.mjs:6488:3	test/pagekit.test.mjs:6488:3	a select2 pick by the agent (4.0.5) protects its list and halts later answers	pass	pass
+test/pagekit.test.mjs:6488:3	test/pagekit.test.mjs:6488:3	a select2 pick by the agent (4.1.0) protects its list and halts later answers	pass	pass
+test/pagekit.test.mjs:6497:1	test/pagekit.test.mjs:6497:1	a select2 pick a script pressed (untrusted) is nobody's edit	pass	pass
+test/pagekit.test.mjs:6503:1	test/pagekit.test.mjs:6503:1	a detached dropdown pick while waiting before Continue stops navigation	pass	pass
+test/pagekit.test.mjs:6533:3	test/pagekit.test.mjs:6533:3	AI apply guards across frames: context invalidation	pass	pass
+test/pagekit.test.mjs:6533:3	test/pagekit.test.mjs:6533:3	AI apply guards across frames: document replacement	pass	pass
+test/pagekit.test.mjs:6533:3	test/pagekit.test.mjs:6533:3	AI apply guards across frames: finished frame	pass	pass
+test/pagekit.test.mjs:6533:3	test/pagekit.test.mjs:6533:3	AI apply guards across frames: future frame	pass	pass
+test/pagekit.test.mjs:6533:3	test/pagekit.test.mjs:6533:3	AI apply guards across frames: same frame without edits	pass	pass
+test/pagekit.test.mjs:6533:3	test/pagekit.test.mjs:6533:3	AI apply guards across frames: transport failure	pass	pass
+test/pagekit.test.mjs:6533:3	test/pagekit.test.mjs:6533:3	AI apply guards across frames: transport failure after edit	pass	pass
+test/pagekit.test.mjs:6713:1	test/pagekit.test.mjs:6713:1	GEICO field keys: the data-model name without its render number, a filing box by its box, coverage lists by name or row	pass	pass
+test/pagekit.test.mjs:6791:1	test/pagekit.test.mjs:6791:1	GEICO radios: in page order among the other fields, asked by their legend, each option by its words	pass	pass
+test/pagekit.test.mjs:6821:1	test/pagekit.test.mjs:6821:1	a GEICO radio is read from its hosts: a stale inner input neither passes for the answer nor blocks the click	pass	pass
+test/pagekit.test.mjs:6841:1	test/pagekit.test.mjs:6841:1	an agent click on a GEICO radio during a fill is the agent's edit: protected, and the fill stops	pass	pass
+test/pagekit.test.mjs:6869:1	test/pagekit.test.mjs:6869:1	GEICO buttons: a gds-button by its words, not when its host is disabled; progress links never; add icons by token	pass	pass
+test/pagekit.test.mjs:6895:1	test/pagekit.test.mjs:6895:1	discarding a form, ordering reports and signing are never clicked, as a helper or as Continue	pass	pass
+test/pagekit.test.mjs:6918:1	test/pagekit.test.mjs:6918:1	issuing, paying, accepting, agreeing, confirming and finalizing are never clicked; an icon button by its name too	pass	pass
+test/pagekit.test.mjs:6942:1	test/pagekit.test.mjs:6942:1	a Continue button named Bind policy is not the advance; Save & Continue still is	pass	pass
+test/pagekit.test.mjs:6964:1	test/pagekit.test.mjs:6964:1	a helper kept to a container clicks only there; a Next is clicked only with moveOn inside it	pass	pass
+test/pagekit.test.mjs:6999:1	test/pagekit.test.mjs:6999:1	a helper that loads a view is clicked once and its result waited for, not clicked again	pass	pass
+test/pagekit.test.mjs:7032:1	test/pagekit.test.mjs:7032:1	a helper that loads a view is clicked only once the page has been quiet for a second	pass	pass
+test/pagekit.test.mjs:7072:1	test/pagekit.test.mjs:7072:1	a one-address unit list: how many units it lists and which of them it shows, within the list only	pass	pass
+test/pagekit.test.mjs:7090:1	test/pagekit.test.mjs:7090:1	the unit lists on screen now: those the panel read here, with their rows	pass	pass
+test/pagekit.test.mjs:7106:1	test/pagekit.test.mjs:7106:1	the unit lists on screen now include one drawn in an open shadow root	pass	pass
+test/pagekit.test.mjs:7118:1	test/pagekit.test.mjs:7118:1	a unit added but never entered is said on its list, not on the unit's own form drawn at the same address	pass	pass
+test/pagekit.test.mjs:7140:1	test/pagekit.test.mjs:7140:1	GEICO spinners keep the page busy while they show	pass	pass
+test/pagekit.test.mjs:7152:1	test/pagekit.test.mjs:7152:1	GEICO's premium summary and its stale-rates wording are recognized	pass	pass
+test/pagekit.test.mjs:7200:1	test/pagekit.test.mjs:7200:1	GEICO's Recalculate: once nothing is left, on a page quiet for 2 s, then every answer is checked (W43-31)	pass	pass
+test/pagekit.test.mjs:7233:1	test/pagekit.test.mjs:7233:1	GEICO's Recalculate: answers kept, the fill goes on; never clicked again after a later answer; its premium not shown, the agent's (W43-31)	pass	pass
+test/pagekit.test.mjs:7281:1	test/pagekit.test.mjs:7281:1	GEICO's Recalculate: a redraw seconds later is caught before View More; only the changed answer's entry goes (review of #140)	pass	pass
+test/pagekit.test.mjs:7359:1	test/pagekit.test.mjs:7359:1	GEICO Quote & Coverages: Motor Truck General Liability opened and answered before Recalculate (FL, 2026-10-28)	pass	pass
+test/pagekit.test.mjs:7377:1	test/pagekit.test.mjs:7377:1	GEICO Quote & Coverages: Recalculate waits for the GL limit the agent must choose, and says so	pass	pass
+test/pagekit.test.mjs:7391:1	test/pagekit.test.mjs:7391:1	GEICO's Recalculate rated 18 s after the click, nothing busy for 3 s: its premium is waited for, and what GEICO changed is put back (2026-10-22)	pass	pass
+test/pagekit.test.mjs:7410:1	test/pagekit.test.mjs:7410:1	GEICO's Recalculate: Stop while the page redraws after its premium ends the wait at once, nothing put back	pass	pass
+test/pagekit.test.mjs:7433:1	test/pagekit.test.mjs:7433:1	GEICO's Recalculate: Stop while the fill puts GEICO's changes back ends the put-back after the answer going in	pass	pass
+test/pagekit.test.mjs:7449:1	test/pagekit.test.mjs:7449:1	GEICO's Recalculate: a value the page draws back by itself, once its requests are done, isn't a change (W43-41)	pass	pass
+test/pagekit.test.mjs:7479:1	test/pagekit.test.mjs:7479:1	GEICO's Recalculate waits until the page's own requests stop finishing, for 30 s at most (2026-10-22)	pass	pass
+test/pagekit.test.mjs:7571:1	test/pagekit.test.mjs:7571:1	a coverage the page reset while busy is given again once the page and its requests are quiet, and what needs it follows (GEICO, 2026-10-28)	pass	pass
+test/pagekit.test.mjs:7583:1	test/pagekit.test.mjs:7583:1	a coverage that never sticks is one needs-you item for its vehicle; what needs it isn't failed, and Recalculate waits (GEICO, 2026-10-28)	pass	pass
+test/pagekit.test.mjs:7609:1	test/pagekit.test.mjs:7609:1	GEICO's Recalculate doesn't wait out the page's steady 2 s beat, only its other requests (2026-10-23)	pass	pass
+test/pagekit.test.mjs:7682:1	test/pagekit.test.mjs:7682:1	GEICO's buttons are pressed from the page's own world where it takes the press, and its Recalculate is traced (W43-44)	pass	pass
+test/pagekit.test.mjs:7726:1	test/pagekit.test.mjs:7726:1	Continue is pressed from the page's own world where it takes the press (W43-44)	pass	pass
+test/pagekit.test.mjs:7741:1	test/pagekit.test.mjs:7741:1	a fill asked with trace says its run, answers, waits and presses; without it, nothing (developer recording)	pass	pass
+test/pagekit.test.mjs:7787:1	test/pagekit.test.mjs:7787:1	GEICO's Print Quote Proposal is clicked by the kit, View More Payment Plans pressed from the page's own world (2026-10-23)	pass	pass
+test/pagekit.test.mjs:7811:1	test/pagekit.test.mjs:7811:1	the page's own world presses a button inside an event the browser dispatches, once (W43-44)	pass	pass
+test/pagekit.test.mjs:7882:1	test/pagekit.test.mjs:7882:1	GEICO's pay plan: 11 Payments, else the plan with the most payments offered, named; Print follows (W43-32)	pass	pass
+test/pagekit.test.mjs:7915:1	test/pagekit.test.mjs:7915:1	a list taking several choices reads as all its picks, and an answer not offered leaves them	pass	pass
+test/pagekit.test.mjs:7928:1	test/pagekit.test.mjs:7928:1	a GEICO coverage list's hidden stand-in for its current choice is never the option picked	pass	pass
+test/pagekit.test.mjs:7939:1	test/pagekit.test.mjs:7939:1	a search box that is an address question is a question; a site search or a list's filter box is not	pass	pass
+test/pagekit.test.mjs:7980:1	test/pagekit.test.mjs:7980:1	GEICO's street: the intake's address typed, the suggestion with its house number and ZIP picked; none, and it is the agent's	pass	pass
+test/pagekit.test.mjs:8014:1	test/pagekit.test.mjs:8014:1	GEICO's gateway: Commercial Auto/Trucking ticked, no other product, the Search Products USDOT box from the intake	pass	pass
+test/pagekit.test.mjs:8042:1	test/pagekit.test.mjs:8042:1	GEICO's gateway: a Start New Quote ZIP the page carried over is replaced with the intake's, one the agent typed is kept (W43-28)	pass	pass
+test/pagekit.test.mjs:8070:1	test/pagekit.test.mjs:8070:1	GEICO's City: one the list doesn't have leaves GEICO's, with a check naming the intake's; one it has is picked (W43-35)	pass	pass
+test/pagekit.test.mjs:8115:1	test/pagekit.test.mjs:8115:1	marks go where the agent looks: a GEICO option on its host, a select2 list on its drawn box	pass	pass
+test/pagekit.test.mjs:8163:1	test/pagekit.test.mjs:8163:1	GEICO's vehicle type for an intake box truck: Box Truck where offered, else Box/Straight Truck (W44-32)	pass	pass
+test/pagekit.test.mjs:8180:1	test/pagekit.test.mjs:8180:1	GEICO's more detailed description for an expediter: Other For-Hire Trucking, else Expediters, else General Freight (W45-04)	pass	pass
+test/pagekit.test.mjs:8200:1	test/pagekit.test.mjs:8200:1	GEICO's step is its progress bar's part under way while the title names it too; pages without a bar read their headings	pass	pass
+test/pagekit.test.mjs:8224:1	test/pagekit.test.mjs:8224:1	GEICO steps: a rule kept to a step answers only there, a rule kept to none anywhere, and with no step named nothing kept to one	pass	pass
+test/pagekit.test.mjs:8257:1	test/pagekit.test.mjs:8257:1	GEICO's owner boxes named _Applicant_ are the owner's rules' on Business & Owner Info, a driver's box still the driver's (W48-01)	pass	pass
+test/pagekit.test.mjs:8289:1	test/pagekit.test.mjs:8289:1	GEICO forms: a vehicle form's rules answer beside its own question, a trailer form's beside the trailer wording, a form showing neither neither	pass	pass
+test/pagekit.test.mjs:8355:1	test/pagekit.test.mjs:8355:1	a GEICO unit form that may be another vehicle's is held: nothing typed, one check naming the vehicle by its place, its questions not unfamiliar	pass	pass
+test/pagekit.test.mjs:8402:1	test/pagekit.test.mjs:8402:1	a GEICO unit form drawn during a fill is held for the rest of it: the unit it began on was answered on the earlier one	pass	pass
+test/pagekit.test.mjs:8426:1	test/pagekit.test.mjs:8426:1	GEICO skipBy: an edit made on a step protects its field there only; the same name on another step still fills	pass	pass
+test/pagekit.test.mjs:8457:1	test/pagekit.test.mjs:8457:1	GEICO skipBy on a unit step: a vehicle form gets the active vehicle's edits, a trailer form the active trailer's, each form its own	pass	pass
+test/pagekit.test.mjs:8488:1	test/pagekit.test.mjs:8488:1	GEICO skipBy on a unit step with no unit form on screen: the step's own edits, never a unit's	pass	pass
+test/pagekit.test.mjs:8505:1	test/pagekit.test.mjs:8505:1	GEICO skipBy on a held form: only an edit filed under that form dismisses its check, never the active unit's; its own edits stay once its unit is picked	pass	pass
+test/pagekit.test.mjs:8529:1	test/pagekit.test.mjs:8529:1	a GEICO unit form is bound only when the plan answers it: the owner-listed Add Driver binds nothing, and the driver picked next fills it	pass	pass
+test/pagekit.test.mjs:8549:1	test/pagekit.test.mjs:8549:1	a GEICO form filled for one driver while the panel has another picked: the note says both ways out	pass	pass
+test/pagekit.test.mjs:8574:1	test/pagekit.test.mjs:8574:1	unitFormsNow names the unit forms on screen between fills, by the markers a fill here was given, element names only	pass	pass
+test/pagekit.test.mjs:8605:1	test/pagekit.test.mjs:8605:1	GEICO skipBy is read again each round: a form drawn partway through a fill gets its own edits, never the previous form's	pass	pass
+test/pagekit.test.mjs:8625:1	test/pagekit.test.mjs:8625:1	GEICO skipBy on a unit step with no unit form (the owner check under Vehicles): every step's edits apply, no unit's	pass	pass
+test/pagekit.test.mjs:8658:1	test/pagekit.test.mjs:8658:1	a recorder in the kit's world names the unit form an agent change was made on, before any fill has read it	pass	pass
+test/pagekit.test.mjs:8689:1	test/pagekit.test.mjs:8689:1	a GEICO step that can't be read (its bar and title disagree): a plan kept to steps does nothing there and reads nothing for its report	pass	pass
+test/pagekit.test.mjs:8726:1	test/pagekit.test.mjs:8726:1	an adapter step hook (progressive-pa): a fill starting with no step marked halts with stepUnread, and fills once marked	pass	pass
+test/pagekit.test.mjs:8755:1	test/pagekit.test.mjs:8755:1	on a step that is the agent's (stopSteps) nothing is typed or clicked, also when the agent moves there during the fill	pass	pass
+test/pagekit.test.mjs:8815:1	test/pagekit.test.mjs:8815:1	a fill ends when the agent moves to another step: the rest of its plan is not given there, nor is Continue clicked, and that step's questions are not its	pass	pass
+test/pagekit.test.mjs:8859:1	test/pagekit.test.mjs:8859:1	a helper kept to a step (GEICO's Recalculate) is clicked, or the agent's, only on that step	pass	pass
+test/pagekit.test.mjs:8882:1	test/pagekit.test.mjs:8882:1	a GEICO box showing only its mask has no answer yet: the intake's date of birth and VIN go in	pass	pass
+test/pagekit.test.mjs:8913:1	test/pagekit.test.mjs:8913:1	GEICO Quote & Coverages: a choice an earlier fill gave that the page took back is kept and flagged	pass	pass
+test/pagekit.test.mjs:8947:1	test/pagekit.test.mjs:8947:1	Replace existing answers keeps a value that already is the answer, and replaces a different one	pass	pass
+test/pagekit.test.mjs:8974:1	test/pagekit.test.mjs:8974:1	a Continue kept to steps, never inside the chooser, and continued per form and button	pass	pass
+test/pagekit.test.mjs:9034:1	test/pagekit.test.mjs:9034:1	GEICO's owner the only driver, not driving (V1): a needs-you item on Drivers & Incidents holds Looks Good	pass	pass
+test/pagekit.test.mjs:9065:1	test/pagekit.test.mjs:9065:1	a Continue with quietMs waits for the page, and a question drawn meanwhile without an answer holds it	pass	pass
+test/pagekit.test.mjs:9119:1	test/pagekit.test.mjs:9119:1	questions drawn while the fill waits for a quiet page are answered before Continue, with one wait	pass	pass
+test/pagekit.test.mjs:9134:1	test/pagekit.test.mjs:9134:1	a fill whose rounds run out on its wait for a quiet page stops at the round limit, with no Continue	pass	pass
+test/pagekit.test.mjs:9144:1	test/pagekit.test.mjs:9144:1	a fill that gave no answers waits before Continue, and a question drawn meanwhile without an answer holds it	pass	pass
+test/pagekit.test.mjs:9165:1	test/pagekit.test.mjs:9165:1	after the agent's own Next, the fill doesn't wait for a quiet page before it ends	pass	pass
+test/pagekit.test.mjs:9195:1	test/pagekit.test.mjs:9195:1	a button the agent clicks during a fill is the step's move: the fill clicks no Continue after it	pass	pass
+test/pagekit.test.mjs:9255:1	test/pagekit.test.mjs:9255:1	Continue with something open over it is not clicked, and the report says so	pass	pass
+test/pagekit.test.mjs:9276:1	test/pagekit.test.mjs:9276:1	a helper with something open over it waits, holding Continue, and is clicked once it is closed	pass	pass
+test/pagekit.test.mjs:9299:1	test/pagekit.test.mjs:9299:1	a button drawn in a shadow root is not covered by its own host or the words its slot shows	pass	pass
+test/pagekit.test.mjs:9330:1	test/pagekit.test.mjs:9330:1	a quiet page is one whose components are all defined, each waited for up to 3 s	pass	pass
+test/pagekit.test.mjs:9372:1	test/pagekit.test.mjs:9372:1	a recorded fill waits for an undefined component as long as an unrecorded one	pass	pass
+test/pagekit.test.mjs:9393:1	test/pagekit.test.mjs:9393:1	a component never defined doesn't make a short wait fail	pass	pass
+test/pagekit.test.mjs:9406:1	test/pagekit.test.mjs:9406:1	a frame inside the page fills nothing once the top frame shows another page	pass	pass
+test/pagekit.test.mjs:9431:1	test/pagekit.test.mjs:9431:1	a choice waits for its option to be offered, and a helper waits until nothing is left for the agent	pass	pass
+test/pagekit.test.mjs:9481:1	test/pagekit.test.mjs:9481:1	unitFormsNow says whether a unit form is new: its first question unanswered	pass	pass
+test/pagekit.test.mjs:9494:1	test/pagekit.test.mjs:9494:1	a step with waitFor is answered only once that question has its answer; one still waiting when the fill ends is reported	pass	pass
+test/pagekit.test.mjs:9557:1	test/pagekit.test.mjs:9557:1	a waitFor question drawn late is waited for; what it redraws a moment later is waited out, and a cleared answer is given again	pass	pass
+test/pagekit.test.mjs:9610:1	test/pagekit.test.mjs:9610:1	a list whose only option shows twice is still loading: waited for; a full list without the answer fails at once	pass	pass
+test/pagekit.test.mjs:9633:1	test/pagekit.test.mjs:9633:1	every failure the fill engine gives carries a code beside its reason	pass	pass
+test/pagekit.test.mjs:9665:1	test/pagekit.test.mjs:9665:1	a fill tallies its waits by what they were for, as counts and ms only, recorded or not	pass	pass
+test/pagekit.test.mjs:9687:1	test/pagekit.test.mjs:9687:1	a fill not recorded tallies a wait that ran to its limit too	pass	pass
+test/pagekit.test.mjs:9702:1	test/pagekit.test.mjs:9702:1	an answer the page reset since an earlier fill is given again only once the page has been quiet for a second	pass	pass
+test/pagekit.test.mjs:9744:1	test/pagekit.test.mjs:9744:1	a list taking several choices gets exactly the answer's options, each offered	pass	pass
+test/pagekit.test.mjs:9795:1	test/pagekit.test.mjs:9795:1	an answer given only when the question's own text shows the intake's words	pass	pass
+test/pagekit.test.mjs:9816:1	test/pagekit.test.mjs:9816:1	GEICO USDOT record drawn line by line is matched with its lines apart	pass	pass
+test/pagekit.test.mjs:9853:1	test/pagekit.test.mjs:9853:1	GEICO Search Products: Commercial Auto ticked, every other product known and left alone	pass	pass
+test/pagekit.test.mjs:9948:1	test/pagekit.test.mjs:9948:1	GEICO select2 lists: the option typed in its search box and its one result clicked, never set on the hidden list	pass	pass
+test/pagekit.test.mjs:9993:1	test/pagekit.test.mjs:9993:1	a slow select2 list: a dropped press is made once more, a list still drawing is waited for, never pressed shut	pass	pass
+test/pagekit.test.mjs:10023:1	test/pagekit.test.mjs:10023:1	the fill's own select2 pick is nobody's edit, also as the agent presses the list's box	pass	pass
+test/pagekit.test.mjs:10045:1	test/pagekit.test.mjs:10045:1	a driver form that names its driver is filled only for that driver	pass	pass
+test/pagekit.test.mjs:10087:1	test/pagekit.test.mjs:10087:1	an answer the fill gave for another unit is replaced with this unit's, never the agent's or the page's	pass	pass
+test/pagekit.test.mjs:10128:1	test/pagekit.test.mjs:10128:1	a page with nothing left but no Continue to click says Continue is due; the next fill clicks the one drawn since	pass	pass
+test/pagekit.test.mjs:10157:1	test/pagekit.test.mjs:10157:1	a page the plan has questions for that shows none yet is reported not drawn, and never continued	pass	pass
+test/pagekit.test.mjs:10171:1	test/pagekit.test.mjs:10171:1	a Continue with another separate Continue on the page is pressed as before, and the report counts the other	pass	pass
+test/pagekit.test.mjs:10269:1	test/pagekit.test.mjs:10269:1	the business type Search waits for its popup, and Continue is never pressed while it loads	pass	pass
+test/pagekit.test.mjs:10312:1	test/pagekit.test.mjs:10312:1	a helper on a page the plan has questions for waits until they show, and an undrawn page is never continued	pass	pass
+test/pagekit.test.mjs:10347:1	test/pagekit.test.mjs:10347:1	progress says what the fill waits on, and nothing while it answers	pass	pass
+test/pagekit.test.mjs:10368:1	test/pagekit.test.mjs:10368:1	progress says the fill is reading the page as it begins	pass	pass
+test/pagekit.test.mjs:10385:1	test/pagekit.test.mjs:10385:1	a frame loaded with another page's address never says the page isn't drawn	pass	pass
+test/pagekit.test.mjs:10404:1	test/pagekit.test.mjs:10404:1	progress says continue only where the fill may click Continue	pass	pass
+test/pagekit.test.mjs:10431:1	test/pagekit.test.mjs:10431:1	a choice with onlyIf is answered only when its list offers no limit	pass	pass
+test/pagekit.test.mjs:10452:1	test/pagekit.test.mjs:10452:1	a choice with onlyIf answers the value of the condition that holds, and a later fill agrees with it	pass	pass
+test/pagekit.test.mjs:10484:1	test/pagekit.test.mjs:10484:1	GEICO: Medical Payments $5,000 wherever offered and PIP declined beside it; PIP $2,500 without it; Florida keeps its PIP	pass	pass
+test/pagekit.test.mjs:10544:1	test/pagekit.test.mjs:10544:1	GEICO: an agent's Medical Payments default is filled where listed and the agent's where GEICO lists no limit	pass	pass
+test/pagekit.test.mjs:10576:1	test/pagekit.test.mjs:10576:1	a fill's first wait is its whole 400 ms from when it begins, whatever the page did before	pass	pass
+test/pagekit.test.mjs:10657:1	test/pagekit.test.mjs:10657:1	GEICO coverage rows: each row goes to the unit it names, a trailer among the vehicles shifting none (2026-10-28)	pass	pass
+test/pagekit.test.mjs:10677:1	test/pagekit.test.mjs:10677:1	GEICO coverage rows: a row naming no intake unit is named for the agent, never unfamiliar nor another unit's	pass	pass
+test/pagekit.test.mjs:10743:1	test/pagekit.test.mjs:10743:1	GEICO coverages: a CSL limit takes property damage and UMPD off the page and redraws UM; the report has only what is left, UM given again (2026-10-28)	pass	pass
+test/pagekit.test.mjs:10767:1	test/pagekit.test.mjs:10767:1	GEICO FL UM: $100,000/$300,000 on a split-only list, the CSL kept when offered (W47-03)	pass	pass
+test/pagekit.test.mjs:10794:1	test/pagekit.test.mjs:10794:1	GEICO UM without $100,000 in its list: the agent's with a note, no other amount picked (W48-11)	pass	pass
+test/pagekit.test.mjs:10842:1	test/pagekit.test.mjs:10842:1	GEICO coverages judged at the cursor: property damage and UMPD below the CSL limit are never items in any round, UM never failed	pass	pass
+test/pagekit.test.mjs:10864:1	test/pagekit.test.mjs:10864:1	judged at the cursor: no item or mark below an answer still to give; what an answer removes is never an item; the review list in page order	pass	pass
+test/pagekit.test.mjs:10915:1	test/pagekit.test.mjs:10915:1	the review items left on the page say what the page shows now; a gone question is dropped and holds nothing	pass	pass
+test/pagekit.test.mjs:10943:1	test/pagekit.test.mjs:10943:1	an answer the fill gave whose question a later answer takes off the page is gone; the others show the page	pass	pass
+test/pagekit.test.mjs:10971:1	test/pagekit.test.mjs:10971:1	answers and items in a section the page closes stay, off screen, with nothing said of the page	pass	pass
+test/pagekit.test.mjs:10991:1	test/pagekit.test.mjs:10991:1	every fill in this file ended with only what is on the page in its report	pass	pass
+test/pagekit.test.mjs:10998:1	test/pagekit.test.mjs:10998:1	every report item of this file's fills has a resolution that agrees with its list and fields	pass	pass
+test/pagekit.test.mjs:11005:1	test/pagekit.test.mjs:11005:1	loose reads 01/05/1980 and 1980-01-05 as the same date, and keeps month and day apart	pass	pass
+test/pagekit.test.mjs:11014:1	test/pagekit.test.mjs:11014:1	a control in a shadow root is labelled by the page element its aria-labelledby names	pass	pass
+test/pagekit.test.mjs:11029:1	test/pagekit.test.mjs:11029:1	a control in a closed shadow root is read and filled where Chrome gives the kit the root	pass	pass
+test/pagekit.test.mjs:11052:1	test/pagekit.test.mjs:11052:1	present during a fill keeps the fill's hidden fields it may fill	pass	pass
+test/pagekit.test.mjs:11077:1	test/pagekit.test.mjs:11077:1	a choice an earlier fill gave that now shows otherwise is kept and flagged, not replaced	pass	pass
+test/pagekit.test.mjs:11110:1	test/pagekit.test.mjs:11110:1	a value an earlier fill gave that a rule replaces (`replace`) is kept once it shows otherwise	pass	pass
+test/pagekit.test.mjs:11125:1	test/pagekit.test.mjs:11125:1	a list's several picks read back in another order are what the fill gave; other picks are an edit	pass	pass
+test/pagekit.test.mjs:11148:1	test/pagekit.test.mjs:11148:1	on the steps where the page takes answers back, an answer showing otherwise is kept by every fill	pass	pass
+test/pagekit.test.mjs:11167:1	test/pagekit.test.mjs:11167:1	an agent edit while the fill waits for the page to settle is protected, and the fill stops	pass	pass
+test/pagekit.test.mjs:11197:1	test/pagekit.test.mjs:11197:1	a detached list pick that fires no input or change event still stops the fill, and the box stays the agent's	pass	pass
+test/pagekit.test.mjs:11227:1	test/pagekit.test.mjs:11227:1	a fill that fails an answer carries its timeline, value free, without a recording; one that does not, none	pass	pass
+test/pagekit.test.mjs:11258:1	test/pagekit.test.mjs:11258:1	a write waits while the agent types in another field, and gives that field its focus back	pass	pass
+test/pagekit.test.mjs:11294:1	test/pagekit.test.mjs:11294:1	an agent edit while an answer waits on their typing stops that answer	pass	pass
+test/pagekit.test.mjs:11325:1	test/pagekit.test.mjs:11325:1	an agent edit while an answer list waits for its options (plain, select2) stops it before the pick	pass	pass
+test/pagekit.test.mjs:11355:1	test/pagekit.test.mjs:11355:1	a field the agent moved to during a write keeps the focus	pass	pass
+test/pagekit.test.mjs:11375:1	test/pagekit.test.mjs:11375:1	Progressive: an answer on Rates re-arms the Done of its coverage section	pass	pass
+test/pagekit.test.mjs:11398:1	test/pagekit.test.mjs:11398:1	a rule's text pattern is compiled once, however often the fill assigns it	pass	pass
+test/pagekit.test.mjs:11414:1	test/pagekit.test.mjs:11414:1	fill report carries the current premium across Recalculate -> billPlan/Print navigation, and omits stale or non-premium pages (#584, #585)	pass	pass
+test/pagekit.test.mjs:11498:1	test/pagekit.test.mjs:11498:1	mid-fill premium snapshot is cleared when a later answer turns rates stale and page moves on (#584, #585)	pass	pass
+test/pagekit.test.mjs:11521:1	test/pagekit.test.mjs:11521:1	rejected GEICO rate after Recalculate resets an agent answer is not reported (#584, #585)	pass	pass
+test/pagekit.test.mjs:11545:1	test/pagekit.test.mjs:11545:1	mid-fill premium snapshot is cleared when GEICO reaches a stop step (#584, #585)	pass	pass
+test/pagekit.test.mjs:11574:1	test/pagekit.test.mjs:11574:1	rate turning stale during settle(continue) is cleared when Continue is held (#584, #585)	pass	pass
+test/pagekit.test.mjs:11597:1	test/pagekit.test.mjs:11597:1	Progressive CoveragesRates: "+" waits for a ~1 s unmasked request to draw cargo, answers it, and reaches Done, Recalculate and bill plan (#585)	pass	pass
+test/pagekit.test.mjs:11703:1	test/pagekit.test.mjs:11703:1	Progressive CoveragesRates: a "+" whose section never appears clicks once and ends with blockers (no hang)	pass	pass
+test/pagekit.test.mjs:11747:1	test/pagekit.test.mjs:11747:1	Progressive CoveragesRates: an already-open GL section with q21D1 unanswered reports no false openGl note and clicks no "+"	pass	pass
+test/pagekit.test.mjs:11805:1	test/pagekit.test.mjs:11805:1	GEICO Vehicles anti-theft (W49-11, W50-04): keeps pre-selected Yes/No and answers No when blank	pass	pass
+test/pagekit.test.mjs:11844:1	test/pagekit.test.mjs:11844:1	GEICO Kentucky (W50-01 to W50-04): PIP kept as GEICO has it, tax exemption and Armed Forces course No, device boxes untouched	pass	pass
+test/pagekit.test.mjs:11937:1	test/pagekit.test.mjs:11937:1	GEICO Quote & Coverages (W49-12, W49-13): Stacked/Extended PIP keep preset, per-vehicle UMPD is fact	pass	pass
+test/pagekit.test.mjs:11989:1	test/pagekit.test.mjs:11989:1	GEICO owner-driver (W49-16), GiveOtherCity (W49-18), and GiveCustomMake >25 chars (W49-21)	pass	pass
+test/pagekit.test.mjs:12056:1	test/pagekit.test.mjs:12056:1	Progressive CoveragesRates: duplicate identical vehicles disambiguate by VIN and route true ties to unmatchedRows without pageChanged (W49-06)	pass	pass
+test/pagekit.test.mjs:12289:1	test/pagekit.test.mjs:12289:1	Progressive AddDriver: CDL year field swap (YearCDLIssuedUI -> DriverInput.YearCDLIssued) verifies cleanly (W49-05)	pass	pass
+test/pagekit.test.mjs:12364:1	test/pagekit.test.mjs:12364:1	Progressive BusinessOwnerInfo: hazmat placard survives post-DOB transient invalidation and reset, but flags genuine invalid answers (W49-14)	pass	pass
+test/pagekit.test.mjs:12441:1	test/pagekit.test.mjs:12441:1	Progressive BusinessOwnerInfo & BECAPopup: USDOT DBA prefill fields are recognized without renamed/pageChanged or leftRequired (W49-15)	pass	pass
+test/pagekit.test.mjs:12474:1	test/pagekit.test.mjs:12474:1	Progressive CoveragesRates: LineInput.UMPDAddedOnReducedLimit picks Not selected when offered, else leaves to agent with note (W49-17)	pass	pass
+test/pagekit.test.mjs:12510:1	test/pagekit.test.mjs:12510:1	Progressive TellUsWhatHappened & AdditionalDetails: post-MVR dispute and loan company stay agent facts (W49-22)	pass	pass
+test/pagekit.test.mjs:12547:1	test/pagekit.test.mjs:12547:1	GEICO Quote & Coverages: slow recalculation redraws (>3.5 s) settle without page.unsettled while fast pages pay no extra delay (W49-01)	pass	pass
+test/pagekit.test.mjs:12687:1	test/pagekit.test.mjs:12687:1	openDownloadInPanel returns same-origin target=_blank link URLs instead of clicking in MAIN world, and falls back otherwise	pass	pass
+test/pagekit.test.mjs:12750:1	test/pagekit.test.mjs:12750:1	MostCommonVehicles vehicleTile: an unverified click invalidates doneActions, shows Needs you without notDrawn, and retries on Fill this page	pass	pass
+test/pagekit.test.mjs:12788:1	test/pagekit.test.mjs:12788:1	MostCommonVehicles vehicleTile: waits for a delayed navigation without double-clicking	pass	pass
+test/pagekit.test.mjs:12810:1	test/pagekit.test.mjs:12810:1	loads: true with verify.appears waits for a delayed selector, clicks once, and invalidates when it never appears	pass	pass
+test/pagekit.test.mjs:12849:1	test/pagekit.test.mjs:12849:1	settledAt shortcut does not skip the 400 ms start settle on blank tile pages or hidden tabs	pass	pass
+test/pagekit.test.mjs:12900:1	test/pagekit.test.mjs:12900:1	GEICO card chevron (openGl): a click that fails to expand clicks once, never double-toggles, invalidates doneActions, and retries on Fill this page	pass	pass
+test/pagekit.test.mjs:12923:1	test/pagekit.test.mjs:12923:1	agentPressed structural halt: clicking Remove mid-fill halts immediately without overwriting shifted rows or misreporting unreached retries	pass	pass
+test/pagekit.test.mjs:12955:1	test/pagekit.test.mjs:12955:1	agentPressed + step change during an in-flight answer classifies disappeared field as fill.interrupted instead of field.vanished	pass	pass
+test/pagekit.test.mjs:12983:1	test/pagekit.test.mjs:12983:1	finishFill preserves answer.not-kept for applied answers reset before an EDIT_HALT, and skips state.refill on BUTTON_HALT	pass	pass
+test/pagekit.test.mjs:13042:1	test/pagekit.test.mjs:13042:1	agentPressed does not halt when an unrelated unmapped control collapses, only when a targeted control disappears	pass	pass
+test/pagekit.test.mjs:13067:1	test/pagekit.test.mjs:13067:1	agreesWith && invalidControl reports answer.invalid cleanly once without retrying 3x as answer.not-kept	pass	pass
+test/sidepanel-safety.test.mjs:50:1	test/sidepanel-safety.test.mjs:50:1	the panel script parses	pass	pass
+test/sidepanel-safety.test.mjs:59:1	test/sidepanel-safety.test.mjs:59:1	the dock, the report head, the checks' title and the source tags take their words from messages.js	pass	pass
+test/sidepanel-safety.test.mjs:78:1	test/sidepanel-safety.test.mjs:78:1	every id in the panel's page is used once	pass	pass
+test/sidepanel-safety.test.mjs:84:1	test/sidepanel-safety.test.mjs:84:1	AI accept refuses a suggestion for a previous driver, vehicle or intake	pass	pass
+test/sidepanel-safety.test.mjs:316:1	test/sidepanel-safety.test.mjs:316:1	the fill options hold Continue for the fill's own tab's AI picks, by that tab's quote	pass	pass
+test/sidepanel-safety.test.mjs:338:1	test/sidepanel-safety.test.mjs:338:1	an intake correction after a fill names each page and tab that holds the old answer	pass	pass
+test/sidepanel-safety.test.mjs:390:1	test/sidepanel-safety.test.mjs:390:1	overlapping tab refreshes: the latest wins, and one overtaken stops where it waited	pass	pass
+test/sidepanel-safety.test.mjs:426:1	test/sidepanel-safety.test.mjs:426:1	every kit call the panel makes is guarded: a frame without the kit answers null, never throws	pass	pass
+test/sidepanel-safety.test.mjs:449:1	test/sidepanel-safety.test.mjs:449:1	the fill hands the kit the named-form check and what this tab's fills gave	pass	pass
+test/sidepanel-safety.test.mjs:500:1	test/sidepanel-safety.test.mjs:500:1	fill report says Continue wasn't clicked when something was open over it	pass	pass
+test/sidepanel-safety.test.mjs:523:1	test/sidepanel-safety.test.mjs:523:1	an automatic follow-up on a step without a report fills it as a new page, with its report	pass	pass
+test/sidepanel-safety.test.mjs:541:1	test/sidepanel-safety.test.mjs:541:1	a fill report does not list the buttons waiting on others	pass	pass
+test/sidepanel-safety.test.mjs:545:1	test/sidepanel-safety.test.mjs:545:1	an automatic fill says so on This page and brings it into view, unless the agent is working on the Intake tab	pass	pass
+test/sidepanel-safety.test.mjs:568:1	test/sidepanel-safety.test.mjs:568:1	a file loaded again keeps the agent's corrections and checks, and says what stayed	pass	pass
+test/sidepanel-safety.test.mjs:583:1	test/sidepanel-safety.test.mjs:583:1	Clear always asks first, and Change file asks once the agent has done work	pass	pass
+test/sidepanel-safety.test.mjs:607:1	test/sidepanel-safety.test.mjs:607:1	a quote tab dragged to another window is let go by the side panel, held popped out, and held again back in its window	pass	pass
+test/sidepanel-safety.test.mjs:636:1	test/sidepanel-safety.test.mjs:636:1	an AI pick made before an intake or driver/vehicle change still holds Continue until the agent decides	pass	pass
+test/sidepanel-safety.test.mjs:659:1	test/sidepanel-safety.test.mjs:659:1	a write the panel cannot save on this computer is said and logged, and the next write still runs	pass	pass
+test/sidepanel-safety.test.mjs:687:1	test/sidepanel-safety.test.mjs:687:1	AI application drops stale in-flight work and refuses duplicate frame questions	pass	pass
+test/sidepanel-safety.test.mjs:719:1	test/sidepanel-safety.test.mjs:719:1	approval expects the successful answer when a carrier redraw changes its value	pass	pass
+test/sidepanel-safety.test.mjs:746:1	test/sidepanel-safety.test.mjs:746:1	an agent edit caught during an AI apply is protected, and stops the answers of the frames still to come	pass	pass
+test/sidepanel-safety.test.mjs:789:1	test/sidepanel-safety.test.mjs:789:1	dispatched answers retain durable holds across intake, cache and transport changes	pass	pass
+test/sidepanel-safety.test.mjs:844:1	test/sidepanel-safety.test.mjs:844:1	done actions are kept per intake and tab, restored once after a reload	pass	pass
+test/sidepanel-safety.test.mjs:898:1	test/sidepanel-safety.test.mjs:898:1	a tab’s continued steps, pause, filled pages and quote state outlive the panel (FLOW-06)	pass	pass
+test/sidepanel-safety.test.mjs:962:1	test/sidepanel-safety.test.mjs:962:1	a tab’s journal written before it is read back keeps what was stored, each tab its own retried Continues	pass	pass
+test/sidepanel-safety.test.mjs:997:1	test/sidepanel-safety.test.mjs:997:1	what the panel takes out of a tab’s journal before reading it back stays out	pass	pass
+test/sidepanel-safety.test.mjs:1043:1	test/sidepanel-safety.test.mjs:1043:1	the agent's corrections and checks of an intake come back after a browser restart, for a day	pass	pass
+test/sidepanel-safety.test.mjs:1093:1	test/sidepanel-safety.test.mjs:1093:1	a Clear that could not delete the kept corrections says so, and is tried again before any come back	pass	pass
+test/sidepanel-safety.test.mjs:1141:1	test/sidepanel-safety.test.mjs:1141:1	a correction brought back after a restart raises its own checks again, and keeps their Looks right	pass	pass
+test/sidepanel-safety.test.mjs:1173:1	test/sidepanel-safety.test.mjs:1173:1	USDOT or MC typed as No survives kept-work restore with its "No" note and carrier answers; a number or emptied box keeps its own meaning	pass	pass
+test/sidepanel-safety.test.mjs:1274:1	test/sidepanel-safety.test.mjs:1274:1	a correction brought back after a restart settles its intake checks and re-raises derived warnings as agentEdit does	pass	pass
+test/sidepanel-safety.test.mjs:1384:1	test/sidepanel-safety.test.mjs:1384:1	the panel opened again makes the tab's kept reports again, as of their fill, then checks the one in front against the page (W43-39)	pass	pass
+test/sidepanel-safety.test.mjs:1426:1	test/sidepanel-safety.test.mjs:1426:1	kept reports go with the shown ones: a closed tab's, a cleared page's, all for a new or cleared client (W43-39)	pass	pass
+test/sidepanel-safety.test.mjs:1491:1	test/sidepanel-safety.test.mjs:1491:1	a Luna answer is still discarded when the driver/vehicle, page or assistant settings changed while it answered	pass	pass
+test/sidepanel-safety.test.mjs:1520:1	test/sidepanel-safety.test.mjs:1520:1	a panel edit of the claims box or the Additional Notes box asks Luna again; other edits do not	pass	pass
+test/sidepanel-safety.test.mjs:1544:1	test/sidepanel-safety.test.mjs:1544:1	a panel edit of the claims box recomputes what derives from it and says the checks again	pass	pass
+test/sidepanel-safety.test.mjs:1608:1	test/sidepanel-safety.test.mjs:1608:1	a capture whose quote, page or vehicle changes while its layout is being compared is dropped	pass	pass
+test/sidepanel-safety.test.mjs:1619:1	test/sidepanel-safety.test.mjs:1619:1	picking another vehicle replaces a capture waiting for the previous one	pass	pass
+test/sidepanel-safety.test.mjs:1631:1	test/sidepanel-safety.test.mjs:1631:1	after an intake is loaded, a tab gives layouts only once it shows a new page or is filled	pass	pass
+test/sidepanel-safety.test.mjs:1659:1	test/sidepanel-safety.test.mjs:1659:1	after an intake is loaded, only a tab opened since may give its first page without a new page or fill	pass	pass
+test/sidepanel-safety.test.mjs:1679:1	test/sidepanel-safety.test.mjs:1679:1	Luna's picks ask for a layout only while their tab is still the one followed	pass	pass
+test/sidepanel-safety.test.mjs:1683:1	test/sidepanel-safety.test.mjs:1683:1	an intake restored when the panel opens holds layouts like a newly loaded one	pass	pass
+test/sidepanel-safety.test.mjs:1687:1	test/sidepanel-safety.test.mjs:1687:1	an intake opens on its checks while one is open, else on the page, loaded or restored	pass	pass
+test/sidepanel-safety.test.mjs:1701:1	test/sidepanel-safety.test.mjs:1701:1	the unit pickers show only on pages and steps about one driver, vehicle or trailer	pass	pass
+test/sidepanel-safety.test.mjs:1724:1	test/sidepanel-safety.test.mjs:1724:1	the page menu lists the other pages filled on this tab, by name, and shows one read-only	pass	pass
+test/sidepanel-safety.test.mjs:1755:1	test/sidepanel-safety.test.mjs:1755:1	the page's list says what it shows: this page's report, an earlier one read-only, or the fill going in	pass	pass
+test/sidepanel-safety.test.mjs:1836:1	test/sidepanel-safety.test.mjs:1836:1	client details open in a drawer that takes focus and gives it back	pass	pass
+test/sidepanel-safety.test.mjs:1858:1	test/sidepanel-safety.test.mjs:1858:1	the panel follows the active tab of its own browser window, or popped out, of the window the agent last used	pass	pass
+test/sidepanel-safety.test.mjs:1878:1	test/sidepanel-safety.test.mjs:1878:1	Pop out opens the panel in a window of its own where the agent last left it, never while a fill runs	pass	pass
+test/sidepanel-safety.test.mjs:1920:1	test/sidepanel-safety.test.mjs:1920:1	Dock opens Chrome's side panel in the quote's window within the click, then the panel's window closes	pass	pass
+test/sidepanel-safety.test.mjs:1968:1	test/sidepanel-safety.test.mjs:1968:1	a Pop out or Dock that didn't work, a PDF that couldn't be read and a usage log that can't be saved are said as notes	pass	pass
+test/sidepanel-safety.test.mjs:1985:1	test/sidepanel-safety.test.mjs:1985:1	with the panel in its own window only the newest copy stays, and one filling stops before it closes	pass	pass
+test/sidepanel-safety.test.mjs:2080:1	test/sidepanel-safety.test.mjs:2080:1	the fill options are the fill's own tab's, whichever tab is in front	pass	pass
+test/sidepanel-safety.test.mjs:2108:1	test/sidepanel-safety.test.mjs:2108:1	the fill options hand the carrier's stop pages to the page kit	pass	pass
+test/sidepanel-safety.test.mjs:2116:1	test/sidepanel-safety.test.mjs:2116:1	a fill of the quote tab while the agent is on another tab is logged as in the background	pass	pass
+test/sidepanel-safety.test.mjs:2134:1	test/sidepanel-safety.test.mjs:2134:1	fills take their view before waiting, stop pages log theirs, and a reopened panel keeps the quote's views	pass	pass
+test/sidepanel-safety.test.mjs:2147:1	test/sidepanel-safety.test.mjs:2147:1	a manual capture is numbered in its scenario, keeps a redacted note and scenario, and is only downloaded	pass	pass
+test/sidepanel-safety.test.mjs:2241:1	test/sidepanel-safety.test.mjs:2241:1	the quote state comes from the page as it is, the fill, the tab the quote opened from; intake edits recheck it	pass	pass
+test/sidepanel-safety.test.mjs:2371:1	test/sidepanel-safety.test.mjs:2371:1	every fill, the agent's Fill this page too, keeps an answer the page took back	pass	pass
+test/sidepanel-safety.test.mjs:2400:1	test/sidepanel-safety.test.mjs:2400:1	loading another intake keeps the first intake's edit keys and helper records; Clear forgets only the current one	pass	pass
+test/sidepanel-safety.test.mjs:2463:1	test/sidepanel-safety.test.mjs:2463:1	Clear is done only once the helper records are gone, and a restore waits for it	pass	pass
+test/sidepanel-safety.test.mjs:2490:1	test/sidepanel-safety.test.mjs:2490:1	helper records are listed by key, without reading the stored values where Chrome can	pass	pass
+test/sidepanel-safety.test.mjs:2503:1	test/sidepanel-safety.test.mjs:2503:1	a recorder already in the page is told to resume, unless a fill or AI apply is under way	pass	pass
+test/sidepanel-safety.test.mjs:2521:1	test/sidepanel-safety.test.mjs:2521:1	a Continue that did not take after its retry pauses automatic filling, tells the agent and is logged	pass	pass
+test/sidepanel-safety.test.mjs:2558:1	test/sidepanel-safety.test.mjs:2558:1	a problem report is uploaded as soon as it is logged	pass	pass
+test/sidepanel-safety.test.mjs:2570:1	test/sidepanel-safety.test.mjs:2570:1	a saved problem report says in the footer whether it reached TNI	pass	pass
+test/sidepanel-safety.test.mjs:2662:1	test/sidepanel-safety.test.mjs:2662:1	Home's setup checklist is ticked by the health checks, and gone once all is done	pass	pass
+test/sidepanel-safety.test.mjs:2741:1	test/sidepanel-safety.test.mjs:2741:1	manual and automatic fills log the Auto-advance switch used after async preparation	pass	pass
+test/sidepanel-safety.test.mjs:2770:1	test/sidepanel-safety.test.mjs:2770:1	a fill asks the kit to trace only while a recording runs on its tab, and never logs it	pass	pass
+test/sidepanel-safety.test.mjs:2789:1	test/sidepanel-safety.test.mjs:2789:1	Check answers before Continue reaches the kit as hold and is never logged	pass	pass
+test/sidepanel-safety.test.mjs:2815:1	test/sidepanel-safety.test.mjs:2815:1	a fill whose page moved on before it began fills nothing, and only the agent's own says so	pass	pass
+test/sidepanel-safety.test.mjs:2851:1	test/sidepanel-safety.test.mjs:2851:1	a follow-up fill lists its answers with their sources and groups, as the report does	pass	pass
+test/sidepanel-safety.test.mjs:2867:1	test/sidepanel-safety.test.mjs:2867:1	answerSource quotes the real intake fields for edited derived rows instead of synthetic carrier paths	pass	pass
+test/sidepanel-safety.test.mjs:2894:1	test/sidepanel-safety.test.mjs:2894:1	Stop pressed before the kit is asked to fill means no fill at all	pass	pass
+test/sidepanel-safety.test.mjs:2929:1	test/sidepanel-safety.test.mjs:2929:1	the defaults hold opens the quote's question from the intake's checks, and holds Fill under it	pass	pass
+test/sidepanel-safety.test.mjs:2950:1	test/sidepanel-safety.test.mjs:2950:1	after a hold lifts, the page whose opening fill it held fills as on opening, once	pass	pass
+test/sidepanel-safety.test.mjs:2995:1	test/sidepanel-safety.test.mjs:2995:1	the fill hint says Continue is clicked for the agent only while that setting is on and the carrier has an advance pattern	pass	pass
+test/sidepanel-safety.test.mjs:3029:1	test/sidepanel-safety.test.mjs:3029:1	a filling switch with no value reads as its default: Let me look first on, Replace answers off	pass	pass
+test/sidepanel-safety.test.mjs:3062:1	test/sidepanel-safety.test.mjs:3062:1	the panel opens no browser dialog: its questions are asked in the panel	pass	pass
+test/sidepanel-safety.test.mjs:3074:1	test/sidepanel-safety.test.mjs:3074:1	editing a source field in the panel recomputes what derives from it and refreshes that row	pass	pass
+test/sidepanel-safety.test.mjs:3141:1	test/sidepanel-safety.test.mjs:3141:1	client details mark the agent's corrections, show the intake's value with Restore, and find fields	pass	pass
+test/sidepanel-safety.test.mjs:3242:3	test/sidepanel-safety.test.mjs:3242:3	guarded edits keep origin scope after clear switch (complete)	pass	pass
+test/sidepanel-safety.test.mjs:3242:3	test/sidepanel-safety.test.mjs:3242:3	guarded edits keep origin scope after clear switch (failure)	pass	pass
+test/sidepanel-safety.test.mjs:3242:3	test/sidepanel-safety.test.mjs:3242:3	guarded edits keep origin scope after entity switch (complete)	pass	pass
+test/sidepanel-safety.test.mjs:3242:3	test/sidepanel-safety.test.mjs:3242:3	guarded edits keep origin scope after entity switch (failure)	pass	pass
+test/sidepanel-safety.test.mjs:3242:3	test/sidepanel-safety.test.mjs:3242:3	guarded edits keep origin scope after intake switch (complete)	pass	pass
+test/sidepanel-safety.test.mjs:3242:3	test/sidepanel-safety.test.mjs:3242:3	guarded edits keep origin scope after intake switch (failure)	pass	pass
+test/sidepanel-safety.test.mjs:3242:3	test/sidepanel-safety.test.mjs:3242:3	guarded edits keep origin scope after tab switch (complete)	pass	pass
+test/sidepanel-safety.test.mjs:3242:3	test/sidepanel-safety.test.mjs:3242:3	guarded edits keep origin scope after tab switch (failure)	pass	pass
+test/sidepanel-safety.test.mjs:3345:3	test/sidepanel-safety.test.mjs:3345:3	AI dispatch holds reflect actual sends on answer-transport failure	pass	pass
+test/sidepanel-safety.test.mjs:3345:3	test/sidepanel-safety.test.mjs:3345:3	AI dispatch holds reflect actual sends on first-guard-read failure	pass	pass
+test/sidepanel-safety.test.mjs:3345:3	test/sidepanel-safety.test.mjs:3345:3	AI dispatch holds reflect actual sends on second-guard-read failure	pass	pass
+test/sidepanel-safety.test.mjs:3389:40	test/sidepanel-safety.test.mjs:3389:40	Clear A cancels an in-flight guarded edit for intake A	pass	pass
+test/sidepanel-safety.test.mjs:3389:40	test/sidepanel-safety.test.mjs:3389:40	Clear B preserves an in-flight guarded edit for intake A	pass	pass
+test/sidepanel-safety.test.mjs:3423:1	test/sidepanel-safety.test.mjs:3423:1	marking a test run remembers the PDF on this computer and logs it once per change	pass	pass
+test/sidepanel-safety.test.mjs:3442:1	test/sidepanel-safety.test.mjs:3442:1	the agent's settings are logged whole: on load, on opening, and on each change	pass	pass
+test/sidepanel-safety.test.mjs:3458:1	test/sidepanel-safety.test.mjs:3458:1	a problem report names the fill it is about: view, run, step and what held Continue	pass	pass
+test/sidepanel-safety.test.mjs:3475:1	test/sidepanel-safety.test.mjs:3475:1	Luna's GL and driver-gender check cards set the record as the agent's edit, or dismiss	pass	pass
+test/sidepanel-safety.test.mjs:3551:1	test/sidepanel-safety.test.mjs:3551:1	an alert intake check is red and first on the check screen, with its field and Looks right	pass	pass
+test/sidepanel-safety.test.mjs:3596:1	test/sidepanel-safety.test.mjs:3596:1	a stop is the carrier's stop page or, on a one-address application, a step that is the agent's	pass	pass
+test/sidepanel-safety.test.mjs:3640:1	test/sidepanel-safety.test.mjs:3640:1	GEICO's Add USDOT Number screen: read from its layout's buttons, logged once as a stop, ended by a layout without it	pass	pass
+test/sidepanel-safety.test.mjs:3674:1	test/sidepanel-safety.test.mjs:3674:1	GEICO's referral page: read from its layout's buttons, logged once, said as GEICO's red stop	pass	pass
+test/sidepanel-safety.test.mjs:3732:1	test/sidepanel-safety.test.mjs:3732:1	the header, the dock and review mode say the carrier as its display says it	pass	pass
+test/sidepanel-safety.test.mjs:3756:1	test/sidepanel-safety.test.mjs:3756:1	a red card says the client's current insurance is with the carrier the tab is on, and stops nothing	pass	pass
+test/sidepanel-safety.test.mjs:3821:1	test/sidepanel-safety.test.mjs:3821:1	the kit is told the stop steps by name, and the plan's units with the forms they were filled on	pass	pass
+test/sidepanel-safety.test.mjs:3844:1	test/sidepanel-safety.test.mjs:3844:1	the unit form a fill answered is bound to the unit its plan was for, on the fill's own tab	pass	pass
+test/sidepanel-safety.test.mjs:3881:1	test/sidepanel-safety.test.mjs:3881:1	picking a unit in the panel lets go of the forms bound to it, and only those	pass	pass
+test/sidepanel-safety.test.mjs:3906:1	test/sidepanel-safety.test.mjs:3906:1	an agent edit on GEICO is protected per vehicle or driver by the step it came with	pass	pass
+test/sidepanel-safety.test.mjs:3936:1	test/sidepanel-safety.test.mjs:3936:1	undoing Mark done takes the field back from where it was marked, though the step or form moved on	pass	pass
+test/sidepanel-safety.test.mjs:3966:1	test/sidepanel-safety.test.mjs:3966:1	a step the kit couldn't read pauses nothing, and an automatic fill there is tried once more until a fill reads a step	pass	pass
+test/sidepanel-safety.test.mjs:4022:1	test/sidepanel-safety.test.mjs:4022:1	no fill, follow-up or scheduled fill while the quote state differs from the intake's	pass	pass
+test/sidepanel-safety.test.mjs:4060:1	test/sidepanel-safety.test.mjs:4060:1	"<state> is right" lets the quote state stand for this intake only, and for this pick	pass	pass
+test/sidepanel-safety.test.mjs:4084:1	test/sidepanel-safety.test.mjs:4084:1	a page with nothing to fill and nothing left offers Continue, a fill that replaces nothing	pass	pass
+test/sidepanel-safety.test.mjs:4122:1	test/sidepanel-safety.test.mjs:4122:1	Settings closed with focus in it gives focus back to its button, however it closed	pass	pass
+test/sidepanel-safety.test.mjs:4159:1	test/sidepanel-safety.test.mjs:4159:1	automatic filling paused on the tab in front is said under the dock's word, on every page, until a Fill lifts it	pass	pass
+test/sidepanel-safety.test.mjs:4188:1	test/sidepanel-safety.test.mjs:4188:1	an automatic fill lists its answers as they go in, from the first one	pass	pass
+test/sidepanel-safety.test.mjs:4205:1	test/sidepanel-safety.test.mjs:4205:1	watchFill says a quiet automatic fill as one once it has gone on QUIET_MS, and autoFill holds the dock from its start	pass	pass
+test/sidepanel-safety.test.mjs:4225:1	test/sidepanel-safety.test.mjs:4225:1	the business profile is logged on load, after a correction settles, and on opening, only when it changed	pass	pass
+test/sidepanel-safety.test.mjs:4264:1	test/sidepanel-safety.test.mjs:4264:1	a profile still waiting when another intake is loaded goes to its own quote, and its timer is gone	pass	pass
+test/sidepanel-safety.test.mjs:4302:1	test/sidepanel-safety.test.mjs:4302:1	runKit puts the kit only into frames that lack this build, and calls again where a document was replaced meanwhile	pass	pass
+test/sidepanel-safety.test.mjs:4364:1	test/sidepanel-safety.test.mjs:4364:1	the panel keeps only the recorded tab's trace events, redacted with their frame and a fill by their time, and says it took them	pass	pass
+test/sidepanel-safety.test.mjs:4398:1	test/sidepanel-safety.test.mjs:4398:1	loading another client's intake stops and saves the recording, redacted with the first client's	pass	pass
+test/sidepanel-safety.test.mjs:4463:1	test/sidepanel-safety.test.mjs:4463:1	a failed New quote holds its intake's fills through any load of it but New quote's own	pass	pass
+test/sidepanel-safety.test.mjs:4521:1	test/sidepanel-safety.test.mjs:4521:1	a New quote whose hold can't be saved removes nothing, and the panel opened again keeps every protection	pass	pass
+test/sidepanel-safety.test.mjs:4558:1	test/sidepanel-safety.test.mjs:4558:1	the frames a call is made in leave out one whose document never loads, until it does	pass	pass
+test/sidepanel-safety.test.mjs:4665:1	test/sidepanel-safety.test.mjs:4665:1	a fill an intake change let go of leaves the next holder's lock and the recorder alone as it ends	pass	pass
+test/sidepanel-safety.test.mjs:4711:1	test/sidepanel-safety.test.mjs:4711:1	nothing scrolls the panel's body: it is clipped, and the dock shrinks before the header goes	pass	pass
+test/sidepanel-safety.test.mjs:4734:1	test/sidepanel-safety.test.mjs:4734:1	the PDF opens at the panel's width, a marked item at 200%, and pans or zooms with the wheel	pass	pass
+test/sidepanel-safety.test.mjs:4750:1	test/sidepanel-safety.test.mjs:4750:1	the PDF sheet: what openPdf and drawPdf say, the page copied onto the sheet's canvas, and its buttons wired as before	pass	pass
+test/sidepanel-safety.test.mjs:4858:1	test/sidepanel-safety.test.mjs:4858:1	the client strip: the name opens client details, and Change file, New quote and Clear are buttons in view, no menu	pass	pass
+test/sidepanel-safety.test.mjs:4890:1	test/sidepanel-safety.test.mjs:4890:1	New quote with this intake loads the kept PDF again as the same file, after the page marks and this intake's tab records go	pass	pass
+test/sidepanel-safety.test.mjs:4941:1	test/sidepanel-safety.test.mjs:4941:1	client details hide the fields the intake leaves blank unless flagged, fold by section, and a jump brings a hidden field out	pass	pass
+test/sidepanel-safety.test.mjs:4980:1	test/sidepanel-safety.test.mjs:4980:1	the quote is done where TNI stops on the rater: the finishing action clicked on its step, nothing left	pass	pass
+test/sidepanel-safety.test.mjs:5015:1	test/sidepanel-safety.test.mjs:5015:1	the live list and the dock say what the kit waits on (its phase), and a phase alone redraws them	pass	pass
+test/sidepanel-safety.test.mjs:5062:1	test/sidepanel-safety.test.mjs:5062:1	an agent change on the finishing step after the print, or a stopped fill, is not "Quote done"	pass	pass
+test/sidepanel-safety.test.mjs:5095:1	test/sidepanel-safety.test.mjs:5095:1	a panel edit of "No" into the USDOT box saves no number, and says the row and the note again	pass	pass
+test/sidepanel-safety.test.mjs:5126:1	test/sidepanel-safety.test.mjs:5126:1	client details never hide a field the agent edited, and a derived row that empties stays until the next render	pass	pass
+test/sidepanel-safety.test.mjs:5142:1	test/sidepanel-safety.test.mjs:5142:1	client details offer the intake form's dropdown options, and keep a value off the list	pass	pass
+test/sidepanel-safety.test.mjs:5163:1	test/sidepanel-safety.test.mjs:5163:1	This page never says a halted fill is done, nor one still waiting on the agent, and a stop screen comes first	pass	pass
+test/sidepanel-safety.test.mjs:5183:1	test/sidepanel-safety.test.mjs:5183:1	an AI pick put in on the page marks the quote changed after its finishing action	pass	pass
+test/sidepanel-safety.test.mjs:5214:1	test/sidepanel-safety.test.mjs:5214:1	New quote lets go of the panel's own records before the stored ones, starts no fill meanwhile, and says why it waits	pass	pass
+test/sidepanel-safety.test.mjs:5242:1	test/sidepanel-safety.test.mjs:5242:1	Sound when the quote is done is a Filling switch, on by default, kept on this computer and never logged	pass	pass
+test/sidepanel-safety.test.mjs:5263:1	test/sidepanel-safety.test.mjs:5263:1	what is left besides the declaration is counted with the report, and again as the agent answers	pass	pass
+test/sidepanel-safety.test.mjs:5287:1	test/sidepanel-safety.test.mjs:5287:1	the NTL-with-cargo check follows the agent's edits	pass	pass
+test/sidepanel-safety.test.mjs:5307:1	test/sidepanel-safety.test.mjs:5307:1	the NTL-with-primary-liability check follows the agent's edits	pass	pass
+test/sidepanel-safety.test.mjs:5330:1	test/sidepanel-safety.test.mjs:5330:1	an edit of auto liability or NTL keeps the intake's NTL items in step	pass	pass
+test/sidepanel-safety.test.mjs:5357:1	test/sidepanel-safety.test.mjs:5357:1	a helper's reminder has a Mark done that marks the helper done for the tab	pass	pass
+test/sidepanel-safety.test.mjs:5391:1	test/sidepanel-safety.test.mjs:5391:1	the AI key is put in its box and read from it, never into the panel's state; Save, Enter and Escape	pass	pass
+test/sidepanel-safety.test.mjs:5441:1	test/sidepanel-safety.test.mjs:5441:1	every snapshot read gives a frame without the kit null instead of throwing	pass	pass
+test/sidepanel-safety.test.mjs:5453:1	test/sidepanel-safety.test.mjs:5453:1	a recording's fill marker says what went in, and AI applies and picks from a row ask the kit to say what they do	pass	pass
+test/sidepanel-safety.test.mjs:5474:1	test/sidepanel-safety.test.mjs:5474:1	the recording follows its own tab whatever tab the panel follows, says when the panel is away, and ends with the tab	pass	pass
+test/sidepanel-safety.test.mjs:5532:1	test/sidepanel-safety.test.mjs:5532:1	a recording copies in the usage events of its own quote as they are logged, and its fill ends name their run	pass	pass
+test/sidepanel-safety.test.mjs:5566:1	test/sidepanel-safety.test.mjs:5566:1	a fill that ended with something failed, left or holding Continue, and a note, keep the page's layout in the recording	pass	pass
+test/sidepanel-safety.test.mjs:5606:1	test/sidepanel-safety.test.mjs:5606:1	the your-turn tone: a fill ending on the agent, switch on, once per page, only when they look elsewhere	pass	pass
+test/sidepanel-safety.test.mjs:5658:1	test/sidepanel-safety.test.mjs:5658:1	the dock measures a fill by the questions judged, only while it answers	pass	pass
+test/sidepanel-safety.test.mjs:5673:1	test/sidepanel-safety.test.mjs:5673:1	a problem report is logged with its kind, and the footer says its reference	pass	pass
+test/sidepanel-safety.test.mjs:5686:1	test/sidepanel-safety.test.mjs:5686:1	a check on a field follows the agent's edit of it: fixed, it is checked; broken again, open	pass	pass
+test/sidepanel-safety.test.mjs:5709:1	test/sidepanel-safety.test.mjs:5709:1	the header carrier logo has its own class, sized by one rule without padding	pass	pass
+test/sidepanel-safety.test.mjs:5918:1	test/sidepanel-safety.test.mjs:5918:1	real scheduleAutoFill/autoFill (including no-op auto fills that log fill_run on unfamiliar/held/advanceDue) does not split multi-tick free-text typing, while alternating step and no-step ticks coalesce with the known step	pass	pass
+test/sidepanel-safety.test.mjs:6004:1	test/sidepanel-safety.test.mjs:6004:1	real usage-log.js beforeLog and real sidepanel/panel/usage.js registration flush field_change before page_layout so layoutTransitions still sees it	pass	pass
+test/sidepanel-safety.test.mjs:6067:1	test/sidepanel-safety.test.mjs:6067:1	real recorder date messages keep one event per change, while two plain text boxes coalesce to one event each and choices stay immediate	pass	pass
+test/sidepanel-safety.test.mjs:6176:1	test/sidepanel-safety.test.mjs:6176:1	real flush paths (page_view, noteStep, fillPage, pickUnit, refreshTab, tabs.onRemoved, agent_click, recording stop), no-op drop and practice suppression	pass	pass
+test/sidepanel-safety.test.mjs:6300:1	test/sidepanel-safety.test.mjs:6300:1	fill-time quote_premium logs once across navigation/tab switch, deduplicates with captureLayout, and respects guards (#584, #585)	pass	pass
+test/sidepanel-safety.test.mjs:6491:1	test/sidepanel-safety.test.mjs:6491:1	direct rater-page edit suppresses autoAdvance in autoFill and automatic fillPage on that step/page only	pass	pass
+test/sidepanel-safety.test.mjs:6567:1	test/sidepanel-safety.test.mjs:6567:1	agentPageEdits is preserved across tab switches and cleared on New Quote and Clear	pass	pass
+test/sidepanel-safety.test.mjs:6607:1	test/sidepanel-safety.test.mjs:6607:1	the fill injects the recorder whatever the tab is doing, and only the logging sites clear what gave up	pass	pass
+test/storage-version.test.mjs:42:1	test/storage-version.test.mjs:42:1	the migrations are in order, one per version, each reading only the keys it names	pass	pass
+test/storage-version.test.mjs:49:1	test/storage-version.test.mjs:49:1	every earlier version's data comes up to the latest, with nothing else changed, and once	pass	pass
+test/storage-version.test.mjs:60:1	test/storage-version.test.mjs:60:1	a profile with nothing to change only gets its version	pass	pass
+test/storage-version.test.mjs:70:1	test/storage-version.test.mjs:70:1	a migration that fails keeps the data as the last one left it, and the next run goes on from there	pass	pass
+test/storage-version.test.mjs:88:1	test/storage-version.test.mjs:88:1	a migration's write goes before its removals, so stopping between them loses nothing	pass	pass
+test/storage-version.test.mjs:99:1	test/storage-version.test.mjs:99:1	data from a newer build, or with a version that isn't one, is left as it is	pass	pass
+test/storage-version.test.mjs:107:1	test/storage-version.test.mjs:107:1	the panel migrates the stored data first, one copy at a time, and logs a failure without its message	pass	pass

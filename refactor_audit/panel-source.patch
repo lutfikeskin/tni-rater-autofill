@@ -1,0 +1,28 @@
+diff --git a/test/panel-source.mjs b/test/panel-source.mjs
+index ffb9ea5bf4b2070cb41322e87c08596accf3cb6d..6b69ef4c78794e4d9fd9bcda0981791e65a4f065 100644
+--- a/test/panel-source.mjs
++++ b/test/panel-source.mjs
+@@ -8,0 +9,23 @@ export const PANEL_FILES = ['env', 'state-store', 'core', 'intake', 'record', 't
++// Keep all original entries first, including the panel entry point. Append the
++// JavaScript parts of the split modules in a fixed, platform-independent order.
++const panel = new URL('../sidepanel/panel/', import.meta.url);
++const parts = [
++  'core',
++  'intake',
++  'record',
++  'usage',
++  'coordinator',
++  'fill',
++  'recording',
++  'assistant',
++  'pdf',
++];
++for (const part of parts) {
++  const directory = new URL(`${part}/`, panel);
++  if (!fs.existsSync(directory)) continue;
++  for (const file of fs.readdirSync(directory).sort()) {
++    if (file.endsWith('.js')) PANEL_FILES.push(`sidepanel/panel/${part}/${file}`);
++  }
++}
++if (fs.existsSync(new URL('wire.js', panel))) PANEL_FILES.push('sidepanel/panel/wire.js');
++
