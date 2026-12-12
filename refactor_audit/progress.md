@@ -105,6 +105,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `27de76b5` | Split address parsing, carrier presentation, vocabulary and verification with named exports | 89,087 | 657,059 | 88,938 | 655,800 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `e5e7e5bd` | First shared display helpers, reverted | 89,044 | 656,686 | 88,895 | 655,427 | 2,032 Node and 945/946 Vitest. Inactive-window capture reported a status at safety-04:2535. Frozen check, 23 characterization, types, lint and skill drift passed. |
 | `3c9a0ed3` | Restore address split after capture case failed | 89,087 | 657,059 | 88,938 | 655,800 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `e5e67a43` | Keep Dock fallback scoped to the originating windows API | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -653,6 +654,21 @@ of that run. Dock now keeps its initiating windows API across the delay. The
 same probe observed one removal in the popup browser, zero in the second and
 no inactive capture. The gesture, timeout, handoff guard, focus checks and API
 error behavior are unchanged. All frozen files stayed intact.
+
+### Offline AI evaluation
+
+The CLI shares validation of the three case-file envelopes, execution and
+scoring for note and name reviews, and measurement of each provider. It keeps
+distinct prompts, thresholds, model selection, replay keys, usage bounds and
+report shapes. Duplicate IDs are still rejected before indexing, including
+invalid sparse input passed programmatically. Type checking now covers this
+script. No live model requests were made.
+
+Against the original production tree, 31 exports matched in names, arities
+and constant values. The simplified version matched 500 synthetic paired
+score, calibration and comparison reports and 75 case file validation shapes.
+The median time for a batch of 500 was 11.33 ms vs 11.19 ms (21 alternating
+pairs after four warmups). All 22 offline evaluator tests passed in isolation.
 
 ## Earlier goal
 
