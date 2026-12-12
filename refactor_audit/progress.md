@@ -148,6 +148,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `501fad77` | Freeze the approved module readers and hashes | 89,528 | 659,759 | 89,379 | 658,500 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `88ad27dd` | Separate assistant decisions and evidence | 89,589 | 660,295 | 89,440 | 659,036 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `5d118dc1` | Keep PDF drawing out of the record import cycle | 89,588 | 660,342 | 89,439 | 659,083 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `c9269aca` | Isolate quote state, fill options and status models | 89,641 | 660,993 | 89,492 | 659,734 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1177,6 +1178,10 @@ The record navigation actions open the details and PDF sheets using the same ren
 ### Extract independent quote workflow modules
 
 Tab sessions, option resolution, stored reports, premium evidence, post-edit changes, quote state, stop conditions, board labels, Continue decisions and audio cues have focused owners. Callers now import these capabilities or existing announcement, view and issue helpers directly. The build still stamps both rule fingerprints in coordinator.js. The dated Continue and chime decisions are documented there and retained verbatim with the implementation. The ten extracted modules are outside the cyclic group. All 534 panel JS exports remain available. Preflight passed 698 Node cases, types and lint, with 795 Vitest cases in the separate copy. The two initial tab state objects stay separate because the frozen test at sidepanel-safety.test.mjs lines 981–983 requires the full initializer at both sites.
+
+### Quote workflow composition
+
+The coordinator retains both timeout deletion sites, automatic fill execution, stop-before-reset, build fingerprints and existing exports. The dock, visible steps, progress, evidence, site status, layout scheduling, follow-up queue and result handling now receive their callbacks explicitly. All 43 top-level function declarations from the preceding coordinator have identical syntax trees after relocation, ignoring source locations. The separate checks passed 651 Node and 795 Vitest tests and preserved 561 panel exports. The remaining import cycle is confined to the entry modules and assistant application and cards. The full original carrier note now lives with the site status logic.
 
 ## Earlier goal
 

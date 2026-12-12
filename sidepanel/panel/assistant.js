@@ -34,7 +34,9 @@ import { suggestionCards } from './assistant/cards.js';
 const { reviewClaimsBox, reviewDriverGender, reviewIntake, applyCheckChoice } = intakeReviews({
   render, intakeNotes, agentEdit, renderSections, toggleDone,
 });
-const renderAi = suggestionCards({ tabMaps, fillPage, drawRow, recount, renderSteps });
+const renderAi = suggestionCards({
+  tabMaps, fillPage, drawRow, recount: () => recount(), renderSteps: () => renderSteps(),
+});
 
 // The claims box text changed: the intake's own NTL item follows it (updated, re-asked, or retired
 // when NTL is no longer mentioned), and a checked long-box or failed-review item is asked again,

@@ -29,7 +29,11 @@ import { releaseDiscardedForms, releaseUnitForms, renderPickers } from './record
 const {
   closeSettings, decideLater, openKeyForm, openSettings, openPdf, openDetails, setAllAnswers,
   setChecksAll, setFilter, setView, jumpTo,
-} = recordNavigation({ showScreen, renderSteps, scrollBehavior, renderAiSettings, refreshAnswers, render, renderSections });
+} = recordNavigation({
+  showScreen, renderAiSettings, refreshAnswers, render, renderSections,
+  renderSteps: () => renderSteps(),
+  scrollBehavior: () => scrollBehavior(),
+});
 
 // ---------------------------------------------------------------------------------------------
 // Rendering the client record
