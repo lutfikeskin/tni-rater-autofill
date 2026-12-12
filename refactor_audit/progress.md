@@ -56,6 +56,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `d3fa268c` | Apply approved carrier test replacements | 88,680 | 651,811 | 88,531 | 650,552 | 2,998 passed, frozen check, types, lint, skill drift passed |
 | `427e9708` | Track private rule ownership in fingerprints and field rename reports | 88,691 | 651,886 | 88,542 | 650,627 | 2,998 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `5abd55b3` | Share personal-auto answer provenance and VIN fallback | 88,521 | 650,797 | 88,372 | 649,538 | 2,998 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `f9234991` | Freeze nested rule checks and weekly report link coverage | 88,521 | 650,797 | 88,372 | 649,538 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -352,6 +353,12 @@ alternating pairs. All 19 targeted provenance and fingerprint checks passed.
 Both Progressive runs at `5abd55b3` matched all nine layouts, including the existing 670 of 895 filled and 21 failed fields in each mode. The failures are recorded in the original fixtures. All 11 browser jobs passed.
 
 Three supplemental cases in `tests/replacement/rule-modules.test.js` passed against the unchanged production tree at `0f826521`, the shared helpers and the proposed personal-auto split. They exercise the weekly report's exact source locations, conflict detection and duplicate counts, and extend the assistant-name and shared-helper checks into nested modules. The original cases remain frozen. The new file has its own SHA-256 manifest.
+
+### Personal-auto modules
+
+GEICO PA now composes applicant, insurance, vehicles, drivers, licensing, groups and quote summary. Separate modules supply step definitions, actions, provider choices and manual-choice notes. Progressive PA composes insured, drivers, vehicles, details, prior insurance and coverages, with separate controls and actions. Both original entry points keep the same 14 exports and function arities. Registering the 19 files in `RULE_FILES` changed the global hash and only these two carrier hashes. The weekly report still finds all 46 literal field names and links to the right source line, including the applicant match first for three fields shared with drivers.
+
+Before committing, compared 618 rules, 162 plans, 587 licensing pairs and 16,604 answer cases with the original production tree. All matched. Alternating 13 batches on the personal-auto fixture gave median changes for plan, assignment and resolution of +1.28%, −0.42%, −0.04% for GEICO and +1.07%, +0.73%, −0.43% for Progressive. 129 targeted Node and 22 Vitest cases passed. Dated decision checks found no losses.
 
 ## Earlier goal
 
