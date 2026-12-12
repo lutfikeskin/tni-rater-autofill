@@ -1,0 +1,49 @@
+/* The client, the file tools and the steps strip */
+.client { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; align-items: center; pointer-events: none; }
+#client-root, .client-head { display: contents; }
+#client-card, .client-tools, .client-meta, .file-confirm, .client-note, .steps { pointer-events: auto; }
+/* The client's name: top-bar disclosure to every answer on the intake (the drawer), drawn as the
+   name, not a button: underlined on hover and while the drawer is open. */
+.client-title { grid-row: bar; grid-column: 1; justify-self: start; max-width: calc(100% - 12px); min-width: 0; display: flex; align-items: center; min-height: 26px; margin: 4px 4px 4px 10px; padding: 2px 0; border: 0; border-radius: var(--radius-sm, 4px); background: none; box-shadow: none; text-align: left; cursor: pointer; }
+.client-title:hover .client-name, .client-title[aria-expanded="true"] .client-name { text-decoration: underline; text-underline-offset: 3px; }
+.client-name { display: block; min-width: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.client-meta { grid-row: ctx; grid-column: 1 / -1; margin: 0; padding: 0 10px 5px; font-size: 13px; line-height: 1.3; color: var(--ink-muted); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+#client-meta:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.meta-count { display: inline-flex; align-items: center; gap: 4px; }
+.meta-count svg { width: 14px; height: 14px; color: var(--ink-muted); }
+/* Client tools sit directly on the top bar beside Settings so they take zero extra header row.
+   Keep position: static so #file-confirm positions against .panel-head across the full panel width. */
+.client-tools { grid-row: bar; grid-column: 2; position: static; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 2px; background: transparent; }
+.btn-group { position: relative; z-index: 1; display: inline-flex; align-items: stretch; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border-queued); border-radius: var(--radius-md); box-shadow: var(--btn-shade-light); overflow: hidden; }
+.btn-group > button { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; width: auto; padding: 0 7px; border: 0; border-radius: 0; background-color: var(--surface); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(15, 23, 42, 0.03) 100%); box-shadow: none; color: var(--ink-secondary); font: 600 13px/1 var(--font-sans); white-space: nowrap; }
+.btn-group > button[hidden] { display: none; }
+.btn-group > button:not([hidden]) ~ button:not([hidden]) { border-left: 1px solid var(--border-queued); }
+.btn-group > button:hover:not(:disabled) { background-color: var(--surface-hover); color: var(--ink-strong); }
+.btn-group > button:disabled { color: var(--ink-muted); }
+.btn-group > .intake-btn { color: var(--amber); background-color: var(--warning-faint); }
+.btn-group > .intake-btn:hover:not(:disabled) { background-color: var(--amber-soft); color: var(--warning-ink); }
+/* Clear deletes the client's work here: its word and icon in red (it still asks first). */
+.btn-group > .danger { color: var(--signal); }
+.btn-group > .danger:hover:not(:disabled) { color: var(--signal-dark); text-decoration: underline; text-underline-offset: 2px; }
+.btn-group svg { width: 14px; height: 14px; flex-shrink: 0; }
+.pdf-icon { flex-shrink: 0; display: inline-grid; place-items: center; width: 13px; height: 15px; border: 1px solid var(--warning-bar); border-radius: 2px; color: var(--signal); font: 700 5.5px/1 var(--font-mono); background: var(--surface); }
+/* On side-panel widths, keep crisp icons on the top bar; wide popped-out windows show words too. */
+@media (max-width: 679px) {
+  .tool-word { display: none; }
+  .btn-group > button { padding: 0 6px; }
+}
+/* The file tools' question: a popover under the button that asked, its arrow pointing at it
+   (client-view.jsx places it); over the view below, white with a soft shadow. */
+.popover { position: absolute; top: 36px; left: 10px; z-index: 10; width: min(300px, calc(100% - 16px)); display: grid; gap: 4px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: 0 12px 24px -6px rgba(16, 24, 40, 0.16), 0 4px 8px -4px rgba(16, 24, 40, 0.08); text-align: left; }
+.popover[hidden] { display: none; }
+.popover::before { content: ""; position: absolute; top: -6px; left: calc(var(--arrow-x, 50%) - 6px); width: 10px; height: 10px; background: var(--surface); border-left: 1px solid var(--border); border-top: 1px solid var(--border); transform: rotate(45deg); }
+.popover-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-strong); }
+.popover-text { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-secondary); text-wrap: pretty; }
+.popover-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+.popover-actions button { min-height: 30px; padding: 0 12px; border-radius: var(--radius-md); font-size: 13px; font-weight: 600; }
+.danger-solid { color: #ffffff; background-color: var(--signal); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(0, 0, 0, 0.08) 100%); border: 1px solid var(--signal); box-shadow: var(--btn-shade-solid); }
+.danger-solid:hover:not(:disabled) { background-color: var(--signal-dark); border-color: var(--signal-dark); }
+.client-note { grid-row: note; grid-column: 1 / -1; margin: 0; padding: 4px 10px; border-top: 0; border-radius: 0; background: var(--surface-sunken); color: var(--success-ink); font-size: 13px; }
+.steps { grid-row: steps; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 5px; padding: 4px 10px 0; background: var(--surface-sunken); border-bottom: 1.5px solid var(--border-card); }
+body:not(:has(#settings:not([hidden]))) .steps:has(#step-check[aria-selected="true"]) { border-bottom-color: var(--warning-bar); }
+body:not(:has(#settings:not([hidden]))) .steps:has(#step-fill[aria-selected="true"]) { border-bottom-color: var(--brand); }

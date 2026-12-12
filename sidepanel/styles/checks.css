@@ -1,0 +1,68 @@
+/* Step 1: Intake checks — Reference card in full-list mode, Primary Action card in focus mode */
+#check-view > .pane-head { padding: 0 2px 3px; background: transparent; border: 0; border-radius: 0; box-shadow: none; gap: 2px; }
+#check-view > .pane-head > .help-link { top: 0; right: 0; }
+#check-view > .pane-head h2 { font-size: 15px; padding-right: 30px; }
+.checks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; }
+.checks:not(.checks-focus) { background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); overflow: hidden; }
+.checks:not(.checks-focus):empty { display: none; }
+.check { background: var(--surface); border: 0; border-top: 1px solid var(--border-row); border-radius: 0; padding: 8px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; }
+.checks:not(.checks-focus) > :first-child { border-top: 0; }
+.check .bang { background: none; color: var(--warning-ink); }
+/* An alert check (prior.carrier-is-quoted): red, as the carrier page's card says it */
+.check.alert { border-color: var(--signal-line); background: var(--signal-soft); }
+.check.alert .bang { background: none; color: var(--signal); }
+
+.check-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.check-text b { font-weight: 600; color: var(--ink-strong); font-size: 13.5px; }
+.check-text span { font-size: 13px; color: var(--ink-secondary); text-wrap: pretty; overflow-wrap: anywhere; }
+.check-body { padding-left: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.check-body :is(input, select, textarea), .check-focus-body :is(input, select, textarea) { color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); width: 100%; min-width: 0; max-width: 100%; }
+.check-body :is(input, select, textarea) { min-height: 32px; padding: 3px 8px; font-size: 13.5px; }
+.check-body textarea { resize: vertical; min-height: 56px; }
+.check-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.check-choices { display: flex; flex-wrap: wrap; gap: 5px; }
+/* Focus mode (Primary Action card: Check and CheckSerious) */
+.check.check-focus, .check.check-focus.alert { border: 1px solid var(--border-card); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); background: var(--surface); overflow: hidden; padding: 0; gap: 0; }
+.check.check-focus.alert { border-color: var(--signal-line); }
+.check-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 11px; background: var(--amber-soft); border-bottom: 1px solid var(--warning-line); }
+.check.check-focus.alert .check-card-head { background: var(--signal-soft); border-bottom-color: var(--signal-line); }
+.check.check-focus .pane-head { gap: 0; }
+.check-eyebrow { padding-right: 0; font-size: 13px; line-height: 1.25; font-weight: 600; color: var(--amber); }
+.check-eyebrow .serious { font-weight: 700; color: var(--signal-dark); }
+.check.check-focus.alert .check-eyebrow { color: var(--signal-dark); }
+.check.check-focus #check-title { padding: 8px 11px 2px; font-size: 17px; line-height: 1.2; }
+.check.check-focus #check-sub { padding: 0 11px 8px; font-size: 13px; line-height: 1.4; }
+.check-focus-body { padding: 0 11px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.check-focus-body:not(:has(.check-foot, .check-serious-note)) { padding-bottom: 10px; }
+.check-focus-body :is(input, select, textarea) { min-height: 36px; padding: 4px 10px; font-size: 14px; font-weight: 500; }
+.check-focus-body textarea { resize: vertical; min-height: 68px; font-size: 13.5px; font-weight: 400; }
+.check-focus-body .check-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.check-focus-body .check-actions:has(> .check-choices) { display: flex; flex-wrap: wrap; }
+.check-focus-body .check-actions > button { min-height: 34px; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.check-focus-body .check-actions > button:only-child { grid-column: 1 / -1; }
+.check-focus-body .check-choices button { min-height: 34px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+.check-foot { margin: 0 -11px 0; padding: 6px 11px; background: var(--recessed); border-top: 1px solid var(--border-row); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.check-decide-later { min-height: 32px; width: 100%; }
+.check-serious-note { margin: 0 -11px 0; padding: 6px 11px; background: var(--recessed); border-top: 1px solid var(--border-row); font-size: 13px; line-height: 1.35; color: var(--ink-muted); text-wrap: pretty; }
+.one-check-link { justify-self: start; font-size: 13px; font-weight: 500; }
+/* Page & View Tools card in Intake checks */
+.tools-card { background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); overflow: hidden; display: grid; }
+.tools-pill { margin: 6px 8px; min-height: 34px; padding: 0 12px; border-radius: var(--radius-md); background-color: var(--brand-soft); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(15, 23, 42, 0.035) 100%); border: 1px solid var(--border-active); box-shadow: var(--btn-shade-light); color: var(--brand-dark); font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; }
+.tools-pill:hover { background-color: var(--surface-selected); border-color: var(--brand); }
+/* Intake-linked actions (See intake, See in intake, See all intake checks) share the Intake tab's warm amber family. */
+.ghost.intake-action,
+.tools-pill.intake-action { background-color: var(--amber-soft); border-color: var(--warning-line); color: var(--amber); }
+.ghost.intake-action:hover:not(:disabled),
+.tools-pill.intake-action:hover:not(:disabled) { background-color: var(--warning-soft); border-color: var(--warning-bar); color: var(--warning-ink); }
+.tools-card > .list-row { padding: 7px 11px; border-top: 1px solid var(--border-row); }
+.tools-card > .list-row:first-child { border-top: 0; }
+/* Checked items and Cleanup notes in full-list mode: concise Reference card rows. */
+.checked-row { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 5px 10px; border-top: 1px solid var(--border-row); font-size: 13px; color: var(--ink-secondary); }
+.checked-row .tick { flex-shrink: 0; width: 16px; text-align: center; color: var(--success); font-family: var(--font-sans); font-weight: 600; font-size: 13px; }
+.checked-row .undo-btn { flex-shrink: 0; width: 28px; height: 28px; color: var(--brand); }
+.checked-row .undo-btn svg { width: 15px; height: 15px; }
+.checked-row .grow { color: var(--ink); }
+.checked-row .link { color: var(--brand); font-weight: 500; }
+details.fold.cleanup > summary.list-row { padding: 7px 11px; }
+.cleanup .card { padding: 2px 11px 8px; background: var(--surface-open); }
+.cleanup .card > p { margin: 0; padding: 5px 0; font-size: 13px; line-height: 1.4; color: var(--ink-secondary); overflow-wrap: anywhere; }

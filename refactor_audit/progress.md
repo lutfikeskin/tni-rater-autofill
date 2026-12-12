@@ -140,6 +140,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `0ba390cb` | Restore public save path and preserve failed defaults case | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `c80ee672` | Freeze the exact stylesheet loader and its verified inputs | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `858f369b` | Separate PDF session and sheet while preserving public save calls | 89,473 | 659,510 | 89,324 | 658,251 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `a64e108d` | Separate recorder edits and share the settle timer | 89,486 | 659,562 | 89,337 | 658,303 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1112,6 +1113,27 @@ payload now uses RecorderChange and the field event and session types.
 The 668 focused Node cases passed along with typecheck and lint.
 All 497 names at 59 existing panel JS paths remained available.
 The panel's mutual dependency group dropped from seven modules to six.
+
+### Panel styles by component
+
+Grouped identical hover, selected-tab, answer-tag and select rules and
+shared the common declarations for check, details and default controls.
+Split the resulting stylesheet in cascade order. The existing CSS URL
+imports 21 local files covering tokens, base controls, the header, client
+tools, steps, carrier board, home, notices, checks, detail fields, page
+tools, rows, answer sources, assistant, settings, defaults, access, PDF,
+summary, dock and responsive rules. Vite still bundles these for release.
+
+The preflight passed 634 Node cases, typecheck, lint and the dated-note
+check. A PostCSS comparison expanded selector lists and found identical
+per-property values and importance for all 782 selector contexts including
+media queries. Chromium compared all computed properties on 54 elements
+in five states at seven widths from 320 to 1024px, including reduced
+motion at 380px. All 1,890 snapshots matched. This probe exercised the
+changed controls. It is separate from the packaged workflow checks.
+
+The 4,247-line sheet becomes 4,235 lines including the entry imports,
+with no part over 381 code lines.
 
 ## Earlier goal
 

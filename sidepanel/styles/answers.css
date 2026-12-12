@@ -1,0 +1,57 @@
+/* Where an answer came from: plain coloured text, no pills or badges */
+.tag { flex-shrink: 0; padding: 0; border-radius: 0; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; color: var(--ink-muted); background: none; }
+.tag.intake, .tag.derived { color: var(--brand); background: none; }
+
+.tag.standard { color: var(--standard-ink); background: none; }
+.tag.own { color: var(--own-ink); background: none; }
+.tag.ai { color: var(--ai-ink); background: none; }
+.tag.you { color: var(--success-ink); background: none; }
+.tag.page, .tag.clicked { color: var(--ink-muted); background: none; font-weight: 500; }
+.answer-key { padding: 7px 10px; display: grid; gap: 5px; background: var(--surface); border: 1px solid #c5d8ec; border-radius: var(--radius-md); box-shadow: var(--card-shadow); }
+.key-plain { font-size: 13px; color: var(--ink-secondary); }
+.key-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.key-title { font-size: 13px; color: var(--ink-muted); margin-right: 2px; }
+.key-line .tag { padding: 0; }
+
+.legend { gap: 4px 10px; font-size: 13px; color: var(--ink-secondary); }
+.legend > span:not(.key-title) { display: inline-flex; gap: 5px; align-items: center; }
+.mark { flex: 0 0 auto; width: 10px; height: 10px; border: 2px dashed; border-radius: 2px; }
+/* As the page kit marks the page (pagekit.js mark): solid for an answer in, dashed for one left. */
+.mark.filled { border: 2px solid var(--mark-filled); }
+.mark.standard { border: 2px solid var(--mark-standard); }
+.mark.own { border: 2px solid var(--mark-own); }
+.mark.needs { border-color: var(--mark-needs); }
+.mark.failed { border-color: var(--mark-failed); }
+.mark.ai { border: 2px solid var(--mark-ai); }
+.mark.agent { border: 2px solid var(--mark-agent); }
+
+/* An open row's tray contents */
+.src-box { display: grid; gap: 1px; }
+.src-title { font: 600 13px/1.25 var(--font-sans); color: var(--ink-muted); }
+.src-quote { font-size: 13px; color: var(--ink-strong); overflow-wrap: anywhere; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; min-width: 0; }
+.row-actions.need-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.row-actions.need-btns button { min-width: 0; min-height: 32px; padding: 4px 10px; font-size: 13px; font-weight: 600; text-align: center; white-space: normal; }
+.row-actions.need-btns :is(.vin-fix, button:only-child) { grid-column: 1 / -1; }
+.why { font-size: 13px; line-height: 1.38; color: var(--ink-secondary); text-wrap: pretty; overflow-wrap: anywhere; }
+.why:empty { display: none; }
+.row.failed:not(.resolved) .why { color: var(--signal-dark); }
+.why:not(:empty) ~ .row-say { display: none; }
+.row-say { font-size: 13px; color: var(--ink-secondary); text-wrap: pretty; }
+.opts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.opt-btn { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border-radius: var(--radius-md); font-size: 13px; font-weight: 500; text-align: left; color: var(--ink-strong); background-color: var(--surface); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(15, 23, 42, 0.03) 100%); border: 1px solid var(--border-control); box-shadow: var(--btn-shade-light); }
+.opt-btn:hover:not(:disabled) { border-color: var(--brand); }
+.opt-btn > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.opt-btn.ai-pick { background-color: var(--ai-soft); border-color: var(--ai-pick-line); }
+.ai-badge { flex-shrink: 0; padding: 0; border-radius: 0; font-size: 13px; font-weight: 600; color: var(--ai-ink); background: none; }
+.opt-select { display: flex; gap: 6px; min-width: 0; width: 100%; max-width: 100%; }
+
+.opt-select > button { flex: 0 0 auto; min-height: 30px; }
+.need-note { font-size: 13px; font-weight: 500; color: var(--success-ink); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.need-note.bad { color: var(--signal-dark); }
+.need-where { font-size: 13px; color: var(--warning-ink); }
+.options { font-size: 13px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.mark-done-note { margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink-muted); text-wrap: pretty; }
+.row.need.resolved .row-icon { color: var(--success); background: none; border: 0; }
+.row.need.resolved .row-value { color: var(--ink-strong); }
+.row-tray .ai-slot > :is(.ai-box, .ai-done) { padding: 7px 9px; background: var(--ai-soft); border: 1px solid var(--ai-line); border-radius: var(--radius-md); }

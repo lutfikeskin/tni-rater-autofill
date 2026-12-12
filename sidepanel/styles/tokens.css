@@ -1,0 +1,93 @@
+/* Visual tokens and typography for the side panel: Inter-first sans stack, white
+   light-only surface, hairline rows (#e8edf1), plain coloured text tags without pills/badges/boxed
+   cards, 38px primary dock action (#005aa9, radius 8), neutral Stop, and 13px minimum text size
+   beyond decorative glyphs. Contrast (WCAG 1.4.3 / 1.4.11) and reduced motion are verified by
+   test/panel-contrast.test.mjs. */
+:root {
+  color-scheme: light;
+  --canvas: #eef2f6;
+  --surface: #ffffff;
+  --surface-sunken: #e4eaf1;
+  --surface-hover: #e8eef4;
+  --surface-selected: #e8f1fa;
+  --surface-open: #fbfcfd;
+  --ink: #17222b;
+  --ink-strong: #17222b;
+  --ink-secondary: #3a4650;
+  --ink-muted: #55616d;
+  --border-faint: #e6ecf2;
+  --border-row: #e6ecf2;
+  --border-soft: #e6ecf2;
+  --border: #d9e2ec;
+  --border-card: #d9e2ec;
+  --border-queued: #c9d2d9;
+  --border-strong: #b5c0c9;
+  --border-control: #6d7c89;
+  --border-active: #9fc0de;
+  --brand: #005aa9;
+  --brand-dark: #004887;
+  --brand-soft: #eaf3fc;
+  --brand-faint: #f1f6fb;
+  --success: #17775d;
+  --success-ink: #125b47;
+  --success-soft: #e5f5ee;
+  --amber: #8a5200;
+  --warning: #a65a00;
+  --warning-ink: #854f00;
+  --warning-line: #e0c56a;
+  --warning-bar: #e0a52a;
+  --warning-soft: #fff2dd;
+  --warning-faint: #fffaf0;
+  --amber-soft: #fef6dc;
+  --recessed: #f4f6f9;
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --btn-shade-solid: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1.5px 0 rgba(0, 0, 0, 0.24), 0 1px 2px rgba(15, 23, 42, 0.16);
+  --btn-shade-light: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1.5px 0 rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.08);
+  --btn-shade-pressed: inset 0 1px 2px rgba(15, 23, 42, 0.2);
+  --tab-shade: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 -1px 2px rgba(15, 23, 42, 0.05);
+  --tab-shade-active: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 -1px 3px rgba(15, 23, 42, 0.08);
+  --hang-shade: inset 0 -1.5px 0 rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.08);
+  --signal: #b42318;
+  --signal-dark: #8d1b12;
+  --signal-line: #efb4ad;
+  --signal-soft: #fff0ee;
+  --ai: #6d28d9;
+  --ai-dark: #5b21b6;
+  --ai-ink: #4c1d95;
+  --ai-line: #d9cbf7;
+  --ai-pick-line: #c9b6f2;
+  --ai-faint-line: #e4dafb;
+  --ai-soft: #f5f1ff;
+  --ai-badge: #ede6fd;
+  /* Carrier text in the header, the quote track's filled step, the live list's spinner, and the
+     dashed ring of an answer that is the agent's. */
+  --chip-line: #9aabb8;
+  --chip-bg: #edf2f5;
+  --chip-on-line: #7695ba;
+  --chip-on-ink: #2f5c88;
+  --chip-on-bg: #eaf2fb;
+  --track-filled: #6f9fcd;
+  --spinner-ring: #b9d1e8;
+  /* A TNI standard answer's tag: the blue of its mark on the page (--mark-standard), so the list
+     and the page agree. */
+  --standard-ink: #2451a0;
+  --standard-soft: #e9eff9;
+  /* An agent's own default in place of a TNI standard: the teal of its mark (--mark-own). */
+  --own-ink: #0f5e58;
+  --own-soft: #e3f3f1;
+  /* The marks the page kit puts on the carrier page (pagekit.js COLORS; a test keeps them equal):
+     the "Marks on the rater page" key shows exactly these. */
+  --mark-filled: #16a34a;
+  --mark-standard: #2f6fd6;
+  --mark-own: #0f766e;
+  --mark-needs: #d97706;
+  --mark-failed: #dc2626;
+  --mark-ai: #7c3aed;
+  --mark-agent: #475569;
+  --focus: #005aa9;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --font-sans: Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}

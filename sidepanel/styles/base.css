@@ -1,0 +1,76 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+/* clip on html too: body's own overflow is passed to the viewport, where clip counts as hidden, and
+   a hidden viewport still scrolls for code (scrollIntoView) though not for the mouse wheel (W44-10). */
+html { background: var(--canvas); overflow: clip; }
+body {
+  color: var(--ink);
+  background: var(--canvas);
+  font: 13.5px/1.38 var(--font-sans);
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  /* clip, not hidden: a hidden overflow is still a scroll container, and in a window too short for
+     the header, the client strip and the dock, a focus() or scrollIntoView() scrolled the body and
+     the header went out of view (GEICO's long dock in a short popped-out window). Nothing scrolls
+     the body now; the middle (.view) and, in a short window, the dock (.foot) scroll instead. */
+  overflow: clip;
+  accent-color: var(--brand);
+  position: relative;
+}
+h1, h2, h3, p { margin: 0; }
+button, input, select, textarea { font: inherit; }
+button { color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+/* Read by screen readers only (announce). */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* Inside a container that clips its overflow (the client tools, the report rows, the checks, the
+   tools card, All client details, the zoom), a ring drawn outside the control is cut off: there it
+   is drawn inside. */
+:where(.btn-group, .checks, .check.check-focus, .tools-card, .section-body, .feed-sheet, .row-tray, .zoom) :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-offset: -2px;
+}
+.muted { color: var(--ink-muted); }
+.small { font-size: 13px; }
+.center { text-align: center; }
+.grow { flex: 1; min-width: 0; }
+.eyebrow { color: var(--ink-muted); font: 600 13px/1.3 var(--font-sans); }
+.eyebrow.amber { color: var(--amber); }
+.fine { font-size: 13px; color: var(--ink-muted); text-wrap: pretty; }
+
+/* Buttons: 52px / radius-12 primary dock action, neutral Stop, quiet hairline secondary buttons,
+   and underlined plain text links. */
+.ghost, .tinted, .primary, .stop { min-height: 28px; padding: 0 10px; border-radius: var(--radius-md); font-size: 13px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+.ghost, .tinted, .stop { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(15, 23, 42, 0.03) 100%); box-shadow: var(--btn-shade-light); }
+.ghost { color: var(--ink-strong); background-color: var(--surface); border-color: var(--border-control); }
+.ghost:hover:not(:disabled), .ghost.danger:hover:not(:disabled) { background-color: var(--surface-hover); border-color: var(--ink-secondary); }
+.ghost.danger { color: var(--ink-strong); }
+
+.tinted { color: var(--brand); background-color: var(--surface); border-color: var(--brand); }
+.tinted:hover:not(:disabled) { background-color: var(--brand-soft); border-color: var(--brand-dark); color: var(--brand-dark); }
+.primary { color: #ffffff; background-color: var(--brand); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.1) 100%); border: 1px solid var(--brand); box-shadow: var(--btn-shade-solid); }
+.primary:hover:not(:disabled) { background-color: var(--brand-dark); border-color: var(--brand-dark); }
+.stop { color: var(--ink-strong); background-color: var(--surface); border: 1px solid var(--border-control); }
+.stop:hover:not(:disabled) { background-color: var(--surface-hover); border-color: var(--ink-secondary); }
+:is(.ghost, .tinted, .primary, .stop, .danger-solid, .tools-pill, .opt-btn, .top-right .icon-btn):active:not(:disabled) { box-shadow: var(--btn-shade-pressed); }
+.big { min-height: 38px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; }
+.small-btn { min-height: 28px; padding: 0 10px; font-size: 13px; }
+.link { min-height: 24px; background: none; border: 0; padding: 0; color: var(--brand); font-weight: 500; font-size: 13px; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+.link:hover { color: var(--brand-dark); }
+.link.subtle { color: var(--ink-secondary); }
+#report-problem { color: var(--brand); font-weight: 500; }
+.actions { display: flex; gap: 6px; }
+.actions.wrap { flex-wrap: wrap; gap: 5px; }
+.icon-btn { position: relative; display: grid; place-items: center; padding: 0; width: 28px; height: 28px; border: 0; border-radius: var(--radius-md); background: none; color: var(--ink-secondary); }
+.icon-btn:hover, .icon-btn[aria-expanded="true"] { background: var(--surface-hover); color: var(--ink-strong); }
+.dot { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 4px; background: var(--warning); border: 2px solid #ffffff; }

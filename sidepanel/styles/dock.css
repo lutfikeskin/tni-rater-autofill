@@ -1,0 +1,51 @@
+/* The dock: what is happening and the one full-width button to press, always in the same place */
+/* In a window too short for all of it, the dock scrolls rather than pushing the header out. */
+.foot { flex: 0 1 auto; min-height: 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--border-row); }
+.progress { height: 2px; background: var(--border-row); overflow: hidden; }
+.progress span { display: block; width: 32%; height: 2px; background: var(--brand); animation: slide 1.3s ease-in-out infinite; }
+.progress.measured span { animation: none; transition: width 0.3s ease; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
+.dock-body { padding: 7px 10px; display: grid; gap: 4px; }
+.dock-text { display: grid; gap: 1px; }
+.dock-eyebrow { font: 600 13px/1.25 var(--font-sans); color: var(--ink-muted); }
+.dock-eyebrow:empty { display: none; }
+.dock-eyebrow[data-tone="blue"] { color: var(--brand); }
+.dock-eyebrow[data-tone="warn"] { color: var(--warning-ink); }
+.dock-eyebrow[data-tone="bad"] { color: var(--signal); }
+.dock-eyebrow[data-tone="good"] { color: var(--success); }
+.dock-eyebrow[data-tone="ai"] { color: var(--ai-ink); }
+.dock-title { font-size: 14px; line-height: 1.3; font-weight: 600; color: var(--ink-strong); letter-spacing: -0.01em; text-wrap: pretty; overflow-wrap: anywhere; }
+.dock-sub { font-size: 13px; line-height: 1.35; color: var(--ink-secondary); text-wrap: pretty; overflow-wrap: anywhere; }
+.dock-paused { font-size: 13px; font-weight: 600; color: var(--warning-ink); text-wrap: pretty; overflow-wrap: anywhere; }
+.dock:not([data-head-out]) .dock-text:not(:has(> :not(.sr-only):not([hidden]))) { display: none; }
+.dock:not([data-head-out]):not(:has(.progress:not([hidden]))) .dock-body:not(:has(> button:not([hidden]), > .dock-alt:not([hidden]), .dock-text > :not(.sr-only):not([hidden]))) { padding-top: 0; padding-bottom: 0; }
+.dock[data-head-out] .dock-eyebrow.sr-only,
+.dock[data-head-out] .dock-title.sr-only { position: static; width: auto; height: auto; padding: 0; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+.dock .big { width: 100%; }
+#fill:disabled { opacity: 1; color: var(--ink-muted); background-color: var(--border-soft); background-image: none; border-color: var(--border-soft); box-shadow: none; }
+.dock-alt { justify-self: center; font-size: 13px; }
+.problem { padding: 10px 10px 4px; display: grid; gap: 6px; border-top: 1px solid var(--border-row); }
+.problem-title { font-size: 17px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; color: var(--ink-strong); }
+.problem-lead { margin: -2px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--ink-secondary); text-wrap: pretty; }
+.problem textarea, .problem select { color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); padding: 6px 8px; resize: vertical; font-size: 13.5px; min-height: 34px; }
+.problem-actions { display: flex; gap: 8px; align-items: center; }
+.problem-actions .primary { flex: 1 1 auto; min-height: 38px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; }
+.problem-actions .ghost { flex: 0 0 auto; min-height: 34px; }
+.problem-said { margin: 0; padding: 4px 10px 0; font-size: 13px; color: var(--ink-secondary); }
+.foot-row { padding: 0 10px 4px; min-height: 30px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 4px 8px; border-top: 1px solid var(--border-row); background: var(--surface-sunken); }
+.foot-row > :not(#report-problem) { align-self: center; margin-top: 2px; }
+.dock-root:has(> .dock[hidden]) + .problem[hidden] + .problem-said[hidden] + .foot-row,
+.dock-root:has(> .dock[hidden]) + .problem,
+.dock-root:not(:has(> .dock[data-head-out])):not(:has(> .dock .progress:not([hidden]))):not(:has(> .dock .dock-body > button:not([hidden]))):not(:has(> .dock .dock-body > .dock-alt:not([hidden]))):not(:has(> .dock .dock-text > :not(.sr-only):not([hidden]))) + .problem[hidden] + .problem-said[hidden] + .foot-row,
+.dock-root:not(:has(> .dock[data-head-out])):not(:has(> .dock .progress:not([hidden]))):not(:has(> .dock .dock-body > button:not([hidden]))):not(:has(> .dock .dock-body > .dock-alt:not([hidden]))):not(:has(> .dock .dock-text > :not(.sr-only):not([hidden]))) + .problem { border-top: 0; }
+/* Report a problem as a tab hanging from the white dock above, as the client tools hang from the
+   header: white, covering the line under it, light grey edges on its sides and bottom. */
+.foot-row #report-problem { position: relative; z-index: 1; min-height: 26px; margin-top: -1px; padding: 0 10px; display: inline-flex; align-items: center; white-space: nowrap; background-color: var(--surface); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0) 40%, rgba(15, 23, 42, 0.03) 100%); border: 1px solid var(--border-strong); border-top: 0; border-radius: 0 0 var(--radius-md) var(--radius-md); box-shadow: var(--hang-shade); color: var(--ink-secondary); font-weight: 600; text-decoration: none; }
+.foot-row #report-problem:hover { color: var(--ink-strong); }
+.recording, .foot-version { font: 400 13px/1.2 var(--font-sans); color: var(--ink-muted); white-space: nowrap; }
+/* The host React draws #recording into (settings-view.jsx): no box of its own, so the footer row lays it out as before. */
+.recording-root { display: contents; }
+.rec-dot { color: var(--signal); }
+/* The developer recording's strip (settings-view.jsx DevRecordingPill): unpacked builds only, while one runs. */
+.devrec-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font: 500 13px/1.2 var(--font-sans); color: var(--ink-secondary); }
+.devrec-pill input { min-width: 0; width: 10em; font-size: 13px; padding: 2px 6px; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-sm); }

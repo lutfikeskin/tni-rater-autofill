@@ -1,0 +1,46 @@
+/* The assistant, on its row and above the list */
+.ai-slot:empty { display: none; }
+.ai-slot { display: grid; gap: 6px; }
+.ai-box,
+.ai-orphan {
+  display: grid;
+  gap: 6px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border-row);
+  border-radius: 0;
+}
+.ai-box { padding: 8px 0 0; font-size: 13px; }
+.ai-says { color: var(--ai-ink); }
+.ai-says b { color: var(--ai-ink); }
+.ai-tip { color: var(--ink-secondary); text-wrap: pretty; }
+.ai-why { color: var(--ink-secondary); font-size: 13px; }
+.ai-rule summary { cursor: pointer; }
+.ai-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ai-actions .accept, .primary.ai { color: #ffffff; background-color: var(--ai); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(0, 0, 0, 0.08) 100%); border-color: var(--ai); box-shadow: var(--btn-shade-solid); }
+.ai-actions .accept:hover:not(:disabled), .primary.ai:hover:not(:disabled) { background-color: var(--ai-dark); border-color: var(--ai-dark); }
+.ai-done { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--success-ink); background: none; border-top: 1px solid var(--border-row); border-radius: 0; padding: 6px 0 0; }
+.ai-done.bad { color: var(--signal-dark); background: none; }
+.ai-done.mine { color: var(--ink); background: none; }
+.ai-done.mine b { color: var(--success); }
+.ai-done .note { font-size: 13px; color: var(--ink-muted); }
+.ai-box > .ai-done { border-top: 0; padding: 0; }
+.ai-holder { display: grid; gap: 6px; }
+.ai-holder:empty { display: none; }
+.ai-wait { font-size: 13px; color: var(--ai-ink); }
+.ai-wait::before { content: "◌ "; }
+.ai-reject { color: var(--ink-secondary); }
+
+/* Added with the page list: an AI suggestion without a row, a row's Change answer choices. */
+.ai-orphan { padding: 10px 0; }
+.ai-orphan > b { font-size: 14px; font-weight: 600; color: var(--ink-strong); }
+.change-slot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.opt-btn[aria-pressed="true"] { border-color: var(--brand); background: var(--surface-selected); font-weight: 600; }
+.change-slot:empty { display: none; }
+.note-line.agent-page { color: var(--ink-strong); }
+
+/* The page is done and Continue was clicked */
+.done-card { margin: 6px 10px 0; padding: 8px 10px; background: var(--surface); border: 1.5px solid var(--success); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 6px; row-gap: 2px; }
+.done-card .tick { grid-column: 1; grid-row: 1; width: auto; height: auto; display: inline-grid; place-items: center; border-radius: 0; background: none; color: var(--success); font-size: 13.5px; font-weight: 700; line-height: 1.25; }
+.done-card b { grid-column: 2; grid-row: 1; font-size: 13.5px; font-weight: 600; color: var(--ink-strong); line-height: 1.25; }
+.done-card span:not(.tick) { grid-column: 1 / -1; font-size: 13px; color: var(--ink-secondary); line-height: 1.35; }

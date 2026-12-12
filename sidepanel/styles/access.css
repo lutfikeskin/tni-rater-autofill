@@ -1,0 +1,21 @@
+#ai-note.off { color: var(--ink-muted); }
+#ai-note.warn { color: var(--warning-ink); }
+#ai-note.on { color: var(--success); }
+.key-row { display: grid; }
+.key-row .opt { cursor: default; }
+#key-status.ok { color: var(--success); }
+#key-status.warn { color: var(--warning-ink); }
+.key-form { display: flex; gap: 8px; padding: 0 0 10px; }
+.key-form input { flex: 1; min-width: 0; min-height: 36px; padding: 4px 10px; font-size: 13px; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--brand); border-radius: var(--radius-md); }
+.status-line { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-secondary); }
+.status-line::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 4px; background: currentColor; }
+.status-line:empty { display: none; }
+.status-line.ok { color: var(--success); }
+.status-line.warn { color: var(--warning-ink); }
+.status-line.bad { color: var(--signal-dark); }
+.advanced { padding: 0; }
+.advanced > summary { cursor: pointer; }
+.advanced-body { display: grid; gap: 8px; padding-top: 8px; }
+.test-run { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.test-run input { margin: 0; width: 16px; height: 16px; }
+.advanced .actions .ghost { padding: 0 10px; font-size: 13px; }

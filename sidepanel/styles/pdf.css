@@ -1,0 +1,43 @@
+/* The intake PDF, in a sheet over the panel */
+.sheet,
+.drawer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  overflow: clip;
+  background: rgba(23, 34, 43, 0.28);
+}
+.sheet { flex-direction: column; }
+.sheet-scrim { flex: 0 0 12px; }
+/* A column, not fixed grid rows: the hint row is there only for a marked item, and with grid rows
+   the whole-PDF view (no hint) shifted every row up and the footer covered the page controls. The
+   sheet takes the panel's height but a strip, so the page has room. */
+.sheet-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(17, 24, 39, 0.18); animation: rise .18s ease-out; }
+.sheet-panel > * { flex: 0 0 auto; }
+.sheet-head { display: flex; align-items: center; gap: 6px; padding: 10px 12px 8px; border-bottom: 1px solid var(--border-row); }
+.sheet-head h2 { font-size: 17px; line-height: 1.2; letter-spacing: -0.015em; font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
+.sheet-sub { font-size: 13px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-head .icon-btn { flex-shrink: 0; width: 28px; height: 28px; color: var(--ink-secondary); }
+.sheet-head .icon-btn svg { width: 15px; height: 15px; }
+.pdf-hint { display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--warning-soft); border-bottom: 1px solid var(--warning-line); color: var(--warning-ink); font-size: 13px; }
+.pdf-hint.filled { background: var(--surface-selected); border-bottom-color: var(--border-active); color: var(--brand-dark); }
+.pdf-hint .link { flex-shrink: 0; color: inherit; }
+/* Left-click drag pans around the page (pdfPan); scroll wheel zooms toward the cursor. */
+.pdf-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px; background: var(--surface-sunken); cursor: grab; user-select: none; overscroll-behavior: contain; }
+.pdf-scroll.panning { cursor: grabbing; }
+.pdf-sheet { position: relative; width: max-content; background: #ffffff; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.12), 0 2px 8px rgba(17, 24, 39, 0.08); }
+.pdf-sheet canvas { display: block; }
+/* A faint tint of a strong color: the text under the mark stays dark. */
+.pdf-mark { position: absolute; border-radius: 2px; outline: 2px solid var(--warning-bar); outline-offset: 1px; background: rgba(224, 165, 42, 0.14); pointer-events: none; }
+.pdf-mark.filled { outline-color: var(--brand); background: rgba(0, 90, 169, 0.08); }
+.pdf-controls { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-top: 1px solid var(--border-row); }
+.pdf-nav { min-height: 28px; min-width: 32px; padding: 0 7px; font-size: 13.5px; }
+.zoom { display: flex; align-items: center; border: 1px solid var(--border-control); border-radius: var(--radius-md); overflow: hidden; }
+.zoom button { min-height: 28px; width: 28px; border: 0; background: var(--surface); color: var(--ink-strong); font-size: 14px; font-weight: 600; }
+.zoom button:hover:not(:disabled) { background: var(--surface-hover); }
+.zoom button:disabled { color: var(--border-strong); opacity: 1; }
+#pdf-zoom-fit { width: auto; min-width: 48px; padding: 0 6px; border-left: 1px solid var(--border-row); border-right: 1px solid var(--border-row); font: 600 13px/1 var(--font-sans); }
+.sheet-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border-row); }
+.sheet-foot .primary { flex: 1 1 auto; min-height: 38px; padding: 0 14px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; }
+.sheet-foot .ghost { flex: 0 0 auto; min-height: 34px; }

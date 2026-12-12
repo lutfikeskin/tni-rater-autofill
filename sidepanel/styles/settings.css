@@ -1,0 +1,42 @@
+/* Settings: hairline sections and rows */
+.settings { gap: 10px; }
+.settings-head { display: flex; align-items: center; gap: 6px; }
+.settings-mode { margin: 0 0 8px; font-size: 13.5px; line-height: 1.4; color: var(--ink-secondary); text-wrap: pretty; }
+.settings-head h2 { flex: 1; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; color: var(--ink-strong); }
+.setup-note { display: flex; gap: 6px; align-items: flex-start; padding: 7px 0; background: none; border: 0; border-top: 1px solid var(--warning-line); border-bottom: 1px solid var(--warning-line); border-radius: 0; font-size: 13px; color: var(--warning-ink); text-wrap: pretty; }
+.setup-note .bang { width: 16px; height: 18px; font-size: 13px; background: none; color: var(--warning-ink); }
+.group { display: grid; gap: 3px; }
+.group > .eyebrow { padding: 0; }
+.group > .fine { padding: 0; }
+.card { background: none; border: 0; border-top: 1px solid var(--border-row); border-radius: 0; display: grid; }
+.card.warn { border-color: var(--warning-line); }
+.card.padded { padding: 6px 0; gap: 3px; }
+.card > * + * { border-top: 1px solid var(--border-row); }
+.opt { display: flex; gap: 10px; align-items: center; min-height: 34px; padding: 5px 0; cursor: pointer; }
+.opt.sub { padding-left: 14px; }
+.opt-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.opt-text b { font-size: 13.5px; font-weight: 500; color: var(--ink-strong); }
+.opt-text > span { font-size: 13px; color: var(--ink-muted); text-wrap: pretty; }
+.opt:has(.switch:disabled) { opacity: 0.45; cursor: not-allowed; }
+.switch { appearance: none; flex: 0 0 40px; width: 40px; height: 24px; margin: 0; border: 0; padding: 0; border-radius: 12px; background: var(--border-control); cursor: pointer; transition: background .15s; }
+.switch::after { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 9px; background: var(--surface); box-shadow: 0 1px 2px rgba(17, 24, 39, 0.25); transition: transform .15s; }
+.switch:checked { background: var(--brand); }
+.switch:checked::after { transform: translateX(16px); }
+.switch:disabled { cursor: not-allowed; }
+#agent { flex: 0 0 auto; width: 76px; min-height: 36px; padding: 4px 10px; font-size: 15px; font-weight: 600; text-transform: uppercase; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); }
+#agent.missing { border-color: var(--warning-bar); }
+/* A button row that opens its hairline section under it (AI settings, Your defaults, Cleanup notes). */
+.fold { display: block; }
+.fold > summary { cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold .fold-name { flex: 0 0 auto; }
+#assistant > summary { background: none; border-color: var(--border-row); }
+#assistant > summary:hover { background: var(--surface-hover); }
+#assistant .fold-name { color: var(--ai-ink); }
+#assistant .fold-icon { flex: 0 0 auto; width: 16px; height: 16px; color: var(--ai); }
+#assistant[open] > summary, #assistant[open] > .card:not(.warn) { border-color: var(--border-row); }
+#ai-note { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold .chev { transition: transform 0.15s; }
+.fold[open] > summary .chev { transform: rotate(90deg); }
+.fold[open] > summary { border-color: var(--border-row); }
+.fold[open] > .card { border-top: 1px solid var(--border-row); }

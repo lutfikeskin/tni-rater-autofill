@@ -1,0 +1,27 @@
+/* Start screen: calm borderless intro flowing into the single dropzone hero card. */
+#screen-head[data-screen="start"] { margin: 8px 10px 0; padding: 2px 2px 0; background: transparent; border: 0; box-shadow: none; gap: 2px; }
+#screen-head[data-screen="start"] > .help-link { top: 0; right: 2px; }
+#home { padding-top: 6px; }
+#home > .help-link { display: none; }
+.drop { border: 1.5px dashed var(--border-active); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--card-shadow); padding: 18px 14px; display: grid; gap: 6px; justify-items: center; text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+.drop:hover, .drop.over { background: var(--surface-selected); border-color: var(--brand); }
+.drop-title { font-weight: 600; font-size: 14px; color: var(--ink-strong); }
+.drop-hint { font-size: 13px; color: var(--ink-muted); }
+#choose { min-height: 36px; padding: 0 16px; font-size: 14px; border-radius: var(--radius-md); }
+/* Home's setup checklist (home-view.jsx); #setup-root takes no room once all is done. */
+#setup-root:empty { display: none; }
+.setup-card { padding: 10px 12px; background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); display: grid; gap: 6px; }
+.setup-card h3 { font-size: 14px; font-weight: 600; color: var(--ink-strong); letter-spacing: -0.01em; }
+.setup-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 0; }
+.setup-list li { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--border-row); font-size: 13px; color: var(--ink); }
+.setup-list li:first-child { border-top: 0; }
+.setup-list .ok,
+.setup-list .todo {
+  font-weight: 700;
+  width: 16px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.setup-list .ok { color: var(--success); }
+.setup-list .todo { color: var(--amber); }
+.setup-list .link { margin-left: auto; flex-shrink: 0; }

@@ -1,0 +1,30 @@
+@keyframes rise { from { transform: translateY(16px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+@media (max-width: 359px) {
+  #foot-version { display: none; }
+}
+@media (max-width: 340px) {
+  .brand { padding-left: 10px; }
+  .top-right { padding-right: 10px; }
+  .client-title { margin-left: 4px; }
+  .carrier-line, .client-meta, .steps, .screen-head, .dock-body, .foot-row { padding-left: 10px; padding-right: 10px; }
+  .client-note { padding-left: 10px; padding-right: 10px; }
+  .client-tools { padding-left: 8px; padding-right: 8px; gap: 1px; }
+  .btn-group > button { padding: 0 9px; }
+  .site-step { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  .pane { padding-left: 10px; padding-right: 10px; }
+  .defaults-pill { padding: 0 2px; }
+  .defaults-pill > span { display: none; }
+}
+@media (max-width: 380px) {
+  .drawer-panel .sheet-head { flex-wrap: wrap; padding: 14px 14px 10px; }
+  .drawer-panel .sheet-head > .grow { flex: 1 1 0; min-width: 0; }
+  .drawer-panel .sheet-head > #details-empty { order: 4; flex: 0 0 100%; min-height: 28px; white-space: normal; text-align: left; }
+}
+/* Reduced motion: nothing slides, spins or fades, before and after content included; the panel's
+   scrolling follows it too (scrollBehavior in coordinator.js). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .progress span { width: 100%; opacity: 0.4; }
+  .spinner { width: auto; height: auto; border: 0; border-radius: 0; color: var(--brand); font: 700 13px/1 var(--font-sans); }
+  .spinner::before { content: "…"; }
+}

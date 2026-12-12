@@ -1,0 +1,37 @@
+/* All client details: a hairline row under the checks and a button by the client's name open the drawer */
+.list-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 0; border: 0; border-top: 1px solid var(--border-row); border-radius: 0; background: none; color: var(--ink-strong); font-size: 13.5px; font-weight: 600; text-align: left; }
+.list-row:hover { background: var(--surface-hover); }
+.list-row .chev { color: var(--ink-muted); font-size: 16px; font-weight: 400; line-height: 1; }
+.flag { color: var(--warning-ink); font: 600 13px/1.35 var(--font-sans); }
+/* Each section folds (a <details>); its title says how many of its fields are to check or hidden. */
+.section-title { display: flex; align-items: baseline; gap: 6px; padding: 6px 0; border-top: 1px solid var(--border-row); font-size: 13.5px; font-weight: 600; color: var(--ink-strong); cursor: pointer; list-style: none; }
+.section-title::-webkit-details-marker { display: none; }
+.section-title::before { content: "▾"; flex: 0 0 auto; width: 10px; color: var(--ink-muted); font-size: 10px; }
+.section:not([open]) > .section-title::before { content: "▸"; }
+.section-title .title { flex: 1; }
+.section-title .hidden-count { color: var(--ink-muted); font-size: 13px; font-weight: 400; }
+.section-body { display: grid; background: none; border: 0; border-radius: 0; overflow: hidden; }
+.item-title { margin: 0; padding: 6px 0 2px; color: var(--ink-muted); font: 600 13px/1.25 var(--font-sans); border-top: 1px solid var(--border-row); }
+/* Dense rows (label and box on one line, the box no taller than its text). */
+.field { scroll-margin-top: 10px; display: grid; grid-template-columns: 42% minmax(0, 1fr); gap: 6px; align-items: center; min-height: 26px; padding: 2px 0; border-top: 1px solid var(--border-row); }
+.section-body > .field:first-child, .item-title + .field { border-top: 0; }
+.field label { color: var(--ink-secondary); font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+.field :is(input, select, textarea), .field-stack :is(input, select, textarea) { width: 100%; padding: 2px 7px; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-sm); font-size: 13px; }
+.field :is(input, select, textarea) { min-height: 25px; }
+.field :is(input, select, textarea):hover { border-color: var(--ink-secondary); }
+.field input::placeholder { color: var(--ink-muted); }
+.field-stack { display: grid; gap: 3px; font-size: 13px; color: var(--ink-secondary); }
+.field-stack :is(input, select, textarea) { min-height: 30px; }
+.field textarea { resize: vertical; min-height: 48px; }
+/* A field the agent corrected: the report's Your edit tag, and what the intake said with Restore (UX-07). */
+.field label .tag { margin-left: 6px; padding: 0; }
+.field-was { grid-column: 2; display: flex; align-items: baseline; gap: 6px; margin: -2px 0 3px; font-size: 13px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.field-was span { flex: 1; min-width: 0; }
+#details-view .drawer-panel { grid-template-rows: auto auto minmax(0, 1fr); }
+.details-tools { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--border-row); }
+.details-tools input { flex: 1; min-width: 0; min-height: 30px; padding: 2px 8px; font-size: 13px; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); }
+/* Fields the intake leaves blank are hidden unless flagged (showEmpty): the drawer's "Show N empty". */
+.drawer-panel[data-empty="hidden"] .field.empty:not(.flagged) { display: none; }
+.drawer-panel[data-empty="hidden"] .section.all-empty .section-body { display: none; }
+.field.flagged :is(input, select, textarea) { border-color: var(--warning-line); background: var(--warning-soft); }
+.field.pulse :is(input, select, textarea) { outline: 3px solid color-mix(in srgb, var(--focus) 35%, transparent); }

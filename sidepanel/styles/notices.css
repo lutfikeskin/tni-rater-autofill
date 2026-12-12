@@ -1,0 +1,30 @@
+/* Notices / Alerts strip: compact tinted banner cards directly under tab seam */
+.issue { background: var(--signal-soft); border: 1px solid var(--signal-line); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); padding: 7px 10px; display: grid; gap: 5px; }
+.issue-head { display: flex; gap: 7px; align-items: flex-start; }
+.bang { flex: 0 0 16px; width: 16px; height: 18px; display: grid; place-items: center; border-radius: 0; font: 700 13px/1 var(--font-sans); background: none; color: var(--signal); }
+.issue-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.issue-title { font-weight: 600; font-size: 13.5px; color: var(--signal-dark); text-wrap: pretty; overflow-wrap: anywhere; }
+.issue-text > span:not(.issue-title) { font-size: 13px; color: var(--ink-secondary); text-wrap: pretty; overflow-wrap: anywhere; }
+.issue .small-note { font-size: 13px; color: var(--ink-muted); }
+/* A notice's bulleted sections (What's new): an optional small heading, then its list. */
+.issue-section { display: grid; gap: 2px; margin-top: 2px; }
+.issue-section-head { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.issue-list { margin: 0; padding-left: 16px; display: grid; gap: 2px; font-size: 13px; color: var(--ink-secondary); }
+.issue-list li { text-wrap: pretty; overflow-wrap: anywhere; }
+.issue-list li::marker { color: var(--signal); }
+.issue.info .issue-list li::marker { color: var(--brand); }
+.issue.warn .issue-list li::marker { color: var(--warning); }
+.compare { margin-left: 22px; display: grid; gap: 2px; padding: 4px 0 0; background: none; border-top: 1px solid var(--border-row); border-radius: 0; font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.compare .k { color: var(--ink-muted); }
+.issue-actions { margin-left: 22px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.issue.warn { background: var(--amber-soft); border-color: var(--warning-line); }
+.issue.warn .bang { background: none; color: var(--warning-ink); }
+.issue.warn .issue-title, .issue.info .issue-title { color: var(--ink-strong); }
+.issue.info { background: var(--brand-soft); border-color: var(--border-active); }
+.issue.info .bang { background: none; color: var(--brand); }
+.issue.quiet { border-color: var(--border-card); background: var(--surface); }
+.issue.quiet .bang { background: none; color: var(--ink-muted); }
+.issue.quiet .issue-title { color: var(--ink-strong); }
+.issues { padding: 6px 10px 0; display: grid; gap: 6px; }
+.issues:not(:has(> :not([hidden]))) { display: none; }
+#load-error .issue-title { color: var(--signal-dark); }

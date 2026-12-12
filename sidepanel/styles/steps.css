@@ -1,0 +1,43 @@
+/* Seamless folder tabs: equal height across both columns; the active tab matches .view's tinted canvas and bridges .steps' bottom border with no seam. */
+.step { position: relative; min-width: 0; display: grid; grid-template-rows: auto auto; align-content: start; gap: 0; min-height: 38px; padding: 5px 9px 5px; background-color: var(--surface); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(15, 23, 42, 0.025) 100%); border: 1.5px solid var(--border-strong); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; box-shadow: var(--tab-shade); text-align: left; cursor: pointer; }
+.step[hidden] { display: none; }
+#step-check { background-color: var(--warning-faint); border-color: var(--warning-line); }
+#step-check:hover:not([aria-selected="true"]), #step-check[aria-selected="true"] { background-color: var(--amber-soft); border-color: var(--warning-bar); }
+#step-fill { background-color: var(--brand-faint); border-color: var(--border-strong); }
+#step-fill:hover:not([aria-selected="true"]) { background-color: var(--surface-selected); border-color: var(--border-active); }
+.step[aria-selected="true"] { z-index: 1; margin-bottom: -1.5px; padding-bottom: 6.5px; background-color: var(--surface); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 65%); border-color: var(--border-card); box-shadow: var(--tab-shade-active); cursor: default; }
+.step[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1.5px; height: 3px; z-index: 1; pointer-events: none; background: var(--surface); }
+
+#step-check[aria-selected="true"]::after { background: var(--amber-soft); }
+#step-fill[aria-selected="true"] { background-color: var(--brand-soft); border-color: var(--brand); }
+#step-fill[aria-selected="true"]::after { background: var(--brand-soft); }
+.step-label { max-width: 100%; font-size: 13px; line-height: 1.25; font-weight: 500; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step[aria-selected="true"] .step-label { font-weight: 600; color: var(--ink-strong); }
+.step-note { max-width: 100%; font-size: 13px; line-height: 1.25; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step[data-state="done"] .step-note { color: var(--success-ink); }
+.step[data-state="warn"] .step-note { color: var(--amber); font-weight: 600; }
+.step[data-state="bad"] .step-note { color: var(--signal-dark); }
+
+.view { position: relative; flex: 1; min-height: 96px; overflow: auto; scrollbar-gutter: stable; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; grid-auto-rows: max-content; background: var(--canvas); }
+.view:has(#check-view:not([hidden])):not(:has(#settings:not([hidden]))) { background: var(--amber-soft); }
+.view:has(#page-view:not([hidden])):not(:has(#settings:not([hidden]))) { background: var(--brand-soft); }
+/* Canvas screen head (screen-view.jsx): elevated card on the view canvas, deduplicated when #owner-note is shown. */
+#screen-root { display: contents; }
+.screen-head { position: relative; margin: 6px 10px 0; padding: 10px 12px; display: grid; gap: 4px; background: var(--surface); border: 1.5px solid var(--border-card); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); }
+.screen-head:not([data-screen="start"]) { border-color: var(--brand); }
+.screen-head:has(#screen-eyebrow[data-tone="warn"]) { border-color: var(--warning-bar); }
+.screen-head:has(#screen-eyebrow[data-tone="bad"]) { border-color: var(--signal); }
+.screen-head:has(#screen-eyebrow[data-tone="good"]) { border-color: var(--success); }
+.screen-head:has(#screen-eyebrow[data-tone="ai"]) { border-color: var(--ai); }
+.screen-head > .help-link { position: absolute; top: 8px; right: 10px; }
+.view:has(#owner-note:not([hidden])) #screen-head[data-screen="owner"] { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; pointer-events: none; }
+.view:has(#owner-note:not([hidden])) #screen-head[data-screen="owner"] > .help-link { display: none; }
+.screen-eyebrow { padding-right: 30px; font: 600 13px/1.25 var(--font-sans); color: var(--ink-muted); }
+.screen-eyebrow[data-tone="blue"] { color: var(--brand); }
+.screen-eyebrow[data-tone="warn"] { color: var(--warning-ink); }
+.screen-eyebrow[data-tone="bad"] { color: var(--signal); }
+.screen-eyebrow[data-tone="good"] { color: var(--success); }
+.screen-eyebrow[data-tone="ai"] { color: var(--ai-ink); }
+.screen-head h2 { padding-right: 30px; font-size: 17px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; color: var(--ink-strong); text-wrap: balance; overflow-wrap: break-word; }
+.screen-lead { font-size: 13px; line-height: 1.4; color: var(--ink-secondary); text-wrap: pretty; overflow-wrap: anywhere; }
+.view:has(#screen-head:not([hidden])) :is(#feed-title, .feed-sub, #feed .help-link) { display: none; }

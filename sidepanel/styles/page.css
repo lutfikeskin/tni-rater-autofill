@@ -1,0 +1,92 @@
+/* Steps 2 and 3: the raters to open, the unit pickers, grouped Review, focused Need, and All answers */
+#review-all-root:empty,
+#review-root:empty,
+#feed-tools-root:not(:has(> :not([hidden]))) { display: none; }
+#feed-root { display: contents; }
+.waiting { margin: 6px 10px 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); }
+.rater-logos { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.rater-logo { display: inline-flex; align-items: center; padding: 5px 7px; margin: -5px -7px; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+.rater-logo:hover { background: var(--surface-sunken); }
+.rater-logos img { height: 14px; width: auto; display: block; }
+.pickers { margin: 6px 10px 0; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.pickers:empty { display: none; }
+.picker { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.picker label { flex: 0 0 auto; min-width: 52px; font-size: 13px; font-weight: 600; color: var(--ink-secondary); }
+.picker select, .opt-select select { flex: 1 1 0; width: 0; min-width: 0; max-width: 100%; min-height: 30px; padding: 2px 8px; font-size: 13px; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); }
+/* Unified Model 2 "This page" view: one borderless summary head (page menu / title, summary,
+   i key, ? help) over ONE white tabbed sheet (Needs | Worth a look | All + search) with Option B
+   Accent Bar + Inset Tray rows everywhere and an integrated sheet footer. */
+.feed { padding: 6px 10px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.feed-head { padding: 0 2px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+.feed-head-main { display: grid; gap: 1px; min-width: 0; }
+.feed-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.feed-title .eyebrow { flex: 0 1 auto; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-title > #key-btn:not([hidden]) { margin-left: auto; }
+.feed-title:not(:has(> #key-btn:not([hidden]))) > .help-link { margin-left: auto; }
+.feed-sub { font-size: 13px; line-height: 1.3; color: var(--ink-secondary); }
+.feed-sub-needs { color: var(--amber); font-weight: 600; }
+/* The earlier pages of this tab: a quiet menu in the title, "This page" first */
+.page-menu { flex: 0 1 auto; min-width: 0; max-width: 100%; height: 26px; padding: 0 4px 0 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-strong); font-size: 14px; font-weight: 600; cursor: pointer; }
+.page-menu:hover { background: rgba(255, 255, 255, 0.6); border-color: #c5d8ec; }
+.key-btn,
+.help-link {
+  flex: 0 0 auto;
+  min-width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid #c5d8ec;
+  border-radius: 999px;
+  background: var(--surface);
+  text-decoration: none;
+}
+.key-btn { padding: 0 6px; color: var(--brand); font: 600 13px/1 var(--font-sans); }
+/* The '?' on each view, opening the agent's guide at its section (help-link.jsx): compact circle in corner. */
+.help-link {
+  padding: 0 7px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+.help-link:hover { background: var(--surface-hover); color: var(--ink-strong); border-color: var(--border-control); }
+.key-btn:hover { background: var(--surface-hover); color: var(--brand-dark); border-color: var(--border-control); }
+.key-btn[aria-expanded="true"] { background: #f3f8fe; color: var(--brand-dark); border-color: var(--brand); }
+
+.feed-sheet { background: var(--surface); border: 1px solid #c5d8ec; border-radius: var(--radius-lg); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+/* Three segment tabs at the top of the sheet: Needs | Worth a look | All */
+.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 4px 4px 0; background: #f3f8fe; border-bottom: 1px solid #e6eef7; }
+.filters button { min-height: 30px; padding: 4px 4px; border: 0; border-bottom: 2px solid transparent; border-radius: 7px 7px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-muted); background: transparent; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; }
+.filters button:hover { color: var(--ink-strong); }
+.filters button[aria-pressed="true"] { color: var(--ink-strong); background: var(--surface); border-bottom-color: var(--brand); }
+.filters button[data-filter="needs"][aria-pressed="true"] { color: var(--amber); border-bottom-color: var(--mark-needs); }
+.filters .tab-cnt { font-weight: 500; opacity: 0.82; font-variant-numeric: tabular-nums; }
+.group-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; display: inline-block; }
+.group-dot.amber { background: var(--mark-needs); }
+.feed-search { padding: 6px 8px; background: #fafcfe; border-bottom: 1px solid #eef3f8; }
+.feed-search input { width: 100%; min-height: 28px; padding: 2px 8px; font-size: 13px; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-sm); }
+
+.past-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 7px 10px; background: #f3f8fe; border-bottom: 1px solid #e6eef7; }
+/* An earlier page's answers are read-only: their sources and See in intake stay. */
+.past .change, .past .mark-done, .past .mark-done-note, .past .vin-fix, .past .show-on-page, .past .opts, .past .opt-select, .past .change-slot, .past .row-say,
+.past .ai-slot, .past .ai-holder, .past .ai-orphan, .past .needs-head, .past .need-where, .past .need-note button { display: none; }
+.report-age { padding: 6px 10px; background: #fafcfe; border-bottom: 1px solid #eef3f8; font-size: 13px; color: var(--ink-muted); }
+.report { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 1px; }
+/* What a report says above its list (notes-view.jsx) is laid out as the report's own. */
+.report-head { display: contents; }
+.report > .issue, .report > .note-line, .report-head > .issue, .report-head > .note-line { margin: 6px 8px; }
+.report > .ai-holder:not(:empty) { margin: 6px 8px; padding: 6px 10px; background: #f8f5ff; border: 1px solid var(--ai-line); border-radius: var(--radius-md); }
+.report > .rows { margin-top: 0; }
+/* Sheet tab filters: Needs (open/pending + currently open settled), Worth a look, All (+ live search) */
+.report[data-filter="needs"] .row:not(.need),
+.report[data-filter="needs"] .row.need.resolved:not(.open) { display: none; }
+.report[data-filter="worth"] .row:not([data-worth="1"]) { display: none; }
+.report[data-filter="done"] .row.need:not(.resolved) { display: none; }
+#report .row[data-search-hide="1"] { display: none; }
+.note-line { font-size: 13px; color: var(--ink-secondary); text-wrap: pretty; }
+.feed-empty { padding: 14px 10px; text-align: center; font-size: 13px; color: var(--ink-muted); }
+.feed-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; background: #fafcfe; border-top: 1px solid #e6eef7; }
+.feed-tools:has(> #unmark[hidden]) { display: none; }
+.unmark { margin: 0; min-height: 24px; padding: 2px 0; text-align: left; text-decoration: none; font-weight: 500; color: var(--ink-muted); }
+.unmark:hover { color: var(--ink-strong); text-decoration: underline; text-underline-offset: 2px; }
+.feed-total { font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
