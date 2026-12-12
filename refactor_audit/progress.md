@@ -136,6 +136,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `dbce1c15` | Separate core storage and recovery from startup | 89,423 | 658,911 | 89,274 | 657,652 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `005c0f67` | Separate intake saving and reporting from loading | 89,433 | 659,110 | 89,284 | 657,851 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `195206a5` | Separate retained reports from live rendering | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `870328a1` | REVERTED — PDF session and reset split | 89,469 | 659,495 | 89,320 | 658,236 | 2,032 Node, 945/946 Vitest, 23 characterization. Defaults PDF failure case timed out. Hashes, typecheck, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1056,6 +1057,14 @@ draft that moved the comment tripped the project note check. The
 retained version passed the note check, 668 focused cases, typecheck
 and lint. All 476 names at 55 panel JS paths remained available. The
 remaining mutually dependent group fell from 12 to seven modules.
+
+The frozen agent-defaults failure test waits for the public pdf-view
+keepPdf function to be called. Importing the session implementation
+directly bypassed its interception even though the export remained.
+The draft above was reverted. The split's focused panel runs missed
+the defaults case in tests/replacement/logic. A separate diagnostic
+copy routing through the public PDF module passed all 51 targeted
+tests covering agent defaults and quote reset. No test was edited.
 
 ## Earlier goal
 
