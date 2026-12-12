@@ -66,6 +66,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `3a07a0fe` | Share report totals and type the answer-key replay rows | 88,637 | 651,709 | 88,488 | 650,450 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `cbae4a78` | Separate key validation and scoring from sheet preparation | 88,656 | 651,803 | 88,507 | 650,544 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `785c67d9` | Share saved decisions and offline form components | 88,634 | 651,769 | 88,485 | 650,510 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `6bbd623f` | Separate counted offline sheet styles, draft, editor and table | 88,668 | 654,764 | 88,519 | 653,505 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -422,6 +423,12 @@ Compared two disposable Chromium contexts offline using the original sheet from 
 The first browser comparison caught changed section C wording, and a frozen source check required retaining the existing model binding. Both were corrected in the temporary copy. All eight Chromium comparisons, three dialogs and the identical download passed after the split. Escaped three successive model payloads including marker text, replacement metacharacters and a closing script tag. No data crossed exports.
 
 Repeated disk reads made 26-cell generation 167% slower in a draft. The process now caches the static template on first use. Only a process restart picks up edits to the asset files. Review data is inserted afresh on each call. Across 21 alternating pairs of 35 warm calls, export time changed −47.88% for 26 cells and −1.76% for 1,056 cells. The first call still reads five files. The HTML is no longer byte-identical as source, but preserves its offline format, data and interactions.
+
+### Warehouse profile and column declarations
+
+Group the 38 profile fields once by source. Use the existing intake-profile field list and unit cap from `src/usage-schema.js`. Keep the order, two- and three-item column shapes, explicit null notes, SQL types and individual comments. Reuse the validated vehicle list and use the shared event type with optional premium fields. Removed the file-wide type opt-out.
+
+Checked all 13 tables, three views and 117 SQL statements against `2e7fb877`. Compared both row functions including serialized order for 201 synthetic batches, including empty, missing and malformed values and arrays of 0, 1, 49, 50, 51 and 100 units. All matched. In 21 alternating pairs on a 1,050-event fixture the derived rows took 0.45% longer and stored event rows 1.01% longer. All nine DuckDB and enrichment tests passed.
 
 ## Earlier goal
 
