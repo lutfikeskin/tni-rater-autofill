@@ -140,6 +140,9 @@ export const SERVER_HASH = crypto
   .update(fs.readFileSync(new URL('./service/export.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('./service/pages.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('./service/sessions.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/ai-summary.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/stats.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/reader.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('../src/usage-schema.js', import.meta.url)))
   .digest('hex')
   .slice(0, 12);

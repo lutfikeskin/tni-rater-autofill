@@ -3,17 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { Readable, pipeline } from 'node:stream';
+import { dayFiles } from './reader.mjs';
 import { logLine } from './respond.mjs';
 
 export function exportDays(eventsDir, req, res, url, { done, logged, started, route }) {
-  const dayFiles = () =>
-    fs
-      .readdirSync(eventsDir)
-      .filter((n) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(n))
-      .sort();
   if (url.pathname === '/v1/days') {
     return done(200, {
-      days: dayFiles().map((f) => ({
+      days: dayFiles(eventsDir).map((f) => ({
         day: f.slice(0, 10),
         bytes: fs.statSync(path.join(eventsDir, f)).size,
       })),
@@ -28,7 +24,7 @@ export function exportDays(eventsDir, req, res, url, { done, logged, started, ro
   // and gzipped for a client that accepts it. Each day is sent as it was when the export began
   // (today's file grows meanwhile), and x-export-bytes says how much that is, so a client can
   // tell an export cut off at a line's end from a whole one.
-  const days = dayFiles()
+  const days = dayFiles(eventsDir)
     .filter((f) => f.slice(0, 10) >= since && f.slice(0, 10) <= until)
     .map((f) => ({
       file: path.join(eventsDir, f),
