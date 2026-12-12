@@ -4,11 +4,16 @@ import { flushSync } from 'react-dom';
 import * as usage from '../../usage-log.js';
 import { $ } from '../core/controls.js';
 import { state } from '../core/state.js';
+import { sourcePlace } from '../../../src/intake-source.js';
+import { pdfPageSaid } from '../pdf/session.js';
+import { drawPdf, PDF_FOCUS_ZOOM } from '../pdf/canvas.js';
+
+const PDF_OPEN_ZOOM = 1;
 
 /**
  * @param {{
  *   showScreen: () => void,
- *   openDetails: () => void,
+ *   render: () => void,
  *   renderSections: () => void,
  *   renderSteps: () => void,
  *   scrollBehavior: () => ScrollBehavior,
@@ -16,7 +21,7 @@ import { state } from '../core/state.js';
  *   refreshAnswers: () => void
  * }} actions
  */
-export function recordNavigation({ showScreen, renderSteps, scrollBehavior, renderAiSettings, refreshAnswers, openDetails, renderSections }) {
+export function recordNavigation({ showScreen, renderSteps, scrollBehavior, renderAiSettings, refreshAnswers, render, renderSections }) {
   // Settings closed by Done, Escape or its button: focus on its button (showScreen).
   function closeSettings() {
     state.settingsOpen = false;
@@ -86,6 +91,42 @@ export function recordNavigation({ showScreen, renderSteps, scrollBehavior, rend
     if (filter === 'worth' || filter === 'all' || filter === 'done') refreshAnswers();
   }
 
+  // `target`: { path, from, label, kind: 'check' | 'filled' }, the record path to mark, or for a
+  // derived answer the paths it was worked out from (`from`, plan.js; intake-source.js); none for
+  // the whole PDF from its first page. Shown in a sheet over the panel, which pdf-sheet-view.jsx draws
+  // from what this and drawPdf say (state.pdfSheet); Back (or Escape) returns to where the agent was.
+  async function openPdf(target = null) {
+    const paths = [].concat(target?.from ?? target?.path ?? []);
+    const place = target ? sourcePlace(paths, state.intake) : null;
+    // An answer the agent corrected in the panel: the PDF still shows what the client wrote.
+    const kind = target?.kind === 'filled' && paths.some((p) => state.intake?.agentEdited?.includes(p)) ? 'edited'
+      : target?.kind === 'filled' && target.from ? 'derived' : target?.kind;
+    if (!state.pdf) state.pdfReturn = document.activeElement;
+    state.pdf = { page: place?.page ?? 0, zoom: place ? PDF_FOCUS_ZOOM : PDF_OPEN_ZOOM, pages: state.pdf?.pages ?? null, mark: place ? { ...target, kind, place } : null };
+    // The last PDF drawn stays hidden until this one is.
+    state.pdfSheet = {
+      ...state.pdfSheet,
+      title: place ? target.label : 'Intake PDF',
+      name: place ? `Intake${pdfPageSaid(place.page, ', page ')} · marked` : state.intake?.fileName ?? 'Intake PDF',
+      shown: 'loading',
+    };
+    flushSync(render);
+    $('pdf-scroll').scrollTo(0, 0);
+    $('pdf-back').focus();
+    await drawPdf({ focus: !!place });
+  }
+
+  // All client details: the drawer over the panel, from the button by the client's name or the row
+  // under the checks. Focus goes into it and back where it was when it closes.
+  function openDetails() {
+    if (!state.intake) return;
+    if (!state.detailsOpen) state.detailsReturn = document.activeElement;
+    state.detailsOpen = true;
+    render();
+    if (!$('details-view').contains(document.activeElement)) $('details-close').focus();
+  }
+
+
   // "Show in client details": the drawer opens at the field, which is focused and flashed. A field
   // hidden as empty, or in a folded section, is brought out first.
   function jumpTo(path) {
@@ -113,7 +154,7 @@ export function recordNavigation({ showScreen, renderSteps, scrollBehavior, rend
   }
 
   return {
-    closeSettings, decideLater, openKeyForm, openSettings, setAllAnswers,
+    closeSettings, decideLater, openKeyForm, openSettings, openPdf, openDetails, setAllAnswers,
     setChecksAll, setFilter, setView, jumpTo,
   };
 }

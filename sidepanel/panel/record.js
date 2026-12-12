@@ -16,7 +16,6 @@ import { pageOf } from './usage/watch.js';
 import { intakeEdited, noteStaleFills, renderDock, renderSite, renderSteps, scheduleLayout, scrollBehavior } from './coordinator.js';
 import { refreshAnswers } from './fill.js';
 import { applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlPrimaryEdited, reviewClaimsBox, reviewDriverGender } from './assistant.js';
-import { openDetails, openPdf } from './pdf/sheet.js';
 import { pdfAvailable, pdfPageSaid } from './pdf/session.js';
 import { flushSync } from 'react-dom';
 import { CHECKS } from './messages.js';
@@ -27,9 +26,9 @@ import { recordNavigation } from './record/navigation.js';
 import { releaseDiscardedForms, releaseUnitForms, renderPickers } from './record/units.js';
 
 const {
-  closeSettings, decideLater, openKeyForm, openSettings, setAllAnswers,
+  closeSettings, decideLater, openKeyForm, openSettings, openPdf, openDetails, setAllAnswers,
   setChecksAll, setFilter, setView, jumpTo,
-} = recordNavigation({ showScreen, renderSteps, scrollBehavior, renderAiSettings, refreshAnswers, openDetails, renderSections });
+} = recordNavigation({ showScreen, renderSteps, scrollBehavior, renderAiSettings, refreshAnswers, render, renderSections });
 
 // ---------------------------------------------------------------------------------------------
 // Rendering the client record
@@ -399,4 +398,4 @@ async function pickUnit(list, i) {
   scheduleLayout(pageOf(state.tab?.url), 'picked');
 }
 
-export { agentEdit, checkShown, closeSettings, decideLater, firstView, jumpTo, openKeyForm, openSettings, pickUnit, releaseDiscardedForms, render, renderPickers, renderSections, renderWarnings, setAllAnswers, setChecksAll, setFilter, setView, showEmpty, showScreen, toggleDone };
+export { agentEdit, checkShown, closeSettings, decideLater, firstView, jumpTo, openKeyForm, openSettings, openPdf, openDetails, pickUnit, releaseDiscardedForms, render, renderPickers, renderSections, renderWarnings, setAllAnswers, setChecksAll, setFilter, setView, showEmpty, showScreen, toggleDone };
