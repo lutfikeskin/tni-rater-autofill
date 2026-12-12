@@ -9,6 +9,10 @@ old line numbers describe `537e3693`. The maintainer subsequently approved the
 317 proposed retirements, unused setup and the empty update-ready file.
 See [the deletion ledger](retirements.tsv) and [evidence](dead_code.md).
 
+The [carrier test mapping addendum](test_mapping_carriers.md) is pending
+approval. The 18 new cases passed on original production code and were frozen
+at `54a44db1`. Both original checks are still active.
+
 The original baseline is preserved. The revised scope excludes precisely the six
 frozen mock scripts listed in [the extra manifest](replacement-hashes.sha256).
 Subtract their rows from [the recorded measurements](baseline/measure/files.csv)
@@ -18,8 +22,9 @@ The 50% target is 44,528 lines. At exactly that reduction the token cap is
 393,058. A larger line reduction requires a correspondingly larger token reduction.
 
 The [freeze check](check-frozen.sh) checks original hashes and the two approved
-test discovery changes separately. All replacement tests and their helpers are
-frozen at `157175d4`. The surviving bytes in the nine affected paths and the
+test discovery changes separately. The first 664 replacement cases and their
+helpers are frozen at `157175d4`. The additional carrier cases and helpers have
+their own [manifest](carrier-replacements.sha256). The surviving bytes in the nine affected paths and the
 deletion ledger are anchored to `54fad500`. The original baseline is intact.
 
 ## Historical baseline

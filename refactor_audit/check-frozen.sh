@@ -44,3 +44,8 @@ shasum -a 256 -c --quiet refactor_audit/retained-hashes.sha256
 git diff --exit-code --stat HEAD -- test tests/replacement "${configs[@]}" "${mocks[@]}" \
   .github tsconfig.json .oxlintrc.json package.json "$manifest" refactor_audit/*sha256 \
   refactor_audit/retirements.tsv refactor_audit/test-discovery.patch
+
+# Additional cases verified against the original code before any carrier test retirement.
+git diff --exit-code --stat 54a44db1f58b163a7e10642a0eac125216d253ce -- \
+  tests/replacement/carriers refactor_audit/carrier-replacements.sha256
+shasum -a 256 -c --quiet refactor_audit/carrier-replacements.sha256

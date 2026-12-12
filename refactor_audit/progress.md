@@ -51,6 +51,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `68abbd9f` | Separate usage summaries, matching and validation | 88,712 | 652,221 | 88,563 | 650,962 | 2,981 passed, frozen check, types and lint passed. Additional skill drift check flagged the comment review guidance for src/usage.js. |
 | `837f5692` | Update fingerprint documentation | 88,712 | 652,221 | 88,563 | 650,962 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `ab2d0297` | Shared answer reconstruction and learner decisions | 88,680 | 651,811 | 88,531 | 650,552 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `54a44db1` | Freeze 18 carrier cases while keeping both original checks | 88,680 | 651,811 | 88,531 | 650,552 | 2,999 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -276,6 +277,28 @@ filter, support and threshold gave identical JSON including order. The sample
 covers all seven suggestion families and undecided questions. Median elapsed
 time was 7.35 ms before and 7.18 ms after in 25 alternating pairs after six
 warmups. The 84 focused tests passed.
+
+### Carrier tests awaiting approval
+
+The [mapping addendum](test_mapping_carriers.md) covers one provenance case
+and the commercial list assertion inside a package case. Original files, CI
+and prior manifests are unchanged. The extra manifest matches both the
+original-code run and the frozen commit. The additional check uses both Git
+and SHA-256, leaving all previous checks intact.
+
+At `54a44db1` the suite comprised 2,033 Node cases, 943 Vitest cases and
+23 characterization cases. The packaged extension passed the standard,
+advanced-defaults and store ZIP runs. All 109 Luna checks passed. Both
+Progressive replays matched each of the nine original layout results,
+including 670 fills and 21 failed field fills across 895 questions per mode.
+The harness found no regressions. The failures already appear in the
+[original replay](baseline/e2e/e2e-fixtures.log) and
+[renumbered replay](baseline/e2e/e2e-fixtures-renumber.log).
+
+The accompanying mapping and freeze check commit changes only audit files.
+Its comparison point is the same 88,680 lines and 651,811 tokens locally
+(88,531 and 650,552 tracked). Compare the two measured files.csv outputs
+byte for byte after that commit.
 
 ## Earlier goal
 
