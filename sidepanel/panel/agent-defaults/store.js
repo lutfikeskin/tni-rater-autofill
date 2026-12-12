@@ -34,7 +34,8 @@ import { CARRIERS } from '../../../src/carriers.js';
 import { STANDARD_IDS } from '../../../src/standards.js';
 import * as usage from '../../usage-log.js';
 import { inExtension } from '../env.js';
-import { logCrash, state } from '../core.js';
+import { state } from '../core/state.js';
+import { logCrash } from '../core/recovery.js';
 
 /** @import { DefaultChoice, DefaultsProfile, StoredLocal } from '../../../types.js' */
 

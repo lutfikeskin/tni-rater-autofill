@@ -40,7 +40,8 @@
 import { carrierForUrl } from '../../src/carriers.js';
 import { productOf } from '../../src/products.js';
 import * as usage from '../usage-log.js';
-import { state, store } from './core.js';
+import { state } from './core/state.js';
+import { store } from './core/storage.js';
 
 const KEY = 'quoteOwners';
 

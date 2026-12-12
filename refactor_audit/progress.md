@@ -132,6 +132,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `7f1e19b6` | REVERTED — isolate kit calls | 89,361 | 658,600 | 89,212 | 657,341 | 2,032 Node, 945/946 Vitest, 23 characterization. Intake switch timed out. Frozen check, types, lint, skill drift, package and all 11 browser jobs passed |
 | `f2374f9c` | Restore previous kit path and preserve timeout evidence | 89,357 | 658,560 | 89,208 | 657,301 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `66f4e405` | Compute both intake fingerprints concurrently | 89,361 | 658,574 | 89,212 | 657,315 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `bd662fce` | Share the page-kit build check and missing-frame retry | 89,351 | 658,518 | 89,202 | 657,259 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -989,6 +990,25 @@ The 668 focused checks passed. Typecheck and lint passed again after
 typing the retry callback to preserve its result. In a separate combined
 draft with the independent hashes and core split, 651 focused Node and
 764 panel cases passed. The checks for this commit run on its own tree.
+
+### Panel storage and recovery
+
+The core entry now handles initialization and fill holds. It retains all
+existing imports for callers via explicit re-exports. Seven modules own
+session and local storage, migration and error reporting, the quote
+journal, completed fill reports, pending AI decisions, snapshot identity
+and reconciliation of rejected answers. Quote ownership and defaults
+now depend directly on their state and storage or error handlers.
+
+The original migration failure path still logs only the version when
+known and the error name. The rejection result explicitly has no failed
+version, so the unchecked wildcard cast can go. A sorted comparison of
+moved implementation lines found no other executable changes outside
+imports and exports. The storage queue and session identity checks stay
+together. The entry is 128 formatted code lines, storage is the largest
+part at 385. All 410 original named exports across 43 panel JS modules
+were present, 668 focused tests passed and typecheck and lint passed.
+The panel's mutually dependent group has 12 members, down from 13.
 
 ## Earlier goal
 
