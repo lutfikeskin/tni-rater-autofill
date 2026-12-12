@@ -29,6 +29,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `74df7ce3` | Revert to the tree at ddf68d13 | 89,169 | 656,169 | 89,020 | 654,910 | 2,981 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `af540a02` | REVERTED — explicit intake reads | 88,901 | 654,247 | 88,752 | 652,988 | Frozen check passed, 2,033 Node passed, 924 Vitest passed, one focus failure. Suite stopped there. Package, 11 browser jobs and drift passed. |
 | `ea67fdb8` | Restore the tree at ddf68d13 | 89,169 | 656,169 | 89,020 | 654,910 | 2,981 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `fe0ccb1b` | Unify model requests and UTC counters | 89,052 | 655,425 | 88,903 | 654,166 | 2,981 passed, frozen check, types and lint passed. Skill drift flagged the server launch example. |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -59,6 +60,15 @@ the browser jobs to avoid resource contention. No retry, test change or
 configuration change was added. The temporary driver printed a shell error
 after the failed run's final skill check because its schedule was edited
 while it was running. Individual exit codes for all jobs were already recorded.
+
+The server request change preserved all 43 existing server exports and
+matched daily counter files byte for byte. Using a local fake provider and
+a temporary directory per instance, 17 alternating pairs of five HTTP
+requests after four warmups measured +3.36% on Luna and −2.37% on Decisions.
+Larger synthetic batches hit the existing Decisions request limit and were
+discarded. No limits were changed. The drift report identified the tracked
+verification guide through its mention of `npm run server`. Its new example
+covers local verification of both independently metered routes.
 
 Browser evidence lives under the ignored
 `reviews/verify-tni-rater/2026-12-12-<short-commit>/` folders. Each carrier

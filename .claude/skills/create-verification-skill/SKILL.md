@@ -10,6 +10,14 @@ Every serious project needs a scripted way to drive the real app and prove behav
 
 **In this repository** the extension already has one: [verify-tni-rater](../verify-tni-rater/SKILL.md). Keep it current with `/maintain-verification-skill` instead of generating a second. Generate a new one only for another surface (the control center, `npm run cc`; the collection server, `npm run server`). Whatever it drives: never the human's own Chrome profile, never a live carrier site unless the human asked for a live quote, and never bind, buy, submit, order reports or sign. `npm test` checks every `verify-*` skill's feature map against the entry contract below (`test/agent-rules.test.mjs`).
 
+For the collection server, use an empty temporary `DATA_DIR`, loopback
+`HOST=127.0.0.1` and `PORT=0`. Read the assigned port from the startup log
+and check `GET /v1/health` before sending synthetic events. To verify the
+Luna and Decisions proxies, run `node --test test/server.test.mjs`.
+It creates local instances with a stand-in provider. Check each route's
+own limits, error responses and daily counts across restarts. Keep real
+provider credentials and the live event directory out of the exercise.
+
 ## 1. Interview the repo, not the user
 
 Answer these from the codebase and only ask the user what you cannot observe:
