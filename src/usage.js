@@ -251,19 +251,29 @@ const stepOf = (step, redact) => (step ? { step: redact(String(step)).slice(0, S
 // (test/usage.test.mjs checks the import graph), since each one changes the answers a fill puts on
 // the page.
 export const RULE_FILES = ['src/normalize.js', 'src/rules.js', 'src/plan.js', 'src/schema.js', 'src/util.js', 'src/standards.js', 'src/carriers.js', 'src/carriers/progressive.js', 'src/carriers/amwins.js', 'src/carriers/geico.js', 'src/resolution.js', 'src/answers/classes.js', 'src/answers/state.js', 'src/answers/vehicles.js', 'src/answers/insurance.js', 'src/answers/owner.js', 'src/answers/filings.js', 'src/answers/claims.js', 'src/answers/courses.js', 'src/answers/contact.js', 'src/quote-state.js', 'src/states.js', 'src/shared/parse.js', 'src/shared/address.js', 'src/shared/record-paths.js', 'src/carriers/geico-pa.js', 'src/carriers/progressive-pa.js', 'src/products/personal-auto/answers.js'];
+// Only an entry names a carrier. Private modules below it share its fingerprint.
+export const RULE_CARRIERS = RULE_FILES.filter((file) => /^src\/carriers\/[^/]+\.js$/.test(file))
+  .map((file) => file.slice('src/carriers/'.length, -'.js'.length));
+
+/** @param {string} id */
+export function carrierRuleModules(id) {
+  const root = `src/carriers/${id}`;
+  const parts = RULE_FILES.filter((file) => file.startsWith(root + '/'));
+  return [root + '.js', ...parts.sort()];
+}
+
 // One carrier's own fingerprint (`carrierRules` on fill_run and fill_error; audit 2026-11-07,
-// CARR-14): the shared rule files (RULE_FILES but the carriers' modules), that carrier's module,
+// CARR-14): the shared rule files (RULE_FILES but the carriers' modules), that carrier's own modules,
 // and its page adapter (`pageAdapter`) when it declares one, which decides the field keys and
 // matching. A change to GEICO's rules leaves Progressive's and AmWINS' as they were, so a review
 // can group quotes by the carrier's mapping in force; `rules` still covers every carrier.
-export const RULE_CARRIERS = RULE_FILES.filter((f) => f.startsWith('src/carriers/')).map((f) => f.slice('src/carriers/'.length, -'.js'.length));
 /** @param {string | { id: string, pageAdapter?: string }} carrier @returns {string[]} */
 export const carrierRuleFiles = (carrier) => {
   /** @type {{ id: string, pageAdapter?: string }} */
   const config = typeof carrier === 'string' ? CARRIERS.find((c) => c.id === carrier) ?? { id: carrier } : carrier;
   return [
     ...RULE_FILES.filter((f) => !f.startsWith('src/carriers/')),
-    `src/carriers/${config.id}.js`,
+    ...carrierRuleModules(config.id),
     ...(config.pageAdapter ? [config.pageAdapter] : []),
   ];
 };

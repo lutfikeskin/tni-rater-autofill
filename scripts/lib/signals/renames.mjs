@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { carrierRuleModules } from '../../../src/usage.js';
 import { receivedAt } from '../daily.mjs';
 import { isRenameShape } from '../../../src/kit/rename-shape.js';
 import { pageOf } from './keys.mjs';
@@ -49,41 +50,14 @@ export function renamesToReview(runs, { root = REPO } = {}) {
       found.set(key, c);
     }
   }
-  const files = new Map();
-  const carrierFile = (carrier) => {
-    if (!files.has(carrier)) {
-      const file = `src/carriers/${carrier}.js`;
-      try {
-        files.set(carrier, {
-          file,
-          lines: fs.readFileSync(path.join(root, file), 'utf8').split('\n'),
-        });
-      } catch {
-        files.set(carrier, null);
-      }
-    }
-    return files.get(carrier);
-  };
+  const indexes = new Map();
   return [...found.values()]
     .map((c) => {
-      const src = carrierFile(String(c.carrier ?? '').replace(/[^\w-]/g, ''));
-      const comment = (l) => /^\s*(\/\/|\*|\/\*)/.test(l);
-      const fieldOf = (l) => (comment(l) ? undefined : /\bfield:\s*(['"])(.*?)\1/.exec(l)?.[2]);
-      // The rules naming the field, comment lines left out. A rule's page is set elsewhere in the file,
-      // so the page can't narrow them: several matches are said, and the first is shown.
-      const hits = src ? src.lines.flatMap((l, i) => (fieldOf(l) === c.field ? [i] : [])) : [];
-      const at = hits.length ? hits[0] : -1;
-      // A rule that has aliases already (on its line or the next two) gets the new name added to them.
-      const next =
-        at < 0 ? -1 : src.lines.slice(at + 1, at + 3).findIndex((l) => /\bfield:|^\s*\{/.test(l));
-      const own = at < 0 ? [] : src.lines.slice(at, next < 0 ? at + 3 : at + 1 + next);
-      const have =
-        at < 0
-          ? null
-          : (own
-              .join(' ')
-              .match(/fieldAliases:\s*\[([^\]]*)\]/)?.[1]
-              .trim() ?? null);
+      const id = String(c.carrier ?? '').replace(/[^\w-]/g, '');
+      if (!indexes.has(id)) indexes.set(id, ruleIndex(root, id));
+      const fields = indexes.get(id);
+      const hits = fields.get(c.field) ?? [];
+      const have = hits.length ? aliasesAt(hits[0]) : null;
       const quoted = c.now && !c.shape && /^[\w.]+$/.test(c.now) ? `'${c.now}'` : null;
       const aliased = Boolean(
         quoted &&
@@ -91,19 +65,18 @@ export function renamesToReview(runs, { root = REPO } = {}) {
           have.split(',').some((a) => a.trim() === quoted || a.trim() === `"${c.now}"`),
       );
       // A new name that is another rule's own field is a different question, not a rename.
-      const other =
-        c.now && !c.shape && src ? src.lines.findIndex((l) => fieldOf(l) === c.now) : -1;
+      const other = c.now && !c.shape ? fields.get(c.now)?.[0] : null;
       const { shapes, ...rest } = c;
       return {
         ...rest,
         installs: c.installs.size,
         shapes: shapes.size,
-        rule: at < 0 ? null : `${src.file}:${at + 1}`,
+        rule: hits[0]?.location ?? null,
         ruleMatches: hits.length,
         aliased,
-        otherRule: other < 0 ? null : `${src.file}:${other + 1}`,
+        otherRule: other?.location ?? null,
         alias:
-          quoted && !aliased && other < 0
+          quoted && !aliased && !other
             ? `fieldAliases: [${have ? `${have}, ` : ''}${quoted}]`
             : null,
       };
@@ -112,4 +85,40 @@ export function renamesToReview(runs, { root = REPO } = {}) {
       (a, b) =>
         b.installs - a.installs || b.runs - a.runs || String(a.field).localeCompare(b.field),
     );
+}
+
+// Keep matches in registry and source order. A page can be set outside the rule,
+// so the report counts every match and points to the first one.
+function ruleIndex(root, carrier) {
+  const fields = new Map();
+  for (const file of carrierRuleModules(carrier)) {
+    let lines;
+    try {
+      lines = fs.readFileSync(path.join(root, file), 'utf8').split('\n');
+    } catch {
+      // A historical or partial checkout may lack this module.
+      continue;
+    }
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (!line.includes('field:')) continue;
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) continue;
+      const field = /\bfield:\s*(['"])(.*?)\1/.exec(line)?.[2];
+      if (field === undefined) continue;
+      const hits = fields.get(field) ?? [];
+      hits.push({ location: `${file}:${i + 1}`, lines, at: i });
+      fields.set(field, hits);
+    }
+  }
+  return fields;
+}
+
+// Look on this line and up to two more, stopping before the next rule.
+function aliasesAt({ lines, at }) {
+  const next = lines.slice(at + 1, at + 3).findIndex((l) => /\bfield:|^\s*\{/.test(l));
+  const own = lines.slice(at, next < 0 ? at + 3 : at + 1 + next);
+  return own
+    .join(' ')
+    .match(/fieldAliases:\s*\[([^\]]*)\]/)?.[1]
+    .trim();
 }

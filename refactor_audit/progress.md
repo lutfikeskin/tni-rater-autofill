@@ -53,6 +53,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `ab2d0297` | Shared answer reconstruction and learner decisions | 88,680 | 651,811 | 88,531 | 650,552 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `54a44db1` | Freeze 18 carrier cases while keeping both original checks | 88,680 | 651,811 | 88,531 | 650,552 | 2,999 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `4e2f2b32` | Enforce the additional freeze and publish the carrier mapping | 88,680 | 651,811 | 88,531 | 650,552 | 2,999 passed, frozen check, types, lint, skill drift passed |
+| `d3fa268c` | Apply approved carrier test replacements | 88,680 | 651,811 | 88,531 | 650,552 | 2,998 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -309,6 +310,23 @@ remaining Node cases in those files passed, as did all 18 replacements and
 the original field perturbation check. The original manifest is unchanged.
 The hash check now also reconstructs the retained test files from the verified
 original blobs using only the approved ranges.
+
+### Ownership of private carrier files
+
+Only root entry files identify carriers. The private module list now supplies
+both the package fingerprint and the weekly report's source lookup. Both
+consumers visit the entry first and private files in lexical order. The
+existing filesystem read fallback stays limited to reading a missing or
+unreadable source, one file at a time. No code moves between carriers here.
+
+Before any module move, the build fingerprint and all five carrier hashes
+matched the previous checkout. The weekly report matched 300 rename results
+on the real repository and 300 with no source tree, including aliases,
+conflicts, multiplicity and exact source locations. Eager alias extraction
+cost 27% extra for one field, so only requested fields are parsed for aliases.
+Across 25 alternating pairs after six warmups the final median changes were
+−2.7%, −66.2% and −94.8% for one, five and 50 requests respectively.
+101 targeted Node and 18 carrier replacement cases passed.
 
 ## Earlier goal
 
