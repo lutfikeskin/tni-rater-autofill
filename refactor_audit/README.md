@@ -1,5 +1,25 @@
 # Halve-LOC refactor audit
 
+## Current review
+
+Start with [the Phase 1 test mapping](test_mapping.md). The revised goal requires
+review of that mapping before retiring any tests, then a separate architecture review.
+The inventory and architecture study below belong to the earlier goal.
+
+The original baseline is preserved. The revised scope excludes precisely the six
+frozen mock scripts listed in [the extra manifest](replacement-hashes.sha256).
+Subtract their rows from [the recorded measurements](baseline/measure/files.csv)
+on both sides of a comparison. This leaves 269 baseline files, 89,056 code lines
+and 655,098 tokens. The raw measurement command still reports those six scripts.
+The 50% target is 44,528 lines. At exactly that reduction the token cap is
+393,058. A larger line reduction requires a correspondingly larger token reduction.
+
+The [freeze check](check-frozen.sh) checks original hashes and the two approved
+test discovery changes separately. All replacement tests and their helpers are
+frozen at `157175d4`. No original test has been retired.
+
+## Historical baseline
+
 The record of the "cut production code by half" refactor on branch `refactor/halve-loc`: how the
 code is measured, the baseline, what the tests pin, and the progress log.
 
