@@ -112,6 +112,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `bd1c970f` | Restore original evaluator and four-section guide | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `735f9968` | Share provider scoring and case validation with offline guide | 89,040 | 656,448 | 88,891 | 655,189 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `35387122` | Separate evaluation modules and keep original CLI imports | 89,088 | 656,623 | 88,939 | 655,364 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `492d6e34` | Share personal auto field reads and vehicle answers | 89,067 | 656,451 | 88,918 | 655,192 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -703,6 +704,14 @@ All 1,058 reads matched, inputs stayed unchanged and both public splitters
 matched on the edge-case set. On 21 alternating measured pairs after four
 warmups, median time per read fell from 49.33 to 44.83 microseconds.
 All 14 focused tests passed.
+
+All 11 browser jobs passed for `492d6e34`. Both Progressive fixture runs
+matched all nine original layouts (670 of 895 filled, 21 failed fields in
+each original and current run). In the split, the public reader assembles
+the applicant and policy. Separate modules handle form access, driver rows
+and discounts, and vehicle rows and liens. The same 1,058 comparisons passed
+with median 45.84 vs 50.06 microseconds. The TNI middle initial decision
+stays with the driver reader and is referenced at the original entry point.
 
 ## Earlier goal
 
