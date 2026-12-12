@@ -33,22 +33,6 @@ panelStore.subscribe((stateNow) => {
   }
 });
 
-/** @type {(id: string) => any} */
-const $ = (id) => document.getElementById(id);
-/**
- * A filling switch: what Settings says (state.switches), else its box (the test harnesses' vm has
- * only boxes), else its default as Settings draws it: Replace answers off, every other one on.
- * @param {keyof import('../../types.js').PanelSwitches} name
- * @param {string} domId
- * @returns {boolean}
- */
-function switchOn(name, domId) {
-  if (typeof state.switches?.[name] === 'boolean') return state.switches[name];
-  const box = /** @type {HTMLInputElement | null} */ ($(domId));
-  if (typeof box?.checked === 'boolean') return box.checked;
-  return name !== 'overwrite';
-}
-
 onPlanRuleError((error, at) => logCrash(error, 'plan', at));
 // A plan for the intake on screen marks the answers that read the agent's corrections (planFor).
 onPlanEdits((record) => (state.intake?.record === record ? [...(state.intake.agentEdited ?? []), ...(state.intake.agentDerived ?? [])] : []));
@@ -104,7 +88,8 @@ function storageSaid(err) {
   if (err?.name !== STORAGE_SAID) throw err;
 }
 
-export { $, storageSaid, FILLS_HELD_NOTE, fillsHeld, holdFills, releaseFills, switchOn };
+export { storageSaid, FILLS_HELD_NOTE, fillsHeld, holdFills, releaseFills };
+export { $, switchOn } from './core/controls.js';
 export { forgetKeptReports, keepReport, restoreReports } from './core/completion.js';
 export { framesReady, noteFrameTimeout, whenFrameLate } from './core/frames.js';
 export { forgetJournals, keepJournal, restoreJournal } from './core/journal.js';

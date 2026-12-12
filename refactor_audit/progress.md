@@ -133,6 +133,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `f2374f9c` | Restore previous kit path and preserve timeout evidence | 89,357 | 658,560 | 89,208 | 657,301 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `66f4e405` | Compute both intake fingerprints concurrently | 89,361 | 658,574 | 89,212 | 657,315 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `bd662fce` | Share the page-kit build check and missing-frame retry | 89,351 | 658,518 | 89,202 | 657,259 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `dbce1c15` | Separate core storage and recovery from startup | 89,423 | 658,911 | 89,274 | 657,652 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1009,6 +1010,22 @@ together. The entry is 128 formatted code lines, storage is the largest
 part at 385. All 410 original named exports across 43 panel JS modules
 were present, 668 focused tests passed and typecheck and lint passed.
 The panel's mutually dependent group has 12 members, down from 13.
+
+### Intake persistence and reporting
+
+Edits, fills and AI settings now import the save or logging functions
+they use directly. None of those functions imports the PDF loader. The
+retained-work hold and day-old comparison stay with the write, and the
+profile timer remains a live binding. The profile reads switches from
+the same DOM helper extracted from core, including its original JSDoc
+annotation. The helper serves many control types. A draft narrowing it
+to HTMLElement failed 30 DOM type checks and was discarded.
+
+Anonymous view IDs and problem context now share coordinator/views.js.
+The original named exports remain at their previous paths. Compared all
+460 names in 50 pre-existing panel JS files. The preflight passed 674
+tests, typecheck and lint. Splitting the controls at the same boundary
+keeps the new profile module out of the existing dependency cycle.
 
 ## Earlier goal
 

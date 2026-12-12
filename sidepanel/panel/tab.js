@@ -4,7 +4,7 @@ import { carrierForUrl, raterOrigins } from '../../src/carriers.js';
 import { productOf } from '../../src/products.js';
 import { inExtension, popped } from './env.js';
 import { restoreAgentKeys, restoreDoneActions, restoreJournal, restoreReports, retireAiOrigins, state } from './core.js';
-import { firstUnits } from './intake.js';
+import { firstUnits } from './core/state.js';
 import { renderPickers } from './record.js';
 import { ensureRecorder, flushPendingTextChanges, pageOf } from './usage.js';
 import { issueSaid, renderSite, scheduleLayout, seedQuoteState } from './coordinator.js';

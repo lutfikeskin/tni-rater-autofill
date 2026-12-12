@@ -15,8 +15,10 @@ import { notePremium, premiumHere } from '../../src/premium.js';
 import { isStandard } from '../../src/resolution.js';
 import * as usage from '../usage-log.js';
 import { inExtension, popped } from './env.js';
-import { $, forgetKeptReports, keepJournal, noteFrameTimeout, persistAgentKeys, persistDoneActions, persistUnitForms, retireAiOrigins, state, store, switchOn } from './core.js';
-import { firstUnits, save } from './intake.js';
+import { $, forgetKeptReports, keepJournal, noteFrameTimeout, persistAgentKeys, persistDoneActions, persistUnitForms, retireAiOrigins, state, switchOn } from './core.js';
+import { firstUnits } from './core/state.js';
+import { save } from './intake/save.js';
+import { resetViews, viewOf } from './coordinator/views.js';
 import { checkShown, renderPickers, renderWarnings, showScreen } from './record.js';
 import { pageOf, tellRecorder } from './usage/watch.js';
 import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pickListItem, renderReport, resumeHeldFill, runKit, worldFor } from './fill.js';
@@ -44,33 +46,6 @@ import { bindQuoteTab, portalHold, quoteOwnerIssue } from './quote-owner.js';
 
 // Automatic fills only run on the carrier's quote pages (never e.g. its quote-search page).
 const onQuotePage = () => !!state.tab?.carrier && (!state.tab.carrier.autoFillUrl || state.tab.carrier.autoFillUrl.test(state.tab.url ?? ''));
-
-// A step counts as continued per page, and on a page about one vehicle or driver (Progressive's
-// Add Vehicle, Add Driver) per active vehicle/driver: Add Vehicle looks the same for every
-// vehicle, and the next vehicle's page is a new step, not the agent going back. Other pages stay
-// quote-wide, so changing a picker never makes a page the agent left new again.
-// Which tab and vehicle/driver an event was on, without naming either: the tab's order in this
-// quote and, on a page about one vehicle or driver, its number (t1, t2:v0, t1:d1). Reviews use
-// it to keep two quote tabs, or two vehicles, apart (scripts/lib/transitions.mjs).
-function viewOf(tabId, page, carrier = state.tab?.carrier) {
-  if (!Number.isInteger(tabId)) return undefined;
-  if (!state.viewTabs.has(tabId)) {
-    state.viewTabs.set(tabId, state.viewTabs.size + 1);
-    saveViews();
-  }
-  const entity = stepScope(page, carrier, state.active, tabStep(carrier, tabId)).split('|')[1];
-  return `t${state.viewTabs.get(tabId)}${entity ? `:${entity}` : ''}`;
-}
-
-// Kept with the quote's session (in session storage, like the intake), so a panel that's closed
-// and opened again numbers the quote's tabs as before, and a new quote starts from t1.
-function saveViews() {
-  store.set('views', { session: usage.currentSession()?.id ?? null, tabs: [...state.viewTabs] })?.catch?.(() => {});
-}
-function resetViews() {
-  state.viewTabs = new Map();
-  saveViews();
-}
 
 // `active`: the vehicle, driver and trailer the fill's plan is for (fillContext), which the agent's
 // picker may have left since. `unitsListed`: the unit list on screen holds every intake unit

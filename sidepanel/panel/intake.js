@@ -8,23 +8,24 @@ import { rederive } from '../../src/product-parts.js';
 import { readIntake } from '../../src/intake-forms.js';
 import { mergeStandardizedAddress, streetLine } from '../../src/shared/address.js';
 import { verifyAddress } from '../../src/shared/address-verify.js';
-import { KEPT_WORK_PREFIX, checksOn, keptFresh, keptWorkOf } from '../../src/kept-work.js';
-import { get, set } from '../../src/shared/record-paths.js';
+import { KEPT_WORK_PREFIX, checksOn, keptFresh } from '../../src/kept-work.js';
+import { set } from '../../src/shared/record-paths.js';
 import { ownerDrivesAnswered } from '../../src/answers/owner.js';
-import { redactionTerms } from '../../src/plan.js';
-import { intakeSummary, intakeProfile, agentSettingsEvent, platformOf, redactor } from '../../src/usage.js';
+import { intakeSummary, platformOf } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { firstUnits } from './core/state.js';
-import { $, discardAiSuggestions, doneRestored, fillsHeld, persistAiPending, pruneAgentRecords, restoreAiPending, state, store, switchOn, testIntakes, forgetKeptWork, keptWorkCleared, keptWorkLocal, forgetJournals } from './core.js';
+import { holdKeptWork, keptHeld, save } from './intake/save.js';
+import { logProfile, logSettings, profileTimer } from './intake/profile.js';
+import { $, discardAiSuggestions, doneRestored, fillsHeld, persistAiPending, pruneAgentRecords, restoreAiPending, state, store, testIntakes, forgetKeptWork, keptWorkCleared, keptWorkLocal, forgetJournals } from './core.js';
 import { changedFromRead, firstView, render } from './record.js';
 import { refreshTab } from './tab.js';
 import { flushPendingTextChanges } from './usage.js';
-import { cancelLayouts, dropReports, holdLayouts, resetViews, stopFillFirst, viewOf } from './coordinator.js';
+import { cancelLayouts, dropReports, holdLayouts, resetViews, stopFillFirst } from './coordinator.js';
 import { stopRecording } from './dev-recording.js';
 import { ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, reviewIntake } from './assistant.js';
 import { uploadNow } from './usage-panel.js';
 import { clientNote, keepPdf, workSaid } from './pdf-view.js';
-import { quoteStarting, refreshDefaults, settingsDefaults } from './agent-defaults/store.js';
+import { quoteStarting, refreshDefaults } from './agent-defaults/store.js';
 import { settleQuoteEntries } from './quote-owner.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -172,59 +173,6 @@ async function loadFile(file, { reset = false } = {}) {
   }
 }
 
-// What a problem report is about: the tab's vehicle, driver or trailer (`view`), and the last fill
-// on that tab and page within half an hour (its `run`, `step`, what held Continue, and how long ago
-// in seconds), so the review joins the agent's words to what the fill did.
-function problemContext(tab, page) {
-  if (!tab?.id || !page || !state.intake) return {};
-  const last = state.lastRuns?.get(`${tab.id}|${page}`);
-  const fresh = last && Date.now() - last.at <= 30 * 60 * 1000;
-  return {
-    ...(tab.carrier ? { view: viewOf(tab.id, page, tab.carrier) } : {}),
-    ...(fresh ? { run: last.run, ...(last.step ? { step: last.step } : {}), blockerList: last.blockers, since: Math.round((Date.now() - last.at) / 1000) } : {}),
-  };
-}
-
-// The agent's settings, logged whole: when an intake is loaded, when the panel opens on a saved
-// one, and when one changes (agentSettingsEvent). Practice pages are no exception: settings
-// belong to the agent, not to a page.
-// A change with no intake and session open belongs to no quote, so it is not logged. A failure
-// here must never reach the caller: the handlers do not await it.
-async function logSettings(reason, changed) {
-  try {
-    if (reason === 'changed' && !(state.intake && usage.currentSession())) return;
-    // As in force: a setting the agent never touched is the organization's policy's.
-    const saved = await usage.settingsWithPolicy();
-    // agent defaults: the quote's own defaults once the agent answered whose they are.
-    usage.log(agentSettingsEvent(saved, { overwrite: switchOn('overwrite', 'overwrite'), reason, changed, centralServer: usage.DEFAULT_SERVER, defaults: settingsDefaults() }));
-  } catch { /* the settings log is best effort */ }
-}
-
-// The client's business as the intake and the agent's corrections describe it, never who the
-// client is (intakeProfile): logged when the intake is loaded, PROFILE_DELAY after the agent's last
-// correction, and when the panel opens on a saved intake, each time only when it differs from the
-// one last logged for this intake (`profileLogged`, saved with it). One still waiting is logged
-// before the intake is replaced or cleared, so it stays with its own quote. True when it logged one.
-const PROFILE_DELAY = 15_000;
-let profileTimer = null;
-function logProfile() {
-  clearTimeout(profileTimer);
-  profileTimer = null;
-  if (!state.intake || !usage.currentSession()) return false;
-  try {
-    const event = intakeProfile(state.intake.record, { redact: redactor(redactionTerms(state.intake.record)) });
-    const json = JSON.stringify(event);
-    if (json === state.intake.profileLogged) return false;
-    state.intake.profileLogged = json;
-    usage.log(event);
-    return true;
-  } catch { return false; /* the profile is best effort */ }
-}
-function profileLater() {
-  clearTimeout(profileTimer);
-  profileTimer = setTimeout(() => { if (logProfile()) save(); }, PROFILE_DELAY);
-}
-
 // The agent marks (or unmarks) the loaded intake as a test run: remembered for this PDF on this
 // computer and logged, so the quote's events, already sent or still to come, are known as a test.
 async function markTestRun(test) {
@@ -248,8 +196,6 @@ async function markTestRun(test) {
 // came back ({ edits, checks }), or null when nothing was kept for it within the day. `after`: only
 // what was kept after then (a Clear that still fails: keptWorkCleared). A kept copy that can't be
 // read is held (keptHeld): no save overwrites or deletes it.
-const keptHeld = new Set();
-const holdKeptWork = (intakeId) => { keptHeld.add(intakeId); };
 async function restoreKeptWork(intake, after = -Infinity) {
   const key = `${KEPT_WORK_PREFIX}${intake.intakeId}`;
   let kept;
@@ -294,21 +240,6 @@ function editChecks(intake, path) {
   if (path === 'claims.text' || path === 'notes.text') ntlNotesItem(intake);
 }
 
-// Each save keeps the agent's corrections and checks on this computer for a day from their last
-// change (FLOW-17), or lets them go when there are none left. A save that changed neither (the
-// vehicle picked, say) leaves their day as it was.
-async function keepKeptWork(intake) {
-  if (!intake?.intakeId || keptHeld.has(intake.intakeId)) return;
-  const key = `${KEPT_WORK_PREFIX}${intake.intakeId}`;
-  const kept = keptWorkOf(intake, get);
-  try {
-    if (!kept) { await keptWorkLocal.remove([key]); return; }
-    const was = (await keptWorkLocal.get(key))?.[key];
-    if (keptFresh(was) && JSON.stringify([was.edits, was.checks]) === JSON.stringify([kept.edits, kept.checks])) return;
-    await keptWorkLocal.set({ [key]: kept });
-  } catch { /* kept in the session as before */ }
-}
-
 function keepWork(intake, was) {
   Object.assign(intake, { record: was.record ?? intake.record, warnings: was.warnings ?? intake.warnings, readFrom: was.readFrom ?? intake.readFrom, done: [...(was.done ?? [])], agentEdited: [...(was.agentEdited ?? [])], agentDerived: [...(was.agentDerived ?? [])], agentDerivedBy: { ...(was.agentDerivedBy ?? {}) },
     notesReview: was.notesReview ?? null, namesReview: was.namesReview ?? null, ntlAdded: !!was.ntlAdded });
@@ -318,13 +249,6 @@ function keepWork(intake, was) {
 function showLoadError(msg, name = '') {
   state.loadError = { title: name ? `Couldn't read ${name}` : 'Couldn\'t read that file', text: msg };
   $('load-error').hidden = false;
-}
-
-async function save() {
-  await store.set('intake', state.intake);
-  await keepKeptWork(state.intake);
-  await store.set('active', state.active);
-  await store.set('activeTab', state.tab?.id ?? null);
 }
 
 const PARSE_WARNING_CODES = new Set([
@@ -410,4 +334,6 @@ export async function verifyIntakeAddress(intake, rawOrText, deps = {}) {
   return true;
 }
 
-export { firstUnits, loadFile, logProfile, logSettings, markTestRun, problemContext, profileLater, profileTimer, save };
+export { firstUnits, loadFile, logProfile, logSettings, markTestRun, profileTimer, save };
+export { profileLater } from './intake/profile.js';
+export { problemContext } from './coordinator/views.js';
