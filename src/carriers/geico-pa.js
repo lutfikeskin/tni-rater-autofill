@@ -29,10 +29,8 @@ import { streetLine, streetParts, unitParts, zip5, zipNote } from '../shared/add
 import {
   EXCLUDED_WORD,
   INCIDENT_NOTES,
-  answerFields,
   commuteDaysValue,
   commuteMilesValue,
-  discountAnswer,
   driverAt,
   driverFirstMiddle,
   driverLooksExcluded,
@@ -713,7 +711,9 @@ function policyholderRules() {
       concept: 'business.address', steps: [POLICYHOLDER], field: 'GiveUnitNumber',
       name: 'Apt #', path: 'garaging.unit', optional: true,
       ignore: (r) => !streetParts(r).unit,
-      ...answerFields(geicoPaUnitNumber),
+      source: (r) => geicoPaUnitNumber(r).source,
+      value: (r) => geicoPaUnitNumber(r).value,
+      note: (r) => geicoPaUnitNumber(r).note,
     },
     {
       concept: 'residence.ownership', steps: [POLICYHOLDER], field: 'GiveOwnOrRent',
@@ -779,19 +779,25 @@ function currentInsuranceRules() {
       concept: 'prior.carrier', steps: [CURRENT_INS], field: 'GiveCurrentAutoInsuranceProvider',
       name: 'Current auto insurance provider', kind: 'choice', tni: 'geico-pa.prior-provider',
       ignore: (r) => prior(r)?.currentlyInsured === false,
-      ...answerFields((r) => geicoProviderChoice(prior(r)?.carrier)),
+      source: (r) => geicoProviderChoice(prior(r)?.carrier).source,
+      value: (r) => geicoProviderChoice(prior(r)?.carrier).value,
+      note: (r) => geicoProviderChoice(prior(r)?.carrier).note,
     },
     {
       concept: 'prior.carrier', steps: [CURRENT_INS], field: 'GivePreviousAutoInsuranceProvider',
       name: 'Prior auto insurance provider', kind: 'choice', tni: 'geico-pa.prior-provider',
       ignore: (r) => prior(r)?.currentlyInsured === true,
-      ...answerFields((r) => geicoProviderChoice(prior(r)?.carrier)),
+      source: (r) => geicoProviderChoice(prior(r)?.carrier).source,
+      value: (r) => geicoProviderChoice(prior(r)?.carrier).value,
+      note: (r) => geicoProviderChoice(prior(r)?.carrier).note,
     },
     {
       concept: 'prior.tenure', steps: [CURRENT_INS], field: 'GiveYearsWithCurrentAutoInsurer',
       name: 'Years with current auto provider', kind: 'choice', tni: 'geico-pa.years-with-insurer',
       ignore: (r) => prior(r)?.currentlyInsured === false,
-      ...answerFields((r) => geicoPriorYearsChoice(prior(r)?.insuredFor)),
+      source: (r) => geicoPriorYearsChoice(prior(r)?.insuredFor).source,
+      value: (r) => geicoPriorYearsChoice(prior(r)?.insuredFor).value,
+      note: (r) => geicoPriorYearsChoice(prior(r)?.insuredFor).note,
     },
     // Current BI limits: omit `replace: true` so GEICO's 3rd-party prefilled limit is preserved.
     {
@@ -799,52 +805,27 @@ function currentInsuranceRules() {
       name: 'Current bodily injury limits', tni: 'geico-pa.prior-bi-state-min',
       kind: (r) => geicoPriorBiChoice(prior(r)?.limit).kind,
       ignore: (r) => prior(r)?.currentlyInsured === false,
-      ...answerFields((r) => geicoPriorBiChoice(prior(r)?.limit)),
+      source: (r) => geicoPriorBiChoice(prior(r)?.limit).source,
+      value: (r) => geicoPriorBiChoice(prior(r)?.limit).value,
+      note: (r) => geicoPriorBiChoice(prior(r)?.limit).note,
     },
     {
       concept: 'prior.expiration', steps: [CURRENT_INS], field: 'GivePolicyExpiration', ask: 'When does your auto policy expire?',
       path: 'priorInsurance[0].expiration', name: 'Current policy expiration (the intake\'s full date)', kind: 'date',
       ignore: (r) => prior(r)?.currentlyInsured === false,
-      ...answerFields((r) => policyExpiration(prior(r)?.expiration)),
+      source: (r) => policyExpiration(prior(r)?.expiration).source,
+      value: (r) => policyExpiration(prior(r)?.expiration).value,
+      note: (r) => policyExpiration(prior(r)?.expiration).note,
     },
     {
       concept: 'prior.lapse-30-days', steps: [CURRENT_INS], field: 'YesNoLastThirtyDays',
       name: 'Had insurance within the last 30 days?', kind: 'choice',
       ignore: (r) => prior(r)?.currentlyInsured === true,
-      ...answerFields((r) => hadInsuranceLast30Days(prior(r)?.expiration)),
+      source: (r) => hadInsuranceLast30Days(prior(r)?.expiration).source,
+      value: (r) => hadInsuranceLast30Days(prior(r)?.expiration).value,
+      note: (r) => hadInsuranceLast30Days(prior(r)?.expiration).note,
     },
   ];
-}
-
-/**
- * A choice only the agent can make in a particular vehicle or driver column.
- * @param {string} step
- * @param {number} row
- * @param {string} unit
- * @param {(record: ClientRecord) => boolean} missing
- */
-function manualChoice(step, row, unit, missing) {
-  /**
-   * @param {string} concept
-   * @param {string} field
-   * @param {string} name
-   * @param {string | ((record: ClientRecord) => string)} note
-   * @param {(record: ClientRecord) => boolean} [ignore]
-   * @returns {CarrierRule}
-   */
-  return function agentChoice(concept, field, name, note, ignore = missing) {
-    return {
-      concept,
-      steps: [step],
-      field,
-      row,
-      name: `${unit}: ${name}`,
-      kind: 'choice',
-      ignore,
-      source: 'fact',
-      note: typeof note === 'string' ? `${unit}: ${note}` : note,
-    };
-  };
 }
 
 /** @param {number} i @returns {CarrierRule[]} */
@@ -852,8 +833,6 @@ function vehicleColumnRules(i) {
   const row = i + 1;
   const missing = (/** @type {ClientRecord} */ r) => !vehicleAt(r, i);
   const hasVin = (/** @type {ClientRecord} */ r) => !!vehicleAt(r, i)?.vin;
-  const missingOrDecoded = (/** @type {ClientRecord} */ r) => missing(r) || hasVin(r);
-  const agentChoice = manualChoice(VEHICLES, row, `Vehicle ${row}`, missing);
   return [
     {
       concept: 'quote.unit-entry', steps: [VEHICLES], field: 'YesNoPreQuoteHaveFullVinActivity', row,
@@ -880,27 +859,24 @@ function vehicleColumnRules(i) {
       name: `Vehicle ${row}: model`, path: `vehicles[${i}].model`, kind: 'choice',
       ignore: (r) => missing(r) || hasVin(r),
     },
-    agentChoice(
-      'vehicle.safety-features',
-      'YesNoAntiLockBrakes',
-      'anti-lock brakes',
-      'confirm whether the vehicle has anti-lock brakes.',
-      missingOrDecoded,
-    ),
-    agentChoice(
-      'vehicle.type',
-      'GiveBodyStyle',
-      'body style',
-      'select body style.',
-      missingOrDecoded,
-    ),
-    agentChoice(
-      'vehicle.safety-features',
-      'GivePassiveRestraintDevice',
-      'safety restraint device',
-      'select safety restraint device.',
-      missingOrDecoded,
-    ),
+    {
+      concept: 'vehicle.safety-features', steps: [VEHICLES], field: 'YesNoAntiLockBrakes', row,
+      name: `Vehicle ${row}: anti-lock brakes`, kind: 'choice',
+      ignore: (r) => missing(r) || hasVin(r),
+      source: 'fact', note: `Vehicle ${row}: confirm whether the vehicle has anti-lock brakes.`,
+    },
+    {
+      concept: 'vehicle.type', steps: [VEHICLES], field: 'GiveBodyStyle', row,
+      name: `Vehicle ${row}: body style`, kind: 'choice',
+      ignore: (r) => missing(r) || hasVin(r),
+      source: 'fact', note: `Vehicle ${row}: select body style.`,
+    },
+    {
+      concept: 'vehicle.safety-features', steps: [VEHICLES], field: 'GivePassiveRestraintDevice', row,
+      name: `Vehicle ${row}: safety restraint device`, kind: 'choice',
+      ignore: (r) => missing(r) || hasVin(r),
+      source: 'fact', note: `Vehicle ${row}: select safety restraint device.`,
+    },
     {
       concept: 'vehicle.loan-lease', steps: [VEHICLES], field: 'GiveVehicleOwnerShip', row,
       name: `Vehicle ${row}: ownership`, kind: 'choice', ignore: missing,
@@ -917,7 +893,9 @@ function vehicleColumnRules(i) {
     {
       concept: 'vehicle.ownership-length', steps: [VEHICLES], field: 'GiveLengthOfOwnership', row,
       name: `Vehicle ${row}: length of ownership`, kind: 'choice', tni: 'geico-pa.ownership-length', ignore: missing,
-      ...answerFields((r) => geicoOwnershipLength(vehicleAt(r, i))),
+      source: (r) => geicoOwnershipLength(vehicleAt(r, i)).source,
+      value: (r) => geicoOwnershipLength(vehicleAt(r, i)).value,
+      note: (r) => geicoOwnershipLength(vehicleAt(r, i)).note,
     },
     {
       concept: 'vehicle.use', steps: [VEHICLES], field: 'GiveVehiclePrimaryUse', row,
@@ -940,12 +918,11 @@ function vehicleColumnRules(i) {
       value: (r) => commuteMilesValue(vehicleAt(r, i)),
       note: (r) => (commuteMilesValue(vehicleAt(r, i)) ? null : `Vehicle ${row}: one-way commute miles is blank on the intake.`),
     },
-    agentChoice(
-      'vehicle.business-use-type',
-      'GiveTypeOfBusinessUse',
-      'type of business use',
-      'select the specific type of business use.',
-    ),
+    {
+      concept: 'vehicle.business-use-type', steps: [VEHICLES], field: 'GiveTypeOfBusinessUse', row,
+      name: `Vehicle ${row}: type of business use`, kind: 'choice', ignore: missing,
+      source: 'fact', note: `Vehicle ${row}: select the specific type of business use.`,
+    },
     // D9 + commute-floor clamp (TNI standard, approved 2026-12-08): Replace GEICO's auto-estimated
     // mileage when the intake gives annual miles (adapter orders Primary Use before Annual Mileage),
     // clamping up to GEICO's lowest offered band via pick-not when Commute prunes lower bands; keep
@@ -967,23 +944,6 @@ function driverColumnRules(i) {
   const row = i + 1;
   const missing = (/** @type {ClientRecord} */ r) => !driverAt(r, i);
   const milGovFlag = (/** @type {ClientRecord} */ r) => MILITARY_GOV_WORDS.test(String(driverAt(r, i)?.occupation ?? '')) || MILITARY_GOV_WORDS.test(notesOf(r));
-  const agentChoice = manualChoice(DRIVERS, row, `Driver ${row}`, missing);
-  /**
-   * A discount answered Yes when the intake says so, and No by TNI's standard otherwise.
-   * @param {string} concept @param {string} field @param {string} name @param {'goodStudent' | 'distantStudent' | 'matureCourse'} flag
-   * @returns {CarrierRule}
-   */
-  const discount = (concept, field, name, flag) => ({
-    concept,
-    steps: [DRIVERS],
-    field,
-    row,
-    name: `Driver ${row}: ${name}`,
-    kind: 'choice',
-    tni: 'geico-pa.driver-discounts',
-    ignore: missing,
-    ...discountAnswer(i, flag),
-  });
   return [
     { concept: 'driver.name', steps: [DRIVERS], field: 'GiveFirstName', row, name: `Driver ${row}: first name`, source: 'derived', value: (r) => driverFirstMiddle(driverAt(r, i)).first, ignore: missing },
     { concept: 'driver.name', steps: [DRIVERS], field: 'GiveLastName', row, name: `Driver ${row}: last name`, source: 'derived', value: (r) => driverAt(r, i)?.last ?? null, ignore: missing },
@@ -1006,12 +966,16 @@ function driverColumnRules(i) {
     ...(i > 0 ? [/** @type {CarrierRule} */ ({
       concept: 'driver.relationship', steps: [DRIVERS], field: 'GiveRelationshipToInsured', row,
       name: `Driver ${row}: relationship to insured`, kind: 'choice', ignore: missing,
-      ...answerFields((r) => geicoRelationshipChoice(driverAt(r, i)?.relation, row)),
+      source: (r) => geicoRelationshipChoice(driverAt(r, i)?.relation, row).source,
+      value: (r) => geicoRelationshipChoice(driverAt(r, i)?.relation, row).value,
+      note: (r) => geicoRelationshipChoice(driverAt(r, i)?.relation, row).note,
     })] : []),
     {
       concept: 'driver.education', steps: [DRIVERS], field: 'GiveEducationLevel', row,
       name: `Driver ${row}: education level`, kind: 'choice', ignore: missing,
-      ...answerFields((r) => geicoEducationChoice(driverAt(r, i)?.education)),
+      source: (r) => geicoEducationChoice(driverAt(r, i)?.education).source,
+      value: (r) => geicoEducationChoice(driverAt(r, i)?.education).value,
+      note: (r) => geicoEducationChoice(driverAt(r, i)?.education).note,
     },
     {
       concept: 'driver.military-gov', steps: [DRIVERS], field: 'GiveGovernmentMilitaryAffiliation', row,
@@ -1021,60 +985,36 @@ function driverColumnRules(i) {
       value: (r) => (milGovFlag(r) ? null : 'Does Not Apply'),
       note: (r) => (milGovFlag(r) ? `Driver ${row}: occupation or notes mention military/government — confirm affiliation.` : null),
     },
-    agentChoice(
-      'driver.military-gov',
-      'GiveMilitaryAffiliation',
-      'military affiliation',
-      'select military affiliation.',
-    ),
-    agentChoice(
-      'driver.military-gov',
-      'GiveMilitaryBranch',
-      'military branch',
-      'select military branch.',
-    ),
-    agentChoice(
-      'driver.military-gov',
-      'GiveMilitaryGrade',
-      'military grade',
-      'select military grade.',
-    ),
-    agentChoice(
-      'driver.military-gov',
-      'GiveActiveOrRetired',
-      'active or retired',
-      'confirm active or retired.',
-    ),
-    agentChoice(
-      'driver.military-gov',
-      'GiveGovernmentGrade',
-      'government grade',
-      'select government grade.',
-    ),
+    { concept: 'driver.military-gov', steps: [DRIVERS], field: 'GiveMilitaryAffiliation', row, name: `Driver ${row}: military affiliation`, kind: 'choice', ignore: missing, source: 'fact', note: `Driver ${row}: select military affiliation.` },
+    { concept: 'driver.military-gov', steps: [DRIVERS], field: 'GiveMilitaryBranch', row, name: `Driver ${row}: military branch`, kind: 'choice', ignore: missing, source: 'fact', note: `Driver ${row}: select military branch.` },
+    { concept: 'driver.military-gov', steps: [DRIVERS], field: 'GiveMilitaryGrade', row, name: `Driver ${row}: military grade`, kind: 'choice', ignore: missing, source: 'fact', note: `Driver ${row}: select military grade.` },
+    { concept: 'driver.military-gov', steps: [DRIVERS], field: 'GiveActiveOrRetired', row, name: `Driver ${row}: active or retired`, kind: 'choice', ignore: missing, source: 'fact', note: `Driver ${row}: confirm active or retired.` },
+    { concept: 'driver.military-gov', steps: [DRIVERS], field: 'GiveGovernmentGrade', row, name: `Driver ${row}: government grade`, kind: 'choice', ignore: missing, source: 'fact', note: `Driver ${row}: select government grade.` },
     {
       concept: 'driver.employment', steps: [DRIVERS], field: 'GiveEmploymentStatus', row,
       name: `Driver ${row}: employment status`, kind: 'choice', ignore: missing,
-      ...answerFields((r) => geicoEmploymentChoice(driverAt(r, i)?.occupation)),
+      source: (r) => geicoEmploymentChoice(driverAt(r, i)?.occupation).source,
+      value: (r) => geicoEmploymentChoice(driverAt(r, i)?.occupation).value,
+      note: (r) => geicoEmploymentChoice(driverAt(r, i)?.occupation).note,
     },
-    agentChoice('driver.employment', 'GiveIndustry', 'industry', (r) => {
-      const occ = driverAt(r, i)?.occupation;
-      return occ
-        ? `Driver ${row} occupation is "${occ}": pick the matching GEICO industry.`
-        : `Driver ${row}: select industry.`;
-    }),
-    agentChoice('driver.employment', 'GiveOccupationByIndustry', 'occupation', (r) => {
-      const occ = driverAt(r, i)?.occupation;
-      return occ
-        ? `Driver ${row} occupation is "${occ}": pick the matching GEICO occupation.`
-        : `Driver ${row}: select occupation.`;
-    }),
-    agentChoice(
-      'driver.employment',
-      'YesNoEmployedLastTwelveMonths',
-      'employed within last 12 months?',
-      'confirm employment within the last 12 months.',
-    ),
-    agentChoice('driver.employment', 'GiveStudentType', 'student type', 'select student type.'),
+    {
+      concept: 'driver.employment', steps: [DRIVERS], field: 'GiveIndustry', row,
+      name: `Driver ${row}: industry`, kind: 'choice', ignore: missing, source: 'fact',
+      note: (r) => {
+        const occ = driverAt(r, i)?.occupation;
+        return occ ? `Driver ${row} occupation is "${occ}": pick the matching GEICO industry.` : `Driver ${row}: select industry.`;
+      },
+    },
+    {
+      concept: 'driver.employment', steps: [DRIVERS], field: 'GiveOccupationByIndustry', row,
+      name: `Driver ${row}: occupation`, kind: 'choice', ignore: missing, source: 'fact',
+      note: (r) => {
+        const occ = driverAt(r, i)?.occupation;
+        return occ ? `Driver ${row} occupation is "${occ}": pick the matching GEICO occupation.` : `Driver ${row}: select occupation.`;
+      },
+    },
+    { concept: 'driver.employment', steps: [DRIVERS], field: 'YesNoEmployedLastTwelveMonths', row, name: `Driver ${row}: employed within last 12 months?`, kind: 'choice', ignore: missing, source: 'fact', note: `Driver ${row}: confirm employment within the last 12 months.` },
+    { concept: 'driver.employment', steps: [DRIVERS], field: 'GiveStudentType', row, name: `Driver ${row}: student type`, kind: 'choice', ignore: missing, source: 'fact', note: `Driver ${row}: select student type.` },
     {
       concept: 'driver.license-status', steps: [DRIVERS], field: 'GiveDriversLicenseStatus', row,
       name: `Driver ${row}: license status`, kind: 'choice',
@@ -1092,26 +1032,33 @@ function driverColumnRules(i) {
         value: (r) => (driverLooksExcluded(r, i) ? null : 'Yes'),
         note: (r) => (driverLooksExcluded(r, i) ? `Driver ${row}: intake or notes mention excluded — confirm whether to insure.` : null),
       }),
-      agentChoice(
-        'driver.excluded',
-        'GiveDriverStatus',
-        'reason not insuring',
-        'select reason for excluding this driver.',
-      ),
+      /** @type {CarrierRule} */ ({
+        concept: 'driver.excluded', steps: [DRIVERS], field: 'GiveDriverStatus', row,
+        name: `Driver ${row}: reason not insuring`, kind: 'choice', ignore: missing,
+        source: 'fact', note: `Driver ${row}: select reason for excluding this driver.`,
+      }),
     ] : []),
-    discount('driver.student-discount', 'YesNoGoodStudentDiscount', 'good student', 'goodStudent'),
-    discount(
-      'driver.student-discount',
-      'GiveStudentAway',
-      'student away from home',
-      'distantStudent',
-    ),
-    discount(
-      'driver.defensive-course',
-      'YesNoDefensiveDriverCourse',
-      'defensive driver course',
-      'matureCourse',
-    ),
+    {
+      concept: 'driver.student-discount', steps: [DRIVERS], field: 'YesNoGoodStudentDiscount', row,
+      name: `Driver ${row}: good student`, kind: 'choice',
+      tni: 'geico-pa.driver-discounts', ignore: missing,
+      source: (r) => (driverAt(r, i)?.goodStudent === true ? 'derived' : 'standard'),
+      value: (r) => (driverAt(r, i)?.goodStudent === true ? 'Yes' : 'No'),
+    },
+    {
+      concept: 'driver.student-discount', steps: [DRIVERS], field: 'GiveStudentAway', row,
+      name: `Driver ${row}: student away from home`, kind: 'choice',
+      tni: 'geico-pa.driver-discounts', ignore: missing,
+      source: (r) => (driverAt(r, i)?.distantStudent === true ? 'derived' : 'standard'),
+      value: (r) => (driverAt(r, i)?.distantStudent === true ? 'Yes' : 'No'),
+    },
+    {
+      concept: 'driver.defensive-course', steps: [DRIVERS], field: 'YesNoDefensiveDriverCourse', row,
+      name: `Driver ${row}: defensive driver course`, kind: 'choice',
+      tni: 'geico-pa.driver-discounts', ignore: missing,
+      source: (r) => (driverAt(r, i)?.matureCourse === true ? 'derived' : 'standard'),
+      value: (r) => (driverAt(r, i)?.matureCourse === true ? 'Yes' : 'No'),
+    },
   ];
 }
 
@@ -1123,13 +1070,17 @@ function licenseHistoryDriverRules(i) {
     {
       concept: 'driver.license-history', steps: [LICENSE_HISTORY], field: 'SubstantialLicenseHistoryYesNo', row,
       name: `Driver ${row}: substantial U.S. license history`, kind: 'choice', ignore: missing,
-      ...answerFields((r) => substantialLicenseHistory(driverAt(r, i))),
+      source: (r) => substantialLicenseHistory(driverAt(r, i)).source,
+      value: (r) => substantialLicenseHistory(driverAt(r, i)).value,
+      note: (r) => substantialLicenseHistory(driverAt(r, i)).note,
     },
     {
       concept: 'driver.license-history', steps: [LICENSE_HISTORY], field: 'GiveAgeFirstLicensed', row,
       name: `Driver ${row}: age first licensed in the U.S.`, ignore: missing,
       tni: 'geico-pa.license-age',
-      ...answerFields((r) => geicoAgeFirstLicensed(driverAt(r, i))),
+      source: (r) => geicoAgeFirstLicensed(driverAt(r, i)).source,
+      value: (r) => geicoAgeFirstLicensed(driverAt(r, i)).value,
+      note: (r) => geicoAgeFirstLicensed(driverAt(r, i)).note,
     },
     {
       concept: 'driver.license-history', steps: [LICENSE_HISTORY], field: 'MonthYearAgeFirstLicensed', row,
@@ -1158,26 +1109,23 @@ function groupsRules() {
 /** @param {number} i @returns {CarrierRule[]} */
 function quoteSummaryVehicleRules(i) {
   const row = i + 1;
-  /**
-   * @param {'Comprehensive' | 'Collision'} coverage
-   * @param {'compDeductible' | 'collDeductible'} field
-   * @returns {CarrierRule}
-   */
-  const deductible = (coverage, field) => ({
-    concept: 'coverage.comp-coll',
-    steps: [QUOTE_SUMMARY],
-    label: `^${coverage}\\b`,
-    row,
-    control: 'select',
-    name: `Vehicle ${row}: ${coverage} deductible`,
-    kind: 'choice',
-    replace: true,
-    ignore: (r) => geicoVehicleDeductible(r, i, field).ignore,
-    ...answerFields((r) => geicoVehicleDeductible(r, i, field)),
-  });
   return [
-    deductible('Comprehensive', 'compDeductible'),
-    deductible('Collision', 'collDeductible'),
+    {
+      concept: 'coverage.comp-coll', steps: [QUOTE_SUMMARY], label: '^Comprehensive\\b', row, control: 'select',
+      name: `Vehicle ${row}: Comprehensive deductible`, kind: 'choice', replace: true,
+      ignore: (r) => geicoVehicleDeductible(r, i, 'compDeductible').ignore,
+      source: (r) => geicoVehicleDeductible(r, i, 'compDeductible').source,
+      value: (r) => geicoVehicleDeductible(r, i, 'compDeductible').value,
+      note: (r) => geicoVehicleDeductible(r, i, 'compDeductible').note,
+    },
+    {
+      concept: 'coverage.comp-coll', steps: [QUOTE_SUMMARY], label: '^Collision\\b', row, control: 'select',
+      name: `Vehicle ${row}: Collision deductible`, kind: 'choice', replace: true,
+      ignore: (r) => geicoVehicleDeductible(r, i, 'collDeductible').ignore,
+      source: (r) => geicoVehicleDeductible(r, i, 'collDeductible').source,
+      value: (r) => geicoVehicleDeductible(r, i, 'collDeductible').value,
+      note: (r) => geicoVehicleDeductible(r, i, 'collDeductible').note,
+    },
     {
       concept: 'coverage.roadside', steps: [QUOTE_SUMMARY], label: '^Emergency Road Service\\b', row, control: 'select',
       name: `Vehicle ${row}: Emergency Road Service (standard: I accept on full-coverage vehicles)`, kind: 'choice',
@@ -1200,86 +1148,91 @@ function quoteSummaryVehicleRules(i) {
 
 /** @returns {CarrierRule[]} */
 function quoteSummaryRules() {
-  const liability = (/** @type {ClientRecord} */ r) => parseSplitLiability(r?.coverage?.liabilityLimit);
-  const offered = (/** @type {ClientRecord} */ r) => {
-    const { kind } = liability(r);
-    return kind === 'split' || kind === 'state-min';
-  };
-  const limitKind = (/** @type {ClientRecord} */ r) =>
-    liability(r).kind === 'state-min' ? 'pick-not' : 'choice';
-  /** @param {'bi' | 'pd'} part */
-  const limit = (part) => (/** @type {ClientRecord} */ r) => {
-    const parsed = liability(r);
-    if (parsed.kind === 'split') return parsed[part];
-    if (parsed.kind === 'state-min') return { not: '^(?:please select|select|i decline|none)$' };
-    return null;
-  };
-  /**
-   * @param {'bi' | 'pd'} part
-   * @param {string} coverage
-   * @param {string} name
-   * @returns {CarrierRule}
-   */
-  const liabilityRule = (part, coverage, name) => ({
-    concept: 'coverage.liability',
-    steps: [QUOTE_SUMMARY],
-    label: `^${coverage}\\b`,
-    control: 'select',
-    name,
-    replace: true,
-    kind: limitKind,
-    source: (r) => (offered(r) ? 'derived' : 'fact'),
-    value: limit(part),
-    note: (r) => {
-      const raw = r?.coverage?.liabilityLimit;
-      if (offered(r)) return null;
-      return raw
-        ? `Liability limit "${raw}" isn't a split limit offered by GEICO PA — select ${coverage}.`
-        : 'Requested liability limit is blank on the intake.';
-    },
-  });
-  /**
-   * @param {string} concept
-   * @param {'bi' | 'pd'} part
-   * @param {string} coverage
-   * @param {string} name
-   * @returns {CarrierRule}
-   */
-  const uninsuredRule = (concept, part, coverage, name) => ({
-    concept,
-    steps: [QUOTE_SUMMARY],
-    label: `^${coverage}\\b`,
-    control: 'select',
-    name,
-    replace: 'lower',
-    kind: limitKind,
-    ignore: (r) => !offered(r),
-    source: 'derived',
-    value: limit(part),
-  });
   return [
     {
       concept: 'quote.disclosure', steps: [QUOTE_SUMMARY], field: 'PrimaryHeader',
       name: 'Customer advised acknowledgement (standard: checked)', kind: 'bool',
       source: 'standard', tni: 'geico-pa.acknowledgements', value: () => true,
     },
-    liabilityRule('bi', 'Bodily Injury Liability', 'Bodily Injury Liability (BI)'),
-    liabilityRule('pd', 'Property Damage Liability', 'Property Damage Liability (PD)'),
+    {
+      concept: 'coverage.liability', steps: [QUOTE_SUMMARY], label: '^Bodily Injury Liability\\b', control: 'select',
+      name: 'Bodily Injury Liability (BI)', replace: true,
+      kind: (r) => (parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'state-min' ? 'pick-not' : 'choice'),
+      source: (r) => {
+        const k = parseSplitLiability(r?.coverage?.liabilityLimit).kind;
+        return k === 'split' || k === 'state-min' ? 'derived' : 'fact';
+      },
+      value: (r) => {
+        const parsed = parseSplitLiability(r?.coverage?.liabilityLimit);
+        if (parsed.kind === 'split') return parsed.bi;
+        if (parsed.kind === 'state-min') return { not: '^(?:please select|select|i decline|none)$' };
+        return null;
+      },
+      note: (r) => {
+        const raw = r?.coverage?.liabilityLimit;
+        const k = parseSplitLiability(raw).kind;
+        if (k === 'split' || k === 'state-min') return null;
+        return raw ? `Liability limit "${raw}" isn't a split limit offered by GEICO PA — select Bodily Injury Liability.` : 'Requested liability limit is blank on the intake.';
+      },
+    },
+    {
+      concept: 'coverage.liability', steps: [QUOTE_SUMMARY], label: '^Property Damage Liability\\b', control: 'select',
+      name: 'Property Damage Liability (PD)', replace: true,
+      kind: (r) => (parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'state-min' ? 'pick-not' : 'choice'),
+      source: (r) => {
+        const k = parseSplitLiability(r?.coverage?.liabilityLimit).kind;
+        return k === 'split' || k === 'state-min' ? 'derived' : 'fact';
+      },
+      value: (r) => {
+        const parsed = parseSplitLiability(r?.coverage?.liabilityLimit);
+        if (parsed.kind === 'split') return parsed.pd;
+        if (parsed.kind === 'state-min') return { not: '^(?:please select|select|i decline|none)$' };
+        return null;
+      },
+      note: (r) => {
+        const raw = r?.coverage?.liabilityLimit;
+        const k = parseSplitLiability(raw).kind;
+        if (k === 'split' || k === 'state-min') return null;
+        return raw ? `Liability limit "${raw}" isn't a split limit offered by GEICO PA — select Property Damage Liability.` : 'Requested liability limit is blank on the intake.';
+      },
+    },
     { concept: 'coverage.medpay', steps: [QUOTE_SUMMARY], label: '^Medical Payments\\b', control: 'select', name: 'Medical Payments (keep GEICO default)', ignore: true },
     // A1: Lower UMBI/UMPD to match BI/PD only when GEICO's current limit strictly exceeds the
     // requested BI/PD (replace: 'lower' never raises UMBI/UMPD and never turns "I decline" into coverage).
-    uninsuredRule(
-      'coverage.um',
-      'bi',
-      'Uninsured Motorist Bodily Injury',
-      'Uninsured Motorist Bodily Injury (lower to match BI when higher)',
-    ),
-    uninsuredRule(
-      'coverage.umpd',
-      'pd',
-      'Uninsured Motorist Property Damage',
-      'Uninsured Motorist Property Damage (lower to match PD when higher)',
-    ),
+    {
+      concept: 'coverage.um', steps: [QUOTE_SUMMARY], label: '^Uninsured Motorist Bodily Injury\\b', control: 'select',
+      name: 'Uninsured Motorist Bodily Injury (lower to match BI when higher)',
+      replace: 'lower',
+      kind: (r) => (parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'state-min' ? 'pick-not' : 'choice'),
+      ignore: (r) => {
+        const k = parseSplitLiability(r?.coverage?.liabilityLimit).kind;
+        return k !== 'split' && k !== 'state-min';
+      },
+      source: 'derived',
+      value: (r) => {
+        const parsed = parseSplitLiability(r?.coverage?.liabilityLimit);
+        if (parsed.kind === 'split') return parsed.bi;
+        if (parsed.kind === 'state-min') return { not: '^(?:please select|select|i decline|none)$' };
+        return null;
+      },
+    },
+    {
+      concept: 'coverage.umpd', steps: [QUOTE_SUMMARY], label: '^Uninsured Motorist Property Damage\\b', control: 'select',
+      name: 'Uninsured Motorist Property Damage (lower to match PD when higher)',
+      replace: 'lower',
+      kind: (r) => (parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'state-min' ? 'pick-not' : 'choice'),
+      ignore: (r) => {
+        const k = parseSplitLiability(r?.coverage?.liabilityLimit).kind;
+        return k !== 'split' && k !== 'state-min';
+      },
+      source: 'derived',
+      value: (r) => {
+        const parsed = parseSplitLiability(r?.coverage?.liabilityLimit);
+        if (parsed.kind === 'split') return parsed.pd;
+        if (parsed.kind === 'state-min') return { not: '^(?:please select|select|i decline|none)$' };
+        return null;
+      },
+    },
     {
       concept: 'coverage.policy-addons', steps: [QUOTE_SUMMARY], label: '^Purchased Claim Forgiveness\\b', control: 'select',
       name: 'Purchased Claim Forgiveness (standard: I decline)', kind: 'choice',
