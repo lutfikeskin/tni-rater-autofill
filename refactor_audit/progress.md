@@ -109,6 +109,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `33c7bd12` | Share evaluator checks and review scoring, reverted | 89,040 | 656,448 | 88,891 | 655,189 | 3,001 passed, hashes, types and lint passed. Skill drift flagged the live command reference in the Luna guide. |
 | `66195e1b` | Restore evaluator and verify original production tree | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `5b77ff29` | Evaluator plus offline guide section, reverted | 89,040 | 656,448 | 88,891 | 655,189 | 3,000 passed, 1 failed. The fifth guide heading failed agent-rules line 196. Frozen check, types, lint and skill drift passed. |
+| `bd1c970f` | Restore original evaluator and four-section guide | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The

@@ -29,6 +29,7 @@ Steps:
 
 ## Gotchas
 
+- **Offline scoring.** Run `node --test test/ai-eval.test.mjs test/ai-eval-decisions.test.mjs` after changing case validation, replay or scoring. These tests check synthetic inputs and saved results for both providers. Use the packaged mock above to verify the panel.
 - **Not the live eval.** `npm run ai:eval -- --live` is not this feature. It needs a real `OPENAI_API_KEY`, and running it is a separate, explicit ask.
 - **Server setting.** The mock blanks Server so nothing uploads. `e2e:extension` uses a throwaway local server instead.
 - **Accuracy isn't measured.** Committed eval cases are synthetic, so a pass says nothing about live accuracy or billed tokens.
