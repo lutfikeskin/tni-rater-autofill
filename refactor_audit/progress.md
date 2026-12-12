@@ -80,6 +80,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `07631135` | Share fill snapshots and stop and recalculation handling | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `ac956b50` | First cursor split, reverted | 88,993 | 657,141 | 88,844 | 655,882 | Frozen check, Node 2,032, characterization 23, typecheck, lint, skills, package and all 11 browser jobs passed. Vitest 945 passed and one timed out in safety-06:847 after 5,015 ms. |
 | `a22821aa` | Restore the pre-split cursor and verify the full original run | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `2571541b` | Revised cursor split, reverted | 88,965 | 657,156 | 88,816 | 655,897 | Hashes, Node 2,032, characterization 23, typecheck, lint, skills, package and all 11 browser jobs passed. Vitest 945 passed and safety-06:847 timed out at 5,018 ms. |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -484,6 +485,8 @@ The 467 focused checks passed on the first split. Both Progressive browser repor
 The revised split moves scheduling and final-page reconciliation into the rounds module. It receives typed fill options, the run, page, answer snapshots and guarded operations. The entry owns cancellation, deadline checks and all actual presses. The flat `src/kit/cursor-*.js` layout keeps every module inside the existing source scans for wait labels, failure codes and carrier independence. Dated decisions are indexed from the entry and retained in place with the relevant code. The six catch sites, six inline JSDoc any references and eleven properties containing any move without additions.
 
 The 21 files total 3,655 formatted lines (+323 from 07631135). The largest are the entry at 409 and the scheduler at 341. All 467 focused checks passed. Complete reports matched the original on 20 synthetic controls with virtual clocks. For 21 alternating pairs of four fills after warmup, batch medians were 22.25 and 21.98 ms and sequential 74.93 and 74.74 ms. An isolated diagnostic of both intake-switch cases in a temporary copy of 07631135 measured 100 ms on the simulated clock from load start to the stop wait. The earlier timeout remains unexplained.
+
+After the new split, the same intake-switch case again timed out. Both Progressive jobs matched baseline on every layout. Reverted the production diff. In a separate pre-split diagnostic copy, adding timing measurements to the loader did not reproduce the timeout. The instrumentation referenced a helper unavailable to a different test that extracts the loader by source, so the diagnostic run failed there and is excluded from verification evidence. The checked-in loader, tests and configurations are unchanged.
 
 ## Earlier goal
 
