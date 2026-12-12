@@ -67,6 +67,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `cbae4a78` | Separate key validation and scoring from sheet preparation | 88,656 | 651,803 | 88,507 | 650,544 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `785c67d9` | Share saved decisions and offline form components | 88,634 | 651,769 | 88,485 | 650,510 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `6bbd623f` | Separate counted offline sheet styles, draft, editor and table | 88,668 | 654,764 | 88,519 | 653,505 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `73e523e8` | Consolidate warehouse profile fields and SQL declarations | 88,639 | 654,684 | 88,490 | 653,425 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -429,6 +430,10 @@ Repeated disk reads made 26-cell generation 167% slower in a draft. The process 
 Group the 38 profile fields once by source. Use the existing intake-profile field list and unit cap from `src/usage-schema.js`. Keep the order, two- and three-item column shapes, explicit null notes, SQL types and individual comments. Reuse the validated vehicle list and use the shared event type with optional premium fields. Removed the file-wide type opt-out.
 
 Checked all 13 tables, three views and 117 SQL statements against `2e7fb877`. Compared both row functions including serialized order for 201 synthetic batches, including empty, missing and malformed values and arrays of 0, 1, 49, 50, 51 and 100 units. All matched. In 21 alternating pairs on a 1,050-event fixture the derived rows took 0.45% longer and stored event rows 1.01% longer. All nine DuckDB and enrichment tests passed.
+
+### Warehouse modules
+
+`scripts/lib/warehouse.mjs` writes the file and preserves the public imports. `warehouse/schema.mjs` owns the ordered table definitions, views and SQL. `warehouse/rows.mjs` uses those definitions to convert events. The split retained every public name and arity and repeated the 201-batch comparison with identical results and median time changes of −0.28% for derived rows and +1.76% for event rows. All nine warehouse tests passed in the isolated checkout.
 
 ## Earlier goal
 
