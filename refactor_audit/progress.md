@@ -34,6 +34,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `61a3ddf7` | Validate optional event fields in drop order | 88,883 | 654,342 | 88,734 | 653,083 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `3b05c41c` | Share dashboard access guards and bounded JSON reads | 88,863 | 654,203 | 88,714 | 652,944 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `b0171aa3` | Separate nine service modules from the server entry point | 89,038 | 655,131 | 88,889 | 653,872 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `e4b37163` | Share PA name controls, discount decisions and rule builders | 88,742 | 653,025 | 88,593 | 651,766 | 2,981 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -86,6 +87,22 @@ Browser evidence lives under the ignored
 `reviews/verify-tni-rater/2026-12-12-<short-commit>/` folders. Each carrier
 run checks both AmWINS orders, GEICO, GEICO PA, Progressive PA, Progressive
 fixtures and renumbering, Luna, unpacked panel, advanced defaults and store ZIP.
+
+### Personal auto rules at e4b37163
+
+The original 618 rules, 162 plans and 587 pairs of license decisions
+matched. GEICO PA's paired medians changed by +0.13%, +0.52%, −0.12%
+and Progressive PA's by +0.65%, +1.45%, +0.10% for plan, assign and resolve.
+All 71 tests in safety-04 passed separately before the complete suite.
+The added name builder shares the four controls for the named insured and
+household rows, preserving their distinct missing and optional behavior.
+
+| Source | Original LOC | Current LOC | Original tokens | Current tokens |
+|---|---:|---:|---:|---:|
+| src/carriers/geico-pa.js | 2,024 | 1,827 | 12,010 | 10,455 |
+| src/carriers/progressive-pa.js | 1,614 | 1,465 | 9,791 | 8,941 |
+| src/products/personal-auto/answers.js | 261 | 275 | 2,617 | 2,728 |
+| **Total** | **3,899** | **3,567** | **24,418** | **22,124** |
 
 ### Server split at b0171aa3
 

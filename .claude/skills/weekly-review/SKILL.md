@@ -62,6 +62,12 @@ npm run benchmark -- --intakes <folder> --save reviews/benchmark-<date>.json [--
 ```
 
 Read `reviews/signals-<date>.md` whole (save its numbers: `npm run signals -- --since <since> --json > reviews/signals-<date>.json`), and the review's sections as each finding needs them; don't paste either report into chat. Where a count needs explaining, query the events directly (`loadEvents` in `scripts/lib/events.mjs`), still counting per quote.
+When reconciling counts with the dashboard, check the inputs to
+`server/service/sessions.mjs`. Both consumers apply the latest explicit
+test mark after reading intake loads. The offline review can also identify
+maintainer installs from its agent list. The dashboard uses its configured
+intake prefixes and the events themselves. Compare the same time window
+and test-run settings before investigating a difference.
 
 ## 4. Collect findings, source by source
 

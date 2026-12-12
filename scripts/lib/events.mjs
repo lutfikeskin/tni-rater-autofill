@@ -5,6 +5,8 @@
 // Events are de-duplicated by id and sorted by time. Older exports get the export's agent
 // initials, and "<Page>-Reload" pages are merged into "<Page>".
 
+import { carrierEvents } from '../../server/service/sessions.mjs';
+export { isCarrierEvent, quoteSessions } from '../../server/service/sessions.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { reportsOf } from './carrier-reports.mjs';
@@ -51,29 +53,12 @@ export function readEvents(paths) {
 // `stored`: readEvents(paths), when the caller already read them.
 export function loadEvents(paths, stored = readEvents(paths)) {
   const all = stored.map((e) => ({ ...e, page: e.page ? e.page.replace(/-Reload$/, '') : e.page })).filter((e) => e.page !== 'blank');
-  // The local test page (stored before the server refused it) is no agent's work: its events, and a
-  // quote that only ever filled it whole (its intake events have no carrier). A quote that also
-  // worked on a carrier keeps everything else.
-  const onTest = new Set(all.filter((e) => e.carrier === 'test' && e.session).map((e) => e.session));
-  const onCarrier = new Set(all.filter((e) => isCarrierEvent(e) && e.session).map((e) => e.session));
-  return all.filter((e) => e.carrier !== 'test' && !(onTest.has(e.session) && !onCarrier.has(e.session)))
-    .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+  return carrierEvents(all);
 }
-
-// An event on a real carrier's page (not the local test page).
-export const isCarrierEvent = (e) => !!e.carrier && e.carrier !== 'test';
 
 // A layout of a page's questions. A Recalculate's trace (page_layout, reason 'recalculate', W43-44)
 // holds the kept answers over time instead, and isn't one.
 export const isPageLayout = (e) => e.type === 'page_layout' && e.reason !== 'recalculate';
-
-// The quotes: intakes loaded in a session that worked on a carrier's page. A PDF loaded and never
-// taken to a carrier (a sample retried, a test-page session whose test events the server refused)
-// is no quote. `events`: all of them, so a quote whose fills come later still counts.
-export function quoteSessions(events) {
-  const onCarrier = new Set(events.filter((e) => isCarrierEvent(e) && e.session).map((e) => e.session));
-  return new Set(events.filter((e) => e.type === 'intake_loaded' && onCarrier.has(e.session)).map((e) => e.session));
-}
 
 // session id -> intake_loaded event (state, business class, vehicle types, …)
 export function sessionContexts(events) {

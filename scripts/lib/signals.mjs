@@ -8,6 +8,7 @@
 // line Renames to review proposes for a renamed field (renamesToReview). For the weekly review
 // (.claude/skills/weekly-review), where "which build" tells a problem already fixed from a live one.
 
+import { markedTests } from '../../server/service/sessions.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -79,7 +80,6 @@ const loginPage = (e) => !!reportsOf(e.carrier)?.loginPage.test(e.page ?? '');
 // A test run: an intake the agent marked as a test (`test` on intake_loaded), or one of the
 // fingerprints the reviewer listed (`testIntakes`, full or leading hex).
 export const MIN_TEST_PREFIX = 8;
-const isTest = (e, testIntakes) => e.test === true || (!!e.intakeId && [...testIntakes].some((id) => String(e.intakeId).toLowerCase().startsWith(id)));
 // A short or non-hex line would match unrelated quotes: refused rather than hiding them.
 const badFingerprints = (list) => list.filter((x) => x.length < MIN_TEST_PREFIX || !/^[0-9a-f]+$/.test(x));
 // `agent:AD` in the test-run list: the maintainer's initials, not a fingerprint.
@@ -138,13 +138,7 @@ export function testSessionsOf(all, testIntakes = [], { agents = [] } = {}) {
   const listed = [...testIntakes].map((x) => String(x).trim().toLowerCase()).filter(Boolean);
   const bad = badFingerprints(listed);
   if (bad.length) throw new Error(tooShort(bad));
-  const tests = new Set(listed);
-  const maintainers = maintainerMatcher(all, agents);
-  const out = new Set(all.filter((e) => e.type === 'intake_loaded' && e.session && (isTest(e, tests) || maintainers(e))).map((e) => e.session));
-  const marks = new Map();
-  for (const e of all) if (e.type === 'intake_marked' && e.session) marks.set(e.session, e.test === true);
-  for (const [session, test] of marks) (test ? out.add(session) : out.delete(session));
-  return out;
+  return markedTests(all, listed, maintainerMatcher(all, agents));
 }
 
 // The test runs the learner's reports leave out (learn-rules, rule-proposals). A capped export or a

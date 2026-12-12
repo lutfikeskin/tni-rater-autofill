@@ -14,6 +14,7 @@ WORKDIR /app
 COPY server/index.mjs server/dashboard.mjs server/sales.mjs server/agent-defaults.mjs server/address.mjs server/privacy.html server/
 COPY server/service/provider.mjs server/service/requests.mjs server/service/schema.mjs server/service/sanitize.mjs server/service/
 COPY server/service/capacity.mjs server/service/store.mjs server/service/respond.mjs server/service/export.mjs server/service/pages.mjs server/service/
+COPY server/service/sessions.mjs server/service/
 # The event contract the server shares with the extension (src/usage-schema.js, no imports).
 COPY src/usage-schema.js src/
 # Railway's edge names the client in X-Real-IP: the upload rate limit counts by that address

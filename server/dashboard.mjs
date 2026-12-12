@@ -3,14 +3,14 @@
 // that reloads itself every minute. Behind RATER_DASHBOARD_TOKEN (HTTP Basic, any user name, the
 // token as the password); without it the page is off (docs/hosting.md).
 //
-// The numbers use the review scripts' definitions (scripts/lib/events.mjs, scripts/lib/signals.mjs),
-// copied here because the deployed server has no scripts/ (server/Dockerfile); a test keeps them
-// in step (test/dashboard.test.mjs). A period is when the server received the events. Per quote:
-// a page filled twenty times counts once. Test runs (an intake marked as a test, or one of
-// RATER_TEST_INTAKES' fingerprints) are left out unless the page is asked for them (?tests=1).
+// The dashboard and offline review share session membership rules. A period
+// uses receipt time. A page filled twenty times counts once per quote. Test
+// runs are left out unless the page is asked for them (?tests=1).
 // The events are already redacted by the extension and cleaned by the server: the page shows
 // what they hold (initials, state, business class, redacted labels and reports), nothing more.
 
+import { carrierEvents, isCarrierEvent, markedTests, quoteSessions } from './service/sessions.mjs';
+export { quoteSessions } from './service/sessions.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -21,24 +21,12 @@ const RECENT_ROWS = 40;
 const LIST_ROWS = 30;
 
 const receivedAt = (e) => e.receivedAt ?? e.t ?? '';
-const isCarrierEvent = (e) => !!e.carrier && e.carrier !== 'test';
-
-// The quotes: intakes loaded in a session that worked on a carrier's page (events.mjs quoteSessions).
-export function quoteSessions(events) {
-  const onCarrier = new Set(events.filter((e) => isCarrierEvent(e) && e.session).map((e) => e.session));
-  return new Set(events.filter((e) => e.type === 'intake_loaded' && onCarrier.has(e.session)).map((e) => e.session));
-}
 
 // Test runs (signals.mjs testSessionsOf): an intake loaded as one or listed by fingerprint (full or
 // leading hex), then the agent's latest mark in the panel.
 export function testSessions(events, testIntakes = []) {
   const listed = testIntakes.map((x) => String(x).trim().toLowerCase()).filter(Boolean);
-  const listedTest = (e) => !!e.intakeId && listed.some((id) => String(e.intakeId).toLowerCase().startsWith(id));
-  const out = new Set(events.filter((e) => e.type === 'intake_loaded' && e.session && (e.test === true || listedTest(e))).map((e) => e.session));
-  const marks = new Map();
-  for (const e of events) if (e.type === 'intake_marked' && e.session) marks.set(e.session, e.test === true);
-  for (const [session, test] of marks) (test ? out.add(session) : out.delete(session));
-  return out;
+  return markedTests(events, listed, null);
 }
 
 // RATER_TEST_INTAKES: fingerprints separated by commas, spaces or new lines, each at least 8 hex
@@ -49,10 +37,7 @@ export const testIntakesFrom = (raw) => String(raw ?? '').split(/[\s,]+/).map((x
 // pages merged, in time order.
 export function prepare(events) {
   const all = events.map((e) => ({ ...e, page: e.page ? String(e.page).replace(/-Reload$/, '') : e.page })).filter((e) => e.page !== 'blank');
-  const onTest = new Set(all.filter((e) => e.carrier === 'test' && e.session).map((e) => e.session));
-  const onCarrier = new Set(all.filter((e) => isCarrierEvent(e) && e.session).map((e) => e.session));
-  return all.filter((e) => e.carrier !== 'test' && !(onTest.has(e.session) && !onCarrier.has(e.session)))
-    .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+  return carrierEvents(all);
 }
 
 const pageOf = (e) => `${e.page ?? '?'}${e.step ? ` › ${e.step}` : ''}`;
@@ -62,26 +47,35 @@ const answerKey = (e) => `${e.session}|${e.page}|${e.view ?? ''}|${e.key ?? e.q 
 const pageKey = (e) => `${e.session}|${e.carrier}|${pageOf(e)}|${e.view ?? ''}`;
 const agentChange = (e) => e.type === 'field_change' && e.by === 'agent';
 
+const unfamiliarKey = (e) => `${e.carrier}|${e.page}|${e.label ?? ''}`;
+
+function distinct(events, matches, key) {
+  const keys = new Set();
+  for (const event of events) {
+    if (matches(event)) keys.add(key(event));
+  }
+  return keys.size;
+}
+
 // The fixed numbers of a set of events (one period, test runs already in or out).
-function counts(live, quotes) {
-  const started = new Set(live.filter((e) => e.type === 'intake_loaded' && quotes.has(e.session)).map((e) => e.session));
+function counts(live, quoteCount) {
   const auto = live.filter((e) => agentChange(e) && e.autofilled);
   return {
-    quotes: started.size,
-    pagesFilled: new Set(live.filter((e) => e.type === 'fill_run' && e.filled > 0).map(pageKey)).size,
-    answersFilled: new Set(live.filter((e) => e.type === 'fill_field' && e.result === 'filled').map(answerKey)).size,
+    quotes: quoteCount,
+    pagesFilled: distinct(live, (e) => e.type === 'fill_run' && e.filled > 0, pageKey),
+    answersFilled: distinct(live, (e) => e.type === 'fill_field' && e.result === 'filled', answerKey),
     // Another value or cleared, each answer once per quote as signals.mjs `corrected` (W46-07);
     // reformatted apart; and answers the agent gave where autofill gave none.
-    corrected: new Set(auto.filter((e) => e.vsAutofill === 'different' || e.vsAutofill === 'cleared').map(answerKey)).size,
-    reformatted: new Set(auto.filter((e) => e.vsAutofill === 'format').map(answerKey)).size,
+    corrected: distinct(auto, (e) => e.vsAutofill === 'different' || e.vsAutofill === 'cleared', answerKey),
+    reformatted: distinct(auto, (e) => e.vsAutofill === 'format', answerKey),
     byHand: live.filter((e) => agentChange(e) && !e.autofilled).length,
     problems: live.filter((e) => e.type === 'problem_report').length,
-    unfamiliar: new Set(live.filter((e) => e.type === 'fill_field' && e.result === 'unfamiliar').map((e) => `${e.carrier}|${e.page}|${e.label ?? ''}`)).size,
+    unfamiliar: distinct(live, (e) => e.type === 'fill_field' && e.result === 'unfamiliar', unfamiliarKey),
   };
 }
 
 // The same numbers per agent, carrier or build: rows sorted by quotes, then events.
-function breakdown(live, quotes, keyOf) {
+function breakdown(live, started, keyOf) {
   const groups = new Map();
   for (const e of live) {
     // As text: an agent or carrier stored before the server checked their shapes (COMMON_SHAPES in
@@ -94,10 +88,9 @@ function breakdown(live, quotes, keyOf) {
   }
   // A quote started in the period counts under a key when one of its events there has that key
   // (its carrier's events for a carrier, as an intake has none; its own for an agent or build).
-  const started = new Set(live.filter((e) => e.type === 'intake_loaded' && quotes.has(e.session)).map((e) => e.session));
   return [...groups].map(([key, list]) => ({
-    key, ...counts(list, quotes),
-    quotes: new Set(list.filter((e) => started.has(e.session)).map((e) => e.session)).size,
+    key,
+    ...counts(list, distinct(list, (e) => started.has(e.session), (e) => e.session)),
     last: list.reduce((m, e) => (receivedAt(e) > m ? receivedAt(e) : m), ''),
   })).sort((a, b) => b.quotes - a.quotes || b.answersFilled - a.answersFilled || a.key.localeCompare(b.key));
 }
@@ -204,16 +197,23 @@ export function summarize(stored, { now = Date.now(), window = '7d', includeTest
   const all = prepare(stored);
   const quotes = quoteSessions(all);
   const tests = testSessions(all, testIntakes);
-  const since = (days) => new Date(now - days * DAY).toISOString();
-  const period = (days) => all.filter((e) => receivedAt(e) >= since(days));
+  function period(days) {
+    const since = new Date(now - days * DAY).toISOString();
+    return all.filter((e) => receivedAt(e) >= since);
+  }
+  const starts = (list) => new Set(
+    list.filter((e) => e.type === 'intake_loaded' && quotes.has(e.session)).map((e) => e.session),
+  );
   const keep = (list) => (includeTests ? list : list.filter((e) => !tests.has(e.session)));
-  const leftOut = (list) => new Set(list.filter((e) => e.type === 'intake_loaded' && tests.has(e.session) && quotes.has(e.session)).map((e) => e.session)).size;
+  const leftOut = (list) => starts(list.filter((e) => tests.has(e.session))).size;
 
   const totals = Object.entries(WINDOWS).map(([name, days]) => {
     const inPeriod = period(days);
-    return { window: name, ...counts(keep(inPeriod), quotes), testRuns: leftOut(inPeriod) };
+    const visible = keep(inPeriod);
+    return { window: name, ...counts(visible, starts(visible).size), testRuns: leftOut(inPeriod) };
   });
   const live = keep(period(WINDOWS[window] ?? WINDOWS['7d']));
+  const started = starts(live);
   const newest = (list) => [...list].sort((a, b) => receivedAt(b).localeCompare(receivedAt(a)) || String(b.t).localeCompare(String(a.t)));
   const test = (e) => tests.has(e.session);
 
@@ -238,7 +238,7 @@ export function summarize(stored, { now = Date.now(), window = '7d', includeTest
   const unknown = new Map();
   for (const e of live) {
     if (e.type !== 'fill_field' || e.result !== 'unfamiliar') continue;
-    const k = `${e.carrier}|${e.page}|${e.label ?? ''}`;
+    const k = unfamiliarKey(e);
     const u = unknown.get(k) ?? { carrier: e.carrier ?? null, page: e.page ? pageOf(e) : null, label: e.label ?? '', controlKind: e.controlKind ?? null, seen: 0, quotes: new Set(), last: '' };
     u.seen++;
     if (e.session) u.quotes.add(e.session);
@@ -254,9 +254,9 @@ export function summarize(stored, { now = Date.now(), window = '7d', includeTest
   return {
     now: new Date(now).toISOString(), window, includeTests,
     totals, daily,
-    agents: breakdown(live, quotes, (e) => e.agent ?? null),
-    carriers: breakdown(live, quotes, (e) => (isCarrierEvent(e) ? e.carrier : null)),
-    builds: breakdown(live, quotes, (e) => (e.v || e.channel ? buildOf(e) : null)),
+    agents: breakdown(live, started, (e) => e.agent ?? null),
+    carriers: breakdown(live, started, (e) => (isCarrierEvent(e) ? e.carrier : null)),
+    builds: breakdown(live, started, (e) => (e.v || e.channel ? buildOf(e) : null)),
     activity,
     problems,
     unknown: [...unknown.values()].sort((a, b) => b.last.localeCompare(a.last)).slice(0, LIST_ROWS).map((u) => ({ ...u, quotes: u.quotes.size })),
