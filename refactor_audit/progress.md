@@ -83,6 +83,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `2571541b` | Revised cursor split, reverted | 88,965 | 657,156 | 88,816 | 655,897 | Hashes, Node 2,032, characterization 23, typecheck, lint, skills, package and all 11 browser jobs passed. Vitest 945 passed and safety-06:847 timed out at 5,018 ms. |
 | `ab106ebe` | Restore verified cursor after second timeout | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `f3bfc017` | Read PDF locations alongside intake hashing | 88,644 | 654,567 | 88,495 | 653,308 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `8a0d4a7a` | Share Progressive vehicle and trailer rules and explicit booleans | 88,586 | 654,306 | 88,437 | 653,047 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -510,7 +511,13 @@ The 53 tests in the two focused panel files passed in a disposable checkout. The
 
 Share vehicle indexing, the comprehensive and collision deductible fields, and the three delivery controls. Only a real boolean supplies the ELD and filings answers. The old ELD helper walked a string path for a single field. The new read uses the field directly. Preserve trailer scope at its existing call site, glass aliases only for comprehensive cover, and distinctions between missing and false.
 
-All 255 rules, 181 plans and applicable action predicates compared equal to the original with synthetic record variations. Both weekly lookup probes matched for 135 fields, including conflicts. Of the seven carrier fingerprints, only Progressive changed. All 30 usage exports matched. Median plan time in 31 alternating pairs of 300 calls was 1,081.655 µs before and 1,079.671 µs after.
+All 255 rules, 181 plans and applicable action predicates compared equal to the original with synthetic record variations. Both weekly lookup probes matched for 135 fields, including conflicts. Of the five carrier fingerprints, only Progressive changed. All 30 usage exports matched. Median plan time in 31 alternating pairs of 300 calls was 1,081.655 µs before and 1,079.671 µs after.
+
+### Progressive private modules
+
+The original entry assembles the rules and still exports the carrier configuration. The 25 adjacent modules cover individual page groups and shared answer policies. The fingerprint registry and learning guide enumerate the same paths. Dated decisions move with their rules, with pointers in the entry.
+
+The split matched all 255 rules, 181 plans and applicable action conditions, the original 30 usage exports and the 135 weekly field lookups with and without conflicts. Only the Progressive fingerprint changed among the five carriers. The line-based weekly signal still treats the two UM fields together as before. The formatter is unchanged. Median time for building one plan was 1,051.886 µs originally and 1,055.012 µs after the split (+0.30%, 31 alternating pairs of 300).
 
 ## Earlier goal
 
