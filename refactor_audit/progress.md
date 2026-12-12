@@ -60,6 +60,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `fc5e74b4` | Split both personal-auto carriers into ordered steps | 88,643 | 651,360 | 88,494 | 650,101 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `4aae9b69` | Share AmWINS question patterns and standard choices | 88,541 | 650,940 | 88,392 | 649,681 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `1c68b9cd` | Separate AmWINS rule groups, disclosures and row binding | 88,589 | 651,283 | 88,440 | 650,024 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `32acbbce` | Separate the fingerprint registry and pin the exact two-line checklist diff | 88,590 | 651,296 | 88,441 | 650,037 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -380,6 +381,12 @@ The comparison against the original covered 189 rules, 181 plans and 720 row sel
 The maintainer approved updating lines 22 and 23 of `.github/ISSUE_TEMPLATE/new-carrier.md`. The [exact diff](new-carrier-checklist.patch) points to the registry and provenance files. The previous constraint on moving this registry is resolved. The baseline manifest remains unchanged. The freeze check verifies the original hash from Git, the exact two-line change and the new hash. Every other path under `.github` remains frozen. It also anchors the three supplemental tests and their manifest to `f9234991`.
 
 `src/usage/rules.js` now owns file order and private carrier membership. The package and weekly reporter import it directly. `src/usage.js` re-exports the four names and retains its event declarations. Both global and per-carrier fingerprints matched the previous tree. Compared all 30 usage exports and function arities. Pre-commit checks in the Git checkout passed all 128 targeted Node cases and 21 Vitest cases, including the two Git checks unavailable in a source archive. Typecheck and lint passed.
+
+### GEICO coverage choices and equipment evidence
+
+Replaced three parallel tables and a nested selector chain with eight named coverage rows. Each keeps its original concept, applicability and prerequisites. Injury limits for the separate UMBI and UIMBI lists share formatting. The combined list retains its Texas exception. PIP helpers distinguish the unconditional stacked preset from state-specific presets. Vehicle and trailer amounts and warnings share a calculation without conflating an explicit zero, a missing amount, customization notes or multiple units. Typed the three previous unbounded parameters using ClientRecord and gateway tuples.
+
+Compared 190 rules, 181 plans and 131,808 calculations for 24 questions against `98ca1566`. Also checked all 85 literal field references with fresh names and collisions, all matched. The initial 13-pair timing during concurrent Chromium startup was +10.37%. Before accepting this change I measured on an idle host with four warm-up pairs and 31 alternating pairs of 300 plans each. The medians were 895.874 and 897.609 microseconds (+0.19%). The early prototype had dropped a UM decision comment and the formatter attached another to a ternary. Both were restored before committing and the dated-note check passed. 369 targeted Node cases, 22 Vitest cases, lint and typecheck passed.
 
 ## Earlier goal
 

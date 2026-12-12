@@ -49,24 +49,98 @@
 // intake unit is on it (`advance`, TNI, FL live run 3, 2026-10-21); off, the agent clicks them.
 
 import { HAZ_HAUL } from '../util.js';
-import { owner, ownerDobNote as noOwnerDob, ownerIsDriver, ownerDrives, ownerDrivesSaid, ownerDrivesSource, ownerDrivesWarn, ownerDailyOps, ownerDailyOpsSource, driverExcluded, ownerExcluded, ownerRow, nonDrivingOwnerRow } from '../answers/owner.js';
+import {
+  owner,
+  ownerDobNote as noOwnerDob,
+  ownerIsDriver,
+  ownerDrives,
+  ownerDrivesSaid,
+  ownerDrivesSource,
+  ownerDrivesWarn,
+  ownerDailyOps,
+  ownerDailyOpsSource,
+  driverExcluded,
+  ownerExcluded,
+  ownerRow,
+  nonDrivingOwnerRow,
+} from '../answers/owner.js';
 import { STANDARDS, usd } from '../standards.js';
 import { EXPEDITER, FREIGHT_HAULER, isExpediter, isFreightHauler } from '../answers/classes.js';
 import { garagingIs } from '../answers/state.js';
 import { militaryCourse } from '../answers/courses.js';
 import { filingsIntent } from '../answers/filings.js';
 import { phoneNote } from '../answers/contact.js';
-import { isLongHaul, parseRadius, cdlStandard, cdlAnswer, ntlNoDotFilings, ntlUndecided, ntlDotFilingsHold, ntlHeld as held, ntlHoldOr as holdOr, insurerTenure, tenureBand } from '../normalize.js';
+import {
+  isLongHaul,
+  parseRadius,
+  cdlStandard,
+  cdlAnswer,
+  ntlNoDotFilings,
+  ntlUndecided,
+  ntlDotFilingsHold,
+  ntlHeld as held,
+  ntlHoldOr as holdOr,
+  insurerTenure,
+  tenureBand,
+} from '../normalize.js';
 import { vinUnreadable } from '../shared/parse.js';
-import { streetLine, streetMatchTokens, streetParts, unitParts, zip5, zipNote } from '../shared/address.js';
-import { otherNotes, noPriorInsurance, noProofOfPrior, priorPolicyExpired, companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, untypedCarrierPolicy, priorInsuranceAssumed, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, haulsGeneralFreight, haulsCarParts, carPartsMixed, carPartsMixedNote, CARS } from '../util.js';
-import { glRequested, glAnswer, GL_OIL_GAS, interchangeRequested, interchangeUnrequested, INTERCHANGE_TRAILERS, interchangeLimitPick, interchangeLimitNote, interchangeLimitRaised,
-  interchangeLimitSource, interchangeTrailerType, interchangeTypeSaid } from '../util.js';
+import {
+  streetLine,
+  streetMatchTokens,
+  streetParts,
+  unitParts,
+  zip5,
+  zipNote,
+} from '../shared/address.js';
+import {
+  otherNotes,
+  noPriorInsurance,
+  noProofOfPrior,
+  priorPolicyExpired,
+  companyName,
+  companyStructure,
+  companyStructureWarn,
+  companyStructureNote,
+  sameCarrier,
+  priorPolicyCurrent,
+  untypedCarrierPolicy,
+  priorInsuranceAssumed,
+  noCargoDeductible,
+  CARGO_DEDUCTIBLE_NOTE,
+  haulsGeneralFreight,
+  haulsCarParts,
+  carPartsMixed,
+  carPartsMixedNote,
+  CARS,
+} from '../util.js';
+import {
+  glRequested,
+  glAnswer,
+  GL_OIL_GAS,
+  interchangeRequested,
+  interchangeUnrequested,
+  INTERCHANGE_TRAILERS,
+  interchangeLimitPick,
+  interchangeLimitNote,
+  interchangeLimitRaised,
+  interchangeLimitSource,
+  interchangeTrailerType,
+  interchangeTypeSaid,
+} from '../util.js';
 
-/** @import { CarrierAction, CarrierConfig, CarrierRule, ShownCondition } from '../../types.js' */
+/** @import { CarrierAction, CarrierConfig, CarrierRule, ShownCondition, ClientRecord } from '../../types.js' */
 
-const STEPS = ['Business Class & USDOT', 'Business & Owner Info', 'Vehicles', 'Drivers & Incidents',
-  'Additional Business Info', 'Quote & Coverages', 'Final Quote Details', 'MVR & CLUE', 'Payment Information'];
+const STEPS = [
+  'Business Class & USDOT',
+  'Business & Owner Info',
+  'Vehicles',
+  'Drivers & Incidents',
+  'Additional Business Info',
+  'Quote & Coverages',
+  'Final Quote Details',
+  'MVR & CLUE',
+  'Payment Information',
+];
 const [BUSINESS_CLASS, BUSINESS_OWNER, VEHICLES, DRIVERS, MORE_BUSINESS, COVERAGES] = STEPS;
 
 // The quote itself, never the agents' dashboard (sales.geico.com/dashboard).
@@ -116,11 +190,18 @@ const CHOOSER_BUTTONS = '[id^="Id_VehicleOrTrailerCollectAdaptiveActionSet_Conta
  * @param {CarrierRule[]} rules
  * @returns {CarrierRule[]}
  */
-const on = (steps, form, rules) => rules.map((rule) => ({ steps: [].concat(steps), ...form, ...rule }));
+const on = (steps, form, rules) =>
+  rules.map((rule) => ({ steps: [].concat(steps), ...form, ...rule }));
 // Facts the intake doesn't supply are the agent's (plan.js: `source: 'fact'` is never filled); with
 // no note the panel says "<name> isn't on the intake: answer it yourself."
 /** @param {string} field @param {string} name @param {CarrierRule} [more] @returns {CarrierRule} */
-const fact = (concept, field, name, more = {}) => ({ concept, field, name, source: 'fact', ...more });
+const fact = (concept, field, name, more = {}) => ({
+  concept,
+  field,
+  name,
+  source: 'fact',
+  ...more,
+});
 const quote = (v, n = 60) => `"${String(v).trim().slice(0, n)}"`;
 
 // KY's "Has [client] / this driver completed a defensive driving course provided by the United
@@ -131,8 +212,12 @@ const quote = (v, n = 60) => `"${String(v).trim().slice(0, n)}"`;
 // that one, so only the Armed Forces wording is answered (`labelHas`); the other is the agent's.
 const armedForcesCourse = (r) => (militaryCourse(r) ? null : false);
 const ARMED_FORCES = () => ['Armed Forces'];
-const NOT_ARMED_FORCES = 'GEICO asks here about a defensive driving course that isn\'t an Armed Forces one: answer it yourself.';
-const armedForcesNote = (r) => (militaryCourse(r) ? `The intake's notes mention a military defensive driving course (${quote(militaryCourse(r), 80)}): answer it yourself.` : null);
+const NOT_ARMED_FORCES =
+  "GEICO asks here about a defensive driving course that isn't an Armed Forces one: answer it yourself.";
+const armedForcesNote = (r) =>
+  militaryCourse(r)
+    ? `The intake's notes mention a military defensive driving course (${quote(militaryCourse(r), 80)}): answer it yourself.`
+    : null;
 
 // --- Business ----------------------------------------------------------------------------------
 
@@ -147,16 +232,32 @@ const armedForcesNote = (r) => (militaryCourse(r) ? `The intake's notes mention 
 // On an NTL quote No, and the number is typed nowhere, the gateway included (TNI, 2026-10-26, W44-28:
 // "US DOT is not added … if its NTL, in every case"); the intake's own No stays `derived`.
 const DOT_NOT_YET = 'Not yet, but the customer has applied for one.';
-const intakeDotNo = (r) => !r.applicant.dot && (r.applicant.noDot === true && r.applicant.mcDotWithin60Days !== true
-  || !r.applicant.mc && r.applicant.mcDotWithin60Days === false);
-const dotStatus = (r) => (ntlNoDotFilings(r) ? 'No' : r.applicant.dot ? 'Yes'
-  : r.applicant.mcDotWithin60Days === true ? DOT_NOT_YET : intakeDotNo(r) ? 'No' : null);
+const intakeDotNo = (r) =>
+  !r.applicant.dot &&
+  ((r.applicant.noDot === true && r.applicant.mcDotWithin60Days !== true) ||
+    (!r.applicant.mc && r.applicant.mcDotWithin60Days === false));
+const dotStatus = (r) =>
+  ntlNoDotFilings(r)
+    ? 'No'
+    : r.applicant.dot
+      ? 'Yes'
+      : r.applicant.mcDotWithin60Days === true
+        ? DOT_NOT_YET
+        : intakeDotNo(r)
+          ? 'No'
+          : null;
 const dotStatusSource = (r) => (ntlNoDotFilings(r) && !intakeDotNo(r) ? 'standard' : 'derived');
 const noDotOnQuote = (r) => !r.applicant.dot || ntlNoDotFilings(r);
-const dotStatusNote = (r) => (dotStatus(r) ? null
-  : r.applicant.mc ? 'The intake has an MC number but no USDOT number: answer it yourself.'
-    : 'The intake has no USDOT number and doesn\'t say whether one is coming: answer it yourself.');
-const dotNumberNote = (r) => (!noDotOnQuote(r) && !/^\d+$/.test(r.applicant.dot) ? 'The intake\'s USDOT number isn\'t digits only: enter it yourself.' : null);
+const dotStatusNote = (r) =>
+  dotStatus(r)
+    ? null
+    : r.applicant.mc
+      ? 'The intake has an MC number but no USDOT number: answer it yourself.'
+      : "The intake has no USDOT number and doesn't say whether one is coming: answer it yourself.";
+const dotNumberNote = (r) =>
+  !noDotOnQuote(r) && !/^\d+$/.test(r.applicant.dot)
+    ? "The intake's USDOT number isn't digits only: enter it yourself."
+    : null;
 
 // "Does the customer's business have a current GEICO commercial auto policy?" from the intake's
 // current-insurance row. No for no prior insurance, a personal auto policy, or a commercial auto
@@ -184,17 +285,32 @@ const currentGeico = (r) => {
 const untypedGeico = (r) => untypedCarrierPolicy(prior(r), 'geico');
 // Derived from a dated policy; TNI's standard when the Yes is the answer to question 9 (undated); a
 // fact, the agent's, for a GEICO policy of no type (R9) or "NO POP" (W49-04).
-const currentGeicoSource = (r) => (untypedGeico(r) || noProofOfPrior(prior(r)) ? 'fact'
-  : currentGeico(r) === true && !DATE.test(prior(r)?.expiration ?? '') ? 'standard' : 'derived');
-const currentGeicoNote = (r) => (untypedGeico(r) ? 'The intake\'s current policy is with GEICO, but its policy type isn\'t on the intake: answer it yourself.'
-  : noProofOfPrior(prior(r)) ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior): answer whether there is a current GEICO commercial auto policy yourself.`
-    : currentGeico(r) != null ? null
-      : !prior(r) ? 'The intake\'s current insurance section is blank: answer it yourself.'
-        : 'The intake\'s current insurance doesn\'t show whether there is a current GEICO commercial auto policy: answer it yourself.');
+const currentGeicoSource = (r) =>
+  untypedGeico(r) || noProofOfPrior(prior(r))
+    ? 'fact'
+    : currentGeico(r) === true && !DATE.test(prior(r)?.expiration ?? '')
+      ? 'standard'
+      : 'derived';
+const currentGeicoNote = (r) =>
+  untypedGeico(r)
+    ? "The intake's current policy is with GEICO, but its policy type isn't on the intake: answer it yourself."
+    : noProofOfPrior(prior(r))
+      ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior): answer whether there is a current GEICO commercial auto policy yourself.`
+      : currentGeico(r) != null
+        ? null
+        : !prior(r)
+          ? "The intake's current insurance section is blank: answer it yourself."
+          : "The intake's current insurance doesn't show whether there is a current GEICO commercial auto policy: answer it yourself.";
 
-const HAULED = (r) => [r.operations.businessClass && `the business class is ${quote(r.operations.businessClass)}`,
-  r.operations.whatHaul && `they haul ${quote(r.operations.whatHaul)}`].filter(Boolean).join(' and ');
-const describeNote = (what) => (r) => `${what} is yours to pick${HAULED(r) ? ` (on the intake ${HAULED(r)})` : ''}.`;
+const HAULED = (r) =>
+  [
+    r.operations.businessClass && `the business class is ${quote(r.operations.businessClass)}`,
+    r.operations.whatHaul && `they haul ${quote(r.operations.whatHaul)}`,
+  ]
+    .filter(Boolean)
+    .join(' and ');
+const describeNote = (what) => (r) =>
+  `${what} is yours to pick${HAULED(r) ? ` (on the intake ${HAULED(r)})` : ''}.`;
 // An expediter or a general freight hauler (the business class, as Progressive reads it): the
 // classes TNI's GEICO standards were set for (supportedClasses), and For Hire Trucking, then Other
 // For-Hire Trucking, on Business Class & USDOT (TNI, 2026-10-21: "that's the equivalent of
@@ -211,7 +327,12 @@ const expediterDescriptions = (r) => (isExpediter(r) ? ['Expediters', 'General F
 
 // The first line of the intake's notes (the claims box's other lines, the Additional Notes box)
 // these words are in, cut short: what makes a TNI standard below the agent's, quoted.
-const notesLine = (words) => (r) => String(otherNotes(r) ?? '').split('\n').map((s) => s.trim()).find((s) => words.test(s))?.slice(0, 80) ?? null;
+const notesLine = (words) => (r) =>
+  String(otherNotes(r) ?? '')
+    .split('\n')
+    .map((s) => s.trim())
+    .find((s) => words.test(s))
+    ?.slice(0, 80) ?? null;
 // A yes/no question TNI answers No when the intake is silent (TNI, 2026-10-21, W43-34: "No unless the
 // intake says otherwise"): the intake's own answer when it gives one; none, and something on the
 // intake pointing the other way (`otherwise`: what it says, or null), is the agent's, with it quoted.
@@ -223,17 +344,30 @@ const noUnless = (answer, otherwise) => ({
 // Team driving or slip seating: No unless the notes mention a team, slip seating or co-drivers.
 const TEAM = /\bteams?\b|\bslip[\s-]*seat\w*|\bco-?drivers?\b/i;
 const teamMention = notesLine(TEAM);
-const teamNote = (r) => (typeof r.operations.teamDriving !== 'boolean' && teamMention(r)
-  ? `The intake doesn't answer team driving or slip seating, and its notes say ${quote(teamMention(r), 80)}: answer it yourself.` : null);
+const teamNote = (r) =>
+  typeof r.operations.teamDriving !== 'boolean' && teamMention(r)
+    ? `The intake doesn't answer team driving or slip seating, and its notes say ${quote(teamMention(r), 80)}: answer it yourself.`
+    : null;
 // The placard: No unless the intake says they haul hazardous material, what they haul names
 // something that may need one (Progressive's reading, HAZ_HAUL: fuel, propane, chemicals…), or the
 // notes do.
-const placardMention = (r) => (r.operations.hazmat === true ? 'hazmat'
-  : HAZ_HAUL.test(String(r.operations.whatHaul ?? '')) ? 'haul' : notesLine(HAZ_HAUL)(r) ? 'notes' : null);
-const placardNote = (r) => (typeof r.operations.hazPlacard === 'boolean' ? null
-  : { hazmat: 'The intake says they haul hazardous material but doesn\'t answer the placard question: answer it yourself.',
-    haul: `What they haul (${quote(r.operations.whatHaul)}) may need a placard, but the intake doesn't answer the placard question: answer it yourself.`,
-    notes: `The intake doesn't answer the placard question, and its notes say ${quote(notesLine(HAZ_HAUL)(r), 80)}: answer it yourself.` }[placardMention(r)] ?? null);
+const placardMention = (r) =>
+  r.operations.hazmat === true
+    ? 'hazmat'
+    : HAZ_HAUL.test(String(r.operations.whatHaul ?? ''))
+      ? 'haul'
+      : notesLine(HAZ_HAUL)(r)
+        ? 'notes'
+        : null;
+const placardNote = (r) =>
+  typeof r.operations.hazPlacard === 'boolean'
+    ? null
+    : ({
+        hazmat:
+          "The intake says they haul hazardous material but doesn't answer the placard question: answer it yourself.",
+        haul: `What they haul (${quote(r.operations.whatHaul)}) may need a placard, but the intake doesn't answer the placard question: answer it yourself.`,
+        notes: `The intake doesn't answer the placard question, and its notes say ${quote(notesLine(HAZ_HAUL)(r), 80)}: answer it yourself.`,
+      }[placardMention(r)] ?? null);
 
 // Filings. GEICO's question excludes SR-22, FR-44 and other financial responsibility filings, so
 // "which filings" naming only those is the agent's. Which filings the intake names is the reading
@@ -259,17 +393,22 @@ const filingType = (r) => {
 const filingTypeNote = (r) => {
   if (filingType(r) != null) return null;
   const f = r.operations.filingsRequired;
-  if (f !== true) return 'The intake doesn\'t say whether filings are needed: answer it yourself.';
+  if (f !== true) return "The intake doesn't say whether filings are needed: answer it yourself.";
   if (!which(r)) return 'The intake says filings are needed but not which: answer it yourself.';
-  return onlyFr(r) ? `The intake names only ${quote(which(r), 40)}, which GEICO doesn't count as a filing here: answer it yourself.`
-    : intent(r).open === 'cargo-conflict' ? `The intake's filings (${quote(which(r), 40)}) both ask for a cargo filing and rule one out, so whether "federal" means a liability filing is yours to answer.`
-    : intent(r).cargo ? `The intake's filings (${quote(which(r), 40)}) name a cargo filing, which isn't a liability filing: whether a federal liability filing is needed is yours to answer.`
-      : `The intake's filings (${quote(which(r), 40)}) don't say state or federal: answer it yourself.`;
+  return onlyFr(r)
+    ? `The intake names only ${quote(which(r), 40)}, which GEICO doesn't count as a filing here: answer it yourself.`
+    : intent(r).open === 'cargo-conflict'
+      ? `The intake's filings (${quote(which(r), 40)}) both ask for a cargo filing and rule one out, so whether "federal" means a liability filing is yours to answer.`
+      : intent(r).cargo
+        ? `The intake's filings (${quote(which(r), 40)}) name a cargo filing, which isn't a liability filing: whether a federal liability filing is needed is yours to answer.`
+        : `The intake's filings (${quote(which(r), 40)}) don't say state or federal: answer it yourself.`;
 };
 // The Add Filings boxes: ticked when the intake names that filing; otherwise left as the page has
 // them (never unticked: a box no filing names isn't a No).
-const filingBoxes = (r) => (!ntlNoDotFilings(r) && r.operations.filingsRequired === true && which(r) && !onlyFr(r)
-  ? { federal: intent(r).liability || null, state: intent(r).state || null } : { federal: null, state: null });
+const filingBoxes = (r) =>
+  !ntlNoDotFilings(r) && r.operations.filingsRequired === true && which(r) && !onlyFr(r)
+    ? { federal: intent(r).liability || null, state: intent(r).state || null }
+    : { federal: null, state: null };
 // Whether proof of insurance or filings go to an agency: the intake's Yes or No; blank, TNI's No
 // (W43-34) unless the intake names filings or a line of its notes mentions one. An SR-22 or FR-44
 // (the intake's SR-22 answer, filings naming only those, a notes line naming only those) doesn't
@@ -277,15 +416,21 @@ const filingBoxes = (r) => (!ntlNoDotFilings(r) && r.operations.filingsRequired 
 const FILING_WORDS = /\bfilings?\b|\bbmc[\s-]?\d+|\bmcs[\s-]?90\b|\bform\s+[eh]\b/i;
 const FR_FILINGS = /\b(?:sr[\s-]?22|fr[\s-]?44)(?:\s+filings?)?\b/gi;
 const OTHER_FILING = { test: (s) => FILING_WORDS.test(s.replace(FR_FILINGS, ' ')) };
-const filingsMention = (r) => (which(r) && !onlyFr(r) ? 'which' : notesLine(OTHER_FILING)(r) ? 'notes' : null);
+const filingsMention = (r) =>
+  which(r) && !onlyFr(r) ? 'which' : notesLine(OTHER_FILING)(r) ? 'notes' : null;
 const hasFilings = noUnless((r) => r.operations.filingsRequired, filingsMention);
 const filingsNote = (r) => {
   const f = r.operations.filingsRequired;
   if (ntlNoDotFilings(r)) return null;
-  if (f === true && onlyFr(r)) return `The intake names only ${quote(which(r), 40)}, which GEICO doesn't count as a filing here: answer it yourself.`;
+  if (f === true && onlyFr(r))
+    return `The intake names only ${quote(which(r), 40)}, which GEICO doesn't count as a filing here: answer it yourself.`;
   if (f != null) return null;
-  return { which: `The intake leaves "filings required" blank but names filings (${quote(which(r), 40)}): answer it yourself.`,
-    notes: `The intake leaves "filings required" blank, and its notes say ${quote(notesLine(OTHER_FILING)(r), 80)}: answer it yourself.` }[filingsMention(r)] ?? null;
+  return (
+    {
+      which: `The intake leaves "filings required" blank but names filings (${quote(which(r), 40)}): answer it yourself.`,
+      notes: `The intake leaves "filings required" blank, and its notes say ${quote(notesLine(OTHER_FILING)(r), 80)}: answer it yourself.`,
+    }[filingsMention(r)] ?? null
+  );
 };
 // (TNI, 2026-10-26: answers to PR questions) NTL with primary auto liability too, or NTL mentioned
 // and not answered yet: the USDOT questions (the gateway's two boxes, the USDOT number, "has a USDOT
@@ -302,9 +447,14 @@ const filingsNote = (r) => {
 const MAX_NAME = 20;
 const ownerFirst = (r) => owner(r).first?.replace(/\s+[A-Za-z]\.?$/, '') || null;
 const ownerLast = (r) => owner(r).last || null;
-const nameNote = (name, what) => (!name ? `The intake has no ${what}: enter it yourself.`
-  : name.length > MAX_NAME ? `The ${what} is longer than GEICO's ${MAX_NAME} characters: enter it yourself.` : null);
-const ownerName = (r) => [ownerFirst(r), ownerLast(r)].filter(Boolean).join(' ') || r.applicant.owner1 || null;
+const nameNote = (name, what) =>
+  !name
+    ? `The intake has no ${what}: enter it yourself.`
+    : name.length > MAX_NAME
+      ? `The ${what} is longer than GEICO's ${MAX_NAME} characters: enter it yourself.`
+      : null;
+const ownerName = (r) =>
+  [ownerFirst(r), ownerLast(r)].filter(Boolean).join(' ') || r.applicant.owner1 || null;
 // The business name: the company's, else the owner's (a sole proprietor; a company box saying
 // there is none, util.js companyName), as Progressive and AmWINS.
 const businessName = (r) => companyName(r.applicant.name) || ownerName(r);
@@ -318,33 +468,49 @@ const businessName = (r) => companyName(r.applicant.name) || ownerName(r);
 // box is TNI's CDL standard No, as every driver's (V5, 2026-10-27: confirmed). null: the agent's.
 // The owner doesn't drive by answers/owner.js ownerDrivesSaid: the box's No, unless the agent set the owner's
 // row not excluded, which is the owner driving (the maintainer, 2026-10-28).
-const ownerDetails = (r) => (ownerDrivesSaid(r) === false ? nonDrivingOwnerRow(r) : owner(r).driver);
+const ownerDetails = (r) =>
+  ownerDrivesSaid(r) === false ? nonDrivingOwnerRow(r) : owner(r).driver;
 // An owner fact from their driver row: none with no driver rows (the agent's, never another
 // driver's).
-const ownerRowNote = (what) => (r) => (ownerDetails(r) ? null
-  : ownerDrivesSaid(r) === false ? `The intake says the owner doesn't drive and lists no drivers, so their ${what} isn't known: answer it yourself.`
-    : `The intake lists no drivers, so the owner's ${what} isn't known: answer it yourself.`);
+const ownerRowNote = (what) => (r) =>
+  ownerDetails(r)
+    ? null
+    : ownerDrivesSaid(r) === false
+      ? `The intake says the owner doesn't drive and lists no drivers, so their ${what} isn't known: answer it yourself.`
+      : `The intake lists no drivers, so the owner's ${what} isn't known: answer it yourself.`;
 const DATE = /^\d{2}\/\d{2}\/\d{4}$/;
 // The owner's date of birth (owner().dob: the first driver row's, whatever its name: TNI,
 // 2026-10-27, answer to PR question V4; before, the row the owner's name matched, never another
 // driver's: TNI, 2026-10-20), as on Progressive and AmWINS, with their note when there is none. With
 // no driver rows and a blank owner box, their note would quote the name as "".
 const noOwnerName = (r) => !String(r.applicant.owner1 ?? '').trim();
-const ownerDobNote = (r) => (!owner(r).dob && !owner(r).dobDriver && ownerDrivesSaid(r) !== false && noOwnerName(r)
-  ? 'The intake has no owner name, so no driver row gives their date of birth: enter it yourself.' : noOwnerDob(r));
+const ownerDobNote = (r) =>
+  !owner(r).dob && !owner(r).dobDriver && ownerDrivesSaid(r) !== false && noOwnerName(r)
+    ? 'The intake has no owner name, so no driver row gives their date of birth: enter it yourself.'
+    : noOwnerDob(r);
 
 // Ownership type from the company name, by the rule Progressive's business structure and AmWINS'
 // entity type share (util.js companyStructure, TNI 2026-10-20): the last word LLC, or Inc / Corp /
 // Company; LLC inside the name with a warning; no company (none, or a box saying so) a sole
 // proprietor, when the intake names the owner. Any other name (or none at all) is the agent's;
 // Partnership and Trust are never guessed.
-const OWNERSHIP = { llc: 'Limited Liability Company', corp: 'Corporation/Other', sole: 'Individual/Sole Proprietorship' };
+const OWNERSHIP = {
+  llc: 'Limited Liability Company',
+  corp: 'Corporation/Other',
+  sole: 'Individual/Sole Proprietorship',
+};
 const ownershipType = (r) => {
   const { structure } = companyStructure(r.applicant.name);
-  return structure === 'sole' && !String(r.applicant.owner1 ?? '').trim() ? null : OWNERSHIP[structure] ?? null;
+  return structure === 'sole' && !String(r.applicant.owner1 ?? '').trim()
+    ? null
+    : (OWNERSHIP[structure] ?? null);
 };
-const ownershipNote = (r) => (ownershipType(r) != null ? null
-  : companyName(r.applicant.name) ? companyStructureNote(r.applicant.name) : 'The intake has no company or owner name: answer it yourself.');
+const ownershipNote = (r) =>
+  ownershipType(r) != null
+    ? null
+    : companyName(r.applicant.name)
+      ? companyStructureNote(r.applicant.name)
+      : 'The intake has no company or owner name: answer it yourself.';
 const ownershipWarn = (r) => companyStructureWarn(r.applicant.name);
 
 // The intake's phone, in GEICO's phone boxes (owner and business, and the owner's mobile phone on
@@ -357,12 +523,14 @@ const ownershipWarn = (r) => companyStructureWarn(r.applicant.name);
 // list had never been seen open). No such suggestion: the street alone is left in the box, for the
 // agent to pick from GEICO's list. A street GEICO already shows (from the USDOT record) is kept
 // when it has the intake's house number, and flagged as differing when not (`checkNumber`).
-const streetNote = (r) => (r.garaging?.street ? null : 'The intake has no street: enter the business address yourself.');
+const streetNote = (r) =>
+  r.garaging?.street ? null : 'The intake has no street: enter the business address yourself.';
 // What GEICO's USDOT record must show to be the client's business (W43-24): the intake's house
 // number, every word of its street's name (each word up to a unit, such as Apt or Suite, that isn't a
 // direction or a street type: "Avenue of the Americas" is of, the and Americas, never "of" alone)
 // and ZIP (shared streetMatchTokens in src/shared/address.js). None without all three.
-const RECORD_NOTE = 'Check GEICO\'s USDOT record against the client\'s business, then answer it yourself.';
+const RECORD_NOTE =
+  "Check GEICO's USDOT record against the client's business, then answer it yourself.";
 
 // The unit ("Apt 5", "Suite 200", "#12", "Lot 7", "Trlr 3", "Apt A"), as GEICO's Unit Number and Unit
 // Type (parsed by shared streetParts / unitParts). A unit without a number, or without a word naming
@@ -370,32 +538,126 @@ const RECORD_NOTE = 'Check GEICO\'s USDOT record against the client\'s business,
 // leaves both boxes as they are.
 const unitText = (r) => streetParts(r).unit;
 const noUnit = (r) => !unitText(r);
-const unitNumberNote = (r) => (unitText(r) && !unitParts(r).number ? `The intake's unit ${quote(unitText(r))} has no number for GEICO's Unit Number box: enter it yourself.` : null);
+const unitNumberNote = (r) =>
+  unitText(r) && !unitParts(r).number
+    ? `The intake's unit ${quote(unitText(r))} has no number for GEICO's Unit Number box: enter it yourself.`
+    : null;
 const unitTypeNote = (r) => {
   const { word, type } = unitParts(r);
   if (!unitText(r) || type) return null;
-  return word ? `The intake's unit ${quote(unitText(r))}: GEICO's Unit Type has no ${quote(word)}. Pick its kind yourself.`
+  return word
+    ? `The intake's unit ${quote(unitText(r))}: GEICO's Unit Type has no ${quote(word)}. Pick its kind yourself.`
     : `The intake's unit ${quote(unitText(r))} doesn't say which kind it is (apartment, suite, lot…): pick it yourself.`;
 };
 
 // Shown on Business & Owner Info, and again with the owner's Social Security number (OWNER_CHECK).
 /** @type {CarrierRule[]} */
 const OWNER_IDENTITY = [
-  { concept: 'business.name', field: 'GiveBusinessName', ask: 'What is the customer\'s business name?', path: 'applicant.name', name: 'Business name (company, else the owner)', source: 'derived', value: businessName },
-  { concept: 'owner.name', field: 'GiveFirstName', ask: 'Business Owner First Name', name: 'Owner first name', source: 'derived', value: ownerFirst, note: (r) => (ownerFirst(r)?.length > MAX_NAME ? nameNote(ownerFirst(r), 'owner\'s first name') : null) },
-  { concept: 'owner.name', field: 'GiveLastName', ask: 'Business Owner Last Name', name: 'Owner last name', source: 'derived', value: ownerLast, note: (r) => (ownerLast(r)?.length > MAX_NAME ? nameNote(ownerLast(r), 'owner\'s last name') : null) },
-  { concept: 'owner.dob', field: 'GiveDateOfBirth', ask: 'Date of Birth', name: 'Owner date of birth', kind: 'date', source: 'derived', clientFact: true, value: (r) => owner(r).dob, note: ownerDobNote },
-  { concept: 'business.address', field: 'GiveStreet', path: 'garaging.street', name: 'Business street (GEICO\'s suggestion for the intake\'s address)', kind: 'address-suggest', source: 'derived',
-    value: (r) => streetLine(r), fallback: (r) => streetParts(r).street, checkNumber: true, note: streetNote },
-  { concept: 'business.address', field: 'GiveUnitNumber', ask: 'Unit Number', path: 'garaging.unit', name: 'Business unit number', source: 'derived', value: (r) => unitParts(r).number, ignore: noUnit, note: unitNumberNote },
-  { concept: 'business.address', field: 'GiveUnitType', ask: 'Unit Type', path: 'garaging.unit', name: 'Business unit type', kind: 'choice', source: 'derived', value: (r) => unitParts(r).type, ignore: noUnit, note: unitTypeNote },
-  { concept: 'business.address', field: 'GiveZip', ask: '5-Digit ZIP Code', path: 'garaging.zip', name: 'Business ZIP', source: 'derived', value: zip5, note: zipNote },
+  {
+    concept: 'business.name',
+    field: 'GiveBusinessName',
+    ask: "What is the customer's business name?",
+    path: 'applicant.name',
+    name: 'Business name (company, else the owner)',
+    source: 'derived',
+    value: businessName,
+  },
+  {
+    concept: 'owner.name',
+    field: 'GiveFirstName',
+    ask: 'Business Owner First Name',
+    name: 'Owner first name',
+    source: 'derived',
+    value: ownerFirst,
+    note: (r) =>
+      ownerFirst(r)?.length > MAX_NAME ? nameNote(ownerFirst(r), "owner's first name") : null,
+  },
+  {
+    concept: 'owner.name',
+    field: 'GiveLastName',
+    ask: 'Business Owner Last Name',
+    name: 'Owner last name',
+    source: 'derived',
+    value: ownerLast,
+    note: (r) =>
+      ownerLast(r)?.length > MAX_NAME ? nameNote(ownerLast(r), "owner's last name") : null,
+  },
+  {
+    concept: 'owner.dob',
+    field: 'GiveDateOfBirth',
+    ask: 'Date of Birth',
+    name: 'Owner date of birth',
+    kind: 'date',
+    source: 'derived',
+    clientFact: true,
+    value: (r) => owner(r).dob,
+    note: ownerDobNote,
+  },
+  {
+    concept: 'business.address',
+    field: 'GiveStreet',
+    path: 'garaging.street',
+    name: "Business street (GEICO's suggestion for the intake's address)",
+    kind: 'address-suggest',
+    source: 'derived',
+    value: (r) => streetLine(r),
+    fallback: (r) => streetParts(r).street,
+    checkNumber: true,
+    note: streetNote,
+  },
+  {
+    concept: 'business.address',
+    field: 'GiveUnitNumber',
+    ask: 'Unit Number',
+    path: 'garaging.unit',
+    name: 'Business unit number',
+    source: 'derived',
+    value: (r) => unitParts(r).number,
+    ignore: noUnit,
+    note: unitNumberNote,
+  },
+  {
+    concept: 'business.address',
+    field: 'GiveUnitType',
+    ask: 'Unit Type',
+    path: 'garaging.unit',
+    name: 'Business unit type',
+    kind: 'choice',
+    source: 'derived',
+    value: (r) => unitParts(r).type,
+    ignore: noUnit,
+    note: unitTypeNote,
+  },
+  {
+    concept: 'business.address',
+    field: 'GiveZip',
+    ask: '5-Digit ZIP Code',
+    path: 'garaging.zip',
+    name: 'Business ZIP',
+    source: 'derived',
+    value: zip5,
+    note: zipNote,
+  },
   // GEICO lists the cities it knows for the ZIP and picks one; a city it doesn't list leaves GEICO's,
   // with a check naming the intake's (`keepUnlisted`; TNI, 2026-10-21, W43-35: GA listed one city and
   // OTHER, and the agent kept GEICO's).
-  { concept: 'business.address', field: 'GiveCity', ask: 'City', path: 'garaging.city', name: 'Business city', kind: 'choice', keepUnlisted: true },
+  {
+    concept: 'business.address',
+    field: 'GiveCity',
+    ask: 'City',
+    path: 'garaging.city',
+    name: 'Business city',
+    kind: 'choice',
+    keepUnlisted: true,
+  },
   // W49-18: when GEICO's City list falls back to OTHER and reveals "If other, please enter the city name", fill it from the intake.
-  { concept: 'business.address', field: 'GiveOtherCity', ask: 'If other, please enter the city name', path: 'garaging.city', name: 'Business city (other)' },
+  {
+    concept: 'business.address',
+    field: 'GiveOtherCity',
+    ask: 'If other, please enter the city name',
+    path: 'garaging.city',
+    name: 'Business city (other)',
+  },
 ];
 
 // --- Vehicles and trailers ---------------------------------------------------------------------
@@ -409,9 +671,12 @@ const trailerOf = (r, a) => r.trailers?.[a.trailers ?? 0] ?? null;
 const vinOf = (r, a) => vehicleOf(r, a)?.vin ?? null;
 const badVin = (r, a) => (vinOf(r, a) ? vinUnreadable(vinOf(r, a)) : null);
 const hasVin = (r, a) => !!vinOf(r, a) && !badVin(r, a);
-const vinAtHandNote = (r, a) => (hasVin(r, a) ? null : badVin(r, a)
-  ? `The intake's VIN for this vehicle, "${vinOf(r, a)}", ${badVin(r, a)}: correct it in client details, or answer it yourself.`
-  : 'The intake has no VIN for this vehicle: answer it yourself.');
+const vinAtHandNote = (r, a) =>
+  hasVin(r, a)
+    ? null
+    : badVin(r, a)
+      ? `The intake's VIN for this vehicle, "${vinOf(r, a)}", ${badVin(r, a)}: correct it in client details, or answer it yourself.`
+      : 'The intake has no VIN for this vehicle: answer it yourself.';
 // GEICO's VIN decode redraws the vehicle form, clearing the type, distance and personal use given
 // before it (FL live run 2, 2026-10-21: the Cascadia's Tractor was cleared three times). With a VIN,
 // the form's answers wait for the decoded year (pagekit waitFor).
@@ -419,7 +684,9 @@ const afterDecode = (r, a) => (hasVin(r, a) ? 'GiveYear' : null);
 
 const typeNote = (unit, of) => (r, a) => {
   const type = of(r, a)?.type;
-  return type ? `The ${unit} type is yours to pick: the intake says ${quote(type)}.` : `The intake has no type for this ${unit}: pick it yourself.`;
+  return type
+    ? `The ${unit} type is yours to pick: the intake says ${quote(type)}.`
+    : `The intake has no type for this ${unit}: pick it yourself.`;
 };
 // TNI, 2026-10-21: a cargo van (the intake's "Van", or "Cargo Van") is GEICO's Delivery Van, not
 // one of its four other vans, and a Semi Truck is GEICO's Tractor. Any other type but a box truck
@@ -431,12 +698,21 @@ const SEMI_TRUCK = /^semi[\s-]*truck$/i;
 const BOX_TRUCK = /^box\s+truck$/i;
 const vehicleType = (r, a) => {
   const type = String(vehicleOf(r, a)?.type ?? '').trim();
-  return CARGO_VAN.test(type) ? 'Delivery Van' : SEMI_TRUCK.test(type) ? 'Tractor' : BOX_TRUCK.test(type) ? 'Box Truck' : null;
+  return CARGO_VAN.test(type)
+    ? 'Delivery Van'
+    : SEMI_TRUCK.test(type)
+      ? 'Tractor'
+      : BOX_TRUCK.test(type)
+        ? 'Box Truck'
+        : null;
 };
-const vehicleTypeAliases = (r, a) => (vehicleType(r, a) === 'Box Truck' ? ['Box/Straight Truck'] : []);
+const vehicleTypeAliases = (r, a) =>
+  vehicleType(r, a) === 'Box Truck' ? ['Box/Straight Truck'] : [];
 const valueNote = (unit, of) => (r, a) => {
   const v = of(r, a)?.value;
-  return v != null && typeof v !== 'number' ? `The intake's ${unit} value ${quote(v)} isn't a dollar amount: enter it yourself.` : null;
+  return v != null && typeof v !== 'number'
+    ? `The intake's ${unit} value ${quote(v)} isn't a dollar amount: enter it yourself.`
+    : null;
 };
 // GEICO's custom trailer make box allows at most 25 characters (W49-21): hold longer values with a
 // note quoting the intake text instead of failing answer.too-long; never truncate.
@@ -458,40 +734,71 @@ const customMakeNote = (r, a) => {
 // wording ("hauls construction equipment") isn't one.
 const severalVehicles = (r) => (r.vehicles?.length ?? 0) > 1;
 const noEquipValue = (r) => r.operations?.equipVehicle == null;
-const CUSTOMIZED = /\bcustomi[sz]\w*|\bcustom[\s-]+(?:built|made|parts?|equipment|work|body|bed)\b|\bmodifications?\s+(?:to|on)\s+(?:the\s+|its\s+|their\s+)?(?:truck|vehicle|van|trailer|unit)s?\b|\bmodified\s+(?:truck|vehicle|van|trailer|body|bed)s?\b|\baftermarket\b|\bupfit\w*|\b(?:attached|installed|mounted|added)\s+equipment\b|\bequipment\s+(?:attached|installed|mounted|added)\b|\bpermanently\s+attached\b/i;
+const CUSTOMIZED =
+  /\bcustomi[sz]\w*|\bcustom[\s-]+(?:built|made|parts?|equipment|work|body|bed)\b|\bmodifications?\s+(?:to|on)\s+(?:the\s+|its\s+|their\s+)?(?:truck|vehicle|van|trailer|unit)s?\b|\bmodified\s+(?:truck|vehicle|van|trailer|body|bed)s?\b|\baftermarket\b|\bupfit\w*|\b(?:attached|installed|mounted|added)\s+equipment\b|\bequipment\s+(?:attached|installed|mounted|added)\b|\bpermanently\s+attached\b/i;
 const customizedNote = notesLine(CUSTOMIZED);
-const customization = (r) => (r.operations?.equipVehicle === 0 ? false : noEquipValue(r) ? (customizedNote(r) ? null : false)
-  : r.operations?.equipVehicle > 0 && !severalVehicles(r) ? true : null);
-const customizationNote = (r) => (r.operations?.equipVehicle > 0 && severalVehicles(r)
-  ? `The intake gives one attached equipment value ($${r.operations.equipVehicle.toLocaleString('en-US')}) for ${r.vehicles.length} vehicles: answer whether this vehicle has customizations yourself.`
-  : noEquipValue(r) && customizedNote(r) ? `The intake has no attached equipment value, and its notes say ${quote(customizedNote(r), 80)}: answer whether this vehicle has customizations yourself.` : null);
+const customization = (r) =>
+  r.operations?.equipVehicle === 0
+    ? false
+    : noEquipValue(r)
+      ? customizedNote(r)
+        ? null
+        : false
+      : r.operations?.equipVehicle > 0 && !severalVehicles(r)
+        ? true
+        : null;
+const customizationNote = (r) =>
+  r.operations?.equipVehicle > 0 && severalVehicles(r)
+    ? `The intake gives one attached equipment value ($${r.operations.equipVehicle.toLocaleString('en-US')}) for ${r.vehicles.length} vehicles: answer whether this vehicle has customizations yourself.`
+    : noEquipValue(r) && customizedNote(r)
+      ? `The intake has no attached equipment value, and its notes say ${quote(customizedNote(r), 80)}: answer whether this vehicle has customizations yourself.`
+      : null;
 // The customization value, wherever GEICO asks it (the vehicle and trailer forms, each vehicle on
 // Quote & Coverages): the intake's equipment value. None on the intake is TNI's 0 (W43-30, TNI,
 // 2026-10-21: "always 0 unless something different is mentioned in the notes"), unless a notes line
 // mentions customizations (above).
-const noValueNote = (unit) => (r) => (customizedNote(r) ? `The intake has no ${unit} equipment value, and its notes say ${quote(customizedNote(r), 80)}: enter it yourself.` : null);
-const valueSource = (none) => (r) => (!none(r) ? 'derived' : customizedNote(r) ? 'fact' : 'standard');
-const customizationValue = (r) => (r.operations?.equipVehicle === 0 ? 0
-  : r.operations?.equipVehicle > 0 && (r.vehicles?.length ?? 0) === 1 ? r.operations.equipVehicle
-    : noEquipValue(r) && !customizedNote(r) ? 0 : null);
-const customizationValueNote = (r) => (r.operations?.equipVehicle > 0 && severalVehicles(r)
-  ? `The intake gives one attached equipment value ($${r.operations.equipVehicle.toLocaleString('en-US')}) for ${r.vehicles.length} vehicles: enter this vehicle's yourself.`
-  : noEquipValue(r) ? noValueNote('attached')(r) : null);
+const valueSource = (none) => (r) =>
+  !none(r) ? 'derived' : customizedNote(r) ? 'fact' : 'standard';
+
+/** @param {'vehicles' | 'trailers'} list */
+function equipmentAmount(r, amount, list) {
+  if (amount === 0) return 0;
+  if (amount == null) return customizedNote(r) ? null : 0;
+  return amount > 0 && r[list]?.length === 1 ? amount : null;
+}
+
+function equipmentNote(r, amount, count, unit, equipment) {
+  if (amount > 0 && count > 1) {
+    const value = amount.toLocaleString('en-US');
+    return `The intake gives one ${equipment} equipment value ($${value}) for ${count} ${unit}s: enter this ${unit}'s yourself.`;
+  }
+  if (amount != null) return null;
+  const note = customizedNote(r);
+  return note
+    ? `The intake has no ${equipment} equipment value, and its notes say ${quote(note, 80)}: enter it yourself.`
+    : null;
+}
+
+const customizationValue = (r) => equipmentAmount(r, r.operations?.equipVehicle, 'vehicles');
+const customizationValueNote = (r) =>
+  equipmentNote(r, r.operations?.equipVehicle, r.vehicles?.length, 'vehicle', 'attached');
 const noTrailerValue = (r) => r.trailerInfo?.equipTrailer == null;
-const trailerCustomizationValue = (r) => (r.trailerInfo?.equipTrailer === 0 ? 0
-  : r.trailerInfo?.equipTrailer > 0 && (r.trailers?.length ?? 0) === 1 ? r.trailerInfo.equipTrailer
-    : noTrailerValue(r) && !customizedNote(r) ? 0 : null);
-const trailerCustomizationNote = (r) => (r.trailerInfo?.equipTrailer > 0 && (r.trailers?.length ?? 0) > 1
-  ? `The intake gives one trailer equipment value ($${r.trailerInfo.equipTrailer.toLocaleString('en-US')}) for ${r.trailers.length} trailers: enter this trailer's yourself.`
-  : noTrailerValue(r) ? noValueNote('trailer')(r) : null);
+const trailerCustomizationValue = (r) =>
+  equipmentAmount(r, r.trailerInfo?.equipTrailer, 'trailers');
+const trailerCustomizationNote = (r) =>
+  equipmentNote(r, r.trailerInfo?.equipTrailer, r.trailers?.length, 'trailer', 'trailer');
 
 // Comprehensive and collision: TNI's standard (2026-10-21) is to add them, each with a $1,000
 // deductible, on every vehicle and trailer, unless the intake's notes say the client doesn't want
 // physical damage ("no comp/coll", "no physical damage", "liability only"): then they are the
 // agent's, with the line quoted.
-const NO_PHYSICAL_DAMAGE = /\bno\s+(?:comp(?:rehensive)?|coll(?:ision)?|phys(?:ical)?\s*dam(?:age)?|pd)\b|\bliability\s+only\b|\bwithout\s+(?:comp(?:rehensive)?|coll(?:ision)?|phys(?:ical)?\s*dam(?:age)?)\b|\b(?:doesn'?t|does not|don'?t|do not)\s+(?:want|need)\s+(?:comp(?:rehensive)?|coll(?:ision)?|phys(?:ical)?\s*dam(?:age)?)\b/i;
+const NO_PHYSICAL_DAMAGE =
+  /\bno\s+(?:comp(?:rehensive)?|coll(?:ision)?|phys(?:ical)?\s*dam(?:age)?|pd)\b|\bliability\s+only\b|\bwithout\s+(?:comp(?:rehensive)?|coll(?:ision)?|phys(?:ical)?\s*dam(?:age)?)\b|\b(?:doesn'?t|does not|don'?t|do not)\s+(?:want|need)\s+(?:comp(?:rehensive)?|coll(?:ision)?|phys(?:ical)?\s*dam(?:age)?)\b/i;
 const noPhysicalDamage = notesLine(NO_PHYSICAL_DAMAGE);
-const physicalDamageNote = (what) => (r) => (noPhysicalDamage(r) ? `The intake's notes say ${quote(noPhysicalDamage(r), 80)}: answer ${what} yourself.` : null);
+const physicalDamageNote = (what) => (r) =>
+  noPhysicalDamage(r)
+    ? `The intake's notes say ${quote(noPhysicalDamage(r), 80)}: answer ${what} yourself.`
+    : null;
 const physicalDamageSource = (r) => (noPhysicalDamage(r) ? 'fact' : 'standard');
 // TNI's standard coverages (src/standards.js), as GEICO's options write them. The rules' `std`
 // (CarrierRule `std`) write any amount the same way; test/std-metadata.test.mjs holds them to the rules.
@@ -512,8 +819,10 @@ const umSplitAlias = (/** @type {number} */ a) => (a === STANDARDS.umCsl ? [UM_S
 // A list offering neither (VA starts at $125,000 Combined Single Limit; IN's UMBI and UIMBI had
 // neither either, 0.9.31): the question is the agent's at once, with this note, never a failed fill,
 // and the fill never picks another amount, the lowest offered or any other (TNI, 2026-11-13, W48-11).
-const umUnoffered = (/** @type {string} */ what) => (/** @type {number} */ a) => `GEICO doesn't offer ${usd(a)} ${what} here (${
-  a === STANDARDS.umCsl ? `neither ${umLimit(a)} nor ${UM_SPLIT}` : `no ${umLimit(a)}`}): pick the limit yourself. The fill doesn't pick another amount.`;
+const umUnoffered = (/** @type {string} */ what) => (/** @type {number} */ a) =>
+  `GEICO doesn't offer ${usd(a)} ${what} here (${
+    a === STANDARDS.umCsl ? `neither ${umLimit(a)} nor ${UM_SPLIT}` : `no ${umLimit(a)}`
+  }): pick the limit yourself. The fill doesn't pick another amount.`;
 const PAY_PLAN = '11 Payments';
 
 // Farthest one-way distance: the intake's radius in miles, as GEICO's band; long haul ("Unlimited",
@@ -523,22 +832,47 @@ const PAY_PLAN = '11 Payments';
 // other is the agent's. Miles the agent entered on the Intake step count as written.
 const miles = (r) => r.operations.radiusMiles ?? (isLongHaul(r.operations.radius) ? 501 : null);
 const OPEN_RADIUS = /\d\s*\+|\b(?:over|more than|greater than|at least|beyond|above)\s+\d/i;
-const openRadius = (r) => r.operations.radiusMiles != null && OPEN_RADIUS.test(String(r.operations.radius ?? ''))
-  && parseRadius(r.operations.radius).miles === r.operations.radiusMiles;
+const openRadius = (r) =>
+  r.operations.radiusMiles != null &&
+  OPEN_RADIUS.test(String(r.operations.radius ?? '')) &&
+  parseRadius(r.operations.radius).miles === r.operations.radiusMiles;
 const distanceBand = (r) => {
   const n = miles(r);
   if (n == null) return null;
   if (openRadius(r)) return n >= 500 ? 'More than 500' : null;
-  return n <= 25 ? '0-25' : n <= 50 ? '26-50' : n <= 100 ? '51-100' : n <= 200 ? '101-200' : n <= 300 ? '201-300' : n <= 500 ? '301-500' : 'More than 500';
+  return n <= 25
+    ? '0-25'
+    : n <= 50
+      ? '26-50'
+      : n <= 100
+        ? '51-100'
+        : n <= 200
+          ? '101-200'
+          : n <= 300
+            ? '201-300'
+            : n <= 500
+              ? '301-500'
+              : 'More than 500';
 };
-const distanceNote = (r) => (miles(r) == null && r.operations.radius ? `The intake's radius ${quote(r.operations.radius, 40)} isn't a number of miles: answer it yourself.`
-  : distanceBand(r) == null && openRadius(r) ? `The intake's radius ${quote(r.operations.radius, 40)} gives only a lower bound: pick the band yourself.` : null);
+const distanceNote = (r) =>
+  miles(r) == null && r.operations.radius
+    ? `The intake's radius ${quote(r.operations.radius, 40)} isn't a number of miles: answer it yourself.`
+    : distanceBand(r) == null && openRadius(r)
+      ? `The intake's radius ${quote(r.operations.radius, 40)} gives only a lower bound: pick the band yourself.`
+      : null;
 
 // Personal use: the intake's one answer for the business. No is No for every vehicle; Yes only
 // with one vehicle (with several, which one isn't on the intake).
-const personalUse = (r) => (r.operations.personalUse === false ? false : r.operations.personalUse === true && (r.vehicles?.length ?? 0) === 1 ? true : null);
-const personalUseNote = (r) => (r.operations.personalUse === true && (r.vehicles?.length ?? 0) > 1
-  ? `The intake says vehicles are used personally but not which of the ${r.vehicles.length}: answer it for this vehicle yourself.` : null);
+const personalUse = (r) =>
+  r.operations.personalUse === false
+    ? false
+    : r.operations.personalUse === true && (r.vehicles?.length ?? 0) === 1
+      ? true
+      : null;
+const personalUseNote = (r) =>
+  r.operations.personalUse === true && (r.vehicles?.length ?? 0) > 1
+    ? `The intake says vehicles are used personally but not which of the ${r.vehicles.length}: answer it for this vehicle yourself.`
+    : null;
 
 // Where the unit is parked: GEICO puts the business address there. Its street is left as GEICO
 // has it (the box offers GEICO's own suggestions, never recorded open) and is the agent's only
@@ -546,13 +880,44 @@ const personalUseNote = (r) => (r.operations.personalUse === true && (r.vehicles
 // and flagged.
 /** @returns {CarrierRule[]} */
 const parking = (unit) => [
-  { concept: `${unit}.garaging`, field: 'GiveStreet', q: `GiveStreet.${unit}`, ask: `Where does the customer usually park their ${unit} when not in use?`, name: `Where the ${unit} is parked: street (as GEICO has it)`, ignore: true,
-    emptyNote: (r) => `GEICO left where the ${unit} is parked empty: enter it yourself${r.garaging?.street ? ` (the intake's garaging street is ${quote(r.garaging.street)})` : ''}.` },
-  { concept: `${unit}.garaging`, field: 'GiveZip', ask: '5-Digit ZIP Code', path: 'garaging.zip', name: `Where the ${unit} is parked: ZIP`, source: 'derived', value: zip5, note: zipNote },
+  {
+    concept: `${unit}.garaging`,
+    field: 'GiveStreet',
+    q: `GiveStreet.${unit}`,
+    ask: `Where does the customer usually park their ${unit} when not in use?`,
+    name: `Where the ${unit} is parked: street (as GEICO has it)`,
+    ignore: true,
+    emptyNote: (r) =>
+      `GEICO left where the ${unit} is parked empty: enter it yourself${r.garaging?.street ? ` (the intake's garaging street is ${quote(r.garaging.street)})` : ''}.`,
+  },
+  {
+    concept: `${unit}.garaging`,
+    field: 'GiveZip',
+    ask: '5-Digit ZIP Code',
+    path: 'garaging.zip',
+    name: `Where the ${unit} is parked: ZIP`,
+    source: 'derived',
+    value: zip5,
+    note: zipNote,
+  },
   // A city GEICO doesn't list for the ZIP: GEICO's kept, with a check (W43-35, as on Business & Owner Info).
-  { concept: `${unit}.garaging`, field: 'GiveCity', ask: 'City', path: 'garaging.city', name: `Where the ${unit} is parked: city`, kind: 'choice', keepUnlisted: true },
+  {
+    concept: `${unit}.garaging`,
+    field: 'GiveCity',
+    ask: 'City',
+    path: 'garaging.city',
+    name: `Where the ${unit} is parked: city`,
+    kind: 'choice',
+    keepUnlisted: true,
+  },
   // W49-18: when City is OTHER and GEICO reveals "If other, please enter the city name", fill it from the intake.
-  { concept: `${unit}.garaging`, field: 'GiveOtherCity', ask: 'If other, please enter the city name', path: 'garaging.city', name: `Where the ${unit} is parked: city (other)` },
+  {
+    concept: `${unit}.garaging`,
+    field: 'GiveOtherCity',
+    ask: 'If other, please enter the city name',
+    path: 'garaging.city',
+    name: `Where the ${unit} is parked: city (other)`,
+  },
 ];
 
 // --- Drivers -----------------------------------------------------------------------------------
@@ -561,7 +926,10 @@ const driverOf = (r, a) => r.drivers?.[a.drivers ?? 0] ?? null;
 // The intake driver GEICO lists itself: the owner who drives (answers/owner.js ownerDrives: a blank box is
 // TNI's Yes, W44-25), their driver row the first on the intake (owner().driver; TNI, 2026-10-27:
 // answer to PR question V4) (GEICO adds them on Business & Owner Info). -1 for none.
-const listedDriver = (r) => (r?.applicant && ownerDrives(r) === true && owner(r).driver ? r.drivers.indexOf(owner(r).driver) : -1);
+const listedDriver = (r) =>
+  r?.applicant && ownerDrives(r) === true && owner(r).driver
+    ? r.drivers.indexOf(owner(r).driver)
+    : -1;
 // Add Driver by itself only when GEICO's own driver rows are known: the owner doesn't drive (the
 // intake's No, or their row marked excluded), or drives and is one of the intake's drivers. A blank
 // "owner drives" box counts as Yes here too (TNI, 2026-10-26, W44-25; W44-01: an OH quote printed
@@ -588,8 +956,9 @@ const driversKnown = (r) => ownerDrives(r) === false || listedDriver(r) >= 0;
 // the panel never picks it for a form (sidepanel pickUnitForm) and GEICO's driver list is complete
 // without it (src/units.js unitToAdd). With no other driver, a "needs you" item holds Continue
 // (noOtherDriver, V1). -1 for none.
-/** @param {any} r @returns {number} */
-const omittedDriver = (r) => (r?.applicant && ownerExcluded(r) ? r.drivers.indexOf(ownerRow(r)) : -1);
+/** @param {ClientRecord} r @returns {number} */
+const omittedDriver = (r) =>
+  r?.applicant && ownerExcluded(r) ? r.drivers.indexOf(ownerRow(r)) : -1;
 // The owner GEICO's quote leaves out is the intake's only driver: no driver is added. TNI, 2026-10-27
 // (answer to PR question V1): the agent's, with a "needs you" item that holds Continue (the action
 // noOtherDriver).
@@ -609,20 +978,28 @@ const driverMissing = (r, list, i) => {
 // An Add Driver form while the panel's driver is the owner, whom GEICO already lists as a driver
 // (Business & Owner Info: the owner drives): filling it would add the owner twice. The panel's
 // picker starts on the first driver, the owner.
-const ownerListedNote = (r, a) => (ownerDrives(r) && !!owner(r).driver && owner(r).driver === driverOf(r, a)
-  ? 'The panel\'s driver is the owner, whom GEICO already lists: pick the driver this form is for in the panel, then Fill again.' : null);
+const ownerListedNote = (r, a) =>
+  ownerDrives(r) && !!owner(r).driver && owner(r).driver === driverOf(r, a)
+    ? "The panel's driver is the owner, whom GEICO already lists: pick the driver this form is for in the panel, then Fill again."
+    : null;
 // The same while the panel's driver is the owner's row GEICO's quote leaves out (omittedDriver: T1, V3).
-const ownerOmittedNote = (r, a) => (!!driverOf(r, a) && (a.drivers ?? 0) === omittedDriver(r)
-  ? 'The panel\'s driver is the owner, who doesn\'t drive (the intake), and GEICO\'s quote leaves them out (TNI): pick the driver this form is for in the panel, then Fill again.' : null);
-const driverNote = (more) => (r, a) => ownerListedNote(r, a) ?? ownerOmittedNote(r, a) ?? (more ? more(r, a) : null);
+const ownerOmittedNote = (r, a) =>
+  !!driverOf(r, a) && (a.drivers ?? 0) === omittedDriver(r)
+    ? "The panel's driver is the owner, who doesn't drive (the intake), and GEICO's quote leaves them out (TNI): pick the driver this form is for in the panel, then Fill again."
+    : null;
+const driverNote = (more) => (r, a) =>
+  ownerListedNote(r, a) ?? ownerOmittedNote(r, a) ?? (more ? more(r, a) : null);
 // "What is their relationship to the business?": Owner for a driver who is one of the intake's
 // owners; any other driver is TNI's standard Employee (2026-10-21). The owner's row is the first
 // (TNI, 2026-10-27: answer to PR question V4); a later row is an employee, even with the owner's name
 // (a Jr). A row the owner box's second name matches (owner2, a co-owner) is still Owner, by name.
 const isOwner = (r, d) => !!d && (d === ownerRow(r) || ownerIsDriver(r.applicant.owner2, d));
-const relationship = (r, a) => (!driverOf(r, a) ? null : isOwner(r, driverOf(r, a)) ? 'Owner' : 'Employee');
-const relationshipSource = (r, a) => (driverOf(r, a) && !isOwner(r, driverOf(r, a)) ? 'standard' : 'derived');
-const relationshipNote = (r, a) => (relationship(r, a) ? null : 'The intake has no driver for this form: answer it yourself.');
+const relationship = (r, a) =>
+  !driverOf(r, a) ? null : isOwner(r, driverOf(r, a)) ? 'Owner' : 'Employee';
+const relationshipSource = (r, a) =>
+  driverOf(r, a) && !isOwner(r, driverOf(r, a)) ? 'standard' : 'derived';
+const relationshipNote = (r, a) =>
+  relationship(r, a) ? null : 'The intake has no driver for this form: answer it yourself.';
 // SR-22: the intake's one answer for the business. No is No for every driver; Yes only when GEICO
 // lists one driver: on the owner's form, the owner matched to the intake's only driver; on Add
 // Driver, the intake's only driver when the owner doesn't drive (since V4 that row is the owner's,
@@ -632,15 +1009,32 @@ const relationshipNote = (r, a) => (relationship(r, a) ? null : 'The intake has 
 // FR-44 or financial responsibility: then the agent's, quoted.
 const onlyDriver = (r) => ((r.drivers?.length ?? 0) === 1 ? r.drivers[0] : null);
 const SR22 = /\bsr[\s-]?22\b|\bfr[\s-]?44\b|\bfinancial\s+responsibility\b/i;
-const sr22Mention = (r) => (SR22.test(which(r)) ? which(r).trim().slice(0, 80) : notesLine(SR22)(r));
-const sr22 = (yes) => (r) => (r.operations.needSr22 === false ? false : r.operations.needSr22 === true ? (yes(r) ? true : null) : sr22Mention(r) ? null : false);
-const sr22Source = (r) => (typeof r.operations.needSr22 === 'boolean' ? 'derived' : sr22Mention(r) ? 'fact' : 'standard');
+const sr22Mention = (r) =>
+  SR22.test(which(r)) ? which(r).trim().slice(0, 80) : notesLine(SR22)(r);
+const sr22 = (yes) => (r) =>
+  r.operations.needSr22 === false
+    ? false
+    : r.operations.needSr22 === true
+      ? yes(r)
+        ? true
+        : null
+      : sr22Mention(r)
+        ? null
+        : false;
+const sr22Source = (r) =>
+  typeof r.operations.needSr22 === 'boolean' ? 'derived' : sr22Mention(r) ? 'fact' : 'standard';
 const sr22Owner = sr22((r) => !!onlyDriver(r) && owner(r).driver === onlyDriver(r));
 const sr22Driver = sr22((r) => !!onlyDriver(r) && ownerDrives(r) === false);
-const sr22Note = (value) => (r) => (r.operations.needSr22 == null ? (sr22Mention(r) ? `The intake doesn't answer the SR-22 question but mentions ${quote(sr22Mention(r), 80)}: answer it for this driver yourself.` : null)
-  : r.operations.needSr22 !== true || value(r) != null ? null
-    : (r.drivers?.length ?? 0) > 1 ? `The intake says an SR-22 is needed but not for which of the ${r.drivers.length} drivers: answer it for this driver yourself.`
-      : 'The intake says an SR-22 is needed but not for which of the drivers GEICO lists (the owner and the intake\'s driver): answer it for this driver yourself.');
+const sr22Note = (value) => (r) =>
+  r.operations.needSr22 == null
+    ? sr22Mention(r)
+      ? `The intake doesn't answer the SR-22 question but mentions ${quote(sr22Mention(r), 80)}: answer it for this driver yourself.`
+      : null
+    : r.operations.needSr22 !== true || value(r) != null
+      ? null
+      : (r.drivers?.length ?? 0) > 1
+        ? `The intake says an SR-22 is needed but not for which of the ${r.drivers.length} drivers: answer it for this driver yourself.`
+        : "The intake says an SR-22 is needed but not for which of the drivers GEICO lists (the owner and the intake's driver): answer it for this driver yourself.";
 // A driver to be excluded (answers/owner.js driverExcluded): GEICO asks nothing about it, so the form is
 // filled with a warning (TNI, 2026-10-20). The owner's row the quote leaves out (the intake's No, or
 // the owner's row marked Excluded: omittedDriver, T1 and V3; before, R1 and the 2026-10-20 rule
@@ -648,15 +1042,27 @@ const sr22Note = (value) => (r) => (r.operations.needSr22 == null ? (sr22Mention
 const excludedWarn = (r, a) => {
   const d = driverOf(r, a);
   if (!d || (a.drivers ?? 0) === omittedDriver(r)) return null;
-  return driverExcluded(r, d) ? 'The intake marks this driver to be excluded, and GEICO asks nothing about it here: handle the exclusion yourself.' : null;
+  return driverExcluded(r, d)
+    ? 'The intake marks this driver to be excluded, and GEICO asks nothing about it here: handle the exclusion yourself.'
+    : null;
 };
 
 // --- Additional business info ------------------------------------------------------------------
 
 // "How many years has this business been operating?" from the intake's years in business (this
 // year minus the year established). None is the agent's: AmWINS' New Venture standard is AmWINS'.
-const startBucket = (n) => (!Number.isInteger(n) || n < 0 ? null
-  : n < 1 ? 'Less than 1' : n === 1 ? '1' : n === 2 ? '2' : n <= 6 ? '3-6' : '7+');
+const startBucket = (n) =>
+  !Number.isInteger(n) || n < 0
+    ? null
+    : n < 1
+      ? 'Less than 1'
+      : n === 1
+        ? '1'
+        : n === 2
+          ? '2'
+          : n <= 6
+            ? '3-6'
+            : '7+';
 
 // "Does the customer currently have personal or commercial auto insurance?" Yes for a current auto
 // policy on the intake (commercial or personal, with an expiration date not passed; derived), No for
@@ -666,8 +1072,20 @@ const startBucket = (n) => (!Number.isInteger(n) || n < 0 ? null
 // section, an expired policy, or a GL / cargo / other row is the agent's; "deployed" is never
 // derived.
 const AUTO = /^(commercial|personal)\s+auto$/i;
-const datedAuto = (r) => { const p = prior(r); return !!p && !noProofOfPrior(p) && AUTO.test(String(p.type ?? '').trim()) && DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p); };
-const noPopWithExp = (r) => { const p = prior(r); return noProofOfPrior(p) && DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p); };
+const datedAuto = (r) => {
+  const p = prior(r);
+  return (
+    !!p &&
+    !noProofOfPrior(p) &&
+    AUTO.test(String(p.type ?? '').trim()) &&
+    DATE.test(p.expiration ?? '') &&
+    !priorPolicyExpired(r, p)
+  );
+};
+const noPopWithExp = (r) => {
+  const p = prior(r);
+  return noProofOfPrior(p) && DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p);
+};
 const currentAuto = (r) => {
   const p = prior(r);
   if (!p) return null;
@@ -676,14 +1094,30 @@ const currentAuto = (r) => {
   if (noPriorInsurance(p)) return 'No';
   return datedAuto(r) || priorInsuranceAssumed(r) ? 'Yes' : null;
 };
-const currentAutoSource = (r) => (noProofOfPrior(prior(r)) ? 'fact'
-  : currentAuto(r) === 'Yes' && !datedAuto(r) ? 'standard' : 'derived');
+const currentAutoSource = (r) =>
+  noProofOfPrior(prior(r))
+    ? 'fact'
+    : currentAuto(r) === 'Yes' && !datedAuto(r)
+      ? 'standard'
+      : 'derived';
 // "How many employees does the customer's business have…?" TNI (2026-10-21): the intake's drivers
 // other than the owner(s), as GEICO's band. No drivers on the intake is the agent's.
 const employees = (r) => {
   if (!r.drivers?.length) return null;
   const n = r.drivers.filter((d) => !isOwner(r, d)).length;
-  return n === 0 ? 'None' : n === 1 ? '1' : n <= 3 ? '2-3' : n <= 5 ? '4-5' : n <= 10 ? '6-10' : n <= 20 ? '11-20' : '21+';
+  return n === 0
+    ? 'None'
+    : n === 1
+      ? '1'
+      : n <= 3
+        ? '2-3'
+        : n <= 5
+          ? '4-5'
+          : n <= 10
+            ? '6-10'
+            : n <= 20
+              ? '11-20'
+              : '21+';
 };
 // "How long has the customer been with their current auto insurance company?" TNI (2026-10-21;
 // 2026-10-26, W44-29, W44-02: "1-3 years at least"): 1-3 Years whenever the customer currently has
@@ -697,26 +1131,45 @@ const employees = (r) => {
 // as 5, "<5" as under 5 (TNI, 2026-10-27: answer to PR question, round 5, V6); a range ("3-5
 // years") is a band only when both ends fall in it, "6-8 years" 5-10 Years (TNI, 2026-10-27:
 // answer to PR question, round 5, V7).
-const GEICO_TENURE = (n) => (n <= 3 ? '1-3 Years' : n < 5 ? '3-5 Years' : n < 10 ? '5-10 Years' : '10+ Years');
-const longerTenure = (r) => { const t = insurerTenure(r); return t && t.years > 3 ? t : null; };
+const GEICO_TENURE = (n) =>
+  n <= 3 ? '1-3 Years' : n < 5 ? '3-5 Years' : n < 10 ? '5-10 Years' : '10+ Years';
+const longerTenure = (r) => {
+  const t = insurerTenure(r);
+  return t && t.years > 3 ? t : null;
+};
 const yearsWithInsurer = (r) => {
   if (currentAuto(r) !== 'Yes' && !noPopWithExp(r)) return null;
   const t = longerTenure(r);
   return t ? tenureBand(t, GEICO_TENURE) : '1-3 Years';
 };
 // "NO POP" with an unexpired date is TNI's standard 1-3 Years (2026-12-08), as a current auto policy is.
-const yearsSource = (r) => (!yearsWithInsurer(r) ? 'fact' : longerTenure(r) ? 'derived' : 'standard');
-const anyPriorBox = (p) => !!p && ['type', 'carrier', 'limit', 'expiration'].some((k) => p[k] != null && String(p[k]).trim() !== '');
-const currentAutoNote = (r) => (currentAuto(r) != null ? null
-  : noProofOfPrior(prior(r)) ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior): answer whether the customer has personal or commercial auto insurance yourself.`
-    : !anyPriorBox(prior(r)) ? 'The intake\'s current insurance section is blank: answer it yourself.'
-      : priorPolicyExpired(r, prior(r)) ? 'The intake\'s current policy has expired: answer it yourself.'
-        : `The intake's current insurance is ${prior(r).type ? quote(prior(r).type, 30) : 'another kind of policy'}, not an auto policy: answer it yourself.`);
-const yearsNote = (r) => (yearsWithInsurer(r) ? null
-  : currentAuto(r) === 'Yes' || noPopWithExp(r) ? `The intake's notes give the time with the current insurer (${quote(longerTenure(r)?.line, 80)}), and more than one of GEICO's bands could fit it: pick it yourself.`
-    : noProofOfPrior(prior(r)) && priorPolicyExpired(r, prior(r)) ? 'The intake\'s current policy has expired: answer it yourself.'
-      : noProofOfPrior(prior(r)) ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior) with no expiration date: answer how long they have been with their insurer yourself.`
-        : currentAutoNote(r) ?? 'The intake shows no current auto policy: answer it yourself.');
+const yearsSource = (r) =>
+  !yearsWithInsurer(r) ? 'fact' : longerTenure(r) ? 'derived' : 'standard';
+const anyPriorBox = (p) =>
+  !!p &&
+  ['type', 'carrier', 'limit', 'expiration'].some(
+    (k) => p[k] != null && String(p[k]).trim() !== '',
+  );
+const currentAutoNote = (r) =>
+  currentAuto(r) != null
+    ? null
+    : noProofOfPrior(prior(r))
+      ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior): answer whether the customer has personal or commercial auto insurance yourself.`
+      : !anyPriorBox(prior(r))
+        ? "The intake's current insurance section is blank: answer it yourself."
+        : priorPolicyExpired(r, prior(r))
+          ? "The intake's current policy has expired: answer it yourself."
+          : `The intake's current insurance is ${prior(r).type ? quote(prior(r).type, 30) : 'another kind of policy'}, not an auto policy: answer it yourself.`;
+const yearsNote = (r) =>
+  yearsWithInsurer(r)
+    ? null
+    : currentAuto(r) === 'Yes' || noPopWithExp(r)
+      ? `The intake's notes give the time with the current insurer (${quote(longerTenure(r)?.line, 80)}), and more than one of GEICO's bands could fit it: pick it yourself.`
+      : noProofOfPrior(prior(r)) && priorPolicyExpired(r, prior(r))
+        ? "The intake's current policy has expired: answer it yourself."
+        : noProofOfPrior(prior(r))
+          ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior) with no expiration date: answer how long they have been with their insurer yourself.`
+          : (currentAutoNote(r) ?? 'The intake shows no current auto policy: answer it yourself.');
 // The current bodily injury limits, from the intake's limit, when there is a current auto policy
 // or "NO POP" (if the agent answers Yes to currently insured, proceed as if POP exists; TNI, 2026-12-08):
 // each intake option to GEICO's, exactly. $500K/$1M and Other have no GEICO match; none is "closest".
@@ -733,12 +1186,20 @@ const BI_LIMITS = {
 };
 // An expired "NO POP" entry's limit isn't a current one: the agent's.
 const noPopCurrent = (r) => noProofOfPrior(prior(r)) && !priorPolicyExpired(r, prior(r));
-const currentBi = (r) => (currentAuto(r) === 'Yes' || noPopCurrent(r) ? BI_LIMITS[String(prior(r)?.limit ?? '').trim()] ?? null : null);
-const currentBiNote = (r) => (currentBi(r) != null ? null
-  : noProofOfPrior(prior(r)) && !noPopCurrent(r) ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} and has expired: if the customer has auto insurance now, answer its limits yourself.`
-  : (currentAuto(r) === 'Yes' || noPopCurrent(r)) && prior(r)?.limit ? `The intake's current limit ${quote(prior(r).limit, 30)} has no exact match in GEICO's list: pick it yourself.`
-    : currentAuto(r) === 'Yes' || noPopCurrent(r) ? 'The intake\'s current insurance has no limit: answer it yourself.'
-      : 'The intake has no current auto policy limit GEICO lists: answer it yourself.');
+const currentBi = (r) =>
+  currentAuto(r) === 'Yes' || noPopCurrent(r)
+    ? (BI_LIMITS[String(prior(r)?.limit ?? '').trim()] ?? null)
+    : null;
+const currentBiNote = (r) =>
+  currentBi(r) != null
+    ? null
+    : noProofOfPrior(prior(r)) && !noPopCurrent(r)
+      ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} and has expired: if the customer has auto insurance now, answer its limits yourself.`
+      : (currentAuto(r) === 'Yes' || noPopCurrent(r)) && prior(r)?.limit
+        ? `The intake's current limit ${quote(prior(r).limit, 30)} has no exact match in GEICO's list: pick it yourself.`
+        : currentAuto(r) === 'Yes' || noPopCurrent(r)
+          ? "The intake's current insurance has no limit: answer it yourself."
+          : 'The intake has no current auto policy limit GEICO lists: answer it yourself.';
 // "What kind of liability insurance does the customer currently have to cover their business?" GL
 // for a current general liability policy on the intake. You marking that the client has GL
 // (coverage.hasGl) doesn't say GL or a business owner's policy: the agent's. Otherwise TNI's
@@ -746,11 +1207,22 @@ const currentBiNote = (r) => (currentBi(r) != null ? null
 // (coverage.gl) is not GL they have.
 const currentGl = (r) => {
   const p = prior(r);
-  return !!p && /general\s+liability/i.test(p.type ?? '') && !noPriorInsurance(p) && DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p);
+  return (
+    !!p &&
+    /general\s+liability/i.test(p.type ?? '') &&
+    !noPriorInsurance(p) &&
+    DATE.test(p.expiration ?? '') &&
+    !priorPolicyExpired(r, p)
+  );
 };
-const otherLiability = (r) => (currentGl(r) ? 'General Liability Policy (GL)' : r.coverage?.hasGl === true ? null : 'None');
-const otherLiabilitySource = (r) => (currentGl(r) ? 'derived' : r.coverage?.hasGl === true ? 'fact' : 'standard');
-const otherLiabilityNote = (r) => (r.coverage?.hasGl === true && !currentGl(r) ? 'You marked that the client has general liability: pick GL or a business owner\'s policy yourself.' : null);
+const otherLiability = (r) =>
+  currentGl(r) ? 'General Liability Policy (GL)' : r.coverage?.hasGl === true ? null : 'None';
+const otherLiabilitySource = (r) =>
+  currentGl(r) ? 'derived' : r.coverage?.hasGl === true ? 'fact' : 'standard';
+const otherLiabilityNote = (r) =>
+  r.coverage?.hasGl === true && !currentGl(r)
+    ? "You marked that the client has general liability: pick GL or a business owner's policy yourself."
+    : null;
 
 // --- Quote & Coverages -------------------------------------------------------------------------
 
@@ -759,7 +1231,10 @@ const otherLiabilityNote = (r) => (r.coverage?.hasGl === true && !currentGl(r) ?
 // (`ntlUndecided` in normalize.js: the claims box, the notes or Luna's flag; it holds the USDOT and
 // filings questions too.)
 const ntlQuote = (r) => r.coverage?.ntl === true;
-const ntlNote = (r) => (ntlUndecided(r) ? 'The claims box or notes mention non-trucking liability: set it to Yes or No on the Intake step, then fill this page again.' : null);
+const ntlNote = (r) =>
+  ntlUndecided(r)
+    ? 'The claims box or notes mention non-trucking liability: set it to Yes or No on the Intake step, then fill this page again.'
+    : null;
 // "Liability Coverage": Non-Trucking Liability on an NTL quote (the maintainer, 2026-10-26, live run:
 // GEICO then asks "under permanent lease?", answered Yes by ntlLease, and draws its NTL limit);
 // Bodily Injury and Property Damage Liability for an intake asking for auto liability (Yes, or a
@@ -769,12 +1244,19 @@ const liabilityType = (r) => {
   const a = String(r.coverage?.autoLiability ?? '').trim();
   if (ntlQuote(r)) return 'Non-Trucking Liability';
   if (ntlNote(r) || /non-?trucking/i.test(a) || /^no$/i.test(a)) return null;
-  return /^yes$/i.test(a) || (!a && r.coverage?.autoLiabLimit) ? 'Bodily Injury and Property Damage Liability' : null;
+  return /^yes$/i.test(a) || (!a && r.coverage?.autoLiabLimit)
+    ? 'Bodily Injury and Property Damage Liability'
+    : null;
 };
-const liabilityNote = (r) => ntlNote(r) ?? (liabilityType(r) ? null
-  : /non-?trucking/i.test(r.coverage?.autoLiability ?? '') ? 'The intake asks for non-trucking liability: pick GEICO\'s liability coverage yourself.'
-    : /^no$/i.test(String(r.coverage?.autoLiability ?? '').trim()) ? 'The intake says no auto liability: answer it yourself.'
-      : 'The intake doesn\'t say which liability coverage: answer it yourself.');
+const liabilityNote = (r) =>
+  ntlNote(r) ??
+  (liabilityType(r)
+    ? null
+    : /non-?trucking/i.test(r.coverage?.autoLiability ?? '')
+      ? "The intake asks for non-trucking liability: pick GEICO's liability coverage yourself."
+      : /^no$/i.test(String(r.coverage?.autoLiability ?? '').trim())
+        ? 'The intake says no auto liability: answer it yourself.'
+        : "The intake doesn't say which liability coverage: answer it yourself.");
 
 // Medical Payments and PIP (TNI, 2026-10-26, W44-26; the maintainer: "Always add medical payments
 // at $5K, there is no medical payments, choose PIP"; GEICO offering both: "MedPay $5K, PIP yok"),
@@ -801,57 +1283,143 @@ const ohio = (r) => garagingIs(r, 'OH');
 // The states whose Basic PIP, Additional PIP and companion PIP lists (PIP Options, Excluded Work Loss,
 // Extended PIP) stay as GEICO has them: FL, IN, KY, MN, OH and OR. TNI's W51-05 decision covers MN and OR;
 // the maintainer's 2026-12-07 decisions keep KY's companion lists, and IN and OH, with no warning to the agent.
-const pipPreset = (r) => florida(r) || indiana(r) || kentucky(r) || minnesota(r) || ohio(r) || oregon(r);
-/** @param {string} name @param {true | ((r: any) => boolean)} [kept] */
-const pipKept = (name, kept = pipPreset) => (kept === true
-  ? { ignore: true, emptyNote: `GEICO left ${name} empty: pick it yourself.` }
-  : { ignore: kept, source: (r) => (kept(r) ? null : 'fact'), emptyNote: `GEICO left ${name} empty: pick it yourself.` });
+const pipPreset = (r) =>
+  florida(r) || indiana(r) || kentucky(r) || minnesota(r) || ohio(r) || oregon(r);
+/** @param {string} name @param {true | ((r: ClientRecord) => boolean)} [kept] */
+const pipKept = (name, kept = pipPreset) =>
+  kept === true
+    ? { ignore: true, emptyNote: `GEICO left ${name} empty: pick it yourself.` }
+    : {
+        ignore: kept,
+        source: (r) => (kept(r) ? null : 'fact'),
+        emptyNote: `GEICO left ${name} empty: pick it yourself.`,
+      };
+
+// The combined UM list has a Texas exception. These two separately captioned
+// bodily injury lists use the standard amount in every state that shows them.
+/**
+ * @param {string} q
+ * @param {string} ask
+ * @param {string} title
+ * @param {string} what
+ * @returns {CarrierRule}
+ */
+function injuryLimit(q, ask, title, what) {
+  const name = (/** @type {number} */ amount) => `${title} (TNI: ${usd(amount)} CSL)`;
+  const unofferedNote = umUnoffered(what);
+  return {
+    concept: 'coverage.um',
+    q,
+    ask,
+    control: 'select',
+    tni: 'geico.um',
+    name: name(STANDARDS.umCsl),
+    kind: 'choice',
+    source: 'standard',
+    value: () => UM_LIMIT,
+    choiceAliases: () => umSplitAlias(STANDARDS.umCsl),
+    unofferedNote: unofferedNote(STANDARDS.umCsl),
+    std: { id: 'umCsl', write: umLimit, aliases: umSplitAlias, name, unofferedNote },
+  };
+}
+
+/**
+ * @param {string} q
+ * @param {string} ask
+ * @param {string} name
+ * @param {string} description
+ * @param {true | ((record: ClientRecord) => boolean)} [keep]
+ * @returns {CarrierRule}
+ */
+function pipChoice(q, ask, name, description, keep = pipPreset) {
+  return {
+    concept: 'coverage.pip',
+    q,
+    ask,
+    control: 'select',
+    name,
+    ...pipKept(description, keep),
+  };
+}
 
 // Refrigeration breakdown: the intake's Yes or No. Left blank, TNI's standard (2026-10-21): Yes when
 // the intake lists a reefer (a refrigerated vehicle or trailer), else No. An intake No with a reefer
 // listed is the agent's.
 const REEFER = /\breefer\b|\brefrigerat/i;
-const hasReefer = (r) => [...(r.vehicles ?? []), ...(r.trailers ?? [])].some((u) => REEFER.test(String(u?.type ?? '')));
-const reeferBreakdown = (r) => (typeof r.coverage?.reeferBreakdown !== 'boolean' ? hasReefer(r)
-  : r.coverage.reeferBreakdown || !hasReefer(r) ? r.coverage.reeferBreakdown : null);
-const reeferSource = (r) => (typeof r.coverage?.reeferBreakdown !== 'boolean' ? 'standard' : reeferBreakdown(r) == null ? 'fact' : 'intake');
-const reeferNote = (r) => (reeferSource(r) === 'fact' ? 'The intake says no reefer breakdown but lists a reefer: answer it yourself.' : null);
+const hasReefer = (r) =>
+  [...(r.vehicles ?? []), ...(r.trailers ?? [])].some((u) => REEFER.test(String(u?.type ?? '')));
+const reeferBreakdown = (r) =>
+  typeof r.coverage?.reeferBreakdown !== 'boolean'
+    ? hasReefer(r)
+    : r.coverage.reeferBreakdown || !hasReefer(r)
+      ? r.coverage.reeferBreakdown
+      : null;
+const reeferSource = (r) =>
+  typeof r.coverage?.reeferBreakdown !== 'boolean'
+    ? 'standard'
+    : reeferBreakdown(r) == null
+      ? 'fact'
+      : 'intake';
+const reeferNote = (r) =>
+  reeferSource(r) === 'fact'
+    ? 'The intake says no reefer breakdown but lists a reefer: answer it yourself.'
+    : null;
 
 // Motor truck cargo: the intake's limit and deductible as GEICO's pair ("$100k/$1000 deductible",
 // matched by its amounts). No deductible on the intake is the agent's alone, never Luna's, as on
 // every carrier (noCargoDeductible). A pair GEICO doesn't list ($100K/$5K) finds no option and stays the agent's.
-const cargoChoice = (r) => (r.coverage?.cargo === true && r.coverage.cargoLimit && r.coverage.cargoDeductible
-  ? `$${r.coverage.cargoLimit}/$${r.coverage.cargoDeductible}` : null);
-const cargoLimitSource = (r) => (r.coverage?.cargo === true && noCargoDeductible(r) ? 'fact' : 'derived');
-const cargoLimitNote = (r) => (cargoChoice(r) ? null
-  : r.coverage?.cargo === true && noCargoDeductible(r) ? CARGO_DEDUCTIBLE_NOTE
-    : r.coverage?.cargo === true ? 'Cargo is requested without both a limit and a deductible on the intake: choose them yourself.'
-    : 'The intake doesn\'t ask for cargo coverage: answer it yourself.');
-const cargoNote = (r) => (typeof r.coverage?.cargo !== 'boolean' && r.coverage?.cargoLimit
-  ? 'The intake gives a cargo limit but doesn\'t tick cargo coverage: answer it yourself.' : null);
-const isMover = (r) => /^household\s+goods\s+mover$/i.test(String(r.operations.businessClass ?? '').trim());
+const cargoChoice = (r) =>
+  r.coverage?.cargo === true && r.coverage.cargoLimit && r.coverage.cargoDeductible
+    ? `$${r.coverage.cargoLimit}/$${r.coverage.cargoDeductible}`
+    : null;
+const cargoLimitSource = (r) =>
+  r.coverage?.cargo === true && noCargoDeductible(r) ? 'fact' : 'derived';
+const cargoLimitNote = (r) =>
+  cargoChoice(r)
+    ? null
+    : r.coverage?.cargo === true && noCargoDeductible(r)
+      ? CARGO_DEDUCTIBLE_NOTE
+      : r.coverage?.cargo === true
+        ? 'Cargo is requested without both a limit and a deductible on the intake: choose them yourself.'
+        : "The intake doesn't ask for cargo coverage: answer it yourself.";
+const cargoNote = (r) =>
+  typeof r.coverage?.cargo !== 'boolean' && r.coverage?.cargoLimit
+    ? "The intake gives a cargo limit but doesn't tick cargo coverage: answer it yourself."
+    : null;
+const isMover = (r) =>
+  /^household\s+goods\s+mover$/i.test(String(r.operations.businessClass ?? '').trim());
 // Household goods or cotton ginned within 72 hours: Yes for a household goods mover; otherwise TNI's
 // No (W43-30, 2026-10-21: "default No unless business type, commodities or notes mention household
 // moving"), unless the business class, what they haul or a line of the notes mentions household
 // goods, household moving (a home, residential or office move, a moving company) or cotton: then the
 // agent's, quoted. Freight that "keeps moving", or a "prime mover", isn't household moving.
-const HOUSEHOLD = /\bhousehold\b|\b(?:home|house|residential|apartment|office|furniture)\s+(?:mov(?:e|es|ers?|ing)|relocations?)\b|\bmoving\s+(?:company|companies|services?|business)\b|\bcotton\b|\bginn(?:ed|ing)\b/i;
-const householdMention = (r) => (HOUSEHOLD.test(freightWords(r)) ? freightWords(r) : notesLine(HOUSEHOLD)(r));
+const HOUSEHOLD =
+  /\bhousehold\b|\b(?:home|house|residential|apartment|office|furniture)\s+(?:mov(?:e|es|ers?|ing)|relocations?)\b|\bmoving\s+(?:company|companies|services?|business)\b|\bcotton\b|\bginn(?:ed|ing)\b/i;
+const householdMention = (r) =>
+  HOUSEHOLD.test(freightWords(r)) ? freightWords(r) : notesLine(HOUSEHOLD)(r);
 const household = (r) => (isMover(r) ? true : householdMention(r) ? null : false);
 const householdSource = (r) => (isMover(r) ? 'derived' : householdMention(r) ? 'fact' : 'standard');
-const householdNote = (r) => (!isMover(r) && householdMention(r) ? `The intake mentions household goods, household moving or cotton (${quote(householdMention(r), 80)}): answer it yourself.` : null);
+const householdNote = (r) =>
+  !isMover(r) && householdMention(r)
+    ? `The intake mentions household goods, household moving or cotton (${quote(householdMention(r), 80)}): answer it yourself.`
+    : null;
 
 // Motor truck cargo (TNI, FL live run 5, 2026-10-21, W43-23). What the intake says about the freight:
 // its business class and what they haul.
-const freightWords = (r) => [r.operations.businessClass, r.operations.whatHaul].filter(Boolean).join(' / ');
+const freightWords = (r) =>
+  [r.operations.businessClass, r.operations.whatHaul].filter(Boolean).join(' / ');
 // Mobile homes, business documents or securities, and live animals: TNI's No, unless the intake names
 // them (whole words: "pigments" names no pigs), when they are the agent's.
-const MOBILE_HOMES = /\b(?:mobile\s*homes?|modular\s*(?:homes?|buildings?)|business\s*documents?|securities)\b/i;
+const MOBILE_HOMES =
+  /\b(?:mobile\s*homes?|modular\s*(?:homes?|buildings?)|business\s*documents?|securities)\b/i;
 const LIVE_ANIMALS = /\b(?:live\s*animals?|livestock|cattle|horses?|hogs?|pigs?|sheep|goats?)\b/i;
 const cargoNo = (words, what) => ({
   source: (r) => (words.test(freightWords(r)) ? 'fact' : 'standard'),
   value: (r) => (words.test(freightWords(r)) ? null : false),
-  note: (r) => (words.test(freightWords(r)) ? `The intake mentions ${what} (${quote(freightWords(r), 80)}): answer it yourself.` : null),
+  note: (r) =>
+    words.test(freightWords(r))
+      ? `The intake mentions ${what} (${quote(freightWords(r), 80)}): answer it yourself.`
+      : null,
 });
 // The commodities, GEICO's option texts joined by "; " (a list taking several): a reefer (one
 // listed, or the freight refrigerated) hauls pharmaceuticals, food and beverages, dairy and frozen
@@ -861,8 +1429,15 @@ const cargoNo = (words, what) => ({
 // naming car parts and general freight is auto accessories, as on Progressive; car parts named with
 // tires or cars themselves are the agent's (carPartsMixed). No match: null.
 const COMMODITIES = [
-  { test: (r) => hasReefer(r) || /reefer|refrigerat/i.test(freightWords(r)),
-    picks: ['Consumer Goods - Pharmaceuticals (Over The Counter)', 'Food & Beverage - Other Food & Beverages', 'Refrigerated Goods - Dairy', 'Refrigerated Goods - Frozen Seafood'] },
+  {
+    test: (r) => hasReefer(r) || /reefer|refrigerat/i.test(freightWords(r)),
+    picks: [
+      'Consumer Goods - Pharmaceuticals (Over The Counter)',
+      'Food & Beverage - Other Food & Beverages',
+      'Refrigerated Goods - Dairy',
+      'Refrigerated Goods - Frozen Seafood',
+    ],
+  },
   // Car parts with tires or cars themselves: the agent's, on every carrier (TNI, 2026-10-28).
   { test: carPartsMixed, picks: [] },
   // Cars themselves, never their parts or accessories (CARS in util.js).
@@ -871,11 +1446,16 @@ const COMMODITIES = [
   // freight when named with it, else the agent's).
   { test: haulsCarParts, picks: ['Aircraft/Auto/Boats - Auto Accessories (Not Tires)'] },
   // What they haul wins over the class, as on Progressive and AmWINS (haulsGeneralFreight).
-  { test: (r) => haulsGeneralFreight(r) || /freight\s*haul|consumer\s*goods|dry\s*freight|^\s*general\s*$/i.test(hauled(r)),
-    picks: ['Consumer Goods - Other Consumer Goods'] },
+  {
+    test: (r) =>
+      haulsGeneralFreight(r) ||
+      /freight\s*haul|consumer\s*goods|dry\s*freight|^\s*general\s*$/i.test(hauled(r)),
+    picks: ['Consumer Goods - Other Consumer Goods'],
+  },
 ];
 // What they haul, or, left blank, the business class.
-const hauled = (r) => String(r.operations.whatHaul ?? '').trim() || String(r.operations.businessClass ?? '');
+const hauled = (r) =>
+  String(r.operations.whatHaul ?? '').trim() || String(r.operations.businessClass ?? '');
 const commodities = (r) => COMMODITIES.find((c) => c.test(r))?.picks.join('; ') || null;
 
 // Motor truck general liability: the intake's GL request (util.js glRequested: coverage.gl, never
@@ -883,11 +1463,16 @@ const commodities = (r) => COMMODITIES.find((c) => c.test(r))?.picks.join('; ') 
 // default for a request without a limit is recorded for Progressive only. Its four trucking
 // questions are TNI's for every carrier (util.js glAnswer, GL_OIL_GAS: TNI, 2026-10-28).
 const GL_LIMITS = { '$1M/$2M': '$1,000,000/$2,000,000 aggregate' };
-const glLimit = (r) => (glRequested(r) ? GL_LIMITS[String(r.coverage.glLimit ?? '').trim()] ?? null : null);
-const glLimitNote = (r) => (glLimit(r) ? null
-  : !glRequested(r) ? 'The intake doesn\'t ask for general liability: answer it yourself.'
-    : r.coverage.glLimit ? `The intake asks for a ${quote(r.coverage.glLimit, 20)} general liability limit, which GEICO doesn't list: choose it yourself.`
-      : 'General liability is requested without a limit on the intake: choose it yourself.');
+const glLimit = (r) =>
+  glRequested(r) ? (GL_LIMITS[String(r.coverage.glLimit ?? '').trim()] ?? null) : null;
+const glLimitNote = (r) =>
+  glLimit(r)
+    ? null
+    : !glRequested(r)
+      ? "The intake doesn't ask for general liability: answer it yourself."
+      : r.coverage.glLimit
+        ? `The intake asks for a ${quote(r.coverage.glLimit, 20)} general liability limit, which GEICO doesn't list: choose it yourself.`
+        : 'General liability is requested without a limit on the intake: choose it yourself.';
 
 // Trailer interchange the intake asks for: TNI's answers on every carrier (util.js
 // interchangeRequested; the maintainer, 2026-10-28, after an FL run where the agent opened and
@@ -896,12 +1481,20 @@ const glLimitNote = (r) => (glLimit(r) ? null
 // intake's, else the next one up, to confirm.
 const INTERCHANGE_LIMITS = [15, 20, 30, 40, 60, 70, 80].map((k) => k * 1000);
 const interchangePick = (r) => interchangeLimitPick(r, INTERCHANGE_LIMITS);
-const interchangeLimit = (r) => (interchangePick(r) ? `$${interchangePick(r).amount / 1000}k/$1000 deductible` : null);
+const interchangeLimit = (r) =>
+  interchangePick(r) ? `$${interchangePick(r).amount / 1000}k/$1000 deductible` : null;
 // GEICO's most common trailer type for the intake's trailer type (its list, FL 2026-10-28; Dry Van
 // and Flatbed the maintainer's, the others by GEICO's name for the same trailer). Enclosed, Step
 // Deck and Other are the agent's pick.
-const INTERCHANGE_TYPES = { 'Dry Van': 'Dry Freight Trailer', Flatbed: 'Flatbed Trailer', Reefer: 'Refrigerated Dry Freight Trailer', Lowboy: 'Lowboy Trailer', Tanker: 'Tank Trailer' };
-const interchangeType = (r) => (interchangeRequested(r) ? interchangeTrailerType(r, INTERCHANGE_TYPES) : null);
+const INTERCHANGE_TYPES = {
+  'Dry Van': 'Dry Freight Trailer',
+  Flatbed: 'Flatbed Trailer',
+  Reefer: 'Refrigerated Dry Freight Trailer',
+  Lowboy: 'Lowboy Trailer',
+  Tanker: 'Tank Trailer',
+};
+const interchangeType = (r) =>
+  interchangeRequested(r) ? interchangeTrailerType(r, INTERCHANGE_TYPES) : null;
 // The trailer form's own type ("Which of the following best describes the customer's trailer?"): the
 // intake's trailer type by the same names (the maintainer, 2026-11-09, after a GEICO recording where
 // the AI assistant was asked for it and cited the interchange rule). Enclosed, Step Deck, Other or
@@ -909,26 +1502,43 @@ const interchangeType = (r) => (interchangeRequested(r) ? interchangeTrailerType
 // Only the map's own keys (review of #536: "constructor" would read an inherited value).
 const trailerType = (r, a) => {
   const type = trailerOf(r, a)?.type;
-  return typeof type === 'string' && Object.hasOwn(INTERCHANGE_TYPES, type) ? INTERCHANGE_TYPES[type] : null;
+  return typeof type === 'string' && Object.hasOwn(INTERCHANGE_TYPES, type)
+    ? INTERCHANGE_TYPES[type]
+    : null;
 };
-const interchangeTypeNote = (r) => interchangeUnrequested(r) ?? (interchangeType(r) ? null
-  : `Trailer interchange: ${interchangeTypeSaid(r, INTERCHANGE_TYPES, { carrier: 'GEICO', what: 'option' })}.`);
+const interchangeTypeNote = (r) =>
+  interchangeUnrequested(r) ??
+  (interchangeType(r)
+    ? null
+    : `Trailer interchange: ${interchangeTypeSaid(r, INTERCHANGE_TYPES, { carrier: 'GEICO', what: 'option' })}.`);
 // Marked to confirm with the client (TNI, 2026-10-28), each on its own question: the number, the
 // type, and a limit that isn't the intake's.
-const interchangeCountWarn = (r) => (interchangeRequested(r) ? 'Trailer interchange: TNI\'s default of 1 non-owned trailer. Confirm it with the client.' : null);
-const interchangeTypeWarn = (r) => (interchangeType(r)
-  ? `Trailer interchange: ${interchangeTypeSaid(r, INTERCHANGE_TYPES, { carrier: 'GEICO', what: 'option' })}. Confirm it with the client.` : null);
+const interchangeCountWarn = (r) =>
+  interchangeRequested(r)
+    ? "Trailer interchange: TNI's default of 1 non-owned trailer. Confirm it with the client."
+    : null;
+const interchangeTypeWarn = (r) =>
+  interchangeType(r)
+    ? `Trailer interchange: ${interchangeTypeSaid(r, INTERCHANGE_TYPES, { carrier: 'GEICO', what: 'option' })}. Confirm it with the client.`
+    : null;
 // The two cards on Quote & Coverages (2026-10-28): each opens only by its chevron, as cargo's. GEICO
 // names Non-Owned Trailer Physical Damage's card as trailer interchange's: its own question tells
 // them apart (Chrome's :has).
-const INTERCHANGE_CARD = 'li[id^="Id_TrailerInterchangeQuestionsComboActivityData_"]:has([id^="Id_GiveTrailerInterchangeEligibleRequireCoverageYesNo_"])';
+const INTERCHANGE_CARD =
+  'li[id^="Id_TrailerInterchangeQuestionsComboActivityData_"]:has([id^="Id_GiveTrailerInterchangeEligibleRequireCoverageYesNo_"])';
 const GL_CARD = 'li[id^="Id_MotorTruckGeneralLiabilityEligibilityComboActivityData_"]';
 const INTERCHANGE_LIMIT = 'geico.qTrailerInterchangeLimit';
 const GL_LIMIT = 'geico.qGeneralLiabilityLimit';
 // What Recalculate, View More Payment Plans and Print Quote Proposal wait for (TNI, 2026-10-28): each
 // card the intake asks for opened, and its limit answered (the fill's, or the agent's).
-const sectionsOpened = (r) => [...(interchangeRequested(r) ? ['openInterchange'] : []), ...(glRequested(r) ? ['openGl'] : [])];
-const sectionLimits = (r) => [...(interchangeRequested(r) ? [INTERCHANGE_LIMIT] : []), ...(glRequested(r) ? [GL_LIMIT] : [])];
+const sectionsOpened = (r) => [
+  ...(interchangeRequested(r) ? ['openInterchange'] : []),
+  ...(glRequested(r) ? ['openGl'] : []),
+];
+const sectionLimits = (r) => [
+  ...(interchangeRequested(r) ? [INTERCHANGE_LIMIT] : []),
+  ...(glRequested(r) ? [GL_LIMIT] : []),
+];
 
 // A vehicle's rows on Quote & Coverages, one per vehicle, by the coverage their list's id ends in:
 // comprehensive and collision are TNI's $1,000 deductibles, road service accepted on every vehicle
@@ -938,27 +1548,99 @@ const ROAD_SERVICE = 'I accept this coverage';
 // Fire and theft and rental reimbursement on every vehicle (TNI, FL live run 5, 2026-10-21, W43-22):
 // rental needs comprehensive and collision, so it follows them (physicalDamageSource).
 const FIRE_THEFT = 'Not Included';
-const rental = (/** @type {{ perDay: number, max: number }} */ r) => `${usd(r.perDay)} Per Day, ${usd(r.max)} Max`;
+const rental = (/** @type {{ perDay: number, max: number }} */ r) =>
+  `${usd(r.perDay)} Per Day, ${usd(r.max)} Max`;
 const RENTAL = rental(STANDARDS.rental);
 // Rental reimbursement with downtime: TNI's Not Included on every vehicle (W43-30, 2026-10-21: "always
 // No"), unless a line of the intake's notes mentions downtime or rental: then the agent's, quoted.
 const DOWNTIME = 'Not Included';
 const downtimeMention = notesLine(/\bdown[\s-]*time\b|\brental\b/i);
-const downtimeNote = (r) => (downtimeMention(r) ? `The intake's notes say ${quote(downtimeMention(r), 80)}: answer rental reimbursement with downtime yourself.` : null);
-const ROW_COVERAGES = [['COMP', 'Comprehensive'], ['COLL', 'Collision'], ['FT', 'Fire and theft'], ['Rental', 'Rental reimbursement'],
-  ['RRWDT', 'Rental reimbursement with downtime'], ['ERS', 'Emergency road service'], ['HVRS', 'Heavy vehicle road service'],
-  ['UMPD', 'Uninsured motorist property damage (vehicle)']];
-// Each row's concept (src/concepts.js).
-const ROW_CONCEPTS = { COMP: 'coverage.comp-coll', COLL: 'coverage.comp-coll', FT: 'coverage.fire-theft', Rental: 'coverage.rental', RRWDT: 'coverage.rental-downtime', ERS: 'coverage.roadside', HVRS: 'coverage.roadside', UMPD: 'coverage.umpd' };
+const downtimeNote = (r) =>
+  downtimeMention(r)
+    ? `The intake's notes say ${quote(downtimeMention(r), 80)}: answer rental reimbursement with downtime yourself.`
+    : null;
+// Each row names its own concept (src/concepts.js).
 // What a vehicle's row needs on that vehicle before GEICO offers its answers (`needs`): collision
 // lists only Not Included until comprehensive (or fire and theft) is chosen, and rental and road
 // service say "Comprehensive or fire & theft, and collision coverage are required before adding this
 // coverage". TNI's fire and theft is Not Included, so comprehensive is the one the fill gives. A
 // comprehensive the page didn't keep (GEICO live run, 2026-10-28: the Sprinter's, on a slow page) is
 // then one needs-you item for the vehicle, not a failure for each row behind it.
-const ROW_NEEDS = { COLL: ['COMP'], Rental: ['COMP', 'COLL'], RRWDT: ['COMP', 'COLL'], ERS: ['COMP', 'COLL'], HVRS: ['COMP', 'COLL'] };
-/** @param {CarrierRule} rule @returns {CarrierRule} */
-const withNeeds = (rule) => ({ concept: ROW_CONCEPTS[rule.q], ...rule, ...(ROW_NEEDS[rule.q] ? { needs: ROW_NEEDS[rule.q] } : {}) });
+/**
+ * @param {string} concept
+ * @param {string} q
+ * @param {CarrierRule} rule
+ * @returns {CarrierRule}
+ */
+function vehicleCoverage(concept, q, rule) {
+  return { concept, q, selector: `[id$="_${q}"]`, scope: 'vehicle', ...rule };
+}
+
+/** @param {'COMP' | 'COLL'} q @param {string} name */
+function damageCoverage(q, name) {
+  const collision = q === 'COLL';
+  return vehicleCoverage('coverage.comp-coll', q, {
+    trailers: true,
+    tni: 'geico.comp-coll',
+    name,
+    kind: 'choice',
+    source: physicalDamageSource,
+    value: () => DEDUCTIBLE,
+    note: physicalDamageNote(name.toLowerCase()),
+    std: { id: collision ? 'collDeductible' : 'compDeductible', write: deductible },
+    ...(collision ? { needs: ['COMP'] } : {}),
+  });
+}
+
+/** @param {string} q @param {string} name */
+function roadService(q, name) {
+  return vehicleCoverage('coverage.roadside', q, {
+    tni: 'geico.road-service',
+    name: `${name} (TNI: accepted)`,
+    kind: 'choice',
+    source: 'standard',
+    value: () => ROAD_SERVICE,
+    needs: ['COMP', 'COLL'],
+  });
+}
+
+const vehicleCoverages = [
+  damageCoverage('COMP', 'Comprehensive'),
+  damageCoverage('COLL', 'Collision'),
+  vehicleCoverage('coverage.fire-theft', 'FT', {
+    trailers: true,
+    tni: 'geico.fire-theft',
+    name: `Fire and theft (TNI: ${FIRE_THEFT})`,
+    kind: 'choice',
+    source: 'standard',
+    value: () => FIRE_THEFT,
+  }),
+  vehicleCoverage('coverage.rental', 'Rental', {
+    tni: 'geico.rental',
+    name: `Rental reimbursement (TNI: ${RENTAL})`,
+    kind: 'choice',
+    source: physicalDamageSource,
+    value: () => RENTAL,
+    note: physicalDamageNote('rental reimbursement'),
+    std: { id: 'rental', write: rental, name: (r) => `Rental reimbursement (TNI: ${rental(r)})` },
+    needs: ['COMP', 'COLL'],
+  }),
+  vehicleCoverage('coverage.rental-downtime', 'RRWDT', {
+    tni: 'geico.rental-downtime',
+    name: `Rental reimbursement with downtime (TNI: ${DOWNTIME})`,
+    kind: 'choice',
+    source: (r) => (downtimeMention(r) ? 'fact' : 'standard'),
+    value: (r) => (downtimeMention(r) ? null : DOWNTIME),
+    note: downtimeNote,
+    needs: ['COMP', 'COLL'],
+  }),
+  roadService('ERS', 'Emergency road service'),
+  roadService('HVRS', 'Heavy vehicle road service'),
+  vehicleCoverage('coverage.umpd', 'UMPD', {
+    name: 'Uninsured motorist property damage (vehicle)',
+    source: 'fact',
+  }),
+];
 
 // --- Adding units --------------------------------------------------------------------------------
 
@@ -967,41 +1649,66 @@ const withNeeds = (rule) => ({ concept: ROW_CONCEPTS[rule.q], ...rule, ...(ROW_N
 // the picker's (a[list]). `click`: the panel's "Fill the pages" or "Click Continue when the page is
 // done" is on (W43-20), and the fill clicks the helpers below for it; both off, it only answers the
 // chooser.
-const adds = (list) => (r, a) => !!a.adding?.click && a.adding.list === list && a.adding.index === (a[list] ?? 0);
+const adds = (list) => (r, a) =>
+  !!a.adding?.click && a.adding.list === list && a.adding.index === (a[list] ?? 0);
 // The chooser's answer for it: Vehicle or Trailer (null on the driver list, or with none to add).
 const chosen = (r, a) => ({ vehicles: 'Vehicle', trailers: 'Trailer' })[a.adding?.list] ?? null;
 // The Motor Truck Cargo card on Quote & Coverages (W43-16).
 const CARGO_CARD = 'li[id^="Id_MtcCoverageQuestionsComboActivityData_"]';
-const UNIT = { vehicles: ['vehicle', 'Vehicle'], trailers: ['trailer', 'Trailer'], drivers: ['driver', 'Driver'] };
+const UNIT = {
+  vehicles: ['vehicle', 'Vehicle'],
+  trailers: ['trailer', 'Trailer'],
+  drivers: ['driver', 'Driver'],
+};
 // Each helper is per unit (its id ends in the unit's index), clicked once a quote: a unit is never
 // added twice. The "+" counts once a question shows (the chooser, Add Driver's form), the chooser's
 // Next once the unit's form does. A "+" clicked for a unit that got no form, and isn't on the list
 // (the chooser cancelled), is the agent's: the list says so (`unfinished`).
 /** @returns {CarrierAction} */
 const addUnit = (list, listSelector, how) => ({
-  id: `add${UNIT[list][1]}`, steps: [list === 'drivers' ? DRIVERS : VEHICLES], token: 'addIcon', within: `${listSelector} > li.add-state`,
-  loads: true, verify: 'revealed', scope: UNIT[list][0], label: list === 'drivers' ? 'Add Driver' : 'Add Vehicle or Trailer',
+  id: `add${UNIT[list][1]}`,
+  steps: [list === 'drivers' ? DRIVERS : VEHICLES],
+  token: 'addIcon',
+  within: `${listSelector} > li.add-state`,
+  loads: true,
+  verify: 'revealed',
+  scope: UNIT[list][0],
+  label: list === 'drivers' ? 'Add Driver' : 'Add Vehicle or Trailer',
   // A driver only while GEICO's drivers are known, and never the owner's row its quote leaves out
   // (omittedDriver: TNI, 2026-10-26 and 2026-10-27, answers to PR questions T1 and V3), whatever the
   // panel picked.
-  when: (r, a) => adds(list)(r, a) && (list !== 'drivers' || (driversKnown(r) && a.adding.index !== omittedDriver(r))),
+  when: (r, a) =>
+    adds(list)(r, a) &&
+    (list !== 'drivers' || (driversKnown(r) && a.adding.index !== omittedDriver(r))),
   doneWhen: (r, a) => [`${UNIT[list][0]}Entered:${a[list] ?? 0}`],
-  unfinished: (r, a) => `The "+" was clicked for ${UNIT[list][0]} ${(a[list] ?? 0) + 1} of the intake, but no form was filled for it and it isn't on the list: add it yourself (${how}), then fill.`,
+  unfinished: (r, a) =>
+    `The "+" was clicked for ${UNIT[list][0]} ${(a[list] ?? 0) + 1} of the intake, but no form was filled for it and it isn't on the list: add it yourself (${how}), then fill.`,
 });
 // The chooser's Next, once its answer is in, whoever clicked "+" (W43-14, TNI 2026-10-21: after the
 // agent's own "+", the fill answered the chooser and held its Next for a "+" of its own that never
 // came). An answer the agent changed there is theirs, and stays (the fill skips their edits).
 /** @returns {CarrierAction} */
 const chooseUnit = (list) => ({
-  id: `choose${UNIT[list][1]}`, steps: [VEHICLES], text: '^next$', within: CHOOSER_BUTTONS, moveOn: true,
-  loads: true, verify: 'revealed', after: ['geico.qGiveVehicleOrTrailer'],
-  scope: UNIT[list][0], when: adds(list),
+  id: `choose${UNIT[list][1]}`,
+  steps: [VEHICLES],
+  text: '^next$',
+  within: CHOOSER_BUTTONS,
+  moveOn: true,
+  loads: true,
+  verify: 'revealed',
+  after: ['geico.qGiveVehicleOrTrailer'],
+  scope: UNIT[list][0],
+  when: adds(list),
 });
 
 // A rule without a record path is named by its data-model name (its path geico.q<name>, which
 // logs and reviews read), with a suffix where one name is two questions.
 /** @param {CarrierRule[]} rules @returns {CarrierRule[]} */
-const named = (rules) => rules.map(/** @returns {CarrierRule} */ (rule) => (rule.path || rule.q || !rule.field ? rule : { ...rule, q: rule.field }));
+const named = (rules) =>
+  rules.map(
+    /** @returns {CarrierRule} */ (rule) =>
+      rule.path || rule.q || !rule.field ? rule : { ...rule, q: rule.field },
+  );
 
 /** @type {CarrierConfig} */
 export const geico = {
@@ -1009,7 +1716,12 @@ export const geico = {
   name: 'GEICO',
   product: 'commercial-auto',
   // The quote is started from the agent gateway.
-  display: { logo: 'assets/raters/geico.gif', portalUrl: 'https://gateway2.geico.com/', product: 'Commercial auto', classesSaid: 'expediters and general freight' },
+  display: {
+    logo: 'assets/raters/geico.gif',
+    portalUrl: 'https://gateway2.geico.com/',
+    product: 'Commercial auto',
+    classesSaid: 'expediters and general freight',
+  },
   hosts: [/(^|\.)geico\.com$/],
   // The buttons the fill presses are clicked from the page's own world (src/content/page-press.js),
   // inside an event the browser dispatches: GEICO's submit buttons send their own part of the request
@@ -1080,34 +1792,69 @@ export const geico = {
     chooseUnit('vehicles'),
     addUnit('trailers', VEHICLE_LIST, '+, Trailer, Next'),
     chooseUnit('trailers'),
-    addUnit('drivers', DRIVER_LIST, 'the driver list\'s +'),
+    addUnit('drivers', DRIVER_LIST, "the driver list's +"),
     // The owner the intake's only driver, who doesn't drive (omittedDriver): no driver is added, so
     // GEICO's quote would have none. TNI, 2026-10-27 (answer to PR question V1): a "needs you" item on
     // Drivers & Incidents, never clicked (no button), that holds Continue: the agent's.
-    { id: 'noOtherDriver', steps: [DRIVERS], label: 'Drivers', when: noOtherDriver,
-      missing: () => 'The intake has no driver besides the owner, who doesn\'t drive (the intake: "owner drives" No, or their driver row marked Excluded), so GEICO\'s quote leaves the owner out and the fill adds no driver. Which driver GEICO\'s quote lists is yours: add it, or answer "Is the owner a driver on the policy?" yourself on Business & Owner Info.' },
+    {
+      id: 'noOtherDriver',
+      steps: [DRIVERS],
+      label: 'Drivers',
+      when: noOtherDriver,
+      missing: () =>
+        'The intake has no driver besides the owner, who doesn\'t drive (the intake: "owner drives" No, or their driver row marked Excluded), so GEICO\'s quote leaves the owner out and the fill adds no driver. Which driver GEICO\'s quote lists is yours: add it, or answer "Is the owner a driver on the policy?" yourself on Business & Owner Info.',
+    },
 
     // Quote & Coverages (TNI, FL live run 4, 2026-10-21). Motor Truck Cargo is a card under
     // "Optional 12 Mo. GEICO Commercial Policy Add-Ons", collapsed until its chevron is opened; its
     // questions show one at a time after each answer (W43-16). Opened when the intake asks for cargo,
     // clicked once (`loads: true` never double-toggles a slow card) and verified by `.expanded`.
-    { id: 'openCargo', steps: [COVERAGES], token: 'editIcon', within: CARGO_CARD, label: 'Motor Truck Cargo',
-      when: (r) => r.coverage?.cargo === true, unlessSelector: `${CARGO_CARD}.expanded`,
-      loads: true, quietMs: 250, verify: { appears: `${CARGO_CARD}.expanded` } },
+    {
+      id: 'openCargo',
+      steps: [COVERAGES],
+      token: 'editIcon',
+      within: CARGO_CARD,
+      label: 'Motor Truck Cargo',
+      when: (r) => r.coverage?.cargo === true,
+      unlessSelector: `${CARGO_CARD}.expanded`,
+      loads: true,
+      quietMs: 250,
+      verify: { appears: `${CARGO_CARD}.expanded` },
+    },
     // Trailer Interchange and Motor Truck General Liability, the same way, when the intake asks for
     // them (TNI, 2026-10-28: on an FL run the fill set the coverages, clicked Recalculate, View More
     // Payment Plans and Print Quote Proposal, and never opened either; the agent opened both by their
     // chevrons and answered them). Their questions are answered as they show, and Recalculate and
     // what follows it wait for them (sectionsOpened, sectionLimits). A card the page doesn't show
     // (GEICO not offering it) is said, and Recalculate is the agent's.
-    { id: 'openInterchange', steps: [COVERAGES], token: 'editIcon', within: INTERCHANGE_CARD, label: 'Trailer Interchange',
-      when: interchangeRequested, unlessSelector: INTERCHANGE_CARD.replace(/^li/, 'li.expanded'),
-      loads: true, quietMs: 250, verify: { appears: INTERCHANGE_CARD.replace(/^li/, 'li.expanded') },
-      missing: 'The intake asks for trailer interchange, and this page shows no Trailer Interchange card to open: add it or leave it yourself; Recalculate is yours.' },
-    { id: 'openGl', steps: [COVERAGES], token: 'editIcon', within: GL_CARD, label: 'Motor Truck General Liability',
-      when: glRequested, unlessSelector: `${GL_CARD}.expanded`,
-      loads: true, quietMs: 250, verify: { appears: `${GL_CARD}.expanded` },
-      missing: 'The intake asks for general liability, and this page shows no Motor Truck General Liability card to open: add it or leave it yourself; Recalculate is yours.' },
+    {
+      id: 'openInterchange',
+      steps: [COVERAGES],
+      token: 'editIcon',
+      within: INTERCHANGE_CARD,
+      label: 'Trailer Interchange',
+      when: interchangeRequested,
+      unlessSelector: INTERCHANGE_CARD.replace(/^li/, 'li.expanded'),
+      loads: true,
+      quietMs: 250,
+      verify: { appears: INTERCHANGE_CARD.replace(/^li/, 'li.expanded') },
+      missing:
+        'The intake asks for trailer interchange, and this page shows no Trailer Interchange card to open: add it or leave it yourself; Recalculate is yours.',
+    },
+    {
+      id: 'openGl',
+      steps: [COVERAGES],
+      token: 'editIcon',
+      within: GL_CARD,
+      label: 'Motor Truck General Liability',
+      when: glRequested,
+      unlessSelector: `${GL_CARD}.expanded`,
+      loads: true,
+      quietMs: 250,
+      verify: { appears: `${GL_CARD}.expanded` },
+      missing:
+        'The intake asks for general liability, and this page shows no Motor Truck General Liability card to open: add it or leave it yourself; Recalculate is yours.',
+    },
     // Then, once nothing on the step is left for the agent (`whenClear`): Recalculate while the rates
     // are out of date, once a quote (TNI, 2026-10-21, W43-31). After each Recalculate the fill clicked
     // at once, GEICO drew the coverages again with its own choices wherever one wasn't saved yet
@@ -1133,17 +1880,59 @@ export const geico = {
     // NTL picked for Liability Coverage: GEICO asks whether the customer is under permanent lease and
     // puts Liability Coverage back until it is answered (the maintainer, 2026-10-26, live run: Yes).
     // Clicked first thing the next round; due again whenever it shows again.
-    { id: 'ntlLease', tni: 'general.ntl', steps: [COVERAGES], text: '^yes,?\\s*under permanent lease$', immediate: true, verify: 'gone', label: 'Yes, under permanent lease (NTL)', when: (r) => r.coverage?.ntl === true },
+    {
+      id: 'ntlLease',
+      tni: 'general.ntl',
+      steps: [COVERAGES],
+      text: '^yes,?\\s*under permanent lease$',
+      immediate: true,
+      verify: 'gone',
+      label: 'Yes, under permanent lease (NTL)',
+      when: (r) => r.coverage?.ntl === true,
+    },
     // Rated only once GEICO draws the pay plans too (`ratedBy`): on 2026-10-26 (NTL, TX) the fill's
     // Recalculate left a total on the page with no coverage premiums and no pay plans, until the
     // agent's own Recalculate; the fill took it as rated and stopped without a word.
-    { id: 'recalculate', steps: [COVERAGES], text: '^recalculate$', waitRequired: true, needsRecalculation: true, verify: 'premium', whenClear: true,
-      quietMs: 2000, once: true, keepAnswers: true, ratedBy: '[id^="Id_GivePayPlanV2_"]', afterActions: sectionsOpened, after: sectionLimits },
-    { id: 'morePayPlans', steps: [COVERAGES], text: '^view more payment plans$', needsPremium: true, whenClear: true,
-      loads: true, quietMs: 250, verify: { appears: 'gds-radio-button-group[id^="Id_GivePayPlanV2_"] gds-radio-button:not(.hide)' },
-      label: 'View More Payment Plans', afterActions: sectionsOpened, after: sectionLimits },
-    { id: 'printProposal', steps: [COVERAGES], text: '^print quote proposal$', needsPremium: true, whenClear: true, afterActions: sectionsOpened,
-      after: (r) => ['geico.qGivePayPlanV2', ...sectionLimits(r)], kitClick: true },
+    {
+      id: 'recalculate',
+      steps: [COVERAGES],
+      text: '^recalculate$',
+      waitRequired: true,
+      needsRecalculation: true,
+      verify: 'premium',
+      whenClear: true,
+      quietMs: 2000,
+      once: true,
+      keepAnswers: true,
+      ratedBy: '[id^="Id_GivePayPlanV2_"]',
+      afterActions: sectionsOpened,
+      after: sectionLimits,
+    },
+    {
+      id: 'morePayPlans',
+      steps: [COVERAGES],
+      text: '^view more payment plans$',
+      needsPremium: true,
+      whenClear: true,
+      loads: true,
+      quietMs: 250,
+      verify: {
+        appears: 'gds-radio-button-group[id^="Id_GivePayPlanV2_"] gds-radio-button:not(.hide)',
+      },
+      label: 'View More Payment Plans',
+      afterActions: sectionsOpened,
+      after: sectionLimits,
+    },
+    {
+      id: 'printProposal',
+      steps: [COVERAGES],
+      text: '^print quote proposal$',
+      needsPremium: true,
+      whenClear: true,
+      afterActions: sectionsOpened,
+      after: (r) => ['geico.qGivePayPlanV2', ...sectionLimits(r)],
+      kitClick: true,
+    },
   ],
   // Continue, with "Click Continue when the page is done" on, once nothing is left for the agent
   // (TNI, FL live run 3, 2026-10-21: "with Click Continue when its done on, GEICO's should click
@@ -1178,12 +1967,14 @@ export const geico = {
     // 2026-10-26: answers to PR questions).
     'USDOT Number': {
       button: '^add usdot number$',
-      note: (r) => (ntlNoDotFilings(r)
-        ? 'GEICO asks for a USDOT number. This is a non-trucking liability (NTL) quote, and TNI adds no USDOT number on an NTL quote: Skip is yours.'
-        : ntlDotFilingsHold(r) ? `GEICO asks for a USDOT number. ${ntlDotFilingsHold(r)} Add USDOT Number or Skip is yours.`
-        : r?.applicant?.dot
-        ? `GEICO asks for a USDOT number; the intake's is ${quote(r.applicant.dot)}. Add USDOT Number or Skip is yours.`
-        : 'GEICO asks for a USDOT number, and the intake has none. Add USDOT Number or Skip is yours.'),
+      note: (r) =>
+        ntlNoDotFilings(r)
+          ? 'GEICO asks for a USDOT number. This is a non-trucking liability (NTL) quote, and TNI adds no USDOT number on an NTL quote: Skip is yours.'
+          : ntlDotFilingsHold(r)
+            ? `GEICO asks for a USDOT number. ${ntlDotFilingsHold(r)} Add USDOT Number or Skip is yours.`
+            : r?.applicant?.dot
+              ? `GEICO asks for a USDOT number; the intake's is ${quote(r.applicant.dot)}. Add USDOT Number or Skip is yours.`
+              : 'GEICO asks for a USDOT number, and the intake has none. Add USDOT Number or Skip is yours.',
     },
     // GEICO's referral (TNI, 2026-10-26, W44-04: IL, after Additional Business Info): a page with no
     // questions, only Menu, GEICO's phone number and "Return to GEICO Gateway", and the panel said
@@ -1191,7 +1982,7 @@ export const geico = {
     'GEICO referral': {
       button: '^return to geico gateway$',
       stopped: true,
-      note: 'GEICO won\'t quote this online: call the number on the page. The quote is yours.',
+      note: "GEICO won't quote this online: call the number on the page. The quote is yours.",
     },
   },
   // Steps that are the agent's: nothing is filled or clicked there (not even on Fill this page), and
@@ -1208,7 +1999,8 @@ export const geico = {
   finishedBy: 'printProposal',
   // What the panel says on a step the fill still answers.
   stepNotes: {
-    [COVERAGES]: 'Answer what is left, then Fill this page. With nothing left, the fill clicks Recalculate once; an answer GEICO changes is marked red, and Recalculate is yours from then on. Then it picks the most payments and clicks Print Quote Proposal. Stop here: MVR & CLUE reports cost the agency, so run them only once the client is interested.',
+    [COVERAGES]:
+      'Answer what is left, then Fill this page. With nothing left, the fill clicks Recalculate once; an answer GEICO changes is marked red, and Recalculate is yours from then on. Then it picks the most payments and clicks Print Quote Proposal. Stop here: MVR & CLUE reports cost the agency, so run them only once the client is interested.',
   },
   // GEICO requotes when a coverage changes, and puts back its own choices when the agent backs out
   // (FL live run, 2026-10-21: every follow-up fill set the liability limit again, and GEICO redrew the
@@ -1235,105 +2027,355 @@ export const geico = {
     // A ZIP GEICO carried over from the last quote is replaced with the intake's (`replace`; TNI,
     // 2026-10-21, W43-28: 4 of 5 quotes opened with another ZIP, kept and flagged, and the agent
     // typed it); one the agent typed or marked done is theirs (the fill's skip), never replaced.
-    { concept: 'business.address', notPages: GATEWAY_OFF, selector: '#start-quote-zip', name: 'Start quote: ZIP (the garaging ZIP)', path: 'garaging.zip', source: 'derived', value: zip5, note: zipNote, replace: true },
-    { concept: 'business.usdot', notPages: GATEWAY_OFF, selector: '#dashboard-usdot', name: 'Start quote: USDOT number', path: 'applicant.dot', ignore: noDotOnQuote, note: holdOr(dotNumberNote) },
+    {
+      concept: 'business.address',
+      notPages: GATEWAY_OFF,
+      selector: '#start-quote-zip',
+      name: 'Start quote: ZIP (the garaging ZIP)',
+      path: 'garaging.zip',
+      source: 'derived',
+      value: zip5,
+      note: zipNote,
+      replace: true,
+    },
+    {
+      concept: 'business.usdot',
+      notPages: GATEWAY_OFF,
+      selector: '#dashboard-usdot',
+      name: 'Start quote: USDOT number',
+      path: 'applicant.dot',
+      ignore: noDotOnQuote,
+      note: holdOr(dotNumberNote),
+    },
     // The Search Products window (TNI, FL live run 3, 2026-10-21: "after Search Products you should
     // select commercial auto"): Commercial Auto/Trucking ticked, and no other product; its own USDOT
     // box takes the intake's number.
-    { concept: 'quote.product', notPages: GATEWAY_OFF, selector: `${PRODUCT}#commercial, ${PRODUCT}[value="commercial"]`, name: 'Start quote: Commercial Auto/Trucking (TNI: ticked)', q: 'gatewayCommercial', tni: 'geico.product',
-      kind: 'bool', source: 'standard', value: () => true },
-    { concept: 'business.usdot', notPages: GATEWAY_OFF, selector: '#start-quote-usdot', name: 'Start quote: USDOT number (Search Products)', path: 'applicant.dot', ignore: noDotOnQuote, note: holdOr(dotNumberNote) },
+    {
+      concept: 'quote.product',
+      notPages: GATEWAY_OFF,
+      selector: `${PRODUCT}#commercial, ${PRODUCT}[value="commercial"]`,
+      name: 'Start quote: Commercial Auto/Trucking (TNI: ticked)',
+      q: 'gatewayCommercial',
+      tni: 'geico.product',
+      kind: 'bool',
+      source: 'standard',
+      value: () => true,
+    },
+    {
+      concept: 'business.usdot',
+      notPages: GATEWAY_OFF,
+      selector: '#start-quote-usdot',
+      name: 'Start quote: USDOT number (Search Products)',
+      path: 'applicant.dot',
+      ignore: noDotOnQuote,
+      note: holdOr(dotNumberNote),
+    },
     // The gateway's own controls are never answered: the header search, the other products, the
     // alerts settings. One rule each, as a selector rule answers its first match only (the header
     // search took the one that named the products too, and they were left unfamiliar). The product
     // boxes Commercial Auto's rule didn't take, however many the window draws (`every`; FL live run
     // 5, 2026-10-21, W43-25: one more than the saved window's four was listed as unfamiliar).
-    ...[['input[name="header-search-type"]', 'Gateway: policy or quote search'], ['#search-input-id', 'Gateway: search box'],
+    .../** @type {[string, string, boolean?][]} */ ([
+      ['input[name="header-search-type"]', 'Gateway: policy or quote search'],
+      ['#search-input-id', 'Gateway: search box'],
       [PRODUCT, 'Gateway: another product (never ticked)', true],
-      ['[id^="alerts-pref"]', 'Gateway: alerts settings']]
-      .map(/** @param {any[]} row @returns {CarrierRule} */ ([selector, name, every = false]) => ({ concept: selector === PRODUCT ? 'quote.product' : 'quote.navigation', notPages: GATEWAY_OFF, selector, name, q: 'gatewayDashboard', ignore: true, every })),
+      ['[id^="alerts-pref"]', 'Gateway: alerts settings'],
+    ]).map(
+      /** @returns {CarrierRule} */ ([selector, name, every = false]) => ({
+        concept: selector === PRODUCT ? 'quote.product' : 'quote.navigation',
+        notPages: GATEWAY_OFF,
+        selector,
+        name,
+        q: 'gatewayDashboard',
+        ignore: true,
+        every,
+      }),
+    ),
     // --- Business Class & USDOT ----------------------------------------------------------------
     ...on(BUSINESS_CLASS, {}, [
       // KY's "Does your business qualify for and receive tax exemption?": TNI's No (TNI, 2026-12-03,
       // W50-03; the intake doesn't ask it, and 29 KY quotes held on it).
-      { concept: 'business.tax-exempt', field: 'KentuckyTaxExemptionYesNo', ask: 'Does your business qualify for and receive tax exemption?', tni: 'geico.tax-exempt',
-        name: 'Business tax exempt (TNI: No)', kind: 'bool', source: 'standard', value: () => false },
-      { concept: 'business.address', field: 'GiveInitialZipCode', ask: '5-Digit ZIP Code', path: 'garaging.zip', name: 'ZIP code (the garaging ZIP)', source: 'derived', value: zip5, note: zipNote },
-      { concept: 'prior.same-carrier', tni: 'geico.current-geico-policy', field: 'GiveCurrentGeicoCommercialAutoPolicyYesNo', ask: 'Does the customer\'s business have a current GEICO commercial auto policy?', name: 'Current GEICO commercial auto policy',
-        kind: 'bool', source: currentGeicoSource, clientFact: true, value: currentGeico, note: currentGeicoNote },
-      { concept: 'business.usdot', field: 'GiveDepartmentOfTransportationNumber', ask: 'What is the customer\'s USDOT number?', path: 'applicant.dot', ignore: noDotOnQuote, note: holdOr(dotNumberNote) },
+      {
+        concept: 'business.tax-exempt',
+        field: 'KentuckyTaxExemptionYesNo',
+        ask: 'Does your business qualify for and receive tax exemption?',
+        tni: 'geico.tax-exempt',
+        name: 'Business tax exempt (TNI: No)',
+        kind: 'bool',
+        source: 'standard',
+        value: () => false,
+      },
+      {
+        concept: 'business.address',
+        field: 'GiveInitialZipCode',
+        ask: '5-Digit ZIP Code',
+        path: 'garaging.zip',
+        name: 'ZIP code (the garaging ZIP)',
+        source: 'derived',
+        value: zip5,
+        note: zipNote,
+      },
+      {
+        concept: 'prior.same-carrier',
+        tni: 'geico.current-geico-policy',
+        field: 'GiveCurrentGeicoCommercialAutoPolicyYesNo',
+        ask: "Does the customer's business have a current GEICO commercial auto policy?",
+        name: 'Current GEICO commercial auto policy',
+        kind: 'bool',
+        source: currentGeicoSource,
+        clientFact: true,
+        value: currentGeico,
+        note: currentGeicoNote,
+      },
+      {
+        concept: 'business.usdot',
+        field: 'GiveDepartmentOfTransportationNumber',
+        ask: "What is the customer's USDOT number?",
+        path: 'applicant.dot',
+        ignore: noDotOnQuote,
+        note: holdOr(dotNumberNote),
+      },
       // The business description lists 1,599 kinds of business (too many for the AI assistant), the
       // more detailed one 26. An expediter or a general freight hauler is For Hire Trucking, then
       // Other For-Hire Trucking (TNI, 2026-10-21: forHire). Any other class is the agent's pick,
       // never matched by words ("Freight Hauler" isn't "Freight Forwarder").
-      { concept: 'business.class', field: 'GivePrimaryBusinessDescription', ask: 'Please choose what best describes the customer\'s business.', tni: 'geico.business-description', name: 'Business description (For Hire Trucking for an expediter or freight hauler)',
-        kind: 'choice', source: describeSource, value: (r) => (forHire(r) ? 'For Hire Trucking' : null), note: (r) => (forHire(r) ? null : describeNote('What best describes the business')(r)) },
-      { concept: 'business.class', field: 'GiveSecondaryBusinessDescription', ask: 'Please give us a little more information about what the customer\'s business does.', tni: 'geico.business-description', name: 'More about the business (Other For-Hire Trucking for an expediter or freight hauler)',
-        kind: 'choice', source: describeSource, value: (r) => (forHire(r) ? 'Other For-Hire Trucking' : null), choiceAliases: expediterDescriptions, note: (r) => (forHire(r) ? null : describeNote('The more detailed description')(r)) },
+      {
+        concept: 'business.class',
+        field: 'GivePrimaryBusinessDescription',
+        ask: "Please choose what best describes the customer's business.",
+        tni: 'geico.business-description',
+        name: 'Business description (For Hire Trucking for an expediter or freight hauler)',
+        kind: 'choice',
+        source: describeSource,
+        value: (r) => (forHire(r) ? 'For Hire Trucking' : null),
+        note: (r) => (forHire(r) ? null : describeNote('What best describes the business')(r)),
+      },
+      {
+        concept: 'business.class',
+        field: 'GiveSecondaryBusinessDescription',
+        ask: "Please give us a little more information about what the customer's business does.",
+        tni: 'geico.business-description',
+        name: 'More about the business (Other For-Hire Trucking for an expediter or freight hauler)',
+        kind: 'choice',
+        source: describeSource,
+        value: (r) => (forHire(r) ? 'Other For-Hire Trucking' : null),
+        choiceAliases: expediterDescriptions,
+        note: (r) => (forHire(r) ? null : describeNote('The more detailed description')(r)),
+      },
       // GEICO is the first carrier mapped to ask it. Intakes from before the question are null:
       // unanswered, which is TNI's No unless the notes mention a team (W43-34).
-      { concept: 'operations.team-driving', field: 'TeamDrivingOrSlipSeatingYesNo', ask: 'Do any of your customer\'s vehicles require team driving or slip seating to keep the vehicle continuously moving?', path: 'operations.teamDriving', tni: 'geico.team-driving', name: 'Team driving or slip seating (TNI: No unless the intake says otherwise)',
-        kind: 'bool', ...noUnless((r) => r.operations.teamDriving, teamMention), note: teamNote },
+      {
+        concept: 'operations.team-driving',
+        field: 'TeamDrivingOrSlipSeatingYesNo',
+        ask: "Do any of your customer's vehicles require team driving or slip seating to keep the vehicle continuously moving?",
+        path: 'operations.teamDriving',
+        tni: 'geico.team-driving',
+        name: 'Team driving or slip seating (TNI: No unless the intake says otherwise)',
+        kind: 'bool',
+        ...noUnless((r) => r.operations.teamDriving, teamMention),
+        note: teamNote,
+      },
       // The intake's answer; blank is TNI's No unless the intake points to hazardous freight (W43-34).
-      { concept: 'operations.hazmat-placard', field: 'GiveAnyVehicleNeedHazardousMaterialPlacardYesNo', ask: 'Do any of the customer\'s vehicles or loads require a hazardous material placard?', path: 'operations.hazPlacard', tni: 'general.hazmat-placard', name: 'Hazardous material placard (TNI: No unless the intake says otherwise)',
-        kind: 'bool', ...noUnless((r) => r.operations.hazPlacard, placardMention), note: placardNote },
+      {
+        concept: 'operations.hazmat-placard',
+        field: 'GiveAnyVehicleNeedHazardousMaterialPlacardYesNo',
+        ask: "Do any of the customer's vehicles or loads require a hazardous material placard?",
+        path: 'operations.hazPlacard',
+        tni: 'general.hazmat-placard',
+        name: 'Hazardous material placard (TNI: No unless the intake says otherwise)',
+        kind: 'bool',
+        ...noUnless((r) => r.operations.hazPlacard, placardMention),
+        note: placardNote,
+      },
       // The intake's ELD answer (GA live run, 2026-10-21, W43-29: only the AI assistant answered it).
-      { concept: 'operations.eld', field: 'GiveElectronicLoggingDevice', ask: 'Does the customer have an electronic logging device (ELD) in their vehicle(s)?', path: 'operations.usesEld', name: 'Electronic logging device (ELD)', kind: 'bool',
-        note: (r) => (typeof r.operations.usesEld === 'boolean' ? null : 'The intake doesn\'t say whether the vehicles have an ELD: answer it yourself.') },
+      {
+        concept: 'operations.eld',
+        field: 'GiveElectronicLoggingDevice',
+        ask: 'Does the customer have an electronic logging device (ELD) in their vehicle(s)?',
+        path: 'operations.usesEld',
+        name: 'Electronic logging device (ELD)',
+        kind: 'bool',
+        note: (r) =>
+          typeof r.operations.usesEld === 'boolean'
+            ? null
+            : "The intake doesn't say whether the vehicles have an ELD: answer it yourself.",
+      },
       // Not shown on the captured quotes (what reveals it isn't known).
-      { concept: 'filings.which', field: 'GiveFilingType', tni: 'geico.ntl-usdot-filings', name: 'State or federal filing', kind: 'choice', source: held((r) => (ntlNoFilings(r) ? 'standard' : 'derived')), clientFact: true, value: filingType, note: holdOr(filingTypeNote) },
+      {
+        concept: 'filings.which',
+        field: 'GiveFilingType',
+        tni: 'geico.ntl-usdot-filings',
+        name: 'State or federal filing',
+        kind: 'choice',
+        source: held((r) => (ntlNoFilings(r) ? 'standard' : 'derived')),
+        clientFact: true,
+        value: filingType,
+        note: holdOr(filingTypeNote),
+      },
       // Questions shown for other kinds of business (hidden on the captured quotes): not on the
       // intake, a general freight class doesn't make them No.
-      fact('operations.delivery', 'GiveAnyVehicleTransportFoodYesNo', 'Food delivery (UberEats, DoorDash)'),
+      fact(
+        'operations.delivery',
+        'GiveAnyVehicleTransportFoodYesNo',
+        'Food delivery (UberEats, DoorDash)',
+      ),
       fact('operations.delivery', 'GiveDeliverPackagesForAmazonYesNo', 'Amazon package delivery'),
-      fact('operations.delivery', 'GiveApplicationsToProcessAmazonDeliveries', 'Amazon delivery programs'),
-      fact('operations.delivery', 'GiveIsAmazonDeliveryServicePartnerOwnerYesNo', 'Amazon Delivery Service Partner owner'),
-      fact('operations.special-hauls', 'GiveAnyVehicleHaulOilAndGasFieldsYesNo', 'Hauls to or from oil and gas fields'),
+      fact(
+        'operations.delivery',
+        'GiveApplicationsToProcessAmazonDeliveries',
+        'Amazon delivery programs',
+      ),
+      fact(
+        'operations.delivery',
+        'GiveIsAmazonDeliveryServicePartnerOwnerYesNo',
+        'Amazon Delivery Service Partner owner',
+      ),
+      fact(
+        'operations.special-hauls',
+        'GiveAnyVehicleHaulOilAndGasFieldsYesNo',
+        'Hauls to or from oil and gas fields',
+      ),
       fact('operations.special-hauls', 'GiveAnyVehicleHaulCoiledSteelYesNo', 'Hauls coiled steel'),
-      fact('operations.passengers', 'AnyVehicleTransportClientsYesNo', 'Transports clients for a fee'),
-      fact('operations.passengers', 'AnyVehicleTransportChilderForDayCareYesNo', 'Transports children for a daycare'),
-      fact('operations.passengers', 'TransportSeasonalTemporaryWorkersYesNo', 'Transports seasonal or temporary workers'),
+      fact(
+        'operations.passengers',
+        'AnyVehicleTransportClientsYesNo',
+        'Transports clients for a fee',
+      ),
+      fact(
+        'operations.passengers',
+        'AnyVehicleTransportChilderForDayCareYesNo',
+        'Transports children for a daycare',
+      ),
+      fact(
+        'operations.passengers',
+        'TransportSeasonalTemporaryWorkersYesNo',
+        'Transports seasonal or temporary workers',
+      ),
     ]),
     // Shown with a USDOT number (and hidden on Additional Business Info).
     ...on([BUSINESS_CLASS, MORE_BUSINESS], {}, [
-      { concept: 'business.usdot', field: 'GiveDepartmentOfTransportationNumberStatus', tni: 'geico.ntl-usdot-filings', ask: 'Does the customer have a USDOT Number registered to themselves or their business?', name: 'Has a USDOT number',
-        kind: 'choice', source: held(dotStatusSource), clientFact: true, value: dotStatus, note: holdOr(dotStatusNote) },
+      {
+        concept: 'business.usdot',
+        field: 'GiveDepartmentOfTransportationNumberStatus',
+        tni: 'geico.ntl-usdot-filings',
+        ask: 'Does the customer have a USDOT Number registered to themselves or their business?',
+        name: 'Has a USDOT number',
+        kind: 'choice',
+        source: held(dotStatusSource),
+        clientFact: true,
+        value: dotStatus,
+        note: holdOr(dotStatusNote),
+      },
       // "USDOT Information: Is this the customer's business?", under GEICO's record of the number:
       // Yes when the record (the question's text) shows the intake's house number, street and ZIP;
       // otherwise the agent checks it against the client (TNI, FL live run 5, 2026-10-21, W43-24).
-      { concept: 'business.usdot-record', field: 'GiveExtendUsDotVerifyBusinessAddress', name: 'USDOT record is the client\'s business (Yes when it shows the intake\'s street and ZIP)', kind: 'bool',
-        source: (r) => (streetMatchTokens(r) ? 'derived' : 'attestation'), value: (r) => (streetMatchTokens(r) ? true : null), labelHas: streetMatchTokens,
-        labelNote: RECORD_NOTE, note: (r) => (streetMatchTokens(r) ? null : RECORD_NOTE) },
+      {
+        concept: 'business.usdot-record',
+        field: 'GiveExtendUsDotVerifyBusinessAddress',
+        name: "USDOT record is the client's business (Yes when it shows the intake's street and ZIP)",
+        kind: 'bool',
+        source: (r) => (streetMatchTokens(r) ? 'derived' : 'attestation'),
+        value: (r) => (streetMatchTokens(r) ? true : null),
+        labelHas: streetMatchTokens,
+        labelNote: RECORD_NOTE,
+        note: (r) => (streetMatchTokens(r) ? null : RECORD_NOTE),
+      },
     ]),
 
     // --- Business & Owner Info -----------------------------------------------------------------
     ...on(BUSINESS_OWNER, {}, [
       ...OWNER_IDENTITY,
       // Prefilled by GEICO; never the application date or the prior policy's expiration.
-      { concept: 'quote.effective-date', field: 'GiveEffectiveDate', name: 'Coverage start date (as GEICO has it)', ignore: true,
-        emptyNote: 'GEICO left the coverage start date empty, and it isn\'t on the intake: pick it yourself.' },
-      { concept: 'owner.marital-status', field: 'GiveMaritalStatus', ask: 'Marital Status', name: 'Owner marital status', kind: 'choice', source: 'derived', clientFact: true,
-        value: (r) => ownerDetails(r)?.maritalStatus ?? null, note: ownerRowNote('marital status') },
-      { concept: 'business.contact', field: 'GivePhoneNumber', ask: 'Please confirm the owner\'s phone number', path: 'applicant.phone', name: 'Owner phone (the intake\'s phone)', note: phoneNote },
-      { concept: 'business.contact', field: 'GiveBusinessPhoneNumber', ask: 'Please confirm the business phone number', path: 'applicant.phone', name: 'Business phone', note: phoneNote },
-      { concept: 'business.contact', field: 'GiveEmail', ask: 'What\'s the customer\'s email address?', path: 'applicant.email', name: 'Customer email' },
-      { concept: 'business.structure', field: 'GiveBusinessOwnershipType', ask: 'Business ownership type:', name: 'Business ownership type (from the company name)', kind: 'choice', source: 'derived', clientFact: true, value: ownershipType, note: ownershipNote, warn: ownershipWarn },
+      {
+        concept: 'quote.effective-date',
+        field: 'GiveEffectiveDate',
+        name: 'Coverage start date (as GEICO has it)',
+        ignore: true,
+        emptyNote:
+          "GEICO left the coverage start date empty, and it isn't on the intake: pick it yourself.",
+      },
+      {
+        concept: 'owner.marital-status',
+        field: 'GiveMaritalStatus',
+        ask: 'Marital Status',
+        name: 'Owner marital status',
+        kind: 'choice',
+        source: 'derived',
+        clientFact: true,
+        value: (r) => ownerDetails(r)?.maritalStatus ?? null,
+        note: ownerRowNote('marital status'),
+      },
+      {
+        concept: 'business.contact',
+        field: 'GivePhoneNumber',
+        ask: "Please confirm the owner's phone number",
+        path: 'applicant.phone',
+        name: "Owner phone (the intake's phone)",
+        note: phoneNote,
+      },
+      {
+        concept: 'business.contact',
+        field: 'GiveBusinessPhoneNumber',
+        ask: 'Please confirm the business phone number',
+        path: 'applicant.phone',
+        name: 'Business phone',
+        note: phoneNote,
+      },
+      {
+        concept: 'business.contact',
+        field: 'GiveEmail',
+        ask: "What's the customer's email address?",
+        path: 'applicant.email',
+        name: 'Customer email',
+      },
+      {
+        concept: 'business.structure',
+        field: 'GiveBusinessOwnershipType',
+        ask: 'Business ownership type:',
+        name: 'Business ownership type (from the company name)',
+        kind: 'choice',
+        source: 'derived',
+        clientFact: true,
+        value: ownershipType,
+        note: ownershipNote,
+        warn: ownershipWarn,
+      },
       // The intake's answer; a blank box is TNI's standard Yes, and an owner whose driver row the
       // intake marks excluded is not a driver, No (TNI, 2026-10-26, W44-25: answers/owner.js ownerDrives).
       // The owner's row is the first (TNI, 2026-10-27: answer to PR question V4), so a later row with
       // the owner's name, marked or not, changes nothing: V4 replaces the 2026-10-26 answer that left
       // the owner's name on several rows, only some excluded, to the agent.
-      { concept: 'owner.drives', tni: 'general.owner-drives', field: 'GiveOwnerActiveDriverStatusYesNo', ask: 'Is the owner a driver on the policy?', path: 'applicant.ownerDrives', name: 'Owner is a driver (TNI: Yes when the intake leaves it blank, unless excluded)', kind: 'bool',
-        source: ownerDrivesSource, value: ownerDrives, warn: ownerDrivesWarn },
+      {
+        concept: 'owner.drives',
+        tni: 'general.owner-drives',
+        field: 'GiveOwnerActiveDriverStatusYesNo',
+        ask: 'Is the owner a driver on the policy?',
+        path: 'applicant.ownerDrives',
+        name: 'Owner is a driver (TNI: Yes when the intake leaves it blank, unless excluded)',
+        kind: 'bool',
+        source: ownerDrivesSource,
+        value: ownerDrives,
+        warn: ownerDrivesWarn,
+      },
       // Yes when the owner drives and isn't excluded; No otherwise (TNI, 2026-10-27).
-      { concept: 'owner.daily-ops', tni: 'general.owner-daily-ops', field: 'GiveOwnerInvolvedInDailyOperationsYesNo',
+      {
+        concept: 'owner.daily-ops',
+        tni: 'general.owner-daily-ops',
+        field: 'GiveOwnerInvolvedInDailyOperationsYesNo',
         ask: 'Is the owner involved in the daily operations of the business?',
-        name: 'Owner involved in daily operations (Yes when the owner drives)', kind: 'bool',
-        source: ownerDailyOpsSource, value: ownerDailyOps, warn: ownerDrivesWarn },
+        name: 'Owner involved in daily operations (Yes when the owner drives)',
+        kind: 'bool',
+        source: ownerDailyOpsSource,
+        value: ownerDailyOps,
+        warn: ownerDrivesWarn,
+      },
     ]),
     // Never filled, wherever GEICO asks it (and never logged: typed values never are).
-    fact('owner.ssn', 'GiveSocialSecurityNumber', 'Owner Social Security number (never filled)', { steps: [BUSINESS_OWNER, VEHICLES], ask: 'Business Owner Social Security Number',
-      note: 'The owner\'s Social Security number is never filled: enter it yourself only if the client gave it.' }),
+    fact('owner.ssn', 'GiveSocialSecurityNumber', 'Owner Social Security number (never filled)', {
+      steps: [BUSINESS_OWNER, VEHICLES],
+      ask: 'Business Owner Social Security Number',
+      note: "The owner's Social Security number is never filled: enter it yourself only if the client gave it.",
+    }),
 
     // --- Vehicles ------------------------------------------------------------------------------
     // The owner's identity again, with the Social Security number.
@@ -1342,155 +2384,658 @@ export const geico = {
       // The chooser behind Add Vehicle or Trailer: the unit the panel is adding (the intake's next
       // vehicle, then trailer, not on the quote: pickUnitToAdd), also when the agent clicked "+".
       // With none left, or the list not read yet, it is the agent's (a fact: never the AI assistant's).
-      { concept: 'quote.unit-entry', field: 'GiveVehicleOrTrailer', ask: 'What would the customer like to add?', name: 'Vehicle or trailer to add (the next intake unit not on the quote)', kind: 'choice',
-        source: (r, a) => (chosen(r, a) ? 'derived' : 'fact'), value: chosen,
-        note: (r, a) => (chosen(r, a) ? null : 'Every intake vehicle and trailer looks to be on the quote already: pick Vehicle or Trailer for the unit you are adding yourself.') },
+      {
+        concept: 'quote.unit-entry',
+        field: 'GiveVehicleOrTrailer',
+        ask: 'What would the customer like to add?',
+        name: 'Vehicle or trailer to add (the next intake unit not on the quote)',
+        kind: 'choice',
+        source: (r, a) => (chosen(r, a) ? 'derived' : 'fact'),
+        value: chosen,
+        note: (r, a) =>
+          chosen(r, a)
+            ? null
+            : 'Every intake vehicle and trailer looks to be on the quote already: pick Vehicle or Trailer for the unit you are adding yourself.',
+      },
       // GEICO works it out from the values (disabled), on both forms.
-      { concept: 'vehicle.value', field: 'GiveStatedAmount', name: 'Stated amount (GEICO works it out)', ignore: true },
+      {
+        concept: 'vehicle.value',
+        field: 'GiveStatedAmount',
+        name: 'Stated amount (GEICO works it out)',
+        ignore: true,
+      },
     ]),
     ...on(VEHICLES, { whenShown: VEHICLE_FORM }, [
-      { concept: 'vehicle.vin', field: 'YesNoPreQuoteHaveFullVinActivity', ask: 'Entering the customer\'s VIN can help speed things up. Do you have it handy?', path: 'vehicles[].vin', name: 'VIN at hand',
-        kind: 'bool', source: 'derived', value: (r, a) => (hasVin(r, a) ? true : null), note: vinAtHandNote },
+      {
+        concept: 'vehicle.vin',
+        field: 'YesNoPreQuoteHaveFullVinActivity',
+        ask: "Entering the customer's VIN can help speed things up. Do you have it handy?",
+        path: 'vehicles[].vin',
+        name: 'VIN at hand',
+        kind: 'bool',
+        source: 'derived',
+        value: (r, a) => (hasVin(r, a) ? true : null),
+        note: vinAtHandNote,
+      },
       { concept: 'vehicle.vin', field: 'GiveVinPreQuote', path: 'vehicles[].vin', name: 'VIN' },
-      { concept: 'vehicle.year', field: 'GiveYear', ask: 'Year', path: 'vehicles[].year', name: 'Vehicle year', kind: 'choice', verifyOnly: hasVin },
-      { concept: 'vehicle.make', field: 'GiveMake', path: 'vehicles[].make', name: 'Vehicle make', kind: 'choice', verifyOnly: hasVin },
-      { concept: 'vehicle.model', field: 'GiveModel', path: 'vehicles[].model', name: 'Vehicle model', kind: 'choice', verifyOnly: hasVin },
+      {
+        concept: 'vehicle.year',
+        field: 'GiveYear',
+        ask: 'Year',
+        path: 'vehicles[].year',
+        name: 'Vehicle year',
+        kind: 'choice',
+        verifyOnly: hasVin,
+      },
+      {
+        concept: 'vehicle.make',
+        field: 'GiveMake',
+        path: 'vehicles[].make',
+        name: 'Vehicle make',
+        kind: 'choice',
+        verifyOnly: hasVin,
+      },
+      {
+        concept: 'vehicle.model',
+        field: 'GiveModel',
+        path: 'vehicles[].model',
+        name: 'Vehicle model',
+        kind: 'choice',
+        verifyOnly: hasVin,
+      },
       // 40 kinds of vehicle: "Van" alone is five of them.
-      { concept: 'vehicle.type', field: 'GiveOtherVehicleType', waitFor: afterDecode, ask: 'Which of the following best describes the customer\'s vehicle?', tni: 'geico.vehicle-type', name: 'Vehicle type (Delivery Van for a cargo van, Tractor for a semi truck, Box Truck or else Box/Straight Truck for a box truck, else the agent\'s pick)', kind: 'choice',
-        source: (r, a) => (vehicleType(r, a) ? 'standard' : null), value: vehicleType, choiceAliases: vehicleTypeAliases, note: (r, a) => (vehicleType(r, a) ? null : typeNote('vehicle', vehicleOf)(r, a)) },
-      { concept: 'vehicle.equipment', field: 'GiveAnyVehicleCustomizationYesNo', waitFor: afterDecode, ask: 'Does the customer have any customizations?', path: 'operations.equipVehicle', tni: 'geico.customizations', name: 'Customizations (from the attached equipment value)',
-        kind: 'bool', source: valueSource(noEquipValue), clientFact: true, value: customization, note: customizationNote },
-      { concept: 'vehicle.equipment', field: 'GiveTotalCustomizationValue', waitFor: afterDecode, ask: 'What is the total value of the customizations or modifications to the vehicle?', path: 'operations.equipVehicle', tni: 'geico.customizations', name: 'Customization value (the attached equipment value, else TNI: 0)',
-        kind: 'money', source: valueSource(noEquipValue), value: customizationValue, note: customizationValueNote },
+      {
+        concept: 'vehicle.type',
+        field: 'GiveOtherVehicleType',
+        waitFor: afterDecode,
+        ask: "Which of the following best describes the customer's vehicle?",
+        tni: 'geico.vehicle-type',
+        name: "Vehicle type (Delivery Van for a cargo van, Tractor for a semi truck, Box Truck or else Box/Straight Truck for a box truck, else the agent's pick)",
+        kind: 'choice',
+        source: (r, a) => (vehicleType(r, a) ? 'standard' : null),
+        value: vehicleType,
+        choiceAliases: vehicleTypeAliases,
+        note: (r, a) => (vehicleType(r, a) ? null : typeNote('vehicle', vehicleOf)(r, a)),
+      },
+      {
+        concept: 'vehicle.equipment',
+        field: 'GiveAnyVehicleCustomizationYesNo',
+        waitFor: afterDecode,
+        ask: 'Does the customer have any customizations?',
+        path: 'operations.equipVehicle',
+        tni: 'geico.customizations',
+        name: 'Customizations (from the attached equipment value)',
+        kind: 'bool',
+        source: valueSource(noEquipValue),
+        clientFact: true,
+        value: customization,
+        note: customizationNote,
+      },
+      {
+        concept: 'vehicle.equipment',
+        field: 'GiveTotalCustomizationValue',
+        waitFor: afterDecode,
+        ask: 'What is the total value of the customizations or modifications to the vehicle?',
+        path: 'operations.equipVehicle',
+        tni: 'geico.customizations',
+        name: 'Customization value (the attached equipment value, else TNI: 0)',
+        kind: 'money',
+        source: valueSource(noEquipValue),
+        value: customizationValue,
+        note: customizationValueNote,
+      },
       // Its value without the customizations: the intake's vehicle value (today's, never cost new).
-      { concept: 'vehicle.value', field: 'GiveCostExcludingPermanentlyAttachedEquipment', waitFor: afterDecode, path: 'vehicles[].value', name: 'Vehicle value without customizations', kind: 'money', note: valueNote('vehicle', vehicleOf) },
-      fact('vehicle.cost-new', 'GiveDetailedCostNew', 'Cost new', { note: 'What the vehicle cost new isn\'t on the intake (its value there is today\'s): answer it yourself.' }),
+      {
+        concept: 'vehicle.value',
+        field: 'GiveCostExcludingPermanentlyAttachedEquipment',
+        waitFor: afterDecode,
+        path: 'vehicles[].value',
+        name: 'Vehicle value without customizations',
+        kind: 'money',
+        note: valueNote('vehicle', vehicleOf),
+      },
+      fact('vehicle.cost-new', 'GiveDetailedCostNew', 'Cost new', {
+        note: "What the vehicle cost new isn't on the intake (its value there is today's): answer it yourself.",
+      }),
       // Also sets GEICO's lowest liability limit: never worked out from the type or model. TNI
       // (2026-10-21): GEICO's own band, from the VIN, is kept.
-      { concept: 'vehicle.gvw', field: 'GiveGrossVehicleWeight', ask: 'What is the Gross Vehicle Weight (GVW)?', name: 'Gross vehicle weight (as GEICO has it)', ignore: true,
-        emptyNote: 'GEICO left the gross vehicle weight empty, and it isn\'t on the intake: answer it from the registration.' },
-      { concept: 'coverage.comp-coll', field: 'GiveCommercialVehicleCompCollision', waitFor: afterDecode, ask: 'Would the customer like to add comprehensive or collision coverage?', tni: 'geico.comp-coll', name: 'Comprehensive or collision wanted (TNI: Yes)',
-        kind: 'bool', source: physicalDamageSource, value: () => true, note: physicalDamageNote('whether to add comprehensive or collision') },
+      {
+        concept: 'vehicle.gvw',
+        field: 'GiveGrossVehicleWeight',
+        ask: 'What is the Gross Vehicle Weight (GVW)?',
+        name: 'Gross vehicle weight (as GEICO has it)',
+        ignore: true,
+        emptyNote:
+          "GEICO left the gross vehicle weight empty, and it isn't on the intake: answer it from the registration.",
+      },
+      {
+        concept: 'coverage.comp-coll',
+        field: 'GiveCommercialVehicleCompCollision',
+        waitFor: afterDecode,
+        ask: 'Would the customer like to add comprehensive or collision coverage?',
+        tni: 'geico.comp-coll',
+        name: 'Comprehensive or collision wanted (TNI: Yes)',
+        kind: 'bool',
+        source: physicalDamageSource,
+        value: () => true,
+        note: physicalDamageNote('whether to add comprehensive or collision'),
+      },
       ...parking('vehicle'),
-      { concept: 'operations.radius', field: 'GiveFarthestOneWayDistance', waitFor: afterDecode, ask: 'What is the farthest one-way distance (in miles) this vehicle travels for work?', name: 'Farthest one-way distance (from the radius)',
-        kind: 'choice', source: 'derived', value: distanceBand, note: distanceNote },
-      { concept: 'operations.personal-use', field: 'GiveCommercialVehicleForPersonalUse', waitFor: afterDecode, ask: 'Is this vehicle ever used for personal use?', path: 'operations.personalUse', name: 'Personal use',
-        kind: 'bool', source: 'derived', value: personalUse, note: personalUseNote },
-      fact('vehicle.registered-state', 'GiveRegisteredStateYesNo', 'Registered in the garaging state'),
+      {
+        concept: 'operations.radius',
+        field: 'GiveFarthestOneWayDistance',
+        waitFor: afterDecode,
+        ask: 'What is the farthest one-way distance (in miles) this vehicle travels for work?',
+        name: 'Farthest one-way distance (from the radius)',
+        kind: 'choice',
+        source: 'derived',
+        value: distanceBand,
+        note: distanceNote,
+      },
+      {
+        concept: 'operations.personal-use',
+        field: 'GiveCommercialVehicleForPersonalUse',
+        waitFor: afterDecode,
+        ask: 'Is this vehicle ever used for personal use?',
+        path: 'operations.personalUse',
+        name: 'Personal use',
+        kind: 'bool',
+        source: 'derived',
+        value: personalUse,
+        note: personalUseNote,
+      },
+      fact(
+        'vehicle.registered-state',
+        'GiveRegisteredStateYesNo',
+        'Registered in the garaging state',
+      ),
       // GEICO's pre-selected anti-theft answer is kept as it is (TNI, 2026-11-25, W49-11); when GEICO
       // leaves it empty, No, as Progressive's "If not selected automatically, no" (TNI, 2026-12-03,
       // W50-04, replacing W49-11's "empty: the agent's": 28 KY quotes held on it).
-      { concept: 'vehicle.anti-theft', field: 'GiveAnyAntiTheftDeviceInstalledYesNo', ask: 'Are there any anti-theft devices installed on this vehicle?', tni: 'geico.anti-theft',
-        name: 'Anti-theft devices installed (as GEICO has it, else TNI: No)', kind: 'bool', source: 'standard', value: () => false, keepPreset: true },
+      {
+        concept: 'vehicle.anti-theft',
+        field: 'GiveAnyAntiTheftDeviceInstalledYesNo',
+        ask: 'Are there any anti-theft devices installed on this vehicle?',
+        tni: 'geico.anti-theft',
+        name: 'Anti-theft devices installed (as GEICO has it, else TNI: No)',
+        kind: 'bool',
+        source: 'standard',
+        value: () => false,
+        keepPreset: true,
+      },
       // The devices GEICO shows after its pre-selected Yes, with its own boxes ticked: kept as GEICO has
       // them (W50-04: GEICO's preset kept), as Progressive's anti-theft boxes from the VIN lookup.
-      ...[['AlarmSystem', 'Active Alarm'], ['PassiveSystem', 'Passive Alarm'], ['ActiveSystem', 'Active Fuel Cut-Off'], ['RecoverySystem', 'Passive Fuel Cut-Off']]
-        .map(/** @returns {CarrierRule} */ ([box, ask]) => ({ concept: 'vehicle.anti-theft', field: `GiveAntiTheftDevicesMultiSelectorTypeActivity.${box}`, ask, name: `${ask} (as GEICO has it)`, ignore: true })),
+      ...[
+        ['AlarmSystem', 'Active Alarm'],
+        ['PassiveSystem', 'Passive Alarm'],
+        ['ActiveSystem', 'Active Fuel Cut-Off'],
+        ['RecoverySystem', 'Passive Fuel Cut-Off'],
+      ].map(
+        /** @returns {CarrierRule} */ ([box, ask]) => ({
+          concept: 'vehicle.anti-theft',
+          field: `GiveAntiTheftDevicesMultiSelectorTypeActivity.${box}`,
+          ask,
+          name: `${ask} (as GEICO has it)`,
+          ignore: true,
+        }),
+      ),
       // Shown for other uses (hidden on the captured quotes): a commercial quote doesn't make them Yes.
       fact('operations.delivery', 'GiveVehicleUsedForPackageDelivery', 'Used for package delivery'),
       fact('operations.delivery', 'GiveVehicleIsUsedForFoodDelivery', 'Used for food delivery'),
       fact('vehicle.use', 'GiveVehicleUsedForBusinessOperations', 'Used for business operations'),
       fact('vehicle.use', 'GiveVehicleUsedForPrimarySourceOfIncome', 'Primary source of income'),
-      fact('operations.special-hauls', 'GiveVehicleTowingOrRepossessionYesNo', 'Towing or repossession'),
+      fact(
+        'operations.special-hauls',
+        'GiveVehicleTowingOrRepossessionYesNo',
+        'Towing or repossession',
+      ),
     ]),
     // The trailer form (NE): the active trailer's answers, never a vehicle's.
     ...on(VEHICLES, { whenShown: TRAILER_FORM }, [
-      { concept: 'trailer.year', field: 'GiveYear', ask: 'Year', path: 'trailers[].year', name: 'Trailer year', kind: 'choice' },
+      {
+        concept: 'trailer.year',
+        field: 'GiveYear',
+        ask: 'Year',
+        path: 'trailers[].year',
+        name: 'Trailer year',
+        kind: 'choice',
+      },
       // The trailer form's make is a text box (the vehicle form's a list, GiveMake): the intake's (W48-05);
       // values over 25 characters are held with a note quoting the intake text (W49-21).
-      { concept: 'trailer.make', field: 'GiveCustomMake', ask: 'Make', path: 'trailers[].make', name: 'Trailer make', note: customMakeNote },
+      {
+        concept: 'trailer.make',
+        field: 'GiveCustomMake',
+        ask: 'Make',
+        path: 'trailers[].make',
+        name: 'Trailer make',
+        note: customMakeNote,
+      },
       // 19 kinds of trailer: a gooseneck hitch isn't a Gooseneck Trailer.
-      { concept: 'trailer.type', field: 'GiveOtherVehicleType', q: 'GiveOtherVehicleType.trailer', ask: 'Which of the following best describes the customer\'s trailer?', name: 'Trailer type (Dry Van is Dry Freight Trailer, Flatbed Flatbed Trailer, Reefer Refrigerated Dry Freight Trailer, Lowboy Lowboy Trailer, Tanker Tank Trailer; else the agent\'s pick)',
-        kind: 'choice', source: (r, a) => (trailerType(r, a) ? 'derived' : null), value: trailerType, note: (r, a) => (trailerType(r, a) ? null : typeNote('trailer', trailerOf)(r, a)) },
-      { concept: 'coverage.comp-coll', field: 'GiveCommercialVehicleCompCollision', q: 'GiveCommercialVehicleCompCollision.trailer', ask: 'Would the customer like to add comprehensive or collision coverage?', tni: 'geico.comp-coll', name: 'Trailer comprehensive or collision wanted (TNI: Yes)',
-        kind: 'bool', source: physicalDamageSource, value: () => true, note: physicalDamageNote('whether to add comprehensive or collision on this trailer') },
-      { concept: 'trailer.equipment', field: 'GiveTotalCustomizationValue', q: 'GiveTotalCustomizationValue.trailer', path: 'trailerInfo.equipTrailer', tni: 'geico.customizations', name: 'Trailer customization value (the trailer equipment value, else TNI: 0)',
-        kind: 'money', source: valueSource(noTrailerValue), value: trailerCustomizationValue, note: trailerCustomizationNote },
-      { concept: 'trailer.value', field: 'GiveCostExcludingPermanentlyAttachedEquipment', path: 'trailers[].value', name: 'Trailer value without customizations', kind: 'money', note: valueNote('trailer', trailerOf) },
+      {
+        concept: 'trailer.type',
+        field: 'GiveOtherVehicleType',
+        q: 'GiveOtherVehicleType.trailer',
+        ask: "Which of the following best describes the customer's trailer?",
+        name: "Trailer type (Dry Van is Dry Freight Trailer, Flatbed Flatbed Trailer, Reefer Refrigerated Dry Freight Trailer, Lowboy Lowboy Trailer, Tanker Tank Trailer; else the agent's pick)",
+        kind: 'choice',
+        source: (r, a) => (trailerType(r, a) ? 'derived' : null),
+        value: trailerType,
+        note: (r, a) => (trailerType(r, a) ? null : typeNote('trailer', trailerOf)(r, a)),
+      },
+      {
+        concept: 'coverage.comp-coll',
+        field: 'GiveCommercialVehicleCompCollision',
+        q: 'GiveCommercialVehicleCompCollision.trailer',
+        ask: 'Would the customer like to add comprehensive or collision coverage?',
+        tni: 'geico.comp-coll',
+        name: 'Trailer comprehensive or collision wanted (TNI: Yes)',
+        kind: 'bool',
+        source: physicalDamageSource,
+        value: () => true,
+        note: physicalDamageNote('whether to add comprehensive or collision on this trailer'),
+      },
+      {
+        concept: 'trailer.equipment',
+        field: 'GiveTotalCustomizationValue',
+        q: 'GiveTotalCustomizationValue.trailer',
+        path: 'trailerInfo.equipTrailer',
+        tni: 'geico.customizations',
+        name: 'Trailer customization value (the trailer equipment value, else TNI: 0)',
+        kind: 'money',
+        source: valueSource(noTrailerValue),
+        value: trailerCustomizationValue,
+        note: trailerCustomizationNote,
+      },
+      {
+        concept: 'trailer.value',
+        field: 'GiveCostExcludingPermanentlyAttachedEquipment',
+        path: 'trailers[].value',
+        name: 'Trailer value without customizations',
+        kind: 'money',
+        note: valueNote('trailer', trailerOf),
+      },
       ...parking('trailer'),
-      { concept: 'operations.radius', field: 'GiveFarthestOneWayDistance', q: 'GiveFarthestOneWayDistance.trailer', name: 'Trailer farthest one-way distance (from the radius)', kind: 'choice', source: 'derived', value: distanceBand, note: distanceNote },
-      fact('trailer.registered-state', 'GiveRegisteredStateYesNo', 'Trailer registered in the garaging state', { q: 'GiveRegisteredStateYesNo.trailer' }),
+      {
+        concept: 'operations.radius',
+        field: 'GiveFarthestOneWayDistance',
+        q: 'GiveFarthestOneWayDistance.trailer',
+        name: 'Trailer farthest one-way distance (from the radius)',
+        kind: 'choice',
+        source: 'derived',
+        value: distanceBand,
+        note: distanceNote,
+      },
+      fact(
+        'trailer.registered-state',
+        'GiveRegisteredStateYesNo',
+        'Trailer registered in the garaging state',
+        { q: 'GiveRegisteredStateYesNo.trailer' },
+      ),
     ]),
 
     // --- Drivers & Incidents -------------------------------------------------------------------
     // The driver GEICO adds for an owner who drives (named after the owner): the owner's answers,
     // from their driver row, never the panel's active driver.
     ...on(DRIVERS, { unlessShown: OWNER_DRIVER_FORM }, [
-      { concept: 'driver.license-state', field: 'GiveDriverLicenseState', q: 'GiveDriverLicenseState.owner', name: 'Owner\'s license state', kind: 'state', source: 'derived', value: (r) => ownerDetails(r)?.licenseState ?? null, note: ownerRowNote('license state') },
-      { concept: 'driver.sr22', field: 'GiveCertificateOfFinancialResponsibilityDriverYesNo', ask: 'We just need a little more info about this driver. Do they need a Certificate of Financial Responsibility or SR-22?',
-        path: 'operations.needSr22', tni: 'geico.sr22', name: 'SR-22 (the owner; TNI: No unless the intake says otherwise)', kind: 'bool', source: sr22Source, value: sr22Owner, note: sr22Note(sr22Owner) },
+      {
+        concept: 'driver.license-state',
+        field: 'GiveDriverLicenseState',
+        q: 'GiveDriverLicenseState.owner',
+        name: "Owner's license state",
+        kind: 'state',
+        source: 'derived',
+        value: (r) => ownerDetails(r)?.licenseState ?? null,
+        note: ownerRowNote('license state'),
+      },
+      {
+        concept: 'driver.sr22',
+        field: 'GiveCertificateOfFinancialResponsibilityDriverYesNo',
+        ask: 'We just need a little more info about this driver. Do they need a Certificate of Financial Responsibility or SR-22?',
+        path: 'operations.needSr22',
+        tni: 'geico.sr22',
+        name: 'SR-22 (the owner; TNI: No unless the intake says otherwise)',
+        kind: 'bool',
+        source: sr22Source,
+        value: sr22Owner,
+        note: sr22Note(sr22Owner),
+      },
       // A blank CDL box on the intake is No (the maintainer, 2026-10-26: TNI's standard; cdlAnswer).
-      { concept: 'driver.cdl', field: 'CommercialDriverLicense', q: 'CommercialDriverLicense.owner', ask: 'Does this driver have a CDL?', tni: 'general.cdl-blank', name: 'Owner has a CDL (TNI: No when the intake leaves it blank)', kind: 'bool',
-        source: (r) => (cdlStandard(ownerDetails(r)) ? 'standard' : 'derived'), value: (r) => cdlAnswer(ownerDetails(r)), note: ownerRowNote('CDL answer') },
+      {
+        concept: 'driver.cdl',
+        field: 'CommercialDriverLicense',
+        q: 'CommercialDriverLicense.owner',
+        ask: 'Does this driver have a CDL?',
+        tni: 'general.cdl-blank',
+        name: 'Owner has a CDL (TNI: No when the intake leaves it blank)',
+        kind: 'bool',
+        source: (r) => (cdlStandard(ownerDetails(r)) ? 'standard' : 'derived'),
+        value: (r) => cdlAnswer(ownerDetails(r)),
+        note: ownerRowNote('CDL answer'),
+      },
       // W49-16: GEICO also asks "Is the owner a driver on the policy?" on the owner's row of
       // Drivers & Incidents (where GiveDriverRelationshipToBusiness is absent), preserving W46-02.
-      { concept: 'owner.drives', tni: 'general.owner-drives', field: 'GiveOwnerActiveDriverStatusYesNo', q: 'GiveOwnerActiveDriverStatusYesNo.owner', ask: 'Is the owner a driver on the policy?', path: 'applicant.ownerDrives',
-        name: 'Owner is a driver (owner\'s form; TNI: Yes when the intake leaves it blank, unless excluded)', kind: 'bool',
-        source: ownerDrivesSource, value: ownerDrives, warn: ownerDrivesWarn },
-      { concept: 'driver.defensive-course', field: 'YesNoDefensiveDriverCourse', q: 'YesNoDefensiveDriverCourse.owner', tni: 'geico.armed-forces-course',
-        name: 'Armed Forces defensive driving course (owner\'s form; TNI: No unless the notes say military)', kind: 'bool', source: 'standard', value: armedForcesCourse, note: armedForcesNote, labelHas: ARMED_FORCES, labelNote: NOT_ARMED_FORCES },
+      {
+        concept: 'owner.drives',
+        tni: 'general.owner-drives',
+        field: 'GiveOwnerActiveDriverStatusYesNo',
+        q: 'GiveOwnerActiveDriverStatusYesNo.owner',
+        ask: 'Is the owner a driver on the policy?',
+        path: 'applicant.ownerDrives',
+        name: "Owner is a driver (owner's form; TNI: Yes when the intake leaves it blank, unless excluded)",
+        kind: 'bool',
+        source: ownerDrivesSource,
+        value: ownerDrives,
+        warn: ownerDrivesWarn,
+      },
+      {
+        concept: 'driver.defensive-course',
+        field: 'YesNoDefensiveDriverCourse',
+        q: 'YesNoDefensiveDriverCourse.owner',
+        tni: 'geico.armed-forces-course',
+        name: "Armed Forces defensive driving course (owner's form; TNI: No unless the notes say military)",
+        kind: 'bool',
+        source: 'standard',
+        value: armedForcesCourse,
+        note: armedForcesNote,
+        labelHas: ARMED_FORCES,
+        labelNote: NOT_ARMED_FORCES,
+      },
     ]),
     // Add Driver: the panel's active driver.
     ...on(DRIVERS, { whenShown: ADD_DRIVER_FORM }, [
-      { concept: 'driver.name', field: 'GiveFirstName', ask: 'First Name', path: 'drivers[].first', name: 'Driver first name', note: driverNote((r, a) => (driverOf(r, a)?.first?.length > MAX_NAME ? nameNote(driverOf(r, a).first, 'driver\'s first name') : null)), warn: excludedWarn },
-      { concept: 'driver.name', field: 'GiveLastName', ask: 'Last Name', path: 'drivers[].last', name: 'Driver last name', note: driverNote((r, a) => (driverOf(r, a)?.last?.length > MAX_NAME ? nameNote(driverOf(r, a).last, 'driver\'s last name') : null)) },
+      {
+        concept: 'driver.name',
+        field: 'GiveFirstName',
+        ask: 'First Name',
+        path: 'drivers[].first',
+        name: 'Driver first name',
+        note: driverNote((r, a) =>
+          driverOf(r, a)?.first?.length > MAX_NAME
+            ? nameNote(driverOf(r, a).first, "driver's first name")
+            : null,
+        ),
+        warn: excludedWarn,
+      },
+      {
+        concept: 'driver.name',
+        field: 'GiveLastName',
+        ask: 'Last Name',
+        path: 'drivers[].last',
+        name: 'Driver last name',
+        note: driverNote((r, a) =>
+          driverOf(r, a)?.last?.length > MAX_NAME
+            ? nameNote(driverOf(r, a).last, "driver's last name")
+            : null,
+        ),
+      },
       // GEICO is the first carrier mapped with a suffix box.
-      { concept: 'driver.name', field: 'GiveDriverSuffix', ask: 'Suffix', path: 'drivers[].suffix', name: 'Driver suffix', kind: 'choice', optional: true, note: driverNote() },
-      { concept: 'driver.dob', field: 'GiveDateOfBirth', ask: 'Date of Birth', path: 'drivers[].dob', name: 'Driver date of birth', kind: 'date', note: driverNote() },
-      { concept: 'driver.license-state', field: 'GiveDriverLicenseState', ask: 'Driver\'s License State', path: 'drivers[].licenseState', name: 'Driver license state', kind: 'state', note: driverNote() },
-      { concept: 'driver.relationship', field: 'GiveDriverRelationshipToBusiness', ask: 'What is their relationship to the business?', tni: 'geico.relationship', name: 'Driver\'s relationship to the business (Owner, else Employee)', kind: 'choice', source: relationshipSource, clientFact: true,
-        value: relationship, note: driverNote(relationshipNote) },
-      { concept: 'driver.cdl', field: 'CommercialDriverLicense', ask: 'Does this driver have a CDL?', path: 'drivers[].cdl', tni: 'general.cdl-blank', name: 'Driver has a CDL (TNI: No when the intake leaves it blank)', kind: 'bool',
-        source: (r, a) => (cdlStandard(driverOf(r, a)) ? 'standard' : 'intake'), value: (r, a) => cdlAnswer(driverOf(r, a)), note: driverNote() },
+      {
+        concept: 'driver.name',
+        field: 'GiveDriverSuffix',
+        ask: 'Suffix',
+        path: 'drivers[].suffix',
+        name: 'Driver suffix',
+        kind: 'choice',
+        optional: true,
+        note: driverNote(),
+      },
+      {
+        concept: 'driver.dob',
+        field: 'GiveDateOfBirth',
+        ask: 'Date of Birth',
+        path: 'drivers[].dob',
+        name: 'Driver date of birth',
+        kind: 'date',
+        note: driverNote(),
+      },
+      {
+        concept: 'driver.license-state',
+        field: 'GiveDriverLicenseState',
+        ask: "Driver's License State",
+        path: 'drivers[].licenseState',
+        name: 'Driver license state',
+        kind: 'state',
+        note: driverNote(),
+      },
+      {
+        concept: 'driver.relationship',
+        field: 'GiveDriverRelationshipToBusiness',
+        ask: 'What is their relationship to the business?',
+        tni: 'geico.relationship',
+        name: "Driver's relationship to the business (Owner, else Employee)",
+        kind: 'choice',
+        source: relationshipSource,
+        clientFact: true,
+        value: relationship,
+        note: driverNote(relationshipNote),
+      },
+      {
+        concept: 'driver.cdl',
+        field: 'CommercialDriverLicense',
+        ask: 'Does this driver have a CDL?',
+        path: 'drivers[].cdl',
+        tni: 'general.cdl-blank',
+        name: 'Driver has a CDL (TNI: No when the intake leaves it blank)',
+        kind: 'bool',
+        source: (r, a) => (cdlStandard(driverOf(r, a)) ? 'standard' : 'intake'),
+        value: (r, a) => cdlAnswer(driverOf(r, a)),
+        note: driverNote(),
+      },
       // Hidden on the captured Add Driver form.
-      { concept: 'driver.sr22', field: 'GiveCertificateOfFinancialResponsibilityDriverYesNo', path: 'operations.needSr22', tni: 'geico.sr22', name: 'SR-22 (this driver; TNI: No unless the intake says otherwise)', kind: 'bool', source: sr22Source, value: sr22Driver, note: driverNote(sr22Note(sr22Driver)) },
+      {
+        concept: 'driver.sr22',
+        field: 'GiveCertificateOfFinancialResponsibilityDriverYesNo',
+        path: 'operations.needSr22',
+        tni: 'geico.sr22',
+        name: 'SR-22 (this driver; TNI: No unless the intake says otherwise)',
+        kind: 'bool',
+        source: sr22Source,
+        value: sr22Driver,
+        note: driverNote(sr22Note(sr22Driver)),
+      },
       // Asked again on Add Driver for a driver who is the business's owner, with the owner's mobile
       // phone (PA live run, 2026-10-21, W43-29: both unfamiliar, the first answered by the AI
       // assistant from the intake): the owner-drives answer of Business & Owner Info (a blank box
       // TNI's Yes, W44-25) and the intake's phone. Open (W43-26): on that run GEICO redrew this
       // question as Yes after Save and Continue; the answer here is the same one the agent approved
       // there.
-      { concept: 'owner.drives', tni: 'general.owner-drives', field: 'GiveOwnerActiveDriverStatusYesNo', q: 'GiveOwnerActiveDriverStatusYesNo.driver', ask: 'Is the owner a driver on the policy?', path: 'applicant.ownerDrives', name: 'Owner is a driver (Add Driver; TNI: Yes when the intake leaves it blank, unless excluded)', kind: 'bool',
-        source: ownerDrivesSource, value: ownerDrives, warn: ownerDrivesWarn, note: driverNote() },
-      { concept: 'business.contact', field: 'GiveMobilePhoneNumber', ask: 'Owner\'s Mobile Phone Number', path: 'applicant.phone', name: 'Owner\'s mobile phone (the intake\'s phone)', note: driverNote(phoneNote) },
-      { concept: 'driver.defensive-course', field: 'YesNoDefensiveDriverCourse', q: 'YesNoDefensiveDriverCourse.driver', ask: 'Has this driver completed a defensive driving course provided by the United States Armed Forces in the last 5 years?', tni: 'geico.armed-forces-course',
-        name: 'Armed Forces defensive driving course (Add Driver; TNI: No unless the notes say military)', kind: 'bool', source: 'standard', value: armedForcesCourse, note: armedForcesNote, labelHas: ARMED_FORCES, labelNote: NOT_ARMED_FORCES },
+      {
+        concept: 'owner.drives',
+        tni: 'general.owner-drives',
+        field: 'GiveOwnerActiveDriverStatusYesNo',
+        q: 'GiveOwnerActiveDriverStatusYesNo.driver',
+        ask: 'Is the owner a driver on the policy?',
+        path: 'applicant.ownerDrives',
+        name: 'Owner is a driver (Add Driver; TNI: Yes when the intake leaves it blank, unless excluded)',
+        kind: 'bool',
+        source: ownerDrivesSource,
+        value: ownerDrives,
+        warn: ownerDrivesWarn,
+        note: driverNote(),
+      },
+      {
+        concept: 'business.contact',
+        field: 'GiveMobilePhoneNumber',
+        ask: "Owner's Mobile Phone Number",
+        path: 'applicant.phone',
+        name: "Owner's mobile phone (the intake's phone)",
+        note: driverNote(phoneNote),
+      },
+      {
+        concept: 'driver.defensive-course',
+        field: 'YesNoDefensiveDriverCourse',
+        q: 'YesNoDefensiveDriverCourse.driver',
+        ask: 'Has this driver completed a defensive driving course provided by the United States Armed Forces in the last 5 years?',
+        tni: 'geico.armed-forces-course',
+        name: 'Armed Forces defensive driving course (Add Driver; TNI: No unless the notes say military)',
+        kind: 'bool',
+        source: 'standard',
+        value: armedForcesCourse,
+        note: armedForcesNote,
+        labelHas: ARMED_FORCES,
+        labelNote: NOT_ARMED_FORCES,
+      },
     ]),
 
     // --- Additional Business Info --------------------------------------------------------------
     ...on(MORE_BUSINESS, {}, [
-      { concept: 'business.years', field: 'GiveBusinessStartDate', ask: 'How many years has this business been operating?', path: 'applicant.yearsInBusiness', name: 'Years in business', kind: 'choice', source: 'derived',
-        value: (r) => startBucket(r.applicant.yearsInBusiness), note: (r) => (startBucket(r.applicant.yearsInBusiness) != null ? null
-          // A range in the notes whose ends differ (TNI, 2026-10-27: answer to PR question V7).
-          : r.applicant.yearsInBusinessRange === true ? 'The notes give years in business as a range: answer it yourself.'
-            : 'The intake has no years in business (or year established): answer it yourself.') },
-      { concept: 'business.employees', field: 'GiveNumberOfEmployees', ask: 'How many employees does the customer\'s business have, including part-time employees?', tni: 'geico.employees', name: 'Number of employees (the drivers besides the owner)', kind: 'choice',
-        source: (r) => (employees(r) ? 'standard' : 'fact'), value: employees, note: (r) => (employees(r) ? null : 'The intake lists no drivers: answer how many employees the business has yourself.') },
-      { concept: 'prior.currently-insured', tni: 'geico.current-auto', field: 'GiveCurrentAutoInsuranceStatus', ask: 'Does the customer currently have personal or commercial auto insurance?', name: 'Currently has auto insurance', kind: 'choice', source: currentAutoSource, clientFact: true, value: currentAuto, note: currentAutoNote },
+      // A range in the notes whose ends differ (TNI, 2026-10-27: answer to PR question V7).
+      {
+        concept: 'business.years',
+        field: 'GiveBusinessStartDate',
+        ask: 'How many years has this business been operating?',
+        path: 'applicant.yearsInBusiness',
+        name: 'Years in business',
+        kind: 'choice',
+        source: 'derived',
+        value: (r) => startBucket(r.applicant.yearsInBusiness),
+        note: (r) =>
+          startBucket(r.applicant.yearsInBusiness) != null
+            ? null
+            : r.applicant.yearsInBusinessRange === true
+              ? 'The notes give years in business as a range: answer it yourself.'
+              : 'The intake has no years in business (or year established): answer it yourself.',
+      },
+      {
+        concept: 'business.employees',
+        field: 'GiveNumberOfEmployees',
+        ask: "How many employees does the customer's business have, including part-time employees?",
+        tni: 'geico.employees',
+        name: 'Number of employees (the drivers besides the owner)',
+        kind: 'choice',
+        source: (r) => (employees(r) ? 'standard' : 'fact'),
+        value: employees,
+        note: (r) =>
+          employees(r)
+            ? null
+            : 'The intake lists no drivers: answer how many employees the business has yourself.',
+      },
+      {
+        concept: 'prior.currently-insured',
+        tni: 'geico.current-auto',
+        field: 'GiveCurrentAutoInsuranceStatus',
+        ask: 'Does the customer currently have personal or commercial auto insurance?',
+        name: 'Currently has auto insurance',
+        kind: 'choice',
+        source: currentAutoSource,
+        clientFact: true,
+        value: currentAuto,
+        note: currentAutoNote,
+      },
       fact('prior.deployed', 'GiveInsurancePriorToBeingDeployed', 'Insured before being deployed'),
-      { concept: 'prior.tenure', field: 'GiveYearsWithCurrentAutoInsurer', ask: 'How long has the customer been with their current auto insurance company?', tni: 'geico.years-with-insurer', name: 'Years with the current auto insurer (1-3 with a current policy)', kind: 'choice',
-        source: yearsSource, value: yearsWithInsurer, note: yearsNote },
-      { concept: 'prior.limit', field: 'GiveCurrentBodilyInjuryLimits', ask: 'What bodily injury limits does the customer currently have on their vehicle insurance?', path: 'priorInsurance[0].limit', name: 'Current bodily injury limits',
-        kind: 'choice', source: 'derived', value: currentBi, note: currentBiNote },
-      { concept: 'prior.other-coverages', field: 'GiveOtherLiabilityInsurance', ask: 'What kind of liability insurance does the customer currently have to cover their business?', tni: 'geico.other-liability', name: 'Liability insurance the business has (None unless the notes say)',
-        kind: 'choice', source: otherLiabilitySource, clientFact: true, value: otherLiability, note: otherLiabilityNote },
+      {
+        concept: 'prior.tenure',
+        field: 'GiveYearsWithCurrentAutoInsurer',
+        ask: 'How long has the customer been with their current auto insurance company?',
+        tni: 'geico.years-with-insurer',
+        name: 'Years with the current auto insurer (1-3 with a current policy)',
+        kind: 'choice',
+        source: yearsSource,
+        value: yearsWithInsurer,
+        note: yearsNote,
+      },
+      {
+        concept: 'prior.limit',
+        field: 'GiveCurrentBodilyInjuryLimits',
+        ask: 'What bodily injury limits does the customer currently have on their vehicle insurance?',
+        path: 'priorInsurance[0].limit',
+        name: 'Current bodily injury limits',
+        kind: 'choice',
+        source: 'derived',
+        value: currentBi,
+        note: currentBiNote,
+      },
+      {
+        concept: 'prior.other-coverages',
+        field: 'GiveOtherLiabilityInsurance',
+        ask: 'What kind of liability insurance does the customer currently have to cover their business?',
+        tni: 'geico.other-liability',
+        name: 'Liability insurance the business has (None unless the notes say)',
+        kind: 'choice',
+        source: otherLiabilitySource,
+        clientFact: true,
+        value: otherLiability,
+        note: otherLiabilityNote,
+      },
       // TNI (2026-10-21): No for every intake.
       // TNI, 2026-10-27: No at quote; any needed AI/waiver is added after the policy starts. GEICO
       // reworded the named-AI question (dropped "or a designated insured"); both wordings match.
-      { concept: 'coverage.additional-insured', field: 'GiveInsuredOrWaiverYesNo', tni: 'general.additional-insured',
-        ask: ['Does the customer need to add a named additional insured? Or do they need a named waiver of subrogation?',
-          'Does the customer need to add a named additional insured or a designated insured? Or do they need a named waiver of subrogation?'],
-        name: 'Named additional insured or waiver of subrogation (TNI: No)', kind: 'bool', source: 'standard', value: () => false },
-      { concept: 'coverage.additional-insured', field: 'GiveHasContractForBlanketAiEndorsement', ask: 'Does the customer have a contract that requires a blanket additional insured endorsement?', tni: 'general.additional-insured', name: 'Blanket additional insured by contract (TNI: No)', kind: 'bool', source: 'standard', value: () => false },
-      { concept: 'coverage.waiver-of-subrogation', field: 'GiveHasContractForBlanketWosEndorsement', tni: 'general.additional-insured', name: 'Blanket waiver of subrogation by contract (TNI: No)', kind: 'bool', source: 'standard', value: () => false },
-      { concept: 'filings.required', field: 'GiveHasFilingsYesNo', ask: 'Is the customer required to provide proof of insurance/filings to a state or federal agency?', path: 'operations.filingsRequired', tni: 'geico.filings', name: 'Filings required (TNI: No unless the intake says otherwise)',
-        kind: 'bool', value: (r) => (ntlNoDotFilings(r) ? false : hasFilings.value(r)), source: held((r) => (ntlNoFilings(r) ? 'standard' : hasFilings.source(r))), note: holdOr(filingsNote) },
+      {
+        concept: 'coverage.additional-insured',
+        field: 'GiveInsuredOrWaiverYesNo',
+        tni: 'general.additional-insured',
+        ask: [
+          'Does the customer need to add a named additional insured? Or do they need a named waiver of subrogation?',
+          'Does the customer need to add a named additional insured or a designated insured? Or do they need a named waiver of subrogation?',
+        ],
+        name: 'Named additional insured or waiver of subrogation (TNI: No)',
+        kind: 'bool',
+        source: 'standard',
+        value: () => false,
+      },
+      {
+        concept: 'coverage.additional-insured',
+        field: 'GiveHasContractForBlanketAiEndorsement',
+        ask: 'Does the customer have a contract that requires a blanket additional insured endorsement?',
+        tni: 'general.additional-insured',
+        name: 'Blanket additional insured by contract (TNI: No)',
+        kind: 'bool',
+        source: 'standard',
+        value: () => false,
+      },
+      {
+        concept: 'coverage.waiver-of-subrogation',
+        field: 'GiveHasContractForBlanketWosEndorsement',
+        tni: 'general.additional-insured',
+        name: 'Blanket waiver of subrogation by contract (TNI: No)',
+        kind: 'bool',
+        source: 'standard',
+        value: () => false,
+      },
+      {
+        concept: 'filings.required',
+        field: 'GiveHasFilingsYesNo',
+        ask: 'Is the customer required to provide proof of insurance/filings to a state or federal agency?',
+        path: 'operations.filingsRequired',
+        tni: 'geico.filings',
+        name: 'Filings required (TNI: No unless the intake says otherwise)',
+        kind: 'bool',
+        value: (r) => (ntlNoDotFilings(r) ? false : hasFilings.value(r)),
+        source: held((r) => (ntlNoFilings(r) ? 'standard' : hasFilings.source(r))),
+        note: holdOr(filingsNote),
+      },
       // Shown after Yes (FL): only a box the intake names is ticked.
-      { concept: 'filings.which', field: 'AddFilings.FederalLiability', ask: 'Federal Liability (includes MCS-90)', path: 'operations.filingsWhich', name: 'Federal liability filing', kind: 'bool', source: held('derived'),
-        value: (r) => filingBoxes(r).federal, ignore: (r) => !filingBoxes(r).federal, note: holdOr() },
-      { concept: 'filings.which', field: 'AddFilings.MCS90', ask: 'MCS-90', name: 'MCS-90 filing (as the page has it)', ignore: true },
-      { concept: 'filings.which', field: 'AddFilings.StateFiling', ask: 'State', path: 'operations.filingsWhich', name: 'State filing', kind: 'bool', source: held('derived'),
-        value: (r) => filingBoxes(r).state, ignore: (r) => !filingBoxes(r).state, note: holdOr() },
+      {
+        concept: 'filings.which',
+        field: 'AddFilings.FederalLiability',
+        ask: 'Federal Liability (includes MCS-90)',
+        path: 'operations.filingsWhich',
+        name: 'Federal liability filing',
+        kind: 'bool',
+        source: held('derived'),
+        value: (r) => filingBoxes(r).federal,
+        ignore: (r) => !filingBoxes(r).federal,
+        note: holdOr(),
+      },
+      {
+        concept: 'filings.which',
+        field: 'AddFilings.MCS90',
+        ask: 'MCS-90',
+        name: 'MCS-90 filing (as the page has it)',
+        ignore: true,
+      },
+      {
+        concept: 'filings.which',
+        field: 'AddFilings.StateFiling',
+        ask: 'State',
+        path: 'operations.filingsWhich',
+        name: 'State filing',
+        kind: 'bool',
+        source: held('derived'),
+        value: (r) => filingBoxes(r).state,
+        ignore: (r) => !filingBoxes(r).state,
+        note: holdOr(),
+      },
     ]),
 
     // --- Quote & Coverages ---------------------------------------------------------------------
@@ -1502,17 +3047,63 @@ export const geico = {
       // offered once View More Payment Plans was clicked (TX: Pay In Full, 4 Payments Bi-Monthly
       // Plan, 9 Payments): the plan with the most payments offered, Pay In Full counting one, named
       // in the report (TNI, 2026-10-21, W43-32).
-      ...[1, 2].map(/** @returns {CarrierRule} */ () => ({ concept: 'quote.payment', field: 'GivePayPlanV2', tni: 'geico.pay-plan', name: 'Payment plan (TNI: 11 Payments)', kind: 'choice', source: 'standard', value: () => PAY_PLAN,
-        each: true, whenOffered: true, orMost: { count: '^(\\d+)\\s+payments?\\b', one: '^pay\\s+in\\s+full\\b', after: 'morePayPlans', name: 'the plan with the most payments GEICO offers' } })),
-      { concept: 'coverage.liability', q: 'LiabilityCoverage', ask: 'Liability Coverage', control: 'select', name: 'Liability coverage', kind: 'choice', source: 'derived', value: liabilityType, note: liabilityNote },
+      ...[1, 2].map(
+        /** @returns {CarrierRule} */ () => ({
+          concept: 'quote.payment',
+          field: 'GivePayPlanV2',
+          tni: 'geico.pay-plan',
+          name: 'Payment plan (TNI: 11 Payments)',
+          kind: 'choice',
+          source: 'standard',
+          value: () => PAY_PLAN,
+          each: true,
+          whenOffered: true,
+          orMost: {
+            count: '^(\\d+)\\s+payments?\\b',
+            one: '^pay\\s+in\\s+full\\b',
+            after: 'morePayPlans',
+            name: 'the plan with the most payments GEICO offers',
+          },
+        }),
+      ),
+      {
+        concept: 'coverage.liability',
+        q: 'LiabilityCoverage',
+        ask: 'Liability Coverage',
+        control: 'select',
+        name: 'Liability coverage',
+        kind: 'choice',
+        source: 'derived',
+        value: liabilityType,
+        note: liabilityNote,
+      },
       // The intake's limit, by its amount ($1M CSL is "$1,000,000 Combined Single Limit"). A split
       // limit, State Minimum or one GEICO doesn't offer finds no option: the agent's, never the next one up.
-      { concept: 'coverage.liability', ask: 'Bodily Injury or Combined Single Limit Liability', control: 'select', path: 'coverage.autoLiabLimit', name: 'Liability limit', kind: 'choice', ignore: ntlQuote,
-        note: (r) => ntlNote(r) ?? (liabilityType(r) ? null : 'Pick the liability limit yourself, with the liability coverage.') },
+      {
+        concept: 'coverage.liability',
+        ask: 'Bodily Injury or Combined Single Limit Liability',
+        control: 'select',
+        path: 'coverage.autoLiabLimit',
+        name: 'Liability limit',
+        kind: 'choice',
+        ignore: ntlQuote,
+        note: (r) =>
+          ntlNote(r) ??
+          (liabilityType(r)
+            ? null
+            : 'Pick the liability limit yourself, with the liability coverage.'),
+      },
       // An NTL quote: the intake's liability limit in GEICO's NTL list (the same choices, $300,000 to
       // $1,000,000 CSL), drawn once the permanent lease is answered.
-      { concept: 'coverage.ntl', ask: 'Non Trucking Liability (NTL)', control: 'select', path: 'coverage.autoLiabLimit', name: 'Non-trucking liability limit (the intake\'s liability limit)', kind: 'choice',
-        ignore: (r) => !ntlQuote(r) },
+      {
+        concept: 'coverage.ntl',
+        ask: 'Non Trucking Liability (NTL)',
+        control: 'select',
+        path: 'coverage.autoLiabLimit',
+        name: "Non-trucking liability limit (the intake's liability limit)",
+        kind: 'choice',
+        ignore: (r) => !ntlQuote(r),
+      },
       // TNI's $100,000 CSL, in every state (FL live run 4, 2026-10-21, W43-17: GEICO pre-selected
       // $750,000); Texas lists only split limits, $100,000/$300,000 there (W43-33), but CSL ones with
       // a CSL liability or NTL (2026-10-26 live run: no split option, UM left at GEICO's $300,000):
@@ -1521,132 +3112,423 @@ export const geico = {
       // amount (TNI, 2026-11-13, W48-11). After NTL is
       // accepted GEICO resets it; GEICO fills one answer a round in page order, so UM comes after. GA and SC caption it "(UMBI)", SC asks underinsured
       // separately: the same limit (W43-33, TNI, 2026-10-21).
-      { concept: 'coverage.um', q: 'UninsuredMotorist', ask: 'Uninsured Motorist Bodily Injury (includes Underinsured)', control: 'select', tni: 'geico.um', name: `Uninsured motorist bodily injury (TNI: ${usd(STANDARDS.umCsl)} CSL; TX ${UM_SPLIT})`,
-        kind: 'choice', source: 'standard', value: (r) => (texas(r) ? UM_SPLIT : UM_LIMIT), choiceAliases: (r) => (texas(r) ? [UM_LIMIT] : umSplitAlias(STANDARDS.umCsl)),
+      {
+        concept: 'coverage.um',
+        q: 'UninsuredMotorist',
+        ask: 'Uninsured Motorist Bodily Injury (includes Underinsured)',
+        control: 'select',
+        tni: 'geico.um',
+        name: `Uninsured motorist bodily injury (TNI: ${usd(STANDARDS.umCsl)} CSL; TX ${UM_SPLIT})`,
+        kind: 'choice',
+        source: 'standard',
+        value: (r) => (texas(r) ? UM_SPLIT : UM_LIMIT),
+        choiceAliases: (r) => (texas(r) ? [UM_LIMIT] : umSplitAlias(STANDARDS.umCsl)),
         unofferedNote: umUnoffered('uninsured motorist bodily injury')(STANDARDS.umCsl),
         // Texas' split is its own exception: the standard amount applies elsewhere only.
-        std: { id: 'umCsl', applies: (r) => !texas(r), write: umLimit, aliases: umSplitAlias, name: (a) => `Uninsured motorist bodily injury (TNI: ${usd(a)} CSL; TX ${UM_SPLIT})`,
-          unofferedNote: umUnoffered('uninsured motorist bodily injury') } },
-      { concept: 'coverage.um', q: 'UninsuredMotoristUmbi', ask: 'Uninsured Motorist Bodily Injury (UMBI)', control: 'select', tni: 'geico.um', name: `Uninsured motorist bodily injury, UMBI (TNI: ${usd(STANDARDS.umCsl)} CSL)`,
-        kind: 'choice', source: 'standard', value: () => UM_LIMIT, choiceAliases: () => umSplitAlias(STANDARDS.umCsl), unofferedNote: umUnoffered('uninsured motorist bodily injury (UMBI)')(STANDARDS.umCsl),
-        std: { id: 'umCsl', write: umLimit, aliases: umSplitAlias, name: (a) => `Uninsured motorist bodily injury, UMBI (TNI: ${usd(a)} CSL)`, unofferedNote: umUnoffered('uninsured motorist bodily injury (UMBI)') } },
-      { concept: 'coverage.um', q: 'UnderinsuredMotorist', ask: 'Underinsured Motorist Bodily Injury (UIMBI)', control: 'select', tni: 'geico.um', name: `Underinsured motorist bodily injury, UIMBI (TNI: ${usd(STANDARDS.umCsl)} CSL)`,
-        kind: 'choice', source: 'standard', value: () => UM_LIMIT, choiceAliases: () => umSplitAlias(STANDARDS.umCsl), unofferedNote: umUnoffered('underinsured motorist bodily injury (UIMBI)')(STANDARDS.umCsl),
-        std: { id: 'umCsl', write: umLimit, aliases: umSplitAlias, name: (a) => `Underinsured motorist bodily injury, UIMBI (TNI: ${usd(a)} CSL)`, unofferedNote: umUnoffered('underinsured motorist bodily injury (UIMBI)') } },
+        std: {
+          id: 'umCsl',
+          applies: (r) => !texas(r),
+          write: umLimit,
+          aliases: umSplitAlias,
+          name: (a) => `Uninsured motorist bodily injury (TNI: ${usd(a)} CSL; TX ${UM_SPLIT})`,
+          unofferedNote: umUnoffered('uninsured motorist bodily injury'),
+        },
+      },
+      injuryLimit(
+        'UninsuredMotoristUmbi',
+        'Uninsured Motorist Bodily Injury (UMBI)',
+        'Uninsured motorist bodily injury, UMBI',
+        'uninsured motorist bodily injury (UMBI)',
+      ),
+      injuryLimit(
+        'UnderinsuredMotorist',
+        'Underinsured Motorist Bodily Injury (UIMBI)',
+        'Underinsured motorist bodily injury, UIMBI',
+        'underinsured motorist bodily injury (UIMBI)',
+      ),
       // TNI, 2026-10-27: when a state asks UM/UIM type or deductible (another form of the UM
       // questions), type is Add-On and deductible $1,000; the deductible isn't always shown.
-      { concept: 'coverage.um', q: 'UninsuredMotoristDeductible', ask: 'Uninsured Motorist Deductible', control: 'select', tni: 'geico.um',
-        name: 'Uninsured motorist deductible (TNI: $1,000)', kind: 'choice', source: 'standard', value: () => '$1,000' },
-      { concept: 'coverage.um', q: 'UmUimType', ask: 'UM/UIM Type', control: 'select', tni: 'geico.um',
-        name: 'UM/UIM type (TNI: Add-On)', kind: 'choice', source: 'standard', value: () => 'Add-On' },
+      {
+        concept: 'coverage.um',
+        q: 'UninsuredMotoristDeductible',
+        ask: 'Uninsured Motorist Deductible',
+        control: 'select',
+        tni: 'geico.um',
+        name: 'Uninsured motorist deductible (TNI: $1,000)',
+        kind: 'choice',
+        source: 'standard',
+        value: () => '$1,000',
+      },
+      {
+        concept: 'coverage.um',
+        q: 'UmUimType',
+        ask: 'UM/UIM Type',
+        control: 'select',
+        tni: 'geico.um',
+        name: 'UM/UIM type (TNI: Add-On)',
+        kind: 'choice',
+        source: 'standard',
+        value: () => 'Add-On',
+      },
       // Property damage liability and UMPD stay the agent's (W43-33).
-      { concept: 'coverage.liability', q: 'PropertyDamage', ask: 'Property Damage Liability (PD)', control: 'select', name: 'Property damage liability', source: 'fact' },
-      { concept: 'coverage.umpd', q: 'UninsuredMotoristPd', ask: 'Uninsured Motorist Property Damage (UMPD)', control: 'select', name: 'Uninsured motorist property damage', source: 'fact' },
+      {
+        concept: 'coverage.liability',
+        q: 'PropertyDamage',
+        ask: 'Property Damage Liability (PD)',
+        control: 'select',
+        name: 'Property damage liability',
+        source: 'fact',
+      },
+      {
+        concept: 'coverage.umpd',
+        q: 'UninsuredMotoristPd',
+        ask: 'Uninsured Motorist Property Damage (UMPD)',
+        control: 'select',
+        name: 'Uninsured motorist property damage',
+        source: 'fact',
+      },
       // FL: kept as GEICO has it (pipKept with florida).
-      { concept: 'coverage.um', q: 'Stacked', ask: 'Is Stacked', control: 'select', name: 'Stacked uninsured motorist', ...pipKept('stacked uninsured motorist', florida) },
+      {
+        concept: 'coverage.um',
+        q: 'Stacked',
+        ask: 'Is Stacked',
+        control: 'select',
+        name: 'Stacked uninsured motorist',
+        ...pipKept('stacked uninsured motorist', florida),
+      },
       // Medical Payments $5,000, Not Included where GEICO lists no limit; Basic PIP declined beside
       // medical payments, $2,500 without (TNI, 2026-10-26, W44-26; above). The page kit reads the lists.
-      { concept: 'coverage.medpay', q: 'MedicalPayments', ask: 'Medical Payments (MED)', control: 'select', tni: 'geico.medpay-pip', name: `Medical payments (TNI: ${MED_PAY}; Not Included where GEICO offers no limit)`, kind: 'choice',
-        source: 'standard', value: () => MED_PAY, onlyIf: [{ limit: true }, { limit: false, value: 'Not Included' }],
-        unofferedNote: 'GEICO doesn\'t list $5,000 medical payments here: pick it yourself (TNI takes $5,000 medical payments wherever GEICO offers them).',
-        std: { id: 'medPay', write: usd, name: (a) => `Medical payments (TNI: ${usd(a)}; Not Included where GEICO offers no limit)`,
-          unofferedNote: (a) => `GEICO doesn't list ${usd(a)} medical payments here: pick it yourself (TNI takes ${usd(a)} medical payments wherever GEICO offers them).` } },
-      { concept: 'coverage.pip', q: 'BasicPip', ask: 'Basic Personal Injury Protection', control: 'select', tni: 'geico.medpay-pip', name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, IN, KY, MN, OH, OR: as GEICO has it)', kind: 'choice',
-        ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'standard'), value: (r) => (pipPreset(r) ? null : '$2,500'),
-        onlyIf: (r) => (pipPreset(r) ? null : [{ path: MED_PATH, limit: true, value: 'I decline' }, { path: MED_PATH, limit: false }]),
-        unofferedNote: 'GEICO doesn\'t offer the basic personal injury protection answer TNI takes here (I decline beside medical payments, else $2,500): pick it yourself.',
-        emptyNote: (r) => (pipPreset(r) ? 'GEICO left basic personal injury protection empty: pick it yourself.' : null) },
+      {
+        concept: 'coverage.medpay',
+        q: 'MedicalPayments',
+        ask: 'Medical Payments (MED)',
+        control: 'select',
+        tni: 'geico.medpay-pip',
+        name: `Medical payments (TNI: ${MED_PAY}; Not Included where GEICO offers no limit)`,
+        kind: 'choice',
+        source: 'standard',
+        value: () => MED_PAY,
+        onlyIf: [{ limit: true }, { limit: false, value: 'Not Included' }],
+        unofferedNote:
+          "GEICO doesn't list $5,000 medical payments here: pick it yourself (TNI takes $5,000 medical payments wherever GEICO offers them).",
+        std: {
+          id: 'medPay',
+          write: usd,
+          name: (a) =>
+            `Medical payments (TNI: ${usd(a)}; Not Included where GEICO offers no limit)`,
+          unofferedNote: (a) =>
+            `GEICO doesn't list ${usd(a)} medical payments here: pick it yourself (TNI takes ${usd(a)} medical payments wherever GEICO offers them).`,
+        },
+      },
+      {
+        concept: 'coverage.pip',
+        q: 'BasicPip',
+        ask: 'Basic Personal Injury Protection',
+        control: 'select',
+        tni: 'geico.medpay-pip',
+        name: 'Basic personal injury protection (TNI: declined beside medical payments, else $2,500; FL, IN, KY, MN, OH, OR: as GEICO has it)',
+        kind: 'choice',
+        ignore: pipPreset,
+        source: (r) => (pipPreset(r) ? null : 'standard'),
+        value: (r) => (pipPreset(r) ? null : '$2,500'),
+        onlyIf: (r) =>
+          pipPreset(r)
+            ? null
+            : [
+                { path: MED_PATH, limit: true, value: 'I decline' },
+                { path: MED_PATH, limit: false },
+              ],
+        unofferedNote:
+          "GEICO doesn't offer the basic personal injury protection answer TNI takes here (I decline beside medical payments, else $2,500): pick it yourself.",
+        emptyNote: (r) =>
+          pipPreset(r)
+            ? 'GEICO left basic personal injury protection empty: pick it yourself.'
+            : null,
+      },
       // Additional PIP and the companion lists below (PIP Options, Excluded Work Loss, Extended PIP) stay as
       // GEICO has them in FL, KY (W50-01 for Basic and Additional; the 2026-12-07 decision for the companion
       // lists), MN and OR (W51-05), and IN and OH (the maintainer, 2026-12-07); elsewhere (DE, KS, TX, NE) they are the agent's.
-      { concept: 'coverage.pip', q: 'AdditionalPip', ask: 'Additional Personal Injury Protection', control: 'select', name: 'Additional personal injury protection (FL, IN, KY, MN, OH, OR: as GEICO has it)',
-        ignore: pipPreset, source: (r) => (pipPreset(r) ? null : 'fact'), emptyNote: 'GEICO left additional personal injury protection empty: pick it yourself.' },
-      { concept: 'coverage.pip', q: 'PipOptions', ask: 'PIP Options', control: 'select', name: 'PIP options', ...pipKept('the PIP options') },
-      { concept: 'coverage.pip', q: 'ExcludedWorkLoss', ask: 'Excluded Work Loss', control: 'select', name: 'Excluded work loss', ...pipKept('excluded work loss') },
+      pipChoice(
+        'AdditionalPip',
+        'Additional Personal Injury Protection',
+        'Additional personal injury protection (FL, IN, KY, MN, OH, OR: as GEICO has it)',
+        'additional personal injury protection',
+      ),
+      pipChoice('PipOptions', 'PIP Options', 'PIP options', 'the PIP options'),
+      pipChoice(
+        'ExcludedWorkLoss',
+        'Excluded Work Loss',
+        'Excluded work loss',
+        'excluded work loss',
+      ),
       // TNI, 2026-11-25 (W49-12): Stacked PIP (MN, and any state showing it) and Extended PIP (FL)
       // keep GEICO's page preset via pipKept, matching Is Stacked, PIP Options and Excluded Work Loss.
-      { concept: 'coverage.pip', q: 'StackedPip', ask: 'Stacked PIP', control: 'select', name: 'Stacked PIP', ...pipKept('stacked PIP', true) },
-      { concept: 'coverage.pip', q: 'ExtendedPip', ask: 'Extended PIP', control: 'select', name: 'Extended PIP', ...pipKept('extended PIP') },
+      pipChoice('StackedPip', 'Stacked PIP', 'Stacked PIP', 'stacked PIP', true),
+      pipChoice('ExtendedPip', 'Extended PIP', 'Extended PIP', 'extended PIP'),
       // A vehicle's coverage rows: its year, make and model name them (scope 'vehicle'), and each
       // step takes the row naming its unit, never the row at its position. Comprehensive, collision
       // and fire and theft list the trailers among the vehicles (`trailers`: a 4-vehicle FL quote
       // with a 2016 Great Dane, 2026-10-28, shifted the fifth row out of reach); rental and road
       // service only the motor vehicles. TNI's comprehensive and collision are $1,000 deductibles
       // (physicalDamageSource); the rest are the agent's.
-      ...ROW_COVERAGES.map(/** @returns {CarrierRule} */ ([suffix, name]) => (['COMP', 'COLL'].includes(suffix)
-        ? { q: suffix, selector: `[id$="_${suffix}"]`, scope: 'vehicle', trailers: true, tni: 'geico.comp-coll', name, kind: 'choice', source: physicalDamageSource, value: () => DEDUCTIBLE, note: physicalDamageNote(name.toLowerCase()),
-          std: { id: suffix === 'COMP' ? 'compDeductible' : 'collDeductible', write: deductible } }
-        : ['ERS', 'HVRS'].includes(suffix)
-          ? { q: suffix, selector: `[id$="_${suffix}"]`, scope: 'vehicle', tni: 'geico.road-service', name: `${name} (TNI: accepted)`, kind: 'choice', source: 'standard', value: () => ROAD_SERVICE }
-          : suffix === 'FT'
-            ? { q: suffix, selector: `[id$="_${suffix}"]`, scope: 'vehicle', trailers: true, tni: 'geico.fire-theft', name: `${name} (TNI: ${FIRE_THEFT})`, kind: 'choice', source: 'standard', value: () => FIRE_THEFT }
-            : suffix === 'Rental'
-              ? { q: suffix, selector: `[id$="_${suffix}"]`, scope: 'vehicle', tni: 'geico.rental', name: `${name} (TNI: ${RENTAL})`, kind: 'choice', source: physicalDamageSource, value: () => RENTAL, note: physicalDamageNote(name.toLowerCase()),
-                std: { id: 'rental', write: rental, name: (r) => `${name} (TNI: ${rental(r)})` } }
-              : suffix === 'RRWDT'
-                ? { q: suffix, selector: `[id$="_${suffix}"]`, scope: 'vehicle', tni: 'geico.rental-downtime', name: `${name} (TNI: ${DOWNTIME})`, kind: 'choice',
-                  source: (r) => (downtimeMention(r) ? 'fact' : 'standard'), value: (r) => (downtimeMention(r) ? null : DOWNTIME), note: downtimeNote }
-                : { q: suffix, selector: `[id$="_${suffix}"]`, scope: 'vehicle', name, source: 'fact' })).map(withNeeds),
+      ...vehicleCoverages,
       // The same customization questions as on the vehicle form, per vehicle. Found by their text:
       // their rows don't name the vehicle, so with several vehicles they are the agent's.
-      { concept: 'vehicle.equipment', q: 'CustomizationValue', ask: 'What is the total value of the customizations or modifications to the vehicle?', path: 'operations.equipVehicle', scope: 'vehicle', tni: 'geico.customizations', name: 'Customization value (the attached equipment value, else TNI: 0)',
-        kind: 'money', source: valueSource(noEquipValue), value: customizationValue, note: customizationValueNote },
-      { concept: 'vehicle.value', ask: 'How much would this vehicle be worth without customizations or modifications?', path: 'vehicles[].value', scope: 'vehicle', name: 'Vehicle value without customizations', kind: 'money', note: valueNote('vehicle', vehicleOf) },
+      {
+        concept: 'vehicle.equipment',
+        q: 'CustomizationValue',
+        ask: 'What is the total value of the customizations or modifications to the vehicle?',
+        path: 'operations.equipVehicle',
+        scope: 'vehicle',
+        tni: 'geico.customizations',
+        name: 'Customization value (the attached equipment value, else TNI: 0)',
+        kind: 'money',
+        source: valueSource(noEquipValue),
+        value: customizationValue,
+        note: customizationValueNote,
+      },
+      {
+        concept: 'vehicle.value',
+        ask: 'How much would this vehicle be worth without customizations or modifications?',
+        path: 'vehicles[].value',
+        scope: 'vehicle',
+        name: 'Vehicle value without customizations',
+        kind: 'money',
+        note: valueNote('vehicle', vehicleOf),
+      },
       // Motor truck cargo. The stems name other things than they ask: "…BusinessDocument…" is
       // household goods or ginned cotton, "…MobileHomes…" also business documents and securities.
-      { concept: 'coverage.cargo', field: 'GiveMtcEligibleRequireCoverageYesNo', ask: 'Does the customer require Motor Truck Cargo Coverage?', path: 'coverage.cargo', name: 'Motor truck cargo wanted', kind: 'bool', note: cargoNote },
+      {
+        concept: 'coverage.cargo',
+        field: 'GiveMtcEligibleRequireCoverageYesNo',
+        ask: 'Does the customer require Motor Truck Cargo Coverage?',
+        path: 'coverage.cargo',
+        name: 'Motor truck cargo wanted',
+        kind: 'bool',
+        note: cargoNote,
+      },
       // TNI's No unless the intake's class or haul names them (W43-23).
-      { concept: 'coverage.cargo', field: 'GiveMtcRequireCoverageForMobileHomesYesNo', ask: 'Does the customer require coverage for mobile or modular homes or buildings, business documents, or non-negotiable securities?',
-        tni: 'geico.cargo-questions', name: 'Cargo: mobile homes, business documents or securities (TNI: No unless the intake names them)', kind: 'bool', ...cargoNo(MOBILE_HOMES, 'mobile or modular homes, business documents or securities') },
+      {
+        concept: 'coverage.cargo',
+        field: 'GiveMtcRequireCoverageForMobileHomesYesNo',
+        ask: 'Does the customer require coverage for mobile or modular homes or buildings, business documents, or non-negotiable securities?',
+        tni: 'geico.cargo-questions',
+        name: 'Cargo: mobile homes, business documents or securities (TNI: No unless the intake names them)',
+        kind: 'bool',
+        ...cargoNo(MOBILE_HOMES, 'mobile or modular homes, business documents or securities'),
+      },
       // A household goods mover hauls household goods: Yes. Otherwise TNI's No (W43-30), unless the
       // intake's class, haul or notes mention household goods, household moving or cotton: then the agent's.
-      { concept: 'coverage.cargo', field: 'GiveMtcRequireCoverageForBusinessDocumentYesNo', ask: 'Will the customer be hauling household goods or cotton that was ginned within 72 hours?',
-        tni: 'geico.household-goods', name: 'Cargo: household goods or freshly ginned cotton (Yes for a household goods mover; TNI: No unless the intake mentions them)',
-        kind: 'bool', source: householdSource, value: household, note: householdNote },
-      { concept: 'coverage.cargo', field: 'GiveMtcDoesTransportLiveAnimalsYesNo', tni: 'geico.cargo-questions', name: 'Cargo: live animals (TNI: No unless the intake names them)', kind: 'bool', ...cargoNo(LIVE_ANIMALS, 'live animals') },
-      { concept: 'coverage.reefer-breakdown', field: 'GiveMtcRequireCoverageForRefrigerationBreakdownYesNo', ask: 'Does the customer require refrigeration breakdown coverage?', path: 'coverage.reeferBreakdown', tni: 'geico.reefer-breakdown', name: 'Refrigeration breakdown (Yes with a reefer)', kind: 'bool',
-        source: reeferSource, value: reeferBreakdown, note: reeferNote },
+      {
+        concept: 'coverage.cargo',
+        field: 'GiveMtcRequireCoverageForBusinessDocumentYesNo',
+        ask: 'Will the customer be hauling household goods or cotton that was ginned within 72 hours?',
+        tni: 'geico.household-goods',
+        name: 'Cargo: household goods or freshly ginned cotton (Yes for a household goods mover; TNI: No unless the intake mentions them)',
+        kind: 'bool',
+        source: householdSource,
+        value: household,
+        note: householdNote,
+      },
+      {
+        concept: 'coverage.cargo',
+        field: 'GiveMtcDoesTransportLiveAnimalsYesNo',
+        tni: 'geico.cargo-questions',
+        name: 'Cargo: live animals (TNI: No unless the intake names them)',
+        kind: 'bool',
+        ...cargoNo(LIVE_ANIMALS, 'live animals'),
+      },
+      {
+        concept: 'coverage.reefer-breakdown',
+        field: 'GiveMtcRequireCoverageForRefrigerationBreakdownYesNo',
+        ask: 'Does the customer require refrigeration breakdown coverage?',
+        path: 'coverage.reeferBreakdown',
+        tni: 'geico.reefer-breakdown',
+        name: 'Refrigeration breakdown (Yes with a reefer)',
+        kind: 'bool',
+        source: reeferSource,
+        value: reeferBreakdown,
+        note: reeferNote,
+      },
       // Up to four, from what they haul (TNI, as on Progressive: W43-23); with no match, the AI may
       // suggest one for the agent's approval (not a client fact: no manualOnly).
-      { concept: 'cargo.commodity', field: 'GiveMtcHaulingCommoditiesCollect', ask: 'Select up to four commodities the customer hauls the most', name: 'Cargo commodities', kind: 'choice',
-        source: 'derived', value: commodities,
-        note: (r) => (commodities(r) ? null : carPartsMixedNote(r) ?? `Pick up to four commodities yourself${r.operations.whatHaul ? `: the intake says they haul ${quote(r.operations.whatHaul)}` : ''}.`) },
-      { concept: 'coverage.cargo', q: 'CargoLimit', ask: 'Motor Truck Cargo', control: 'select', name: 'Motor truck cargo limit and deductible', kind: 'choice', source: cargoLimitSource, value: cargoChoice, note: cargoLimitNote },
+      {
+        concept: 'cargo.commodity',
+        field: 'GiveMtcHaulingCommoditiesCollect',
+        ask: 'Select up to four commodities the customer hauls the most',
+        name: 'Cargo commodities',
+        kind: 'choice',
+        source: 'derived',
+        value: commodities,
+        note: (r) =>
+          commodities(r)
+            ? null
+            : (carPartsMixedNote(r) ??
+              `Pick up to four commodities yourself${r.operations.whatHaul ? `: the intake says they haul ${quote(r.operations.whatHaul)}` : ''}.`),
+      },
+      {
+        concept: 'coverage.cargo',
+        q: 'CargoLimit',
+        ask: 'Motor Truck Cargo',
+        control: 'select',
+        name: 'Motor truck cargo limit and deductible',
+        kind: 'choice',
+        source: cargoLimitSource,
+        value: cargoChoice,
+        note: cargoLimitNote,
+      },
       // Trailer interchange's card (FL live run, 2026-10-28), opened when the intake asks for it
       // (openInterchange): TNI's answers (util.js, general.trailer-interchange). Without the request
       // every one but the first is the agent's (a fact, never Luna's).
-      { concept: 'interchange.wanted', field: 'GiveTrailerInterchangeEligibleRequireCoverageYesNo', ask: 'Does the customer need Trailer Interchange Coverage?', path: 'trailerInfo.interchange', name: 'Trailer interchange', kind: 'bool' },
-      { concept: 'interchange.agreement', field: 'GiveTrailerInterchangeAgreementYesNo', ask: 'Does the customer have a trailer interchange agreement?', name: 'Trailer interchange agreement (the intake\'s Yes)', kind: 'bool',
-        source: (r) => (interchangeRequested(r) ? 'derived' : 'fact'), value: () => true, note: interchangeUnrequested },
-      { concept: 'interchange.agreement-on-request', field: 'GiveTrailerInterchangeAgreementProvideOnRequestYesNo', ask: 'Does the customer agree to provide the trailer interchange agreement upon request?', tni: 'general.trailer-interchange', name: 'Trailer interchange agreement provided on request (TNI: Yes)', kind: 'bool',
-        source: (r) => (interchangeRequested(r) ? 'standard' : 'fact'), value: () => true, note: interchangeUnrequested },
-      { concept: 'interchange.trailer-count', field: 'GiveTrailerInterchangeNumberOfTrailers', ask: 'How many non-owned trailers will the customer haul?', tni: 'general.trailer-interchange', name: 'Non-owned trailers hauled (TNI\'s default 1, to confirm)', kind: 'choice',
-        source: (r) => (interchangeRequested(r) ? 'standard' : 'fact'), value: () => INTERCHANGE_TRAILERS, note: interchangeUnrequested, warn: interchangeCountWarn },
+      {
+        concept: 'interchange.wanted',
+        field: 'GiveTrailerInterchangeEligibleRequireCoverageYesNo',
+        ask: 'Does the customer need Trailer Interchange Coverage?',
+        path: 'trailerInfo.interchange',
+        name: 'Trailer interchange',
+        kind: 'bool',
+      },
+      {
+        concept: 'interchange.agreement',
+        field: 'GiveTrailerInterchangeAgreementYesNo',
+        ask: 'Does the customer have a trailer interchange agreement?',
+        name: "Trailer interchange agreement (the intake's Yes)",
+        kind: 'bool',
+        source: (r) => (interchangeRequested(r) ? 'derived' : 'fact'),
+        value: () => true,
+        note: interchangeUnrequested,
+      },
+      {
+        concept: 'interchange.agreement-on-request',
+        field: 'GiveTrailerInterchangeAgreementProvideOnRequestYesNo',
+        ask: 'Does the customer agree to provide the trailer interchange agreement upon request?',
+        tni: 'general.trailer-interchange',
+        name: 'Trailer interchange agreement provided on request (TNI: Yes)',
+        kind: 'bool',
+        source: (r) => (interchangeRequested(r) ? 'standard' : 'fact'),
+        value: () => true,
+        note: interchangeUnrequested,
+      },
+      {
+        concept: 'interchange.trailer-count',
+        field: 'GiveTrailerInterchangeNumberOfTrailers',
+        ask: 'How many non-owned trailers will the customer haul?',
+        tni: 'general.trailer-interchange',
+        name: "Non-owned trailers hauled (TNI's default 1, to confirm)",
+        kind: 'choice',
+        source: (r) => (interchangeRequested(r) ? 'standard' : 'fact'),
+        value: () => INTERCHANGE_TRAILERS,
+        note: interchangeUnrequested,
+        warn: interchangeCountWarn,
+      },
       // From the intake's trailer type, never its hitch (TNI, 2026-10-28: the run's Gooseneck hitch
       // isn't the trailer).
-      { concept: 'interchange.trailer-type', field: 'GiveTrailerInterchangeCommonTrailerType', ask: 'Select most common trailer type', name: 'Most common trailer type (the intake\'s trailer type, to confirm)', kind: 'choice',
-        source: (r) => (interchangeType(r) ? 'derived' : 'fact'), value: interchangeType, note: interchangeTypeNote, warn: interchangeTypeWarn },
-      { concept: 'interchange.limit', q: 'TrailerInterchangeLimit', ask: 'Trailer Interchange', control: 'select', tni: 'general.trailer-interchange', name: 'Trailer interchange limit (the intake\'s, or the next one up, with a $1,000 deductible)', kind: 'choice',
-        source: (r) => interchangeLimitSource(r, INTERCHANGE_LIMITS), value: interchangeLimit, note: (r) => interchangeLimitNote(r, INTERCHANGE_LIMITS, 'GEICO'),
-        warn: (r) => interchangeLimitRaised(r, INTERCHANGE_LIMITS, 'GEICO') },
+      {
+        concept: 'interchange.trailer-type',
+        field: 'GiveTrailerInterchangeCommonTrailerType',
+        ask: 'Select most common trailer type',
+        name: "Most common trailer type (the intake's trailer type, to confirm)",
+        kind: 'choice',
+        source: (r) => (interchangeType(r) ? 'derived' : 'fact'),
+        value: interchangeType,
+        note: interchangeTypeNote,
+        warn: interchangeTypeWarn,
+      },
+      {
+        concept: 'interchange.limit',
+        q: 'TrailerInterchangeLimit',
+        ask: 'Trailer Interchange',
+        control: 'select',
+        tni: 'general.trailer-interchange',
+        name: "Trailer interchange limit (the intake's, or the next one up, with a $1,000 deductible)",
+        kind: 'choice',
+        source: (r) => interchangeLimitSource(r, INTERCHANGE_LIMITS),
+        value: interchangeLimit,
+        note: (r) => interchangeLimitNote(r, INTERCHANGE_LIMITS, 'GEICO'),
+        warn: (r) => interchangeLimitRaised(r, INTERCHANGE_LIMITS, 'GEICO'),
+      },
       // Hired and non-owned autos: interchange or rented trailers don't make them Yes.
       fact('coverage.hired-auto', 'GiveHiredCoverageRequired', 'Hired auto coverage'),
-      fact('coverage.hired-auto', 'GiveHiredAutoCostGreaterThanThreshold', 'Hired auto cost over GEICO\'s threshold'),
+      fact(
+        'coverage.hired-auto',
+        'GiveHiredAutoCostGreaterThanThreshold',
+        "Hired auto cost over GEICO's threshold",
+      ),
       fact('coverage.hired-auto', 'GiveHiredAutoCoverageNeeded', 'Hired auto coverage needed'),
       fact('operations.brokerage', 'GiveBrokeredAnyTrips', 'Brokered trips'),
-      fact('operations.brokerage', 'GiveHasOperatedAsFreightBrokerOrForwarder', 'Operated as a freight broker or forwarder'),
-      fact('coverage.intermodal', 'GiveIsIntermodalEndorsementRequired', 'Intermodal (UIIA) endorsement'),
+      fact(
+        'operations.brokerage',
+        'GiveHasOperatedAsFreightBrokerOrForwarder',
+        'Operated as a freight broker or forwarder',
+      ),
+      fact(
+        'coverage.intermodal',
+        'GiveIsIntermodalEndorsementRequired',
+        'Intermodal (UIIA) endorsement',
+      ),
       fact('coverage.non-owned-auto', 'GiveNonOwnedAutoLiability', 'Non-owned auto liability'),
-      fact('operations.non-owned-vehicles', 'GiveNonOwnedVehicleUsedInBusiness', 'Non-owned vehicles used in the business'),
-      fact('interchange.non-owned-trailer-pd', 'GiveNonOwnedTrailerPdEligibleRequireCoverageYesNo', 'Non-owned trailer physical damage'),
-      { concept: 'coverage.gl', field: 'GiveMotorTruckGeneralLiabilityCoverageRequired', ask: 'Does the customer need Motor Truck General Liability?', path: 'coverage.gl', name: 'Motor truck general liability wanted', kind: 'bool' },
+      fact(
+        'operations.non-owned-vehicles',
+        'GiveNonOwnedVehicleUsedInBusiness',
+        'Non-owned vehicles used in the business',
+      ),
+      fact(
+        'interchange.non-owned-trailer-pd',
+        'GiveNonOwnedTrailerPdEligibleRequireCoverageYesNo',
+        'Non-owned trailer physical damage',
+      ),
+      {
+        concept: 'coverage.gl',
+        field: 'GiveMotorTruckGeneralLiabilityCoverageRequired',
+        ask: 'Does the customer need Motor Truck General Liability?',
+        path: 'coverage.gl',
+        name: 'Motor truck general liability wanted',
+        kind: 'bool',
+      },
       // Its follow-ups: TNI's answers on every carrier (TNI, 2026-10-28; util.js glAnswer, general.gl),
       // opened when the intake asks for GL (openGl).
-      { concept: 'gl.trucking-income', field: 'GiveIncomeOnlyFromTruckingOperation', ask: 'Does all of the customer\'s income come from their for-hire trucking operations?', name: 'GL: all income from for-hire trucking (TNI: Yes)', kind: 'bool', ...glAnswer(true) },
-      { concept: 'gl.premises', field: 'GiveOperateFromWarehouseOrOtherAccessiblePremises', ask: 'Does the customer operate a warehouse, facility, or other premises that their customers have access to?', name: 'GL: premises customers visit (TNI: No)', kind: 'bool', ...glAnswer(false) },
-      { concept: 'gl.setup-installation', field: 'GiveInvolvedInAnySetupOrInstallation', ask: 'Does the customer\'s business do any setup or installation?', name: 'GL: setup or installation (TNI: No)', kind: 'bool', ...glAnswer(false) },
-      { concept: 'gl.oil-gas', field: 'GiveOperateOrInvolvedInAnyWayForOilGasProduction', name: 'GL: oil and gas production (TNI: No unless the intake mentions oil or gas work)', kind: 'bool', ...GL_OIL_GAS },
-      { concept: 'coverage.gl', q: 'GeneralLiabilityLimit', ask: 'Motor Truck General Liability', control: 'select', name: 'Motor truck general liability limit', kind: 'choice', source: 'derived', value: glLimit, note: glLimitNote },
+      {
+        concept: 'gl.trucking-income',
+        field: 'GiveIncomeOnlyFromTruckingOperation',
+        ask: "Does all of the customer's income come from their for-hire trucking operations?",
+        name: 'GL: all income from for-hire trucking (TNI: Yes)',
+        kind: 'bool',
+        ...glAnswer(true),
+      },
+      {
+        concept: 'gl.premises',
+        field: 'GiveOperateFromWarehouseOrOtherAccessiblePremises',
+        ask: 'Does the customer operate a warehouse, facility, or other premises that their customers have access to?',
+        name: 'GL: premises customers visit (TNI: No)',
+        kind: 'bool',
+        ...glAnswer(false),
+      },
+      {
+        concept: 'gl.setup-installation',
+        field: 'GiveInvolvedInAnySetupOrInstallation',
+        ask: "Does the customer's business do any setup or installation?",
+        name: 'GL: setup or installation (TNI: No)',
+        kind: 'bool',
+        ...glAnswer(false),
+      },
+      {
+        concept: 'gl.oil-gas',
+        field: 'GiveOperateOrInvolvedInAnyWayForOilGasProduction',
+        name: 'GL: oil and gas production (TNI: No unless the intake mentions oil or gas work)',
+        kind: 'bool',
+        ...GL_OIL_GAS,
+      },
+      {
+        concept: 'coverage.gl',
+        q: 'GeneralLiabilityLimit',
+        ask: 'Motor Truck General Liability',
+        control: 'select',
+        name: 'Motor truck general liability limit',
+        kind: 'choice',
+        source: 'derived',
+        value: glLimit,
+        note: glLimitNote,
+      },
     ]),
   ]),
 };

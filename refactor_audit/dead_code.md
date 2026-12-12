@@ -97,3 +97,7 @@ to the [retained SHA-256 manifest](carrier-retained.sha256).
 ### AmWINS question table consolidation
 
 No dead rule deleted. The former `UNDERWRITING_CONCEPTS` object and the separate `UNDERWRITING_NO` list had one private consumer, the map in `src/carriers/amwins.js`. A search of source, scripts and tests found no other lookup by either name. The combined table retains all 21 spellings and their order, including misspellings on the form. The original and revised configurations yielded the same 189 rules and 181 plans.
+
+### GEICO coverage consolidation
+
+No coverage or behavior deleted. The private `ROW_COVERAGES`, `ROW_CONCEPTS`, `ROW_NEEDS` and `withNeeds` were only inputs to the one vehicle coverage map in `src/carriers/geico.js`. Each of its eight rows now supplies the same metadata at declaration. The two private uses of `noValueNote` now share the missing-value branch of `equipmentNote`. No names were exported, entry points or used in string lookups. Searching src, tests, test and scripts found no remaining references. Configuration and plan comparisons covered 190 rules and 181 plans.
