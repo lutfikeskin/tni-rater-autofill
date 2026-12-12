@@ -103,6 +103,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `51f4024f` | First address split, reverted | 89,078 | 657,042 | 88,929 | 655,783 | 2,031/2,032 Node. Fingerprint sample rejects wildcard exports. 946 Vitest, 23 characterization, frozen check, types, lint, skill drift, package and 11 browser jobs passed. |
 | `43697b7a` | Restore the checked address vocabulary change | 89,069 | 656,985 | 88,920 | 655,726 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `27de76b5` | Split address parsing, carrier presentation, vocabulary and verification with named exports | 89,087 | 657,059 | 88,938 | 655,800 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `e5e7e5bd` | First shared display helpers, reverted | 89,044 | 656,686 | 88,895 | 655,427 | 2,032 Node and 945/946 Vitest. Inactive-window capture reported a status at safety-04:2535. Frozen check, 23 characterization, types, lint and skill drift passed. |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -633,6 +634,8 @@ The corrected split names all eight re-exported carrier helpers and keeps the Ad
 The web and terminal views now use scripts/control-center/format.js for money, percentages, durations, relative times, clocks and step progress. The terminal keeps compact time units and the pending segment name. The web server allowlists the new JavaScript asset under the same origin, CSP and cache restrictions. No new package.
 
 A fixed clock and four terminal dimensions produced 312 matching screens, states and key outcomes. Chromium matched all seven views at three widths, 1,851 elements in total. A synthetic runner and warehouse returned matching local API requests and 13 matching DOM captures for navigation, refresh, quote filters, escaped values, invalid files, lookup by PDF hash, confirmation and cancellation, progress and live console. The median navigation load in 23 alternating pairs after five warmups was 9.6 ms on the original and 9.8 ms with the formatter (+2.08%). The preceding explicit address split matched all nine baseline Progressive layouts in both modes.
+
+The first shared formatter commit changed scripts/control-center.mjs, scripts/control-center/app.js, scripts/control-center/format.js and scripts/lib/control-center/tui-view.mjs. The frozen panel capture case at tests/replacement/panel/safety-04.test.js:2535 reported a capture status after the synthetic focus changed. Reverted the commit and checked the restoration against `27de76b5` outside the progress log. No feature or test change to work around this failure.
 
 ## Earlier goal
 

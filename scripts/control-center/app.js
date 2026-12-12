@@ -4,7 +4,6 @@
 // reaches the page: labels and report texts come from agents' logs. An intake PDF dropped on the
 // Lookup view is hashed here and only its SHA-256 is sent: the file never leaves the page.
 
-import { ago, clock, dur, money, pct, runProgress } from './format.js';
 import { esc, heatmap, meter, range, sparkline, splitBar, stackedColumns } from './charts.js';
 
 const MIN_N = 10; // scripts/lib/control-center/analytics.mjs MIN_N: a rate on fewer is a hint
@@ -20,6 +19,17 @@ let view = location.hash.slice(1) || 'overview';
 let shownRun = null;
 
 const n0 = (/** @type {unknown} */ n) => (typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-US') : '–');
+const money = (/** @type {unknown} */ n) => (typeof n === 'number' && Number.isFinite(n) ? `$${Math.round(n).toLocaleString('en-US')}` : '–');
+const pct = (/** @type {unknown} */ n) => (typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n * 10) / 10}%` : '–');
+function ago(/** @type {string|null|undefined} */ iso) {
+  if (!iso) return '–';
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (!Number.isFinite(s)) return '–';
+  if (s < 90) return 'just now';
+  if (s < 5400) return `${Math.round(s / 60)} min ago`;
+  if (s < 172800) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} days ago`;
+}
 /** A time in the control center's time zone: "Dec 8, 14:05". */
 function when(/** @type {string|null|undefined} */ iso, { year = false } = {}) {
   if (!iso) return '–';
@@ -27,6 +37,8 @@ function when(/** @type {string|null|undefined} */ iso, { year = false } = {}) {
   if (!Number.isFinite(d.getTime())) return '–';
   return d.toLocaleString('en-US', { timeZone: snap?.timeZone, month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}), hour: '2-digit', minute: '2-digit', hour12: false });
 }
+const dur = (/** @type {number} */ s) => (s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`);
+
 async function api(/** @type {string} */ path, /** @type {RequestInit} */ init = {}) {
   const res = await fetch(path, { ...init, headers: { 'x-cc-token': token, 'content-type': 'application/json', ...(init.headers ?? {}) } });
   const body = await res.json().catch(() => ({}));
@@ -474,13 +486,37 @@ function actions() {
   </div>`;
 }
 
+/** m:ss, or h:mm:ss from an hour. */
+const clock = (/** @type {number} */ ms) => {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+};
 const elapsed = (/** @type {any} */ r) => (r.endedAt ? Date.parse(r.endedAt) : Date.now()) - Date.parse(r.startedAt);
+
+/**
+ * Where a run is: the step running (or the last one run), how many are done, and a sentence. The
+ * scripts print only when a step is done, so the bar fills a step at a time and the running one
+ * moves without a share.
+ */
+function runProgress(/** @type {any} */ r) {
+  const steps = Math.max(1, r.steps ?? 1);
+  const at = Math.max(1, Math.min(steps, r.step ?? 1));
+  const name = r.stepNames?.[at - 1] ?? r.label;
+  const of = steps > 1 ? `step ${at} of ${steps}: ` : '';
+  const done = r.status === 'ok' ? steps : at - 1;
+  const text = r.status === 'ok' ? (steps > 1 ? `All ${steps} steps done` : 'Done')
+    : r.status === 'running' ? (steps > 1 ? `Step ${at} of ${steps}: ${name}` : `${name}…`)
+      : `${r.status === 'failed' ? 'Failed' : 'Stopped'} at ${of}${name}`;
+  return { steps, at, done, text };
+}
 
 /** The run's bar, a segment a step, with its sentence and time. */
 function progressHtml(/** @type {any} */ r) {
   const p = runProgress(r);
+  const seg = (/** @type {number} */ n) => (r.status === 'ok' || n < p.at ? 'done' : n > p.at ? '' : r.status === 'running' ? 'now' : r.status === 'failed' ? 'bad' : 'halt');
   return `<div class="progress" id="progress" data-id="${esc(r.id)}">
-    <div class="segs" role="progressbar" aria-label="${esc(r.label)}" aria-valuemin="0" aria-valuemax="${p.steps}" aria-valuenow="${p.done}" aria-valuetext="${esc(p.text)}">${Array.from({ length: p.steps }, (_, i) => `<span class="seg ${p.segment(i + 1)}"></span>`).join('')}</div>
+    <div class="segs" role="progressbar" aria-label="${esc(r.label)}" aria-valuemin="0" aria-valuemax="${p.steps}" aria-valuenow="${p.done}" aria-valuetext="${esc(p.text)}">${Array.from({ length: p.steps }, (_, i) => `<span class="seg ${seg(i + 1)}"></span>`).join('')}</div>
     <p class="progress-meta"><span>${esc(p.text)}</span><span class="fine"><span id="elapsed">${clock(elapsed(r))}</span>${r.lastMs ? ` · last time ${clock(r.lastMs)}` : ''}</span></p>
   </div>`;
 }
