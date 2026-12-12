@@ -12,7 +12,7 @@ import { ownerRow, ownerRowNameDiffers } from './answers/owner.js';
 import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, toYear, toYears, vinProblem, yesNo } from './shared/parse.js';
 import { readGaraging } from './shared/address.js';
 
-/** @import { IntakeResult } from '../types.js' */
+/** @import { IntakeResult, ClientRecord } from '../types.js' */
 
 export const ROWS = [1, 2, 3, 4];
 // The marital-status dropdowns have odd hierarchical names; positions on the page put them on
@@ -984,19 +984,14 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
     if (!d.first && !d.last && !rawDob && !licBox) return;
     const idx = record.drivers.length;
     const p = (k) => `drivers[${idx}].${k}`;
-    const who = [d.first, d.last].filter(Boolean).join(' ') || `Driver ${n}`;
+    const who = driverName(d, n);
     // The license number is the box without an "Excluded" at its end, which marks the driver.
     const { license: rawLic, excluded } = licenseBox(licBox);
     if (excluded) d.excluded = true;
 
-    if (rawDob) {
-      d.dob = toDate(rawDob);
-      if (!d.dob) { d.dob = rawDob; check('dob.invalid', p('dob'), `${who}: "${rawDob}" isn't a valid date.`); }
-      else {
-        const age = year - Number(d.dob.slice(6));
-        if (age < 18 || age > 90) check('dob.unusual-age', p('dob'), `${who}: age ~${age}. Typo?`);
-      }
-    } else check('dob.missing', p('dob'), `${who}: no date of birth.`);
+    const dob = rawDob ? toDate(rawDob) : null;
+    d.dob = dob ?? (rawDob || null);
+    warnings.push(...birthChecks(rawDob || null, dob, who, p('dob'), year));
 
     if (rawLic) {
       const lic = parseLicense(rawLic);
@@ -1027,13 +1022,7 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
       info('name.suffix', p('suffix'), `${who}: ${box} box "${boxes[name.suffixIn]}" read as ${name.suffixIn === 'first' ? 'first' : 'last'} name ${d[name.suffixIn]}, suffix ${d.suffix}. Only GEICO takes the suffix.`);
     }
     if (name.middle) info('name.middle-initial', p('middle'), `${who}: "${boxes.first}" read as ${d.first}, middle initial ${d.middle}.`);
-    if (d.first && /\s/.test(d.first)) {
-      warnings.push(multiWordFirst(d, who, p('first')));
-    }
-    if (!d.first || !d.last) check('name.missing-part', p(d.first ? 'last' : 'first'), `${who}: missing ${d.first ? 'last' : 'first'} name.`);
-    if (d.cdl && !d.cdlYear) check('cdl-year.missing', p('cdlYear'), `${who}: has a CDL but no year it was issued.`);
-    if (d.cdl === false && d.cdlYear) check('cdl-year.without-cdl', p('cdlYear'), `${who}: no CDL, but a CDL year is given.`);
-    if (d.cdl == null && d.cdlYear) check('cdl.blank-with-year', p('cdl'), `${who}: CDL blank, but a CDL year is given. Answer it.`);
+    warnings.push(...nameChecks(d, who, p), ...cdlChecks(d, who, p));
     record.drivers.push(d);
     rows.drivers.push(n);
   });
@@ -1093,16 +1082,20 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
       const what = [rawYear, u.make, u.model].filter(Boolean).join(' ') || `${label} ${n}`;
       if (rawYear) {
         u.year = toYear(rawYear);
-        if (!u.year || u.year < 1950 || u.year > year + 1) { u.year = rawYear; check('vehicle-year.invalid', p('year'), `${what}: year "${rawYear}" doesn't look right.`); }
+        if (!validUnitYear(u.year, year)) {
+          u.year = rawYear;
+          check(
+            'vehicle-year.invalid',
+            p('year'),
+            `${what}: year "${rawYear}" doesn't look right.`,
+          );
+        }
       }
       if (rawValue) {
         u.value = toMoney(rawValue);
         if (u.value == null) { u.value = rawValue; check('vehicle-value.invalid', p('value'), `${what}: value "${rawValue}" isn't a dollar amount.`); }
       }
-      if (u.vin) {
-        const problem = vinProblem(u.vin);
-        if (problem) check('vin.invalid', p('vin'), `${what}: VIN ${u.vin} ${problem}.`);
-      } else check('vin.missing', p('vin'), `${what}: no VIN.`);
+      warnings.push(...vinChecks(u.vin || null, what, p('vin')));
       if (!u.type) check('vehicle-type.missing', p('type'), `${what}: ${label.toLowerCase()} type not selected.`);
       record[list].push(u);
       rows[list].push(n);
@@ -1307,7 +1300,7 @@ export function checkHolds(code, value, year) {
 // answers it reads (`from`) and gives, for the record as it stands, the `values` it derives by path,
 // where an answer was read when not from its own box (`readFrom`, null for its own box), and the
 // `checks` it makes, in place of the ones of its `codes`; null leaves everything as it is.
-/** @type {{ from: string[], codes?: string[], run: (record: any, ctx: { mine: (path: string) => boolean, readFrom: Record<string, string[]> | null, year: number }) => null | { values: Record<string, unknown>, readFrom?: Record<string, string[] | null>, checks?: object[] } }[]} */
+/** @type {{ from: string[], codes?: string[], run: (record: ClientRecord, ctx: { mine: (path: string) => boolean, readFrom: Record<string, string[]> | null, year: number }) => null | { values: Record<string, unknown>, readFrom?: Record<string, string[] | null>, checks?: object[] } }[]} */
 const DERIVATIONS = [
   // The claims box's first line answers the claims question; its other lines are its notes.
   { from: ['claims.text'], run: (r) => {
@@ -1393,7 +1386,7 @@ const DERIVATIONS = [
 // Not for an answer derived from another one (ownership, years in business, the miles): an agent's
 // value there keeps its checks as they are (answer 3), as for a later edit of its source. The
 // garaging address's checks are about how the whole address was split, not one box's value, and
-// stay the agent's to confirm. They restate normalizeIntake's checks: a test runs the same values
+// stay the agent's to confirm. Some checks are shared with normalizeIntake. A test runs the same values
 // through both and holds them to the same checks in the same words (test/normalize.test.mjs).
 const unitWho = (list, i, rows) => {
   const u = rows?.[list]?.[i] ?? i + 1;
@@ -1417,7 +1410,110 @@ function multiWordFirst(d, who, path) {
   if (words.length > 2) return chk('name.multi-word-first', path, `${who}: "${d.first}" has ${words.length} words. Check the license for the middle name.`);
   return { code: 'name.multi-word-first', path, level: 'info', msg: `${who}: "${d.first}" has two words, kept as the first name: a compound first name, or a middle name the license would show.` };
 }
-/** @type {{ match: RegExp, codes: string[], at?: (m: RegExpMatchArray) => string, run: (record: any, m: RegExpMatchArray, ctx: { year: number, rows?: object }) => object[] }[]} */
+// The same warning text is used when reading the intake and checking an agent's edit.
+function birthChecks(value, dob, who, path, year) {
+  if (value == null) return [chk('dob.missing', path, `${who}: no date of birth.`)];
+  if (!dob) return [chk('dob.invalid', path, `${who}: "${value}" isn't a valid date.`)];
+  const age = year - Number(dob.slice(6));
+  if (age < 18 || age > 90) return [chk('dob.unusual-age', path, `${who}: age ~${age}. Typo?`)];
+  return [];
+}
+
+function nameChecks(d, who, p) {
+  const checks = [];
+  if (d.first && /\s/.test(d.first)) checks.push(multiWordFirst(d, who, p('first')));
+  if (!d.first || !d.last)
+    checks.push(
+      chk(
+        'name.missing-part',
+        p(d.first ? 'last' : 'first'),
+        `${who}: missing ${d.first ? 'last' : 'first'} name.`,
+      ),
+    );
+  return checks;
+}
+
+function cdlChecks(d, who, p) {
+  if (d.cdl && !d.cdlYear)
+    return [chk('cdl-year.missing', p('cdlYear'), `${who}: has a CDL but no year it was issued.`)];
+  if (d.cdl === false && d.cdlYear)
+    return [chk('cdl-year.without-cdl', p('cdlYear'), `${who}: no CDL, but a CDL year is given.`)];
+  if (d.cdl == null && d.cdlYear)
+    return [
+      chk(
+        'cdl.blank-with-year',
+        p('cdl'),
+        `${who}: CDL blank, but a CDL year is given. Answer it.`,
+      ),
+    ];
+  return [];
+}
+
+function vinChecks(value, what, path) {
+  if (value == null) return [chk('vin.missing', path, `${what}: no VIN.`)];
+  const vin = String(value).replace(/[\s-]/g, '').toUpperCase();
+  const problem = vinProblem(vin);
+  return problem ? [chk('vin.invalid', path, `${what}: VIN ${vin} ${problem}.`)] : [];
+}
+
+const validUnitYear = (value, year) =>
+  Number.isInteger(value) && value >= 1950 && value <= year + 1;
+
+/** @typedef {{ match: RegExp, codes: string[], at?: (m: RegExpMatchArray) => string, run: (record: ClientRecord, m: RegExpMatchArray, ctx: { year: number, rows?: object }) => object[] }} BoxCheck */
+
+// A pair such as first and last name owns checks on both boxes in the row.
+/**
+ * @typedef {{ first?: string | null, last?: string | null, dob?: string | null, licenseNumber?: string | null,
+ *   licenseState?: string | null, cdl?: boolean | null, cdlYear?: number | string | null }} CheckedDriver
+ * @typedef {(key: string) => string} RowPath
+ */
+/**
+ * @param {RegExp} match
+ * @param {string[]} codes
+ * @param {(driver: CheckedDriver, name: string, path: RowPath, year: number) => object[]} validate
+ * @param {boolean} [pair]
+ * @returns {BoxCheck}
+ */
+function driverBox(match, codes, validate, pair = false) {
+  return {
+    match,
+    codes,
+    at: (m) => (pair ? `drivers[${m[1]}].` : m[0]),
+    run(record, m, { year, rows }) {
+      const { i, n, p } = unitWho('drivers', Number(m[1]), rows);
+      const driver = record.drivers?.[i];
+      if (!driver) return [];
+      return validate(driver, driverName(driver, n), p, year);
+    },
+  };
+}
+
+/**
+ * @typedef {{ year?: number | string | null, type?: string | null, vin?: string | null,
+ *   value?: number | string | null }} CheckedUnit
+ */
+/**
+ * @param {RegExp} match
+ * @param {string[]} codes
+ * @param {(unit: CheckedUnit, name: string, path: RowPath, year: number, label: string) => object[]} validate
+ * @returns {BoxCheck}
+ */
+function unitBox(match, codes, validate) {
+  return {
+    match,
+    codes,
+    at: (m) => m[0],
+    run(record, m, { year, rows }) {
+      const { list, i, n, p } = unitWho(m[1], Number(m[2]), rows);
+      const unit = record[list]?.[i];
+      if (!unit) return [];
+      const label = list === 'vehicles' ? 'Vehicle' : 'Trailer';
+      return validate(unit, unitName(unit, label, n), p, year, label);
+    },
+  };
+}
+
+/** @type {BoxCheck[]} */
 const BOX_CHECKS = [
   { match: /^claims\.text$/, codes: ['claims.blank'], run: (r) => (r.claims?.text ? [] : [chk('claims.blank', 'claims.text', 'Claims question left blank.')]) },
   { match: /^applicant\.fein$/, codes: ['fein.invalid', 'fein.none'], run: (r) => {
@@ -1450,77 +1546,64 @@ const BOX_CHECKS = [
     const v = r.applicant?.yearsExperience;
     return v == null || Number.isInteger(v) ? [] : [chk('years-experience.invalid', 'applicant.yearsExperience', `"${v}" isn't a number.`)];
   } },
-  { match: /^drivers\[(\d+)\]\.dob$/, codes: ['dob.invalid', 'dob.missing', 'dob.unusual-age'], at: (m) => `drivers[${m[1]}].dob`, run: (r, m, { year, rows }) => {
-    const { i, n, p } = unitWho('drivers', Number(m[1]), rows);
-    const d = r.drivers?.[i];
-    if (!d) return [];
-    const who = driverName(d, n);
-    if (d.dob == null) return [chk('dob.missing', p('dob'), `${who}: no date of birth.`)];
-    const dob = toDate(d.dob);
-    if (!dob) return [chk('dob.invalid', p('dob'), `${who}: "${d.dob}" isn't a valid date.`)];
-    const age = year - Number(dob.slice(6));
-    return age < 18 || age > 90 ? [chk('dob.unusual-age', p('dob'), `${who}: age ~${age}. Typo?`)] : [];
-  } },
-  { match: /^drivers\[(\d+)\]\.licenseNumber$/, codes: ['license.missing'], at: (m) => `drivers[${m[1]}].licenseNumber`, run: (r, m, { rows }) => {
-    const { i, n, p } = unitWho('drivers', Number(m[1]), rows);
-    const d = r.drivers?.[i];
-    return d && d.licenseNumber == null ? [chk('license.missing', p('licenseNumber'), `${driverName(d, n)}: no driver's license number.`)] : [];
-  } },
-  { match: /^drivers\[(\d+)\]\.licenseState$/, codes: ['license-state.missing'], at: (m) => `drivers[${m[1]}].licenseState`, run: (r, m, { rows }) => {
-    const { i, n, p } = unitWho('drivers', Number(m[1]), rows);
-    const d = r.drivers?.[i];
-    return d && !d.licenseState ? [chk('license-state.missing', p('licenseState'), `${driverName(d, n)}: no license state.`)] : [];
-  } },
-  // The name boxes together: a missing part is on the blank one.
-  { match: /^drivers\[(\d+)\]\.(first|last)$/, codes: ['name.missing-part', 'name.multi-word-first'], at: (m) => `drivers[${m[1]}].`, run: (r, m, { rows }) => {
-    const { i, n, p } = unitWho('drivers', Number(m[1]), rows);
-    const d = r.drivers?.[i];
-    if (!d) return [];
-    const who = driverName(d, n);
-    const checks = [];
-    if (d.first && /\s/.test(d.first)) checks.push(multiWordFirst(d, who, p('first')));
-    if (!d.first || !d.last) checks.push(chk('name.missing-part', p(d.first ? 'last' : 'first'), `${who}: missing ${d.first ? 'last' : 'first'} name.`));
-    return checks;
-  } },
-  // The CDL and its year together.
-  { match: /^drivers\[(\d+)\]\.(cdl|cdlYear)$/, codes: ['cdl-year.missing', 'cdl-year.without-cdl', 'cdl.blank-with-year'], at: (m) => `drivers[${m[1]}].`, run: (r, m, { rows }) => {
-    const { i, n, p } = unitWho('drivers', Number(m[1]), rows);
-    const d = r.drivers?.[i];
-    if (!d) return [];
-    const who = driverName(d, n);
-    if (d.cdl && !d.cdlYear) return [chk('cdl-year.missing', p('cdlYear'), `${who}: has a CDL but no year it was issued.`)];
-    if (d.cdl === false && d.cdlYear) return [chk('cdl-year.without-cdl', p('cdlYear'), `${who}: no CDL, but a CDL year is given.`)];
-    if (d.cdl == null && d.cdlYear) return [chk('cdl.blank-with-year', p('cdl'), `${who}: CDL blank, but a CDL year is given. Answer it.`)];
-    return [];
-  } },
-  { match: /^(vehicles|trailers)\[(\d+)\]\.year$/, codes: ['vehicle-year.invalid'], at: (m) => `${m[1]}[${m[2]}].year`, run: (r, m, { year, rows }) => {
-    const { i, n, p } = unitWho(m[1], Number(m[2]), rows);
-    const u = r[m[1]]?.[i];
-    if (!u || u.year == null || (Number.isInteger(u.year) && u.year >= 1950 && u.year <= year + 1)) return [];
-    return [chk('vehicle-year.invalid', p('year'), `${unitName(u, m[1] === 'vehicles' ? 'Vehicle' : 'Trailer', n)}: year "${u.year}" doesn't look right.`)];
-  } },
-  { match: /^(vehicles|trailers)\[(\d+)\]\.value$/, codes: ['vehicle-value.invalid'], at: (m) => `${m[1]}[${m[2]}].value`, run: (r, m, { rows }) => {
-    const { i, n, p } = unitWho(m[1], Number(m[2]), rows);
-    const u = r[m[1]]?.[i];
-    if (!u || u.value == null || typeof u.value === 'number') return [];
-    return [chk('vehicle-value.invalid', p('value'), `${unitName(u, m[1] === 'vehicles' ? 'Vehicle' : 'Trailer', n)}: value "${u.value}" isn't a dollar amount.`)];
-  } },
-  { match: /^(vehicles|trailers)\[(\d+)\]\.vin$/, codes: ['vin.invalid', 'vin.missing'], at: (m) => `${m[1]}[${m[2]}].vin`, run: (r, m, { rows }) => {
-    const { i, n, p } = unitWho(m[1], Number(m[2]), rows);
-    const u = r[m[1]]?.[i];
-    if (!u) return [];
-    const what = unitName(u, m[1] === 'vehicles' ? 'Vehicle' : 'Trailer', n);
-    if (u.vin == null) return [chk('vin.missing', p('vin'), `${what}: no VIN.`)];
-    const vin = String(u.vin).replace(/[\s-]/g, '').toUpperCase();
-    const problem = vinProblem(vin);
-    return problem ? [chk('vin.invalid', p('vin'), `${what}: VIN ${vin} ${problem}.`)] : [];
-  } },
-  { match: /^(vehicles|trailers)\[(\d+)\]\.type$/, codes: ['vehicle-type.missing'], at: (m) => `${m[1]}[${m[2]}].type`, run: (r, m, { rows }) => {
-    const { i, n, p } = unitWho(m[1], Number(m[2]), rows);
-    const u = r[m[1]]?.[i];
-    const label = m[1] === 'vehicles' ? 'Vehicle' : 'Trailer';
-    return u && !u.type ? [chk('vehicle-type.missing', p('type'), `${unitName(u, label, n)}: ${label.toLowerCase()} type not selected.`)] : [];
-  } },
+  driverBox(
+    /^drivers\[(\d+)\]\.dob$/,
+    ['dob.invalid', 'dob.missing', 'dob.unusual-age'],
+    (d, who, p, year) => birthChecks(d.dob, toDate(d.dob), who, p('dob'), year),
+  ),
+  driverBox(/^drivers\[(\d+)\]\.licenseNumber$/, ['license.missing'], (d, who, p) => {
+    if (d.licenseNumber != null) return [];
+    return [chk('license.missing', p('licenseNumber'), `${who}: no driver's license number.`)];
+  }),
+  driverBox(/^drivers\[(\d+)\]\.licenseState$/, ['license-state.missing'], (d, who, p) => {
+    if (d.licenseState) return [];
+    return [chk('license-state.missing', p('licenseState'), `${who}: no license state.`)];
+  }),
+  driverBox(
+    /^drivers\[(\d+)\]\.(first|last)$/,
+    ['name.missing-part', 'name.multi-word-first'],
+    nameChecks,
+    true,
+  ),
+  driverBox(
+    /^drivers\[(\d+)\]\.(cdl|cdlYear)$/,
+    ['cdl-year.missing', 'cdl-year.without-cdl', 'cdl.blank-with-year'],
+    cdlChecks,
+    true,
+  ),
+  unitBox(/^(vehicles|trailers)\[(\d+)\]\.year$/, ['vehicle-year.invalid'], (u, what, p, year) => {
+    if (u.year == null || validUnitYear(u.year, year)) return [];
+    return [
+      chk('vehicle-year.invalid', p('year'), `${what}: year "${u.year}" doesn't look right.`),
+    ];
+  }),
+  unitBox(/^(vehicles|trailers)\[(\d+)\]\.value$/, ['vehicle-value.invalid'], (u, what, p) => {
+    if (u.value == null || typeof u.value === 'number') return [];
+    return [
+      chk(
+        'vehicle-value.invalid',
+        p('value'),
+        `${what}: value "${u.value}" isn't a dollar amount.`,
+      ),
+    ];
+  }),
+  unitBox(/^(vehicles|trailers)\[(\d+)\]\.vin$/, ['vin.invalid', 'vin.missing'], (u, what, p) =>
+    vinChecks(u.vin, what, p('vin')),
+  ),
+  unitBox(
+    /^(vehicles|trailers)\[(\d+)\]\.type$/,
+    ['vehicle-type.missing'],
+    (u, what, p, year, label) => {
+      if (u.type) return [];
+      return [
+        chk(
+          'vehicle-type.missing',
+          p('type'),
+          `${what}: ${label.toLowerCase()} type not selected.`,
+        ),
+      ];
+    },
+  ),
   { match: /^operations\.(usesEld|eldBrand)$/, codes: ['eld-brand.missing'], run: (r) => (r.operations?.usesEld && !r.operations.eldBrand
     ? [chk('eld-brand.missing', 'operations.eldBrand', 'Uses an ELD but brand not given.')] : []) },
   { match: /^operations\.(filingsRequired|filingsWhich)$/, codes: ['filings-which.missing'], run: (r) => (r.operations?.filingsRequired && !r.operations.filingsWhich && !ntlNoDotFilings(r)

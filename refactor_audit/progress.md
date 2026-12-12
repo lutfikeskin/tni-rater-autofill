@@ -84,6 +84,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `ab106ebe` | Restore verified cursor after second timeout | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `f3bfc017` | Read PDF locations alongside intake hashing | 88,644 | 654,567 | 88,495 | 653,308 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `8a0d4a7a` | Share Progressive vehicle and trailer rules and explicit booleans | 88,586 | 654,306 | 88,437 | 653,047 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `026da073` | Separate Progressive page rules and answer policies | 88,807 | 655,389 | 88,658 | 654,130 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -518,6 +519,12 @@ All 255 rules, 181 plans and applicable action predicates compared equal to the 
 The original entry assembles the rules and still exports the carrier configuration. The 25 adjacent modules cover individual page groups and shared answer policies. The fingerprint registry and learning guide enumerate the same paths. Dated decisions move with their rules, with pointers in the entry.
 
 The split matched all 255 rules, 181 plans and applicable action conditions, the original 30 usage exports and the 135 weekly field lookups with and without conflicts. Only the Progressive fingerprint changed among the five carriers. The line-based weekly signal still treats the two UM fields together as before. The formatter is unchanged. Median time for building one plan was 1,051.886 µs originally and 1,055.012 µs after the split (+0.30%, 31 alternating pairs of 300).
+
+### Shared driver and unit validation
+
+The form reader and edit checks now share birth dates, names, CDL evidence, VIN warnings and model-year bounds. Row checks resolve the original PDF row once. The two name boxes still own each other's warnings, as do the CDL answer and its year. A missing VIN at load and an empty string entered later still take their respective paths. The test for identical load and edit checks remains frozen.
+
+A differential probe compared 36 public exports and arities, 420 synthetic forms (varying row positions, dates, prior insurance, ownership, VINs, and explicit negatives) and 6,300 sequential edits with the original. It compared records, warnings in order, recomputed paths and completed warning indices after each edit. All matched. The median per form was 31.453 µs originally and 32.381 µs after cleanup (+2.95%, 31 alternating pairs of 420). All five fingerprints cover normalization. The raw count changed from 2,157 to 2,080 formatted code lines in this file.
 
 ## Earlier goal
 
