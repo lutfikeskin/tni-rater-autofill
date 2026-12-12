@@ -48,11 +48,13 @@ async function loadFile(file, { reset = false } = {}) {
   }
   const result = readIntake(raw);
   if ('error' in result) return showLoadError(result.error, file.name);
-  const summary = await intakeSummary(bytes, raw, result);
+  // PDF.js locates answers on a separate copy while Web Crypto hashes the original.
+  // Without places the panel still reads the fields, just with no "See in PDF".
+  const fingerprint = intakeSummary(bytes, raw, result);
+  const locations = readIntakePlaces(pdfjs, bytes.slice()).catch(() => null);
+  const summary = await fingerprint;
   const test = (await testIntakes.get()).includes(summary.intakeId);
-  // Where each answer is on the PDF, so check items and filled answers can be shown on it. A PDF
-  // pdf.js reads the fields of but not their places just has no "See in PDF".
-  const places = await readIntakePlaces(pdfjs, bytes.slice()).catch(() => null);
+  const places = await locations;
   // The intake changes from here: a fill running on any tab is stopped first and waited for
   // (stopFillFirst), and none starts until this intake is the panel's (`resetting`). Changes that
   // overlap (a Clear or another file during the wait, New quote's own load) each hold it

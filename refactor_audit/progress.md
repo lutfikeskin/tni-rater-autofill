@@ -81,6 +81,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `ac956b50` | First cursor split, reverted | 88,993 | 657,141 | 88,844 | 655,882 | Frozen check, Node 2,032, characterization 23, typecheck, lint, skills, package and all 11 browser jobs passed. Vitest 945 passed and one timed out in safety-06:847 after 5,015 ms. |
 | `a22821aa` | Restore the pre-split cursor and verify the full original run | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `2571541b` | Revised cursor split, reverted | 88,965 | 657,156 | 88,816 | 655,897 | Hashes, Node 2,032, characterization 23, typecheck, lint, skills, package and all 11 browser jobs passed. Vitest 945 passed and safety-06:847 timed out at 5,018 ms. |
+| `ab106ebe` | Restore verified cursor after second timeout | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -487,6 +488,22 @@ The revised split moves scheduling and final-page reconciliation into the rounds
 The 21 files total 3,655 formatted lines (+323 from 07631135). The largest are the entry at 409 and the scheduler at 341. All 467 focused checks passed. Complete reports matched the original on 20 synthetic controls with virtual clocks. For 21 alternating pairs of four fills after warmup, batch medians were 22.25 and 21.98 ms and sequential 74.93 and 74.74 ms. An isolated diagnostic of both intake-switch cases in a temporary copy of 07631135 measured 100 ms on the simulated clock from load start to the stop wait. The earlier timeout remains unexplained.
 
 After the new split, the same intake-switch case again timed out. Both Progressive jobs matched baseline on every layout. Reverted the production diff. In a separate pre-split diagnostic copy, adding timing measurements to the loader did not reproduce the timeout. The instrumentation referenced a helper unavailable to a different test that extracts the loader by source, so the diagnostic run failed there and is excluded from verification evidence. The checked-in loader, tests and configurations are unchanged.
+
+### Overlap independent intake reads
+
+The maintainer required the intake-switch test to remain frozen. Its 50 simulated 100 ms steps include PDF preparation, and the four-second stop wait starts after preparation. Real Web Crypto completion can take several turns of the event loop. This explains a possible timeout without proving the timing of the three earlier failures.
+
+After validating the form, start the existing optional location read on a private copy while the existing summary computes both SHA-256 hashes in order. Keep the storage read after the summary and wait for the locations before changing any intake state. A failed location read still yields null. Neither the stop deadline nor the test clock changed.
+
+A standalone Node probe compared the two operations in series and overlapped, alternating order, five warmups then 101 pairs per checked-in fixture. All summaries and locations matched exactly. Median milliseconds and maximum setImmediate turns until both settled were as follows.
+
+| Synthetic intake | Serial ms | Overlapped ms | Serial turns, max | Overlapped turns, max |
+|---|---:|---:|---:|---:|
+| Multi-vehicle | 4.093 | 3.805 | 97 | 3 |
+| October | 2.166 | 2.041 | 128 | 3 |
+| Sample | 3.297 | 3.175 | 70 | 4 |
+
+The 53 tests in the two focused panel files passed in a disposable checkout. These timings measure the independent reads, not total loading time or a guarantee of scheduling.
 
 ## Earlier goal
 
