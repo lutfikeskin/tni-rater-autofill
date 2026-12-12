@@ -1,5 +1,6 @@
 // Shared intake scoping and field restrictions for Luna assistance.
 // Exact answers, calculations and page execution remain in code.
+import { fieldInfo } from '../schema.js';
 import { rulebookFor } from './tni-rules.js';
 import { rulebookRewriteFor } from '../agent-defaults/index.js';
 import { noPriorInsurance, priorPolicyExpired } from '../util.js';
@@ -9,6 +10,12 @@ import { agentsAlone, resolutionOf } from '../resolution.js';
 
 export const LEAVE = '__leave__';
 const CHOICE_KINDS = new Set(['radio', 'select', 'checkbox']);
+
+export const BATCH_SIZE = 12;
+export const isChoiceKind = (kind) => CHOICE_KINDS.has(kind);
+/** @param {{ record?: { product?: string }, carrier?: string }} context */
+export const isPersonalAuto = (context) => context?.record?.product === 'personal-auto' || String(context?.carrier ?? '').endsWith('-pa');
+
 const MAX_OPTIONS = 254; // Keep per-field choices and evidence context bounded.
 
 // JSON with every object's keys in sorted order. chrome.storage gives an object back with its keys
@@ -91,7 +98,7 @@ export function collectItems(frames) {
         controlKind: x.controlKind ?? null, required: !!x.required, status, reason: x.reason ?? x.note ?? null,
         // The intake field the rules map this question to (the fill's `path`), when it is one.
         rulePath: intakePathOf(x.path),
-        current: x.current ?? null, options, applyable: CHOICE_KINDS.has(x.controlKind) && options.length > 0,
+        current: x.current ?? null, options, applyable: isChoiceKind(x.controlKind) && options.length > 0,
         ...restrictions.get(sig),
         fieldType: x.fieldType ?? x.valueType ?? x.semanticType ?? null };
       // A client fact or attestation the rules leave to the agent (plan.js manualOnly): never the AI's.
@@ -122,6 +129,65 @@ export function intakeValue(record, path) {
   let value = record;
   for (const part of String(path).split(/\.|\[(\d+)\]/).filter(Boolean)) value = value == null ? undefined : value[part];
   return value;
+}
+
+/**
+ * Look up an intake path in `scopedIntake` output, where unit rows live under flat keys
+ * (`facts['drivers[0]']`, `facts['vehicles[1]']`, `facts['trailers[0]']`).
+ * Preserves `scopedIntake`'s redaction and identifier stripping.
+ * @param {Record<string, unknown>} facts
+ * @param {string} path
+ */
+export function scopedIntakeValue(facts, path) {
+  const unit = UNIT_PATH.exec(path);
+  if (unit) {
+    const row = facts[unit[0]];
+    if (row === undefined) return undefined;
+    const rest = path.slice(unit[0].length).replace(/^\./, '');
+    return rest ? intakeValue(row, rest) : row;
+  }
+  return intakeValue(facts, path);
+}
+
+// What code knows about a question: the intake field the rules map it to, whether the intake leaves
+// that empty, and the row it is about. Exact, so the model needn't guess them.
+/** @param {{ rulePath?: string }} item @param {{ record?: object }} context */
+export function fieldContext(item, context) {
+  const value = item.rulePath ? intakeValue(context.record, item.rulePath) : undefined;
+  return { ...(item.rulePath ? { intakePath: item.rulePath, intakeBlank: value == null || value === '' } : {}), ...entityField(item, context) };
+}
+
+export function entityField(item, context) {
+  const entity = entityOf(item, context.record);
+  return entity ? { entity } : {};
+}
+
+// A driver, vehicle or trailer fact from a row other than the field's: its entity's row, else the
+// active one. Rows a question names are sources for its whole group, so code keeps them to it.
+/** @param {string} path @param {{entity?: string}} field @param {Record<string, number>} active */
+export function otherRow(path, field, active) {
+  const row = UNIT_PATH.exec(path);
+  if (!row) return false;
+  const own = UNIT_PATH.exec(field?.entity ?? '');
+  return Number(row[2]) !== (own?.[1] === row[1] ? Number(own[2]) : (active[row[1]] ?? 0));
+}
+
+const UNIT_SAID = { drivers: 'driver', vehicles: 'vehicle', trailers: 'trailer' };
+
+/** @param {string} path */
+export function unitLabel(path) {
+  const unit = UNIT_PATH.exec(path);
+  if (!unit) return null;
+  return `${UNIT_SAID[unit[1]]} ${Number(unit[2]) + 1}`;
+}
+
+// The agent's next step for a field left: the intake field the rules need, when it is empty (code's,
+// exact), else Luna's recommendation.
+/** @param {{intakePath?: string, intakeBlank?: boolean}} field */
+export function blankFieldStep(field) {
+  if (!field?.intakePath || !field.intakeBlank) return null;
+  const unit = unitLabel(field.intakePath);
+  return `The intake leaves "${fieldInfo(field.intakePath).label}" blank${unit ? ` for ${unit}` : ''}: confirm it with the client, then add it under All client details.`;
 }
 
 // Which driver, vehicle or trailer row a question is about: its intake path's, else a vehicle whose
@@ -236,7 +302,7 @@ export function pageAnswers(snapshots, items, record) {
     let controls;
     try { controls = JSON.parse(frame?.result ?? 'null')?.[1]; } catch { controls = null; }
     for (const c of Array.isArray(controls) ? controls : []) {
-      if (!CHOICE_KINDS.has(c?.kind) || asked.has(`${c.key}|${c.label}`) || c.current == null || String(c.current).trim() === '') continue;
+      if (!isChoiceKind(c?.kind) || asked.has(`${c.key}|${c.label}`) || c.current == null || String(c.current).trim() === '') continue;
       const text = `${c.section ?? ''} ${c.label ?? ''}`;
       if (!String(c.label ?? '').trim() || neverReason({ section: c.section, label: c.label, controlKind: c.kind }) || TYPED_ID.test(text) || PAGE_LABEL_PRIVATE.test(text)) continue;
       const entry = { ...(c.section ? { section: clip(c.section, 60) } : {}), label: clip(c.label, 120), answer: clip(c.current, 60) };

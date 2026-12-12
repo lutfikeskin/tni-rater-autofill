@@ -3,8 +3,8 @@
 // Runs parallel read-only coverage reconciliation, cross-page underwriting contradiction,
 // per-field contradiction, and quote risk rubric checks in a single forward pass.
 // Strictly advisory: never mutates carrier controls, never invents facts, fails closed.
-import { AssistError, neverReason, scopedIntake, rulesSent } from './common.js';
-import { DECISIONS_MODEL, callDecisions, indexAnswers, readPredicate, extractDecisionsUsage } from './decisions.js';
+import { AssistError, neverReason, scopedIntake, rulesSent, isPersonalAuto } from './common.js';
+import { DECISIONS_MODEL, callDecisions, indexAnswers, readPredicate, extractDecisionsUsage, isObject, prob } from './decisions.js';
 import { redactionTerms } from '../plan.js';
 import { redactor } from '../usage.js';
 import { intakeNotes } from '../normalize.js';
@@ -150,15 +150,6 @@ export const RISK_LEVELS = Object.freeze([
  * @typedef {{ default?: number, coverage?: number, contradiction?: number, field?: number }} GuardianThresholds
  * @typedef {{ apiKey?: string, proxy?: { url: string, token?: string } | null, decisionsApiKey?: string, decisionsProxy?: { url: string, token?: string } | null }} GuardianConfig
  */
-
-/** @param {any} value @returns {value is Record<string, any>} */
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-
-/** @param {unknown} value @returns {number | null} */
-const prob = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null);
-
-/** @param {any} context */
-const isPersonalAuto = (context) => context?.record?.product === 'personal-auto' || String(context?.carrier ?? '').endsWith('-pa');
 
 /**
  * Normalize and redact entered carrier answers, excluding sensitive identifiers and never-list fields.

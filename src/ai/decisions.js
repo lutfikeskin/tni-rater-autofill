@@ -3,14 +3,33 @@
 // fast verification, claims-box flags, and driver-name checks.
 // Zero text generation: every answer is a typed predicate, choice, or score with probabilities.
 // Code owns exact mappings, calculations, safety gates, and agent approval.
-import { AssistError, RequestTooLarge, LEAVE, neverReason, manualOnlyReason, scopedIntake, rowsFor, entityOf, intakeValue, rulesSent } from './common.js';
-import { isLunaModel, citedSaid, citedRuleFull, restsOnClientText, notesWarnings, nameWarnings, firstNameOf, noteLines, claimsTruncated, NAME_GUESSES } from './luna.js';
+import {
+  AssistError,
+  RequestTooLarge,
+  LEAVE,
+  neverReason,
+  manualOnlyReason,
+  scopedIntake,
+  rowsFor,
+  rulesSent,
+  BATCH_SIZE,
+  isChoiceKind,
+  isPersonalAuto,
+  scopedIntakeValue,
+  fieldContext,
+  otherRow,
+  blankFieldStep,
+} from './common.js';
+import { isLunaModel, citedSaid, citedRuleFull, restsOnClientText, notesWarnings, nameWarnings } from './luna.js';
 import { sha256Hex, redactor } from '../usage.js';
-import { fieldInfo } from '../schema.js';
-import { ntlMention, intakeNotes } from '../normalize.js';
+import { MAX_NOTE_LINES, noteInput, noteEvidence } from './review-notes.js';
+import { NAME_GUESSES, namesForReview } from './review-names.js';
+import { intakeNotes } from '../normalize.js';
 import { redactionTerms } from '../plan.js';
 import { rulebookFor } from './tni-rules.js';
 
+export { MAX_NOTE_LINES };
+export { MAX_NAMES } from './review-names.js';
 export const DECISIONS_MODEL = 'gpt-6-luna';
 export const DECISIONS_API_URL = 'https://api.openai.com/v1/decisions';
 export const DECISIONS_POLICY_VERSION = 'openai-decisions-v1';
@@ -18,14 +37,8 @@ export const TIMEOUT_MS = 30_000;
 export const MAX_QUESTIONS = 400;
 export const MAX_CHOICE_OPTIONS = 255;
 export const MAX_REQUEST_CHARS = 220_000;
-export const MAX_NOTE_LINES = 20;
-export const MAX_NAMES = 20;
 
-const BATCH_SIZE = 12;
 const MAX_RULE_CHUNK = MAX_CHOICE_OPTIONS - 1; // Reserve 1 slot for 'none'.
-const KINDS = new Set(['radio', 'select', 'checkbox']);
-const UNIT_ROW = /^(drivers|vehicles|trailers)\[(\d+)\]/;
-const UNIT_SAID = { drivers: 'driver', vehicles: 'vehicle', trailers: 'trailer' };
 const BASIS_KEYS = Object.freeze(['intake_fact', 'tni_standard', 'client_text_only', 'none']);
 const BASIS_SET = new Set(BASIS_KEYS);
 const NAME_SET = new Set(NAME_GUESSES);
@@ -128,13 +141,10 @@ export const NOTE_TRAP_DETECTORS = Object.freeze([
  */
 
 /** @param {any} value @returns {value is Record<string, any>} */
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+export const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 /** @param {unknown} value @returns {number | null} */
-const prob = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null);
-
-/** @param {any} context */
-const isPersonalAuto = (context) => context?.record?.product === 'personal-auto' || String(context?.carrier ?? '').endsWith('-pa');
+export const prob = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null);
 
 /** @param {Record<string, string>} map @returns {ChoiceOption[]} */
 const choicesFromMap = (map) => Object.entries(map).map(([value, description]) => ({ value, description }));
@@ -144,49 +154,6 @@ const compactRuleDesc = (text, max = 60) => {
   const t = String(text ?? '').replace(/\s+/g, ' ').trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 };
-
-/**
- * Look up an intake path in `scopedIntake` output, where unit rows live under flat keys
- * (`facts['drivers[0]']`, `facts['vehicles[1]']`, `facts['trailers[0]']`).
- * Preserves `scopedIntake`'s redaction and identifier stripping.
- * @param {Record<string, any>} facts
- * @param {string} path
- */
-function scopedIntakeValue(facts, path) {
-  const unit = UNIT_ROW.exec(path);
-  if (unit) {
-    const row = facts[unit[0]];
-    if (row === undefined) return undefined;
-    const rest = path.slice(unit[0].length).replace(/^\./, '');
-    return rest ? intakeValue(row, rest) : row;
-  }
-  return intakeValue(facts, path);
-}
-
-/** @param {any} item @param {any} context */
-function fieldContext(item, context) {
-  const value = item.rulePath ? intakeValue(context.record, item.rulePath) : undefined;
-  const entity = entityOf(item, context.record);
-  return {
-    ...(item.rulePath ? { intakePath: item.rulePath, intakeBlank: value == null || value === '' } : {}),
-    ...(entity ? { entity } : {}),
-  };
-}
-
-/** @param {string} path @param {any} field @param {Record<string, number>} active */
-function otherRow(path, field, active) {
-  const row = UNIT_ROW.exec(path);
-  if (!row) return false;
-  const own = UNIT_ROW.exec(field?.entity ?? '');
-  return Number(row[2]) !== (own?.[1] === row[1] ? Number(own[2]) : (active[row[1]] ?? 0));
-}
-
-/** @param {any} field */
-function blankFieldStep(field) {
-  if (!field?.intakePath || !field.intakeBlank) return null;
-  const unit = UNIT_ROW.exec(field.intakePath);
-  return `The intake leaves "${fieldInfo(field.intakePath).label}" blank${unit ? ` for ${UNIT_SAID[unit[1]]} ${Number(unit[2]) + 1}` : ''}: confirm it with the client, then add it under All client details.`;
-}
 
 /** @param {any} item @param {any} fieldMeta */
 function describeField(item, fieldMeta) {
@@ -338,7 +305,7 @@ export function buildDecisionsRequest(items, context, { model = DECISIONS_MODEL 
   }
   const ids = new Set();
   for (const item of items) {
-    if (!item?.id || ids.has(item.id) || !KINDS.has(item.controlKind) || !Array.isArray(item.options) || !item.options.length
+    if (!item?.id || ids.has(item.id) || !isChoiceKind(item.controlKind) || !Array.isArray(item.options) || !item.options.length
       || item.options.length > MAX_CHOICE_OPTIONS - 1 || neverReason(item)) {
       throw new AssistError('The AI assistant can only review permitted fields with visible choices.');
     }
@@ -464,7 +431,7 @@ export function buildDecisionsRequest(items, context, { model = DECISIONS_MODEL 
  */
 function automaticChoiceAllowed(x, decisionBasis, conflictProb, t) {
   return x.applyable === true
-    && KINDS.has(x.controlKind)
+    && isChoiceKind(x.controlKind)
     && Array.isArray(x.options) && x.options.includes(x.choice)
     && !neverReason(x)
     && !manualOnlyReason(x)
@@ -852,24 +819,15 @@ export async function suggestWithDecisions(items, context, config, {
 // ---------------------------------------------------------------------------------------------
 // Claims-box / Additional Notes review (parallel predicate detectors, 0 text output)
 
-/** @param {string | null | undefined} text */
-function noteFragments(text) {
-  const lines = String(text ?? '').split(/\n|(?<=[.;!?])\s+/).map((l) => l.replace(/\s+/g, ' ').trim())
-    .filter((l) => l.length >= 2 && /\p{L}/u.test(l) && !/^(yes|no|none|n\/a)\.?$/i.test(l));
-  return [...new Set(lines)];
-}
-
 /**
  * Build an OpenAI Decisions API request for claims-box and Additional Notes classification.
  * @param {any} record
  * @param {{ redact?: (s: string) => string, today?: Date, model?: string }} [options]
  */
 export function buildDecisionsNotesRequest(record, { redact = (s) => s, today = new Date(), model = DECISIONS_MODEL } = {}) {
-  const notes = intakeNotes(record);
-  const lines = [...new Set(noteLines(notes).map(redact))];
-  if (!lines.length) return null;
-  const ids = lines.map((_, i) => `l${i}`);
-  const { ntl, gl, hasGl, ...formCoverage } = record?.coverage ?? {};
+  const input = noteInput(record, redact);
+  if (!input) return null;
+  const { ids, lines, formCoverage } = input;
 
   /** @type {DecisionQuestion[]} */
   const questions = [];
@@ -919,27 +877,12 @@ export function buildDecisionsNotesRequest(record, { redact = (s) => s, today = 
     questions,
   };
 
-  const mention = ntlMention(notes);
-  const a = record?.applicant ?? {};
-  const yearsRange = a.yearsInBusiness == null && a.yearsInBusinessRange === true;
-  const yearsUnread = a.yearsInBusiness == null && a.yearsInBusinessUnread === true;
-  // Years under own authority the reader kept as written ("6 months", "3-5"): not a number of years
-  // to compare, and not blank either; the plan leaves it to the agent (review of #664).
-  const yearsText = a.yearsInBusiness == null && typeof a.yearsExperience === 'string' ? a.yearsExperience : null;
-  const intakeYears = yearsRange || yearsUnread || yearsText != null ? null : a.yearsInBusiness ?? a.yearsExperience ?? null;
-  const inClaims = new Set(noteFragments(record?.claims?.text).map(redact));
-  const fromNotes = noteFragments(record?.notes?.text).map(redact).filter((l) => !inClaims.has(l));
-
+  const { yearsText, yearsRange, yearsUnread, ...evidence } = noteEvidence(record, input, redact);
   return {
     body,
     lines,
     ids,
-    fromNotes,
-    quoted: mention ? redact(mention).replace(/\s+/g, ' ').trim() : null,
-    quotedFragments: mention ? noteFragments(mention).map(redact) : [],
-    truncated: claimsTruncated(notes),
-    ntlSet: ntl === true,
-    intakeYears,
+    ...evidence,
     yearsText,
     yearsRange,
     yearsUnread,
@@ -1134,14 +1077,6 @@ export async function reviewNotesWithDecisions(record, config, {
 // ---------------------------------------------------------------------------------------------
 // Driver first-name check (sends first names only, bounded 3-way choice + probability threshold)
 
-/** @param {any} d */
-const mayHoldSurname = (d) => {
-  const first = String(d?.first ?? '').trim();
-  const last = String(d?.last ?? '').trim();
-  return first.includes(',') || (!last && /\s/.test(first))
-    || (Boolean(last) && firstNameOf(first)?.toLowerCase() === last.split(/\s+/)[0].replace(/[.,]+$/, '').toLowerCase());
-};
-
 /**
  * Build an OpenAI Decisions API request to classify up to 20 drivers' first names.
  * Only first names leave the computer (no last names, DOBs, licenses, or business details).
@@ -1149,13 +1084,7 @@ const mayHoldSurname = (d) => {
  * @param {{ model?: string }} [options]
  */
 export function buildDecisionsNameRequest(record, { model = DECISIONS_MODEL } = {}) {
-  /** @type {Record<string, string>} */
-  const names = {};
-  (record?.drivers ?? []).slice(0, MAX_NAMES).forEach((d, i) => {
-    if (d?.gender || mayHoldSurname(d)) return;
-    const name = firstNameOf(d?.first);
-    if (name) names[`d${i}`] = name;
-  });
+  const names = namesForReview(record);
   const ids = Object.keys(names);
   if (!ids.length) return null;
 

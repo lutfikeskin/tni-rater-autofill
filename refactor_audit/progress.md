@@ -42,6 +42,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `761be080` | Share weekly headings and ranking layout | 88,794 | 652,931 | 88,645 | 651,672 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `80bee29b` | Consolidate panel styles and remove two unused selectors | 88,763 | 652,757 | 88,614 | 651,498 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `4754ba78` | Share and separate control center styles behind one response | 88,758 | 652,728 | 88,609 | 651,469 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `15dd47d2` | Unify proposal evidence and batching, separate validation and presentation | 88,750 | 652,580 | 88,601 | 651,321 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -188,6 +189,18 @@ batch with stubbed replies, missing fields, Error and non-Error failures gave
 the same results, call counts, token totals and Markdown. Request construction
 took a median of 23.29 ms versus 30.42 ms in 19 alternating pairs after three
 warmups. No provider or external data was used.
+
+### AI review inputs
+
+The reviewers now share unit identity, blank-field guidance, eligible first
+names, redacted note lines and the evidence behind them. Both providers
+retain their original request formats. The Decisions reviewer and Guardian
+also share the object and probability checks. Comparing with the original on
+90 synthetic records matched 720 results including property order, ten prompt
+hashes across the five carriers and the shapes of 92 existing exports. Median
+time for all 720 results was 25.76 ms versus 25.28 ms over 17 alternating
+pairs after three warmups (+1.9%). Inputs include blank and explicit values,
+unread years, ranges, ambiguous surnames, multiple units and long notes.
 
 ## Earlier goal
 
