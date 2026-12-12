@@ -30,6 +30,9 @@ import {
   EXCLUDED_WORD,
   INCIDENT_NOTES,
   answerFields,
+  derivedAnswer,
+  standardAnswer,
+  needsFact,
   commuteDaysValue,
   commuteMilesValue,
   discountAnswer,
@@ -47,6 +50,7 @@ import {
   stripGlassDeductible,
   todayMmDdYyyy,
   vehicleAt,
+  vehicleChoice,
 } from '../products/personal-auto/answers.js';
 
 /** @import { CarrierAction, CarrierConfig, CarrierRule, ClientRecord } from '../../types.js' */
@@ -82,15 +86,15 @@ const MAX_UNIT_LENGTH = 6;
  */
 function geicoPaUnitNumber(r) {
   const raw = streetParts(r).unit;
-  if (!raw) return { value: null, source: 'derived', note: null };
+  if (!raw) return derivedAnswer(null);
   const { number } = unitParts(r);
   if (!number) {
-    return { value: null, source: 'fact', note: `The intake's unit "${raw.slice(0, 60)}" has no number for GEICO's Apt # box: enter it yourself.` };
+    return needsFact(`The intake's unit "${raw.slice(0, 60)}" has no number for GEICO's Apt # box: enter it yourself.`);
   }
   if (number.length > MAX_UNIT_LENGTH) {
-    return { value: null, source: 'fact', note: `The intake's unit number "${number.slice(0, 60)}" is longer than GEICO's ${MAX_UNIT_LENGTH}-character Apt # box: enter it yourself.` };
+    return needsFact(`The intake's unit number "${number.slice(0, 60)}" is longer than GEICO's ${MAX_UNIT_LENGTH}-character Apt # box: enter it yourself.`);
   }
-  return { value: number, source: 'derived', note: null };
+  return derivedAnswer(number);
 }
 /** @param {ClientRecord} r @param {number} i */
 const hasValidLicenseNumber = (r, i) => {
@@ -194,14 +198,14 @@ const PROVIDER_ALIASES = [
  */
 export function geicoProviderChoice(carrier) {
   const s = String(carrier ?? '').trim();
-  if (!s) return { value: null, source: 'fact', note: 'Current or prior auto insurance carrier is blank on the intake.' };
-  if (/^not\s+listed$/i.test(s)) return { value: 'Not Listed', source: 'derived', note: null };
+  if (!s) return needsFact('Current or prior auto insurance carrier is blank on the intake.');
+  if (/^not\s+listed$/i.test(s)) return derivedAnswer('Not Listed');
   const exact = EXACT_PROVIDER.get(normProvider(s));
-  if (exact) return { value: exact, source: 'derived', note: null };
+  if (exact) return derivedAnswer(exact);
   for (const [re, name] of PROVIDER_ALIASES) {
-    if (re.test(s)) return { value: name, source: 'derived', note: null };
+    if (re.test(s)) return derivedAnswer(name);
   }
-  return { value: 'Not Listed', source: 'standard', note: null };
+  return standardAnswer('Not Listed');
 }
 
 /**
@@ -221,63 +225,70 @@ export function geicoProviderChoice(carrier) {
  */
 export function geicoPriorYearsChoice(raw) {
   const s = String(raw ?? '').trim().toLowerCase();
-  if (!s) return { value: null, source: 'fact', note: 'Years with current auto insurer is blank on the intake.' };
-  const toYearsOption = (/** @type {number} */ yrs) => (yrs <= 0 ? 'Less than 1' : yrs >= 11 ? '11 or more' : String(yrs));
+  if (!s) return needsFact('Years with current auto insurer is blank on the intake.');
+  const unmapped = () => needsFact(`Years with current insurer "${raw}" couldn't be mapped — confirm on GEICO.`);
+  const toYearsOption = (/** @type {number} */ yrs) => {
+    if (yrs <= 0) return 'Less than 1';
+    return yrs >= 11 ? '11 or more' : String(yrs);
+  };
 
   if (/^(?:less\s+than\s+1|under\s+1|<\s*1)(?:\s*(?:years?|yrs?))?$|^0\s*(?:years?|yrs?)$/.test(s)) {
-    return { value: 'Less than 1', source: 'derived', note: null };
+    return derivedAnswer('Less than 1');
   }
   const ltMo = s.match(/^(?:less\s+than|under|<)\s*(\d+)\s*(?:months?|mos?)$/);
   if (ltMo) {
     const m = Number(ltMo[1]);
-    if (m >= 1 && m <= 12) return { value: 'Less than 1', source: 'derived', note: null };
-    return { value: null, source: 'fact', note: `Years with current insurer "${raw}" couldn't be mapped — confirm on GEICO.` };
+    if (m >= 1 && m <= 12) return derivedAnswer('Less than 1');
+    return unmapped();
   }
   const mo = s.match(/^(\d+)\s*(?:months?|mos?)$/);
   if (mo) {
     const m = Number(mo[1]);
-    if (m < 12) return { value: 'Less than 1', source: 'derived', note: null };
-    if (m % 12 === 0) return { value: toYearsOption(m / 12), source: 'derived', note: null };
-    return { value: null, source: 'fact', note: `Years with current insurer "${raw}" isn't a whole year — confirm on GEICO.` };
+    if (m < 12) return derivedAnswer('Less than 1');
+    if (m % 12 === 0) return derivedAnswer(toYearsOption(m / 12));
+    return needsFact(`Years with current insurer "${raw}" isn't a whole year — confirm on GEICO.`);
   }
   const exactYr = s.match(/^(\d+)\s*(?:years?|yrs?)?$/);
   if (exactYr) {
-    return { value: toYearsOption(Number(exactYr[1])), source: 'derived', note: null };
+    return derivedAnswer(toYearsOption(Number(exactYr[1])));
   }
-  const moRange = s.match(/^(\d+)\s*(?:months?|mos?)?\s*(?:[-–—]|to)\s*(\d+)\s*(?:months?|mos?)$/);
+  // The upper bound may be in years if the lower bound explicitly says months.
+  const moRange = s.match(/^(\d+)\s*(months?|mos?)?\s*(?:[-–—]|to)\s*(\d+)\s*(months?|mos?|years?|yrs?)$/);
   if (moRange) {
-    const lo = Number(moRange[1]);
-    const hi = Number(moRange[2]);
-    if (lo <= hi && lo < 12) {
-      return { value: 'Less than 1', source: hi < 12 ? 'derived' : 'standard', note: null };
+    const [, start, unit, end, endUnit] = moRange;
+    const years = endUnit.startsWith('y');
+    if (unit || !years) {
+      const lo = Number(start);
+      const hi = Number(end) * (years ? 12 : 1);
+      if (lo > hi || lo >= 12) return unmapped();
+      return hi < 12 ? derivedAnswer('Less than 1') : standardAnswer('Less than 1');
     }
-    return { value: null, source: 'fact', note: `Years with current insurer "${raw}" couldn't be mapped — confirm on GEICO.` };
-  }
-  const moYrRange = s.match(/^(\d+)\s*(?:months?|mos?)\s*(?:[-–—]|to)\s*(\d+)\s*(?:years?|yrs?)$/);
-  if (moYrRange) {
-    const loMo = Number(moYrRange[1]);
-    const hiYr = Number(moYrRange[2]);
-    if (loMo < 12 && hiYr * 12 >= loMo) {
-      return { value: 'Less than 1', source: hiYr * 12 < 12 ? 'derived' : 'standard', note: null };
-    }
-    return { value: null, source: 'fact', note: `Years with current insurer "${raw}" couldn't be mapped — confirm on GEICO.` };
   }
   const yrRange = s.match(/^(\d+)\s*(?:years?|yrs?)?\s*(?:[-–—]|to)\s*(\d+)\s*(?:years?|yrs?)$/);
   if (yrRange) {
     const lo = Number(yrRange[1]);
     const hi = Number(yrRange[2]);
     if (lo <= hi) {
-      return { value: toYearsOption(lo), source: 'standard', note: null };
+      return standardAnswer(toYearsOption(lo));
     }
-    return { value: null, source: 'fact', note: `Years with current insurer "${raw}" couldn't be mapped — confirm on GEICO.` };
+    return unmapped();
   }
   const openYr = s.match(/^(?:(\d+)\s*\+\s*(?:years?|yrs?)?|(?:(?:over|more\s+than)\s+|>\s*)(\d+)\s*(?:years?|yrs?)|(\d+)\s*(?:years?|yrs?)\s+or\s+more|(\d+)\s+or\s+more(?:\s*(?:years?|yrs?))?)$/);
   if (openYr) {
     const n = Number(openYr[1] ?? openYr[2] ?? openYr[3] ?? openYr[4]);
     return { value: toYearsOption(n + 1), source: n >= 11 ? 'derived' : 'standard', note: null };
   }
-  return { value: null, source: 'fact', note: `Years with current insurer "${raw}" couldn't be mapped — confirm on GEICO.` };
+  return unmapped();
 }
+
+const PRIOR_BI_CHOICES = /** @type {const} */ ([
+  [/^\$?25k?\/\$?50k?$/i, '$25,000/$50,000'],
+  [/^\$?50k?\/\$?100k?$/i, '$50,000/$100,000'],
+  [/^\$?100k?\/\$?200k?$/i, '$100,000/$200,000'],
+  [/^\$?100k?\/\$?300k?$/i, '$100,000/$300,000'],
+  [/^\$?300k?\/\$?300k?$/i, '$300,000/$300,000'],
+  [/^\$?(?:250k?\/\$?500k?|500k?\s*csl|750k?\s*csl|1,?000,?000\s*csl)$/i, '$250,000/$500,000 or higher'],
+]);
 
 // Options excluded when picking the lowest Current BI limit for intake "State Minimum" /
 // "State Minimum or less" if GEICO does not list a "State Minimum" option.
@@ -296,7 +307,7 @@ const PRIOR_BI_STATE_MIN_NOT = "^(?:please\\s+select|select|choose|(?:i(?:['’]
  */
 export function geicoPriorBiChoice(limit) {
   const s = String(limit ?? '').trim();
-  if (!s) return { kind: 'choice', value: null, source: 'fact', note: 'Current bodily injury limits are blank on the intake.' };
+  if (!s) return { kind: 'choice', ...needsFact('Current bodily injury limits are blank on the intake.') };
   if (/^state\s*min/i.test(s)) {
     return {
       kind: 'pick-not',
@@ -305,15 +316,9 @@ export function geicoPriorBiChoice(limit) {
       note: null,
     };
   }
-  if (/^\$?25k?\/\$?50k?$/i.test(s)) return { kind: 'choice', value: '$25,000/$50,000', source: 'derived', note: null };
-  if (/^\$?50k?\/\$?100k?$/i.test(s)) return { kind: 'choice', value: '$50,000/$100,000', source: 'derived', note: null };
-  if (/^\$?100k?\/\$?200k?$/i.test(s)) return { kind: 'choice', value: '$100,000/$200,000', source: 'derived', note: null };
-  if (/^\$?100k?\/\$?300k?$/i.test(s)) return { kind: 'choice', value: '$100,000/$300,000', source: 'derived', note: null };
-  if (/^\$?300k?\/\$?300k?$/i.test(s)) return { kind: 'choice', value: '$300,000/$300,000', source: 'derived', note: null };
-  if (/^\$?(?:250k?\/\$?500k?|500k?\s*csl|750k?\s*csl|1,?000,?000\s*csl)$/i.test(s)) {
-    return { kind: 'choice', value: '$250,000/$500,000 or higher', source: 'derived', note: null };
-  }
-  return { kind: 'choice', value: null, source: 'fact', note: `Current BI limit "${s}" doesn't map unambiguously to GEICO's split limits — confirm on screen.` };
+  const match = PRIOR_BI_CHOICES.find(([pattern]) => pattern.test(s));
+  if (match) return { kind: 'choice', ...derivedAnswer(match[1]) };
+  return { kind: 'choice', ...needsFact(`Current BI limit "${s}" doesn't map unambiguously to GEICO's split limits — confirm on screen.`) };
 }
 
 /**
@@ -326,16 +331,16 @@ export function geicoPriorBiChoice(limit) {
 export function hadInsuranceLast30Days(exp, today = new Date()) {
   const s = String(exp ?? '').trim();
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (!m) return { value: null, source: 'fact', note: 'Confirm whether the client had auto insurance within the last 30 days.' };
+  if (!m) return needsFact('Confirm whether the client had auto insurance within the last 30 days.');
   const mo = Number(m[1]), da = Number(m[2]), yr = Number(m[3]);
   const expUtc = new Date(Date.UTC(yr, mo - 1, da));
   if (expUtc.getUTCFullYear() !== yr || expUtc.getUTCMonth() !== mo - 1 || expUtc.getUTCDate() !== da) {
-    return { value: null, source: 'fact', note: `Prior expiration "${s}" is not a valid calendar date — confirm last-30-days coverage.` };
+    return needsFact(`Prior expiration "${s}" is not a valid calendar date — confirm last-30-days coverage.`);
   }
   const nowUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   const diffDays = Math.round((nowUtc - expUtc.getTime()) / 86_400_000);
-  if (diffDays < 0) return { value: null, source: 'fact', note: `Prior expiration "${s}" is in the future while currently insured is No — confirm last-30-days coverage.` };
-  return { value: diffDays <= 30 ? 'Yes' : 'No', source: 'derived', note: null };
+  if (diffDays < 0) return needsFact(`Prior expiration "${s}" is in the future while currently insured is No — confirm last-30-days coverage.`);
+  return derivedAnswer(diffDays <= 30 ? 'Yes' : 'No');
 }
 
 /**
@@ -351,14 +356,14 @@ export function hadInsuranceLast30Days(exp, today = new Date()) {
  */
 export function policyExpiration(exp, today = new Date()) {
   const s = String(exp ?? '').trim();
-  if (!s) return { value: null, source: 'fact', note: 'The intake has no expiration date for the current policy: enter it yourself (GEICO needs the full date).' };
+  if (!s) return needsFact('The intake has no expiration date for the current policy: enter it yourself (GEICO needs the full date).');
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   const at = m ? new Date(Date.UTC(Number(m[3]), Number(m[1]) - 1, Number(m[2]))) : null;
   if (!m || !at || at.getUTCMonth() !== Number(m[1]) - 1 || at.getUTCDate() !== Number(m[2])) {
-    return { value: null, source: 'fact', note: `The intake's expiration "${s.slice(0, 40)}" isn't a full date: enter the day, month and year the current policy expires yourself.` };
+    return needsFact(`The intake's expiration "${s.slice(0, 40)}" isn't a full date: enter the day, month and year the current policy expires yourself.`);
   }
   if (at.getTime() < Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) {
-    return { value: null, source: 'fact', note: `The intake's expiration ${s} has already passed, though the client is currently insured: enter the current policy's expiration yourself.` };
+    return needsFact(`The intake's expiration ${s} has already passed, though the client is currently insured: enter the current policy's expiration yourself.`);
   }
   return { value: s, source: 'intake', note: null };
 }
@@ -376,19 +381,19 @@ export function policyExpiration(exp, today = new Date()) {
  */
 export function geicoOwnershipLength(v, today = new Date()) {
   const s = String(v?.ownedFor ?? '').trim();
-  if (!s) return { value: null, source: 'fact', note: 'Length of vehicle ownership is blank on the intake.' };
-  if (/^not\s+yet\s+purchased$/i.test(s)) return { value: 'Not yet purchased', source: 'derived', note: null };
+  if (!s) return needsFact('Length of vehicle ownership is blank on the intake.');
+  if (/^not\s+yet\s+purchased$/i.test(s)) return derivedAnswer('Not yet purchased');
   if (/^(?:less\s+than|under|<)\s*[12]\s*months?$/i.test(s) || /^1\s*month$/i.test(s)) {
-    return { value: 'Less than 2 months', source: 'derived', note: null };
+    return derivedAnswer('Less than 2 months');
   }
   if (/^(?:2\s*months?\s*(?:-|to)\s*2\s*years?|6\s*months?\s*(?:-|to)\s*[12]\s*years?|1(?:\s*years?)?\s*(?:-|to)\s*2\s*years?)$/i.test(s)) {
-    return { value: '2 months to 2 years', source: 'derived', note: null };
+    return derivedAnswer('2 months to 2 years');
   }
   if (/^(?:[23]\s*(?:years?)?\s*(?:-|to)\s*(?:5|10)\s*years?|5\s*(?:years?)?\s*(?:-|to)\s*10\s*years?)$/i.test(s)) {
-    return { value: '2 to 10 years', source: 'derived', note: null };
+    return derivedAnswer('2 to 10 years');
   }
   if (/^10(?:\+|\s+or\s+more)\s*years?$/i.test(s)) {
-    return { value: '10 or more years', source: 'derived', note: null };
+    return derivedAnswer('10 or more years');
   }
   if (/^3\+\s*years?$/i.test(s)) {
     const under10 = Number.isFinite(v?.year) && (today.getFullYear() - Number(v.year)) < 10;
@@ -397,19 +402,19 @@ export function geicoOwnershipLength(v, today = new Date()) {
   const exactMo = s.match(/^(\d+)\s*(?:months?|mos?)$/i);
   if (exactMo) {
     const m = Number(exactMo[1]);
-    if (m >= 0 && m < 2) return { value: 'Less than 2 months', source: 'derived', note: null };
-    if (m >= 2 && m < 24) return { value: '2 months to 2 years', source: 'derived', note: null };
-    if (m > 24 && m < 120) return { value: '2 to 10 years', source: 'derived', note: null };
-    if (m >= 120) return { value: '10 or more years', source: 'derived', note: null };
+    if (m >= 0 && m < 2) return derivedAnswer('Less than 2 months');
+    if (m >= 2 && m < 24) return derivedAnswer('2 months to 2 years');
+    if (m > 24 && m < 120) return derivedAnswer('2 to 10 years');
+    if (m >= 120) return derivedAnswer('10 or more years');
   }
   const exactYr = s.match(/^(\d+)\s*(?:years?|yrs?)$/i);
   if (exactYr) {
     const y = Number(exactYr[1]);
-    if (y === 1) return { value: '2 months to 2 years', source: 'derived', note: null };
-    if (y >= 3 && y < 10) return { value: '2 to 10 years', source: 'derived', note: null };
-    if (y >= 10) return { value: '10 or more years', source: 'derived', note: null };
+    if (y === 1) return derivedAnswer('2 months to 2 years');
+    if (y >= 3 && y < 10) return derivedAnswer('2 to 10 years');
+    if (y >= 10) return derivedAnswer('10 or more years');
   }
-  return { value: null, source: 'fact', note: `Length of ownership "${s}" straddles GEICO's purchase-date buckets — pick the right option.` };
+  return needsFact(`Length of ownership "${s}" straddles GEICO's purchase-date buckets — pick the right option.`);
 }
 
 /**
@@ -476,9 +481,9 @@ function geicoRelationshipChoice(relation, row) {
     };
   }
   if (rel && !/^insured$/i.test(rel)) {
-    return { value: rel, source: 'derived', note: null };
+    return derivedAnswer(rel);
   }
-  return { value: null, source: 'fact', note: `Driver ${row}: confirm relationship to insured.` };
+  return needsFact(`Driver ${row}: confirm relationship to insured.`);
 }
 
 /**
@@ -489,14 +494,14 @@ function geicoRelationshipChoice(relation, row) {
  */
 export function geicoEducationChoice(edu) {
   const s = String(edu ?? '').trim();
-  if (!s) return { value: null, source: 'fact', note: 'Education level is blank on the intake.' };
-  if (/^no high school diploma/i.test(s)) return { value: 'Less than High School', source: 'derived', note: null };
-  if (/^high school diploma/i.test(s)) return { value: 'High School', source: 'derived', note: null };
-  if (/^associate'?s?\s+degree$/i.test(s)) return { value: 'Associate', source: 'derived', note: null };
-  if (/^bachelor'?s?\s+degree$/i.test(s)) return { value: 'Bachelors', source: 'derived', note: null };
-  if (/^master'?s?\s+degree$/i.test(s)) return { value: 'Masters', source: 'derived', note: null };
-  if (/^ph\.?d\.?$/i.test(s)) return { value: 'PhD', source: 'derived', note: null };
-  return { value: null, source: 'fact', note: `Education "${s}" has no exact GEICO option — confirm Education Level.` };
+  if (!s) return needsFact('Education level is blank on the intake.');
+  if (/^no high school diploma/i.test(s)) return derivedAnswer('Less than High School');
+  if (/^high school diploma/i.test(s)) return derivedAnswer('High School');
+  if (/^associate'?s?\s+degree$/i.test(s)) return derivedAnswer('Associate');
+  if (/^bachelor'?s?\s+degree$/i.test(s)) return derivedAnswer('Bachelors');
+  if (/^master'?s?\s+degree$/i.test(s)) return derivedAnswer('Masters');
+  if (/^ph\.?d\.?$/i.test(s)) return derivedAnswer('PhD');
+  return needsFact(`Education "${s}" has no exact GEICO option — confirm Education Level.`);
 }
 
 /**
@@ -509,18 +514,18 @@ export function geicoEducationChoice(edu) {
  */
 export function geicoEmploymentChoice(occ) {
   const s = String(occ ?? '').trim();
-  if (!s) return { value: null, source: 'fact', note: 'Occupation is blank on the intake — confirm Employment Status.' };
+  if (!s) return needsFact('Occupation is blank on the intake — confirm Employment Status.');
   const nonEmp = parseNonEmployedCategory(s);
-  if (nonEmp === 'student') return { value: 'I am a Full Time Student', source: 'derived', note: null };
-  if (nonEmp === 'homemaker') return { value: 'I am Currently a Homemaker', source: 'derived', note: null };
-  if (nonEmp === 'unemployed') return { value: 'Not Currently Employed', source: 'derived', note: null };
+  if (nonEmp === 'student') return derivedAnswer('I am a Full Time Student');
+  if (nonEmp === 'homemaker') return derivedAnswer('I am Currently a Homemaker');
+  if (nonEmp === 'unemployed') return derivedAnswer('Not Currently Employed');
   if (nonEmp === 'retired') {
-    if (MILITARY_GOV_WORDS.test(s)) return { value: null, source: 'fact', note: `Occupation "${s}" mentions military/government — confirm Employment Status.` };
-    return { value: 'Retired Private Company/Organization or Self Employed', source: 'derived', note: null };
+    if (MILITARY_GOV_WORDS.test(s)) return needsFact(`Occupation "${s}" mentions military/government — confirm Employment Status.`);
+    return derivedAnswer('Retired Private Company/Organization or Self Employed');
   }
-  if (nonEmp === 'disabled') return { value: null, source: 'fact', note: `Occupation is "${s}" (no Disabled option on GEICO) — confirm Employment Status.` };
-  if (MILITARY_GOV_WORDS.test(s)) return { value: null, source: 'fact', note: `Occupation "${s}" mentions military/government — confirm Employment Status.` };
-  return { value: 'A Private Company/Organization or Self Employed', source: 'derived', note: null };
+  if (nonEmp === 'disabled') return needsFact(`Occupation is "${s}" (no Disabled option on GEICO) — confirm Employment Status.`);
+  if (MILITARY_GOV_WORDS.test(s)) return needsFact(`Occupation "${s}" mentions military/government — confirm Employment Status.`);
+  return derivedAnswer('A Private Company/Organization or Self Employed');
 }
 
 /**
@@ -568,16 +573,16 @@ function driverAge({ dobMonth, dobDay, dobYear }, today) {
  */
 export function substantialLicenseHistory(d, today = new Date()) {
   const evidence = licenseEvidence(d, 'U.S. license history.');
-  if (typeof evidence === 'string') return { value: null, source: 'fact', note: evidence };
+  if (typeof evidence === 'string') return needsFact(evidence);
   const { dobYear, licensed: yr } = evidence;
   const age = driverAge(evidence, today);
   // GEICO asks "licensed in the U.S. before turning X?" where X = age - 3 (checking >= 3 yrs licensed).
   const thresholdAge = age - 3;
-  if (thresholdAge <= 0) return { value: null, source: 'fact', note: 'Confirm U.S. license history.' };
+  if (thresholdAge <= 0) return needsFact('Confirm U.S. license history.');
   const turnYear = dobYear + thresholdAge;
-  if (yr < turnYear) return { value: 'Yes', source: 'derived', note: null };
-  if (yr > turnYear) return { value: 'No', source: 'derived', note: null };
-  return { value: null, source: 'fact', note: `Year licensed (${yr}) falls in the boundary year for age ${thresholdAge} — confirm U.S. license history.` };
+  if (yr < turnYear) return derivedAnswer('Yes');
+  if (yr > turnYear) return derivedAnswer('No');
+  return needsFact(`Year licensed (${yr}) falls in the boundary year for age ${thresholdAge} — confirm U.S. license history.`);
 }
 
 /**
@@ -592,17 +597,17 @@ export function substantialLicenseHistory(d, today = new Date()) {
  */
 export function geicoAgeFirstLicensed(d, today = new Date()) {
   const evidence = licenseEvidence(d, 'age first licensed in the U.S.');
-  if (typeof evidence === 'string') return { value: null, source: 'fact', note: evidence };
+  if (typeof evidence === 'string') return needsFact(evidence);
   const { dobMonth, dobDay, dobYear, licensed } = evidence;
   if (dobMonth < 1 || dobMonth > 12 || dobDay < 1 || dobDay > 31 || dobYear < 1900) {
-    return { value: null, source: 'fact', note: 'Date of birth is invalid — confirm age first licensed in the U.S.' };
+    return needsFact('Date of birth is invalid — confirm age first licensed in the U.S.');
   }
   const currentAge = driverAge(evidence, today);
   const age = licensed === today.getFullYear() ? currentAge : licensed - dobYear;
   if (!Number.isInteger(age) || age < 14 || age > currentAge) {
-    return { value: null, source: 'fact', note: `Calculated age first licensed (${age}) is out of range — confirm on GEICO.` };
+    return needsFact(`Calculated age first licensed (${age}) is out of range — confirm on GEICO.`);
   }
-  return { value: String(age), source: 'standard', note: null };
+  return standardAnswer(String(age));
 }
 
 /**
@@ -629,15 +634,15 @@ function isFullCoverageVehicle(r, i) {
  */
 function geicoVehicleDeductible(r, i, field) {
   const res = resolveVehicleDeductible(r, i, field);
-  if (res.kind === 'ignore') return { value: null, source: /** @type {const} */ ('derived'), note: null, ignore: true };
-  if (res.kind === 'none') return { value: 'I decline', source: /** @type {const} */ ('derived'), note: null, ignore: false };
-  if (res.kind === 'missing') return { value: null, source: /** @type {const} */ ('fact'), note: res.note, ignore: false };
+  if (res.kind === 'ignore') return { ...derivedAnswer(null), ignore: true };
+  if (res.kind === 'none') return { ...derivedAnswer('I decline'), ignore: false };
+  if (res.kind === 'missing') return { ...needsFact(res.note), ignore: false };
   const base = stripGlassDeductible(res.raw);
   if (base && GEICO_DEDUCTIBLES.has(base)) {
-    return { value: `${base} deductible`, source: /** @type {const} */ ('derived'), note: null, ignore: false };
+    return { ...derivedAnswer(`${base} deductible`), ignore: false };
   }
   const label = field === 'compDeductible' ? 'Comprehensive' : 'Collision';
-  return { value: null, source: /** @type {const} */ ('fact'), note: `Vehicle ${i + 1}: ${label} deductible "${res.raw}" isn't offered on GEICO — pick a deductible.`, ignore: false };
+  return { ...needsFact(`Vehicle ${i + 1}: ${label} deductible "${res.raw}" isn't offered on GEICO — pick a deductible.`), ignore: false };
 }
 
 /** @returns {CarrierRule[]} */
@@ -865,21 +870,9 @@ function vehicleColumnRules(i) {
       name: `Vehicle ${row}: VIN`, path: `vehicles[${i}].vin`,
       ignore: (r) => missing(r) || !hasVin(r),
     },
-    {
-      concept: 'vehicle.year', steps: [VEHICLES], field: 'GiveYear', row,
-      name: `Vehicle ${row}: year`, path: `vehicles[${i}].year`, kind: 'choice',
-      ignore: (r) => missing(r) || hasVin(r),
-    },
-    {
-      concept: 'vehicle.make', steps: [VEHICLES], field: 'GiveMake', row,
-      name: `Vehicle ${row}: make`, path: `vehicles[${i}].make`, kind: 'choice',
-      ignore: (r) => missing(r) || hasVin(r),
-    },
-    {
-      concept: 'vehicle.model', steps: [VEHICLES], field: 'GiveModel', row,
-      name: `Vehicle ${row}: model`, path: `vehicles[${i}].model`, kind: 'choice',
-      ignore: (r) => missing(r) || hasVin(r),
-    },
+    vehicleChoice(i, VEHICLES, 'year', { field: 'GiveYear', row }),
+    vehicleChoice(i, VEHICLES, 'make', { field: 'GiveMake', row }),
+    vehicleChoice(i, VEHICLES, 'model', { field: 'GiveModel', row }),
     agentChoice(
       'vehicle.safety-features',
       'YesNoAntiLockBrakes',

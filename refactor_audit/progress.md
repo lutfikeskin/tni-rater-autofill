@@ -54,6 +54,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `54a44db1` | Freeze 18 carrier cases while keeping both original checks | 88,680 | 651,811 | 88,531 | 650,552 | 2,999 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `4e2f2b32` | Enforce the additional freeze and publish the carrier mapping | 88,680 | 651,811 | 88,531 | 650,552 | 2,999 passed, frozen check, types, lint, skill drift passed |
 | `d3fa268c` | Apply approved carrier test replacements | 88,680 | 651,811 | 88,531 | 650,552 | 2,998 passed, frozen check, types, lint, skill drift passed |
+| `427e9708` | Track private rule ownership in fingerprints and field rename reports | 88,691 | 651,886 | 88,542 | 650,627 | 2,998 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -327,6 +328,23 @@ cost 27% extra for one field, so only requested fields are parsed for aliases.
 Across 25 alternating pairs after six warmups the final median changes were
 −2.7%, −66.2% and −94.8% for one, five and 50 requests respectively.
 101 targeted Node and 18 carrier replacement cases passed.
+
+### Personal-auto answer simplification
+
+Both carriers retain separate controls, evidence and wording. The shared
+constructors keep a derived answer distinct from a recorded standard and an
+unresolved client fact. The same vehicle year, make and model rule now takes
+the carrier locator. Progressive's deductible proposal uses the shared
+resolver's existing raw value, source, note and missing-row flag. GEICO's
+prior-limit table preserves the six ordered matchers and their exact labels.
+
+The original and revised modules agreed on 16,604 separate input cases across
+duration wording, coverage limits, carriers, occupations, education, ownership
+and dates. Both carrier configurations matched across 618 rules, 162 plans,
+587 license evidence pairs and both lookup reports. Median changes in plan
+building, control assignment and report resolution were +0.22%, +0.02% and
++0.40% on GEICO PA and +1.24%, +1.74% and +0.69% on Progressive PA over 13
+alternating pairs. All 19 targeted provenance and fingerprint checks passed.
 
 ## Earlier goal
 

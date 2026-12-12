@@ -5,7 +5,7 @@
 
 import { STATES } from '../../states.js';
 
-/** @import { ClientRecord } from '../../../types.js' */
+/** @import { ClientRecord, CarrierRule } from '../../../types.js' */
 
 /** Notes mentioning rideshare (TNC) or app-based food/package delivery. */
 export const RIDESHARE_OR_DELIVERY = /\b(uber|lyft|rideshare|ride[\s-]*share|tnc|doordash|door\s*dash|instacart|grubhub|ubereats|uber\s*eats|postmates|shipt|spark\s*driver|amazon\s*flex|delivery)\b/i;
@@ -112,6 +112,24 @@ export const orderedDrivers = (r) => {
  */
 export const driverAt = (r, i) => orderedDrivers(r)[i] ?? null;
 
+// These constructors record the decision made by the calling rule. In particular,
+// a missing value does not imply a standard, and a false value can be evidence.
+
+/** @template {string | number | boolean | null} T @param {T} value */
+export function derivedAnswer(value) {
+  return { value, source: /** @type {const} */ ('derived'), note: null };
+}
+
+/** @template {string | number | boolean} T @param {T} value */
+export function standardAnswer(value) {
+  return { value, source: /** @type {const} */ ('standard'), note: null };
+}
+
+/** @param {string | null} note */
+export function needsFact(note) {
+  return { value: null, source: /** @type {const} */ ('fact'), note };
+}
+
 /**
  * A single resolver owns the value, provenance and message for a rule.
  * Keep each read lazy. A later plan may use a different intake or edited row.
@@ -146,6 +164,30 @@ export function discountAnswer(readBox) {
  * @returns {any}
  */
 export const vehicleAt = (r, i) => r?.vehicles?.[i] ?? null;
+
+/**
+ * Year, make and model are selected by hand only when VIN decoding cannot run.
+ * The two pages address their controls differently, but use the same intake row.
+ * @param {number} i
+ * @param {string} step
+ * @param {'year' | 'make' | 'model'} part
+ * @param {{field: string, row: number} | {selector: string}} control
+ * @returns {CarrierRule}
+ */
+export function vehicleChoice(i, step, part, control) {
+  return {
+    concept: `vehicle.${part}`,
+    steps: [step],
+    ...control,
+    name: `Vehicle ${i + 1}: ${part}`,
+    path: `vehicles[${i}].${part}`,
+    kind: 'choice',
+    ignore: (r) => {
+      const vehicle = vehicleAt(r, i);
+      return !vehicle || !!vehicle.vin;
+    },
+  };
+}
 
 /**
  * General personal-auto rule: when a driver or named insured has a second name in `first` and no
@@ -247,12 +289,12 @@ export function addressMonths(text) {
  * @returns {{ value: 'Yes' | 'No' | null, source: 'derived' | 'standard' | 'fact', note: string | null }}
  */
 export function recentlyMoved(r) {
-  if (r?.residence?.priorAddress) return { value: 'Yes', source: 'derived', note: null };
+  if (r?.residence?.priorAddress) return derivedAnswer('Yes');
   const raw = r?.residence?.timeAtAddress;
-  if (!raw) return { value: 'No', source: 'standard', note: null };
+  if (!raw) return standardAnswer('No');
   const months = addressMonths(raw);
-  if (months == null) return { value: null, source: 'fact', note: `Time at address "${raw}" isn't clear: confirm whether the insured moved in the last 2 months.` };
-  return { value: months < 2 ? 'Yes' : 'No', source: 'derived', note: null };
+  if (months == null) return needsFact(`Time at address "${raw}" isn't clear: confirm whether the insured moved in the last 2 months.`);
+  return derivedAnswer(months < 2 ? 'Yes' : 'No');
 }
 
 /**

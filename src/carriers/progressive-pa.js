@@ -25,6 +25,9 @@ import {
   SR22_NOTES,
   MILITARY_NOTES,
   answerFields,
+  derivedAnswer,
+  standardAnswer,
+  needsFact,
   commuteDaysValue,
   commuteMilesValue,
   dashedPhone,
@@ -45,6 +48,7 @@ import {
   stateFullName,
   todayMmDdYyyy,
   vehicleAt,
+  vehicleChoice,
 } from '../products/personal-auto/answers.js';
 
 /** @import { CarrierAction, CarrierConfig, CarrierRule, ClientRecord } from '../../types.js' */
@@ -85,12 +89,12 @@ const PROGRESSIVE_NON_EMPLOYED = {
 /** Map intake vehicle ownership duration to Progressive PA's 6 options (D7). @param {string | null | undefined} ownedFor */
 function ownershipBucket(ownedFor) {
   const s = String(ownedFor ?? '').trim();
-  if (!s) return { value: null, source: /** @type {const} */ ('fact'), note: 'Length of vehicle ownership is blank on the intake.' };
-  if (/^less than 6 months$/i.test(s)) return { value: 'At least 1 month but less than 6 months', source: /** @type {const} */ ('standard'), note: null };
-  if (/^6 months\s*-\s*1 year$/i.test(s)) return { value: 'At least 6 months but less than 1 year', source: /** @type {const} */ ('derived'), note: null };
-  if (/^1 year\s*-\s*3 years$/i.test(s)) return { value: 'At least 1 year but less than 3 years', source: /** @type {const} */ ('derived'), note: null };
-  if (/^3\+?\s*years$/i.test(s)) return { value: 'At least 3 years but less than 5 years', source: /** @type {const} */ ('standard'), note: null };
-  return { value: null, source: /** @type {const} */ ('fact'), note: `Length of ownership "${s}" didn't match Progressive's options.` };
+  if (!s) return needsFact('Length of vehicle ownership is blank on the intake.');
+  if (/^less than 6 months$/i.test(s)) return standardAnswer('At least 1 month but less than 6 months');
+  if (/^6 months\s*-\s*1 year$/i.test(s)) return derivedAnswer('At least 6 months but less than 1 year');
+  if (/^1 year\s*-\s*3 years$/i.test(s)) return derivedAnswer('At least 1 year but less than 3 years');
+  if (/^3\+?\s*years$/i.test(s)) return standardAnswer('At least 3 years but less than 5 years');
+  return needsFact(`Length of ownership "${s}" didn't match Progressive's options.`);
 }
 
 /** Map intake vehicle use to Progressive PA's options. @param {string | null | undefined} use */
@@ -259,10 +263,7 @@ const UM_BI_CONTROLS = /** @type {const} */ ([
 /** @param {ClientRecord} r @param {number} i @param {'compDeductible' | 'collDeductible'} field */
 function vehicleDeductible(r, i, field) {
   const d = resolveVehicleDeductible(r, i, field);
-  if (d.kind === 'ignore') return { value: null, source: d.source, note: null, ignore: true };
-  if (d.kind === 'none') return { value: 'None', source: d.source, note: null, ignore: false };
-  if (d.kind === 'amount') return { value: d.raw, source: d.source, note: null, ignore: false };
-  return { value: null, source: d.source, note: d.note, ignore: false };
+  return { value: d.raw, source: d.source, note: d.note, ignore: d.kind === 'ignore' };
 }
 
 const NI = 'NamedInsured_Embedded_Questions_List_';
@@ -393,9 +394,9 @@ function productVehicleRules(i) {
       },
     },
     { concept: 'vehicle.vin', steps: ['Products'], selector: `${p}Vin`, name: `Vehicle ${i + 1}: VIN`, path: `vehicles[${i}].vin`, ignore: (r) => !vehicleAt(r, i)?.vin },
-    { concept: 'vehicle.year', steps: ['Products'], selector: `select${p}Year`, name: `Vehicle ${i + 1}: year`, path: `vehicles[${i}].year`, kind: 'choice', ignore: (r) => missing(r) || !!vehicleAt(r, i)?.vin },
-    { concept: 'vehicle.make', steps: ['Products'], selector: `select${p}Make`, name: `Vehicle ${i + 1}: make`, path: `vehicles[${i}].make`, kind: 'choice', ignore: (r) => missing(r) || !!vehicleAt(r, i)?.vin },
-    { concept: 'vehicle.model', steps: ['Products'], selector: `select${p}Model`, name: `Vehicle ${i + 1}: model`, path: `vehicles[${i}].model`, kind: 'choice', ignore: (r) => missing(r) || !!vehicleAt(r, i)?.vin },
+    vehicleChoice(i, 'Products', 'year', { selector: `select${p}Year` }),
+    vehicleChoice(i, 'Products', 'make', { selector: `select${p}Make` }),
+    vehicleChoice(i, 'Products', 'model', { selector: `select${p}Model` }),
     leaveAlone(
       'vehicle.type',
       `select${p}BodyStyle`,
