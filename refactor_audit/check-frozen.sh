@@ -113,3 +113,7 @@ shasum -a 256 -c --quiet refactor_audit/carrier-retained.sha256
 git diff --exit-code --stat f923499111e0f0464c483d9110fba65a4f2435ff -- \
   tests/replacement/rule-modules.test.js refactor_audit/module-checks.sha256
 shasum -a 256 -c --quiet refactor_audit/module-checks.sha256
+
+# Additive guards for extracted plan, usage and server modules.
+echo "71de3284ba2b53bfa3c051dfcfe4adde3096c8aa23f292d00d94fe3d730a7f5f  refactor_audit/module-boundaries.sha256" | shasum -a 256 -c --quiet
+shasum -a 256 -c --quiet refactor_audit/module-boundaries.sha256

@@ -151,6 +151,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `c9269aca` | Isolate quote state, fill options and status models | 89,641 | 660,993 | 89,492 | 659,734 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `e3f6cb52` | Compose quote workflow controllers | 89,771 | 662,008 | 89,622 | 660,749 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `f042f75a` | Separate manual fill and report actions | 89,934 | 663,077 | 89,785 | 661,818 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `7a1ac87b` | Propose panel and injected script reader checks only | 89,934 | 663,077 | 89,785 | 661,818 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1194,6 +1195,18 @@ The fill entry retains unconditional recorder injection, timeout accounting and 
 The [panel composition mapping](test_mapping_wiring.md) and [recorder and trace mapping](test_mapping_injected.md) are proposals only. The exact diffs are ordered because two readers are shared. No test, mock or production file changes in this checkpoint.
 
 A separate checkout with both proposed changes and the module drafts measured 612 tracked production files, 90,039 lines and 662,816 tokens. Its largest file was 497 lines. The static JS, JSX and CSS dependency scan found no cycle. The single computed import from the verification doctor goes to scripts/lib/package.mjs, which has no return path. All 1,612 baseline named exports were present, including 121 behind star exports checked at runtime. Original route literals, flags, environment keys, manifest, managed schema and package scripts were retained. The rule fingerprint file list now covers the additional modules. These draft results do not count as a completed Phase 4 or as a reduction.
+
+### Preflight of the separate draft
+
+Used the checked-in synthetic sample PDF and 20 synthetic quote sessions in two local copies. The original and draft benchmark CLI runs saved identical 60-row results, excluding the generated timestamp. The fixed-date normalized record, the full set of carrier plans and the benchmark result also matched. Median time per operation across 21 paired runs changed by +0.2% for normalization, −0.8% for plan generation and +0.3% for replay. On an 80-input synthetic page the recorder poll changed by +0.97% and reinjection by −0.29%, with identical messages. These results describe the separate combined draft and will need checking against the resulting branch once the proposed edits are approved.
+
+The approved panel parts patch is still the final applied test change. A disposable index verified the proposed layers, including the old hashes, exact patch contents and new hashes in sequence. The mock would add one formatted line and eight tokens in the raw measurement, excluded with the other five frozen mocks in the same way on both sides.
+
+### Protect dependencies of split modules
+
+A fresh reviewer inspected the full branch diff and both pending drafts, including 400 matching synthetic carrier plans, and identified gaps in the old entry-only checks. Added two tests without changing any existing case. The first enforces the same three commercial product imports across both entries and the complete plan and usage subtrees. The second follows server imports and re-exports from index.mjs through the files installed at their Docker runtime paths. Both tests passed on original production at `0f826521`, the current branch and the separate draft. In a disposable copy the first caught an additional commercial re-export under plan and the second caught an omitted service/schema.mjs COPY. Their own SHA-256 manifest is now pinned.
+
+The review also identified packaging provenance for the proposed builder and Windows separators in the pending timeout reader. The former belongs with the build change. The proposed test bytes have not been altered.
 
 ## Earlier goal
 
