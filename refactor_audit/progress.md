@@ -114,6 +114,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `35387122` | Separate evaluation modules and keep original CLI imports | 89,088 | 656,623 | 88,939 | 655,364 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `492d6e34` | Share personal auto field reads and vehicle answers | 89,067 | 656,451 | 88,918 | 655,192 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `20a6ecc7` | Separate personal auto field access, drivers, vehicles and policy assembly | 89,091 | 656,717 | 88,942 | 655,458 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `174dc362` | Share control center formatting, labels and action status | 89,034 | 656,319 | 88,885 | 655,060 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -733,6 +734,14 @@ escaping, filter changes, action confirmation and cancellation. It matched
 DOM output and API requests. No uploaded customer data or real actions were
 used. The previous inactive-window failure was isolated to the Dock timer
 as recorded above.
+
+The shared presentation step removed 57 lines and 398 tokens after
+counting the new formatter and route. The terminal split keeps screen
+state, keyboard handling and the public exports in `tui-view.mjs`. Shared
+drawing primitives and table layout now support five view modules. The
+split matched all 312 screen and keyboard comparisons. The original
+presentation annotations moved with their uses (104 occurrences of
+`any` across both presentation trees before and after, none added).
 
 ## Earlier goal
 
