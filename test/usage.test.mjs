@@ -150,7 +150,9 @@ test('a fill_field says when its answer read the agent\'s correction, and the pa
   assert.ok(core.includes('onPlanEdits((record) => (state.intake?.record === record ? [...(state.intake.agentEdited ?? []), ...(state.intake.agentDerived ?? [])] : []));'));
   // CodeRabbit on #480: a value recomputed from the correction (claims box → any claims) counts, and
   // a TNI standard never does.
-  const recordJs = fs.readFileSync(new URL('../sidepanel/panel/record.js', import.meta.url), 'utf8');
+  const client = new URL('../sidepanel/panel/record/client.js', import.meta.url);
+  const entry = new URL('../sidepanel/panel/record.js', import.meta.url);
+  const recordJs = fs.readFileSync(fs.existsSync(client) ? client : entry, 'utf8');
   assert.ok(recordJs.includes('state.intake.agentDerived = [...new Set(Object.values(by).flat())];'));
   const cleared = structuredClone(record);
   cleared.claims = { ...(cleared.claims ?? {}), hasClaims: null };

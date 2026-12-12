@@ -6607,7 +6607,10 @@ test('agentPageEdits is preserved across tab switches and cleared on New Quote a
 });
 
 test('the fill injects the recorder whatever the tab is doing, and only the logging sites clear what gave up', () => {
-  const fill = fs.readFileSync(new URL('../sidepanel/panel/fill.js', import.meta.url), 'utf8');
+  const panel = new URL('../sidepanel/panel/', import.meta.url);
+  const dispatch = 'fill/dispatch.js';
+  const owner = fs.existsSync(new URL(dispatch, panel)) ? dispatch : 'fill.js';
+  const fill = fs.readFileSync(new URL(owner, panel), 'utf8');
   assert.match(fill, /try \{\n\s*await ensureRecorder\(\);\n\s*await tellRecorder\('pause', tabId\);/, 'the fill\'s own injection is unconditional');
   const tab = fs.readFileSync(new URL('../sidepanel/panel/tab.js', import.meta.url), 'utf8');
   assert.equal(tab.match(/ensureRecorder\(\)/g).length, 2, 'tab.js injects in injectRecorder (at once) and in its poll, nowhere else');
@@ -6616,5 +6619,5 @@ test('the fill injects the recorder whatever the tab is doing, and only the logg
   for (const f of fs.readdirSync(new URL('../sidepanel/panel/', import.meta.url), { recursive: true }).filter((n) => /\.(js|jsx)$/.test(n))) {
     if (/frameTimeouts\.delete/.test(fs.readFileSync(new URL(`../sidepanel/panel/${f}`, import.meta.url), 'utf8'))) sites.push(f);
   }
-  assert.deepEqual(sites.sort(), ['coordinator.js', 'fill.js']);
+  assert.deepEqual(sites.sort(), ['coordinator.js', owner]);
 });

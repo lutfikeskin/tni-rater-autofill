@@ -25,7 +25,9 @@ part_base=de0948ef11d8ccddddb9babef8ade525d2b4f7de
 part_readers=(test/geico-mock-options.test.mjs test/panel-screen.test.mjs
               test/panel/state-store.test.jsx test/usage.test.mjs)
 part_loader=test/panel-part.mjs
-approved=("${part_readers[@]}" "${style_readers[@]}" "$panel_loader" "$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
+wiring_base=b6d754a59dbc052c643cfe12ab362474b3b40f99
+wiring_readers=(test/boundaries.test.mjs test/pagekit.test.mjs "$safety" test/usage.test.mjs)
+approved=(test/boundaries.test.mjs "${part_readers[@]}" "${style_readers[@]}" "$panel_loader" "$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
 frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization' ":!$style_loader" ":!$part_loader")
 for file in "${approved[@]}"; do
   original=$(git show "$source_commit:$file" | shasum -a 256 | cut -d ' ' -f 1)
@@ -66,12 +68,20 @@ shasum -a 256 -c --quiet <<'HASHES'
 f2d365ccfa6add128f8f7de91c8945080cd08fd4e707292dd21030001a2bfadd  refactor_audit/test_mapping_styles.md
 b49189c27a240bd4422bca003b260f00bd9e7cba61617cb9e4febb58bebfc176  refactor_audit/style-hashes.sha256
 HASHES
-# Safety changed twice. Verify the complete first patch at the second starting
-# point, then check the intermediate safety bytes and every other reader on disk.
-intermediate=$(git show "$part_base:$safety" | shasum -a 256 | cut -d ' ' -f 1)
-grep -Fxq "$intermediate  $safety" refactor_audit/style-hashes.sha256
-awk -v replaced="$safety" '$2 != replaced' refactor_audit/style-hashes.sha256 | shasum -a 256 -c --quiet
-git diff --exit-code --stat "$part_base" -- "${style_readers[@]}" "$style_loader"
+# Check intermediate bytes at the exact commits where the next reader change
+# started. The diff to the working tree below still checks every other file.
+check_at_commit() {
+  local ref=$1 list=$2 expected file actual
+  while read -r expected file; do
+    actual=$(git show "$ref:$file" | shasum -a 256 | cut -d ' ' -f 1)
+    if [[ "$actual" != "$expected" ]]; then
+      echo "$ref:$file failed its SHA-256 check" >&2
+      return 1
+    fi
+  done < "$list"
+}
+check_at_commit "$part_base" refactor_audit/style-hashes.sha256
+git diff --exit-code --stat "$part_base" "$wiring_base" -- "${style_readers[@]}" "$style_loader"
 git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
   "$style_base" "$part_base" -- "${style_readers[@]}" "$safety" "$style_loader" | diff -u refactor_audit/panel-styles.patch -
 
@@ -82,9 +92,18 @@ shasum -a 256 -c --quiet <<'HASHES'
 e7309eb644587beb0067ad0ad54ae0b7b428449a62eca68bbe94d371ea3b6033  refactor_audit/test_mapping_parts.md
 4fb31d5ee5487f3aa0a1177b5d021a85855f1904bd54df2a237f1a93c24844e8  refactor_audit/parts-hashes.sha256
 HASHES
-shasum -a 256 -c --quiet refactor_audit/parts-hashes.sha256
+check_at_commit "$wiring_base" refactor_audit/parts-hashes.sha256
 git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
-  "$part_base" -- "${part_readers[@]}" "$safety" "$part_loader" | diff -u refactor_audit/panel-parts.patch -
+  "$part_base" "$wiring_base" -- "${part_readers[@]}" "$safety" "$part_loader" | diff -u refactor_audit/panel-parts.patch -
+
+# Exactly four reader changes on top of the two already approved patches.
+git diff --exit-code --stat "$source_commit" "$wiring_base" -- test/boundaries.test.mjs
+git diff --exit-code --stat "$wiring_base" -- refactor_audit/panel-wiring.patch refactor_audit/test_mapping_wiring.md
+git diff --exit-code --stat "$wiring_base" -- test ':!test/boundaries.test.mjs' ':!test/pagekit.test.mjs' ":!$safety" ':!test/usage.test.mjs'
+git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
+  "$wiring_base" -- "${wiring_readers[@]}" | diff -u refactor_audit/panel-wiring.patch -
+echo '80f865434bfd2cd03ab3fd1ad3bbca7f0ddf26abf5b23e1b691342f707cf21a9  refactor_audit/wiring-hashes.sha256' | shasum -a 256 -c --quiet
+shasum -a 256 -c --quiet refactor_audit/wiring-hashes.sha256
 
 # Verify each unaffected path directly. The exceptions have original hashes above
 # and separate frozen bytes below. A removed file must stay absent.

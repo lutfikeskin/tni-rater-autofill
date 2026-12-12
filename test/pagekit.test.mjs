@@ -6600,7 +6600,12 @@ for (const scenario of ['future frame', 'finished frame', 'same frame without ed
     vm.runInNewContext(functions.map(name => {
       const match = source.match(new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`));
       assert.ok(match, name);
-      return source.slice(match.index, source.indexOf('\n}', match.index) + 2);
+      const start = source.lastIndexOf('\n', match.index) + 1;
+      const indent = source.slice(start, match.index).match(/^[ \t]*/)[0];
+      const close = '\n' + indent + '}';
+      const end = source.indexOf(close, match.index);
+      assert.ok(end > match.index, name);
+      return source.slice(match.index, end + close.length);
     }).join('\n') + '\nfunction scheduleLayout() {}', sandbox);
     const applied = await sandbox.applyAi(xs, ctx, 'auto');
     assert.equal(applied, !scenario.startsWith('transport failure'), JSON.stringify(xs.map(x => x.error)));

@@ -153,6 +153,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `f042f75a` | Separate manual fill and report actions | 89,934 | 663,077 | 89,785 | 661,818 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `7a1ac87b` | Propose panel and injected script reader checks only | 89,934 | 663,077 | 89,785 | 661,818 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `b6d754a5` | Protect the nested product boundary and deployed import tree | 89,934 | 663,077 | 89,785 | 661,818 | 3,003 passed, frozen check, types, lint, skill drift passed |
+| `4a874cbb` | Compare the tracked branch and isolated proposal, with a new module map | 89,934 | 663,077 | 89,785 | 661,818 | 3,003 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1242,6 +1243,10 @@ Resolved the 1,612 baseline export records through imports, aliases, star export
 Compared with original production at 0f826521, all 60 synthetic replay rows matched, including the full carrier plan and fixed-date intake checks. Over 21 paired timing samples, branch median changes were +2.0% for normalization, −0.2% for plans and −0.5% for replay. Native Windows and live carrier traffic were not exercised.
 
 An initial zero-context diff scan and JS syntax tree comparison covered the tracked production paths, including inline HTML scripts. The baseline counter, formatter config, package manifest and lockfile are unchanged. No added ignore directives appeared. Catch clauses fell from 353 to 342 and promise handlers from 107 to 105. The record-read proxy already existed in src/plan.js. Two changed same-line statement pairs in the answer-key sheet also existed in the original with D instead of decisions. Existing any annotations in the moved control center snapshot, quote state and cargo helper were compared with the originals. The final rule-by-rule review remains outstanding.
+
+### Approved panel wiring readers
+
+The maintainer approved the three proposed patches after the checkpoint at 4a874cbb. Applied [panel wiring](panel-wiring.patch) first. The four file hashes match the reviewed copy exactly. The check retains the earlier styles and parts hashes at their respective commits and compares the new exact diff to the approved patch. The [ten cases](test_mapping_wiring.md) retain their expectations. The Windows line is scheduled with the injection readers, after both changes to the shared file.
 
 ## Earlier goal
 

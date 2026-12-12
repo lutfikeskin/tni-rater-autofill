@@ -22,6 +22,12 @@ const CORE = ['src/plan.js', 'src/resolution.js', 'src/intake.js', 'src/products
 const COMMERCIAL = ['src/normalize.js', 'src/util.js', 'src/answers/', 'src/schema.js', 'src/rules.js', 'src/standards.js'];
 // Engine imports of commercial-auto modules still to move behind the product seam (issue #316). A
 // new one fails here, and so does one that is gone, until this list says so.
+const record = fs.existsSync(path.join(ROOT, 'sidepanel/panel/record/client.js'))
+  ? 'sidepanel/panel/record/client.js'
+  : 'sidepanel/panel/record.js';
+const assistant = fs.existsSync(path.join(ROOT, 'sidepanel/panel/assistant/requests.js'))
+  ? 'sidepanel/panel/assistant/requests.js'
+  : 'sidepanel/panel/assistant.js';
 const KNOWN = [
   // The plan: the record's field metadata and the generic label rules.
   'src/plan.js -> src/rules.js',
@@ -31,14 +37,14 @@ const KNOWN = [
   // The panel: the commercial record's sections, its edits and checks, the owner row, the standards.
   'sidepanel/panel/agent-defaults/store.js -> src/standards.js',
   'sidepanel/panel/agent-defaults/view.jsx -> src/standards.js',
-  'sidepanel/panel/assistant.js -> src/normalize.js',
+  `${assistant} -> src/normalize.js`,
   'sidepanel/panel/coordinator.js -> src/util.js',
   'sidepanel/panel/intake.js -> src/answers/owner.js',
   'sidepanel/panel/intake.js -> src/normalize.js',
   'sidepanel/panel/quote-summary.js -> src/util.js',
-  'sidepanel/panel/record.js -> src/answers/owner.js',
-  'sidepanel/panel/record.js -> src/normalize.js',
-  'sidepanel/panel/record.js -> src/util.js',
+  `${record} -> src/answers/owner.js`,
+  `${record} -> src/normalize.js`,
+  `${record} -> src/util.js`,
 ];
 
 /** @param {string} f @param {string[]} list */
