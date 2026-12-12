@@ -125,6 +125,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `81dab23c` | Split fixture builder and keep all six original exports | 89,237 | 657,906 | 89,088 | 656,647 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `169c395a` | REVERTED — extension harness with a declaration file | 89,249 | 657,990 | 89,100 | 656,731 | Frozen check passed. 2,031 Node passed, one tracked TypeScript rule failed. 946 Vitest, 23 characterization, types, lint and drift passed. Package, AmWINS, reversed and panel passed before interruption. |
 | `32287341` | Restore 81dab23c after the tracked declaration failure | 89,237 | 657,906 | 89,088 | 656,647 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `350f62f2` | Share typed browser harness probes in JavaScript | 89,246 | 657,932 | 89,097 | 656,673 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -891,6 +892,14 @@ radio and driver selectors, screenshots and usage reader. The same VIN and
 marital-status assertions run after the respective edits. It retains the
 offline browser and request checks, timeouts and failure messages.
 The staged preflight passed all 39 tests, typecheck and lint.
+
+The extension command keeps the offline launch, interception, error monitoring,
+initial settings, shutdown and outcome reporting. Nine modules own page setup,
+recording, filling, retained answers, reports, popup handoff, event checks,
+shared waits and screenshots. Each is at most 230 lines. The command is
+236 lines and the total is 1,269 versus 1,157 at baseline. The maintainer's
+2026-11-09 channel decision remains with setup and is referenced at the call.
+The indexed preflight including the host and tracked source checks passed.
 
 ## Earlier goal
 
