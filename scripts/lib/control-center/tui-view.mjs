@@ -6,6 +6,7 @@
 
 import { createChart, createSpring, drawBox, drawMeter, drawSparkline, matchesShortcut, paint, split, text, truncate, wrap } from 'tui';
 import { carrierName } from './findings.mjs';
+import { ago as relativeTime, clock, dur, money, pct, runProgress } from '../../control-center/format.js';
 import { MIN_N } from './analytics.mjs';
 
 /** @typedef {import('tui').Frame} Frame */
@@ -47,18 +48,7 @@ function inks(/** @type {Frame} */ frame) {
 }
 
 const n0 = (/** @type {unknown} */ n) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : '–');
-const pct = (/** @type {unknown} */ n) => (typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n * 10) / 10}%` : '–');
-const money = (/** @type {unknown} */ n) => (typeof n === 'number' && Number.isFinite(n) ? `$${Math.round(n).toLocaleString('en-US')}` : '–');
-function ago(/** @type {string|null|undefined} */ iso, now = Date.now()) {
-  if (!iso) return '–';
-  const s = (now - Date.parse(iso)) / 1000;
-  if (!Number.isFinite(s)) return '–';
-  if (s < 90) return 'just now';
-  if (s < 5400) return `${Math.round(s / 60)}m ago`;
-  if (s < 172800) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86400)}d ago`;
-}
-const dur = (/** @type {number} */ s) => (s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`);
+const ago = (/** @type {string|null|undefined} */ iso, now = Date.now()) => relativeTime(iso, now, true);
 const pad = (/** @type {string} */ s, /** @type {number} */ w, right = false) => { const t = truncate(s, w); return right ? t.padStart(w) : t.padEnd(w); };
 
 /** A card: its rounded border, title and background; returns the room inside. */
@@ -121,28 +111,6 @@ function splitBar(/** @type {Frame} */ frame, /** @type {number} */ x, /** @type
     if (end > at) text(frame, x + at, y, '█'.repeat(end - at), p.style, clip);
     at = end;
   }
-}
-
-/** m:ss, or h:mm:ss from an hour. */
-const clock = (/** @type {number} */ ms) => {
-  const t = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, '0');
-  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
-};
-
-/**
- * Where a run is, as the web page's bar says it: the step running (or the last one run), and a
- * sentence. The scripts print only when a step is done, so the bar fills a step at a time.
- */
-function runProgress(/** @type {any} */ r) {
-  const steps = Math.max(1, r.steps ?? 1);
-  const at = Math.max(1, Math.min(steps, r.step ?? 1));
-  const name = r.stepNames?.[at - 1] ?? r.label;
-  const of = steps > 1 ? `step ${at} of ${steps}: ` : '';
-  const text = r.status === 'ok' ? (steps > 1 ? `All ${steps} steps done` : 'Done')
-    : r.status === 'running' ? (steps > 1 ? `Step ${at} of ${steps}: ${name}` : `${name}…`)
-      : `${r.status === 'failed' ? 'Failed' : 'Stopped'} at ${of}${name}`;
-  return { steps, at, text };
 }
 
 /**
@@ -543,7 +511,7 @@ export function createScreen(io) {
       const sx = x + i * (segW + gap);
       // The last segment takes what the division left, so the bar ends at the card's edge.
       const w = n === p.steps ? Math.max(1, x + width - sx) : segW;
-      const state = run.status === 'ok' || n < p.at ? 'done' : n > p.at ? 'todo' : run.status === 'running' ? 'now' : run.status === 'failed' ? 'bad' : 'halt';
+      const state = p.segment(n, 'todo');
       if (state === 'done') text(frame, sx, y, '█'.repeat(w), k.brand, clip);
       else if (state === 'bad') text(frame, sx, y, '█'.repeat(w), k.bad, clip);
       else if (state === 'halt') text(frame, sx, y, '█'.repeat(w), k.faint, clip);
