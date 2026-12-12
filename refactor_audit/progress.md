@@ -116,6 +116,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `20a6ecc7` | Separate personal auto field access, drivers, vehicles and policy assembly | 89,091 | 656,717 | 88,942 | 655,458 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `174dc362` | Share control center formatting, labels and action status | 89,034 | 656,319 | 88,885 | 655,060 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `008aa61d` | Separate terminal views and primitives from screen state and keys | 89,068 | 656,761 | 88,919 | 655,502 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `72e30898` | Separate daily alert calculation, share event timestamps and prepare quote readers | 89,075 | 656,802 | 88,926 | 655,543 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -763,6 +764,26 @@ for startup, 225.44 → 236.83 for first paint with data, 18.0 → 17.9 for
 first lookup and 15.17 → 14.77 for warm lookups. Without a warehouse,
 startup took 114.83 vs 123.47 ms. No client warehouse or live endpoint
 was used.
+
+### Web control center
+
+`app.js` handles page wiring. Its tab renderers now depend on snapshot
+access, display helpers and navigation state. The server enumerates the
+static assets and serves the page code together using the existing
+Rolldown dependency when installed. With no development packages the
+browser can request native modules individually. All source modules and
+server changes count. The server reads each source on the next request
+so a local edit invalidates the in-memory bundle. No new dependency,
+prebuilt output, suppressed error or external request was introduced.
+
+Loading all modules individually in the normal development checkout took
+12.5 ms vs 8.2 ms originally, so this was rejected for the normal path.
+Chromium on the working tree took 8.2 ms vs 8.0 ms in the paired warm
+comparison. Seven tabs across three widths matched all 1,851 measured
+elements and styles with no request or page errors. A combined draft had
+a stale copy of the earlier terminal renderer. Replacing it in the scratch
+checkout with the tested terminal code restored the action display and
+all 32 report, control center and characterization checks passed there.
 
 ## Earlier goal
 

@@ -25,13 +25,30 @@ import { centerOptions, createCenter } from './lib/control-center/center.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'scripts', 'control-center');
-const FILES = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
-  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
-  '/format.js': ['format.js', 'text/javascript; charset=utf-8'],
-  '/charts.js': ['charts.js', 'text/javascript; charset=utf-8'],
-  '/app.css': ['app.css', 'text/css; charset=utf-8'],
-};
+const FILES = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/app.css', ['app.css', 'text/css; charset=utf-8']],
+]);
+const MODULES = [
+  'actions.js',
+  'analytics.js',
+  'app.js',
+  'charts.js',
+  'display.js',
+  'format.js',
+  'header.js',
+  'lookup.js',
+  'navigation.js',
+  'overview.js',
+  'quote.js',
+  'sales.js',
+  'server.js',
+  'snapshot.js',
+  'usage.js',
+];
+for (const file of MODULES) {
+  FILES.set('/' + file, [file, 'text/javascript; charset=utf-8']);
+}
 
 // Keep the original CSS endpoint and cascade. The local page always serves
 // fresh files, so edits to a view don't require a server restart.
@@ -43,6 +60,30 @@ const STYLES = [
   'styles/actions.css',
   'styles/lookup.css',
 ];
+
+// Rolldown already builds the extension. Serve the browser modules in one
+// request, and keep native module loading for a checkout without dev packages.
+const canBundle = fs.existsSync(path.join(ROOT, 'node_modules', 'rolldown'));
+/** @type {{sources: string[], code: string} | undefined} */
+let app;
+async function appScript() {
+  const sources = MODULES.map(readAsset);
+  if (app && sources.every((text, i) => text === app.sources[i])) return app.code;
+  const { build } = await import('rolldown');
+  const { output } = await build({
+    cwd: WEB,
+    input: path.join(WEB, 'app.js'),
+    write: false,
+    treeshake: false,
+    transform: { target: 'esnext' },
+    output: { format: 'es', minify: false },
+  });
+  if (output.length !== 1 || output[0].type !== 'chunk') {
+    throw new Error('The control center must build into one script.');
+  }
+  app = { sources, code: output[0].code };
+  return app.code;
+}
 
 function readAsset(/** @type {string} */ file) {
   const paths = file === 'app.css' ? STYLES : [file];
@@ -79,9 +120,10 @@ export function handler(center, { port, token }) {
     if (origin && !hosts.has(origin.replace(/^https?:\/\//, ''))) return json(403, { error: 'Cross-site request refused.' });
     const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
 
-    if (req.method === 'GET' && Object.hasOwn(FILES, url.pathname)) {
-      const [file, type] = FILES[/** @type {keyof typeof FILES} */ (url.pathname)];
-      let body = readAsset(file);
+    const asset = FILES.get(url.pathname);
+    if (req.method === 'GET' && asset) {
+      const [file, type] = asset;
+      let body = file === 'app.js' && canBundle ? await appScript() : readAsset(file);
       if (file === 'index.html') body = body.replace('__CC_TOKEN__', token);
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
       return res.end(body);
@@ -152,7 +194,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const server = http.createServer(handler(center, { port: opts.port, token }));
   server.on('error', (e) => { console.error(`Control center could not listen on 127.0.0.1:${opts.port}: ${e.message}`); process.exit(1); });
   console.log('Reading the usage server, the pulled log and the warehouse…');
-  await center.start();
+  await Promise.all([center.start(), canBundle && appScript()]);
   server.listen(opts.port, '127.0.0.1', () => {
     const s = center.snapshot();
     console.log(`Control center: http://127.0.0.1:${opts.port}/  (Ctrl+C stops it)`);
