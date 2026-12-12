@@ -13,7 +13,8 @@ revised=(test/assistant-name.test.mjs test/fill-watch.test.mjs test/kept-work.te
          test/sidepanel-safety.test.mjs test/usage-log.test.mjs test/whats-new.test.mjs)
 mocks=(scripts/amwins-mock.mjs scripts/geico-mock.mjs scripts/geico-pa-mock.mjs
        scripts/intake-mocks.mjs scripts/luna-mock.mjs scripts/progressive-pa-mock.mjs)
-approved=("${configs[@]}" "${revised[@]}" "$retired")
+carrier_tests=(test/provenance.test.mjs test/package.test.mjs)
+approved=("${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
 frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization')
 for file in "${approved[@]}"; do
   original=$(git show "$source_commit:$file" | shasum -a 256 | cut -d ' ' -f 1)
@@ -49,3 +50,10 @@ git diff --exit-code --stat HEAD -- test tests/replacement "${configs[@]}" "${mo
 git diff --exit-code --stat 54a44db1f58b163a7e10642a0eac125216d253ce -- \
   tests/replacement/carriers refactor_audit/carrier-replacements.sha256
 shasum -a 256 -c --quiet refactor_audit/carrier-replacements.sha256
+
+# Approved at 4e2f2b32. Reconstruct both files directly from the hashed originals.
+# The package case still exercises undeclared and custom adapters.
+git diff --exit-code --stat 4e2f2b321aa13b35b2108b1b1e759c40e56ed968 -- refactor_audit/test_mapping_carriers.md
+git show "$source_commit:test/provenance.test.mjs" | sed '9d;11,12d;112,276d' | cmp - test/provenance.test.mjs
+git show "$source_commit:test/package.test.mjs" | sed '187,190d' | cmp - test/package.test.mjs
+shasum -a 256 -c --quiet refactor_audit/carrier-retained.sha256

@@ -184,10 +184,6 @@ test('the panel build stamps the rules fingerprint of RULE_FILES, and fails if t
 
 test('carrierRuleFiles and carrierRulesOf include a page adapter only when the carrier declares pageAdapter', async () => {
   const shared = RULE_FILES.filter((f) => !f.startsWith('src/carriers/'));
-  // The three shipped carriers' file lists (and therefore their fingerprints) stay unchanged.
-  for (const id of ['progressive', 'amwins', 'geico']) {
-    assert.deepEqual(carrierRuleFiles(id), [...shared, `src/carriers/${id}.js`, `src/content/carriers/${id}.js`], `${id} file list unchanged`);
-  }
   // A carrier without pageAdapter has no adapter file; one with pageAdapter uses that path.
   const plain = { id: 'plain', rules: [] };
   const custom = { id: 'custom', pageAdapter: 'src/content/carriers/custom-adapter.js', rules: [] };

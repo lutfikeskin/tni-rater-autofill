@@ -52,6 +52,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `837f5692` | Update fingerprint documentation | 88,712 | 652,221 | 88,563 | 650,962 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `ab2d0297` | Shared answer reconstruction and learner decisions | 88,680 | 651,811 | 88,531 | 650,552 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `54a44db1` | Freeze 18 carrier cases while keeping both original checks | 88,680 | 651,811 | 88,531 | 650,552 | 2,999 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `4e2f2b32` | Enforce the additional freeze and publish the carrier mapping | 88,680 | 651,811 | 88,531 | 650,552 | 2,999 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -299,6 +300,15 @@ The accompanying mapping and freeze check commit changes only audit files.
 Its comparison point is the same 88,680 lines and 651,811 tokens locally
 (88,531 and 650,552 tracked). Compare the two measured files.csv outputs
 byte for byte after that commit.
+
+### Approved carrier test changes
+
+The [two approved changes](test_mapping_carriers.md) were applied to the
+original files after verifying all 18 replacements at `54a44db1`. All 42
+remaining Node cases in those files passed, as did all 18 replacements and
+the original field perturbation check. The original manifest is unchanged.
+The hash check now also reconstructs the retained test files from the verified
+original blobs using only the approved ranges.
 
 ## Earlier goal
 

@@ -80,3 +80,16 @@ function is never exported, registered, passed as a value or looked up by name.
 It has no arguments-object or arity access. The removed call argument was a
 local variable read. The `get` closure still updates the original map. All
 192 session maps matched, including selections inferred on page departure.
+
+### Approved test retirement after the carrier mapping
+
+The [approval scope](test_mapping_carriers.md) is frozen at `4e2f2b32`.
+Only one case was removed in full. In `test/provenance.test.mjs`, original
+lines 254–276 read the unsplit source. Lines 112–253 are the private reader
+and exception declarations. The filesystem and schema imports at 9 and
+11–12 had no other references. None were exported, reflected on or registered
+elsewhere. The exceptions at 118–252 matched the frozen copy byte for byte.
+The other 28 cases still run. In `test/package.test.mjs` only lines 187–190
+were retired, the comment and list loop. All 14 cases still run. Both files
+are compared byte for byte to the originals minus exactly these ranges, and
+to the [retained SHA-256 manifest](carrier-retained.sha256).

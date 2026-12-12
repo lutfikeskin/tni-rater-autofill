@@ -9,9 +9,13 @@ old line numbers describe `537e3693`. The maintainer subsequently approved the
 317 proposed retirements, unused setup and the empty update-ready file.
 See [the deletion ledger](retirements.tsv) and [evidence](dead_code.md).
 
-The [carrier test mapping addendum](test_mapping_carriers.md) is pending
-approval. The 18 new cases passed on original production code and were frozen
-at `54a44db1`. Both original checks are still active.
+The [carrier test mapping addendum](test_mapping_carriers.md) records the
+review at `4e2f2b32`. The maintainer approved both changes. The 18 new cases
+passed on original code and were frozen at `54a44db1`. One provenance case
+and its exclusive setup, plus the single commercial list loop in the package
+case, were retired. The freeze check reconstructs both files from the
+originals using the approved line ranges and checks their [remaining
+bytes](carrier-retained.sha256).
 
 The original baseline is preserved. The revised scope excludes precisely the six
 frozen mock scripts listed in [the extra manifest](replacement-hashes.sha256).
