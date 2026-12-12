@@ -1,4 +1,4 @@
-import { nameWarnings } from '../luna.js';
+import { nameWarnings } from '../luna/names.js';
 import { NAME_GUESSES, namesForReview } from '../review-names.js';
 import { DECISIONS_MODEL, DEFAULT_THRESHOLDS } from './policy.js';
 import { indexAnswers, readChoice } from './answers.js';

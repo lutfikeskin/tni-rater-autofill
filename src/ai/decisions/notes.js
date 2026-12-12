@@ -1,6 +1,6 @@
 import { RequestTooLarge } from '../common.js';
-import { notesWarnings } from '../luna.js';
-import { MAX_NOTE_LINES, noteInput, noteEvidence } from '../review-notes.js';
+import { notesWarnings } from '../luna/notes.js';
+import { finishNoteWarnings, noteInput, noteEvidence } from '../review-notes.js';
 import {
   DECISIONS_MODEL,
   MAX_QUESTIONS,
@@ -269,15 +269,6 @@ export async function reviewNotesWithDecisions(
 
   const warnings = decisionsNotesWarnings(results, review);
 
-  const flagged = new Set(warnings.map((w) => w.line)).size;
-  for (const w of warnings) delete w.line;
-  if (review.truncated) {
-    warnings.push({
-      code: 'ai.claims-truncated',
-      path: 'claims.text',
-      level: 'check',
-      msg: `The AI assistant read only the first ${MAX_NOTE_LINES} lines of the notes. Check the rest.`,
-    });
-  }
+  const flagged = finishNoteWarnings(warnings, review.truncated);
   return { warnings, results, lines: review.lines.length, flagged, ...spent };
 }

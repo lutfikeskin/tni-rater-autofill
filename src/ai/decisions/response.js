@@ -7,7 +7,7 @@ import {
   otherRow,
   blankFieldStep,
 } from '../common.js';
-import { citedSaid, citedRuleFull, restsOnClientText } from '../luna.js';
+import { citedSaid, citedRuleFull, restsOnClientText } from '../luna/response.js';
 import { DECISIONS_POLICY_VERSION, DEFAULT_THRESHOLDS } from './policy.js';
 import { indexAnswers, readPredicate, readChoice } from './answers.js';
 /** @import {DecisionsThresholds} from './policy.js' */

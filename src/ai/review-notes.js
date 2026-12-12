@@ -71,3 +71,18 @@ export function noteEvidence(record, { notes, ntl, truncated }, redact) {
     yearsText,
   };
 }
+
+export function finishNoteWarnings(warnings, truncated) {
+  // Lines that got an item (one line can get an NTL and a coverage item), for the usage counts.
+  const flagged = new Set(warnings.map((w) => w.line)).size;
+  for (const w of warnings) delete w.line;
+  // Past the first lines nothing was read: the agent reads the rest.
+  if (truncated)
+    warnings.push({
+      code: 'ai.claims-truncated',
+      path: 'claims.text',
+      level: 'check',
+      msg: `The AI assistant read only the first ${MAX_NOTE_LINES} lines of the notes. Check the rest.`,
+    });
+  return flagged;
+}

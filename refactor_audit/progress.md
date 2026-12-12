@@ -46,6 +46,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `4b8180e2` | Share AI review inputs and validation. Fresh package passed 109 Luna checks | 88,703 | 651,935 | 88,554 | 650,676 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `e13c0ab1` | Split Guardian policy and request builder. Fresh package passed 109 Luna checks | 88,688 | 651,908 | 88,539 | 650,649 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `8868d6e9` | Split Decisions into eight focused modules. Fresh package passed 109 Luna checks | 88,712 | 652,000 | 88,563 | 650,741 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `99e949c1` | Unify provider retries and safe errors. Fresh package passed 109 Luna checks | 88,670 | 651,879 | 88,521 | 650,620 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -233,6 +234,17 @@ Cases cover direct, proxied, tokenless and unconfigured calls, small through
 oversized bodies, old server refusals, different retry headers, broken JSON,
 invalid models and network failures. No network was used for the comparison.
 Median 2.38 ms versus 2.41 ms over 17 alternating pairs after three warmups.
+
+### Luna module split
+
+A pre-commit trace test and typecheck identified a missing response decoder
+import in the recording path. After adding it, all 129 focused cases passed.
+The 810 result comparisons, 616 HTTP cases and 156 Guardian cases matched.
+The first two paired timing comparisons were 0.7% and 1.0% faster. The
+original public modules retain their exports, and sibling implementations
+now import their specific dependencies directly. The assistant-name literal
+scan was also applied to all 25 AI files outside the rulebook. The only hit
+was the pre-existing provider label in unchanged `providers.js`.
 
 ## Earlier goal
 

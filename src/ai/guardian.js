@@ -4,15 +4,9 @@
 // per-field contradiction, and quote risk rubric checks in a single forward pass.
 // Strictly advisory: never mutates carrier controls, never invents facts, fails closed.
 import { AssistError } from './common.js';
-import {
-  DECISIONS_MODEL,
-  callDecisions,
-  indexAnswers,
-  readPredicate,
-  extractDecisionsUsage,
-  isObject,
-  prob,
-} from './decisions.js';
+import { DECISIONS_MODEL } from './decisions/policy.js';
+import { callDecisions, extractDecisionsUsage } from './decisions/transport.js';
+import { indexAnswers, readPredicate, isObject, prob } from './decisions/answers.js';
 import { COVERAGE_CHECKS, CONTRADICTION_CHECKS, RISK_LEVELS } from './guardian/checks.js';
 import { buildGuardianRequest } from './guardian/request.js';
 export { COVERAGE_CHECKS, CONTRADICTION_CHECKS, RISK_LEVELS, buildGuardianRequest };

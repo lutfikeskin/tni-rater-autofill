@@ -1,5 +1,5 @@
 import { AssistError } from '../common.js';
-import { isLunaModel } from '../luna.js';
+import { isLunaModel } from '../luna/request.js';
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 export const isObject = (value) =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);

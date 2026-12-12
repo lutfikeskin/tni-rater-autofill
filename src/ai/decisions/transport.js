@@ -1,6 +1,6 @@
 import { destination, failureMessage, networkFailure, postWithRetry } from '../provider-http.js';
 import { AssistError } from '../common.js';
-import { isLunaModel } from '../luna.js';
+import { isLunaModel } from '../luna/request.js';
 import { isObject } from './answers.js';
 import { DECISIONS_API_URL, TIMEOUT_MS } from './policy.js';
 /** @import { DecisionsRequestBody, DecisionsResponseJson, DecisionsProxy, DecisionsUsage, DecisionsConfig } from './policy.js' */
