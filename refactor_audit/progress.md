@@ -49,6 +49,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `99e949c1` | Unify provider retries and safe errors. Fresh package passed 109 Luna checks | 88,670 | 651,879 | 88,521 | 650,620 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `91ff5420` | Separate Luna workflows. Fresh package passed 109 Luna checks | 88,694 | 652,116 | 88,545 | 650,857 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `68abbd9f` | Separate usage summaries, matching and validation | 88,712 | 652,221 | 88,563 | 650,962 | 2,981 passed, frozen check, types and lint passed. Additional skill drift check flagged the comment review guidance for src/usage.js. |
+| `837f5692` | Update fingerprint documentation | 88,712 | 652,221 | 88,563 | 650,962 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -259,6 +260,21 @@ field events reuse the same frame lists. Matched all 29 existing exports,
 48 synthetic profiles, 624 comparisons and 96 event arrays including repeated
 kept fields. Profile construction was 1.6% slower, matching 26.1% faster and
 fill event creation 7.4% faster in 21 alternating pairs after six warmups.
+
+### Learning from final answers
+
+The learner, benchmark and answer key use one definition of a recorded choice.
+The learner ranks results once per decision and handles unresolved questions
+directly. It no longer counts every suggestion list before and after a question.
+Repeated layout fields and corrections from older rules use linear scans.
+Type checking now covers the entire learner and final answer reconstruction.
+
+Compared with the original on 5,760 synthetic events from 192 sessions, all
+question identities and final answer maps matched. All 45 combinations of rule
+filter, support and threshold gave identical JSON including order. The sample
+covers all seven suggestion families and undecided questions. Median elapsed
+time was 7.35 ms before and 7.18 ms after in 25 alternating pairs after six
+warmups. The 84 focused tests passed.
 
 ## Earlier goal
 

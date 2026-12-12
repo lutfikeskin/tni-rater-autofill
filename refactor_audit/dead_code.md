@@ -70,3 +70,13 @@ line and name. The intervals include attached comments and separators.
 
 The [post-retirement hashes](retained-hashes.sha256) cover the eight results and
 the ledger. The original manifest and mapping are preserved as historical evidence.
+
+### Private learner argument
+
+At `837f5692`, a repository search for `pageLeftAnswers` in sources and tests
+found only the direct call and private declaration in `scripts/lib/learn.mjs`
+at lines 150 and 169. Its `out` parameter was never read. This module-local
+function is never exported, registered, passed as a value or looked up by name.
+It has no arguments-object or arity access. The removed call argument was a
+local variable read. The `get` closure still updates the original map. All
+192 session maps matched, including selections inferred on page departure.

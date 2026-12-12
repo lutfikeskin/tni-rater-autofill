@@ -34,11 +34,11 @@ import { matchIntake, normalizeForMatch } from '../../src/usage.js';
 import { get } from '../../src/shared/record-paths.js';
 import { activeOf, choiceVerdict, shown } from './benchmark.mjs';
 import { AGENT_DEFAULT_SOURCE } from './agent-defaults.mjs';
+import { isChoice } from './final-answers.mjs';
 import { quotePage } from './events.mjs';
 
 export const KEY_KIND = 'tni-answer-key';
 const KINDS = ['value', 'fromIntake', 'agent', 'na', 'perQuote'];
-const CHOICE = new Set(['select', 'radio', 'checkbox', 'combo']);
 // A record path: `applicant.name`, `drivers[].dob`, `vehicles[0].vin`.
 const PATH = /^[A-Za-z_]\w*(\[\d*\])?(\.[A-Za-z_]\w*(\[\d*\])?)*$/;
 
@@ -207,7 +207,7 @@ export function scoreCell(c, entry) {
   if (!entry) return { result: 'unkeyed', agent: null };
   const { step, record, unit, truth } = c.row.detail;
   const want = wanted(entry.answer, record, unit);
-  const choice = CHOICE.has(c.row.kind);
+  const choice = isChoice(c.row.kind);
   const agent = agentVerdict((c.truthRow ?? c.row).detail.truth ?? truth, want, choice, record);
   const status = c.row.status;
   let result;
@@ -272,7 +272,7 @@ export function keyByQuestion(scored, result) {
     q.cells++;
     if (s.decided) q.decided++;
     q.intakes.add(s.intake);
-    const today = s.row.today ?? { none: 'no rule', agent: 'agent\'s', ignored: 'left alone', blank: 'blank', unsure: '?' }[s.row.status] ?? (s.row.kind && CHOICE.has(s.row.kind) ? '?' : 'text');
+    const today = s.row.today ?? { none: 'no rule', agent: 'agent\'s', ignored: 'left alone', blank: 'blank', unsure: '?' }[s.row.status] ?? (s.row.kind && isChoice(s.row.kind) ? '?' : 'text');
     const pair = `key ${s.want ?? 'text'} · today ${today}`;
     q.pairs.set(pair, (q.pairs.get(pair) ?? 0) + 1);
     out.set(s.question, q);
@@ -297,7 +297,7 @@ const COVERAGE_PAGE = /CoveragesRates|› (?:Quote & )?Coverages\b/;
 function show(step, kind) {
   if (!step || step.value == null) return null;
   if (step.value && typeof step.value === 'object') return step.value.not ? `any but "${step.value.not}"` : JSON.stringify(step.value);
-  return CHOICE.has(kind) ? shown(step, kind) : step.kind === 'bool' ? yesNo(step.value) : String(step.value);
+  return isChoice(kind) ? shown(step, kind) : step.kind === 'bool' ? yesNo(step.value) : String(step.value);
 }
 // Whether the key can hold today's answer as a value: not a pick that depends on the page's options.
 const holdable = (step) => step?.value != null && typeof step.value !== 'object' && !PAGE_PICKS.includes(step.kind);
@@ -309,7 +309,7 @@ const STATUS = { none: 'no rule', agent: 'left to the agent', ignored: 'left alo
 function agentText(truth, kind) {
   if (!truth) return null;
   const who = { kept: 'kept autofill', corrected: 'corrected autofill', agent: 'agent', page: 'page default' }[truth.group];
-  if (CHOICE.has(kind)) return truth.value == null ? null : `${truth.value} (${who})`;
+  if (isChoice(kind)) return truth.value == null ? null : `${truth.value} (${who})`;
   if (truth.path) return `${who}: ${truth.path}`;
   if (truth.matches?.length) return `${who} typed = intake ${truth.matches.join(', ')}`;
   return `${who} typed text not on the intake`;
@@ -399,7 +399,7 @@ export function sheetModel(rows, { key = null } = {}) {
       // is one client's choice, not TNI's.
       const tni = of('standard').length ? list.filter((c) => c.row.source !== AGENT_DEFAULT_SOURCE) : [];
       const picked = new Map();
-      for (const c of tni) { const v = (c.truthRow ?? c.row).detail.truth?.value; if (CHOICE.has(kind) && v != null && v !== '') tally(picked, v); }
+      for (const c of tni) { const v = (c.truthRow ?? c.row).detail.truth?.value; if (isChoice(kind) && v != null && v !== '') tally(picked, v); }
       const proposed = value ?? (picked.size ? ranked(picked)[0].text : null);
       const states = new Set(of('standard').map((c) => c.row.detail.state));
       // Restricted to those states only when a quote elsewhere gets another answer today.
@@ -410,7 +410,7 @@ export function sheetModel(rows, { key = null } = {}) {
       for (const c of tni) {
         const tr = c.truthRow ?? c.row;
         if (proposed == null || !['corrected', 'agent'].includes(tr.group)) continue;
-        if (agentVerdict(tr.detail.truth, { value: proposed }, CHOICE.has(kind), tr.detail.record) === 'wrong') tally(others, CHOICE.has(kind) ? String(tr.detail.truth.value) : 'other typed text');
+        if (agentVerdict(tr.detail.truth, { value: proposed }, isChoice(kind), tr.detail.record) === 'wrong') tally(others, isChoice(kind) ? String(tr.detail.truth.value) : 'other typed text');
       }
       if (others.size) choose = { rules: proposed, agents: ranked(others) };
       proposal = { answer: proposed == null || others.size ? null : { value: proposed }, ...(elsewhere ? { states: [...states].filter(Boolean).sort() } : {}) };
@@ -450,13 +450,13 @@ export function sheetModel(rows, { key = null } = {}) {
       else if (c.row.status !== 'unsure' && !covers(c)) attention.push(group === 'coverage' ? 'coverage choice' : `today's rules answer this quote differently (${c.row.status === 'value' ? `${show(d.step, kind)}, ${c.row.source}` : STATUS[c.row.status] ?? c.row.status})`);
       // The quote's own proposal: today's answer, the agent's choice where they changed it, else the agent's.
       let answer;
-      const agentChoice = CHOICE.has(kind) && t?.value != null && ['corrected', 'agent'].includes(truthGroup) ? t.value : null;
+      const agentChoice = isChoice(kind) && t?.value != null && ['corrected', 'agent'].includes(truthGroup) ? t.value : null;
       if (agentChoice != null && attention.length && !(group === 'coverage' && truthGroup === 'agent' && c.row.status === 'value')) answer = { value: agentChoice };
       else if (c.row.status === 'value' && c.row.source === 'intake' && d.step.path) answer = { fromIntake: listPath(d.step.path) };
       else if (c.row.status === 'value' && holdable(d.step)) answer = { value: raw(d.step, kind) };
       // A pick by the page's options: the option the quote ended on.
-      else if (c.row.status === 'value' && CHOICE.has(kind) && t?.value != null && t.value !== '') answer = { value: t.value };
-      else if (!CHOICE.has(kind) && t?.matches?.length) answer = { fromIntake: listPath(t.matches[0].replace(/:part$/, '')) };
+      else if (c.row.status === 'value' && isChoice(kind) && t?.value != null && t.value !== '') answer = { value: t.value };
+      else if (!isChoice(kind) && t?.matches?.length) answer = { fromIntake: listPath(t.matches[0].replace(/:part$/, '')) };
       else answer = { agent: true };
       const cellRow = {
         id: c.id, intake: c.intake, question: id, cell: c.cell, unit: unitName(c.unit), state: d.state,

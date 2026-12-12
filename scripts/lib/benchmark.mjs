@@ -30,10 +30,9 @@ import { STATES } from '../../src/util.js';
 import { get } from '../../src/shared/record-paths.js';
 import { isPageLayout, quoteSessions, sessionContexts } from './events.mjs';
 import { claimingRule } from './coverage.mjs';
-import { finalAnswers } from './learn.mjs';
+import { finalAnswers, isChoice } from './final-answers.mjs';
 import { replayer } from './agent-defaults.mjs';
 
-const CHOICE = new Set(['select', 'radio', 'checkbox', 'combo']);
 // pagekit's normalisation for option text.
 const squash = (s) => String(s ?? '').toLowerCase().replace(/['’*]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -286,7 +285,7 @@ export function benchmark(events, { carriers, raws, detail = false }) {
       if (!carrier) continue;
       const unit = a.q ? key.slice(key.lastIndexOf('#') + 1) : '';
       const kind = a.layout?.kind === 'combo' ? 'combo' : a.kind ?? a.layout?.kind;
-      const choice = CHOICE.has(kind);
+      const choice = isChoice(kind);
       const truth = truthOf(a, choice);
       const overlay = overlayOf(session, carrier.id);
       const now = today(a, unit, record, carrier, a.q ? null : elementOf(session, a), overlay);
