@@ -91,6 +91,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `535fca7a` | Separate DOM readers and share committed input events | 89,232 | 658,187 | 89,083 | 656,928 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `d8b71efb` | Share VIN and caption rankings and isolate option matching | 89,234 | 657,954 | 89,085 | 656,695 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `6e363ed2` | Share plan resolution, reverted | 89,201 | 657,665 | 89,052 | 656,406 | 2,032 Node, 945/946 Vitest, 23 characterization. Frozen check, types, lint, drift, package and all browser jobs passed. New Quote storage mismatch |
+| `be49415e` | Restore d8b71efb source exactly | 89,234 | 657,954 | 89,085 | 656,695 | 2,032 Node, 944/946 Vitest and one unhandled error, 23 characterization. Frozen check, types, lint, drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -567,6 +568,12 @@ The complete plans, errors and redaction terms matched the original for 181 vari
 Reverted `6e363ed2` after the assertion at `tests/replacement/panel/safety-08.test.js:2553` found an intake with the earlier USDOT edit “none yet” in the next panel. The earlier case sets that text on line 491. Its agent edit schedules a profile save after 15 seconds. The frozen harness removes intervals and listeners when closing a panel, and leaves the pending timeout. The second panel then has a different global Chrome API. The observed session payload is consistent with that timer firing while New Quote is running.
 
 An isolated two-context experiment reproduced the failure on parent `d8b71efb`, with no plan changes. Schedule a profile update on a synthetic intake, replace the global API with another fake browser containing a second intake, then advance 15,001 ms. Session identifiers were [absent, first], kept work went to the first local area and usage events went to the second. This demonstrates the mechanism in the test environment. It does not establish a leak between live browser installations. Frozen files and the 15-second delay were untouched. The progressive fixture results in both modes agreed per layout with baseline.
+
+### Scope queued writes and usage refreshes to the originating panel
+
+The restore at `be49415e` was byte-identical to `d8b71efb` outside progress.md. Its two failures were different. In safety-04 the close assertion at 1230 observed zero calls instead of one and the manual capture at 2401 timed out after 5 seconds. The one-minute system load was 16.88 on 10 logical CPUs just after Vitest. Load may affect the timings. The cause of these two failures remains unconfirmed. An additional unhandled error in safety-02 was a 5-second usage redraw attempting to set a detached view's input. Browser jobs passed with identical fixture results. Reverting this restoration would reintroduce the failed step, so the next change starts on the restored tree.
+
+Two synthetic probes in an isolated archive used separate panel instances. For the first, the delayed edit described above now leaves session IDs [first, second], saves the active tab to the first, and writes the usage log only to the first local area. For the second, invoking the registered refresh after replacing the Settings view reproduced the null input exception on the old code. The update now draws the current agent in a connected pane, retires its redraw timer when detached and ignores detached results after asynchronous reads. The one-minute upload interval, profile delay, privacy checks, waits and errors on a live view are unchanged. Both probes passed. The focused usage tests passed 29 cases with localhost access, and 166 sidepanel safety cases passed. No frozen file, timeout, retry or runner setting changed.
 
 ## Earlier goal
 

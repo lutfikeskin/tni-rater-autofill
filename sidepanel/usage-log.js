@@ -6,15 +6,16 @@
 import { LOG_KEY, MAX_EVENTS } from '../src/usage.js';
 import { SCHEMA_VERSION } from '../src/usage-schema.js';
 
-const hasChrome = !!globalThis.chrome?.storage?.local;
+// Keep queued writes with the installation that created this log.
+const localArea = globalThis.chrome?.storage?.local;
 /** @type {Record<string, any>} */
 const memory = { [LOG_KEY]: [], settings: {} };
 /** @type {{ get: <K extends keyof StoredLocal>(k: K) => Promise<StoredLocal[K] | undefined>, set: <K extends keyof StoredLocal>(k: K, v: StoredLocal[K]) => Promise<void> }} */
-const local = hasChrome
-  ? { get: async (k) => (await chrome.storage.local.get(k))[k], set: (k, v) => chrome.storage.local.set({ [k]: v }) }
+const local = localArea
+  ? { get: async (k) => (await localArea.get(k))[k], set: (k, v) => localArea.set({ [k]: v }) }
   : { get: async (k) => memory[k], set: async (k, v) => { memory[k] = v; } };
 
-const version = hasChrome ? chrome.runtime.getManifest().version : 'dev';
+const version = localArea ? chrome.runtime.getManifest().version : 'dev';
 // Stamped by scripts/package.mjs: the store zip or the unpacked copy, and its commit. A version
 // number alone can't tell a development copy from the release (audit 2026-10-08).
 const PROVENANCE = { channel: 'source', commit: null };
