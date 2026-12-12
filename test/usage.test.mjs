@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { panelPart } from './panel-part.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -117,8 +118,8 @@ test('a fill_field names its rule\'s concept and TNI entry from the plan it was 
   const [, without] = fillEvents(frames, { carrier: 'amwins', page: '/app', view: 't1', overwrite: false, ms: 1, redact });
   assert.equal(without.concept, undefined, 'no plan, no concept');
   // The panel gives fillEvents the plan the fill was given, at every logFill.
-  const coordinator = fs.readFileSync(new URL('../sidepanel/panel/coordinator.js', import.meta.url), 'utf8');
-  const fill = fs.readFileSync(new URL('../sidepanel/panel/fill.js', import.meta.url), 'utf8');
+  const coordinator = panelPart('coordinator.js');
+  const fill = panelPart('fill.js');
   const calls = [...coordinator.matchAll(/\blogFill\(([^)]*)\)/g), ...fill.matchAll(/\blogFill\(([^)]*)\)/g)].map((m) => m[1]).filter((args) => !args.includes('plan = null'));
   assert.ok(calls.length >= 3);
   for (const args of calls) assert.match(args, /, plan$/, `logFill(${args})`);

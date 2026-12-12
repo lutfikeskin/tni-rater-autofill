@@ -1,0 +1,6 @@
+e7056a1c3a66bf12554c62263c559a2fa7fbb7ab6a049a257a8749a7f46367f3  test/geico-mock-options.test.mjs
+66d5a0d8ed1b3e84f03ad6a9258c9dfeb4f12eeb67fe6672342c49fd289a560d  test/panel-screen.test.mjs
+8621055c1fb345955398c559d49ef01d366e7fdc586d6721f272d10a2fd40fdb  test/panel/state-store.test.jsx
+4fa412ad1d6ac60253aa571af4c53a0b9f52ba908796e37688dcd70ed61f644a  test/sidepanel-safety.test.mjs
+d987b3aaaa9a8872bdc5173d3f47306e33bbf98deb8e055eec6c25d1724533cc  test/usage.test.mjs
+a49df95a2f76d8aa6d8215fe078c57922df71b163ddf2ddb774d3b991a6a9157  test/panel-part.mjs

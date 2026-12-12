@@ -1,6 +1,7 @@
 // @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { panelPart } from '../panel-part.mjs';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { useStore } from 'zustand';
 import { panelStore, storeState } from '../../sidepanel/panel/state-store.js';
@@ -64,10 +65,10 @@ test('a fill starting and ending is noted in the recording', () => {
   expect(added.slice(2).map((e) => [e.on, e.what])).toEqual([[true, 'pick'], [false, 'pick'], [true, 'ai'], [false, 'ai'], [true, 'fill'], [false, 'fill']]);
   expect(rec.fills.slice(1).map((f) => f.what)).toEqual(['pick', 'ai', 'fill']);
   // Each place that puts something in says what before it sets `filling`.
-  const fill = readFileSync('sidepanel/panel/fill.js', 'utf8');
+  const fill = panelPart('fill.js');
   expect(fill).toMatch(/state\.fillingKind = 'fill';\n\s+state\.filling = true;/);
   expect(fill).toMatch(/state\.fillingKind = 'pick';\n\s+state\.filling = true;/);
-  expect(readFileSync('sidepanel/panel/coordinator.js', 'utf8')).toMatch(/state\.fillingKind = 'fill';\n\s+state\.filling = true;/);
-  expect(readFileSync('sidepanel/panel/assistant.js', 'utf8')).toMatch(/state\.fillingKind = 'ai';\n\s+state\.filling = true;/);
-  expect((fill + readFileSync('sidepanel/panel/coordinator.js', 'utf8') + readFileSync('sidepanel/panel/assistant.js', 'utf8')).match(/state\.filling = true;/g)).toHaveLength(4);
+  expect(panelPart('coordinator.js')).toMatch(/state\.fillingKind = 'fill';\n\s+state\.filling = true;/);
+  expect(panelPart('assistant.js')).toMatch(/state\.fillingKind = 'ai';\n\s+state\.filling = true;/);
+  expect((fill + panelPart('coordinator.js') + panelPart('assistant.js')).match(/state\.filling = true;/g)).toHaveLength(4);
 });

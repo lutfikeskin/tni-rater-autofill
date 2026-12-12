@@ -144,6 +144,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `bb417bba` | Consolidate controls and split panel styles | 89,474 | 659,447 | 89,325 | 658,188 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `de0948ef` | Separate panel startup from event wiring | 89,468 | 659,519 | 89,319 | 658,260 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `5873bc44` | Separate record navigation, field controls and unit pickers | 89,531 | 659,687 | 89,382 | 658,428 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `59b626aa` | Decouple settings display from AI actions | 89,528 | 659,759 | 89,379 | 658,500 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1157,6 +1158,10 @@ The record module supplies navigation with the screen, section, step, scrolling,
 ### Settings display independent of panel actions
 
 The usage and AI controls share one effective settings reader and the setup cards. Display code depends on the issue card model, not the quote coordinator or the assistant. Only connection to the settings pane supplies the DOM element, keeping tokens out of state and the disconnected-pane guards in place. Server edits share the save, upload and refresh sequence. The three logged switches share persistence and still redraw immediately for auto-advance. The exported wireUsage entry binds the pane to the handlers. The cyclic group falls from six files to five. Focused checks in a disposable copy passed 651 Node and 795 Vitest cases.
+
+### Approved panel part reader
+
+The maintainer approved the [six-case mapping](test_mapping_parts.md) and [exact patch](panel-parts.patch). The safety test retains the previously approved style patch, checked at de0948ef, followed by this patch against the working copy. Every intermediate hash remains pinned. The four other test files start at original bytes. All six files match the reviewed disposable checkout byte for byte. No behavior cases, expectations or mocks changed. The preflight passed 698 Node cases plus typecheck and lint.
 
 ## Earlier goal
 

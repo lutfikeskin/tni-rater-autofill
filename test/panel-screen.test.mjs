@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { panelPart } from './panel-part.mjs';
 import { screenFor } from '../sidepanel/panel/screen.js';
 import { CONTINUE, DOCK, FILLING } from '../sidepanel/panel/messages.js';
 
@@ -410,7 +411,7 @@ test('screen.js stays pure (no imports, no DOM) and maps every dock phase in coo
   assert.doesNotMatch(withoutComments, /\bimport\b/, 'screen.js must have no runtime imports');
   assert.doesNotMatch(withoutComments, /\b(document|window|navigator|HTMLElement|Element)\b/, 'screen.js must not touch the DOM');
 
-  const coordSrc = fs.readFileSync(new URL('../sidepanel/panel/coordinator.js', import.meta.url), 'utf8');
+  const coordSrc = panelPart('coordinator.js');
   const coordPhases = [...new Set([...coordSrc.matchAll(/phase: '([a-z-]+)'/g)].map((m) => m[1]))].sort();
   const mappedPhases = [...new Set([...withoutComments.matchAll(/case '([a-z-]+)':/g)].map((m) => m[1]))].sort();
   assert.deepEqual(mappedPhases, coordPhases, 'screen.js must map every phase in coordinator.js and no non-existent phase');

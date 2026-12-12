@@ -2,13 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { panelPart } from './panel-part.mjs';
 
 // Audit 2026-11-07, QA-06: the GEICO mock starts each fill as the panel does, with its own copy of
 // the panel's fill options, and the copy had fallen behind (no filledBefore, givenBefore): what the
 // kit does with them was never exercised there. The mock passes every key the panel's fillOptions
 // passes, and those fillPage adds, and no other.
-const PANEL = fs.readFileSync(new URL('../sidepanel/panel/coordinator.js', import.meta.url), 'utf8');
-const FILL = fs.readFileSync(new URL('../sidepanel/panel/fill.js', import.meta.url), 'utf8');
+const PANEL = panelPart('coordinator.js');
+const FILL = panelPart('fill.js');
 const MOCK = fs.readFileSync(new URL('../scripts/geico-mock.mjs', import.meta.url), 'utf8');
 
 // The top-level keys of the object literal that opens at `start` (nested objects, calls and strings skipped).

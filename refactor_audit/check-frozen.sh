@@ -21,8 +21,12 @@ style_readers=(test/focus-rings.test.mjs test/panel-contrast.test.mjs test/pagek
                test/panel/feed-view.test.jsx test/panel/screen-view.test.jsx)
 safety=test/sidepanel-safety.test.mjs
 style_loader=test/panel-styles.mjs
-approved=("${style_readers[@]}" "$panel_loader" "$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
-frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization' ":!$style_loader")
+part_base=de0948ef11d8ccddddb9babef8ade525d2b4f7de
+part_readers=(test/geico-mock-options.test.mjs test/panel-screen.test.mjs
+              test/panel/state-store.test.jsx test/usage.test.mjs)
+part_loader=test/panel-part.mjs
+approved=("${part_readers[@]}" "${style_readers[@]}" "$panel_loader" "$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
+frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization' ":!$style_loader" ":!$part_loader")
 for file in "${approved[@]}"; do
   original=$(git show "$source_commit:$file" | shasum -a 256 | cut -d ' ' -f 1)
   grep -Fxq "$original  $file" "$manifest"
@@ -62,9 +66,25 @@ shasum -a 256 -c --quiet <<'HASHES'
 f2d365ccfa6add128f8f7de91c8945080cd08fd4e707292dd21030001a2bfadd  refactor_audit/test_mapping_styles.md
 b49189c27a240bd4422bca003b260f00bd9e7cba61617cb9e4febb58bebfc176  refactor_audit/style-hashes.sha256
 HASHES
-shasum -a 256 -c --quiet refactor_audit/style-hashes.sha256
+# Safety changed twice. Verify the complete first patch at the second starting
+# point, then check the intermediate safety bytes and every other reader on disk.
+intermediate=$(git show "$part_base:$safety" | shasum -a 256 | cut -d ' ' -f 1)
+grep -Fxq "$intermediate  $safety" refactor_audit/style-hashes.sha256
+awk -v replaced="$safety" '$2 != replaced' refactor_audit/style-hashes.sha256 | shasum -a 256 -c --quiet
+git diff --exit-code --stat "$part_base" -- "${style_readers[@]}" "$style_loader"
 git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
-  "$style_base" -- "${style_readers[@]}" "$safety" "$style_loader" | diff -u refactor_audit/panel-styles.patch -
+  "$style_base" "$part_base" -- "${style_readers[@]}" "$safety" "$style_loader" | diff -u refactor_audit/panel-styles.patch -
+
+# The other four source readers start at their original bytes.
+git diff --exit-code --stat "$source_commit" "$part_base" -- "${part_readers[@]}"
+shasum -a 256 -c --quiet <<'HASHES'
+85f4e334bcfb6229f6b0b6cfb1d81840bb8ba5847ae4ab7683623c1215fc6d3a  refactor_audit/panel-parts.patch
+e7309eb644587beb0067ad0ad54ae0b7b428449a62eca68bbe94d371ea3b6033  refactor_audit/test_mapping_parts.md
+4fb31d5ee5487f3aa0a1177b5d021a85855f1904bd54df2a237f1a93c24844e8  refactor_audit/parts-hashes.sha256
+HASHES
+shasum -a 256 -c --quiet refactor_audit/parts-hashes.sha256
+git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
+  "$part_base" -- "${part_readers[@]}" "$safety" "$part_loader" | diff -u refactor_audit/panel-parts.patch -
 
 # Verify each unaffected path directly. The exceptions have original hashes above
 # and separate frozen bytes below. A removed file must stay absent.

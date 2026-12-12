@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { panelPart } from './panel-part.mjs';
 import { panelStyles } from './panel-styles.mjs';
 import nodeVm from 'node:vm';
 import { randomUUID } from 'node:crypto';
@@ -70,7 +71,7 @@ test('the dock, the report head, the checks\' title and the source tags take the
   }
   assert.deepEqual(said, []);
   // Every message is used by the code it names (none left behind once a word is changed there).
-  const panel = ['coordinator.js', 'fill.js', 'record.js', 'screen-view.jsx', 'checks-view.jsx', 'steps-view.jsx', 'review-view.jsx', 'feed-view.jsx', 'report-view.jsx', 'settings-summary.js'].map((f) => fs.readFileSync(`sidepanel/panel/${f}`, 'utf8')).join('\n');
+  const panel = ['coordinator.js', 'fill.js', 'record.js', 'screen-view.jsx', 'checks-view.jsx', 'steps-view.jsx', 'review-view.jsx', 'feed-view.jsx', 'report-view.jsx', 'settings-summary.js'].map(panelPart).join('\n');
   const unused = Object.entries(MESSAGES).flatMap(([group, words]) => Object.keys(words).filter((id) => !new RegExp(`\\b${group}\\.${id}\\b|\\b(words|open)\\.${id}\\b|\\{[^}]*\\b${id}\\b[^}]*\\} = ${group}\\b`).test(panel)).map((id) => `${group}.${id}`));
   assert.deepEqual(unused, []);
 });
@@ -6612,7 +6613,7 @@ test('the fill injects the recorder whatever the tab is doing, and only the logg
   assert.equal(tab.match(/ensureRecorder\(\)/g).length, 2, 'tab.js injects in injectRecorder (at once) and in its poll, nowhere else');
   assert.equal(tab.match(/injectRecorder\(/g).length, 3, 'both branches of refreshTab go through injectRecorder');
   const sites = [];
-  for (const f of fs.readdirSync(new URL('../sidepanel/panel/', import.meta.url)).filter((n) => /\.(js|jsx)$/.test(n))) {
+  for (const f of fs.readdirSync(new URL('../sidepanel/panel/', import.meta.url), { recursive: true }).filter((n) => /\.(js|jsx)$/.test(n))) {
     if (/frameTimeouts\.delete/.test(fs.readFileSync(new URL(`../sidepanel/panel/${f}`, import.meta.url), 'utf8'))) sites.push(f);
   }
   assert.deepEqual(sites.sort(), ['coordinator.js', 'fill.js']);

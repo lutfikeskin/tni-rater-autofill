@@ -1,0 +1,82 @@
+diff --git a/test/geico-mock-options.test.mjs b/test/geico-mock-options.test.mjs
+index fce6b00eee1c88e1b8886f90972219ce022d0990..61472e2de0eb03f7c7376003d79a8d54a4d3a712 100644
+--- a/test/geico-mock-options.test.mjs
++++ b/test/geico-mock-options.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { panelPart } from './panel-part.mjs';
+@@ -10,2 +11,2 @@ import fs from 'node:fs';
+-const PANEL = fs.readFileSync(new URL('../sidepanel/panel/coordinator.js', import.meta.url), 'utf8');
+-const FILL = fs.readFileSync(new URL('../sidepanel/panel/fill.js', import.meta.url), 'utf8');
++const PANEL = panelPart('coordinator.js');
++const FILL = panelPart('fill.js');
+diff --git a/test/panel-part.mjs b/test/panel-part.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef38f95cbfb3c533dfd9c506ef4f97588bf89817
+--- /dev/null
++++ b/test/panel-part.mjs
+@@ -0,0 +1,17 @@
++// Keep each source check scoped to its original entry and that entry's own parts.
++import fs from 'node:fs';
++import path from 'node:path';
++
++const root = path.resolve(import.meta.dirname, '../sidepanel/panel');
++
++/** @param {string} file */
++export function panelPart(file) {
++  const files = [file];
++  const directory = path.join(root, file.slice(0, -3));
++  if (file.endsWith('.js') && fs.existsSync(directory)) {
++    for (const part of fs.readdirSync(directory).sort()) {
++      if (part.endsWith('.js')) files.push(path.join(path.basename(directory), part));
++    }
++  }
++  return files.map((name) => fs.readFileSync(path.join(root, name), 'utf8')).join('\n');
++}
+diff --git a/test/panel-screen.test.mjs b/test/panel-screen.test.mjs
+index 596a09be84f248d86c30de79009bc7f6c41d94e5..6c9bd864cbd42e8856d73f3f3f747ca5de51cdbe 100644
+--- a/test/panel-screen.test.mjs
++++ b/test/panel-screen.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { panelPart } from './panel-part.mjs';
+@@ -413 +414 @@ test('screen.js stays pure (no imports, no DOM) and maps every dock phase in coo
+-  const coordSrc = fs.readFileSync(new URL('../sidepanel/panel/coordinator.js', import.meta.url), 'utf8');
++  const coordSrc = panelPart('coordinator.js');
+diff --git a/test/panel/state-store.test.jsx b/test/panel/state-store.test.jsx
+index 60d27e8a64044e2b60447d8fd12a5e258fca7592..a96874b0b0aa19c4f612433c204b4324a2aa083a 100644
+--- a/test/panel/state-store.test.jsx
++++ b/test/panel/state-store.test.jsx
+@@ -3,0 +4 @@ import { readFileSync } from 'node:fs';
++import { panelPart } from '../panel-part.mjs';
+@@ -67 +68 @@ test('a fill starting and ending is noted in the recording', () => {
+-  const fill = readFileSync('sidepanel/panel/fill.js', 'utf8');
++  const fill = panelPart('fill.js');
+@@ -70,3 +71,3 @@ test('a fill starting and ending is noted in the recording', () => {
+-  expect(readFileSync('sidepanel/panel/coordinator.js', 'utf8')).toMatch(/state\.fillingKind = 'fill';\n\s+state\.filling = true;/);
+-  expect(readFileSync('sidepanel/panel/assistant.js', 'utf8')).toMatch(/state\.fillingKind = 'ai';\n\s+state\.filling = true;/);
+-  expect((fill + readFileSync('sidepanel/panel/coordinator.js', 'utf8') + readFileSync('sidepanel/panel/assistant.js', 'utf8')).match(/state\.filling = true;/g)).toHaveLength(4);
++  expect(panelPart('coordinator.js')).toMatch(/state\.fillingKind = 'fill';\n\s+state\.filling = true;/);
++  expect(panelPart('assistant.js')).toMatch(/state\.fillingKind = 'ai';\n\s+state\.filling = true;/);
++  expect((fill + panelPart('coordinator.js') + panelPart('assistant.js')).match(/state\.filling = true;/g)).toHaveLength(4);
+diff --git a/test/sidepanel-safety.test.mjs b/test/sidepanel-safety.test.mjs
+index c39d14ec685c2ad4c9c015c7b0d38665900a0665..d87cae4016c3fbedcf254ee726eb8118c315374b 100644
+--- a/test/sidepanel-safety.test.mjs
++++ b/test/sidepanel-safety.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { panelPart } from './panel-part.mjs';
+@@ -73 +74 @@ test('the dock, the report head, the checks\' title and the source tags take the
+-  const panel = ['coordinator.js', 'fill.js', 'record.js', 'screen-view.jsx', 'checks-view.jsx', 'steps-view.jsx', 'review-view.jsx', 'feed-view.jsx', 'report-view.jsx', 'settings-summary.js'].map((f) => fs.readFileSync(`sidepanel/panel/${f}`, 'utf8')).join('\n');
++  const panel = ['coordinator.js', 'fill.js', 'record.js', 'screen-view.jsx', 'checks-view.jsx', 'steps-view.jsx', 'review-view.jsx', 'feed-view.jsx', 'report-view.jsx', 'settings-summary.js'].map(panelPart).join('\n');
+@@ -6615 +6616 @@ test('the fill injects the recorder whatever the tab is doing, and only the logg
+-  for (const f of fs.readdirSync(new URL('../sidepanel/panel/', import.meta.url)).filter((n) => /\.(js|jsx)$/.test(n))) {
++  for (const f of fs.readdirSync(new URL('../sidepanel/panel/', import.meta.url), { recursive: true }).filter((n) => /\.(js|jsx)$/.test(n))) {
+diff --git a/test/usage.test.mjs b/test/usage.test.mjs
+index 4e333a09ee223b3119ddcd9a82f025ab4bcccd75..e50ade569b372ffc41469de576b38e66f99a0ac3 100644
+--- a/test/usage.test.mjs
++++ b/test/usage.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { panelPart } from './panel-part.mjs';
+@@ -120,2 +121,2 @@ test('a fill_field names its rule\'s concept and TNI entry from the plan it was
+-  const coordinator = fs.readFileSync(new URL('../sidepanel/panel/coordinator.js', import.meta.url), 'utf8');
+-  const fill = fs.readFileSync(new URL('../sidepanel/panel/fill.js', import.meta.url), 'utf8');
++  const coordinator = panelPart('coordinator.js');
++  const fill = panelPart('fill.js');
