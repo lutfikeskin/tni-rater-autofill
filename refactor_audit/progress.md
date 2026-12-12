@@ -58,6 +58,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `5abd55b3` | Share personal-auto answer provenance and VIN fallback | 88,521 | 650,797 | 88,372 | 649,538 | 2,998 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `f9234991` | Freeze nested rule checks and weekly report link coverage | 88,521 | 650,797 | 88,372 | 649,538 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `fc5e74b4` | Split both personal-auto carriers into ordered steps | 88,643 | 651,360 | 88,494 | 650,101 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `4aae9b69` | Share AmWINS question patterns and standard choices | 88,541 | 650,940 | 88,392 | 649,681 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -366,6 +367,12 @@ Before committing, compared 618 rules, 162 plans, 587 licensing pairs and 16,604
 The question patterns and concepts now share one ordered lookup. Standard No answers retain their individual names, label patterns and rulebook IDs. Vehicle imports use one list for the four trusted fields. Dollar choices use the existing standard IDs for both their current value and the labels shown on changes. Explicit true, false and unknown filing answers stay distinct.
 
 In an isolated copy, the fixed measurement fell from 1,362 to 1,260 lines and 8,033 to 7,613 tokens. Compared all 189 rules, 181 plans and 720 row selector and standard override results against `98ca1566`. They matched, with a +0.05% difference in the median of 13 alternating plan batches. The 364 targeted Node tests and 22 Vitest cases passed. The preceding personal-auto browser jobs matched all nine Progressive layouts in both modes.
+
+### AmWINS module boundaries
+
+The old entry retains the quote flow, actions, stop conditions and rule order. Applicant, filings, insurance, drivers, vehicles, coverages and underwriting each own their questions. Disclosure builds the agent's text. Business supplies shared evidence, rows handles repeated selectors and VIN matching, and standard-no constructs only fixed No decisions. Both special vehicle selectors are normalized before choosing their panel. Every original TNI note remains with the implementation. Dated references also identify the relevant steps at the entry point.
+
+The comparison against the original covered 189 rules, 181 plans and 720 row selector and amount cases. No differences. Median plan time changed by −3.60% on the paired batches. Only the global and AmWINS fingerprints changed. Typecheck, lint, 364 targeted Node tests and 22 Vitest cases passed.
 
 ## Earlier goal
 

@@ -298,6 +298,17 @@ export const RULE_FILES = [
   'src/carriers/progressive-pa/insured.js',
   'src/carriers/progressive-pa/prior.js',
   'src/carriers/progressive-pa/vehicles.js',
+  'src/carriers/amwins/applicant.js',
+  'src/carriers/amwins/business.js',
+  'src/carriers/amwins/coverages.js',
+  'src/carriers/amwins/disclosure.js',
+  'src/carriers/amwins/drivers.js',
+  'src/carriers/amwins/filings.js',
+  'src/carriers/amwins/insurance.js',
+  'src/carriers/amwins/rows.js',
+  'src/carriers/amwins/standard-no.js',
+  'src/carriers/amwins/underwriting.js',
+  'src/carriers/amwins/vehicles.js',
 ];
 // Only an entry names a carrier. Private modules below it share its fingerprint.
 export const RULE_CARRIERS = RULE_FILES.filter((file) => /^src\/carriers\/[^/]+\.js$/.test(file))
