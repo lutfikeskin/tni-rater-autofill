@@ -79,6 +79,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `85ebd6b8` | Keep both recording Markdown renderers with the wait labels | 88,661 | 654,728 | 88,512 | 653,469 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `07631135` | Share fill snapshots and stop and recalculation handling | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `ac956b50` | First cursor split, reverted | 88,993 | 657,141 | 88,844 | 655,882 | Frozen check, Node 2,032, characterization 23, typecheck, lint, skills, package and all 11 browser jobs passed. Vitest 945 passed and one timed out in safety-06:847 after 5,015 ms. |
+| `a22821aa` | Restore the pre-split cursor and verify the full original run | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -477,6 +478,12 @@ The page kit, trace and plan-hook tests passed together (465). Compared complete
 ### Intake-switch timeout during cursor verification
 
 The 467 focused checks passed on the first split. Both Progressive browser reports matched the baseline on all nine layouts. The full run hit the same 5-second timeout as a07daa6a in the failure branch of the intake-switch case. It substitutes the page kit in `safety-06-helpers.js`. The 50 advances of 100 ms share a 5,000 ms virtual window with a 4,000 ms stop wait that starts only after PDF reads, two hashes and storage. The run alone does not establish which step delayed it. The independent checks that follow Vitest in check.sh ran separately. Reverted the whole production change and kept the results. No timeout, timer or test changed.
+
+### Cursor lifetime and round scheduling
+
+The revised split moves scheduling and final-page reconciliation into the rounds module. It receives typed fill options, the run, page, answer snapshots and guarded operations. The entry owns cancellation, deadline checks and all actual presses. The flat `src/kit/cursor-*.js` layout keeps every module inside the existing source scans for wait labels, failure codes and carrier independence. Dated decisions are indexed from the entry and retained in place with the relevant code. The six catch sites, six inline JSDoc any references and eleven properties containing any move without additions.
+
+The 21 files total 3,655 formatted lines (+323 from 07631135). The largest are the entry at 409 and the scheduler at 341. All 467 focused checks passed. Complete reports matched the original on 20 synthetic controls with virtual clocks. For 21 alternating pairs of four fills after warmup, batch medians were 22.25 and 21.98 ms and sequential 74.93 and 74.74 ms. An isolated diagnostic of both intake-switch cases in a temporary copy of 07631135 measured 100 ms on the simulated clock from load start to the stop wait. The earlier timeout remains unexplained.
 
 ## Earlier goal
 
