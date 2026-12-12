@@ -94,6 +94,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `be49415e` | Restore d8b71efb source exactly | 89,234 | 657,954 | 89,085 | 656,695 | 2,032 Node, 944/946 Vitest and one unhandled error, 23 characterization. Frozen check, types, lint, drift, package and 11 browser jobs passed |
 | `1fc7a14e` | Scope delayed writes and redraws, reverted | 89,239 | 657,997 | 89,090 | 656,738 | 2,031/2,032 Node, 936 Vitest passed with one suite failing to load, 23 characterization passed. Frozen check, types, lint and drift passed |
 | `7a8fc1e9` | Restore the original panel after the failed context change | 89,234 | 657,954 | 89,085 | 656,695 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `eecf4825` | Keep delayed writes and redraws bound to the originating panel | 89,240 | 658,023 | 89,091 | 656,764 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -580,6 +581,12 @@ Two synthetic probes in an isolated archive used separate panel instances. For t
 The first implementation `1fc7a14e` introduced two regressions. The Home checklist VM runs renderHealth with its arguments and no pane binding. A component imports core in extension mode without a Chrome object present. The earlier 166-case check covered a draft that passed the pane in the argument. Switching it to module scope without rechecking that draft caused the first error. Eagerly accessing chrome.storage.session caused the second. The independent Vitest invocation ran after Node failed, which otherwise prevents Vitest from starting. Neither check was changed. Reverted to the exact production tree from `be49415e`.
 
 The corrected version passes the originating Settings pane into renderHealth with the upload state. It retains the original session area when present, falling back to the existing late Chrome lookup when imported before the API is present. The restored tree was green before this step. Both independent delayed-work probes, the 10 component checks previously unable to load, and 166 Node panel cases including Home passed on this exact draft, as did types and lint.
+
+### Panel storage
+
+The AI pending list, test intakes and agent edit keys now use a typed list store. The edit keys still wait for session initialization. The helper and unit stores use the same per-intake, per-tab key, enumeration and removal logic. Their names, empty results and deletion rules are preserved. In particular the preview retains an empty list of completed actions and Chrome removes its key. Both discard empty unit forms. The older Chrome fallback still reads all keys only when getKeys is absent. The session lock, nonce and queue ordering remain. The intake age map stays separate. The existing declaration says numbers, while pruneAgentRecords actually writes ISO text and calls Date.parse on it. Neither the public type nor the data format changed.
+
+All 45 ordered snapshots agreed byte for byte with the previous storage behavior in a two-version probe across preview, legacy Chrome and current Chrome. It covered a stale nonce, unrelated data, both empty cases, two tabs, similar and colon-containing intake IDs, writes, pruning and scoped clear. Also checked all 166 original Node panel cases and ran typecheck and lint. The intermediate formatted count drops from 1,564 to 1,474 lines in core.js.
 
 ## Earlier goal
 

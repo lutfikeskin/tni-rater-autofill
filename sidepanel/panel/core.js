@@ -31,26 +31,6 @@ const store = inExtension
     }
   : { get: async (k) => memory[k], set: async (k, v) => { memory[k] = v; }, remove: async (k) => { delete memory[k]; }, keys: async () => Object.keys(memory) };
 
-// Automatic AI decisions must still be awaiting approval after the panel document reloads. Keep
-// only opaque fingerprints plus the small page-level decision needed to show and approve them;
-// provider keys, intake context, and raw page snapshots never enter this ledger.
-const AI_PENDING_KEY = 'aiPendingDecisions';
-const aiPendingStore = inExtension && globalThis.chrome?.storage?.local
-  ? {
-      get: async () => (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(AI_PENDING_KEY)))[AI_PENDING_KEY] ?? [],
-      set: (v) => chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [AI_PENDING_KEY]: v })),
-    }
-  : { get: async () => memory[AI_PENDING_KEY] ?? [], set: async (v) => { memory[AI_PENDING_KEY] = v; } };
-// Intakes the agent marked as a test run (fingerprints, newest last, at most 200), kept on this
-// computer so the same test PDF loaded again is marked again. The weekly review leaves their
-// quotes out of its numbers (scripts/lib/signals.mjs).
-const TEST_INTAKES_KEY = 'testIntakes';
-const testIntakes = inExtension && globalThis.chrome?.storage?.local
-  ? {
-      get: async () => (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(TEST_INTAKES_KEY)))[TEST_INTAKES_KEY] ?? [],
-      set: (v) => chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [TEST_INTAKES_KEY]: v })),
-    }
-  : { get: async () => memory[TEST_INTAKES_KEY] ?? [], set: async (v) => { memory[TEST_INTAKES_KEY] = v; } };
 // The agent's corrections and checks of an intake, kept on this computer for a day (src/kept-work.js,
 // FLOW-17): the storage, as chrome.storage.local's get, set and remove, or in memory outside it.
 const keptWorkLocal = inExtension && globalThis.chrome?.storage?.local
@@ -91,16 +71,18 @@ async function keptWorkCleared() {
 // Tab ids can be reused after Chrome restarts. Local edit/helper records belong to the
 // extension's current browser session, whose nonce survives panel reloads in storage.session.
 const TAB_RECORDS_SESSION_KEY = 'tabRecordsSession';
+const tabStorage = inExtension ? globalThis.chrome?.storage : null;
+const localArea = tabStorage?.local;
 let tabRecordsSessionReady = null;
 function tabRecordsReady() {
   if (tabRecordsSessionReady) return tabRecordsSessionReady;
   const initialize = async () => {
-    let nonce = (await chrome.storage.session.get(TAB_RECORDS_SESSION_KEY))[TAB_RECORDS_SESSION_KEY];
+    let nonce = (await tabStorage.session.get(TAB_RECORDS_SESSION_KEY))[TAB_RECORDS_SESSION_KEY];
     if (!nonce) {
       nonce = crypto.randomUUID();
-      await chrome.storage.session.set({ [TAB_RECORDS_SESSION_KEY]: nonce });
+      await tabStorage.session.set({ [TAB_RECORDS_SESSION_KEY]: nonce });
     }
-    const local = chrome.storage.local;
+    const local = localArea;
     const previous = (await local.get(TAB_RECORDS_SESSION_KEY))[TAB_RECORDS_SESSION_KEY];
     if (previous !== nonce) {
       // Also expire legacy records without a nonce: their numeric tabs cannot be identified.
@@ -116,19 +98,53 @@ function tabRecordsReady() {
   return tabRecordsSessionReady;
 }
 
+/**
+ * @template {keyof StoredLocal} K
+ * @param {K} key
+ * @param {() => StoredLocal[K]} empty
+ * @param {boolean} [sessionBound]
+ */
+function localRecord(key, empty, sessionBound = false) {
+  /** @type {Partial<StoredLocal>} */
+  const preview = memory;
+  return {
+    async get() {
+      if (!localArea) return preview[key] ?? empty();
+      if (sessionBound) await tabRecordsReady();
+      const saved = /** @type {Partial<StoredLocal>} */ (await localArea.get(key));
+      return saved[key] ?? empty();
+    },
+    /** @param {StoredLocal[K]} value */
+    async set(value) {
+      if (!localArea) {
+        preview[key] = value;
+        return;
+      }
+      if (sessionBound) await tabRecordsReady();
+      return localArea.set(/** @type {Partial<StoredLocal>} */ ({ [key]: value }));
+    },
+  };
+}
+
+// Automatic AI decisions must still be awaiting approval after the panel document reloads. Keep
+// only opaque fingerprints plus the small page-level decision needed to show and approve them;
+// provider keys, intake context, and raw page snapshots never enter this ledger.
+const aiPendingStore = localRecord('aiPendingDecisions', () => []);
+
+// Intakes the agent marked as a test run (fingerprints, newest last, at most 200), kept on this
+// computer so the same test PDF loaded again is marked again. The weekly review leaves their
+// quotes out of its numbers (scripts/lib/signals.mjs).
+const testIntakes = localRecord('testIntakes', () => []);
+
 // Keys only, scoped to the intake and tab: no typed answer or client text is retained here.
 const AGENT_KEYS_KEY = 'agentEditedKeys';
-const agentKeysStore = inExtension && globalThis.chrome?.storage?.local
-  ? { get: async () => { await tabRecordsReady(); return (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(AGENT_KEYS_KEY)))[AGENT_KEYS_KEY] ?? []; },
-      set: async (records) => { await tabRecordsReady(); return chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [AGENT_KEYS_KEY]: records })); } }
-  : { get: async () => memory[AGENT_KEYS_KEY] ?? [], set: async (records) => { memory[AGENT_KEYS_KEY] = records; } };
+const agentKeysStore = localRecord(AGENT_KEYS_KEY, () => [], true);
 let agentKeysQueue = Promise.resolve();
 // Buttons clicked and vehicles/drivers/trailers entered on a quote tab, so a panel closed or
 // reloaded mid-quote never adds a vehicle or trailer again (ids only, scoped like the keys above).
 // One storage key per intake and tab: two panels filling two quote tabs never overwrite each
 // other's record (Codex on PR #43).
 const DONE_ACTIONS_PREFIX = 'doneActions:';
-const doneKey = (scope, tabId) => `${DONE_ACTIONS_PREFIX}${scope}:${tabId}`;
 // `clear(scope)`: one intake's records; `scopes()`: the intakes with records (pruneAgentRecords).
 // The keys in extension storage, without reading their values: the usage queue (up to 20,000
 // events) shares that storage, and every PDF load lists these records (Codex on PR #65). Chrome
@@ -136,38 +152,59 @@ const doneKey = (scope, tabId) => `${DONE_ACTIONS_PREFIX}${scope}:${tabId}`;
 async function storedKeys(local) {
   return typeof local.getKeys === 'function' ? local.getKeys() : Object.keys(await local.get(null));
 }
-const doneActionsStore = inExtension && globalThis.chrome?.storage?.local
-  ? { get: async (scope, tabId) => { await tabRecordsReady(); return (await chrome.storage.local.get(doneKey(scope, tabId)))[doneKey(scope, tabId)] ?? []; },
-      set: async (scope, tabId, ids) => { await tabRecordsReady(); return ids.length ? chrome.storage.local.set({ [doneKey(scope, tabId)]: ids }) : chrome.storage.local.remove(doneKey(scope, tabId)); },
-      clear: async (scope) => { await tabRecordsReady(); return chrome.storage.local.remove((await storedKeys(chrome.storage.local)).filter((k) => k.startsWith(scope ? `${DONE_ACTIONS_PREFIX}${scope}:` : DONE_ACTIONS_PREFIX))); },
-      scopes: async () => { await tabRecordsReady(); return (await storedKeys(chrome.storage.local)).filter((k) => k.startsWith(DONE_ACTIONS_PREFIX)).map((k) => k.slice(DONE_ACTIONS_PREFIX.length).replace(/:[^:]*$/, '')); } }
-  : { get: async (scope, tabId) => memory[doneKey(scope, tabId)] ?? [],
-      set: async (scope, tabId, ids) => { memory[doneKey(scope, tabId)] = ids; },
-      clear: async (scope) => { for (const k of Object.keys(memory)) if (k.startsWith(scope ? `${DONE_ACTIONS_PREFIX}${scope}:` : DONE_ACTIONS_PREFIX)) delete memory[k]; },
-      scopes: async () => Object.keys(memory).filter((k) => k.startsWith(DONE_ACTIONS_PREFIX)).map((k) => k.slice(DONE_ACTIONS_PREFIX.length).replace(/:[^:]*$/, '')) };
+function tabStore(prefix, empty, keep) {
+  const key = (scope, tabId) => `${prefix}${scope}:${tabId}`;
+  function matching(keys, scope = null) {
+    const start = scope ? `${prefix}${scope}:` : prefix;
+    return keys.filter((k) => k.startsWith(start));
+  }
+  return {
+    async get(scope, tabId) {
+      const id = key(scope, tabId);
+      if (!localArea) return memory[id] ?? empty();
+      await tabRecordsReady();
+      return (await localArea.get(id))[id] ?? empty();
+    },
+    async set(scope, tabId, value) {
+      const id = key(scope, tabId);
+      if (localArea) {
+        await tabRecordsReady();
+        if (keep(value)) return localArea.set({ [id]: value });
+        return localArea.remove(id);
+      }
+      if (keep(value)) memory[id] = value;
+      else delete memory[id];
+    },
+    async clear(scope) {
+      if (localArea) {
+        await tabRecordsReady();
+        return localArea.remove(matching(await storedKeys(localArea), scope));
+      }
+      for (const id of matching(Object.keys(memory), scope)) delete memory[id];
+    },
+    async scopes() {
+      if (localArea) await tabRecordsReady();
+      const keys = localArea ? await storedKeys(localArea) : Object.keys(memory);
+      return matching(keys).map((id) => id.slice(prefix.length).replace(/:[^:]*$/, ''));
+    },
+  };
+}
+// Preview retains empty action lists, while Chrome drops their keys.
+const doneActionsStore = tabStore(DONE_ACTIONS_PREFIX, () => [], (ids) => !localArea || ids.length);
 let doneActionsQueue = Promise.resolve();
 // Which form on the page each vehicle, driver and trailer was filled on (state.unitForms), kept
 // per intake and tab like the helper records above and on the same queue: GEICO draws every unit's
 // form at one address, and a panel reloaded mid-quote must still know that the form it filled for
 // vehicle 1 isn't vehicle 2's. Element names only: `{ vehicles: { <name>: <index> }, … }`.
 const UNIT_FORMS_PREFIX = 'unitForms:';
-const unitFormsKey = (scope, tabId) => `${UNIT_FORMS_PREFIX}${scope}:${tabId}`;
 const anyUnitForms = (forms) => Object.values(forms ?? {}).some((list) => Object.keys(list ?? {}).length > 0);
-const unitFormsStore = inExtension && globalThis.chrome?.storage?.local
-  ? { get: async (scope, tabId) => { await tabRecordsReady(); return (await chrome.storage.local.get(unitFormsKey(scope, tabId)))[unitFormsKey(scope, tabId)] ?? null; },
-      set: async (scope, tabId, forms) => { await tabRecordsReady(); return anyUnitForms(forms) ? chrome.storage.local.set({ [unitFormsKey(scope, tabId)]: forms }) : chrome.storage.local.remove(unitFormsKey(scope, tabId)); },
-      clear: async (scope) => { await tabRecordsReady(); return chrome.storage.local.remove((await storedKeys(chrome.storage.local)).filter((k) => k.startsWith(scope ? `${UNIT_FORMS_PREFIX}${scope}:` : UNIT_FORMS_PREFIX))); },
-      scopes: async () => { await tabRecordsReady(); return (await storedKeys(chrome.storage.local)).filter((k) => k.startsWith(UNIT_FORMS_PREFIX)).map((k) => k.slice(UNIT_FORMS_PREFIX.length).replace(/:[^:]*$/, '')); } }
-  : { get: async (scope, tabId) => memory[unitFormsKey(scope, tabId)] ?? null,
-      set: async (scope, tabId, forms) => { if (anyUnitForms(forms)) memory[unitFormsKey(scope, tabId)] = forms; else delete memory[unitFormsKey(scope, tabId)]; },
-      clear: async (scope) => { for (const k of Object.keys(memory)) if (k.startsWith(scope ? `${UNIT_FORMS_PREFIX}${scope}:` : UNIT_FORMS_PREFIX)) delete memory[k]; },
-      scopes: async () => Object.keys(memory).filter((k) => k.startsWith(UNIT_FORMS_PREFIX)).map((k) => k.slice(UNIT_FORMS_PREFIX.length).replace(/:[^:]*$/, '')) };
+const unitFormsStore = tabStore(UNIT_FORMS_PREFIX, () => null, anyUnitForms);
 // When each intake (by fingerprint) was last loaded: the age of its edit keys and helper records,
 // which have no time of their own, so pruneAgentRecords can let old intakes' records go.
 const INTAKES_SEEN_KEY = 'intakesSeen';
-const intakesSeenStore = inExtension && globalThis.chrome?.storage?.local
-  ? { get: async () => (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(INTAKES_SEEN_KEY)))[INTAKES_SEEN_KEY] ?? {},
-      set: (v) => chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [INTAKES_SEEN_KEY]: v })) }
+const intakesSeenStore = localArea
+  ? { get: async () => (/** @type {Partial<StoredLocal>} */ (await localArea.get(INTAKES_SEEN_KEY)))[INTAKES_SEEN_KEY] ?? {},
+      set: (v) => localArea.set(/** @type {Partial<StoredLocal>} */ ({ [INTAKES_SEEN_KEY]: v })) }
   : { get: async () => memory[INTAKES_SEEN_KEY] ?? {}, set: async (v) => { memory[INTAKES_SEEN_KEY] = v; } };
 // Records of intakes other than the loaded one are kept for this many intakes, and this long.
 const KEEP_INTAKES = 20;
