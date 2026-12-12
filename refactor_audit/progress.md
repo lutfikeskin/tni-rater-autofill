@@ -44,6 +44,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `4754ba78` | Share and separate control center styles behind one response | 88,758 | 652,728 | 88,609 | 651,469 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `15dd47d2` | Unify proposal evidence and batching, separate validation and presentation | 88,750 | 652,580 | 88,601 | 651,321 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `4b8180e2` | Share AI review inputs and validation. Fresh package passed 109 Luna checks | 88,703 | 651,935 | 88,554 | 650,676 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `e13c0ab1` | Split Guardian policy and request builder. Fresh package passed 109 Luna checks | 88,688 | 651,908 | 88,539 | 650,649 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -211,6 +212,16 @@ with separate thresholds. Of 156 synthetic response cases, 18 were accepted
 and 138 were rejected identically to the original, including missing and
 duplicate answers, invalid probabilities and threshold overrides. The broader
 720 comparisons still matched, with a +1.6% median time difference.
+
+### Decisions review
+
+The new single-call helper checks the page before and after verification and
+retains metering on rejected responses. The separate page batch loop keeps its
+split-on-size behavior, trace and capture handling. Note and verification
+questions use ordered data in the counted request modules. Adding verification
+to the synthetic comparison brought it to 810 matching results, including
+serialized prompt text and order. Median time was 29.72 ms versus 29.83 ms
+across 17 alternating pairs after three warmups.
 
 ## Earlier goal
 
