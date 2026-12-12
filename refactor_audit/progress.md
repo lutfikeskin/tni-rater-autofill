@@ -86,6 +86,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `8a0d4a7a` | Share Progressive vehicle and trailer rules and explicit booleans | 88,586 | 654,306 | 88,437 | 653,047 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `026da073` | Separate Progressive page rules and answer policies | 88,807 | 655,389 | 88,658 | 654,130 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `3d2a9eed` | Share intake and edit warnings for drivers and units | 88,730 | 654,729 | 88,581 | 653,470 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `7023d403` | Separate intake parsing, validation and edit policies | 88,886 | 655,486 | 88,737 | 654,227 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -532,6 +533,12 @@ A differential probe compared 36 public exports and arities, 420 synthetic forms
 The entry validates the PDF form, constructs the record and controls warning order. Fifteen modules under `src/answers/normalize/` separate field identity, driver and unit rows, prior policies, business duration, insurance tenure, ownership, radius, cargo, liability, policy checks, edits, row checks, box checks and rederivation. All 36 original exports remain available. The new modules stay on the commercial side of the existing product boundary and in the shared fingerprint registry. The original decisions remain beside their checks.
 
 The split passed the same 420 intake and 6,300 edit comparisons. The paired median was 41.801 µs originally and 34.539 µs after splitting. The older code's timing varied across runs, so this is a regression check only. The focused runs covered 184 Node and 15 Vitest cases. An initial diagnostic command incorrectly passed a Vitest file to Node's runner. The proper Vitest run covered it unchanged.
+
+### Typed page actions and the fill scheduler
+
+After the intake read change, the frozen intake-switch test passed on each subsequent commit. The cursor now supplies its scheduler with a typed set of operations on the active fill. It owns the deadlines and button presses. Other modules handle the page snapshot, eligibility, answer passes, unit holds, redraws, blockers and post-click observations. The externally visible entry stays in place. The original six catch sites and the existing type annotations were carried over. No new suppression was added.
+
+The 21 files total 3,649 formatted lines. The largest are the cursor entry (403), scheduler (341) and answer passes (282). The focused preflight passed 468 tests. In a virtual-clock comparison to the original bundle, all 20 fields were filled and the entire reports matched in batch and sequential modes. Median times per four fills in 21 alternating pairs were 21.488 vs 21.488 ms in batch and 73.182 vs 73.504 ms sequentially (+0.44%).
 
 ## Earlier goal
 
