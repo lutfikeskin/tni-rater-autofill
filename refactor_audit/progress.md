@@ -123,6 +123,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `2fc287c5` | Share fixture parsing and whole-token privacy matching | 89,170 | 657,568 | 89,021 | 656,309 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `e41ff958` | Pin the approved 23-line panel loader insertion | 89,170 | 657,568 | 89,021 | 656,309 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `81dab23c` | Split fixture builder and keep all six original exports | 89,237 | 657,906 | 89,088 | 656,647 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `169c395a` | REVERTED — extension harness with a declaration file | 89,249 | 657,990 | 89,100 | 656,731 | Frozen check passed. 2,031 Node passed, one tracked TypeScript rule failed. 946 Vitest, 23 characterization, types, lint and drift passed. Package, AmWINS, reversed and panel passed before interruption. |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -871,6 +872,15 @@ Chromium with replay passed the TNI-defaults scenario on the cleanup draft
 and the personal-defaults scenario on the split draft. Both reported zero
 errors and no external requests. The post-commit browser jobs exercise
 the shared selectors on the committed revision.
+
+The tracked-file test rejected `scripts/extension-e2e.d.ts` at `169c395a`.
+The focused preflight had run before Git knew the new file existed.
+The interrupted browser process no longer existed on resume. Only the three
+browser checks with recorded success are counted for this rejected change.
+The outstanding Vitest, characterization, type and lint jobs passed, as did
+the separate drift check. Restored the complete tree from `81dab23c`
+apart from this audit log. The next attempt uses JavaScript with JSDoc
+and checks the Git index before committing new files.
 
 ## Earlier goal
 
