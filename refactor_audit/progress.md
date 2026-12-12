@@ -110,6 +110,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `66195e1b` | Restore evaluator and verify original production tree | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `5b77ff29` | Evaluator plus offline guide section, reverted | 89,040 | 656,448 | 88,891 | 655,189 | 3,000 passed, 1 failed. The fifth guide heading failed agent-rules line 196. Frozen check, types, lint and skill drift passed. |
 | `bd1c970f` | Restore original evaluator and four-section guide | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `735f9968` | Share provider scoring and case validation with offline guide | 89,040 | 656,448 | 88,891 | 655,189 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -679,6 +680,14 @@ the Luna guide to this command. The guide now covers the two offline
 evaluation suites (29 tests, all passed) and retains the separate explicit
 permission requirement for live use. No drift acknowledgment or exemption
 was added. The evaluator bytes match the independently measured draft.
+
+After the split, the same 31 exports, 500 paired outputs and 75 validation
+inputs still matched. The paired median was 11.34 ms vs 11.21 ms (+1.16%).
+The original command keeps file and environment access, CLI parsing, explicit
+live mode and the response cache. Its portable evaluation code lives under
+`src/ai/evaluation/` so the command still runs when copied with just `src`.
+Page requests, normalized results, page scoring, provider comparison and
+claims/name reviews have separate modules. Their imports do not reach the CLI.
 
 ## Earlier goal
 
