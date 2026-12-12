@@ -18,12 +18,16 @@ import { editScope } from './scope.js';
 import { answerItems, currentReportKey, reviewItems, stopNoteFor } from './report-model.js';
 
 const memory = {};
+// A deferred profile save must write to the same storage area as the edit
+// that scheduled it, even if the surrounding browser context has changed.
+const originSession = globalThis.chrome?.storage?.session;
+const sessionArea = () => originSession ?? chrome.storage.session;
 const store = inExtension
   ? {
-      get: async (k) => (await chrome.storage.session.get(k))[k],
-      set: (k, v) => chrome.storage.session.set({ [k]: v }),
-      remove: (k) => chrome.storage.session.remove(k),
-      keys: () => storedKeys(chrome.storage.session),
+      get: async (k) => (await sessionArea().get(k))[k],
+      set: (k, v) => sessionArea().set({ [k]: v }),
+      remove: (k) => sessionArea().remove(k),
+      keys: () => storedKeys(sessionArea()),
     }
   : { get: async (k) => memory[k], set: async (k, v) => { memory[k] = v; }, remove: async (k) => { delete memory[k]; }, keys: async () => Object.keys(memory) };
 

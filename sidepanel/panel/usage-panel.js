@@ -15,12 +15,18 @@ import { initialsChanged } from './agent-defaults/store.js';
 // ---------------------------------------------------------------------------------------------
 // Usage log panel and problem reports
 
+// Async updates belong to the panel that wired these controls. A replacement
+// must never receive this panel's saved token.
+/** @type {HTMLElement | null} */
+let settingsPane = null;
+
 // The usage card in Settings, said as data (state.usageCard; settings-view.jsx draws it): how many
 // events wait here, and the last upload, in its tone.
 async function renderUsage() {
   const n = await usage.count();
   const { agent = '', serverToken = '' } = await usage.settings();
   const { serverUrl, managed, locked } = await usage.serverConfig();
+  if (settingsPane && !settingsPane.isConnected) return;
   const up = usage.lastUpload();
   const when = up.at ? new Date(up.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   state.usageCard = {
@@ -46,7 +52,7 @@ async function renderUsage() {
     if (document.activeElement !== $(id)) $(id).value = v;
   }
   state.recordingLine = !!state.intake && !state.tab?.carrier?.practice;
-  renderHealth({ up });
+  renderHealth({ up, pane: settingsPane });
 }
 
 // What setting up the panel takes, each item done when its health check passes: initials (so the
@@ -72,11 +78,12 @@ function setupItems({ agent, ai, upState, locked = false }) {
 // review shows missing data: no initials, no AI key, no usage server (said in Settings, with a dot
 // on its button, and on Home as a checklist: setupItems), and a usage log that can't be saved (said
 // on the main screen: nothing is recorded).
-async function renderHealth({ up }) {
+async function renderHealth({ up, pane }) {
   const version = inExtension ? chrome.runtime.getManifest().version : 'dev';
   $('foot-version').textContent = `v${version}`;
   const agent = (await usage.agentInitials()) ?? '';
   const ai = await aiSettings();
+  if (pane && !pane.isConnected) return;
   const locked = !!state.usageCard?.locked;
   const items = setupItems({ agent, ai, upState: up.state, locked });
   const setup = items.filter((x) => !x.done).map((x) => x.todo);
@@ -213,6 +220,7 @@ function sayProblem(text) {
 
 function wireUsage() {
   document.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
+  settingsPane = $('settings');
   setInterval(uploadNow, 60_000);
   // Report a problem opens its box above the footer, and says so (aria-expanded).
   const problemOpen = (open) => { $('problem-form').hidden = !open; $('report-problem').setAttribute('aria-expanded', String(open)); };
@@ -262,7 +270,10 @@ function wireUsage() {
     const fate = await usage.eventFate(id).catch(() => 'unknown');
     if (current()) sayProblem(problemSaid(fate, usage.lastUpload(), !!context.run, new Date(), ref));
   });
-  setInterval(renderUsage, 5000);
+  const refresh = setInterval(() => {
+    if (settingsPane?.isConnected) return renderUsage();
+    clearInterval(refresh);
+  }, 5000);
 }
 
 export { problemSaid, renderUsage, settingsActs, setupItems, uploadNow, wireUsage };

@@ -93,6 +93,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `6e363ed2` | Share plan resolution, reverted | 89,201 | 657,665 | 89,052 | 656,406 | 2,032 Node, 945/946 Vitest, 23 characterization. Frozen check, types, lint, drift, package and all browser jobs passed. New Quote storage mismatch |
 | `be49415e` | Restore d8b71efb source exactly | 89,234 | 657,954 | 89,085 | 656,695 | 2,032 Node, 944/946 Vitest and one unhandled error, 23 characterization. Frozen check, types, lint, drift, package and 11 browser jobs passed |
 | `1fc7a14e` | Scope delayed writes and redraws, reverted | 89,239 | 657,997 | 89,090 | 656,738 | 2,031/2,032 Node, 936 Vitest passed with one suite failing to load, 23 characterization passed. Frozen check, types, lint and drift passed |
+| `7a8fc1e9` | Restore the original panel after the failed context change | 89,234 | 657,954 | 89,085 | 656,695 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -577,6 +578,8 @@ The restore at `be49415e` was byte-identical to `d8b71efb` outside progress.md. 
 Two synthetic probes in an isolated archive used separate panel instances. For the first, the delayed edit described above now leaves session IDs [first, second], saves the active tab to the first, and writes the usage log only to the first local area. For the second, invoking the registered refresh after replacing the Settings view reproduced the null input exception on the old code. The update now draws the current agent in a connected pane, retires its redraw timer when detached and ignores detached results after asynchronous reads. The one-minute upload interval, profile delay, privacy checks, waits and errors on a live view are unchanged. Both probes passed. The focused usage tests passed 29 cases with localhost access, and 166 sidepanel safety cases passed. No frozen file, timeout, retry or runner setting changed.
 
 The first implementation `1fc7a14e` introduced two regressions. The Home checklist VM runs renderHealth with its arguments and no pane binding. A component imports core in extension mode without a Chrome object present. The earlier 166-case check covered a draft that passed the pane in the argument. Switching it to module scope without rechecking that draft caused the first error. Eagerly accessing chrome.storage.session caused the second. The independent Vitest invocation ran after Node failed, which otherwise prevents Vitest from starting. Neither check was changed. Reverted to the exact production tree from `be49415e`.
+
+The corrected version passes the originating Settings pane into renderHealth with the upload state. It retains the original session area when present, falling back to the existing late Chrome lookup when imported before the API is present. The restored tree was green before this step. Both independent delayed-work probes, the 10 component checks previously unable to load, and 166 Node panel cases including Home passed on this exact draft, as did types and lint.
 
 ## Earlier goal
 
