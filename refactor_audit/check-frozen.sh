@@ -57,3 +57,4 @@ git diff --exit-code --stat 4e2f2b321aa13b35b2108b1b1e759c40e56ed968 -- refactor
 git show "$source_commit:test/provenance.test.mjs" | sed '9d;11,12d;112,276d' | cmp - test/provenance.test.mjs
 git show "$source_commit:test/package.test.mjs" | sed '187,190d' | cmp - test/package.test.mjs
 shasum -a 256 -c --quiet refactor_audit/carrier-retained.sha256
+shasum -a 256 -c --quiet refactor_audit/module-checks.sha256

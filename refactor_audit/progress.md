@@ -55,6 +55,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `4e2f2b32` | Enforce the additional freeze and publish the carrier mapping | 88,680 | 651,811 | 88,531 | 650,552 | 2,999 passed, frozen check, types, lint, skill drift passed |
 | `d3fa268c` | Apply approved carrier test replacements | 88,680 | 651,811 | 88,531 | 650,552 | 2,998 passed, frozen check, types, lint, skill drift passed |
 | `427e9708` | Track private rule ownership in fingerprints and field rename reports | 88,691 | 651,886 | 88,542 | 650,627 | 2,998 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `5abd55b3` | Share personal-auto answer provenance and VIN fallback | 88,521 | 650,797 | 88,372 | 649,538 | 2,998 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -345,6 +346,12 @@ and dates. Both carrier configurations matched across 618 rules, 162 plans,
 building, control assignment and report resolution were +0.22%, +0.02% and
 +0.40% on GEICO PA and +1.24%, +1.74% and +0.69% on Progressive PA over 13
 alternating pairs. All 19 targeted provenance and fingerprint checks passed.
+
+### Regression checks for private carrier modules
+
+Both Progressive runs at `5abd55b3` matched all nine layouts, including the existing 670 of 895 filled and 21 failed fields in each mode. The failures are recorded in the original fixtures. All 11 browser jobs passed.
+
+Three supplemental cases in `tests/replacement/rule-modules.test.js` passed against the unchanged production tree at `0f826521`, the shared helpers and the proposed personal-auto split. They exercise the weekly report's exact source locations, conflict detection and duplicate counts, and extend the assistant-name and shared-helper checks into nested modules. The original cases remain frozen. The new file has its own SHA-256 manifest.
 
 ## Earlier goal
 
