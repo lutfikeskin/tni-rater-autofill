@@ -4,7 +4,6 @@
 // one key per intake, for a day from their last change (src/kept-work.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { KEPT_WORK_MS, KEPT_WORK_PREFIX, checksOn, keptFresh, keptWorkOf, pruneKeptWork } from '../src/kept-work.js';
 import { get } from '../src/shared/record-paths.js';
 
@@ -83,10 +82,4 @@ test('a Clear tried again deletes what was kept before it, nothing kept since', 
   const local = { getKeys: async () => Object.keys(store), get: async (k) => Object.fromEntries([].concat(k).filter((x) => x in store).map((x) => [x, store[x]])), remove: async (k) => { for (const x of k) delete store[x]; } };
   assert.deepEqual(await pruneKeptWork(local, { now, before: now - 1000 }), [`${KEPT_WORK_PREFIX}a`]);
   assert.deepEqual(Object.keys(store), [`${KEPT_WORK_PREFIX}b`]);
-});
-
-test('Chrome starting deletes what is past its day, panel open or not', () => {
-  const background = fs.readFileSync(new URL('../background.js', import.meta.url), 'utf8');
-  assert.match(background, /import \{ pruneKeptWork \} from '\.\/src\/kept-work\.js';/);
-  assert.match(background, /chrome\.runtime\.onStartup\.addListener\(\(\) => \{ pruneKeptWork\(chrome\.storage\.local\)/);
 });

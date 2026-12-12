@@ -1,29 +1,43 @@
 #!/usr/bin/env bash
-# Run at the repository root. Fail if either HEAD or the working tree drifts.
+# Verify the original files and the two approved changes to the test suite.
 set -euo pipefail
 source_commit=98ca1566c75a7e1e749d5dcff8f50d5ff27fe975
 replacement_commit=157175d48c240db7ecc09c7a8d450619e959e48f
+mapping_commit=537e3693eda63ce87f7cfca32e92190cd0864057
 manifest=refactor_audit/baseline/test-hashes.sha256
 configs=(tsconfig.node.json vitest.config.js)
-frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization')
+retired=test/update-ready.test.mjs
+revised=(test/assistant-name.test.mjs test/fill-watch.test.mjs test/kept-work.test.mjs
+         test/panel/agent-defaults.test.jsx test/plan-rule-errors.test.mjs
+         test/sidepanel-safety.test.mjs test/usage-log.test.mjs test/whats-new.test.mjs)
 mocks=(scripts/amwins-mock.mjs scripts/geico-mock.mjs scripts/geico-pa-mock.mjs
        scripts/intake-mocks.mjs scripts/luna-mock.mjs scripts/progressive-pa-mock.mjs)
-
-# Keep the original manifest intact. Validate the two original config blobs against
-# their recorded hashes, then compare every byte of their approved discovery diff.
-for file in "${configs[@]}"; do
+approved=("${configs[@]}" "${revised[@]}" "$retired")
+frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization')
+for file in "${approved[@]}"; do
   original=$(git show "$source_commit:$file" | shasum -a 256 | cut -d ' ' -f 1)
   grep -Fxq "$original  $file" "$manifest"
+  frozen+=(":!$file")
 done
-git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
-  "$source_commit" -- "${configs[@]}" | diff -u refactor_audit/test-discovery.patch -
+
 git diff --exit-code --stat "$source_commit" -- "${frozen[@]}" "${mocks[@]}"
-git diff --exit-code --stat HEAD -- "${configs[@]}" "${frozen[@]}" "${mocks[@]}" \
-  test/characterization tests/replacement refactor_audit/test-discovery.patch \
-  "$manifest" refactor_audit/replacement-hashes.sha256
 git diff --exit-code --stat 0cb9af22 -- "$manifest" test/characterization
 git diff --exit-code --stat "$replacement_commit" -- refactor_audit/test-discovery.patch \
   refactor_audit/replacement-hashes.sha256
 git diff --exit-code --stat --no-renames --diff-filter=DMRTUXB "$replacement_commit" -- tests/replacement
-awk '$2 != "tsconfig.node.json" && $2 != "vitest.config.js"' "$manifest" | shasum -a 256 -c --quiet
+git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
+  "$source_commit" -- "${configs[@]}" | diff -u refactor_audit/test-discovery.patch -
+git diff --exit-code --stat "$mapping_commit" -- refactor_audit/test_mapping.md
+
+# Verify each unaffected path directly. The exceptions have original hashes above
+# and separate frozen bytes below. A removed file must stay absent.
+awk -v approved="${approved[*]}" '
+  BEGIN { n = split(approved, paths, " "); for (i=1; i<=n; i++) exceptions[paths[i]]=1 }
+  !($2 in exceptions)
+' "$manifest" | shasum -a 256 -c --quiet
+test ! -e "$retired"
 shasum -a 256 -c --quiet refactor_audit/replacement-hashes.sha256
+shasum -a 256 -c --quiet refactor_audit/retained-hashes.sha256
+git diff --exit-code --stat HEAD -- test tests/replacement "${configs[@]}" "${mocks[@]}" \
+  .github tsconfig.json .oxlintrc.json package.json "$manifest" refactor_audit/*sha256 \
+  refactor_audit/retirements.tsv refactor_audit/test-discovery.patch

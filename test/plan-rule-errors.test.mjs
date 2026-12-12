@@ -3,7 +3,6 @@
 // rule's names only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { buildPlan as plainBuild } from '../src/plan.js';
 import { progressive } from '../src/carriers/progressive.js';
 import { amwins } from '../src/carriers/amwins.js';
@@ -81,11 +80,4 @@ test('no rule throws on an empty record (nothing is reported for a silent intake
     buildPlan(record(), carrier, {}, { onRuleError: (e, where) => told.push(where) });
     assert.deepEqual(told, [], carrier.id);
   }
-});
-
-test('the panel logs a rule error as a client_error naming the rule', () => {
-  const planFor = fs.readFileSync(new URL('../sidepanel/panel/plan-for.js', import.meta.url), 'utf8');
-  assert.match(planFor, /onRuleError: \(error, at\) => reportRuleError\(error, at\)/);
-  const core = fs.readFileSync(new URL('../sidepanel/panel/core.js', import.meta.url), 'utf8');
-  assert.match(core, /onPlanRuleError\(\(error, at\) => logCrash\(error, 'plan', at\)\)/);
 });

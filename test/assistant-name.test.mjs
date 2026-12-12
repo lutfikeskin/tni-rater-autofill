@@ -25,9 +25,3 @@ test('no text the panel shows names the assistant Luna', () => {
   const said = files.flatMap((f) => literals(readFileSync(f, 'utf8')).filter((s) => /\bLuna\b/.test(s)).map((s) => `${f}: ${s.slice(0, 80)}`));
   assert.deepEqual(said, []);
 });
-
-test('the Settings row and the cards call it the AI assistant', () => {
-  assert.match(readFileSync('sidepanel/panel/settings-view.jsx', 'utf8'), /<span className="fold-name">AI assistant<\/span>/);
-  const cards = readFileSync('sidepanel/panel/ai-view.jsx', 'utf8');
-  for (const said of ['Picked by the AI assistant: ', 'The AI assistant recommends: ', 'The AI assistant suggests ']) assert.ok(cards.includes(said), said);
-});

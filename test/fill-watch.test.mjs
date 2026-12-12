@@ -3,7 +3,6 @@
 // worker stops that run (the kit's stopRun) when the port goes while the fill runs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createFillWatch, watchedRun } from '../src/fill-watch.js';
 
 const fakePort = (name = 'fill-watch') => {
@@ -65,15 +64,4 @@ test('a fill that ended, a port for something else, or no fill said: nothing is 
   assert.equal(watchedRun({ tabId: '7', run: 'x' }), null);
   assert.equal(watchedRun({ tabId: 7, run: '' }), null);
   assert.deepEqual(watchedRun({ tabId: 7, run: 'x', world: 'page' }), { tabId: 7, run: 'x', world: 'ISOLATED' });
-});
-
-test('the panel says each fill as watchFill begins it and that it ended as it stops; the worker listens', () => {
-  const coordinator = readFileSync(new URL('../sidepanel/panel/coordinator.js', import.meta.url), 'utf8');
-  const watch = coordinator.slice(coordinator.indexOf('function watchFill(ctx) {'));
-  assert.match(watch, /^function watchFill\(ctx\) \{\n\s+if \(!inExtension\) return \(\) => \{\};[\s\S]{0,300}fillRunning\(ctx\.run, ctx\.tabId, worldFor\(ctx\.carrier\)\);/);
-  assert.match(watch, /return \(\) => \{ clearInterval\(timer\); fillEnded\(ctx\.run\); \};/);
-  const panel = readFileSync(new URL('../sidepanel/panel/fill-watch.js', import.meta.url), 'utf8');
-  assert.match(panel, /chrome\.runtime\.connect\(\{ name: 'fill-watch' \}\)/);
-  const worker = readFileSync(new URL('../background.js', import.meta.url), 'utf8');
-  assert.match(worker, /createFillWatch\(chrome\)\.listen\(\);/);
 });

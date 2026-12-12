@@ -28,3 +28,34 @@ found and how each was checked.
   function or constant in the 77 files over 300 lines; oxlint's `no-unused-vars` (error) already
   rejects unused locals and imports in every file.
 - `test/unused-exports.test.mjs` already fails on any export under src/ that nothing references.
+
+## Approved test retirements, 2026-12-12
+
+This section concerns test code only. Production deletions remain at zero.
+The maintainer approved the 317 declarations marked **Propose** at `537e3693`, then
+separately approved unused setup and removal of the empty update-ready test file.
+[The deletion ledger](retirements.tsv) records each original path, line range,
+zero-based byte interval (end excluded), SHA-256 of the removed bytes, declaration
+line and name. The intervals include attached comments and separators.
+
+- 317 test calls matched the approved file, line and title. The new cases were
+  already passing and frozen at `157175d4`. No other test declaration was selected.
+- Oxlint's unused-variable analysis after removing the calls identified the
+  first group of helpers and imports. The second pass found setup referenced
+  only by the first group. The ledger lists each name, including individual
+  specifiers in partial imports. All removed helpers are local to these tests.
+  None is exported or registered as a callback or entry point. The VM code
+  looks up panel functions, not these lexical helpers. In particular the
+  remaining local `geicoTab` and mock property `intakeNotes` have separate bindings.
+  The isolated `rowHeadOf` VM only constructs a local renderer for `rowSaid`.
+- The four approved cases in `test/update-ready.test.mjs` were the file's
+  entire suite. Its private source reader and extractor were its only setup.
+  The corresponding worker and panel scenarios live in
+  [the replacement suite](../tests/replacement/logic/update-ready.test.js).
+- The two separator rows remove newly exposed blank lines at EOF. Replaying
+  every interval against `537e3693` reproduced the eight retained files exactly
+  and left zero bytes for the removed file. The 166 remaining panel safety
+  cases also matched their previous runtime names and all passed.
+
+The [post-retirement hashes](retained-hashes.sha256) cover the eight results and
+the ledger. The original manifest and mapping are preserved as historical evidence.
