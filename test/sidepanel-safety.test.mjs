@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { injectedCode } from '../scripts/lib/injected.mjs';
 import { panelPart } from './panel-part.mjs';
 import { panelStyles } from './panel-styles.mjs';
 import nodeVm from 'node:vm';
@@ -6067,7 +6068,7 @@ test('real usage-log.js beforeLog and real sidepanel/panel/usage.js registration
 });
 
 test('real recorder date messages keep one event per change, while two plain text boxes coalesce to one event each and choices stay immediate', async () => {
-  const recorderSrc = fs.readFileSync(new URL('../src/content/recorder.js', import.meta.url), 'utf8');
+  const recorderSrc = await injectedCode('src/content/recorder.js');
   const amwinsAdapterSrc = fs.readFileSync(new URL('../src/content/carriers/amwins.js', import.meta.url), 'utf8');
   // Run real recorder.js + real amwins adapter to capture real field_changes messages for date, text, and select controls
   const sentByRecorder = [];
@@ -6617,7 +6618,7 @@ test('the fill injects the recorder whatever the tab is doing, and only the logg
   assert.equal(tab.match(/injectRecorder\(/g).length, 3, 'both branches of refreshTab go through injectRecorder');
   const sites = [];
   for (const f of fs.readdirSync(new URL('../sidepanel/panel/', import.meta.url), { recursive: true }).filter((n) => /\.(js|jsx)$/.test(n))) {
-    if (/frameTimeouts\.delete/.test(fs.readFileSync(new URL(`../sidepanel/panel/${f}`, import.meta.url), 'utf8'))) sites.push(f);
+    if (/frameTimeouts\.delete/.test(fs.readFileSync(new URL(`../sidepanel/panel/${f}`, import.meta.url), 'utf8'))) sites.push(f.replaceAll('\\', '/'));
   }
   assert.deepEqual(sites.sort(), ['coordinator.js', owner]);
 });

@@ -3,7 +3,13 @@
 // and reading what it asked chrome.scripting.executeScript to load. The content tests run these
 // files, whatever they are named and however many there are, as the extension runs them.
 import fs from 'node:fs';
+import { injectedCode, RECORDER, TRACE } from '../../../scripts/lib/injected.mjs';
 import { loadPanel, put } from '../panel/harness.js';
+
+const scripts = new Map([
+  [RECORDER, await injectedCode(RECORDER)],
+  [TRACE, await injectedCode(TRACE)],
+]);
 
 const ADAPTER = 'src/content/carriers/test-adapter.js';
 const FIELD_KEY = 'src/content/field-key.js';
@@ -58,4 +64,4 @@ export async function contentScripts() {
  * @returns {{ file: string, code: string }[]}
  */
 export const readScripts = (files) =>
-  files.map((file) => ({ file, code: fs.readFileSync(file, 'utf8') }));
+  files.map((file) => ({ file, code: scripts.get(file) ?? fs.readFileSync(file, 'utf8') }));

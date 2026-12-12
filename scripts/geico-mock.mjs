@@ -50,6 +50,7 @@ import { knownStep } from '../src/usage.js';
 import { advanceFor, unitListSpecs, unitToAdd } from '../src/units.js';
 import { stopScreen } from '../src/carriers.js';
 import { assertReportResolutions } from '../test/resolution-check.mjs';
+import { injectedCode } from './lib/injected.mjs';
 import { kitCode } from './lib/kit.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,7 +62,7 @@ const KIT = [...['field-key.js', 'carriers/geico.js'].map(source), await kitCode
 // In the page's own world, as the side panel injects it for GEICO (pressInPage): the buttons the kit
 // presses are clicked there (W43-44).
 const PRESS = source('page-press.js');
-const RECORDER = source('recorder.js');
+const RECORDER = await injectedCode('src/content/recorder.js');
 
 // A synthetic client (synthetic values only, the VINs from scripts/lib/privacy.mjs ALLOWED): an
 // LLC with a USDOT number, two RAM trucks (the first with its VIN, which the mock decodes to the

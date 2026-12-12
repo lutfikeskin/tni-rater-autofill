@@ -27,7 +27,13 @@ part_readers=(test/geico-mock-options.test.mjs test/panel-screen.test.mjs
 part_loader=test/panel-part.mjs
 wiring_base=b6d754a59dbc052c643cfe12ab362474b3b40f99
 wiring_readers=(test/boundaries.test.mjs test/pagekit.test.mjs "$safety" test/usage.test.mjs)
-approved=(test/boundaries.test.mjs "${part_readers[@]}" "${style_readers[@]}" "$panel_loader" "$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
+injected_base=ca3c47c5ac704ece5ba4b2ee2c6345f264f71561
+injected_originals=(test/geico-pa-adapter.test.mjs test/progressive-pa-adapter.test.mjs
+                    test/recorder.test.mjs test/trace.test.mjs)
+injected_helper=tests/replacement/content/injected.js
+geico_mock=scripts/geico-mock.mjs
+injected_readers=("${injected_originals[@]}" test/pagekit.test.mjs "$safety" "$injected_helper" "$geico_mock")
+approved=("${injected_originals[@]}" test/boundaries.test.mjs "${part_readers[@]}" "${style_readers[@]}" "$panel_loader" "$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
 frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization' ":!$style_loader" ":!$part_loader")
 for file in "${approved[@]}"; do
   original=$(git show "$source_commit:$file" | shasum -a 256 | cut -d ' ' -f 1)
@@ -35,11 +41,11 @@ for file in "${approved[@]}"; do
   frozen+=(":!$file")
 done
 
-git diff --exit-code --stat "$source_commit" -- "${frozen[@]}" "${mocks[@]}"
+git diff --exit-code --stat "$source_commit" -- "${frozen[@]}" "${mocks[@]}" ":!$geico_mock"
 git diff --exit-code --stat 0cb9af22 -- "$manifest" test/characterization
 git diff --exit-code --stat "$replacement_commit" -- refactor_audit/test-discovery.patch \
   refactor_audit/replacement-hashes.sha256
-git diff --exit-code --stat --no-renames --diff-filter=DMRTUXB "$replacement_commit" -- tests/replacement
+git diff --exit-code --stat --no-renames --diff-filter=DMRTUXB "$replacement_commit" -- tests/replacement ":!$injected_helper"
 git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
   "$source_commit" -- "${configs[@]}" | diff -u refactor_audit/test-discovery.patch -
 # Keep the original helper and case inventory anchored. Only the reviewed insertion
@@ -99,11 +105,28 @@ git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-p
 # Exactly four reader changes on top of the two already approved patches.
 git diff --exit-code --stat "$source_commit" "$wiring_base" -- test/boundaries.test.mjs
 git diff --exit-code --stat "$wiring_base" -- refactor_audit/panel-wiring.patch refactor_audit/test_mapping_wiring.md
-git diff --exit-code --stat "$wiring_base" -- test ':!test/boundaries.test.mjs' ':!test/pagekit.test.mjs' ":!$safety" ':!test/usage.test.mjs'
+git diff --exit-code --stat "$wiring_base" "$injected_base" -- test ':!test/boundaries.test.mjs' ':!test/pagekit.test.mjs' ":!$safety" ':!test/usage.test.mjs'
 git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
-  "$wiring_base" -- "${wiring_readers[@]}" | diff -u refactor_audit/panel-wiring.patch -
+  "$wiring_base" "$injected_base" -- "${wiring_readers[@]}" | diff -u refactor_audit/panel-wiring.patch -
 echo '80f865434bfd2cd03ab3fd1ad3bbca7f0ddf26abf5b23e1b691342f707cf21a9  refactor_audit/wiring-hashes.sha256' | shasum -a 256 -c --quiet
-shasum -a 256 -c --quiet refactor_audit/wiring-hashes.sha256
+check_at_commit "$injected_base" refactor_audit/wiring-hashes.sha256
+
+# Pin the mock and Vitest helper to the original frozen bytes before the
+# loader change. Check the approved changes, including the counted builder.
+git diff --exit-code --stat "$wiring_base" -- refactor_audit/injected-readers.patch refactor_audit/test_mapping_injected.md
+git diff --exit-code --stat "$source_commit" "$injected_base" -- "${injected_originals[@]}" "$geico_mock"
+git diff --exit-code --stat "$replacement_commit" "$injected_base" -- "$injected_helper"
+git diff --exit-code --stat "$injected_base" -- test tests/replacement "${mocks[@]}" \
+  ":!$geico_mock" ":!$injected_helper" ":!$safety" ':!test/pagekit.test.mjs' \
+  ':!test/geico-pa-adapter.test.mjs' ':!test/progressive-pa-adapter.test.mjs' \
+  ':!test/recorder.test.mjs' ':!test/trace.test.mjs'
+# SHA-256 of the exact Git diff from applying injected-readers.patch followed
+# by windows-reader.patch to the reviewed tree, including both full blob IDs.
+echo 'e34a77987268fd6e7a0d3f75ce295ca9dbb91f9f9baed5cd5101ef8d3d13a503  refactor_audit/windows-reader.patch' | shasum -a 256 -c --quiet
+git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
+  "$injected_base" -- "${injected_readers[@]}" scripts/lib/injected.mjs | shasum -a 256 | grep -q '^c032bb5fb51d1640aba2e9802ae50a9a19b3536ae76e8cc8fcb4483c2ac62f36 '
+echo 'a55dd6467f597a38edfd83d6065f758f7c8cc05d4b829ab3b16711e96e34a408  refactor_audit/injected-hashes.sha256' | shasum -a 256 -c --quiet
+shasum -a 256 -c --quiet refactor_audit/injected-hashes.sha256
 
 # Verify each unaffected path directly. The exceptions have original hashes above
 # and separate frozen bytes below. A removed file must stay absent.
@@ -112,7 +135,7 @@ awk -v approved="${approved[*]}" '
   !($2 in exceptions)
 ' "$manifest" | shasum -a 256 -c --quiet
 test ! -e "$retired"
-shasum -a 256 -c --quiet refactor_audit/replacement-hashes.sha256
+check_at_commit "$injected_base" refactor_audit/replacement-hashes.sha256
 awk -v replaced="$safety" '$2 != replaced' refactor_audit/retained-hashes.sha256 | shasum -a 256 -c --quiet
 git diff --exit-code --stat HEAD -- test tests/replacement "${configs[@]}" "${mocks[@]}" \
   .github tsconfig.json .oxlintrc.json package.json "$manifest" refactor_audit/*sha256 \

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { injectedCode } from '../scripts/lib/injected.mjs';
 import vm from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { findPii } from '../scripts/lib/privacy.mjs';
@@ -11,7 +12,7 @@ import { findAdvanceButton, findButton } from '../src/kit/actions.js';
 
 const ADAPTER_SRC = fs.readFileSync(new URL('../src/content/carriers/geico-pa.js', import.meta.url), 'utf8');
 const FIELD_KEY_SRC = fs.readFileSync(new URL('../src/content/field-key.js', import.meta.url), 'utf8');
-const RECORDER_SRC = fs.readFileSync(new URL('../src/content/recorder.js', import.meta.url), 'utf8');
+const RECORDER_SRC = await injectedCode('src/content/recorder.js');
 const FIXTURE_DIR = new URL('./fixtures/geico-pa/', import.meta.url);
 
 const FIXTURES = [

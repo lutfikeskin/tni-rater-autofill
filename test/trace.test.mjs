@@ -2,12 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { injectedCode } from '../scripts/lib/injected.mjs';
 import vm from 'node:vm';
 
 // The developer recording's trace (src/content/trace.js), run with the recorder whose readers it
 // uses, on a small page of controls and a virtual clock (docs/developer-recording.md).
 const RECORDER = fs.readFileSync(new URL('../src/content/recorder.js', import.meta.url), 'utf8');
+const RECORDER_CODE = await injectedCode('src/content/recorder.js');
 const TRACE = fs.readFileSync(new URL('../src/content/trace.js', import.meta.url), 'utf8');
+const TRACE_CODE = await injectedCode('src/content/trace.js');
 const ORIGIN = 1_790_000_000_000;
 
 class Control {
@@ -100,8 +103,8 @@ function harness({ reply = () => ({ ok: true }), href = 'https://synthetic.examp
   };
   context.window = context;
   context.top = context;
-  vm.runInNewContext(RECORDER, context, { filename: 'src/content/recorder.js' });
-  vm.runInNewContext(TRACE, context, { filename: 'src/content/trace.js' });
+  vm.runInNewContext(RECORDER_CODE, context, { filename: 'src/content/recorder.js' });
+  vm.runInNewContext(TRACE_CODE, context, { filename: 'src/content/trace.js' });
   const flushed = () => new Promise((resolve) => setImmediate(resolve));
   return {
     context,
@@ -399,7 +402,7 @@ test('an input that is a button is named by its words, and an empty frame record
 });
 
 test('the trace only watches: nothing in it clicks, types, scrolls or dispatches', () => {
-  const code = TRACE.replace(/\/\/.*$/gm, '');
+  const code = TRACE_CODE.replace(/\/\/.*$/gm, '');
   for (const act of [/\.click\(/, /\.value\s*=[^=]/, /dispatchEvent\(/, /\.focus\(/, /\.submit\(/, /scroll(To|By|IntoView)\(/, /\.checked\s*=[^=]/, /setAttribute\(/]) {
     assert.ok(!act.test(code), `trace.js must not ${act}`);
   }
@@ -522,7 +525,7 @@ test('a document the trace is in from its load: stamped at its navigation start,
   assert.deepEqual([load.kind, load.t, load.how, load.response, load.ready, load.loaded], ['load', ORIGIN, 'navigate', ORIGIN + 800, ORIGIN + 1500, ORIGIN + 2100]);
   // Put in again in the same document (a trace the panel left, gone): no second load, no buffer.
   h.context.__raterTrace.dispose();
-  vm.runInContext(TRACE, h.context);
+  vm.runInContext(TRACE_CODE, h.context);
   assert.deepEqual({ ...h.observers.resourceOptions }, { type: 'resource', buffered: false });
   await h.advance(1000);
   assert.equal(h.events().filter((e) => e.kind === 'load').length, 1);

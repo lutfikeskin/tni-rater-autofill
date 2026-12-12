@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { injectedCode } from '../scripts/lib/injected.mjs';
 import { panelStyles } from './panel-styles.mjs';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
@@ -28,7 +29,7 @@ const MARKS_SOURCE = fs.readFileSync(new URL('../src/kit/marks.js', import.meta.
 const FIELD_KEY = fs.readFileSync(new URL('../src/content/field-key.js', import.meta.url), 'utf8');
 // A carrier's page adapter, loaded before the kit as the panel does it (harness `adapter`).
 const ADAPTERS = Object.fromEntries(['progressive', 'geico', 'amwins', 'progressive-pa'].map((id) => [id, fs.readFileSync(new URL(`../src/content/carriers/${id}.js`, import.meta.url), 'utf8')]));
-const RECORDER = fs.readFileSync(new URL('../src/content/recorder.js', import.meta.url), 'utf8');
+const RECORDER = await injectedCode('src/content/recorder.js');
 
 // A virtual clock for the fill engine's waits (sleep, settle, the retry loops that read Date.now()).
 // Whenever the event loop would otherwise sit idle (every promise continuation has run and only
