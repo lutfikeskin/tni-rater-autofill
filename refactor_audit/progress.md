@@ -71,6 +71,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `7984730f` | Separate schema and row conversion from database writing | 88,643 | 654,721 | 88,494 | 653,462 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `df78dd9f` | Simplify ledger evidence and count distinct sessions | 88,641 | 654,599 | 88,492 | 653,340 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `f21c62cd` | Separate parsing, build checks, trends and Markdown | 88,656 | 654,670 | 88,507 | 653,411 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `cc725098` | Share recording event tests and answer tallies | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -453,6 +454,10 @@ The original module judges evidence and keeps the public API. The parser uses th
 Share the kit event predicates and one-line normalization. Count kept answers while recording the last attempt, collect press names once, and reuse wait durations. The distinct predicates still let old recordings with only a start or duration contribute where they did before. Use the project's trace and manifest types in place of the loose annotations.
 
 An early comparison draft omitted the final period on identical button sequences. The frozen check caught it and the wording was restored before committing. All 33 recording tests passed. Against `2e7fb877` compared 36 synthetic recordings, their full report text, summary JSON and the mutations to event objects. All matched. All 1,296 ordered comparisons also matched. For a 582-event recording the report and summary medians changed −0.19% and −2.63%. Comparing the 1,296 pairs took 4.12% less time, each measured over 21 alternating samples.
+
+### Recording modules
+
+The report entry point assembles Markdown and re-exports the original functions. Input reads a ZIP or directory and parses the CLI. Event predicates and formatting are shared by action, outcome and timing modules. Timeline preparation orders events and associates actions and waits. Summary handles the numeric and comparison views. The original malformed JSON line handler moved to input. All 33 recording tests and all differential comparisons passed again. Timing changes on the same synthetic data were −0.04%, −0.25% and −4.13%. The largest module measures 211 lines. The split costs 32 lines after simplification.
 
 ## Earlier goal
 
