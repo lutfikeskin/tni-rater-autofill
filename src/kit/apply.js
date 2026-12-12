@@ -4,6 +4,7 @@
 import { oneLine, squash, humanize, loose, multiValue, isPlaceholderOption, STATE_NAMES } from './text.js';
 import { adapter, withAdapter, currentPage, settle, setAdapterHooks, pause, waitsStopped, INTERRUPTED, noteOwnAction } from './adapter.js';
 import { deepQueryAll, optionsOf, selectedText, hasValue, optionOn, setNativeValue, textFor, safeMatches, shownControl, hasOptions, labelFor, stepKey, stepIs } from './dom.js';
+import { dispatchInputChange } from './dom-events.js';
 import { unitFormsOf } from './units.js';
 import { createLocator } from './locator.js';
 import { createAddressDriver } from './drivers/address.js';
@@ -169,8 +170,7 @@ async function write(step, c) {
     const picks = wanted.map((w) => options.find((o) => !o.el.disabled && o.text.toLowerCase() === w.toLowerCase()));
     if (!wanted.length || picks.some((o) => !o)) return noMatch({ ...step, value: wanted.filter((w, i) => !picks[i]).join('; ') || step.value }, options);
     for (const o of options) o.el.selected = picks.includes(o);
-    c.el.dispatchEvent(new Event('input', { bubbles: true }));
-    c.el.dispatchEvent(new Event('change', { bubbles: true }));
+    dispatchInputChange(c.el);
     if (!options.every((o) => o.el.selected === picks.includes(o))) return { ok: false, code: 'answer.not-kept', reason: 'the page did not keep these picks' };
     return { ok: true, shown: picks.map((o) => o.text).join('; ') };
   }

@@ -3,8 +3,8 @@
 // address-suggest). The fill engine (src/kit/pagekit.js) asks it, in its driver list, whether it
 // writes a step to a control (`writes`), to write it (`write`: { ok, shown } or { ok: false,
 // reason }), and whether the control already holds the answer (`agrees`: undefined when the step
-// isn't its). It takes the engine's helpers (`kit`) rather than importing them: they live in the
-// engine's closure.
+// isn't its). Helpers bound to the active fill come from the engine's kit.
+import { dispatchInputChange } from '../dom-events.js';
 
 /** @param {any} kit */
 export function createAddressDriver(kit) {
@@ -33,12 +33,21 @@ export function createAddressDriver(kit) {
     const pacBefore = new Map(deepQueryAll(document, '.pac-item').map((x) => [x, x.textContent]));
     const houseNumber = text.match(/^\s*(\d+)/)?.[1] ?? null;
     const freshPac = () => deepQueryAll(document, '.pac-item').find((x) => pacBefore.get(x) !== x.textContent && oneLine(x.textContent) && (!houseNumber || x.textContent.includes(houseNumber))) ?? null;
+    function writeAddress(value) {
+      if (widget) {
+        adapter().setText(widget, value);
+        return;
+      }
+      const proto = c.el instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+    }
     const setAndTrigger = (val) => {
       el.focus?.({ preventScroll: true });
       el.dispatchEvent(new Event('focus'));
       el.dispatchEvent(new Event('focusin', { bubbles: true }));
-      if (widget) adapter().setText(widget, val);
-      else Object.getOwnPropertyDescriptor(c.el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(el, val);
+      writeAddress(val);
       // Suggestion lists listen for typing: send the events typing would (Angular Material
       // mat-autocomplete opens on focusin + input).
       const inputEv = typeof InputEvent === 'function' ? new InputEvent('input', { bubbles: true, data: val, inputType: 'insertText' }) : new Event('input', { bubbles: true });
@@ -92,10 +101,8 @@ export function createAddressDriver(kit) {
     if (!first) {
       // A box with its own city/ZIP boxes gets back just the street.
       if (step.fallback) {
-        if (widget) adapter().setText(widget, step.fallback);
-        else Object.getOwnPropertyDescriptor(c.el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(el, step.fallback);
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
+        writeAddress(step.fallback);
+        dispatchInputChange(el);
       }
       el.blur?.();
       if (step.checkNumber) unpicked.set(el, el.value);
