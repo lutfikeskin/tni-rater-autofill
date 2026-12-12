@@ -1,0 +1,215 @@
+// Render suggestion cards and handle review, rejection and approval.
+import * as usage from '../../usage-log.js';
+import { assistContextKey } from '../../../src/ai/common.js';
+import { switchOn } from '../core/controls.js';
+import { aiActionCurrent, aiCurrentAnswerPresent } from '../core/origins.js';
+import { persistAiPending } from '../core/pending.js';
+import { snapshotHashMatches, snapshotsEqual } from '../core/snapshots.js';
+import { state } from '../core/state.js';
+import { aiFingerprint } from '../core/storage.js';
+import { announce } from '../announce.js';
+import { runKit } from '../fill/kit.js';
+import { needId, setHead } from '../report-rows.js';
+import { editScope, hasAgentPageEdit, tabStep } from '../scope.js';
+import { aiDecisionEvent } from './events.js';
+import { pendingAi, syncAiBanner } from './pending.js';
+import { applyAi } from './apply.js';
+
+/**
+ * @param {{
+ *   tabMaps: typeof import('../coordinator.js').tabMaps,
+ *   fillPage: typeof import('../fill.js').fillPage,
+ *   drawRow: typeof import('../fill.js').drawRow,
+ *   recount: typeof import('../coordinator.js').recount,
+ *   renderSteps: typeof import('../coordinator.js').renderSteps,
+ * }} actions
+ */
+export function suggestionCards({ tabMaps, fillPage, drawRow, recount, renderSteps }) {
+  // Each suggestion goes on its question's row (AI suggests …, Use this answer / No thanks; its pick
+  // marked among the row's own choices), and each pick the AI put in itself says so there, purple,
+  // with Approve and Reject; the dock approves them all. Above the list: Use all, and any suggestion
+  // whose question has no row. Said as data (ai-view.jsx draws it): a row's card on its record
+  // (`aiCard`, drawn with the row), the rest to the report's holder (`holder.say`).
+  function renderAi(holder, suggestions, ctx) {
+    const rerender = () => { if (holder.isConnected) renderAi(holder, suggestions, ctx); };
+    // Puts the AI's answers in; null when it can't start (a fill is running), else what it does, which
+    // the button that asked shows as going in until it ends (PutButton).
+    const act = (list, decision) => {
+      if (state.filling) { announce('Wait for the fill to finish, then try again.'); return null; }
+      return applyAi(list, ctx, decision).then(() => rerender());
+    };
+    const sure = suggestions.filter((x) => x.autoOk && !x.done && !x.dismissed);
+    // Every pick on this page still waiting for approval, also from before an intake or
+    // driver/vehicle change (those are labelled), so each one can always be approved or rejected.
+    const pending = pendingAi(ctx.tabId, ctx.page);
+    const awaiting = pending.filter((x) => !x.rejected && !x.unconfirmed);
+    const confirmable = pending.filter((x) => x.rejected || x.unconfirmed);
+    const rejectedPending = pending.filter((x) => x.rejected);
+    const current = assistContextKey(state.intake?.record, state.active, ctx.carrier?.id);
+    const currentHash = aiFingerprint(current);
+    const canContinueNow = () => switchOn('autoAdvance', 'auto-advance') && !!ctx.carrier.advance
+      && !hasAgentPageEdit(tabMaps(ctx.tabId), ctx.page, ctx.carrier, tabStep(ctx.carrier, ctx.tabId));
+    // Approving or rejecting acts on a cached pick in this intake and page. A driver/vehicle
+    // switch can keep that pick pending; replacing the intake or page invalidates the callback.
+    const decide = async (list, decision) => {
+      if (state.filling || !aiActionCurrent(ctx, list)) return;
+      if (decision === 'approved') {
+        // Approve only what the page still shows as the AI left it; a pick whose page changed since
+        // is rejected so the agent reviews it after a fresh fill.
+        let now;
+        try { now = await runKit(ctx.tabId, ctx.carrier, () => (globalThis.__raterKit?.decisionSnapshot() ?? null)); }
+        catch {
+          if (!aiActionCurrent(ctx, list)) return;
+          for (const x of list) x.error = 'the page is unavailable; return to it and run Fill again';
+          rerender();
+          return;
+        }
+        if (!aiActionCurrent(ctx, list)) return;
+        const moved = list.filter((x) => !aiCurrentAnswerPresent(now, x) || (x.snapshotHash
+          ? !snapshotHashMatches(now, x.snapshotHash)
+          : !snapshotsEqual(now, x.snapshots ?? ctx.snapshots)));
+        if (moved.length) {
+          for (const x of moved) {
+            x.rejected = true;
+            x.error = 'the page changed after this choice; run Fill again and review it';
+            state.agentKeys.get(x.editScope ?? editScope(ctx.page))?.delete(x.key);
+          }
+          list = list.filter((x) => !moved.includes(x));
+          if (!list.length) {
+            await persistAiPending();
+            await syncAiBanner(ctx);
+            rerender();
+            return;
+          }
+        }
+      }
+      for (const x of list) {
+        if (decision === 'approved') x.approved = true; else { x.rejected = true; x.unconfirmed = false; }
+        if (!ctx.carrier.practice) usage.log(aiDecisionEvent(x, ctx, decision));
+      }
+      if (decision === 'rejected') {
+        for (const x of list) {
+          try { await runKit(ctx.tabId, ctx.carrier, (k, l, n) => globalThis.__raterKit?.markKey(k, l, 'needs', n), [x.key, x.label, 'AI choice rejected: set this answer yourself']); } catch { /* page navigating */ }
+        }
+      }
+      await persistAiPending();
+      await syncAiBanner(ctx);
+      rerender();
+      // Approved and nothing else left: the normal fill clicks Continue (when that setting is on
+      // and the agent has not edited an answer directly on this page/step).
+      if (decision === 'approved' && canContinueNow() && !pendingAi(ctx.tabId, ctx.page).length
+        && aiActionCurrent(ctx, list)) fillPage();
+    };
+    // Rejecting leaves Continue blocked until the agent either changes that field on the page
+    // (the recorder marks it manual) or explicitly confirms the current carrier value here. This
+    // confirmation is intentional and does not infer consent from unrelated page changes.
+    const confirmRejected = async (list) => {
+      if (state.filling || !aiActionCurrent(ctx, list)) return;
+      for (const x of list) {
+        let present = false;
+        try {
+          const result = await runKit(ctx.tabId, ctx.carrier, () => (globalThis.__raterKit?.decisionSnapshot() ?? null));
+          present = aiCurrentAnswerPresent(result, x);
+        } catch { /* page navigating */ }
+        if (!aiActionCurrent(ctx, list)) return;
+        if (present) {
+          // An unconfirmed pick the agent confirms is the AI's answer accepted (approved, as the
+          // reports count it); a rejected one whose page answer they confirm stays rejected.
+          const decision = x.unconfirmed && !x.rejected ? 'approved' : 'rejected_confirmed';
+          x.confirmed = true;
+          x.unconfirmed = false;
+          x.error = null;
+          x.confirmError = null;
+          if (!ctx.carrier.practice) usage.log(aiDecisionEvent(x, ctx, decision));
+        } else {
+          x.confirmError = 'The page answer changed; review it.';
+        }
+      }
+      await persistAiPending();
+      await syncAiBanner(ctx);
+      rerender();
+      if (canContinueNow() && !pendingAi(ctx.tabId, ctx.page).length
+        && aiActionCurrent(ctx, list)) fillPage();
+    };
+    // What the suggestion rests on, as the agent reads it (luna.js citedSaid): each cited intake field's
+    // label and value, or the TNI rule's text.
+    const why = (x) => (x.cited?.length ? `Based on ${x.cited.join(' · ')}` : null);
+    // A cited rule shortened there, whole, for the agent to open and check its exceptions (citedRuleFull).
+    const rules = (x) => (x.citedRules?.length ? { rules: [...x.citedRules] } : {});
+    const answer = (x) => (x.controlKind === 'text' ? `typing “${x.choice}”` : `“${x.choice}”`);
+    // Said of a pick waiting for approval that came from before a change, or a retired assistant.
+    const notes = (x) => [x.retired ? 'From a retired assistant: review the page answer.' : null,
+      (x.contextKey ? x.contextKey !== current : x.contextHash !== currentHash) ? 'Picked before the intake, unit or your defaults changed.' : null].filter(Boolean);
+    // What goes on a row (its card, AiCard in ai-view.jsx): the suggestion and its buttons, or what
+    // happened to it; null for none.
+    const box = (x) => {
+      // The agent's own answer is protected: no fill or AI answer replaces it (agentKeys).
+      if (x.manual) return { kind: 'mine' };
+      if (x.rejected) {
+        return { kind: 'rejected', text: x.confirmError ?? (x.retired ? 'From a retired assistant: review the page answer.' : 'AI answer rejected: answer it on the page.'),
+          confirm: rejectedPending.includes(x) ? () => confirmRejected([x]) : null };
+      }
+      if (x.unconfirmed && x.done === 'auto' && !x.approved && !x.confirmed) {
+        return { kind: 'unconfirmed', choice: x.choice,
+          text: x.confirmError ?? x.error ?? 'the answer was sent but could not be confirmed; review the page before continuing',
+          notes: notes(x),
+          confirm: () => confirmRejected([x]), reject: () => decide([x], 'rejected') };
+      }
+      if (x.error) return { kind: 'error', text: `The page didn't take the AI answer (${x.error}). Answer it on the page.` };
+      if (x.done === 'auto' && !x.approved && !x.confirmed) {
+        return { kind: 'picked', choice: x.choice, tip: x.tip || null, notes: notes(x),
+          approve: () => decide([x], 'approved'), reject: () => decide([x], 'rejected') };
+      }
+      if (x.done) return { kind: 'done', text: `Put in ${answer(x)} (purple on the page).` };
+      if (x.dismissed) return null;
+      if (x.leave || !x.applyable) {
+        // Its recommendation (luna.js nextStep): what to confirm or check, never an answer.
+        return { kind: 'tip', says: x.leave ? 'The AI assistant leaves this one to you.' : 'Tip from the AI assistant', tip: x.tip || null, next: x.leave && x.nextStep ? x.nextStep : null };
+      }
+      return { kind: 'suggest', choice: x.controlKind === 'text' ? `typing “${x.choice}”` : x.choice, tip: x.tip || null, why: why(x), ...rules(x),
+        use: () => act([x], 'accepted'),
+        noThanks: () => { x.dismissed = true; if (!ctx.carrier.practice) usage.log(aiDecisionEvent(x, ctx, 'dismissed')); rerender(); } };
+    };
+    // The rows of the report shown (report-rows.js): the AI's word goes on its question's.
+    const rows = (state.reportFor?.list ?? []).filter((r) => r.type === 'need');
+    const orphans = [];
+    for (const x of new Set([...suggestions, ...pending])) {
+      const item = rows.find((r) => needId(r) === `${x.key}|${x.label}`);
+      const card = box(x);
+      if (!item) {
+        if (card) orphans.push({ id: orphans.length, label: x.label, card });
+        continue;
+      }
+      item.ai = x;
+      item.aiCard = card;
+      // The AI's choice among the row's own (marked there): picking it there is accepting it (applyAi).
+      const offered = !x.done && !x.dismissed && !x.leave && x.applyable && x.controlKind !== 'text' ? x.choice : null;
+      item.aiAccept = offered ? () => act([x], 'accepted') : null;
+      item.aiPick = offered;
+      // The row says only what the agent settled (answered on the page or here, marked done), else
+      // the AI's word: an answer the agent accepted or approved settles it; one waiting for approval
+      // (or rejected, or not taken by the page) is still theirs.
+      if (!['answered', 'marked', 'picked'].includes(item.settled)) {
+        item.note = null;
+        const settled = !!x.manual || (!!x.done && !x.rejected && !x.error && (x.done !== 'auto' || !!x.approved || !!x.confirmed));
+        const waiting = !settled && x.done === 'auto' && !x.rejected && (!x.error || !!x.unconfirmed);
+        item.settled = settled ? 'ai' : null;
+        item.pending = waiting;
+        if (settled) {
+          setHead(item, { icon: '✓', value: x.manual ? 'Your answer on the page' : x.choice, tag: x.manual ? { kind: 'you', text: 'You' }
+            : { kind: 'ai', text: x.done === 'auto' ? (x.confirmed ? 'AI · confirmed' : 'AI · approved') : 'AI · you chose', title: 'AI assistant suggestion, chosen by you' } });
+        } else if (waiting) setHead(item, { icon: '?', value: x.choice, tag: { kind: 'ai', text: x.unconfirmed ? 'AI · confirm' : 'AI picked · approve', title: x.unconfirmed ? 'Sent by the AI assistant but not confirmed: confirm or reject it' : 'Picked by the AI assistant: approve or reject it' } });
+        else item.head = null;
+      }
+      drawRow(item);
+    }
+    holder.say({ useAll: sure.length > 1 ? { label: `Use all ${sure.length} AI answers`, put: () => act(sure, 'accepted') } : null, orphans });
+    // The dock's Approve (dockFor): every pick waiting on this page, or the rejected ones confirmed.
+    if (pending.length) state.aiDocks.set(`${ctx.tabId}|${ctx.page}`, { canContinue: canContinueNow(), go: () => (awaiting.length ? decide(awaiting, 'approved') : confirmRejected(confirmable)) });
+    else state.aiDocks.delete(`${ctx.tabId}|${ctx.page}`);
+    recount();
+    renderSteps();
+  }
+
+  return renderAi;
+}

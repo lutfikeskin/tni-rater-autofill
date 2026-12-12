@@ -145,6 +145,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `de0948ef` | Separate panel startup from event wiring | 89,468 | 659,519 | 89,319 | 658,260 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `5873bc44` | Separate record navigation, field controls and unit pickers | 89,531 | 659,687 | 89,382 | 658,428 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `59b626aa` | Decouple settings display from AI actions | 89,528 | 659,759 | 89,379 | 658,500 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `501fad77` | Freeze the approved module readers and hashes | 89,528 | 659,759 | 89,379 | 658,500 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1162,6 +1163,10 @@ The usage and AI controls share one effective settings reader and the setup card
 ### Approved panel part reader
 
 The maintainer approved the [six-case mapping](test_mapping_parts.md) and [exact patch](panel-parts.patch). The safety test retains the previously approved style patch, checked at de0948ef, followed by this patch against the working copy. Every intermediate hash remains pinned. The four other test files start at original bytes. All six files match the reviewed disposable checkout byte for byte. No behavior cases, expectations or mocks changed. The preflight passed 698 Node cases plus typecheck and lint.
+
+### Assistant reviews, page decisions and evidence
+
+The new assistant modules own intake reviews, the post-fill guardian, application safeguards, suggestion cards, pending marks and redacted events. Usage and dock code read pending status directly. The entry retains the product-specific NTL decisions and the existing AI-07 note. Repeated warning objects now reuse the same question and message. All 513 previously exported names in 66 panel files remain available. The isolated preflight passed 651 Node and 795 Vitest cases. A draft wrapping applyAi failed seven frame tests because the source reader requires a top-level declaration. The committed design keeps it at module scope. Its follow-up calls and the cards are temporarily in the same import cycle as the remaining panel controllers.
 
 ## Earlier goal
 

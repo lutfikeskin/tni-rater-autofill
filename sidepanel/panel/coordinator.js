@@ -28,7 +28,7 @@ import { resetViews, viewOf } from './coordinator/views.js';
 import { checkShown, renderPickers, renderWarnings, showScreen } from './record.js';
 import { pageOf, tellRecorder } from './usage/watch.js';
 import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pickListItem, renderReport, resumeHeldFill, runKit, worldFor } from './fill.js';
-import { pendingAi } from './assistant.js';
+import { pendingAi } from './assistant/pending.js';
 import { boardRows } from './rater-board.js';
 import { openPdf } from './pdf/sheet.js';
 import { pdfAvailable, pdfPageSaid } from './pdf/session.js';
