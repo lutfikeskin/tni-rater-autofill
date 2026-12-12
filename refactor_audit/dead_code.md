@@ -5,12 +5,23 @@ lookups, message types), not an entry point, not public API (an export, a CLI fl
 config key). Nothing is deleted before the Phase 2 go-ahead; this file lists what the inventory
 found and how each was checked.
 
-## Proven dead (to delete in Phase 3)
+## Deleted in Phase 3
 
 | Where | What | Evidence |
 |---|---|---|
 | `sidepanel/sidepanel.css:364` | `.setup-more { … }` | `grep -rnwF setup-more` over src/, sidepanel/, scripts/, server/, preview/, test/: the rule itself only. No class built from a `setup-` prefix anywhere (`grep -rnoE "['\"\`]setup-\$\{"`). |
 | `sidepanel/sidepanel.css:670` | `.src-how { … }` | Same greps for `src-how` and a `src-` prefix: the rule itself only. |
+
+The line numbers refer to the original sheet at `0f826521`. Immediately before
+deletion, `git grep -nE 'setup-more|src-how' -- ':!refactor_audit/**' ':!lib/**'`
+again found only these two selectors. The setup, settings and report views use
+literal classes. A second scan for concatenated and interpolated prefixes and
+suffixes in production found no dynamic builder for either name. The separate
+control center uses a literal `how` class. Neither selector is a public hook,
+entry point, extension resource path, plugin key or registered message.
+After removing the two rules and sharing equivalent styles, a PostCSS comparison
+with the original found identical property values and priorities for all 782
+remaining selector and media or keyframe combinations.
 
 ## Not dead after checking
 

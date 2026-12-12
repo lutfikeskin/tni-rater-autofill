@@ -39,6 +39,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `deeda720` | Separate dashboard summaries, archive reader and HTML output | 88,745 | 652,740 | 88,596 | 651,481 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `96fa2b25` | Type-check weekly events and share counts | 88,740 | 652,503 | 88,591 | 651,244 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `2de4d91f` | Split weekly reporting into focused modules | 88,831 | 653,028 | 88,682 | 651,769 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `761be080` | Share weekly headings and ranking layout | 88,794 | 652,931 | 88,645 | 651,672 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
