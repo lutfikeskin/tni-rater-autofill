@@ -24,7 +24,8 @@ import { cancelLayouts, dropReports, holdLayouts, resetViews, stopFillFirst } fr
 import { stopRecording } from './dev-recording.js';
 import { ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, reviewIntake } from './assistant.js';
 import { uploadNow } from './usage-panel.js';
-import { clientNote, keepPdf, workSaid } from './pdf-view.js';
+import { clientNote, workSaid } from './pdf/messages.js';
+import { keepPdf } from './pdf/session.js';
 import { quoteStarting, refreshDefaults } from './agent-defaults/store.js';
 import { settleQuoteEntries } from './quote-owner.js';
 

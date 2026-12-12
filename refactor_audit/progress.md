@@ -135,6 +135,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `bd662fce` | Share the page-kit build check and missing-frame retry | 89,351 | 658,518 | 89,202 | 657,259 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `dbce1c15` | Separate core storage and recovery from startup | 89,423 | 658,911 | 89,274 | 657,652 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `005c0f67` | Separate intake saving and reporting from loading | 89,433 | 659,110 | 89,284 | 657,851 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `195206a5` | Separate retained reports from live rendering | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1039,6 +1040,22 @@ does not also import restoration through the core entry point.
 All 472 previously exported names in 54 panel JS files remained
 available. The 668 focused checks, typecheck and lint passed.
 The PDF workflow still connects the two sides of the dependency graph.
+
+### PDF session, sheet and quote reset
+
+Keep the file confirmation and reset flows in pdf-view.js. The PDF
+session owns caching, opening in a separate tab, and discarding the
+previous PDF.js document when replacing or forgetting bytes. The sheet
+owns drawing, navigation, zoom, focus and details. Client messages can
+be shown without importing a reset. usage/steps.js processes recorder
+step changes independently of the viewer, in the same listener order.
+
+The zoom decision of 2026-10-23 stays verbatim on the public exports
+in its original file, referenced from the values in the sheet. The
+draft that moved the comment tripped the project note check. The
+retained version passed the note check, 668 focused cases, typecheck
+and lint. All 476 names at 55 panel JS paths remained available. The
+remaining mutually dependent group fell from 12 to seven modules.
 
 ## Earlier goal
 
