@@ -61,6 +61,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `4aae9b69` | Share AmWINS question patterns and standard choices | 88,541 | 650,940 | 88,392 | 649,681 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `1c68b9cd` | Separate AmWINS rule groups, disclosures and row binding | 88,589 | 651,283 | 88,440 | 650,024 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `32acbbce` | Separate the fingerprint registry and pin the exact two-line checklist diff | 88,590 | 651,296 | 88,441 | 650,037 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `7b52b7e2` | Share GEICO coverage choices and equipment calculations | 88,507 | 650,971 | 88,358 | 649,712 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -387,6 +388,12 @@ The maintainer approved updating lines 22 and 23 of `.github/ISSUE_TEMPLATE/new-
 Replaced three parallel tables and a nested selector chain with eight named coverage rows. Each keeps its original concept, applicability and prerequisites. Injury limits for the separate UMBI and UIMBI lists share formatting. The combined list retains its Texas exception. PIP helpers distinguish the unconditional stacked preset from state-specific presets. Vehicle and trailer amounts and warnings share a calculation without conflating an explicit zero, a missing amount, customization notes or multiple units. Typed the three previous unbounded parameters using ClientRecord and gateway tuples.
 
 Compared 190 rules, 181 plans and 131,808 calculations for 24 questions against `98ca1566`. Also checked all 85 literal field references with fresh names and collisions, all matched. The initial 13-pair timing during concurrent Chromium startup was +10.37%. Before accepting this change I measured on an idle host with four warm-up pairs and 31 alternating pairs of 300 plans each. The medians were 895.874 and 897.609 microseconds (+0.19%). The early prototype had dropped a UM decision comment and the formatter attached another to a ternary. Both were restored before committing and the dated-note check passed. 369 targeted Node cases, 22 Vitest cases, lint and typecheck passed.
+
+### Commercial GEICO modules
+
+The entry point controls the quote sequence. Activation names forms and steps, actions defines transitions, and questions supplies common answer and note helpers. Gateway, business, account, drivers, vehicles and history own the matching questions. Address, equipment and filings interpret shared evidence. Protection, vehicle-coverages, cargo and optional-coverages provide their own ordered lists. The largest unit is 390 code lines. Combining helpers with their callers reduced the draft from 23 private modules to 16. The design adds lines relative to the previous simplification.
+
+All 108 original dated TNI or maintainer comment lines were found verbatim in the new sources. Tested 85 field names with fresh destinations and again with existing ones. Preserved the first hit for 20 repeated names, including owner identity before driver fields and activation selectors before their corresponding controls. Verified all reported locations contain the field and belong to the carrier. Only its own and the full-build hashes changed. All 190 rules, 181 plans and 131,808 calculations matched the original. With the browsers idle, 31 alternating batches of 300 plans gave 910.322 versus 908.795 microseconds (−0.17%). The 369 targeted Node cases, 22 Vitest cases, typecheck and lint passed.
 
 ## Earlier goal
 

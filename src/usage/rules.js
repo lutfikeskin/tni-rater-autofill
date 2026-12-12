@@ -67,6 +67,22 @@ export const RULE_FILES = [
   'src/carriers/amwins/standard-no.js',
   'src/carriers/amwins/underwriting.js',
   'src/carriers/amwins/vehicles.js',
+  'src/carriers/geico/account.js',
+  'src/carriers/geico/actions.js',
+  'src/carriers/geico/activation.js',
+  'src/carriers/geico/address.js',
+  'src/carriers/geico/business.js',
+  'src/carriers/geico/cargo.js',
+  'src/carriers/geico/drivers.js',
+  'src/carriers/geico/equipment.js',
+  'src/carriers/geico/filings.js',
+  'src/carriers/geico/gateway.js',
+  'src/carriers/geico/history.js',
+  'src/carriers/geico/optional-coverages.js',
+  'src/carriers/geico/protection.js',
+  'src/carriers/geico/questions.js',
+  'src/carriers/geico/vehicle-coverages.js',
+  'src/carriers/geico/vehicles.js',
 ];
 // Only an entry names a carrier. Private modules below it share its fingerprint.
 export const RULE_CARRIERS = RULE_FILES.filter((file) =>
