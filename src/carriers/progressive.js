@@ -67,14 +67,42 @@ const MED_PAY = medPay(STANDARDS.medPay);
 
 /** @import { CarrierAction, CarrierConfig, CarrierRule } from '../../types.js' */
 
+// Vehicle rows are indexed by the active vehicle. Trailer rows get their page
+// and scope together with the rest of the trailer controls at the call site.
+/** @type {Pick<CarrierRule, 'scope' | 'scopeIndex'>} */
+const vehicleRow = { scope: 'vehicle', scopeIndex: (r, a) => a.vehicles ?? 0 };
+
+/**
+ * @param {{ q: string, field: string }} control
+ * @param {'compDeductible' | 'collDeductible'} id
+ * @param {'vehicle' | 'trailer'} unit
+ * @returns {CarrierRule}
+ */
+function deductibleRule({ q, field }, id, unit) {
+  const comprehensive = id === 'compDeductible';
+  const trailer = unit === 'trailer';
+  const coverage = comprehensive ? 'Comprehensive' : 'Collision';
+  const title = trailer ? `Trailer ${coverage.toLowerCase()}` : coverage;
+  const name = (/** @type {number} */ amount) => `${title} deductible (standard: ${usd(amount)})`;
+  return {
+    concept: 'coverage.comp-coll',
+    q,
+    tni: trailer ? 'progressive.trailer-row' : 'progressive.deductibles',
+    source: 'standard',
+    field,
+    name: name(STANDARDS.deductible),
+    kind: 'choice',
+    value: () => DEDUCTIBLE,
+    ...(comprehensive ? { choiceAliases: () => glass(STANDARDS.deductible) } : {}),
+    ...(trailer ? {} : vehicleRow),
+    std: { id, write: deductible, name, ...(comprehensive ? { aliases: glass } : {}) },
+  };
+}
+
 // Values that Progressive asks the agent to attest to must come from an explicit intake field.
 // Keep these helpers conservative: an absent value is a review item, not a reason to guess.
-const explicitBoolean = (record, path) => {
-  const [head, ...tail] = path.split('.');
-  let value = record?.[head];
-  for (const part of tail) value = value?.[part];
-  return typeof value === 'boolean' ? value : null;
-};
+/** @param {unknown} value */
+const explicitBoolean = (value) => typeof value === 'boolean' ? value : null;
 
 // "Is the customer currently insured with Progressive Commercial Auto?" Yes only when the
 // intake's current-insurance section is a Progressive *commercial* auto policy, not expired. A
@@ -256,7 +284,7 @@ const commodity = cargoCommodity;
 // Filings: Yes when the intake says so. On the Filings page the standard answer is "all vehicles on
 // this quote" = Yes; ticking Federal makes Progressive tick MCS-90 itself, so MCS-90 is left as the
 // page sets it.
-const filings = (r) => (r.operations.filingsRequired === true ? true : r.operations.filingsRequired === false ? false : null);
+const filings = (r) => explicitBoolean(r.operations.filingsRequired);
 // The Filings page's Federal (a federal liability filing: MCS-90 comes with it) from the intake's
 // "which filings", read as every carrier reads them (filingsIntent, src/answers/filings.js; TNI,
 // 2026-11-07, the maintainer, audit CARR-01): ticked for a federal liability filing, unticked for
@@ -305,7 +333,7 @@ const filingsAsked = (r) => (ntlNoDotFilings(r) || filingsBlankNoNumber(r) ? fal
 // Business Owner Info comes before Rates, so the USDOT number waits for the NTL answer there too.
 // `held` / `holdOr`: src/normalize.js ntlHeld / ntlHoldOr, shared by the carriers.
 const filingsSource = (r) => (ntlNoFilings(r) || filingsBlankNoNumber(r) ? 'standard' : 'derived');
-const usesEld = (r) => explicitBoolean(r, 'operations.usesEld');
+const usesEld = (r) => explicitBoolean(r?.operations?.usesEld);
 const eldNote = (r) => (usesEld(r) == null ? 'The intake does not answer the ELD question.' : null);
 const cargoNote = (r) => (r.coverage.cargo === true && !r.coverage.cargoLimit
   ? 'Cargo was requested without a limit; an agent must choose it.'
@@ -578,6 +606,25 @@ const vehicleTypeNote = (r, a) => {
 // Business Owner Info and on NoHit are two questions, and a page's label rules stay on it.
 /** @param {string | string[]} page @param {CarrierRule[]} rules @returns {CarrierRule[]} */
 const onPage = (page, rules) => rules.map((rule) => ({ page, ...rule }));
+
+/**
+ * @param {string} q
+ * @param {string} ask
+ * @param {boolean} selected
+ * @returns {CarrierRule}
+ */
+function deliveryMethod(q, ask, selected) {
+  return {
+    concept: 'quote.print',
+    q,
+    tni: 'progressive.print',
+    source: 'standard',
+    ask,
+    name: selected ? `${ask} (standard)` : `${ask} (standard: unchecked)`,
+    kind: 'bool',
+    value: () => selected,
+  };
+}
 
 /** @type {CarrierConfig} */
 export const progressive = {
@@ -1135,7 +1182,7 @@ export const progressive = {
       { concept: 'vehicle.ownership-length', q: '2C09', source: 'fact', field: 'RiskInput.LengthOfVehicleOwnershipQuestion', ask: 'How long has the insured or their hired driver had the vehicle?', name: 'How long the insured has had the vehicle (the agent\'s)', note: () => 'How long the insured has had this vehicle isn\'t on the intake: answer it yourself.' },
       // Asked here for the vehicle being added, and on Rates (FL, NC, OH) once per vehicle, where each
       // row gets its own vehicle's answer: the same fields, one rule each (scope: 'vehicle').
-      { concept: 'vehicle.equipment', q: '2CCE', tni: 'progressive.equipment', source: 'standard', field: 'RiskInput.PAValueOptions', ask: 'What is the total value of all permanently attached equipment (including aftermarket parts, mounted equipment, and modifications)?', name: 'Attached equipment value (standard: $0 to $2,000 unless the intake gives more)', kind: 'choice', value: equipment, note: equipmentNote, scope: 'vehicle', scopeIndex: (r, a) => a.vehicles ?? 0 },
+      { concept: 'vehicle.equipment', q: '2CCE', tni: 'progressive.equipment', source: 'standard', field: 'RiskInput.PAValueOptions', ask: 'What is the total value of all permanently attached equipment (including aftermarket parts, mounted equipment, and modifications)?', name: 'Attached equipment value (standard: $0 to $2,000 unless the intake gives more)', kind: 'choice', value: equipment, note: equipmentNote, ...vehicleRow },
       { concept: 'vehicle.equipment', q: '2CE3', tni: 'progressive.equipment', source: equipmentSource, field: 'RiskInput.PAValueIndicator', ask: 'Vehicle has no equipment', name: 'Vehicle has no equipment (standard when the intake gives none; up to $2,000 on the intake)', kind: 'bool', value: (r) => !equipmentOver(r), scope: 'vehicle' },
       { concept: 'vehicle.value', q: '2CE8', field: 'RiskInput.NonPAValue', ask: 'If this vehicle was sold today, how much would it be worth (excluding any permanently attached equipment)?', path: 'vehicles[].value', name: 'Vehicle value if sold today', note: vehicleValueNote, scope: 'vehicle' },
     ]).map(offTrailerPages),
@@ -1269,16 +1316,14 @@ export const progressive = {
       // SC (2026-10-07) lists comprehensive with a $0 glass deductible ("$1,000 Deductible w/ $0
       // Glass Deductible"): the same deductible.
       // TNI's standard deductibles (the intake has no deductible field).
-      { concept: 'coverage.comp-coll', q: '1FCD', tni: 'progressive.deductibles', source: 'standard', field: 'ComprehensiveInput.Deductible', name: `Comprehensive deductible (standard: ${usd(STANDARDS.deductible)})`, kind: 'choice', value: () => DEDUCTIBLE, choiceAliases: () => glass(STANDARDS.deductible), scope: 'vehicle', scopeIndex: (r, a) => a.vehicles ?? 0,
-        std: { id: 'compDeductible', write: deductible, name: (a) => `Comprehensive deductible (standard: ${usd(a)})`, aliases: glass } },
-      { concept: 'coverage.comp-coll', q: '1FD2', tni: 'progressive.deductibles', source: 'standard', field: 'CollisionInput.Deductible', name: `Collision deductible (standard: ${usd(STANDARDS.deductible)})`, kind: 'choice', value: () => DEDUCTIBLE, scope: 'vehicle', scopeIndex: (r, a) => a.vehicles ?? 0,
-        std: { id: 'collDeductible', write: deductible, name: (a) => `Collision deductible (standard: ${usd(a)})` } },
-      { concept: 'coverage.rental', q: '1FF2', tni: 'progressive.rental', source: 'standard', field: 'RentalInput.Limit', name: `Rental reimbursement (standard: ${usd(STANDARDS.rental.perDay)}/day, ${usd(STANDARDS.rental.max)} max)`, kind: 'choice', value: () => RENTAL, scope: 'vehicle', scopeIndex: (r, a) => a.vehicles ?? 0,
+      deductibleRule({ q: '1FCD', field: 'ComprehensiveInput.Deductible' }, 'compDeductible', 'vehicle'),
+      deductibleRule({ q: '1FD2', field: 'CollisionInput.Deductible' }, 'collDeductible', 'vehicle'),
+      { concept: 'coverage.rental', q: '1FF2', tni: 'progressive.rental', source: 'standard', field: 'RentalInput.Limit', name: `Rental reimbursement (standard: ${usd(STANDARDS.rental.perDay)}/day, ${usd(STANDARDS.rental.max)} max)`, kind: 'choice', value: () => RENTAL, ...vehicleRow,
         std: { id: 'rental', write: rental, name: (r) => `Rental reimbursement (standard: ${usd(r.perDay)}/day, ${usd(r.max)} max)` } },
       // Offered for a truck tractor next to Rental reimbursement (FL, 2026-10-05). TNI: Not selected.
-      { concept: 'coverage.rental-downtime', q: '1FF9', tni: 'progressive.rental-downtime', source: 'standard', field: 'RentalWithDTInput.Limit', name: 'Rental with downtime (TNI: Not selected)', kind: 'choice', value: () => 'Not selected', scope: 'vehicle', scopeIndex: (r, a) => a.vehicles ?? 0 },
-      { concept: 'coverage.roadside', q: '2000', tni: 'progressive.roadside', source: 'standard', field: 'RoadsideInput.Limit', name: 'Roadside / towing (first selected option)', kind: 'selected-option', value: () => 'Selected', scope: 'vehicle', scopeIndex: (r, a) => a.vehicles ?? 0 },
-      { concept: 'coverage.fire-theft', q: '200F', tni: 'progressive.fire-theft', source: 'standard', field: 'FireAndTheftInput.Deductible', name: 'Additional fire / theft coverage (standard: Not selected)', kind: 'choice', value: () => 'Not selected', scope: 'vehicle', scopeIndex: (r, a) => a.vehicles ?? 0 },
+      { concept: 'coverage.rental-downtime', q: '1FF9', tni: 'progressive.rental-downtime', source: 'standard', field: 'RentalWithDTInput.Limit', name: 'Rental with downtime (TNI: Not selected)', kind: 'choice', value: () => 'Not selected', ...vehicleRow },
+      { concept: 'coverage.roadside', q: '2000', tni: 'progressive.roadside', source: 'standard', field: 'RoadsideInput.Limit', name: 'Roadside / towing (first selected option)', kind: 'selected-option', value: () => 'Selected', ...vehicleRow },
+      { concept: 'coverage.fire-theft', q: '200F', tni: 'progressive.fire-theft', source: 'standard', field: 'FireAndTheftInput.Deductible', name: 'Additional fire / theft coverage (standard: Not selected)', kind: 'choice', value: () => 'Not selected', ...vehicleRow },
       // One per vehicle (UT 2026-10-07: two vehicles, two rows, no caption on either).
       { concept: 'coverage.umpd', q: '1FDD', tni: 'progressive.umpd', source: 'standard', field: 'UMPDInput.Limit', ask: 'UMPDInput.Limit', name: 'UMPD limit (standard: Not selected)', kind: 'choice', value: () => 'Not selected', scope: 'vehicle' },
       // Policy-level UMPD Added On / Reduced Limit (GA; TNI, 2026-11-25, W49-17): Not selected when
@@ -1287,7 +1332,7 @@ export const progressive = {
         unofferedNote: 'Progressive does not offer "Not selected" for Uninsured Motorist Property Damage here: choose the deductible yourself.' },
       // Per-vehicle medical payments ("$… per person"; the column is labelled with the vehicle):
       // $5,000 wherever Progressive offers it (TNI, 2026-10-26, W44-26).
-      { concept: 'coverage.medpay', q: '1FE4', tni: 'progressive.medpay', source: 'standard', field: 'MedicalPaymentInput.Limit', name: `Medical payments per person (standard: ${usd(STANDARDS.medPay)})`, kind: 'choice', value: () => MED_PAY, scope: 'vehicle', scopeIndex: (r, a) => a.vehicles ?? 0,
+      { concept: 'coverage.medpay', q: '1FE4', tni: 'progressive.medpay', source: 'standard', field: 'MedicalPaymentInput.Limit', name: `Medical payments per person (standard: ${usd(STANDARDS.medPay)})`, kind: 'choice', value: () => MED_PAY, ...vehicleRow,
         std: { id: 'medPay', write: medPay, name: (a) => `Medical payments per person (standard: ${usd(a)})` } },
       { concept: 'coverage.cargo', q: '2158', tni: 'progressive.cargo', source: 'standard', section: { id: 'cargo', part: 'section' }, ask: 'Does the customer require cargo coverage for mobile/modular homes and buildings?', name: 'Cargo for mobile/modular homes (standard: No)', kind: 'bool', value: () => false },
       { concept: 'coverage.cargo', q: '215A', tni: 'progressive.cargo', source: 'standard', section: { id: 'cargo', part: 'section' }, ask: 'Does the customer require cargo coverage for business documents or non-negotiable securities?', name: 'Cargo for business documents (standard: No)', kind: 'bool', value: () => false },
@@ -1308,11 +1353,11 @@ export const progressive = {
       // limit: the intake's, else TNI's default $1M/$2M, marked to confirm (progressive.gl). With no
       // GL on the intake (the agent added it) the section is the agent's. The
       // section's limit and the row's, once Done, share a data-model name: one rule finds either.
-      ...[['21EB', 'GeneralLiabilityTruckIncome', 'All income from for-hire trucking (standard: Yes)', true, 'gl.trucking-income'],
+      .../** @type {[string, string, string, boolean, string][]} */ ([['21EB', 'GeneralLiabilityTruckIncome', 'All income from for-hire trucking (standard: Yes)', true, 'gl.trucking-income'],
         ['21ED', 'GeneralLiabilityTruckOtherPremises', 'Warehouse or premises customers visit (standard: No)', false, 'gl.premises'],
         ['21EF', 'GeneralLiabilityTruckSetup', 'Set-up or installation (standard: No)', false, 'gl.setup-installation'],
-        ['21F3', 'GeneralLiabilityTruckOtherBusiness', 'Other businesses than for-hire trucking (standard: No)', false, 'gl.other-business']]
-        .map(/** @param {any[]} row @returns {CarrierRule} */ ([q, ref, name, answer, concept]) => ({ concept, q, ...glAnswer(answer), section: { id: 'gl', part: 'section' }, field: `GeneralLiabilityInput.${ref}`, name, kind: 'bool' })),
+        ['21F3', 'GeneralLiabilityTruckOtherBusiness', 'Other businesses than for-hire trucking (standard: No)', false, 'gl.other-business']])
+        .map(/** @returns {CarrierRule} */ ([q, ref, name, answer, concept]) => ({ concept, q, ...glAnswer(answer), section: { id: 'gl', part: 'section' }, field: `GeneralLiabilityInput.${ref}`, name, kind: 'bool' })),
       { concept: 'gl.oil-gas', q: '21F1', ...GL_OIL_GAS, section: { id: 'gl', part: 'section' }, field: 'GeneralLiabilityInput.GeneralLiabilityTruckOilAndGas', name: 'Oil and gas fields (standard: No unless the intake mentions them)', kind: 'bool' },
       { concept: 'coverage.gl', q: '21D1', tni: 'progressive.gl', source: glLimitSource, section: { id: 'gl', part: 'limit' }, field: 'LineInput.GeneralLiabilityLimit', name: 'General liability limit (the intake\'s; none: TNI\'s default $1M/$2M)', kind: 'choice', value: glLimit, note: glLimitNote, warn: glLimitWarn },
       // Any other General Liability question on Rates stays the agent's (never the AI's), instead
@@ -1336,10 +1381,8 @@ export const progressive = {
     // They carry the vehicle rows' data-model names: each row is found by its trailer's year, make
     // and model, on this page only.
     ...onPage('CoveragesRates', [
-      { concept: 'coverage.comp-coll', q: 'TR1FCD', tni: 'progressive.trailer-row', source: 'standard', field: 'ComprehensiveInput.Deductible', name: `Trailer comprehensive deductible (standard: ${usd(STANDARDS.deductible)})`, kind: 'choice', value: () => DEDUCTIBLE, choiceAliases: () => glass(STANDARDS.deductible),
-        std: { id: 'compDeductible', write: deductible, name: (a) => `Trailer comprehensive deductible (standard: ${usd(a)})`, aliases: glass } },
-      { concept: 'coverage.comp-coll', q: 'TR1FD2', tni: 'progressive.trailer-row', source: 'standard', field: 'CollisionInput.Deductible', name: `Trailer collision deductible (standard: ${usd(STANDARDS.deductible)})`, kind: 'choice', value: () => DEDUCTIBLE,
-        std: { id: 'collDeductible', write: deductible, name: (a) => `Trailer collision deductible (standard: ${usd(a)})` } },
+      deductibleRule({ q: 'TR1FCD', field: 'ComprehensiveInput.Deductible' }, 'compDeductible', 'trailer'),
+      deductibleRule({ q: 'TR1FD2', field: 'CollisionInput.Deductible' }, 'collDeductible', 'trailer'),
       { concept: 'coverage.rental', q: 'TR1FF2', tni: 'progressive.trailer-row', source: 'standard', field: 'RentalInput.Limit', name: 'Trailer rental reimbursement (standard: Not selected)', kind: 'choice', value: () => 'Not selected' },
       { concept: 'coverage.fire-theft', q: 'TR200F', tni: 'progressive.trailer-row', source: 'standard', field: 'FireAndTheftInput.Deductible', name: 'Trailer fire / theft (standard: Not selected)', kind: 'choice', value: () => 'Not selected' },
       { concept: 'trailer.equipment', q: 'TR2CE0', source: 'derived', field: 'RiskInput.PAValue', ask: 'What is the value of the permanently attached equipment?', name: 'Trailer equipment value (from the intake)', kind: 'money', value: trailerEquipment, ignore: (r) => trailerEquipment(r) == null },
@@ -1358,15 +1401,16 @@ export const progressive = {
     ]),
 
     // --- Print (PrintEmailFax) ---------------------------------------------------------------
+
     ...onPage('PrintEmailFax', [
       { concept: 'quote.print', q: '32B0', tni: 'progressive.print', source: 'standard', withOption: 'Insurance Quote (with all bill plans)', name: 'Documents (standard: insurance quote)', kind: 'choice', value: () => 'Insurance Quote (with all bill plans)' },
       { concept: 'quote.print', q: '32C8', ask: 'Welcome Letter Closing Message', name: 'Welcome letter closing message (optional)', ignore: true },
-      { concept: 'quote.print', q: '32CC', tni: 'progressive.print', source: 'standard', ask: 'Print', name: 'Print (standard)', kind: 'bool', value: () => true },
+      deliveryMethod('32CC', 'Print', true),
       { concept: 'quote.print', q: '32CE', ask: 'Agent Fax Cover Page', name: 'Agent Fax Cover Page (preserve portal selection)', ignore: true },
       // Unticked when Progressive ticked them: the agent's Print/Send must only open the PDF, never
       // send the quote (Codex on PR #43). A box the agent ticked is theirs (agent edits are kept).
-      { concept: 'quote.print', q: '32D0', tni: 'progressive.print', source: 'standard', ask: 'Email', name: 'Email (standard: unchecked)', kind: 'bool', value: () => false },
-      { concept: 'quote.print', q: '32DD', tni: 'progressive.print', source: 'standard', ask: 'Fax', name: 'Fax (standard: unchecked)', kind: 'bool', value: () => false },
+      deliveryMethod('32D0', 'Email', false),
+      deliveryMethod('32DD', 'Fax', false),
     ]),
 
     // --- Save Quote (SaveQuote) ------------------------------------------------------------------

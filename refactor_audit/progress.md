@@ -82,6 +82,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `a22821aa` | Restore the pre-split cursor and verify the full original run | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `2571541b` | Revised cursor split, reverted | 88,965 | 657,156 | 88,816 | 655,897 | Hashes, Node 2,032, characterization 23, typecheck, lint, skills, package and all 11 browser jobs passed. Vitest 945 passed and safety-06:847 timed out at 5,018 ms. |
 | `ab106ebe` | Restore verified cursor after second timeout | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `f3bfc017` | Read PDF locations alongside intake hashing | 88,644 | 654,567 | 88,495 | 653,308 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -504,6 +505,12 @@ A standalone Node probe compared the two operations in series and overlapped, al
 | Sample | 3.297 | 3.175 | 70 | 4 |
 
 The 53 tests in the two focused panel files passed in a disposable checkout. These timings measure the independent reads, not total loading time or a guarantee of scheduling.
+
+### Progressive rule simplification
+
+Share vehicle indexing, the comprehensive and collision deductible fields, and the three delivery controls. Only a real boolean supplies the ELD and filings answers. The old ELD helper walked a string path for a single field. The new read uses the field directly. Preserve trailer scope at its existing call site, glass aliases only for comprehensive cover, and distinctions between missing and false.
+
+All 255 rules, 181 plans and applicable action predicates compared equal to the original with synthetic record variations. Both weekly lookup probes matched for 135 fields, including conflicts. Of the seven carrier fingerprints, only Progressive changed. All 30 usage exports matched. Median plan time in 31 alternating pairs of 300 calls was 1,081.655 µs before and 1,079.671 µs after.
 
 ## Earlier goal
 
