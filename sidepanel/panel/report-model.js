@@ -7,7 +7,7 @@ import { resolutionOf } from '../../src/resolution.js';
 import { neverReason } from '../../src/ai/common.js';
 import { state } from './core/state.js';
 import { stepScope, tabStep } from './scope.js';
-import { pageOf } from './usage.js';
+import { pageOf } from './usage/watch.js';
 /** @import { FillReport } from '../../types.js' */
 
 // Which report a page has: its tab and page (on a page or step about one vehicle or driver, that

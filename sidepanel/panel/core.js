@@ -13,7 +13,7 @@ import { inExtension } from './env.js';
 import { panelStore } from './state-store.js';
 import { firstUnits, state, traced } from './core/state.js';
 import { framesReady, noteFrameTimeout, whenFrameLate } from './core/frames.js';
-import { pageOf } from './usage.js';
+import { pageOf } from './usage/watch.js';
 import { liveFrames, liveItems, refreshAnswers, renderReport, runKit, worldFor } from './fill.js';
 import { editScope } from './scope.js';
 import { answerItems, currentReportKey, reviewItems, stopNoteFor } from './report-model.js';

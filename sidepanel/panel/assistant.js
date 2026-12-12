@@ -13,7 +13,7 @@ import { $, traced, aiActionCurrent, aiAnswerOrigin, aiCacheSignature, aiCurrent
 import { panelStore } from './state-store.js';
 import { logSettings, save } from './intake.js';
 import { agentEdit, openKeyForm, openSettings, render, renderSections, toggleDone } from './record.js';
-import { pageOf, tellRecorder } from './usage.js';
+import { pageOf, tellRecorder } from './usage/watch.js';
 import { announce, noteChangedAfterDone, recount, renderSteps, scheduleAutoFill, scheduleLayout, tabMaps, viewOf } from './coordinator.js';
 import { drawRow, fillPage, resumeHeldFill, runKit } from './fill.js';
 import { aiHolder, guardianHolder } from './ai-view.jsx';

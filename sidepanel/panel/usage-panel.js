@@ -7,7 +7,7 @@ import { PROVIDERS } from '../../src/ai/providers.js';
 import { inExtension } from './env.js';
 import { $, state } from './core.js';
 import { logSettings, problemContext } from './intake.js';
-import { pageOf } from './usage.js';
+import { pageOf } from './usage/watch.js';
 import { announce, issueSaid, renderSite, renderSteps, scheduleLayout, unlockAudio } from './coordinator.js';
 import { aiSettings, renderAiSettings } from './assistant.js';
 import { initialsChanged } from './agent-defaults/store.js';

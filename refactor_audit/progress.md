@@ -127,6 +127,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `32287341` | Restore 81dab23c after the tracked declaration failure | 89,237 | 657,906 | 89,088 | 656,647 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `350f62f2` | Share typed browser harness probes in JavaScript | 89,246 | 657,932 | 89,097 | 656,673 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `c70a7a1c` | Split extension harness and keep launch controls at entry | 89,349 | 658,482 | 89,200 | 657,223 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `68eef918` | Isolate panel state and frame readiness | 89,355 | 658,524 | 89,206 | 657,265 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -915,6 +916,18 @@ test reads the subscription directly in `core.js` and failed. Keeping the
 subscription with the other initialization hooks restored the recorded
 start, end and fill-kind checks. The final staged preflight passed 668 Node
 cases, five state and quote ownership cases, typecheck and lint.
+
+### Recorder attachment
+
+`usage/watch.js` identifies pages, injects the recorder and pauses or
+resumes it. The original exports remain in `usage.js`, which keeps the
+flush hook and routes incoming messages. Direct readers of the page name
+no longer import the event handler. The mutual dependency group fell
+from 16 to 13 modules. A discarded draft moved the choice of frame IDs
+inside the inject helper. A frozen safety check requires the explicit
+choice at the call. The committed version retains that original call,
+its frame-disappearance retry and its separate timeout fallback.
+All 668 staged Node checks, typecheck and lint passed.
 
 ## Earlier goal
 

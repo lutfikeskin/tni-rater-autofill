@@ -18,7 +18,7 @@ import { inExtension, popped } from './env.js';
 import { $, forgetKeptReports, keepJournal, noteFrameTimeout, persistAgentKeys, persistDoneActions, persistUnitForms, retireAiOrigins, state, store, switchOn } from './core.js';
 import { firstUnits, save } from './intake.js';
 import { checkShown, renderPickers, renderWarnings, showScreen } from './record.js';
-import { pageOf, tellRecorder } from './usage.js';
+import { pageOf, tellRecorder } from './usage/watch.js';
 import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pickListItem, renderReport, resumeHeldFill, runKit, worldFor } from './fill.js';
 import { pendingAi } from './assistant.js';
 import { boardRows } from './rater-board.js';
