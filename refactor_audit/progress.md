@@ -37,6 +37,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `e4b37163` | Share PA name controls, discount decisions and rule builders | 88,742 | 653,025 | 88,593 | 651,766 | 2,981 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `02ef1131` | Unify live and offline quote membership and period counts | 88,736 | 652,623 | 88,587 | 651,364 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `deeda720` | Separate dashboard summaries, archive reader and HTML output | 88,745 | 652,740 | 88,596 | 651,481 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `96fa2b25` | Type-check weekly events and share counts | 88,740 | 652,503 | 88,591 | 651,244 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
