@@ -15,12 +15,13 @@ import { flushPendingTextChanges } from './usage/edits.js';
 import { pageOf } from './usage/watch.js';
 import { intakeEdited, noteStaleFills, renderDock, renderSite, renderSteps, scheduleLayout, scrollBehavior } from './coordinator.js';
 import { refreshAnswers } from './fill.js';
-import { applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlPrimaryEdited, renderAiSettings, reviewClaimsBox, reviewDriverGender } from './assistant.js';
+import { applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlPrimaryEdited, reviewClaimsBox, reviewDriverGender } from './assistant.js';
 import { openDetails, openPdf } from './pdf/sheet.js';
 import { pdfAvailable, pdfPageSaid } from './pdf/session.js';
 import { flushSync } from 'react-dom';
 import { CHECKS } from './messages.js';
 
+import { renderAiSettings } from './usage/settings.js';
 import { fieldSaid } from './record/field.js';
 import { recordNavigation } from './record/navigation.js';
 import { releaseDiscardedForms, releaseUnitForms, renderPickers } from './record/units.js';

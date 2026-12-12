@@ -3,108 +3,17 @@
 import { redactionTerms } from '../../src/plan.js';
 import { redactor } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
-import { PROVIDERS } from '../../src/ai/providers.js';
-import { inExtension } from './env.js';
 import { $ } from './core/controls.js';
 import { state } from './core/state.js';
 import { logSettings } from './intake/profile.js';
 import { problemContext } from './coordinator/views.js';
 import { pageOf } from './usage/watch.js';
-import { announce, issueSaid, renderSite, renderSteps, scheduleLayout, unlockAudio } from './coordinator.js';
-import { aiSettings, renderAiSettings } from './assistant.js';
+import { announce, renderSite, renderSteps, scheduleLayout, unlockAudio } from './coordinator.js';
+import { connectSettings, renderAiSettings, renderUsage, setupItems } from './usage/settings.js';
 import { initialsChanged } from './agent-defaults/store.js';
 
 // ---------------------------------------------------------------------------------------------
 // Usage log panel and problem reports
-
-// Async updates belong to the panel that wired these controls. A replacement
-// must never receive this panel's saved token.
-/** @type {HTMLElement | null} */
-let settingsPane = null;
-
-// The usage card in Settings, said as data (state.usageCard; settings-view.jsx draws it): how many
-// events wait here, and the last upload, in its tone.
-async function renderUsage() {
-  const n = await usage.count();
-  const { agent = '', serverToken = '' } = await usage.settings();
-  const { serverUrl, managed, locked } = await usage.serverConfig();
-  if (settingsPane && !settingsPane.isConnected) return;
-  const up = usage.lastUpload();
-  const when = up.at ? new Date(up.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  state.usageCard = {
-    count: (n
-      ? `${n.toLocaleString()} event${n === 1 ? '' : 's'} waiting on this computer.`
-      : 'Nothing waiting on this computer.')
-      + (state.layoutErrors ? ` ${state.layoutErrors} page layout${state.layoutErrors === 1 ? '' : 's'} couldn't be read (logged).` : ''),
-    // A server the organization's policy set is said so in every state (usage.serverConfig `managed`).
-    upload: ({
-      ok: `Uploaded to the server at ${when}.`,
-      error: `Upload failed at ${when}: ${up.message}. Saved here and retried every minute.`,
-      // The store copy has no Advanced, so no Export log to point to (PR #534 review).
-      off: locked ? 'No server set, so the log stays on this computer. Tell TNI.' : 'No server set. Use Export log to hand it in.',
-      idle: serverUrl ? `Uploads to ${serverUrl} every minute.` : '',
-    }[up.state] ?? '') + (managed && up.state !== 'off' ? ' Your organization set this server.' : ''),
-    uploadTone: up.state === 'ok' ? 'ok' : up.state === 'error' || up.state === 'off' ? 'warn' : '',
-    // The store copy's server and token are TNI's or the policy's, not the agent's (SRV-16).
-    locked: !!locked,
-  };
-  // The boxes are the agent's: what is saved is put in them by id, unless they are typing there (the
-  // token never goes into the panel's state).
-  for (const [id, v] of [['agent', agent], ['server-url', serverUrl], ['server-token', locked ? '' : serverToken]]) {
-    if (document.activeElement !== $(id)) $(id).value = v;
-  }
-  state.recordingLine = !!state.intake && !state.tab?.carrier?.practice;
-  renderHealth({ up, pane: settingsPane });
-}
-
-// What setting up the panel takes, each item done when its health check passes: initials (so the
-// agent's quotes count as theirs), the AI assistant ready or turned off, and a usage server. Each
-// item says what it is (`label`), whether it is `done`, what the Settings note asks while it isn't
-// (`todo`) and the Settings box that does it (`focus`, for openSettings). Home draws it as the setup
-// checklist (home-view.jsx), Settings as its setup note (renderHealth). In the store copy (`locked`) the
-// server is TNI's or the policy's and Settings has no Advanced, so its server item has no box to open
-// (`focus` null) and asks the agent to tell TNI; it is only ever open when a policy set no server
-// (PR #534 review).
-function setupItems({ agent, ai, upState, locked = false }) {
-  return [
-    { id: 'initials', label: 'Add your initials, so your quotes count as yours', done: !!agent, todo: 'add your initials', focus: 'agent' },
-    { id: 'ai', label: 'Turn the AI assistant on with its key, or leave it off', done: !(ai.on && !ai.ready),
-      todo: `add the ${PROVIDERS[ai.provider]?.keyLabel ?? 'AI key'}`, focus: 'ai-on' },
-    locked
-      ? { id: 'server', label: "No usage server is set, so TNI doesn't get your runs: tell TNI", done: upState !== 'off', todo: 'tell TNI no usage server is set', focus: null }
-      : { id: 'server', label: 'Set the usage server, so TNI gets your runs', done: upState !== 'off', todo: 'set the usage server (Advanced)', focus: 'server-url' },
-  ];
-}
-
-// The version this browser is running, and setup problems that otherwise go unnoticed until a
-// review shows missing data: no initials, no AI key, no usage server (said in Settings, with a dot
-// on its button, and on Home as a checklist: setupItems), and a usage log that can't be saved (said
-// on the main screen: nothing is recorded).
-async function renderHealth({ up, pane }) {
-  const version = inExtension ? chrome.runtime.getManifest().version : 'dev';
-  $('foot-version').textContent = `v${version}`;
-  const agent = (await usage.agentInitials()) ?? '';
-  const ai = await aiSettings();
-  if (pane && !pane.isConnected) return;
-  const locked = !!state.usageCard?.locked;
-  const items = setupItems({ agent, ai, upState: up.state, locked });
-  const setup = items.filter((x) => !x.done).map((x) => x.todo);
-  // Said in Settings as data (state.health; settings-view.jsx): the version, the setup note (null:
-  // none) and the initials' box marked while empty. On Home (home-view.jsx), the checklist while
-  // anything is left to set up (null: all done).
-  state.health = { version: `Version ${version}`, setup: setup.length ? `To finish setup, ${joinAnd(setup)}.` : null, agentMissing: !agent,
-    checklist: setup.length ? items.map(({ id, label, done, focus }) => ({ id, label, done, focus })) : null };
-  $('settings-dot').hidden = !setup.length;
-  // Events that can't even be saved here are lost: that is said where the agent works.
-  const saved = usage.lastSave();
-  state.notes = { ...state.notes, usage: saved.state === 'error' ? issueSaid({ tone: 'warn', role: 'alert', title: "Usage log can't be saved on this computer",
-    text: `Nothing is recorded now (${saved.message}). ${locked ? 'Tell TNI.' : 'Export the log (Settings, Advanced) and tell TNI.'}` }) : null };
-}
-
-// "a", "a and b", "a, b and c".
-function joinAnd(list) {
-  return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0] ?? '';
-}
 
 async function uploadNow() {
   await usage.upload();
@@ -114,10 +23,32 @@ async function uploadNow() {
 // What Settings' switches, boxes and usage buttons do (settings-view.jsx asks for them: sidepanel.js
 // passes these in its `act`). A box's value is its change event's, as before.
 function settingsActs() {
+  /** @param {'autoAdvance' | 'autoFollowUps' | 'autoPages'} name @param {boolean} on */
+  async function saveAutomatic(name, on) {
+    const saving = usage.saveSettings({ [name]: on });
+    if (name === 'autoAdvance') renderSite();
+    await saving;
+    logSettings('changed', name);
+  }
+
+  /** @param {'serverUrl' | 'serverToken'} name @param {string} value */
+  async function saveServer(name, value) {
+    const v = value.trim();
+    // Blank means export only. Tokens are opaque, including a blank to clear one.
+    if (name === 'serverUrl' && v && !/^https?:\/\/[^\s]+$/i.test(v)) {
+      state.usageNote = 'Server must look like http://host:port';
+      return;
+    }
+    await usage.saveSettings({ [name]: v });
+    uploadNow();
+    // Without a key of the agent's own, Luna goes through this server (settingsFrom).
+    renderAiSettings();
+  }
+
   const switches = {
-    autoFollowUps: async (on) => { await usage.saveSettings({ autoFollowUps: on }); logSettings('changed', 'autoFollowUps'); },
-    autoPages: async (on) => { await usage.saveSettings({ autoPages: on }); logSettings('changed', 'autoPages'); },
-    autoAdvance: async (on) => { const saving = usage.saveSettings({ autoAdvance: on }); renderSite(); await saving; logSettings('changed', 'autoAdvance'); },
+    autoFollowUps: (on) => saveAutomatic('autoFollowUps', on),
+    autoPages: (on) => saveAutomatic('autoPages', on),
+    autoAdvance: (on) => saveAutomatic('autoAdvance', on),
     overwrite: () => logSettings('changed', 'overwrite'),
     // Saved with the other switches but never logged (fillContext's settings are the four the
     // usage server knows). The dock follows it (Looks right, continue).
@@ -139,16 +70,8 @@ function settingsActs() {
     // A Filling switch: what Settings draws follows it at once (Let me look first is off with
     // Continue when the page is done); the panel reads the switch from its box.
     switch: (name, on) => { state.switches = { ...state.switches, [name]: on }; return switches[name](on); },
-    serverUrl: async (value) => {
-      const v = value.trim();
-      // Blank means "no server" (export only); anything else must be an http(s) URL.
-      if (v && !/^https?:\/\/[^\s]+$/i.test(v)) { state.usageNote = 'Server must look like http://host:port'; return; }
-      await usage.saveSettings({ serverUrl: v });
-      uploadNow();
-      // Without a key of the agent's own, Luna goes through this server (settingsFrom).
-      renderAiSettings();
-    },
-    serverToken: async (value) => { await usage.saveSettings({ serverToken: value.trim() }); uploadNow(); renderAiSettings(); },
+    serverUrl: (value) => saveServer('serverUrl', value),
+    serverToken: (value) => saveServer('serverToken', value),
     upload: () => uploadNow(),
     agent: async (value) => {
       const initials = value.trim().toUpperCase().slice(0, 6) || null;
@@ -220,9 +143,9 @@ function sayProblem(text) {
   if (text) problemSaidTimer = setTimeout(() => sayProblem(null), PROBLEM_SAID_MS);
 }
 
-function wireUsage() {
+/** @param {HTMLElement | null} settingsPane */
+function wireUsage(settingsPane) {
   document.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
-  settingsPane = $('settings');
   setInterval(uploadNow, 60_000);
   // Report a problem opens its box above the footer, and says so (aria-expanded).
   const problemOpen = (open) => { $('problem-form').hidden = !open; $('report-problem').setAttribute('aria-expanded', String(open)); };
@@ -278,4 +201,8 @@ function wireUsage() {
   }, 5000);
 }
 
-export { problemSaid, renderUsage, settingsActs, setupItems, uploadNow, wireUsage };
+function connectUsage() {
+  wireUsage(connectSettings());
+}
+
+export { problemSaid, renderUsage, settingsActs, setupItems, uploadNow, connectUsage as wireUsage };

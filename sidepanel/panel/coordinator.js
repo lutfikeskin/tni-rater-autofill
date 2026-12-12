@@ -4,6 +4,7 @@
 // One part of the panel; sidepanel.js wires the parts together.
 import { sourcePlace } from '../../src/intake-source.js';
 import { redactionTerms, supportedClass } from '../../src/plan.js';
+import { issueSaid } from './coordinator/issue.js';
 import { planFor } from './plan-for.js';
 import { advanceFor } from '../../src/units.js';
 import { quoteProgress, ratersFor, ratersSaid, stopScreen } from '../../src/carriers.js';
@@ -1781,16 +1782,6 @@ function showReviewMode() {
   const covers = carrier.display?.classesSaid ? 'cover ' + carrier.display.classesSaid : 'weren’t written for this business class';
   state.cards = { ...state.cards, review: issueSaid({ tone: 'warn', title: `Review mode: ${cls ? `"${cls}"` : 'no business class'} on the intake`,
     text: `${carrier.name}'s rules ${covers}. Confirm the marked answers: Continue waits on each page.` }) };
-}
-
-// A card above the page's answers (or in them): what's wrong or different, in the panel's own
-// words, never the page's. `tone`: '' (red: the carrier stopped the quote, a fill failed, the
-// quote's state differs), 'warn', 'info' or 'quiet' (a step that is the agent's). `actions`: its
-// buttons, { label, className, onClick }. Drawn by IssueCard (cards-view.jsx): the cards above the
-// answers there, the panel's other notes and a report's cards by notes-view.jsx.
-function issueSaid({ tone = '', title, text = null, notes = [], sections = [], compare = [], actions = [], role = 'status' }) {
-  // `sections`: bulleted lists, each with an optional heading (What's new); only on a card that has them.
-  return { tone, title, text, notes, ...(sections.length ? { sections } : {}), compare, actions: actions.filter(Boolean), role };
 }
 
 // Pages where the carrier has stopped the quote (Progressive's DeclinationNotice: the client

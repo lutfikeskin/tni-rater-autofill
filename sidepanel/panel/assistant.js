@@ -8,7 +8,7 @@ import { redactor } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { collectItems, pseudonymizeChoices, AssistError, assistContextKey, stableJson, pageAnswers } from '../../src/ai/common.js';
 import { claimsTruncated, firstNameOf } from '../../src/ai/luna.js';
-import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions} from '../../src/ai/providers.js';
+import { PROVIDERS, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions} from '../../src/ai/providers.js';
 import { $, switchOn } from './core/controls.js';
 import { keepJournal } from './core/journal.js';
 import { aiActionCurrent, aiCurrentAnswerPresent } from './core/origins.js';
@@ -27,17 +27,12 @@ import { aiHolder, guardianHolder } from './ai-view.jsx';
 import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames, runQuoteAudit } from './guardian.js';
 import { assistPageWithDecisions } from './decisions-assist.js';
 import { needId, setHead } from './report-rows.js';
-import { renderUsage } from './usage-panel.js';
+import { aiSettings, renderAiSettings } from './usage/settings.js';
 import { agentEdited, editScope, hasAgentPageEdit, pageEditScope, tabStep } from './scope.js';
 
 // ---------------------------------------------------------------------------------------------
 // Luna assistant: after a fill, suggests answers for the questions left for the agent.
 // Verified choices can be applied automatically, but Continue waits for explicit agent review.
-
-async function aiSettings() {
-  // The AI's defaults may be the organization's (usage.settingsWithPolicy).
-  return settingsFrom(await usage.settingsWithPolicy(), await usage.serverConfig());
-}
 
 // Luna reads the claims box once per intake (reviewNotes in src/ai/luna.js): lines that may name
 // non-trucking liability, ask for a coverage change or say how long the business has run (when
@@ -1115,36 +1110,6 @@ function aiActs() {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('ai-openai-key').value = ''; openKeyForm(false).then(() => $('key-edit').focus()); }
     },
   };
-}
-
-// The AI's card in Settings, said as data (state.ai; settings-view.jsx draws it): its switches, whose
-// key Luna uses, the key's button, and the row's note. Never the key itself.
-async function renderAiSettings() {
-  const cfg = await aiSettings();
-  const provider = PROVIDERS[cfg.provider];
-  // No key of the agent's own: the usage server in use lends its key (settingsFrom), so none is
-  // needed. TNI's unless a test server is set under Advanced.
-  const central = !!cfg.proxy && new URL(cfg.proxy.url).origin === new URL(usage.DEFAULT_SERVER).origin;
-  const lender = central ? "TNI's server" : 'the usage server';
-  state.ai = {
-    on: cfg.on,
-    auto: cfg.auto,
-    names: cfg.names,
-    autoOff: !cfg.on || !provider.automatic,
-    autoShown: !!provider.automatic,
-    keyStatus: cfg.apiKey ? 'Saved on this computer' : cfg.proxy ? `Not needed: ${lender} provides it` : 'Not added yet',
-    keyTone: cfg.ready ? 'ok' : 'warn',
-    // The key's button while its box is closed (open, it says Cancel).
-    keyEdit: cfg.apiKey ? 'Change' : cfg.proxy ? 'Use my own key' : 'Add key',
-    // On without a key: it can't help yet, said on its card and with a dot on the Settings button.
-    // Folded otherwise; opened so that warning isn't hidden.
-    // The driver-name check alone on counts as on (its own switch).
-    warn: (cfg.on || cfg.names) && !cfg.ready,
-    note: !cfg.on && !cfg.names ? 'Off' : !cfg.ready ? 'Needs a key'
-      : !cfg.on ? 'On. Checks driver names.' : cfg.auto ? 'On. Picks answers you approve.' : 'On. Suggests answers.',
-    noteTone: !cfg.on && !cfg.names ? 'off' : !cfg.ready ? 'warn' : 'on',
-  };
-  renderUsage();
 }
 
 export { aiActs, aiDecisionEvent, aiSettings, applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, pendingAi, remarkAi, renderAiSettings, reviewClaimsBox, reviewDriverGender, reviewIntake, runAssist, syncAiBanner };
