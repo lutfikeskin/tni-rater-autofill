@@ -77,6 +77,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `a07daa6a` | Share original wait-label table, reverted | 88,665 | 654,763 | 88,516 | 653,504 | Frozen hashes and 2,032 Node tests passed. Vitest 945 passed, one timed out in panel safety. Suite stopped. Measurement and skill drift passed. |
 | `734d005d` | Revert after panel timeout and verify the original tree | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `85ebd6b8` | Keep both recording Markdown renderers with the wait labels | 88,661 | 654,728 | 88,512 | 653,469 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `07631135` | Share fill snapshots and stop and recalculation handling | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -471,6 +472,12 @@ The revised split keeps both Markdown renderers with their shared wait dictionar
 Both the answer pass and the check for newly revealed controls now take the same snapshot. Four recalculation failures share their action metadata, retaining each reason, code and the point of premium invalidation. A matching run reuses the ordinary stop operation only after the scoped check. A stop step discovered during the final wait applies the same halt policy as one found between rounds.
 
 The page kit, trace and plan-hook tests passed together (465). Compared complete reports from both injected bundles with 20 synthetic text controls and independent virtual clocks starting at the same time. A shared advancing test clock had made the second run see 100 ms of prior activity, so each instance got its own clock with all waits compared. The two report sequences matched including durations. Median changes over 21 alternating pairs were −0.03% for batch fills and +0.06% for sequential fills. No guards, phase transitions or deadlines moved.
+
+### Fill cursor
+
+The cursor stays flat under `src/kit/` so the existing nonrecursive checks for wait labels, failure codes and carrier independence keep seeing every module. The public entry owns run lifetimes and every actual press or nudge. It drives the rounds, which read, judge and apply answers. Verification, retained values and final reports consume the same mutable run state. A wrong-page start, a changed vehicle and an agent edit still have distinct outcomes. The dated decision index in the entry points to the original comments beside the rules.
+
+The post-cleanup split costs 351 formatted lines across the family (3,332 to 3,683). Entry 464, next largest 314. A local replay of 20 synthetic text fields compared complete reports to the pre-cleanup kit under virtual clocks. Reports matched. For 21 alternating pairs of four fills after warmup the batch median went from 21.16 to 21.30 ms and sequential from 72.22 to 72.49 ms. The six catch sites, six inline JSDoc any references and eleven properties containing any moved without additions. All 467 focused kit, trace, plan-hook, cycle and export cases passed before commit.
 
 ## Earlier goal
 
