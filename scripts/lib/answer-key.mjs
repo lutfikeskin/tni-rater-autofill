@@ -1,4 +1,4 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
+// @ts-check
 // TNI's answer key: the right answer to each question a set of recorded quotes met, as a reviewer at
 // TNI decided it, and today's rules scored against it.
 //
@@ -29,6 +29,7 @@
 // ignored `layouts/`.
 
 import fs from 'node:fs';
+import { tally } from './signals/keys.mjs';
 import { SECTIONS } from '../../src/schema.js';
 import { matchIntake, normalizeForMatch } from '../../src/usage.js';
 import { get } from '../../src/shared/record-paths.js';
@@ -36,6 +37,8 @@ import { activeOf, choiceVerdict, shown } from './benchmark.mjs';
 import { AGENT_DEFAULT_SOURCE } from './agent-defaults.mjs';
 import { isChoice } from './final-answers.mjs';
 import { quotePage } from './events.mjs';
+
+/** @import { ReviewRow } from './benchmark.mjs' */
 
 export const KEY_KIND = 'tni-answer-key';
 const KINDS = ['value', 'fromIntake', 'agent', 'na', 'perQuote'];
@@ -107,7 +110,7 @@ export const listPath = (path) => String(path).replace(/^(\w+)\[\d+\]/, '$1[]');
  * key is decided. The intake's latest quote stands for its others (today's rules give its quotes the
  * same answer); the agent's answer is the latest one known. An AmWINS answer recorded without its
  * step joins the one step whose question reads the same.
- * @returns {{id: string, intake: string, question: string, cell: string, unit: string, row: object, truthRow: object|null}[]}
+ * @returns {{id: string, intake: string, question: string, cell: string, unit: string, row: ReviewRow, truthRow: ReviewRow|null}[]}
  */
 export function keyCells(rows) {
   const steps = new Map();
@@ -230,7 +233,8 @@ export function keyEntries(key) {
 /**
  * Scores today's rules on the key's quotes, test runs left out (as the sheet leaves them out: a
  * keyed intake run again as a test must not become its agent's answer).
- * @param {object[]} rows  benchmark rows run with `detail`
+ * @param {ReviewRow[]} rows  benchmark rows run with `detail`
+ * @param {ReturnType<typeof readKey>} key
  * @param {{tests?: Set<string>|null}} opts  tests: the sessions that are test runs (testSessionsOf)
  * @returns {{scored: object[], total: object, decided: object, byCarrier: object, decidedByCarrier: object, quotes: number, entries: number, proposed: number}}
  *   total: every keyed answer; decided: only answers whose entry the reviewer changed or typed
@@ -263,23 +267,7 @@ export const rightPercent = (t) => {
   return keyed ? Math.round((t.right / keyed) * 100) : null;
 };
 
-// One line per question for a result: how many quotes, the key's answers and today's (choices only;
-// typed text is never shown).
-export function keyByQuestion(scored, result) {
-  const out = new Map();
-  for (const s of scored.filter((x) => x.result === result)) {
-    const q = out.get(s.question) ?? { question: s.question, carrier: s.row.carrier, page: s.row.page, step: s.row.step, label: s.row.label, rule: s.row.rule, source: s.row.source, cells: 0, decided: 0, intakes: new Set(), pairs: new Map() };
-    q.cells++;
-    if (s.decided) q.decided++;
-    q.intakes.add(s.intake);
-    const today = s.row.today ?? { none: 'no rule', agent: 'agent\'s', ignored: 'left alone', blank: 'blank', unsure: '?' }[s.row.status] ?? (s.row.kind && isChoice(s.row.kind) ? '?' : 'text');
-    const pair = `key ${s.want ?? 'text'} · today ${today}`;
-    q.pairs.set(pair, (q.pairs.get(pair) ?? 0) + 1);
-    out.set(s.question, q);
-  }
-  return [...out.values()].map((q) => ({ ...q, intakes: q.intakes.size, pairs: [...q.pairs].sort((a, b) => b[1] - a[1]) }))
-    .sort((a, b) => b.intakes - a.intakes || b.cells - a.cells);
-}
+export { keyByQuestion } from './review-questions.mjs';
 
 // Cells whose key result changed between two saved runs (`key` on each row, --save with --key).
 export function compareKey(before, after) {
@@ -339,7 +327,6 @@ function frozen(c) {
   return { value: raw(step, c.row.kind) };
 }
 
-const tally = (map, k) => map.set(k, (map.get(k) ?? 0) + 1);
 const ranked = (map) => [...map].sort((a, b) => b[1] - a[1]).map(([text, n]) => ({ text, n }));
 
 /**
@@ -347,20 +334,31 @@ const ranked = (map) => [...map].sort((a, b) => b[1] - a[1]).map(([text, n]) => 
  * and one per quote where that client decides (coverage choices, answers the agent changed, today's
  * rules and the agent disagreeing, a quote today's rules answer differently from the question's
  * proposal). Each row carries a proposal; nothing in it is decided until the reviewer confirms it.
- * @param {object[]} rows  benchmark rows with `detail`, of the quotes to key
+ * @param {ReviewRow[]} rows  benchmark rows with `detail`, of the quotes to key
  * @param {{key?: object|null}} opts  an existing key to resume
  */
 export function sheetModel(rows, { key = null } = {}) {
   const cells = keyCells(rows);
   const byQuestion = new Map();
-  for (const c of cells) (byQuestion.get(c.question) ?? byQuestion.set(c.question, []).get(c.question)).push(c);
   const intakes = new Map();
   for (const c of cells) {
     const d = c.row.detail;
-    const i = intakes.get(c.intake) ?? { id: c.intake, short: c.intake.slice(0, 8), state: d.state, businessClass: d.businessClass, carriers: new Set(), sessions: new Set() };
+    const list = byQuestion.get(c.question) ?? [];
+    list.push(c);
+    byQuestion.set(c.question, list);
+    if (!intakes.has(c.intake)) {
+      intakes.set(c.intake, {
+        id: c.intake,
+        short: c.intake.slice(0, 8),
+        state: d.state,
+        businessClass: d.businessClass,
+        carriers: new Set(),
+        sessions: new Set(),
+      });
+    }
+    const i = intakes.get(c.intake);
     i.carriers.add(c.row.carrier);
     i.sessions.add(c.row.session);
-    intakes.set(c.intake, i);
   }
   const questions = [];
   const cellRows = [];
@@ -368,19 +366,17 @@ export function sheetModel(rows, { key = null } = {}) {
     const first = list[0].row;
     const kind = first.kind;
     const valued = list.filter((c) => c.row.status === 'value');
-    const of = (source) => valued.filter((c) => c.row.source === source);
-    // A TNI standard, or one an agent's own default replaced in some quotes (agent defaults).
-    const group = of('standard').length || of(AGENT_DEFAULT_SOURCE).length ? 'standard'
-      : of('intake').length ? 'mapping'
-        : of('derived').length ? (COVERAGE_PAGE.test(first.page + (first.step ? ` › ${first.step}` : '')) || COVERAGE_PAGE.test(id) ? 'coverage' : 'derived')
-          : 'agent';
-    const today = new Map();
-    const agents = new Map();
-    for (const c of list) {
-      const d = c.row.detail;
-      tally(today, c.row.status === 'value' ? `${show(d.step, kind)} (${c.row.source})` : STATUS[c.row.status] ?? c.row.status);
-      const a = agentText((c.truthRow ?? c.row).detail.truth, kind);
-      if (a) tally(agents, a);
+    const standards = valued.filter((c) => c.row.source === 'standard');
+    const mappings = valued.filter((c) => c.row.source === 'intake');
+    // An agent's default may have replaced the standard in some quotes.
+    let group = 'agent';
+    if (standards.length || valued.some((c) => c.row.source === AGENT_DEFAULT_SOURCE)) {
+      group = 'standard';
+    } else if (mappings.length) {
+      group = 'mapping';
+    } else if (valued.some((c) => c.row.source === 'derived')) {
+      const page = first.step ? `${first.page} › ${first.step}` : first.page;
+      group = COVERAGE_PAGE.test(page) || COVERAGE_PAGE.test(id) ? 'coverage' : 'derived';
     }
     // The proposal for the question, and which quotes it covers as today's rules answer them.
     let proposal;
@@ -389,7 +385,7 @@ export function sheetModel(rows, { key = null } = {}) {
     let covers;
     if (group === 'standard') {
       const answers = new Map();
-      for (const c of of('standard')) if (holdable(c.row.detail.step)) tally(answers, JSON.stringify(raw(c.row.detail.step, kind)));
+      for (const c of standards) if (holdable(c.row.detail.step)) tally(answers, JSON.stringify(raw(c.row.detail.step, kind)));
       const value = answers.size ? JSON.parse(ranked(answers)[0].text) : null;
       // A pick the key can't hold as a value (any option but one, the first option, the page's
       // suggestion): the option the agents' quotes ended on, else none (the reviewer types it).
@@ -397,11 +393,17 @@ export function sheetModel(rows, { key = null } = {}) {
       // answer, so it proposes nothing for the question. A question no quote filled with TNI's standard
       // (a standard's only because defaults filled it) proposes none: there, a quote left to the agent
       // is one client's choice, not TNI's.
-      const tni = of('standard').length ? list.filter((c) => c.row.source !== AGENT_DEFAULT_SOURCE) : [];
-      const picked = new Map();
-      for (const c of tni) { const v = (c.truthRow ?? c.row).detail.truth?.value; if (isChoice(kind) && v != null && v !== '') tally(picked, v); }
-      const proposed = value ?? (picked.size ? ranked(picked)[0].text : null);
-      const states = new Set(of('standard').map((c) => c.row.detail.state));
+      const tni = standards.length ? list.filter((c) => c.row.source !== AGENT_DEFAULT_SOURCE) : [];
+      let proposed = value;
+      if (value == null && isChoice(kind)) {
+        const picked = new Map();
+        for (const c of tni) {
+          const v = (c.truthRow ?? c.row).detail.truth?.value;
+          if (v != null && v !== '') tally(picked, v);
+        }
+        proposed = ranked(picked)[0]?.text ?? null;
+      }
+      const states = new Set(standards.map((c) => c.row.detail.state));
       // Restricted to those states only when a quote elsewhere gets another answer today.
       const elsewhere = tni.some((c) => c.row.status !== 'unsure' && !states.has(c.row.detail.state));
       // An agent who corrected it, or answered it themselves, otherwise: no answer is preselected;
@@ -417,7 +419,7 @@ export function sheetModel(rows, { key = null } = {}) {
       covers = (c) => c.row.status === 'value' && c.row.source === 'standard' && (value == null ? !holdable(c.row.detail.step) : JSON.stringify(raw(c.row.detail.step, kind)) === JSON.stringify(value));
     } else if (group === 'mapping') {
       const paths = new Map();
-      for (const c of of('intake')) tally(paths, listPath(c.row.detail.step.path));
+      for (const c of mappings) tally(paths, listPath(c.row.detail.step.path));
       const path = ranked(paths)[0].text;
       proposal = { answer: { fromIntake: path } };
       covers = (c) => (c.row.status === 'value' && c.row.source === 'intake' && listPath(c.row.detail.step.path) === path) || (c.row.status === 'blank' && c.row.source === 'intake');
@@ -432,43 +434,52 @@ export function sheetModel(rows, { key = null } = {}) {
       proposal = { answer: { agent: true } };
       covers = (c) => c.row.status !== 'value';
     }
-    const q = {
-      id, carrier: first.carrier, page: first.page, step: first.step ?? null, label: first.label, kind, options: first.detail.options ?? null,
-      rule: [...new Set(list.map((c) => c.row.rule).filter(Boolean))].slice(0, 3).join(' / ') || null,
-      group, proposal, ...(choose ? { choose } : {}), today: ranked(today), agents: ranked(agents), cells: [], quotes: new Set(list.map((c) => c.intake)).size,
-    };
+    const today = new Map();
+    const agents = new Map();
+    const ids = [];
     for (const c of list) {
-      const d = c.row.detail;
-      const t = (c.truthRow ?? c.row).detail.truth;
+      const { detail: d, source, status } = c.row;
+      const { detail: truthDetail, group: truthGroup } = c.truthRow ?? c.row;
+      const t = truthDetail.truth;
+      const text = status === 'value' ? show(d.step, kind) : STATUS[status] ?? status;
+      const agent = agentText(t, kind);
+      tally(today, status === 'value' ? `${text} (${source})` : text);
+      if (agent) tally(agents, agent);
       const attention = [];
-      const truthGroup = (c.truthRow ?? c.row).group;
       if (truthGroup === 'corrected') attention.push('the agent corrected the autofill');
       if (c.row.result === 'differ' || c.truthRow?.result === 'differ') attention.push('today\'s rules and the agent\'s answer differ');
       // A quote whose answer today's rules can't be paired with takes the question's answer.
       // agent defaults: an answer the agent's own default gave is theirs for that quote, not TNI's rule.
-      if (c.row.source === AGENT_DEFAULT_SOURCE) attention.push("filled with the agent's own default, not TNI's");
-      else if (c.row.status !== 'unsure' && !covers(c)) attention.push(group === 'coverage' ? 'coverage choice' : `today's rules answer this quote differently (${c.row.status === 'value' ? `${show(d.step, kind)}, ${c.row.source}` : STATUS[c.row.status] ?? c.row.status})`);
+      if (source === AGENT_DEFAULT_SOURCE) attention.push("filled with the agent's own default, not TNI's");
+      else if (status !== 'unsure' && !covers(c)) {
+        const current = status === 'value' ? `${text}, ${source}` : text;
+        attention.push(group === 'coverage' ? 'coverage choice' : `today's rules answer this quote differently (${current})`);
+      }
       // The quote's own proposal: today's answer, the agent's choice where they changed it, else the agent's.
       let answer;
       const agentChoice = isChoice(kind) && t?.value != null && ['corrected', 'agent'].includes(truthGroup) ? t.value : null;
-      if (agentChoice != null && attention.length && !(group === 'coverage' && truthGroup === 'agent' && c.row.status === 'value')) answer = { value: agentChoice };
-      else if (c.row.status === 'value' && c.row.source === 'intake' && d.step.path) answer = { fromIntake: listPath(d.step.path) };
-      else if (c.row.status === 'value' && holdable(d.step)) answer = { value: raw(d.step, kind) };
+      if (agentChoice != null && attention.length && !(group === 'coverage' && truthGroup === 'agent' && status === 'value')) answer = { value: agentChoice };
+      else if (status === 'value' && source === 'intake' && d.step.path) answer = { fromIntake: listPath(d.step.path) };
+      else if (status === 'value' && holdable(d.step)) answer = { value: raw(d.step, kind) };
       // A pick by the page's options: the option the quote ended on.
-      else if (c.row.status === 'value' && isChoice(kind) && t?.value != null && t.value !== '') answer = { value: t.value };
+      else if (status === 'value' && isChoice(kind) && t?.value != null && t.value !== '') answer = { value: t.value };
       else if (!isChoice(kind) && t?.matches?.length) answer = { fromIntake: listPath(t.matches[0].replace(/:part$/, '')) };
       else answer = { agent: true };
       const cellRow = {
         id: c.id, intake: c.intake, question: id, cell: c.cell, unit: unitName(c.unit), state: d.state,
-        today: { text: c.row.status === 'value' ? show(d.step, kind) : STATUS[c.row.status] ?? c.row.status, source: c.row.source },
-        agent: agentText(t, kind), values: intakeValues(c), attention, proposal: { answer },
+        today: { text, source },
+        agent, values: intakeValues(c), attention, proposal: { answer },
         // What this quote's entry is when the question is confirmed as its rule's answers, as listed.
         ...(group === 'derived' ? { frozen: frozen(c) } : {}),
       };
-      q.cells.push(c.id);
+      ids.push(c.id);
       cellRows.push(cellRow);
     }
-    questions.push(q);
+    questions.push({
+      id, carrier: first.carrier, page: first.page, step: first.step ?? null, label: first.label, kind, options: first.detail.options ?? null,
+      rule: [...new Set(list.map((c) => c.row.rule).filter(Boolean))].slice(0, 3).join(' / ') || null,
+      group, proposal, ...(choose ? { choose } : {}), today: ranked(today), agents: ranked(agents), cells: ids, quotes: new Set(list.map((c) => c.intake)).size,
+    });
   }
   const order = { standard: 0, mapping: 1, derived: 2, coverage: 3, agent: 4 };
   questions.sort((a, b) => order[a.group] - order[b.group] || a.carrier.localeCompare(b.carrier) || a.page.localeCompare(b.page) || String(a.label).localeCompare(String(b.label)));

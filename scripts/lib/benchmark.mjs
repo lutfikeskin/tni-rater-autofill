@@ -1,4 +1,4 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
+// @ts-check
 // Replay benchmark: today's rules against the answers agents left in recorded quotes.
 //
 // For each recorded quote whose intake PDF is on this computer (matched by its fingerprint), the
@@ -32,6 +32,45 @@ import { isPageLayout, quoteSessions, sessionContexts } from './events.mjs';
 import { claimingRule } from './coverage.mjs';
 import { finalAnswers, isChoice } from './final-answers.mjs';
 import { replayer } from './agent-defaults.mjs';
+
+/** @import { ClientRecord, FieldStep } from '../../types.js' */
+/**
+ * The benchmark keeps detail in memory and excludes it from saved results.
+ * @typedef {{group: string, value?: string, matches?: string[], path?: string}} FinalAnswer
+ * @typedef {object} ReviewDetail
+ * @property {FieldStep|null} step
+ * @property {FinalAnswer|null} truth
+ * @property {ClientRecord|undefined} record
+ * @property {string} unit
+ * @property {string|null} state
+ * @property {string|null} businessClass
+ * @property {string[]|null} options
+ * @property {string|null} mappedPath
+ *
+ * @typedef {object} ReviewRow
+ * @property {string} id
+ * @property {string|null} answer
+ * @property {string|null} filled
+ * @property {string|null} today
+ * @property {string|null} pairedBy
+ * @property {string|null} [reason]
+ * @property {boolean} intakeEdited
+ * @property {boolean} [withDefaults]
+ * @property {string} session
+ * @property {string} carrier
+ * @property {string} question
+ * @property {string} page
+ * @property {string} [step]
+ * @property {string} label
+ * @property {string|null} kind
+ * @property {string|null} group
+ * @property {string} status
+ * @property {string|null} source
+ * @property {string|null} rule
+ * @property {string} result
+ * @property {string} intakeId
+ * @property {ReviewDetail} [detail]
+ */
 
 // pagekit's normalisation for option text.
 const squash = (s) => String(s ?? '').toLowerCase().replace(/['’*]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -227,7 +266,9 @@ function today(a, unit, record, carrier, element, overlay = null) {
   }
   const name = rule.name ?? rule.path ?? rule.q ?? rule.label;
   const active = activeOf(unit);
-  const steps = buildPlan(record, { ...carrier, rules: [rule], useGenericRules: false, actions: [] }, active, { overlay }).filter((s) => s.kind !== 'action');
+  const steps = buildPlan(record, { ...carrier, rules: [rule], useGenericRules: false, actions: [] }, active, { overlay }).filter(
+    /** @returns {s is FieldStep} */ (s) => s.kind !== 'action',
+  );
   if (!steps.length) return { status: 'blank', rule: name, pairedBy };
   // Several units' steps (Rates rows, a driver list): the page's own unit, else one answer for all.
   // An answer that names no vehicle, driver or trailer (recorded before views) can't pick a row.
@@ -250,11 +291,11 @@ export const shown = (step, kind) => (step.kind === 'bool' ? (kind === 'checkbox
   : typeof step.value === 'object' ? null : String(step.value));
 
 /**
- * @param {object[]} events  from loadEvents()
- * @param {{carriers: object[], raws: Map<string, object>, detail?: boolean}} opts  raws: intake
+ * @param {{session?: string, type?: string}[]} events  from loadEvents()
+ * @param {{carriers: {id: string}[], raws: Map<string, Record<string, string>>, detail?: boolean}} opts  raws: intake
  *   fingerprint -> the PDF's fields (readIntakeFields); detail: give each row a non-enumerable
  *   `detail` (today's step, the quote's answer, the intake record) for the answer key
- * @returns {{rows: object[], quotes: number, replayed: number, missing: string[], edited: number}}
+ * @returns {{rows: ReviewRow[], quotes: number, replayed: number, missing: string[], edited: number}}
  *   one row per recorded answer: result `agree`, `differ`, `unsure`, `blank` (no answer today),
  *   `left` (the agent's today: no rule, or one that leaves it), or `unknown` (the quote's answer
  *   isn't known)
@@ -279,7 +320,8 @@ export function benchmark(events, { carriers, raws, detail = false }) {
     const raw = raws.get(ctx.intakeId);
     if (!raw) { missing.add(ctx.intakeId); continue; }
     replayed++;
-    const { record } = normalizeIntake(raw, { today: new Date(ctx.t) });
+    const intake = normalizeIntake(raw, { today: new Date(ctx.t) });
+    const record = 'record' in intake ? intake.record : undefined;
     for (const [key, a] of perSession) {
       const carrier = byId.get(a.carrier);
       if (!carrier) continue;
@@ -342,27 +384,7 @@ export function summarize(rows) {
   return out;
 }
 
-// What today's rules do with a question when they give it no value.
-const NOW = { none: 'no rule', agent: 'agent\'s', ignored: 'left alone', blank: 'no answer from the intake', unsure: '?' };
-
-// One line per question for a kind of change: how many answers and intakes, and the picks.
-export function byQuestion(rows) {
-  const out = new Map();
-  for (const r of rows) {
-    const q = out.get(r.question) ?? { question: r.question, carrier: r.carrier, page: r.page, step: r.step, label: r.label, rule: r.rule, answers: 0, intakes: new Set(), pairs: new Map(), edited: 0 };
-    q.answers++;
-    q.intakes.add(r.intakeId);
-    if (r.intakeEdited) q.edited++;
-    if (r.answer != null || r.today != null || r.status !== 'value') {
-      const now = r.today ?? NOW[r.status] ?? '?';
-      const pair = r.answer != null ? `${now} → agent ${r.answer}` : now;
-      q.pairs.set(pair, (q.pairs.get(pair) ?? 0) + 1);
-    }
-    out.set(r.question, q);
-  }
-  return [...out.values()].map((q) => ({ ...q, intakes: q.intakes.size, pairs: [...q.pairs].sort((x, y) => y[1] - x[1]) }))
-    .sort((a, b) => b.intakes - a.intakes || b.answers - a.answers);
-}
+export { byQuestion } from './review-questions.mjs';
 
 // Kinds of change between two runs, the ones to check first first.
 export const CHANGES = [

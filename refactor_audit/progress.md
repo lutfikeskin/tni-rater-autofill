@@ -62,6 +62,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `1c68b9cd` | Separate AmWINS rule groups, disclosures and row binding | 88,589 | 651,283 | 88,440 | 650,024 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `32acbbce` | Separate the fingerprint registry and pin the exact two-line checklist diff | 88,590 | 651,296 | 88,441 | 650,037 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `7b52b7e2` | Share GEICO coverage choices and equipment calculations | 88,507 | 650,971 | 88,358 | 649,712 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `2e7fb877` | Split commercial GEICO into quote steps and coverage modules | 88,649 | 651,842 | 88,500 | 650,583 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -394,6 +395,12 @@ Compared 190 rules, 181 plans and 131,808 calculations for 24 questions against 
 The entry point controls the quote sequence. Activation names forms and steps, actions defines transitions, and questions supplies common answer and note helpers. Gateway, business, account, drivers, vehicles and history own the matching questions. Address, equipment and filings interpret shared evidence. Protection, vehicle-coverages, cargo and optional-coverages provide their own ordered lists. The largest unit is 390 code lines. Combining helpers with their callers reduced the draft from 23 private modules to 16. The design adds lines relative to the previous simplification.
 
 All 108 original dated TNI or maintainer comment lines were found verbatim in the new sources. Tested 85 field names with fresh destinations and again with existing ones. Preserved the first hit for 20 repeated names, including owner identity before driver fields and activation selectors before their corresponding controls. Verified all reported locations contain the field and belong to the carrier. Only its own and the full-build hashes changed. All 190 rules, 181 plans and 131,808 calculations matched the original. With the browsers idle, 31 alternating batches of 300 plans gave 910.322 versus 908.795 microseconds (−0.17%). The 369 targeted Node cases, 22 Vitest cases, typecheck and lint passed.
+
+### Replay reports and review rows
+
+Shared the grouping and ranking of question totals via `scripts/lib/review-questions.mjs` while preserving the two different blank-answer labels, count fields and secondary sort keys. The sheet now tallies each answer as it renders that cell. The benchmark and key share the row type and no longer use file-wide type suppressions. Replay detail stays non-enumerable.
+
+Against `2e7fb877`, compared exported names and arities, replay results including private detail, question reports, sheet models and standalone HTML using only the sample PDF and synthetic quotes. Covered 1,061 rows, 213 questions and 1,056 cells in all five groups, including reversed order, a subset and empty input. Serialized outputs matched. An early ranking draft was 11.7% slower and was discarded. The selected version initializes groups once and skips sorting single pairs. Median changes across 21 alternating pairs were −5.05% for the sheet, +8.05% for the key report and +0.74% for the agent report. These are local microbenchmarks, with the key report closest to the limit.
 
 ## Earlier goal
 
