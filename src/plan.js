@@ -59,13 +59,8 @@ export function reviewWarn(record, carrier) {
 export function buildPlan(record, carrier, active = {}, { overlay = null, edited = null, onRuleError = null } = {}) {
   // A carrier's `rowSections`: repeating sections its own rules answer row by row, where a generic
   // label rule never answers (a row the intake doesn't describe stays the agent's).
-  let generic = [];
-  if (carrier?.useGenericRules === true) {
-    generic = GENERIC_RULES;
-    if (carrier.rowSections?.length) {
-      generic = GENERIC_RULES.map((rule) => ({ ...rule, notWithin: carrier.rowSections }));
-    }
-  }
+  const generic = carrier?.useGenericRules !== true ? [] : carrier?.rowSections?.length
+    ? GENERIC_RULES.map((rule) => ({ ...rule, notWithin: carrier.rowSections })) : GENERIC_RULES;
   const rules = [...(carrier?.rules ?? []), ...generic];
   return [...fieldSteps(rules, record, carrier, active, overlay, edited, onRuleError), ...actionSteps(carrier, record, active)];
 }
@@ -84,44 +79,6 @@ const withIndex = (path, active) => {
   return list ? path.replace('[]', `[${active[list] ?? 0}]`) : path;
 };
 
-function actionKey(id, scope, active) {
-  if (scope === 'driver') return `${id}:${active.drivers ?? 0}`;
-  if (scope === 'trailer') return `${id}:${active.trailers ?? 0}`;
-  if (scope === 'vehicle') return `${id}:${active.vehicles ?? 0}`;
-  return id;
-}
-
-// A dependency may name its own scope. Otherwise driver and trailer actions
-// inherit scope only for bare names. Vehicle actions also scope qualified names.
-function unlessKey(id, scope, active) {
-  const suffix = /:(driver|trailer|vehicle)$/.exec(id);
-  if (suffix) return actionKey(id.slice(0, suffix.index), suffix[1], active);
-  if (scope !== 'vehicle' && /:/.test(id)) return id;
-  return actionKey(id, scope, active);
-}
-
-// Default only a missing literal. A computed value can deliberately return
-// null or undefined. Field methods keep their rule as receiver. Action
-// functions have always been called without a receiver.
-/**
- * @param {ClientRecord} record
- * @param {ActiveUnits} active
- * @param {CarrierRule} [rule]
- */
-function clientValues(record, active, rule) {
-  /**
-   * @template T
-   * @param {ClientValue<T>} value
-   * @param {T} [fallback]
-   * @returns {T}
-   */
-  return function read(value, fallback) {
-    if (typeof value === 'function') return value.call(rule, record, active);
-    if (fallback === undefined) return value;
-    return value ?? fallback;
-  };
-}
-
 // Buttons to click (carrier.actions), resolved for this client. The page script clicks each at
 // most once per quote, on its page, once its `after` fields have values.
 /**
@@ -131,9 +88,9 @@ function clientValues(record, active, rule) {
  * @returns {ActionStep[]}
  */
 function actionSteps(carrier, record, active) {
-  const resolve = clientValues(record, active);
-  /** @param {string[]} [items] @returns {string[]} */
-  const paths = (items) => (items ?? []).map((path) => withIndex(path, active));
+  // Typed for what it gives each field (the body takes any value or function).
+  /** @type {<T>(v: ClientValue<T>) => T} */
+  const resolve = /** @param {any} v @returns {any} */ (v) => (typeof v === 'function' ? v(record, active) : v);
   return (carrier?.actions ?? [])
     .filter((a) => !a.when || a.when(record, active))
     .map(/** @returns {ActionStep} */ (a, i) => ({
@@ -141,7 +98,8 @@ function actionSteps(carrier, record, active) {
       kind: 'action',
       // Vehicle helpers must be tracked per active vehicle so one VIN lookup cannot satisfy a
       // later vehicle. Other workflow actions remain quote-scoped and keep their stable names.
-      action: actionKey(a.id, a.scope, active),
+      action: a.scope === 'vehicle' ? `${a.id}:${active.vehicles ?? 0}` : a.scope === 'driver' ? `${a.id}:${active.drivers ?? 0}`
+        : a.scope === 'trailer' ? `${a.id}:${active.trailers ?? 0}` : a.id,
       baseAction: a.id,
       path: `action.${a.id}`,
       name: `Click ${a.id}`,
@@ -181,9 +139,9 @@ function actionSteps(carrier, record, active) {
       // A helper that answers many questions at once: not clicked while an answer the agent gave
       // is on the page (it would reset it).
       skipIfProtected: !!a.skipIfProtected,
-      after: paths(resolve(a.after)),
-      afterAny: paths(resolve(a.afterAny)),
-      unless: paths(resolve(a.unless)),
+      after: (resolve(a.after) ?? []).map((p) => withIndex(p, active)),
+      afterAny: (resolve(a.afterAny) ?? []).map((p) => withIndex(p, active)),
+      unless: (resolve(a.unless) ?? []).map((p) => withIndex(p, active)),
       unlessSelector: resolve(a.unlessSelector) ?? null,
       // Clicked, but what it adds isn't in until one of these is done (a trailer entered): until
       // then the page says `unfinished` (Continue waits).
@@ -210,7 +168,10 @@ function actionSteps(carrier, record, active) {
       // all there is): any other helper on a page the plan has questions for waits for them (W44-03).
       onBlankPage: !!a.onBlankPage,
       unfinished: resolve(a.unfinished) ?? null,
-      unlessActions: (resolve(a.unlessActions) ?? []).map((id) => unlessKey(id, a.scope, active)),
+      unlessActions: (resolve(a.unlessActions) ?? []).map((id) => (/:driver$/.test(id) || (a.scope === 'driver' && !/:/.test(id))
+        ? `${id.replace(/:driver$/, '')}:${active.drivers ?? 0}`
+        : /:trailer$/.test(id) || (a.scope === 'trailer' && !/:/.test(id)) ? `${id.replace(/:trailer$/, '')}:${active.trailers ?? 0}`
+          : a.scope === 'vehicle' || /:vehicle$/.test(id) ? `${id.replace(/:vehicle$/, '')}:${active.vehicles ?? 0}` : id)),
       afterActions: resolve(a.afterActions) ?? [],
       afterPages: resolve(a.afterPages) ?? [],
       afterValue: resolve(a.afterValue) ?? null,
@@ -222,7 +183,7 @@ function actionSteps(carrier, record, active) {
       ratedBy: resolve(a.ratedBy) ?? null,
       // `shownBy`: the questions that show the helper's result (`all` of them, or `any`; with
       // `answered`, each with an answer). Shown already for the unit's own value: done, unclicked.
-      shownBy: a.shownBy ? { all: paths(a.shownBy.all), any: paths(a.shownBy.any), answered: !!a.shownBy.answered } : null,
+      shownBy: a.shownBy ? { all: (a.shownBy.all ?? []).map((p) => withIndex(p, active)), any: (a.shownBy.any ?? []).map((p) => withIndex(p, active)), answered: !!a.shownBy.answered } : null,
       scope: resolve(a.scope) ?? null,
       scopeIndex: resolve(a.scopeIndex),
       value: null,
@@ -283,13 +244,13 @@ const isVin = (path) => /^(vehicles|trailers)\[\d+\]\.vin$/.test(path ?? '');
 // priorInsurance[0].limit): held as Needs you quoting the raw text instead of failing option.no-match.
 const OTHER_LIMIT = /^other$/i;
 const isOtherAutoLimit = (path, value) => path === 'coverage.autoLiabLimit' && OTHER_LIMIT.test(String(value ?? '').trim());
-/** @param {string | string[]} kind  the schema kind of the field (fieldInfo) @param {unknown} value @param {string | null} path  the record path it was read from @returns {string | null} what the value should be, when it is not that */
+/** @param {any} kind  the schema kind of the field (fieldInfo) @param {any} value @param {string | null} path  the record path it was read from @returns {string | null} what the value should be, when it is not that */
 function unreadable(kind, value, path) {
   if (value === null || value === undefined || value === '') return null;
   if (isVin(path)) return vinUnreadable(value);
   if (isOtherAutoLimit(path, value)) return 'a liability limit';
   if (YEAR_BOX.test(path ?? '')) return yearUnreadable(path, value);
-  return UNREADABLE[String(kind)]?.(value) ?? null;
+  return UNREADABLE[kind]?.(value) ?? null;
 }
 
 /**
@@ -338,7 +299,7 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
     if (scope === 'trailer') {
       return (record.trailers ?? []).map((_, index) => ({ rule, active: { ...active, trailers: index }, activeVehicle: index === (active.trailers ?? 0) }));
     }
-    return { rule, active };
+    return [{ rule, active }];
   }
   return expanded.map(/** @returns {FieldStep} */ ({ rule, active, activeVehicle = null, unit = null, expansionFailed = false }, id) => {
     // A flag, not the thrown value: a rule may throw null or 0.
@@ -362,27 +323,27 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
     return { ...step, resolution: stepResolution(step) };
   }
   function stepOf(rule, active, activeVehicle, unit, id, shape = true) {
-    const read = clientValues(record, active, rule);
+    const list = rule.path ? listOf(rule.path) : null;
     const path = rule.path
-      ? withIndex(rule.path, active)
+      ? (list ? rule.path.replace('[]', `[${active[list] ?? 0}]`) : rule.path)
       : `${carrier?.id ?? 'carrier'}.q${rule.q ?? id}`;
     const info = rule.path ? fieldInfo(rule.path) : { label: rule.name ?? path, kind: 'text' };
     const name = rule.name ?? info.label;
-    const kind = read(rule.kind) ?? info.kind;
+    const kind = (typeof rule.kind === 'function' ? rule.kind(record, active) : rule.kind) ?? info.kind;
     // A rule with a path and no computed value reads the intake; the rest declare their source.
     // A rule's source may depend on the record (a TNI standard when the intake is silent, derived
     // when it answers).
-    let source = read(rule.source) ?? (rule.path && rule.value === undefined ? 'intake' : null);
+    let source = (typeof rule.source === 'function' ? rule.source(record, active) : rule.source) ?? (rule.path && rule.value === undefined ? 'intake' : null);
     // A fact or attestation the intake doesn't supply is the agent's: never filled, whatever the
     // rule's value says, with the rule's note or a plain one.
     const agents = AGENT_SOURCES.includes(source);
-    const ruleNote = read(rule.note, null);
+    const ruleNote = typeof rule.note === 'function' ? rule.note(record, active) : rule.note ?? null;
     const note = agents ? ruleNote ?? `${name} isn't on the intake: answer it yourself.` : ruleNote;
     let standard = source === 'standard';
-    const ruleWarn = read(rule.warn, null);
+    const ruleWarn = typeof rule.warn === 'function' ? rule.warn(record, active) : rule.warn ?? null;
     let value = note ? null : rule.value ? rule.value(record, active) : get(record, path);
-    const ignore = !!read(rule.ignore);
-    const verifyOnly = !!read(rule.verifyOnly);
+    const ignore = typeof rule.ignore === 'function' ? !!rule.ignore(record, active) : !!rule.ignore;
+    const verifyOnly = typeof rule.verifyOnly === 'function' ? !!rule.verifyOnly(record, active) : !!rule.verifyOnly;
     // An intake value its field can't hold (UNREADABLE above) is the agent's, never filled. A step
     // that only checks the page against it, or leaves the page's answer, is left as it is.
     // Derived date steps (owner DOB on Progressive/AmWINS/GEICO, PA driver DOB) read the intake's
@@ -421,8 +382,8 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
     const from = source === 'derived' && rule.value && value != null && value !== '' ? readsOf(rule.value, record, active, value) : null;
     // The agent's, never the AI's: a fact or attestation, or a client fact the intake didn't answer.
     const manualOnly = agents || !!unreadableAs || (!!rule.clientFact && (value === null || value === undefined || value === ''));
-    const scope = read(rule.scope, null);
-    const scopeIndex = read(rule.scopeIndex);
+    const scope = typeof rule.scope === 'function' ? rule.scope(record, active) : rule.scope ?? null;
+    const scopeIndex = typeof rule.scopeIndex === 'function' ? rule.scopeIndex(record, active) : rule.scopeIndex;
     // Per-vehicle questions repeat once per vehicle, labelled "2021 MERCEDES-BENZ SPRINTER" (a
     // trailer's "2019 Wilson"): the step's unit's year/make/model (and VIN when present on the
     // page) picks its row.
@@ -477,7 +438,7 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
       askAfter: rule.askAfter ?? null,
       // Not answered while this question (a data-model name) is on the page unanswered: the page is
       // still working it out (GEICO's VIN decode, which redraws the vehicle form).
-      waitFor: read(rule.waitFor) ?? null,
+      waitFor: (typeof rule.waitFor === 'function' ? rule.waitFor(record, active) : rule.waitFor) ?? null,
       // one field each for steps of a question repeated in several groups.
       each: !!rule.each,
       // Never "needs you" when empty (middle initial, suffix, DBA).
@@ -502,7 +463,7 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
       // a choice only when the currently selected numeric dollar limit strictly exceeds the target
       // limit (GEICO PA UMBI/UMPD capping); may depend on the client.
       replace: (() => {
-        const raw = read(rule.replace);
+        const raw = typeof rule.replace === 'function' ? rule.replace(record, active) : rule.replace;
         return raw === 'lower' ? 'lower' : !!raw;
       })(),
       // What a lookup put there wins over the intake's wording (no "page differs" flag).
@@ -530,11 +491,11 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
       // with the boxes ticked.
       group: rule.group ?? null,
       // An ignored field the page fills itself (a lookup): flagged only if it stays empty.
-      emptyNote: read(rule.emptyNote, null),
+      emptyNote: typeof rule.emptyNote === 'function' ? rule.emptyNote(record, active) : rule.emptyNote ?? null,
       // A default the agent should confirm: filled, but marked yellow with this note.
       warn: standard && reviewNote ? [reviewNote, ruleWarn].filter(Boolean).join(' ') : ruleWarn,
-      summaryAfter: read(rule.summaryAfter, null),
-      choiceAliases: read(rule.choiceAliases, []),
+      summaryAfter: typeof rule.summaryAfter === 'function' ? rule.summaryAfter(record, active) : rule.summaryAfter ?? null,
+      choiceAliases: typeof rule.choiceAliases === 'function' ? rule.choiceAliases(record, active) : rule.choiceAliases ?? [],
       // The option must read as the answer (or an alias) or begin with it; one only mentioning it
       // further on is never picked (Progressive's business type lists: "Auto Hauler (For Hire Trucking)").
       matchStart: !!rule.matchStart,
@@ -557,21 +518,21 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
       // Answered only when one of these holds: a list, its own or another question's (`path`),
       // offers a limit or none (GEICO's Basic PIP reads Medical Payments'), with the first one's
       // `value` if it has one; otherwise the agent's, with the note.
-      onlyIf: onlyIfOf(read(rule.onlyIf)),
+      onlyIf: onlyIfOf(typeof rule.onlyIf === 'function' ? rule.onlyIf(record, active) : rule.onlyIf),
       onlyNote: rule.onlyNote ?? null,
       // A list without the answer, which no helper shows later: the agent's at once, with this note.
-      unofferedNote: read(rule.unofferedNote, null),
+      unofferedNote: typeof rule.unofferedNote === 'function' ? rule.unofferedNote(record, active) : rule.unofferedNote ?? null,
       // The rules (`q`) whose answer on the same unit the page needs before it offers this one
       // (GEICO's collision, rental and road service behind comprehensive): pagekit holds it meanwhile.
       needs: rule.needs?.length ? [...rule.needs] : null,
       // What an address box gets when the page offers no suggestion (e.g. just the street).
-      fallback: read(rule.fallback, null),
+      fallback: typeof rule.fallback === 'function' ? rule.fallback(record, active) : rule.fallback ?? null,
       // An address the page already shows agrees only with the intake's house number (GEICO fills
       // the street from its USDOT record).
       checkNumber: !!rule.checkNumber,
       // Type-ahead lists: what to type (the value is what the chosen result must contain).
-      search: read(rule.search, null),
-      withOption: read(rule.withOption, null),
+      search: typeof rule.search === 'function' ? rule.search(record, active) : rule.search ?? null,
+      withOption: typeof rule.withOption === 'function' ? rule.withOption(record, active) : rule.withOption ?? null,
       value: value === undefined || value === '' ? null : value,
       from: from?.length ? from : null,
       // Its answer reads a record path the agent set or corrected in the panel (its own path, or one

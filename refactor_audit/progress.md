@@ -90,6 +90,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `033ff765` | Separate guarded cursor operations from fill scheduling and answer policy | 89,203 | 658,071 | 89,054 | 656,812 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `535fca7a` | Separate DOM readers and share committed input events | 89,232 | 658,187 | 89,083 | 656,928 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `d8b71efb` | Share VIN and caption rankings and isolate option matching | 89,234 | 657,954 | 89,085 | 656,695 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `6e363ed2` | Share plan resolution, reverted | 89,201 | 657,665 | 89,052 | 656,406 | 2,032 Node, 945/946 Vitest, 23 characterization. Frozen check, types, lint, drift, package and all browser jobs passed. New Quote storage mismatch |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -560,6 +561,12 @@ The focused checks passed 468 cases. The original and new locator exports, signa
 The same typed reader now resolves literal and client-specific fields. A callback keeps its receiver and can return undefined or null deliberately. Path lists and action scopes share the same indexing functions. The separate rule and action defaults, explicit driver and trailer suffixes and the special qualified vehicle case stay intact. Expanding a single rule now returns its descriptor directly to flatMap without allocating a one-item array.
 
 The complete plans, errors and redaction terms matched the original for 181 variants per commercial carrier and local page and 81 per personal carrier. Twelve separate comparisons covered callback receivers, literal and computed missing values and 84 actions with mixed scopes. The first draft slowed the generic-only local page by 13.29% and 18.90% in two timings. Removing the single-item allocation brought the paired 21-sample medians to −5.77% Progressive, +2.41% GEICO, −2.59% AmWINS, −1.28% GEICO PA, +8.62% Progressive PA and −2.61% local. The dedicated generic-only check (31 samples of 1,000) was +0.76%.
+
+### New Quote isolation
+
+Reverted `6e363ed2` after the assertion at `tests/replacement/panel/safety-08.test.js:2553` found an intake with the earlier USDOT edit “none yet” in the next panel. The earlier case sets that text on line 491. Its agent edit schedules a profile save after 15 seconds. The frozen harness removes intervals and listeners when closing a panel, and leaves the pending timeout. The second panel then has a different global Chrome API. The observed session payload is consistent with that timer firing while New Quote is running.
+
+An isolated two-context experiment reproduced the failure on parent `d8b71efb`, with no plan changes. Schedule a profile update on a synthetic intake, replace the global API with another fake browser containing a second intake, then advance 15,001 ms. Session identifiers were [absent, first], kept work went to the first local area and usage events went to the second. This demonstrates the mechanism in the test environment. It does not establish a leak between live browser installations. Frozen files and the 15-second delay were untouched. The progressive fixture results in both modes agreed per layout with baseline.
 
 ## Earlier goal
 
