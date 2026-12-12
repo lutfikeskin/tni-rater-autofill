@@ -1127,12 +1127,26 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       return done(200, { ok: true, server: SERVER_HASH, schema: SCHEMA_VERSION, ...(isAdmin(req) ? { events: seen.size, metrics: health() } : {}) });
     }
     // The maintainer's usage page: 404 when it is off, so the server says nothing of it.
-    if (url.pathname === '/dashboard') {
+    if (url.pathname === '/dashboard' || url.pathname === '/dashboard/sales') {
       if (!dashboardOn) return done(404, { error: 'not found' });
       if (req.method !== 'GET') return done(405, { error: 'use GET' });
       if (!dashboardAuthorized(req)) {
         res.setHeader('www-authenticate', 'Basic realm="Rater usage", charset="UTF-8"');
         return done(401, { error: 'dashboard password required' });
+      }
+      // Which quoted clients bought (server/sales.mjs): the last push, drawn on each request.
+      if (url.pathname === '/dashboard/sales') {
+        let html;
+        try {
+          const push = readSales(dataDir);
+          html = renderSales(push ? summarizeSales(push) : null, { now: clock() });
+        } catch (e) {
+          return done(500, { error: 'could not build the sales page' }, { error: e?.name ?? 'error' });
+        }
+        res.writeHead(200, { ...PAGE_HEADERS });
+        res.end(html);
+        logged(200);
+        return;
       }
       const window = url.searchParams.get('window') ?? '7d';
       if (!Object.hasOwn(WINDOWS, window)) return done(400, { error: `window must be ${Object.keys(WINDOWS).join(', ')}` });
@@ -1154,50 +1168,19 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       logged(200, { window, tests: includeTests, cached: page.at !== now });
       return;
     }
-    // Which quoted clients bought (server/sales.mjs): the last push, drawn on each request.
-    if (url.pathname === '/dashboard/sales') {
-      if (!dashboardOn) return done(404, { error: 'not found' });
-      if (req.method !== 'GET') return done(405, { error: 'use GET' });
-      if (!dashboardAuthorized(req)) {
-        res.setHeader('www-authenticate', 'Basic realm="Rater usage", charset="UTF-8"');
-        return done(401, { error: 'dashboard password required' });
-      }
-      let html;
-      try {
-        const push = readSales(dataDir);
-        html = renderSales(push ? summarizeSales(push) : null, { now: clock() });
-      } catch (e) {
-        return done(500, { error: 'could not build the sales page' }, { error: e?.name ?? 'error' });
-      }
-      res.writeHead(200, { ...PAGE_HEADERS });
-      res.end(html);
-      logged(200);
-      return;
-    }
     // The warehouse's sales rows (npm run push-sales), for the admin only: kept whole or not at all.
     if (url.pathname === '/v1/sales') {
       if (req.method !== 'PUT') return done(405, { error: 'use PUT' });
       if (!isAdmin(req)) return done(401, { error: 'admin token required' });
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return done(415, { error: 'send application/json' });
-      let size = 0;
-      const chunks = [];
-      req.on('data', guarded(req, res, (c) => {
-        size += c.length;
-        if (size > MAX_SALES_BYTES) { done(413, { error: 'request too large' }); req.destroy(); return; }
-        chunks.push(c);
-      }));
-      req.on('end', guarded(req, res, () => {
-        if (res.writableEnded) return;
-        let body;
-        try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return done(400, { error: 'body is not valid JSON' }); }
+      return readBody(MAX_SALES_BYTES, (body) => {
         const { push, error } = salesPushFrom(body, new Date(clock()).toISOString());
         if (error) return done(400, { error });
         try { storeSales(dataDir, push); } catch (e) {
           return done(500, { error: 'could not store sales' }, { error: e?.name ?? 'error', code: typeof e?.code === 'string' ? e.code : undefined });
         }
         done(200, { rows: push.rows.length }, { rows: push.rows.length });
-      }));
-      return;
+      });
     }
     if (req.method === 'GET' && (url.pathname === '/v1/days' || url.pathname === '/v1/export')) {
       if (!isAdmin(req)) return done(401, { error: 'admin token required' });
@@ -1266,21 +1249,14 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       }
     }
 
-    let size = 0;
-    const chunks = [];
-    req.on('data', guarded(req, res, (c) => {
-      size += c.length;
-      if (size > maxBody) { done(413, { error: 'request too large' }); req.destroy(); return; }
-      chunks.push(c);
-    }));
-    req.on('end', guarded(req, res, () => {
-      if (res.writableEnded) return;
-      if (!proxy) {
-        const wait = byteLimit(ip, size);
-        if (wait) return tooMany(wait, 'bytes');
-      }
-      let body;
-      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return done(400, { error: 'body is not valid JSON' }); }
+    function allowBytes(size) {
+      const wait = byteLimit(ip, size);
+      if (!wait) return true;
+      tooMany(wait, 'bytes');
+      return false;
+    }
+
+    readBody(maxBody, (body) => {
       if (luna) return askModel(lunaProxy, body, done, res);
       if (decisions) return askModel(decisionsProxy, body, done, res);
       if (address) return handleAddress(body, done, res);
@@ -1313,7 +1289,32 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       if (accepted.length) counted.lastStoredAt = storedAt;
       for (const r of rejected) countReject(r.error);
       done(200, { accepted: accepted.length, duplicates, rejected }, { agent, accepted: accepted.length, duplicates, rejected: rejected.length });
-    }));
+    }, proxy ? null : allowBytes);
+
+    // The byte bucket applies to event uploads only, before JSON parsing.
+    function readBody(limit, handle, allow = null) {
+      let size = 0;
+      const chunks = [];
+      req.on('data', guarded(req, res, (chunk) => {
+        size += chunk.length;
+        if (size > limit) {
+          done(413, { error: 'request too large' });
+          req.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      }));
+      req.on('end', guarded(req, res, () => {
+        if (res.writableEnded || (allow && !allow(size))) return;
+        let body;
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        } catch {
+          return done(400, { error: 'body is not valid JSON' });
+        }
+        return handle(body);
+      }));
+    }
   }
 }
 

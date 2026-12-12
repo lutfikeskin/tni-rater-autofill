@@ -31,6 +31,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `ea67fdb8` | Restore the tree at ddf68d13 | 89,169 | 656,169 | 89,020 | 654,910 | 2,981 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `fe0ccb1b` | Unify model requests and UTC counters | 89,052 | 655,425 | 88,903 | 654,166 | 2,981 passed, frozen check, types and lint passed. Skill drift flagged the server launch example. |
 | `0d695235` | Local provider verification instructions | 89,052 | 655,425 | 88,903 | 654,166 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `61a3ddf7` | Validate optional event fields in drop order | 88,883 | 654,342 | 88,734 | 653,083 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -70,6 +71,14 @@ Larger synthetic batches hit the existing Decisions request limit and were
 discarded. No limits were changed. The drift report identified the tracked
 verification guide through its mention of `npm run server`. Its new example
 covers local verification of both independently metered routes.
+
+The optional-field change matched response payloads for 15,807 synthetic
+events. It matched all 38,815 stored rows, including the benchmark batches,
+apart from the server-assigned receipt times. Cases covered omitted fields,
+null, booleans, counts, unreasonable numbers, strings, arrays and nested
+objects. Whole quote summaries were left to the existing shape tests.
+Paired median times for 400-event batches (19 alternating pairs, four warmups)
+changed by −0.88% for fill_field, +0.33% for ai_context and +1.87% for fill_run.
 
 Browser evidence lives under the ignored
 `reviews/verify-tni-rater/2026-12-12-<short-commit>/` folders. Each carrier
