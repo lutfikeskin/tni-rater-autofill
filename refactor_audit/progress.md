@@ -32,6 +32,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `fe0ccb1b` | Unify model requests and UTC counters | 89,052 | 655,425 | 88,903 | 654,166 | 2,981 passed, frozen check, types and lint passed. Skill drift flagged the server launch example. |
 | `0d695235` | Local provider verification instructions | 89,052 | 655,425 | 88,903 | 654,166 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `61a3ddf7` | Validate optional event fields in drop order | 88,883 | 654,342 | 88,734 | 653,083 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `3b05c41c` | Share dashboard access guards and bounded JSON reads | 88,863 | 654,203 | 88,714 | 652,944 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The

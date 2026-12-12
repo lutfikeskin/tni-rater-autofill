@@ -55,102 +55,93 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import zlib from 'node:zlib';
-import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { MIN_DASHBOARD_TOKEN, WINDOWS, eventReader, renderDashboard, summarize, testIntakesFrom } from './dashboard.mjs';
-import { MAX_SALES_BYTES, readSales, renderSales, salesPushFrom, storeSales, summarizeSales } from './sales.mjs';
-// agent defaults: everything about them is in that module (removal steps at its top).
-import { AGENT_DEFAULT_FIELDS, AGENT_DEFAULT_RUN_FIELDS, AGENT_DEFAULT_SOURCE, cleanAgentDefaults } from './agent-defaults.mjs';
-import { ADDRESS_MAX_CHARS, ADDRESS_TIMEOUT_MS, addressDailyLimitFrom, createAddressHandler } from './address.mjs';
+import { MIN_DASHBOARD_TOKEN, testIntakesFrom } from './dashboard.mjs';
+import { MAX_SALES_BYTES, salesPushFrom, storeSales } from './sales.mjs';
+import {
+  ADDRESS_MAX_CHARS,
+  ADDRESS_TIMEOUT_MS,
+  addressDailyLimitFrom,
+  createAddressHandler,
+} from './address.mjs';
+import { createProviders } from './service/provider.mjs';
+import {
+  LUNA_MAX_CHARS,
+  LUNA_TIMEOUT_MS,
+  LUNA_DAILY_LIMIT,
+  LUNA_DAILY_TOKENS,
+  lunaDailyLimitFrom,
+  lunaDailyTokensFrom,
+  DECISIONS_URL,
+  DECISIONS_MAX_CHARS,
+  DECISIONS_TIMEOUT_MS,
+  DECISIONS_DAILY_LIMIT,
+  DECISIONS_DAILY_TOKENS,
+  decisionsDailyLimitFrom,
+  decisionsDailyTokensFrom,
+} from './service/requests.mjs';
+export * from './service/requests.mjs';
 // The event contract, shared with the extension (the image copies src/usage-schema.js).
-import { COMMON, EVENT_FIELDS as SHARED_FIELDS, ID_LIKE, LIMIT, PROFILE_UNITS, SCHEMA_VERSION } from '../src/usage-schema.js';
+import { SCHEMA_VERSION } from '../src/usage-schema.js';
+import { createResponder, framesOf, logLine } from './service/respond.mjs';
+export { logLine } from './service/respond.mjs';
+import { createDashboardPages } from './service/pages.mjs';
+import { exportDays } from './service/export.mjs';
+import { openEventStore } from './service/store.mjs';
+import {
+  MB,
+  MIN_FREE_MB,
+  UPLOAD_LIMITS,
+  createCapacity,
+  freeSpaceOf,
+  minFreeBytesFrom,
+} from './service/capacity.mjs';
+export { UPLOAD_LIMITS, MIN_FREE_MB, minFreeBytesFrom } from './service/capacity.mjs';
+export { MAX_CONTEXT_BYTES } from './service/sanitize.mjs';
+export {
+  COMMON,
+  COMMON_SHAPES,
+  EVENT_FIELDS,
+  FIELD_SOURCES,
+  ID_LIKE,
+  LIMIT,
+  PROFILE,
+  PROFILE_UNITS,
+  RUN_FIELDS,
+  SCHEMA_VERSION,
+  SUMMARY_SHAPE,
+  ambiguousContinue,
+  fillWaits,
+  validTimeline,
+} from './service/schema.mjs';
 
 const MAX_BODY = 4 * 1024 * 1024;
-const MAX_EVENTS_PER_REQUEST = 2000;
-const MAX_EVENT_BYTES = 32 * 1024;
-// A page's layout lists every question and its choices (up to 250 per question).
-const MAX_LAYOUT_BYTES = 128 * 1024;
-// A quote summary lists every answer of a quote (quote_summary): several carriers' pages.
-const MAX_SUMMARY_BYTES = 512 * 1024;
-// What one group of a page review saw and answered (ai_context), in the bytes it is stored as
-// (UTF-8): the questions, the intake as Luna may see it and the page's other answers, without the
-// rules' text. The panel leaves a larger request out (`truncated`; sidepanel/panel/assistant.js).
-export const MAX_CONTEXT_BYTES = 96 * 1024;
 // How long one dashboard page serves every request for its period: building it reads and sums 31
 // days of events on the process that takes uploads, and each open tab reloads it every minute.
 const DASHBOARD_CACHE_MS = 30_000;
 // Which version of the server is running (every file the image copies, in server/Dockerfile's
 // order, the shared event contract included; test/server.test.mjs holds the two in step): the
 // daily review compares it with the repository's.
-export const SERVER_HASH = crypto.createHash('sha256').update(fs.readFileSync(fileURLToPath(import.meta.url)))
+export const SERVER_HASH = crypto
+  .createHash('sha256')
+  .update(fs.readFileSync(fileURLToPath(import.meta.url)))
   .update(fs.readFileSync(new URL('./dashboard.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('./sales.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('./agent-defaults.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('./address.mjs', import.meta.url)))
   .update(fs.readFileSync(new URL('./privacy.html', import.meta.url)))
-  .update(fs.readFileSync(new URL('../src/usage-schema.js', import.meta.url))).digest('hex').slice(0, 12);
-// The log: one JSON object a line (audit 2026-11-07, SRV-11), so Railway's log search can filter by
-// field (`@level:error`, `@route:/v1/luna`, `@status:507`): when (`t`), `level` (info, or error on
-// console.error), and what happened as fields, with `msg` for a sentence. Names, counts and ids
-// only: never a token, an event's or a Luna request's content, OpenAI's answer, or a request's
-// path beyond the routes this server has.
-// Where an error was thrown: its first `n` stack frames. A stack starts with the error's header
-// (`Name: message`), and the message can run over several lines, quote event text or a path, and
-// hold a line that reads like a frame. So the header is cut off whole first, and a stack that
-// doesn't start with it (a changed `stack`, a thrown non-Error) gives no frames at all.
-const framesOf = (e, n) => {
-  if (typeof e?.stack !== 'string') return '';
-  let head;
-  try { head = Error.prototype.toString.call(e); } catch { return ''; }
-  if (!e.stack.startsWith(head)) return '';
-  return e.stack.slice(head.length).split('\n').map((s) => s.trim()).filter((s) => s.startsWith('at ')).slice(0, n).join(' | ');
-};
-
-export function logLine(fields, level = 'info') {
-  const line = JSON.stringify({ t: new Date().toISOString(), level, ...fields });
-  if (level === 'error') console.error(line);
-  else console.log(line);
-}
-// A route for the log and the counters: one of this server's, or `other`, never what was asked.
-const ROUTES = new Set(['/v1/events', '/v1/luna', '/v1/decisions', '/v1/address', '/v1/health', '/v1/days', '/v1/export', '/v1/sales', '/dashboard', '/dashboard/sales', '/privacy']);
-// A refusal's reason as a counter's name: what the server said, without the event's own text (an
-// unknown type's name, quotes inside it included: from the first quote to the last) or numbers,
-// so a client can't make up names of its own.
-const reasonKey = (error) => String(error).replace(/"[\s\S]*"/, '"…"').replace(/\d+/g, 'N').slice(0, 80);
-const MAX_REASONS = 50;
-// The maintainer's pages (/dashboard, /dashboard/sales): never cached, indexed or framed, and no script.
-const PAGE_HEADERS = {
-  'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex',
-  'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff',
-  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-};
-
-// Uploads from one address (audit 2026-11-07, SRV-13: the upload token ships in the extension, so
-// anyone could fill the volume). Two token buckets per address, in memory: requests and bytes. An
-// agent's panel posts at most once a minute plus a few prompt uploads (an intake loaded, a problem
-// report), each of at most 500 events and a million characters (sidepanel/usage-log.js), and a
-// backlog drains in back-to-back requests. The pilot's log (2026-10 to 11-06) peaked at 9 requests
-// and 4.8 MB in a minute, 111 requests in an hour and 8.3 MB in a day, all agents together; an
-// office's agents may share one address. Refused with 429 and retry-after; the extension keeps
-// the events queued and tries again the next minute.
-const MB = 1024 * 1024;
-export const UPLOAD_LIMITS = {
-  requests: { size: 120, perMinute: 60 },
-  bytes: { size: 100 * MB, perMinute: (25 * MB) / 60 },
-};
-// At most this many addresses remembered; the longest idle is forgotten first (a full bucket again).
-const LIMIT_ADDRESSES = 10_000;
-// Uploads stop (507) while DATA_DIR has less free space than this, so the server, the stored log and
-// the volume's other files survive a flood; RATER_MIN_FREE_MB sets it, 0 switches the guard off.
-export const MIN_FREE_MB = 500;
-// RATER_MIN_FREE_MB: unset or blank is MIN_FREE_MB; a number of megabytes from 0 is the threshold.
-// Anything else keeps the default, so a mistyped value never switches the guard off.
-export function minFreeBytesFrom(raw) {
-  if (raw == null || String(raw).trim() === '') return MIN_FREE_MB * MB;
-  const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? n * MB : MIN_FREE_MB * MB;
-}
+  .update(fs.readFileSync(new URL('./service/provider.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/requests.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/schema.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/sanitize.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/capacity.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/store.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/respond.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/export.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('./service/pages.mjs', import.meta.url)))
+  .update(fs.readFileSync(new URL('../src/usage-schema.js', import.meta.url)))
+  .digest('hex')
+  .slice(0, 12);
 // RATER_EXTENSION_IDS: the extension ids (32 letters a-p, comma-separated) whose pages may call the
 // server from a browser: the store item's and the unpacked copy's (DEV_EXTENSION_ID). Unset or
 // blank: any extension, as before (audit 2026-11-07, SRV-16). Anything not an id is left out, and a
@@ -159,132 +150,11 @@ export function minFreeBytesFrom(raw) {
 // permission for the server lets its requests through without one.
 export function extensionIdsFrom(raw) {
   if (raw == null || String(raw).trim() === '') return null;
-  return String(raw).split(',').map((s) => s.trim().toLowerCase()).filter((s) => /^[a-p]{32}$/.test(s));
+  return String(raw)
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => /^[a-p]{32}$/.test(s));
 }
-// Names of dropped fields kept on an event: field-like names only, at most this many.
-const DROPPED_NAME = /^[a-z][A-Za-z0-9]{0,39}$/;
-const MAX_DROPPED = 20;
-
-// What /v1/luna passes on: the fixed model and the bounds src/ai/luna.js keeps (request()), so the
-// server's key can't be used for another model, tools, stored responses or a larger request. The
-// instructions, the message and the schema are the caller's: whoever has the upload token (it ships
-// in the extension) can ask questions of their own, within the daily limit, and use up that day's
-// limit for every agent. Kept here: the deployed server has no src/.
-export const LUNA_MODEL = 'gpt-6-luna';
-const LUNA_FIELDS = new Set(['model', 'store', 'reasoning', 'max_output_tokens', 'instructions', 'input', 'text']);
-// Above the panel's own bound (MAX_REQUEST_CHARS in src/ai/luna.js, 120,000), so whatever it sends
-// passes; 48,000 until 2026-11-07 (audit AI-01). Raise it here, and deploy, before the panel's.
-export const LUNA_MAX_CHARS = 160_000;
-const LUNA_MAX_OUTPUT = 4096;
-// Shorter than the panel's own wait (TIMEOUT_MS, 55 s, src/ai/luna.js), so the panel gets this
-// server's 504 instead of giving up first while the call goes on (audit 2026-11-07, AI-09).
-export const LUNA_TIMEOUT_MS = 45_000;
-export const LUNA_DAILY_LIMIT = 5000;
-
-// RATER_LUNA_DAILY_LIMIT: unset or blank is LUNA_DAILY_LIMIT; a whole number is the limit, 0
-// refusing every request (429). Anything else is 0 too, so a mistyped limit spends nothing.
-export function lunaDailyLimitFrom(raw, fallback = LUNA_DAILY_LIMIT) {
-  if (raw == null || String(raw).trim() === '') return fallback;
-  const n = Number(raw);
-  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
-}
-// What a day of Luna may cost, in tokens (OpenAI's usage: input plus output, reasoning included)
-// (audit 2026-11-07, SRV-12: the request count alone was blind to cost). The pilot's busiest day was
-// 84 requests of about 3,100 input and 350 output tokens, about 290,000; this is over 30 times that.
-// RATER_LUNA_DAILY_TOKENS reads like RATER_LUNA_DAILY_LIMIT: blank is this, 0 or a mistyped value
-// refuses every request. A request that starts under the budget may end over it.
-export const LUNA_DAILY_TOKENS = 10_000_000;
-export const lunaDailyTokensFrom = (raw) => lunaDailyLimitFrom(raw, LUNA_DAILY_TOKENS);
-// The tokens a request's framing may add beyond its own bytes (roles, message separators), for an
-// answer counted at its most.
-const LUNA_FRAME_TOKENS = 64;
-
-// Why this body may not go to OpenAI: null when it may.
-export function lunaRequestError(b) {
-  if (!b || typeof b !== 'object' || Array.isArray(b)) return 'body is not an object';
-  const extra = Object.keys(b).find((k) => !LUNA_FIELDS.has(k));
-  if (extra) return `${extra} is not allowed`;
-  if (b.model !== LUNA_MODEL) return `model must be ${LUNA_MODEL}`;
-  if (b.store !== false) return 'store must be false';
-  if (!(b.reasoning && Object.keys(b.reasoning).length === 1 && b.reasoning.effort === 'low')) return 'reasoning must be { effort: low }';
-  if (!(Number.isSafeInteger(b.max_output_tokens) && b.max_output_tokens > 0 && b.max_output_tokens <= LUNA_MAX_OUTPUT)) return `max_output_tokens must be 1..${LUNA_MAX_OUTPUT}`;
-  if (typeof b.instructions !== 'string') return 'instructions must be text';
-  if (!(Array.isArray(b.input) && b.input.length === 1 && b.input[0]?.role === 'user' && typeof b.input[0].content === 'string'
-    && Object.keys(b.input[0]).length === 2)) return 'input must be one user message';
-  if (b.text?.format?.type !== 'json_schema' || b.text.format.strict !== true) return 'text.format must be a strict json_schema';
-  if (JSON.stringify(b).length > LUNA_MAX_CHARS) return 'request too large';
-  return null;
-}
-
-// What /v1/decisions passes on: the fixed OpenAI Decisions model and bounded question contract
-// (src/ai/decisions.js, src/ai/guardian.js), so the server's OPENAI_API_KEY
-// cannot be used for arbitrary models, unknown parameters (such as `store`), or unbounded payloads.
-// Kept here: the deployed server has no src/.
-export const DECISIONS_MODEL = 'gpt-6-luna';
-export const DECISIONS_URL = 'https://api.openai.com/v1/decisions';
-const DECISIONS_FIELDS = new Set(['model', 'input', 'questions']);
-const DECISIONS_QUESTION_TYPES = new Set(['predicate', 'choice', 'score']);
-const DECISIONS_PREDICATE_FIELDS = new Set(['type', 'name', 'instructions']);
-const DECISIONS_CHOICE_FIELDS = new Set(['type', 'name', 'instructions', 'choices']);
-const DECISIONS_SCORE_FIELDS = new Set(['type', 'name', 'instructions', 'levels']);
-export const DECISIONS_MAX_CHARS = 240_000;
-export const DECISIONS_MAX_QUESTIONS = 400;
-export const DECISIONS_MAX_OPTIONS = 255;
-export const DECISIONS_MAX_SCORE_LEVELS = 10;
-export const DECISIONS_TIMEOUT_MS = 35_000;
-export const DECISIONS_DAILY_LIMIT = 10_000;
-export const DECISIONS_DAILY_TOKENS = 50_000_000;
-export const decisionsDailyLimitFrom = (raw) => lunaDailyLimitFrom(raw, DECISIONS_DAILY_LIMIT);
-export const decisionsDailyTokensFrom = (raw) => lunaDailyLimitFrom(raw, DECISIONS_DAILY_TOKENS);
-
-// Why this body may not go to OpenAI Decisions: null when it may.
-export function decisionsRequestError(b) {
-  if (!b || typeof b !== 'object' || Array.isArray(b)) return 'body is not an object';
-  const extra = Object.keys(b).find((k) => !DECISIONS_FIELDS.has(k));
-  if (extra) return `${extra} is not allowed`;
-  if (b.model !== DECISIONS_MODEL) return `model must be ${DECISIONS_MODEL}`;
-  if (typeof b.input !== 'string' || !b.input.length) return 'input must be non-empty text';
-  if (!Array.isArray(b.questions) || b.questions.length < 1 || b.questions.length > DECISIONS_MAX_QUESTIONS) {
-    return `questions must be an array of 1..${DECISIONS_MAX_QUESTIONS} items`;
-  }
-  for (const q of b.questions) {
-    if (!q || typeof q !== 'object' || Array.isArray(q)) return 'question must be an object';
-    if (!DECISIONS_QUESTION_TYPES.has(q.type)) return 'question type must be predicate, choice, or score';
-    const allowed = q.type === 'predicate' ? DECISIONS_PREDICATE_FIELDS : q.type === 'choice' ? DECISIONS_CHOICE_FIELDS : DECISIONS_SCORE_FIELDS;
-    const qExtra = Object.keys(q).find((k) => !allowed.has(k));
-    if (qExtra) return `question field ${qExtra} is not allowed`;
-    if (typeof q.name !== 'string' || !q.name.length || q.name.length > 120) return 'question name is invalid';
-    if (typeof q.instructions !== 'string' || !q.instructions.length) return 'question instructions must be non-empty text';
-    if (q.type === 'choice') {
-      if (!Array.isArray(q.choices) || q.choices.length < 2 || q.choices.length > DECISIONS_MAX_OPTIONS) {
-        return `choice choices must have 2..${DECISIONS_MAX_OPTIONS} options`;
-      }
-      for (const c of q.choices) {
-        if (!c || typeof c !== 'object' || Array.isArray(c)) return 'choice option must be an object';
-        const cKeys = Object.keys(c);
-        if (cKeys.length !== 2 || !Object.hasOwn(c, 'value') || !Object.hasOwn(c, 'description')
-          || typeof c.value !== 'string' || !c.value.length || typeof c.description !== 'string') {
-          return 'choice option must have value and description text';
-        }
-      }
-    } else if (q.type === 'score') {
-      if (!Array.isArray(q.levels) || q.levels.length < 2 || q.levels.length > DECISIONS_MAX_SCORE_LEVELS) {
-        return `score levels must have 2..${DECISIONS_MAX_SCORE_LEVELS} items`;
-      }
-      for (const lv of q.levels) {
-        if (!lv || typeof lv !== 'object' || Array.isArray(lv)) return 'score level must be an object';
-        const lvKeys = Object.keys(lv);
-        if (lvKeys.length !== 2 || !Object.hasOwn(lv, 'label') || !Object.hasOwn(lv, 'description')
-          || typeof lv.label !== 'string' || !lv.label.length || typeof lv.description !== 'string') {
-          return 'score level must have label and description text';
-        }
-      }
-    }
-  }
-  if (JSON.stringify(b).length > DECISIONS_MAX_CHARS) return 'request too large';
-  return null;
-}
-
 // Addresses only this computer can reach: the one place an upload needs no token.
 const LOOPBACK = /^(127(\.\d{1,3}){3}|localhost|::1|\[::1\]|::ffff:127(\.\d{1,3}){3})$/i;
 // Why the server must not start with this host and token: null when it may. Fail closed: a
@@ -293,329 +163,6 @@ export function startupError({ host, token }) {
   if (token || LOOPBACK.test(String(host))) return null;
   return `RATER_TOKEN is not set and HOST=${host} is not loopback: refusing to start an open upload endpoint. Set RATER_TOKEN (docs/hosting.md), or bind HOST to 127.0.0.1 for local use.`;
 }
-
-// The event contract (event types, the fields each keeps, the schema's version) is shared with the
-// extension: src/usage-schema.js, which the image copies. A copy here, so agent defaults can add
-// their fields (agent_settings, fill_run and fill_error) without changing the shared lists.
-export { COMMON, SCHEMA_VERSION };
-/** @type {Record<string, string[]>} */
-export const EVENT_FIELDS = Object.fromEntries(Object.entries(SHARED_FIELDS).map(([type, fields]) => [type, [...fields]]));
-// Why Luna or Decisions left a question (src/ai/luna.js and src/ai/decisions.js leaveWhy).
-const AI_LEAVE_WHY = ['restricted', 'missing', 'conflict', 'chose', 'noSource', 'unverified', 'tooLarge', 'lowConfidence'];
-for (const [type, fields] of Object.entries(AGENT_DEFAULT_FIELDS)) EVENT_FIELDS[type].push(...fields);
-
-// A quote summary's shape (quote_summary, src/usage-schema.js): its own keys only, text and lists
-// bounded, so nothing else rides in it. One out of its shape is refused whole, not trimmed: a
-// summary with rows taken out would say the quote held less than it did.
-const sText = (max) => (v) => typeof v === 'string' && v.length <= max;
-const sTextOrNull = (max) => (v) => v === null || sText(max)(v);
-const sCount = (v) => Number.isSafeInteger(v) && v >= 0 && v <= 100_000;
-const sListOf = (max, item) => (v) => Array.isArray(v) && v.length <= max && v.every(item);
-const sShaped = (fields) => (v) => !!v && typeof v === 'object' && !Array.isArray(v)
-  && Object.keys(v).every((k) => Object.hasOwn(fields, k)) && Object.entries(fields).every(([k, ok]) => (v[k] === undefined && ok.optional) || ok(v[k]));
-const sOptional = (ok) => Object.assign((v) => ok(v), { optional: true });
-const SUMMARY_ROW = sShaped({ label: sText(300), value: sText(500), source: sText(20), sourceSaid: sText(80), note: sTextOrNull(500), carrier: sOptional(sText(80)), page: sOptional(sText(200)) });
-export const SUMMARY_SHAPE = sShaped({
-  client: sShaped({ name: sText(200), fileName: sTextOrNull(200), state: sTextOrNull(40) }),
-  at: sText(40),
-  version: sText(20),
-  carriers: sListOf(20, sShaped({ id: sText(20), name: sText(80), practice: (v) => typeof v === 'boolean',
-    pages: sListOf(200, sShaped({ title: sText(200), at: sText(40), said: sTextOrNull(500),
-      counts: sListOf(20, sShaped({ source: sText(20), sourceSaid: sText(80), n: sCount })), rows: sListOf(500, SUMMARY_ROW) })) })),
-  overrides: sListOf(2000, sShaped({ kind: sText(20), carrier: sTextOrNull(80), page: sTextOrNull(200), label: sText(300), value: sText(500), said: sText(200) })),
-  ai: sListOf(2000, SUMMARY_ROW),
-  marked: sListOf(2000, SUMMARY_ROW),
-  open: sCount,
-  answers: sCount,
-});
-// A problem report's kinds, as the panel's list offers them (usage-panel.js PROBLEM_KINDS; LEARN-14).
-const PROBLEM_KINDS = ['wrong-answer', 'stuck', 'missing-question', 'slow', 'other'];
-
-// The run-identity fields (audit 2026-10-08, finding 7; Contract 1): their exact shapes, since a
-// review joins events by them. An event with one of these present but malformed is refused, not
-// trimmed: a wrong run id or rules hash would join the wrong events.
-const SETTINGS_KEYS = ['autoAdvance', 'autoFollowUps', 'autoPages', 'overwrite'];
-// A fill's waits by what they were for (FillRunWaits in types.js, src/usage.js waitSummary; audit
-// 2026-11-07, REC-09): at most 12 kinds, each named in lowercase words, with whole, non-negative
-// counts and ms, its limits within its count and its slack within its ms. Anything else is dropped
-// and named.
-const WAIT_COUNTS = ['n', 'ms', 'limit', 'slack'];
-export const fillWaits = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && Object.keys(v).length <= 12
-  && Object.entries(v).every(([why, w]) => /^[a-z-]{1,20}$/.test(why) && !!w && typeof w === 'object' && !Array.isArray(w)
-    && Object.keys(w).length === WAIT_COUNTS.length && WAIT_COUNTS.every((k) => Number.isSafeInteger(w[k]) && w[k] >= 0 && w[k] <= 86_400_000)
-    && w.n > 0 && w.limit <= w.n && w.slack <= w.ms);
-
-// A fill's ambiguous Continue (AmbiguousContinue in types.js; src/usage.js ambiguousContinue): counts and one flag.
-export const ambiguousContinue = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
-  && Object.keys(v).length === 5 && ['n', 'dialog', 'form', 'pair'].every((k) => Number.isSafeInteger(v[k]) && v[k] >= 0 && v[k] <= 50)
-  && v.n >= 2 && typeof v.clickedDialog === 'boolean';
-
-export const RUN_FIELDS = {
-  run: (v) => typeof v === 'string' && /^[\w-]{8,64}$/.test(v),
-  rules: (v) => typeof v === 'string' && /^[0-9a-f]{6,16}$/.test(v),
-  // One carrier's own fingerprint (src/usage.js carrierRuleFiles; audit 2026-11-07, CARR-14).
-  carrierRules: (v) => typeof v === 'string' && /^[0-9a-f]{6,16}$/.test(v),
-  settings: (v) => !!v && typeof v === 'object' && !Array.isArray(v)
-    && Object.keys(v).length === SETTINGS_KEYS.length && SETTINGS_KEYS.every((k) => typeof v[k] === 'boolean'),
-  step: (v) => typeof v === 'string' && v.length <= 120,
-  // agent defaults: the fingerprint of the defaults a fill ran with.
-  ...AGENT_DEFAULT_RUN_FIELDS,
-};
-
-// A fill's timeline (TimelineEvent in types.js; src/kit/trace.js): the kit's waits, presses and
-// answers, value free, its texts redacted by the panel (audit 2026-11-07, ENG-07).
-const TIMELINE_TEXT = { what: 20, why: 40, ended: 20, button: 60, how: 10, key: 256, label: 120, kind: 30 };
-const TIMELINE_NUMBER = ['at', 'ms'];
-const TIMELINE_FLAG = ['ok', 'on'];
-const TIMELINE_WHAT = ['wait', 'press', 'answer', 'run'];
-export function validTimeline(v) {
-  return Array.isArray(v) && v.length <= 40 && v.every((e) => !!e && typeof e === 'object' && !Array.isArray(e)
-    && TIMELINE_WHAT.includes(e.what) && Number.isFinite(e.at) && Object.entries(e).every(([k, x]) => (Object.hasOwn(TIMELINE_TEXT, k) ? x === null || (typeof x === 'string' && x.length <= TIMELINE_TEXT[k])
-      : TIMELINE_NUMBER.includes(k) ? Number.isFinite(x)
-        : TIMELINE_FLAG.includes(k) ? typeof x === 'boolean'
-          : k === 'held' && Array.isArray(x) && x.length <= 4 && x.every((h) => typeof h === 'string' && h.length <= 20))));
-}
-
-// The common fields' shapes (audit 2026-11-07, SRV-07), as the extension stamps them (log() in
-// sidepanel/usage-log.js, the panel's pageOf): reviews group, join and order events by them, so an
-// event with one out of its shape is refused, like a malformed run id, never stored with it or
-// trimmed. null (no intake loaded, no carrier tab) is allowed for all but t. t: an ISO time in UTC,
-// from 2025 to 30 days ahead of the server's clock (queued and re-uploaded events are older; a
-// computer's clock may run a little ahead). agent: initials as typed (letters, digits, space, . '
-// -; at most 12, the request's own limit). session: a UUID (startSession). intakeId: the intake
-// PDF's SHA-256 (intakeSummary). carrier: a carrier id's shape (lowercase, at most 20), so a new
-// carrier needs no server change. page: a page name or path (letters, digits and _ . : / ~ % + ( ) , -
-// and space; at most 200). v: the extension's version number, or `dev` outside Chrome.
-const EARLIEST_T = Date.parse('2025-01-01T00:00:00Z');
-const T_AHEAD_MS = 30 * 24 * 60 * 60 * 1000;
-const orNull = (test) => (v) => v === null || (typeof v === 'string' && test.test(v));
-export const COMMON_SHAPES = {
-  // Date.parse rolls an impossible date or time over (2025-02-30 is March 2, 24:00 the next day):
-  // the time it reads must write back as the same date and time.
-  t: (v, now = Date.now()) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(v)
-    && Date.parse(v) >= EARLIEST_T && Date.parse(v) <= now + T_AHEAD_MS && new Date(Date.parse(v)).toISOString().slice(0, 19) === v.slice(0, 19),
-  agent: orNull(/^[\p{L}\p{N} .'-]{1,12}$/u),
-  session: orNull(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
-  intakeId: orNull(/^[0-9a-f]{64}$/),
-  carrier: orNull(/^[a-z][a-z0-9-]{0,19}$/),
-  page: orNull(/^[\w .:/~%+(),-]{0,200}$/),
-  v: orNull(/^(\d{1,4}(\.\d{1,6}){0,3}|dev)$/),
-};
-const COMMON_SAID = { agent: 'agent initials', session: 'session id', intakeId: 'intake fingerprint', carrier: 'carrier id', page: 'page name', v: 'version' };
-
-// Where a filled answer came from: the rules' sources (SOURCES in src/plan.js), and, for agent
-// defaults, a TNI standard the agent replaced with their own default.
-export const FIELD_SOURCES = ['intake', 'derived', 'standard', 'fact', 'attestation', AGENT_DEFAULT_SOURCE];
-
-// The business profile (intake_profile): no name, number, address, date of birth or VIN, and every
-// value in its exact shape. A yes/no is true, false or null (unanswered, never No); a dollar amount
-// is whole; USDOT, MC and FEIN are `given` (a valid number), `other` (something else written:
-// "Pending", "Applied for") or `blank`. Text is bounded and never holds what could identify the
-// client (ID_LIKE: an @; a date with /, - or . between its parts; seven or more digits, even with
-// spaces, dashes, dots, slashes or brackets between them, as in a phone, SSN, licence or policy
-// number; five digits in a row; a word of eight or more letters and digits mixed, as in a VIN). A
-// limit may also be a limit as written (LIMIT: $1M CSL, $1,000,000, 1000000, $1M/$2M, 25/50/25,
-// State Minimum), which can hold such digits. Both tests are the shared contract's
-// (src/usage-schema.js), which src/usage.js applies before sending.
-// A value that isn't in its shape is left out and its group named in `dropped`; a group that isn't
-// the right kind of object or list is dropped whole.
-export { ID_LIKE, LIMIT, PROFILE_UNITS };
-const yesNo = (v) => v === null || typeof v === 'boolean';
-const whole = (min, max) => (v) => v === null || (Number.isSafeInteger(v) && v >= min && v <= max);
-const text = (max) => (v) => v === null || (typeof v === 'string' && v.length > 0 && v.length <= max && !ID_LIKE.test(v));
-const limit = (max) => (v) => v === null || (typeof v === 'string' && v.length > 0 && v.length <= max && (LIMIT.test(v) || !ID_LIKE.test(v)));
-const oneOf = (...values) => (v) => v === null || values.includes(v);
-const usState = (v) => v === null || (typeof v === 'string' && /^[A-Z]{2}$/.test(v));
-const dollars = whole(0, 99_999_999);
-const year = whole(1900, 2100);
-const given = oneOf('given', 'other', 'blank');
-const UNIT = { type: text(40), year, make: text(40), model: text(40), value: dollars };
-export const PROFILE = {
-  business: {
-    state: usState, businessClass: text(80), dot: given, mc: given, fein: given, dotWithin60Days: yesNo,
-    yearsInBusiness: whole(0, 200), yearsExperience: whole(0, 100), ownerDrives: yesNo,
-  },
-  operations: {
-    whatHaul: text(120), radius: text(40), radiusMiles: whole(0, 10_000), vehicleOwnership: text(40), personalUse: yesNo, usesEld: yesNo,
-    eldBrand: text(60), needSr22: yesNo, filingsRequired: yesNo, filingsWhich: text(60), hazmat: yesNo, hazPlacard: yesNo,
-    movingState: yesNo, teamDriving: yesNo, canadaLoads: yesNo, equipVehicle: dollars,
-  },
-  vehicles: [UNIT],
-  trailers: [UNIT],
-  trailerInfo: { ownership: text(40), hitch: text(40), interchange: yesNo, interchangeLimit: dollars, equipTrailer: dollars },
-  drivers: [{
-    age: whole(0, 120), licenseState: usState, cdl: yesNo, cdlYear: year, excluded: yesNo, maritalStatus: text(30),
-    gender: oneOf('MALE', 'FEMALE'),
-  }],
-  coverage: {
-    autoLiability: text(20), autoLiabLimit: limit(40), cargo: yesNo, cargoLimit: dollars, cargoDeductible: dollars,
-    gl: yesNo, hasGl: yesNo, glLimit: limit(40), reeferBreakdown: yesNo, ntl: yesNo,
-  },
-  priorInsurance: [{ type: text(40), carrier: text(60), limit: limit(40), expires: (v) => v === null || v === 'none' || (typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)) }],
-  hasClaims: yesNo,
-};
-
-// A profile value kept in its shape: { value, trimmed } (trimmed: something inside wasn't in its
-// shape and was left out), or null when it isn't the right kind of object or list at all.
-function keepShape(v, spec) {
-  if (typeof spec === 'function') return spec(v) ? { value: v, trimmed: false } : null;
-  if (Array.isArray(spec)) {
-    if (!Array.isArray(v) || v.length > PROFILE_UNITS) return null;
-    const items = v.map((x) => keepShape(x, spec[0]));
-    return items.includes(null) ? null : { value: items.map((x) => x.value), trimmed: items.some((x) => x.trimmed) };
-  }
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  const value = {};
-  for (const [k, x] of Object.entries(v)) if (Object.hasOwn(spec, k) && spec[k](x)) value[k] = x;
-  return { value, trimmed: Object.keys(value).length !== Object.keys(v).length };
-}
-
-// Optional fields that fail their check are removed in this order. The names
-// and the number of extra drops are part of the stored event format.
-const matchesText = (pattern) => (v) => typeof v === 'string' && pattern.test(v);
-const flag = (v) => typeof v === 'boolean';
-const trueOnly = (v) => v === true;
-const listed = (options) => (v) => typeof v === 'string' && options.includes(v);
-const integer = (min, max = Number.MAX_SAFE_INTEGER) => (v) =>
-  Number.isSafeInteger(v) && v >= min && v <= max;
-const positive = integer(1);
-const confidence = listed(['high', 'medium', 'low']);
-const score = (v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 1);
-const identifier = matchesText(/^[\w.:-]{1,80}$/);
-const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-const price = (v) => Number.isFinite(v) && v > 0 && v < 100_000_000;
-
-function questionMap(valid) {
-  return (values) => plain(values) && Object.keys(values).length <= 50
-    && Object.entries(values).every(([id, value]) => /^f\d{1,3}$/.test(id) && valid(value));
-}
-
-function cleanDetails(out, drop) {
-  /**
-   * @param {string} key
-   * @param {(value: unknown) => boolean} valid
-   */
-  function check(key, valid) {
-    if (out[key] !== undefined && !valid(out[key])) drop(key);
-  }
-
-  // An order number, field key, tab and vehicle/driver/trailer (t1, t2:v0, t2:tr0).
-  check('seq', positive);
-  check('key', sTextOrNull(256));
-  check('view', matchesText(/^t\d{1,3}(:(?:v|d|tr)\d{1,3})?$/));
-  if (out.type === 'ai_decision') {
-    // The original confidence enum also counts as evidence on historical events.
-    for (const key of ['probability', 'support', 'evidenceProbability']) check(key, score);
-    check('confidence', (v) => score(v) || confidence(v));
-    check('ruleIds', sListOf(12, (id) => sText(80)(id) && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id)));
-  }
-  if (out.type === 'ai_leave') check('leaveWhy', listed(AI_LEAVE_WHY));
-  // Which model answered a page review, a group of it or a pick (none before schema 13: Luna).
-  if (['ai_suggest', 'ai_context', 'ai_decision'].includes(out.type)) {
-    check('engine', (v) => v === 'luna' || v === 'decisions');
-  }
-  if (out.type === 'ai_context') {
-    // Never retain text in place of a request or answer. A call not made or read is null.
-    for (const key of ['request', 'answer', 'check']) check(key, (v) => v === null || plain(v));
-    const ref = (r) => plain(r) && Object.keys(r).every((k) => k === 'q' || k === 'key')
-      && (r.q == null || sText(80)(r.q)) && (r.key == null || sText(256)(r.key));
-    check('refs', questionMap(ref));
-    check('error', sTextOrNull(200));
-    check('truncated', trueOnly);
-    check('crossCheck', questionMap(flag));
-    check('promptHash', matchesText(/^[0-9a-f]{12}$/));
-  }
-  if (out.type === 'ai_audit') {
-    check('model', sTextOrNull(60));
-    for (const key of ['ms', 'checked', 'flagged', 'tokensIn', 'tokensOut', 'modelCalls']) {
-      check(key, integer(0, 100_000_000));
-    }
-    check('riskScore', whole(0, 4));
-    check('riskConfidence', score);
-    check('codes', sListOf(40, matchesText(/^[a-z0-9_.-]{1,60}$/i)));
-    check('error', sTextOrNull(200));
-  }
-  check('test', flag);
-  check('timeline', validTimeline);
-  if (out.type === 'agent_click') check('text', sText(60));
-  if (out.type === 'problem_report') {
-    // The panel's 1,000-character bound (audit 2026-11-07, SRV-04).
-    check('text', sText(1000));
-    check('blockerList', sListOf(12, sText(120)));
-    check('since', integer(0));
-    // What kind of problem, from the panel's list (audit 2026-11-07, LEARN-14).
-    check('kind', listed(PROBLEM_KINDS));
-  }
-  check('source', listed(FIELD_SOURCES));
-  if (out.type === 'fill_field') {
-    for (const key of ['standard', 'manualOnly', 'review', 'edited']) check(key, flag);
-    // Rule names and a FailCode (types.js), never free text.
-    check('concept', identifier);
-    check('tni', identifier);
-    check('code', matchesText(/^[a-z]+\.[a-z-]{1,30}$/));
-  }
-  check('background', trueOnly);
-  check('hiddenMs', integer(1, 86_400_000));
-  check('waits', fillWaits);
-  check('retried', trueOnly);
-  check('ambiguousContinue', ambiguousContinue);
-  if (out.type === 'check_dismissed') check('mark', orNull(/^[a-z-]{1,20}$/));
-  check('install', matchesText(/^[0-9a-f-]{36}$/));
-  const platform = (v) => plain(v) && Object.keys(v).every((k) => k === 'os' || k === 'chrome')
-    && sTextOrNull(20)(v.os) && whole(1, 999)(v.chrome);
-  check('platform', platform);
-  if (out.type === 'usage_lost') check('count', positive);
-  cleanAgentDefaults(out, drop);
-  if (out.type === 'agent_settings') {
-    const settings = (v) => plain(v) && Object.keys(v).length <= 12
-      && Object.entries(v).every(([k, x]) => /^[a-zA-Z]{1,24}$/.test(k)
-        && (flag(x) || (k === 'uploads' && (x === 'central' || x === 'other' || x === 'off'))));
-    check('values', settings);
-    check('reason', listed(['intake', 'opened', 'changed']));
-    check('changed', matchesText(/^[a-zA-Z,]{1,60}$/));
-  }
-  check('messages', sListOf(40, sText(200)));
-  if (out.type === 'client_error') {
-    // A crash: where, a bounded message, and frames inside the extension's files only.
-    check('where', listed(['panel', 'recorder', 'plan']));
-    check('concept', identifier);
-    check('q', identifier);
-    check('error', sText(300));
-    check('stack', sListOf(4, (x) => sText(160)(x) && /^[\w./-]+:\d+:\d+$/.test(x)));
-  }
-  if (out.type === 'quote_premium') {
-    const amount = (x) => x === null || price(x);
-    check('dueToday', amount);
-    check('payment', amount);
-    check('termMonths', whole(1, 36));
-    check('payments', whole(1, 60));
-  }
-}
-
-// One token bucket per key: `size` at most, refilled at `perMinute`. take(key, n) spends n and
-// answers 0, or, when the bucket holds less than n, spends nothing and answers the seconds to wait.
-function rateLimiter({ size, perMinute }, clock) {
-  const perMs = perMinute / 60_000;
-  const buckets = new Map();
-  return (key, n) => {
-    const now = clock();
-    const b = buckets.get(key) ?? { tokens: size, at: now };
-    b.tokens = Math.min(size, b.tokens + Math.max(0, now - b.at) * perMs);
-    b.at = now;
-    // Most recently used last, so the first is the longest idle.
-    buckets.delete(key);
-    buckets.set(key, b);
-    if (buckets.size > LIMIT_ADDRESSES) buckets.delete(buckets.keys().next().value);
-    if (b.tokens >= n) { b.tokens -= n; return 0; }
-    return Math.max(1, Math.ceil((n - b.tokens) / perMs / 1000));
-  };
-}
-
-// Free bytes on the file system holding `dir`.
-const freeSpaceOf = (dir) => () => {
-  const s = fs.statfsSync(dir);
-  return s.bavail * s.bsize;
-};
 
 /**
  * @param {{
@@ -647,61 +194,46 @@ const freeSpaceOf = (dir) => () => {
  *   extensionIds?: string[] | null,
  * }} [opts]
  */
-export function createServer({ dataDir, token = '', adminToken = '', openaiKey = '', openaiUrl = 'https://api.openai.com/v1/responses',
-  lunaDailyLimit = LUNA_DAILY_LIMIT, lunaDailyTokens = LUNA_DAILY_TOKENS, lunaTimeoutMs = LUNA_TIMEOUT_MS,
-  decisionsUrl = DECISIONS_URL, decisionsDailyLimit = DECISIONS_DAILY_LIMIT, decisionsDailyTokens = DECISIONS_DAILY_TOKENS, decisionsTimeoutMs = DECISIONS_TIMEOUT_MS,
-  googleAddressKey = '', googleAddressUrl, addressDailyLimit = addressDailyLimitFrom(undefined), addressTimeoutMs = ADDRESS_TIMEOUT_MS,
-  fetchImpl = globalThis.fetch, dashboardToken = '', testIntakes = [], dashboardCacheMs = DASHBOARD_CACHE_MS, clock = Date.now,
-  uploadLimits = UPLOAD_LIMITS, clientIpHeader = '', minFreeBytes = MIN_FREE_MB * MB, freeSpace = freeSpaceOf(dataDir), extensionIds = null } = {}) {
+export function createServer({
+  dataDir,
+  token = '',
+  adminToken = '',
+  openaiKey = '',
+  openaiUrl = 'https://api.openai.com/v1/responses',
+  lunaDailyLimit = LUNA_DAILY_LIMIT,
+  lunaDailyTokens = LUNA_DAILY_TOKENS,
+  lunaTimeoutMs = LUNA_TIMEOUT_MS,
+  decisionsUrl = DECISIONS_URL,
+  decisionsDailyLimit = DECISIONS_DAILY_LIMIT,
+  decisionsDailyTokens = DECISIONS_DAILY_TOKENS,
+  decisionsTimeoutMs = DECISIONS_TIMEOUT_MS,
+  googleAddressKey = '',
+  googleAddressUrl,
+  addressDailyLimit = addressDailyLimitFrom(undefined),
+  addressTimeoutMs = ADDRESS_TIMEOUT_MS,
+  fetchImpl = globalThis.fetch,
+  dashboardToken = '',
+  testIntakes = [],
+  dashboardCacheMs = DASHBOARD_CACHE_MS,
+  clock = Date.now,
+  uploadLimits = UPLOAD_LIMITS,
+  clientIpHeader = '',
+  minFreeBytes = MIN_FREE_MB * MB,
+  freeSpace = freeSpaceOf(dataDir),
+  extensionIds = null,
+} = {}) {
   const eventsDir = path.join(dataDir, 'events');
   fs.mkdirSync(eventsDir, { recursive: true });
-  const requestLimit = rateLimiter(uploadLimits.requests, clock);
-  const byteLimit = rateLimiter(uploadLimits.bytes, clock);
-  // Who is uploading: behind a proxy that names the client (Railway's edge sets X-Real-IP, so the
-  // image sets RATER_CLIENT_IP_HEADER=x-real-ip), that header's last value; otherwise the socket's.
-  const ipHeader = clientIpHeader.toLowerCase();
-  const clientIp = (req) => (ipHeader && String(req.headers[ipHeader] ?? '').split(',').at(-1)?.trim()) || req.socket.remoteAddress || '-';
-  // Whether DATA_DIR is too full to take uploads: logged when it starts and when it ends. A free-space
-  // reading that fails never stops uploads (the guard is a safeguard, the append still reports).
-  let diskLow = false;
-  let unreadableSaid = false;
-  const tooFull = () => {
-    if (!minFreeBytes) return false;
-    let free;
-    try { free = freeSpace(); } catch (e) {
-      if (!unreadableSaid) logLine({ msg: `free space on ${dataDir} unreadable: uploads go on without the disk guard`, disk: 'unreadable', error: e?.name ?? 'error' }, 'error');
-      unreadableSaid = true;
-      return false;
-    }
-    const low = free < minFreeBytes;
-    if (low !== diskLow) {
-      const said = `free space on ${dataDir} is ${Math.round(free / MB)} MB, the guard ${Math.round(minFreeBytes / MB)} MB (RATER_MIN_FREE_MB)`;
-      const sizes = { freeMB: Math.round(free / MB), guardMB: Math.round(minFreeBytes / MB) };
-      if (low) logLine({ msg: `DISK LOW: ${said}: refusing uploads (507) until space is freed`, disk: 'low', ...sizes }, 'error');
-      else logLine({ msg: `disk ok again: ${said}: taking uploads`, disk: 'ok', ...sizes });
-      diskLow = low;
-    }
-    return low;
-  };
-
-  // Ids already stored, so retried uploads are ignored. Fine at pilot scale (a few million ids).
-  // What it reads is flushed first: a line written before a failed flush is read as stored, and its
-  // retry then answered 200 as a duplicate, so it must be on the disk (the review of #425). The
-  // folder too, for a day file the failed upload created (on Linux; Windows opens no folder).
-  const seen = new Set();
-  for (const f of fs.readdirSync(eventsDir).filter((n) => n.endsWith('.jsonl'))) {
-    const file = path.join(eventsDir, f);
-    const fd = fs.openSync(file, 'r+'); // writable: Windows flushes no read-only handle
-    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-      if (!line) continue;
-      try { seen.add(JSON.parse(line).id); } catch { /* skip a torn last line */ }
-    }
-  }
-  if (process.platform !== 'win32') {
-    const dir = fs.openSync(eventsDir, 'r');
-    try { fs.fsyncSync(dir); } finally { fs.closeSync(dir); }
-  }
+  const { requestLimit, byteLimit, clientIp, tooFull } = createCapacity({
+    uploadLimits,
+    clock,
+    clientIpHeader,
+    minFreeBytes,
+    freeSpace,
+    dataDir,
+    logLine,
+  });
+  const events = openEventStore(eventsDir);
 
   const matches = (req, secret) => {
     const given = Buffer.from(String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''));
@@ -712,314 +244,28 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
   // a caller of createServer (tests, the e2e harness) binds 127.0.0.1 itself.
   const authorized = (req) => !token || matches(req, token);
   const isAdmin = (req) => !!adminToken && matches(req, adminToken);
-  // The dashboard's password (HTTP Basic, so a browser asks for it; any user name), or the token
-  // as a Bearer for scripts. Too short a token keeps the page off rather than easy to guess.
-  const dashboardOn = dashboardToken.length >= MIN_DASHBOARD_TOKEN;
-  const dashboardAuthorized = (req) => {
-    if (!dashboardOn) return false;
-    const header = String(req.headers.authorization ?? '');
-    const basic = header.match(/^Basic\s+([A-Za-z0-9+/=]+)$/i);
-    const given = basic ? Buffer.from(basic[1], 'base64').toString('utf8').replace(/^[^:]*:/, '') : header.replace(/^Bearer\s+/i, '');
-    const a = crypto.createHash('sha256').update(given).digest();
-    const b = crypto.createHash('sha256').update(dashboardToken).digest();
-    return crypto.timingSafeEqual(a, b);
-  };
-  const readRecent = eventReader(eventsDir);
-  const dashboardPages = new Map();
-  const dayFiles = () => fs.readdirSync(eventsDir).filter((n) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(n)).sort();
-
-  function clean(e, agent) {
-    if (!e || typeof e !== 'object' || Array.isArray(e)) return { error: 'event is not an object' };
-    // The schema it was logged under (src/usage-schema.js; none before 2026-11-07): one newer than
-    // this server's may carry fields it would drop, so it is refused in words the extension knows
-    // (sidepanel/usage-log.js keeps such an event and sends it again after the deploy).
-    if (e.schema !== undefined) {
-      if (!(Number.isSafeInteger(e.schema) && e.schema >= 1)) return { error: 'schema is not a valid schema version' };
-      if (e.schema > SCHEMA_VERSION) return { error: `schema newer than server (${e.schema} > ${SCHEMA_VERSION})` };
-    }
-    // Own keys only: a type such as constructor or __proto__ is unknown, not Object.prototype's member.
-    const keep = typeof e.type === 'string' && Object.hasOwn(EVENT_FIELDS, e.type) ? EVENT_FIELDS[e.type] : null;
-    if (!keep) return { error: `unknown event type "${String(e.type).slice(0, 40)}"` };
-    // The local test page (src/carriers.js `test`, localhost) is never a quote: refused, as before
-    // a reviewer has to tell its fills from agents' (audit 2026-10-08: 453 such events).
-    if (e.carrier === 'test') return { error: 'events from the local test page are not collected' };
-    if (typeof e.id !== 'string' || !/^[\w-]{8,64}$/.test(e.id)) return { error: 'event id missing or invalid' };
-    if (typeof e.t !== 'string' || Number.isNaN(Date.parse(e.t))) return { error: 'event time missing or invalid' };
-    if (!COMMON_SHAPES.t(e.t)) return { error: 'event time is not an ISO time in UTC from 2025 to 30 days ahead' };
-    for (const [k, said] of Object.entries(COMMON_SAID)) if (e[k] !== undefined && !COMMON_SHAPES[k](e[k])) return { error: `${k} is not a valid ${said}` };
-    if (JSON.stringify(e).length > (e.type === 'page_layout' ? MAX_LAYOUT_BYTES : MAX_EVENT_BYTES) && e.type !== 'quote_summary' && e.type !== 'ai_context') return { error: 'event too large' };
-    if (e.type === 'ai_context' && Buffer.byteLength(JSON.stringify(e), 'utf8') > MAX_CONTEXT_BYTES) return { error: 'event too large' };
-    // A quote summary's limit is the bytes it is stored as (UTF-8): its text is the client's, in any script.
-    if (e.type === 'quote_summary' && Buffer.byteLength(JSON.stringify(e), 'utf8') > MAX_SUMMARY_BYTES) return { error: 'event too large' };
-    if (e.type === 'quote_summary' && !SUMMARY_SHAPE(e.summary)) return { error: 'quote_summary needs a summary in its shape' };
-    const out = {};
-    const allowed = new Set([...COMMON, ...keep]);
-    for (const k of allowed) if (e[k] !== undefined) out[k] = e[k];
-    // Older page_layout events used null when no step was recognized. Keep only that legacy
-    // representation exempt; non-null steps still pass the ordinary shape check.
-    for (const [k, valid] of Object.entries(RUN_FIELDS)) {
-      if (k === 'step' && out.type === 'page_layout' && out.step === null) continue;
-      if (out[k] !== undefined && keep.includes(k) && !valid(out[k])) return { error: `${k} is not a valid ${k === 'settings' ? 'settings object' : k === 'step' ? 'step name' : k === 'run' ? 'run id' : 'rules hash'}` };
-    }
-    // A re-upload of stored events (npm run push-logs) keeps what an earlier server dropped.
-    const before = Array.isArray(e.dropped) ? e.dropped.filter((k) => typeof k === 'string' && DROPPED_NAME.test(k)) : [];
-    const beforeMore = Number.isSafeInteger(e.droppedMore) && e.droppedMore > 0 ? e.droppedMore : 0;
-    const dropped = Object.keys(e).filter((k) => !allowed.has(k) && k !== 'dropped' && k !== 'droppedMore' && e[k] !== undefined);
-    const drop = (k) => { delete out[k]; dropped.push(k); };
-    // A premium without its total says nothing: refuse it so the loss is counted.
-    if (out.type === 'quote_premium' && !price(out.total)) return { error: 'quote_premium needs a total' };
-    cleanDetails(out, drop);
-    if (out.type === 'intake_profile') {
-      for (const group of Object.keys(PROFILE)) {
-        if (out[group] === undefined) continue;
-        const kept = keepShape(out[group], PROFILE[group]);
-        if (!kept) drop(group);
-        else { out[group] = kept.value; if (kept.trimmed) dropped.push(group); }
-      }
-    }
-    // Which copy and commit logged it (scripts/package.mjs): those values, nothing else in their place.
-    if (out.channel !== undefined && !['store', 'unpacked', 'source'].includes(out.channel)) drop('channel');
-    if (out.commit !== undefined && !(typeof out.commit === 'string' && /^[0-9a-f]{7,12}(\+dirty)?$/.test(out.commit))) drop('commit');
-    // Their names only, never their values; anything that doesn't look like a field name is counted.
-    if (dropped.length || before.length || beforeMore) {
-      const valid = dropped.filter((k) => DROPPED_NAME.test(k));
-      const names = [...new Set([...before, ...valid])];
-      out.dropped = names.slice(0, MAX_DROPPED);
-      const more = beforeMore + (dropped.length - valid.length) + (names.length - out.dropped.length);
-      if (more) out.droppedMore = more;
-    }
-    // Layouts: never keep option lists or picks naming agency staff (agent of record, producer codes).
-    if (out.type === 'page_layout' && Array.isArray(out.fields)) {
-      out.fields = out.fields.map((f) => (/agent|producer/i.test(f?.label ?? '') ? { ...f, options: undefined, selected: undefined } : f));
-    }
-    out.agent ??= agent ?? null;
-    return { event: out };
-  }
-
-  function store(events) {
-    const receivedAt = new Date().toISOString();
-    const file = path.join(eventsDir, `${receivedAt.slice(0, 10)}.jsonl`);
-    const lines = events.map((e) => JSON.stringify({ ...e, receivedAt })).join('\n');
-    if (!lines) return receivedAt;
-    // On the disk before the 200 (audit 2026-11-07, SRV-05): the extension deletes its copy on that
-    // answer, so a crash between the write and the disk would lose the events for good. A day's
-    // first upload creates its file, whose name is in the folder: the folder is flushed too, or the
-    // file could be gone after a crash (on Linux, where the server runs; Windows opens no folder).
-    // On every upload, not only the one that created the file: one whose folder flush failed was a
-    // 500, and its retry finds the file there already (the review of #425).
-    const fd = fs.openSync(file, 'a');
-    try {
-      fs.appendFileSync(fd, `${lines}\n`);
-      fs.fsyncSync(fd);
-    } finally { fs.closeSync(fd); }
-    if (process.platform !== 'win32') {
-      const dir = fs.openSync(eventsDir, 'r');
-      try { fs.fsyncSync(dir); } finally { fs.closeSync(dir); }
-    }
-    return receivedAt;
-  }
-
-  // Browsers may ask permission (CORS preflight) before an extension posts JSON. Only browser
-  // extensions get it, and with `extensionIds` (RATER_EXTENSION_IDS) only those Chrome extensions;
-  // web pages still can't send or read anything. Access from a page to a server on a private
-  // network is allowed only when the browser asks for it (a server on this computer), so a public
-  // server never says it (audit 2026-11-07, SRV-16).
-  const corsHeaders = (req) => {
-    const origin = String(req.headers.origin ?? '');
-    const m = origin.match(/^(chrome|moz)-extension:\/\/([a-z0-9-]+)$/i);
-    if (!m) return {};
-    if (extensionIds && !(m[1].toLowerCase() === 'chrome' && extensionIds.includes(m[2].toLowerCase()))) return {};
-    const privateNetwork = String(req.headers['access-control-request-private-network'] ?? '').toLowerCase() === 'true';
-    return {
-      'access-control-allow-origin': origin,
-      'access-control-allow-methods': 'POST, GET',
-      'access-control-allow-headers': 'content-type, authorization',
-      ...(privateNetwork ? { 'access-control-allow-private-network': 'true' } : {}),
-      'access-control-max-age': '600',
-      vary: 'origin',
-    };
-  };
-
-  const send = (res, status, body, headers = {}) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers });
-    res.end(JSON.stringify(body));
-  };
-
-  // Count only non-negative whole tokens reported by the provider.
-  const tokenCount = (value) => Number.isSafeInteger(value) && value >= 0 ? value : null;
-
-  // When usage is unavailable, the upper bound includes a token per byte of the
-  // request (four characters per token undercounted other scripts and punctuation,
-  // CodeRabbit on #375) plus framing. Luna also charges the full output bound.
-  const estimatedInput = (body) => Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS;
-
-  function lunaCost(usage, body) {
-    const input = tokenCount(usage?.input_tokens);
-    const output = tokenCount(usage?.output_tokens);
-    if (input === null || output === null) {
-      return { input: estimatedInput(body), output: body.max_output_tokens, estimated: true };
-    }
-    return { input, output, estimated: false };
-  }
-
-  function decisionsCost(usage, body) {
-    const input = tokenCount(usage?.input_tokens) ?? tokenCount(usage?.total_tokens);
-    return { input: input ?? estimatedInput(body), estimated: input === null };
-  }
-
-  // One UTC day per service. Only counts go to disk, never requests or responses.
-  // Retain each service's existing JSON keys and order across restarts (audit
-  // 2026-11-07, SRV-12). A failed write leaves the count in memory.
-  function dailyUsage(key, label, fields) {
-    const dir = path.join(dataDir, key);
-    const file = (day) => path.join(dir, `${day}.json`);
-    let current;
-
-    function today() {
-      const day = new Date().toISOString().slice(0, 10);
-      if (day === current?.day) return current;
-      let saved;
-      try {
-        saved = JSON.parse(fs.readFileSync(file(day), 'utf8'));
-      } catch (error) {
-        if (error?.code !== 'ENOENT') {
-          logLine({
-            msg: `${label} usage for ${day} unreadable (${error?.name ?? 'error'}): counting from 0`,
-            [key]: 'usage unreadable', day, error: error?.name ?? 'error',
-          }, 'error');
-        }
-      }
-      current = { day };
-      for (const field of fields) current[field] = tokenCount(saved?.[field]) ?? 0;
-      return current;
-    }
-
-    function save() {
-      try {
-        fs.mkdirSync(dir, { recursive: true });
-        const target = file(current.day);
-        const tmp = `${target}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify(current));
-        fs.renameSync(tmp, target);
-      } catch (error) {
-        logLine({
-          msg: `${label} usage not saved: the count goes on in memory`,
-          [key]: 'usage not saved', error: error?.name ?? 'error',
-        }, 'error');
-      }
-    }
-
-    return { today, save };
-  }
-
-  const lunaProxy = {
-    key: 'luna',
-    label: 'Luna',
-    provider: 'OpenAI',
-    url: openaiUrl,
-    timeoutMs: lunaTimeoutMs,
-    limit: lunaDailyLimit,
-    budget: lunaDailyTokens,
-    validate: lunaRequestError,
-    errorCode: /^[a-z0-9_]{1,40}$/,
-    cost: lunaCost,
-    usage: dailyUsage('luna', 'Luna', ['requests', 'inputTokens', 'outputTokens', 'estimated']),
-  };
-  const decisionsProxy = {
-    key: 'decisions',
-    label: 'Decisions',
-    provider: 'OpenAI Decisions',
-    url: decisionsUrl,
-    timeoutMs: decisionsTimeoutMs,
-    limit: decisionsDailyLimit,
-    budget: decisionsDailyTokens,
-    validate: decisionsRequestError,
-    errorCode: /^[a-z0-9_]{1,40}$/i,
-    cost: decisionsCost,
-    usage: dailyUsage('decisions', 'Decisions', ['requests', 'inputTokens', 'estimated']),
-  };
-
-  async function askModel(service, body, done, res) {
-    const problem = service.validate(body);
-    if (problem) return done(400, { error: problem });
-    const { key, label, provider, usage, limit, budget } = service;
-    const totals = (day) => ({
-      requests: day.requests,
-      limit,
-      tokens: day.inputTokens + (day.outputTokens ?? 0),
-      budget,
-    });
-    const day = usage.today();
-    const counts = totals(day);
-    if (counts.requests >= limit || counts.tokens >= budget) {
-      res.setHeader('retry-after', '3600');
-      if (counts.requests >= limit) {
-        return done(429, { error: `daily ${label} limit reached` }, { [key]: 'limit', ...counts });
-      }
-      return done(429, { error: `daily ${label} token budget reached` }, { [key]: 'budget', ...counts });
-    }
-    // Counted before the call: a request OpenAI refuses or doesn't answer still counts.
-    day.requests++;
-    usage.save();
-
-    // The timeout includes reading the entire body, even after headers arrive (#416).
-    const signal = AbortSignal.timeout(service.timeoutMs);
-    const gaveUp = (error) => done(504, { error: `${provider} did not answer` }, {
-      [key]: 'no answer', error: error?.name ?? 'error',
-    });
-    let upstream;
-    try {
-      upstream = await fetchImpl(service.url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey}` },
-        body: JSON.stringify(body),
-        signal,
-      });
-    } catch (error) {
-      return gaveUp(error);
-    }
-
-    // An error body may echo private request data. Keep only a checked code
-    // and status. A refused server key or exhausted credit is TNI's to fix.
-    if (!upstream.ok) {
-      let code = '';
-      try {
-        const candidate = (await upstream.json())?.error?.code;
-        if (typeof candidate === 'string' && service.errorCode.test(candidate)) code = candidate;
-      } catch {
-        if (signal.aborted) return gaveUp(signal.reason);
-      }
-      const refused = [401, 403, 404].includes(upstream.status) || code === 'insufficient_quota';
-      const status = refused ? 424 : upstream.status;
-      const retry = upstream.headers.get('retry-after');
-      if (retry && status !== 424) res.setHeader('retry-after', retry);
-      return done(status, { error: `${provider} returned HTTP ${upstream.status}` }, {
-        [key]: 'upstream', upstream: upstream.status, ...(code ? { code } : {}),
-      });
-    }
-
-    let json;
-    try {
-      json = await upstream.json();
-    } catch {
-      if (signal.aborted) return gaveUp(signal.reason);
-      return done(502, { error: `${provider} sent an unreadable answer` }, { [key]: 'unreadable' });
-    }
-
-    // A request crossing midnight charges its tokens to the new UTC day.
-    const cost = service.cost(json?.usage, body);
-    const now = usage.today();
-    now.inputTokens += cost.input;
-    if (cost.output !== undefined) now.outputTokens += cost.output;
-    if (cost.estimated) now.estimated++;
-    usage.save();
-    done(200, json, {
-      [key]: 'answered', ...totals(now), in: cost.input,
-      ...(cost.output !== undefined ? { out: cost.output } : {}),
-      ...(cost.estimated ? { estimated: true } : {}),
-    });
-  }
-
+  const dashboard = createDashboardPages({
+    eventsDir,
+    dataDir,
+    dashboardToken,
+    dashboardCacheMs,
+    clock,
+    testIntakes,
+  });
+  const providers = createProviders({
+    dataDir,
+    openaiKey,
+    fetchImpl,
+    logLine,
+    openaiUrl,
+    lunaTimeoutMs,
+    lunaDailyLimit,
+    lunaDailyTokens,
+    decisionsUrl,
+    decisionsTimeoutMs,
+    decisionsDailyLimit,
+    decisionsDailyTokens,
+  });
   const handleAddress = createAddressHandler({
     apiKey: googleAddressKey,
     dailyLimit: addressDailyLimit,
@@ -1034,78 +280,25 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
   // server's own reason, numbers and names left out), stored with a field dropped, and when the
   // last was stored. Counts only, in memory: a restart starts them again (the day's Luna counts are
   // on the volume). Luna's and the disk's are read when asked.
-  const metrics = {
-    startedAt: new Date().toISOString(), requests: {}, exceptions: 0,
-    events: { accepted: 0, duplicates: 0, rejected: 0, withDropped: 0, lastStoredAt: null },
-    rejects: {},
-  };
-  const routeOf = (req) => { try { const p = new URL(req.url, 'http://x').pathname; return ROUTES.has(p) ? p : 'other'; } catch { return 'other'; } };
-  const countRequest = (route, status) => {
-    const byStatus = (metrics.requests[route] ??= {});
-    byStatus[status] = (byStatus[status] ?? 0) + 1;
-  };
-  const countReject = (error) => {
-    const k = reasonKey(error);
-    const key = Object.hasOwn(metrics.rejects, k) || Object.keys(metrics.rejects).length < MAX_REASONS ? k : 'other';
-    metrics.rejects[key] = (metrics.rejects[key] ?? 0) + 1;
-  };
-  const health = () => {
-    let freeMB = null;
-    try { freeMB = Math.round(freeSpace() / MB); } catch { /* unreadable: null */ }
-    const luna = openaiKey ? { ...lunaProxy.usage.today(), limit: lunaDailyLimit, budget: lunaDailyTokens } : null;
-    const decisions = openaiKey ? { ...decisionsProxy.usage.today(), limit: decisionsDailyLimit, budget: decisionsDailyTokens } : null;
-    return { ...metrics, uptimeS: Math.round((Date.now() - Date.parse(metrics.startedAt)) / 1000), disk: { freeMB, guardMB: Math.round(minFreeBytes / MB) }, luna, decisions };
-  };
-
-  // One request's exception is that request's 500, never the end of the server (audit 2026-11-07,
-  // SRV-01: a single request used to stop it for every agent). The log gets the error's name and
-  // where it was thrown, not its message.
-  // A 500 it answers is counted and logged with its status and time like any answer; one that came
-  // after the answer had begun (an export streaming out) only closes the connection.
-  const failed = (req, res, e) => {
-    const where = framesOf(e, 2);
-    const route = routeOf(req);
-    metrics.exceptions++;
-    const line = { msg: 'request failed', method: req.method, route, error: e?.name ?? 'error', ...(where ? { where } : {}) };
-    if (res.headersSent) {
-      logLine(line, 'error');
-      res.destroy();
-      return;
-    }
-    send(res, 500, { error: 'server error' }, corsHeaders(req));
-    countRequest(route, 500);
-    const started = arrived.get(res);
-    logLine({ ...line, status: 500, ...(started === undefined ? {} : { ms: Date.now() - started }) }, 'error');
-  };
-  // When each request arrived, for its 500's `ms`.
-  const arrived = new WeakMap();
-  // A request callback (sync or async) with that guard.
-  const guarded = (req, res, fn) => (...args) => {
-    try {
-      const out = fn(...args);
-      if (out && typeof out.catch === 'function') out.catch((e) => failed(req, res, e));
-    } catch (e) { failed(req, res, e); }
-  };
-
+  const { begin, guarded, health, metrics, countReject } = createResponder({
+    extensionIds,
+    freeSpace,
+    minFreeBytes,
+    providers,
+    modelsEnabled: !!openaiKey,
+  });
   return http.createServer((req, res) => guarded(req, res, respond)(req, res));
 
   function respond(req, res) {
-    const started = Date.now();
-    arrived.set(res, started);
-    const cors = corsHeaders(req);
-    const route = routeOf(req);
-    // Every answer is logged and counted once, with what it was about (`fields`).
-    const logged = (status, fields = {}) => {
-      countRequest(route, status);
-      logLine({ method: req.method, route, status, ms: Date.now() - started, ...fields }, status >= 500 ? 'error' : 'info');
-    };
-    const done = (status, body, fields = {}) => {
-      send(res, status, body, cors);
-      logged(status, fields);
-    };
+    const reply = begin(req, res);
+    const { cors, done, logged, readBody } = reply;
     // A request target that isn't a URL (GET http://[::1/) is the client's mistake, before any check.
     let url;
-    try { url = new URL(req.url, 'http://x'); } catch { return done(400, { error: 'bad request target' }); }
+    try {
+      url = new URL(req.url, 'http://x');
+    } catch {
+      return done(400, { error: 'bad request target' });
+    }
 
     if (req.method === 'OPTIONS') {
       if (!cors['access-control-allow-origin']) return done(403, { error: 'not allowed' });
@@ -1116,7 +309,10 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     }
     // Public privacy policy page (linked from the Chrome Web Store listing).
     if (req.method === 'GET' && url.pathname === '/privacy') {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' });
+      res.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'public, max-age=3600',
+      });
       res.end(fs.readFileSync(new URL('./privacy.html', import.meta.url)));
       logged(200);
       return;
@@ -1124,107 +320,60 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     // What the daily server check reads (scripts/lib/central.mjs: `server`) and the panel's "is it
     // there" probe need, for anyone; how many events are stored, for TNI only.
     if (req.method === 'GET' && url.pathname === '/v1/health') {
-      return done(200, { ok: true, server: SERVER_HASH, schema: SCHEMA_VERSION, ...(isAdmin(req) ? { events: seen.size, metrics: health() } : {}) });
+      return done(200, {
+        ok: true,
+        server: SERVER_HASH,
+        schema: SCHEMA_VERSION,
+        ...(isAdmin(req) ? { events: events.size(), metrics: health() } : {}),
+      });
     }
     // The maintainer's usage page: 404 when it is off, so the server says nothing of it.
     if (url.pathname === '/dashboard' || url.pathname === '/dashboard/sales') {
-      if (!dashboardOn) return done(404, { error: 'not found' });
-      if (req.method !== 'GET') return done(405, { error: 'use GET' });
-      if (!dashboardAuthorized(req)) {
-        res.setHeader('www-authenticate', 'Basic realm="Rater usage", charset="UTF-8"');
-        return done(401, { error: 'dashboard password required' });
-      }
-      // Which quoted clients bought (server/sales.mjs): the last push, drawn on each request.
-      if (url.pathname === '/dashboard/sales') {
-        let html;
-        try {
-          const push = readSales(dataDir);
-          html = renderSales(push ? summarizeSales(push) : null, { now: clock() });
-        } catch (e) {
-          return done(500, { error: 'could not build the sales page' }, { error: e?.name ?? 'error' });
-        }
-        res.writeHead(200, { ...PAGE_HEADERS });
-        res.end(html);
-        logged(200);
-        return;
-      }
-      const window = url.searchParams.get('window') ?? '7d';
-      if (!Object.hasOwn(WINDOWS, window)) return done(400, { error: `window must be ${Object.keys(WINDOWS).join(', ')}` });
-      const includeTests = url.searchParams.get('tests') === '1';
-      const now = clock();
-      const key = `${window}|${includeTests}`;
-      let page = dashboardPages.get(key);
-      if (!page || now - page.at >= dashboardCacheMs) {
-        // A page that can't be built is a 500, never an exception that stops the server.
-        try {
-          page = { at: now, html: renderDashboard(summarize(readRecent(Math.max(...Object.values(WINDOWS)) + 1, now), { now, window, includeTests, testIntakes })) };
-        } catch (e) {
-          return done(500, { error: 'could not build the dashboard' }, { error: e?.name ?? 'error' });
-        }
-        dashboardPages.set(key, page);
-      }
-      res.writeHead(200, { ...PAGE_HEADERS });
-      res.end(page.html);
-      logged(200, { window, tests: includeTests, cached: page.at !== now });
-      return;
+      return dashboard(req, res, url, reply);
     }
     // The warehouse's sales rows (npm run push-sales), for the admin only: kept whole or not at all.
     if (url.pathname === '/v1/sales') {
       if (req.method !== 'PUT') return done(405, { error: 'use PUT' });
       if (!isAdmin(req)) return done(401, { error: 'admin token required' });
-      if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return done(415, { error: 'send application/json' });
+      if (!/^application\/json\b/.test(req.headers['content-type'] ?? ''))
+        return done(415, { error: 'send application/json' });
       return readBody(MAX_SALES_BYTES, (body) => {
         const { push, error } = salesPushFrom(body, new Date(clock()).toISOString());
         if (error) return done(400, { error });
-        try { storeSales(dataDir, push); } catch (e) {
-          return done(500, { error: 'could not store sales' }, { error: e?.name ?? 'error', code: typeof e?.code === 'string' ? e.code : undefined });
+        try {
+          storeSales(dataDir, push);
+        } catch (e) {
+          return done(
+            500,
+            { error: 'could not store sales' },
+            { error: e?.name ?? 'error', code: typeof e?.code === 'string' ? e.code : undefined },
+          );
         }
         done(200, { rows: push.rows.length }, { rows: push.rows.length });
       });
     }
     if (req.method === 'GET' && (url.pathname === '/v1/days' || url.pathname === '/v1/export')) {
       if (!isAdmin(req)) return done(401, { error: 'admin token required' });
-      if (url.pathname === '/v1/days') {
-        return done(200, { days: dayFiles().map((f) => ({ day: f.slice(0, 10), bytes: fs.statSync(path.join(eventsDir, f)).size })) });
-      }
-      const since = url.searchParams.get('since') ?? '0000-00-00';
-      const until = url.searchParams.get('until') ?? '9999-99-99';
-      if (![since, until].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))) return done(400, { error: 'since/until must be YYYY-MM-DD' });
-      // Streamed one day file after another, never the whole history in memory (it reached 236 MB by
-      // 2026-12, and a client reading it as one string fails near 512 MB: scout review 2026-12-11),
-      // and gzipped for a client that accepts it. Each day is sent as it was when the export began
-      // (today's file grows meanwhile), and x-export-bytes says how much that is, so a client can
-      // tell an export cut off at a line's end from a whole one.
-      const days = dayFiles().filter((f) => f.slice(0, 10) >= since && f.slice(0, 10) <= until)
-        .map((f) => ({ file: path.join(eventsDir, f), bytes: fs.statSync(path.join(eventsDir, f)).size }));
-      const bytes = days.reduce((n, d) => n + d.bytes, 0);
-      const gzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
-      res.writeHead(200, {
-        'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-export-bytes': String(bytes), 'x-export-days': String(days.length),
-        ...(gzip ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : { 'content-length': String(bytes) }),
-      });
-      const body = Readable.from((async function* exportDays() {
-        for (const d of days) if (d.bytes > 0) yield* fs.createReadStream(d.file, { start: 0, end: d.bytes - 1 });
-      })());
-      /** @param {NodeJS.ErrnoException | null} err */
-      const sent = (err) => {
-        if (err) logLine({ method: req.method, route, status: 200, ms: Date.now() - started, since, until, error: err.code ?? err.name ?? 'error' }, 'error');
-        else logged(200, { since, until, days: days.length, bytes, gzip });
-      };
-      if (gzip) pipeline(body, zlib.createGzip(), res, sent);
-      else pipeline(body, res, sent);
-      return;
+      return exportDays(eventsDir, req, res, url, reply);
     }
-    if (url.pathname !== '/v1/events' && url.pathname !== '/v1/luna' && url.pathname !== '/v1/decisions' && url.pathname !== '/v1/address') return done(404, { error: 'not found' });
+    if (
+      url.pathname !== '/v1/events' &&
+      url.pathname !== '/v1/luna' &&
+      url.pathname !== '/v1/decisions' &&
+      url.pathname !== '/v1/address'
+    )
+      return done(404, { error: 'not found' });
     if (req.method !== 'POST') return done(405, { error: 'use POST' });
     if (!authorized(req)) return done(401, { error: 'missing or wrong token' });
-    if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return done(415, { error: 'send application/json' });
+    if (!/^application\/json\b/.test(req.headers['content-type'] ?? ''))
+      return done(415, { error: 'send application/json' });
     const luna = url.pathname === '/v1/luna';
     const decisions = url.pathname === '/v1/decisions';
     const address = url.pathname === '/v1/address';
     const proxy = luna || decisions || address;
     if (luna && !openaiKey) return done(501, { error: 'Luna is not set up on this server' });
-    if (decisions && !openaiKey) return done(501, { error: 'Decisions API is not set up on this server' });
+    if (decisions && !openaiKey)
+      return done(501, { error: 'Decisions API is not set up on this server' });
     if (address && !googleAddressKey) {
       res.writeHead(204, { 'cache-control': 'no-store', ...cors });
       res.end();
@@ -1232,20 +381,34 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       return;
     }
     // In bytes: UTF-8 takes up to 3 per character of the check's count (JSON's length).
-    const maxBody = luna ? LUNA_MAX_CHARS * 3 : decisions ? DECISIONS_MAX_CHARS * 3 : address ? ADDRESS_MAX_CHARS * 6 : MAX_BODY;
+    const maxBody = luna
+      ? LUNA_MAX_CHARS * 3
+      : decisions
+        ? DECISIONS_MAX_CHARS * 3
+        : address
+          ? ADDRESS_MAX_CHARS * 6
+          : MAX_BODY;
     // Uploads: at most so many requests and bytes from one address, and none while the disk is too
     // full. The extension keeps refused events queued (any answer but 200 and a receipt).
     const ip = clientIp(req);
     const tooMany = (wait, what) => {
       res.setHeader('retry-after', String(wait));
-      return done(429, { error: `too many uploads from this address (${what}); try again in ${wait} s` }, { limit: what, ip, wait });
+      return done(
+        429,
+        { error: `too many uploads from this address (${what}); try again in ${wait} s` },
+        { limit: what, ip, wait },
+      );
     };
     if (!luna && !address) {
       const wait = requestLimit(ip, 1);
       if (wait) return tooMany(wait, 'requests');
       if (!decisions && tooFull()) {
         res.setHeader('retry-after', '3600');
-        return done(507, { error: 'the server is out of space for uploads; the events stay queued' }, { disk: 'low' });
+        return done(
+          507,
+          { error: 'the server is out of space for uploads; the events stay queued' },
+          { disk: 'low' },
+        );
       }
     }
 
@@ -1256,65 +419,16 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       return false;
     }
 
-    readBody(maxBody, (body) => {
-      if (luna) return askModel(lunaProxy, body, done, res);
-      if (decisions) return askModel(decisionsProxy, body, done, res);
-      if (address) return handleAddress(body, done, res);
-      if (!Array.isArray(body?.events)) return done(400, { error: 'body.events must be an array' });
-      if (body.events.length > MAX_EVENTS_PER_REQUEST) return done(413, { error: `at most ${MAX_EVENTS_PER_REQUEST} events per request` });
-      // The request's agent, for events that don't name theirs: in the shape of an event's, or none.
-      const agent = typeof body.agent === 'string' && COMMON_SHAPES.agent(body.agent) ? body.agent : null;
-      const accepted = [];
-      const rejected = [];
-      let duplicates = 0;
-      for (const [i, raw] of body.events.entries()) {
-        const { event, error } = clean(raw, agent);
-        if (error) { rejected.push({ index: i, error }); continue; }
-        if (seen.has(event.id)) { duplicates++; continue; }
-        seen.add(event.id);
-        accepted.push(event);
-      }
-      let storedAt;
-      try {
-        storedAt = store(accepted);
-      } catch (e) {
-        for (const ev of accepted) seen.delete(ev.id);
-        return done(500, { error: 'could not store events' }, { error: e?.name ?? 'error', code: typeof e?.code === 'string' ? e.code : undefined });
-      }
-      const counted = metrics.events;
-      counted.accepted += accepted.length;
-      counted.duplicates += duplicates;
-      counted.rejected += rejected.length;
-      counted.withDropped += accepted.filter((e) => e.dropped).length;
-      if (accepted.length) counted.lastStoredAt = storedAt;
-      for (const r of rejected) countReject(r.error);
-      done(200, { accepted: accepted.length, duplicates, rejected }, { agent, accepted: accepted.length, duplicates, rejected: rejected.length });
-    }, proxy ? null : allowBytes);
-
-    // The byte bucket applies to event uploads only, before JSON parsing.
-    function readBody(limit, handle, allow = null) {
-      let size = 0;
-      const chunks = [];
-      req.on('data', guarded(req, res, (chunk) => {
-        size += chunk.length;
-        if (size > limit) {
-          done(413, { error: 'request too large' });
-          req.destroy();
-          return;
-        }
-        chunks.push(chunk);
-      }));
-      req.on('end', guarded(req, res, () => {
-        if (res.writableEnded || (allow && !allow(size))) return;
-        let body;
-        try {
-          body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        } catch {
-          return done(400, { error: 'body is not valid JSON' });
-        }
-        return handle(body);
-      }));
-    }
+    readBody(
+      maxBody,
+      (body) => {
+        if (luna) return providers.luna.ask(body, done, res);
+        if (decisions) return providers.decisions.ask(body, done, res);
+        if (address) return handleAddress(body, done, res);
+        return events.receive(body, done, metrics.events, countReject);
+      },
+      proxy ? null : allowBytes,
+    );
   }
 }
 
@@ -1333,23 +447,50 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const decisionsDailyLimit = decisionsDailyLimitFrom(process.env.RATER_DECISIONS_DAILY_LIMIT);
   const decisionsDailyTokens = decisionsDailyTokensFrom(process.env.RATER_DECISIONS_DAILY_TOKENS);
   const dashboardToken = process.env.RATER_DASHBOARD_TOKEN || '';
-  if (dashboardToken && dashboardToken.length < MIN_DASHBOARD_TOKEN) logLine({ msg: `RATER_DASHBOARD_TOKEN is shorter than ${MIN_DASHBOARD_TOKEN} characters: the dashboard stays off.` }, 'error');
+  if (dashboardToken && dashboardToken.length < MIN_DASHBOARD_TOKEN)
+    logLine(
+      {
+        msg: `RATER_DASHBOARD_TOKEN is shorter than ${MIN_DASHBOARD_TOKEN} characters: the dashboard stays off.`,
+      },
+      'error',
+    );
   const extensionIds = extensionIdsFrom(process.env.RATER_EXTENSION_IDS);
-  if (extensionIds && !extensionIds.length) logLine({ msg: 'RATER_EXTENSION_IDS has no extension id (32 letters a-p): no extension gets the browser preflight.' }, 'error');
+  if (extensionIds && !extensionIds.length)
+    logLine(
+      {
+        msg: 'RATER_EXTENSION_IDS has no extension id (32 letters a-p): no extension gets the browser preflight.',
+      },
+      'error',
+    );
   const googleAddressKey = process.env.GOOGLE_ADDRESS_KEY || '';
   const addressDailyLimit = addressDailyLimitFrom(process.env.RATER_ADDRESS_DAILY_LIMIT);
-  const server = createServer({ dataDir, token, adminToken: process.env.RATER_ADMIN_TOKEN || '', openaiKey: process.env.OPENAI_API_KEY || '', lunaDailyLimit, lunaDailyTokens,
-    decisionsDailyLimit, decisionsDailyTokens,
-    googleAddressKey, addressDailyLimit,
-    dashboardToken, testIntakes: testIntakesFrom(process.env.RATER_TEST_INTAKES),
-    clientIpHeader: process.env.RATER_CLIENT_IP_HEADER || '', minFreeBytes: minFreeBytesFrom(process.env.RATER_MIN_FREE_MB),
-    extensionIds });
+  const server = createServer({
+    dataDir,
+    token,
+    adminToken: process.env.RATER_ADMIN_TOKEN || '',
+    openaiKey: process.env.OPENAI_API_KEY || '',
+    lunaDailyLimit,
+    lunaDailyTokens,
+    decisionsDailyLimit,
+    decisionsDailyTokens,
+    googleAddressKey,
+    addressDailyLimit,
+    dashboardToken,
+    testIntakes: testIntakesFrom(process.env.RATER_TEST_INTAKES),
+    clientIpHeader: process.env.RATER_CLIENT_IP_HEADER || '',
+    minFreeBytes: minFreeBytesFrom(process.env.RATER_MIN_FREE_MB),
+    extensionIds,
+  });
   server.listen(port, host, () => {
     const addr = server.address();
     const boundPort = typeof addr === 'object' && addr ? addr.port : port;
-    logLine({ msg: `rater usage server on http://${host}:${boundPort}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)  (Decisions on, ${decisionsDailyLimit} requests and ${decisionsDailyTokens} tokens a day)` : ''}${googleAddressKey ? `  (Address on, ${addressDailyLimit} requests a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`, port: boundPort });
+    logLine({
+      msg: `rater usage server on http://${host}:${boundPort}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)  (Decisions on, ${decisionsDailyLimit} requests and ${decisionsDailyTokens} tokens a day)` : ''}${googleAddressKey ? `  (Address on, ${addressDailyLimit} requests a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`,
+      port: boundPort,
+    });
   });
-  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
+  for (const sig of ['SIGINT', 'SIGTERM'])
+    process.on(sig, () => server.close(() => process.exit(0)));
   // Anything outside a request's guard still stops the server, visibly: a timestamped log line and a
   // non-zero exit, so the platform restarts it.
   for (const kind of ['uncaughtException', 'unhandledRejection']) {

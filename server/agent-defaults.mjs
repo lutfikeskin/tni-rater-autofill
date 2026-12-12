@@ -1,9 +1,9 @@
 // Agents' own defaults: everything the collection server knows about
-// them, kept in this one module. index.mjs only plugs these exports in, at the places marked
-// "agent defaults" there.
+// them, kept in this one module. service/schema.mjs adds the fields and
+// service/sanitize.mjs checks their values.
 //
-// Removing the feature from the server: delete this file, its import and those marked lines in
-// index.mjs, its name in server/Dockerfile's COPY and in SERVER_HASH, and the "agent defaults"
+// Removing the feature from the server: delete this file, its imports and uses in
+// service/schema.mjs and service/sanitize.mjs, its name in server/Dockerfile's COPY and in SERVER_HASH, and the "agent defaults"
 // tests in test/server.test.mjs and test/consistency.test.mjs. Events already stored keep their
 // fields; a server without this module drops them from new events and names them in `dropped`.
 
