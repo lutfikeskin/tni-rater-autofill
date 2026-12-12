@@ -1,0 +1,8 @@
+path	baseline_code	current_code	baseline_tokens	current_tokens	scope
+scripts/amwins-mock.mjs	395	395	2742	2742	Frozen mock excluded on both sides
+scripts/geico-mock.mjs	1987	1988	16585	16593	Frozen mock excluded on both sides
+scripts/geico-pa-mock.mjs	850	850	6288	6288	Frozen mock excluded on both sides
+scripts/intake-mocks.mjs	540	540	5153	5153	Frozen mock excluded on both sides
+scripts/luna-mock.mjs	1320	1320	9434	9434	Frozen mock excluded on both sides
+scripts/progressive-pa-mock.mjs	514	514	3381	3381	Frozen mock excluded on both sides
+.agents/skills/verify-tni-rater/scripts/doctor.mjs	absent	149	absent	1259	Pre-existing untracked file included in local total

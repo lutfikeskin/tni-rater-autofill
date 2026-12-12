@@ -1,0 +1,615 @@
+file	old_code	current_code	code_change	old_tokens	current_tokens	token_change	purpose
+.claude/skills/verify-tni-rater/scripts/doctor.mjs	149	149	0	1259	1259	0	Check readiness for local verification
+background.js	43	43	0	386	386	0	Handle extension events and open the panel
+kit-globals.d.ts	6	6	0	37	37	0	Declare page script globals
+preview/index.html	109	109	0	517	517	0	Lay out the local preview
+preview/panel-shim.js	215	215	0	1774	1774	0	Emulate extension APIs for preview
+preview/preview.js	236	236	0	1999	1999	0	Launch preview with its sample page
+scripts/ai-cases.mjs	84	71	-13	777	631	-146	Export AI evaluation cases
+scripts/ai-eval.mjs	1119	329	-790	8610	2586	-6024	Run offline scoring or opted-in live evaluation
+scripts/ai-score.mjs	101	95	-6	928	783	-145	Print the assistant scorecard
+scripts/answer-key-sheet.mjs	93	93	0	888	888	0	Produce an offline answer review sheet
+scripts/bakeoff-score.mjs	113	113	0	1058	1058	0	Score saved bake-off runs
+scripts/benchmark.mjs	365	365	0	3182	3182	0	Benchmark rules against recorded answers
+scripts/bitrix-pull.mjs	41	33	-8	341	265	-76	Import deals for sales history
+scripts/build-layouts.mjs	28	28	0	273	273	0	Generate state and product layouts from captures
+scripts/captures.mjs	166	166	0	1668	1668	0	Inspect manual page captures
+scripts/concepts.mjs	18	18	0	161	161	0	Write the carrier concept matrix
+scripts/control-center-tui.mjs	79	79	0	561	561	0	Start the terminal control center
+scripts/control-center.mjs	192	243	51	1657	1967	310	Serve the control center locally
+scripts/control-center/actions.js	0	59	59	0	758	758	Render available operations and active command output
+scripts/control-center/analytics.js	0	283	283	0	1644	1644	Draw warehouse charts and metrics
+scripts/control-center/app.css	1479	166	-1313	5821	667	-5154	Compose control center styles
+scripts/control-center/app.js	1729	238	-1491	13770	1904	-11866	Manage browser navigation and refresh the control center
+scripts/control-center/charts.js	90	90	0	1220	1220	0	Draw control center charts
+scripts/control-center/display.js	0	100	100	0	835	835	Build escaped cards, tables and labels for reports
+scripts/control-center/format.js	0	60	60	0	674	674	Format elapsed times, money, percentages and step progress
+scripts/control-center/header.js	0	71	71	0	657	657	Display server health and warnings
+scripts/control-center/index.html	126	126	0	936	936	0	Lay out the control center
+scripts/control-center/lookup.js	0	196	196	0	1395	1395	Handle query submission, dropped PDFs and result navigation
+scripts/control-center/navigation.js	0	1	1	0	19	19	Hold the active control center view
+scripts/control-center/overview.js	0	128	128	0	1143	1143	Render the operations overview
+scripts/control-center/quote.js	0	183	183	0	1878	1878	Render the selected quote and its decisions
+scripts/control-center/sales.js	0	222	222	0	1354	1354	Display outcomes and CRM metrics
+scripts/control-center/server.js	0	100	100	0	956	956	Render server and CI health details
+scripts/control-center/snapshot.js	0	16	16	0	154	154	Fetch and retain the current local control center snapshot
+scripts/control-center/styles/actions.css	0	195	195	0	828	828	Style command controls and output
+scripts/control-center/styles/charts.css	0	239	239	0	878	878	Style charts and legends
+scripts/control-center/styles/indicators.css	0	251	251	0	943	943	Style status badges and metrics
+scripts/control-center/styles/lookup.css	0	218	218	0	892	892	Style search results and quote details
+scripts/control-center/styles/shell.css	0	393	393	0	1526	1526	Lay out the control center frame
+scripts/control-center/usage.js	0	142	142	0	1050	1050	Draw usage summaries
+scripts/coverage.mjs	93	93	0	1032	1032	0	Report gaps in carrier rule coverage
+scripts/daily-issue.mjs	102	102	0	694	694	0	Manage the daily review issue
+scripts/daily.mjs	54	54	0	507	507	0	Run a daily review locally
+scripts/deploy-server.mjs	61	61	0	522	522	0	Deploy the usage service from the default branch
+scripts/e2e.mjs	251	251	0	2401	2401	0	Replay recorded layouts for regression checks
+scripts/extension-e2e.mjs	1157	236	-921	9609	1807	-7802	Orchestrate a Chromium extension run
+scripts/find-intake.mjs	37	37	0	372	372	0	Find PDFs referenced by event fingerprints
+scripts/geico-fixture.mjs	1420	79	-1341	12478	656	-11822	Produce a sanitized GEICO fixture
+scripts/learn-rules.mjs	125	125	0	1294	1294	0	Report learned answers for review
+scripts/ledger.mjs	296	285	-11	2585	2441	-144	Run the weekly ledger command
+scripts/lib/agent-defaults.mjs	58	58	0	558	558	0	Interpret defaults in review reports
+scripts/lib/ai-cases.mjs	206	206	0	1781	1781	0	Prepare evaluation inputs from page reviews
+scripts/lib/ai-score.mjs	497	497	0	4797	4797	0	Calculate the assistant scorecard
+scripts/lib/answer-key-sheet.html	1067	330	-737	3328	1402	-1926	Present editable answers in an offline review page
+scripts/lib/answer-key.mjs	550	298	-252	5865	2962	-2903	Resolve answer key entries for review
+scripts/lib/benchmark.mjs	408	369	-39	3989	3661	-328	Compare replay answers with recorded evidence
+scripts/lib/bitrix.mjs	280	280	0	2510	2510	0	Retrieve and interpret Bitrix deals
+scripts/lib/carrier-reports.mjs	66	66	0	542	542	0	Interpret page reports across carriers
+scripts/lib/central.mjs	45	45	0	416	416	0	Resolve usage server connection settings
+scripts/lib/cli.mjs	0	31	31	0	206	206	Read valued options and validate usage log paths
+scripts/lib/concepts.mjs	63	63	0	575	575	0	Build a matrix of carrier concepts
+scripts/lib/conditions.mjs	185	185	0	1702	1702	0	Infer when questions appear from layouts
+scripts/lib/control-center/actions.mjs	269	269	0	1884	1884	0	Define available control center actions
+scripts/lib/control-center/analytics.mjs	419	419	0	983	983	0	Read warehouse analytics for the control center
+scripts/lib/control-center/center.mjs	173	177	4	1259	1286	27	Manage shared control center state
+scripts/lib/control-center/findings.mjs	207	207	0	1865	1865	0	Explain findings derived from control center metrics
+scripts/lib/control-center/github.mjs	116	116	0	643	643	0	Read repository status for the control center
+scripts/lib/control-center/live.mjs	141	141	0	1078	1078	0	Read current service status
+scripts/lib/control-center/lookup.mjs	260	262	2	1680	1707	27	Look up a quote from the control center
+scripts/lib/control-center/ops.mjs	121	120	-1	1121	1102	-19	Summarize recent agent activity
+scripts/lib/control-center/tui-view.mjs	1434	252	-1182	13068	2115	-10953	Compose the terminal view
+scripts/lib/control-center/tui/actions.mjs	0	130	130	0	1310	1310	Show ordered terminal actions and run status
+scripts/lib/control-center/tui/analytics.mjs	0	318	318	0	2604	2604	Render terminal analytics
+scripts/lib/control-center/tui/overview.mjs	0	172	172	0	1631	1631	Present the terminal overview
+scripts/lib/control-center/tui/primitives.mjs	0	175	175	0	1668	1668	Draw terminal text, colors, bars and cards
+scripts/lib/control-center/tui/server.mjs	0	172	172	0	1747	1747	Display terminal server status
+scripts/lib/control-center/tui/table.mjs	0	80	80	0	700	700	Fit table columns to available terminal space
+scripts/lib/control-center/tui/usage.mjs	0	121	121	0	1229	1229	Present terminal usage metrics
+scripts/lib/coverage.mjs	177	177	0	1705	1705	0	Assess coverage of observed questions
+scripts/lib/daily-alerts.mjs	0	115	115	0	1138	1138	Evaluate daily reporting alerts
+scripts/lib/daily-run.mjs	211	211	0	1606	1606	0	Coordinate local daily review steps
+scripts/lib/daily.mjs	389	276	-113	4057	2922	-1135	Assemble a daily review for a time window
+scripts/lib/deploy.mjs	51	51	0	410	410	0	Enforce deployment prerequisites
+scripts/lib/drift.mjs	248	248	0	2509	2509	0	Detect changes missed by other drift checks
+scripts/lib/events.mjs	88	71	-17	815	591	-224	Read event streams for review commands
+scripts/lib/extension-e2e/answers.mjs	0	126	126	0	900	900	Check answers in the running extension
+scripts/lib/extension-e2e/fill.mjs	0	230	230	0	1894	1894	Drive a quote through the panel
+scripts/lib/extension-e2e/popup.mjs	0	112	112	0	962	962	Verify popup behavior
+scripts/lib/extension-e2e/record.mjs	0	79	79	0	707	707	Start the recorded fill
+scripts/lib/extension-e2e/reports.mjs	0	125	125	0	916	916	Check resulting fill reports
+scripts/lib/extension-e2e/setup.mjs	0	191	191	0	1558	1558	Prepare the extension panel and intake
+scripts/lib/extension-e2e/shots.mjs	0	14	14	0	112	112	Capture paired browser screenshots
+scripts/lib/extension-e2e/usage.mjs	0	102	102	0	893	893	Verify uploaded usage events
+scripts/lib/extension-e2e/wait.mjs	0	54	54	0	436	436	Wait for the extension to settle and reach expected steps
+scripts/lib/final-answers.mjs	0	192	192	0	2040	2040	Reconstruct the final answer after changes
+scripts/lib/geico-fixture/build.mjs	0	379	379	0	3380	3380	Assemble the offline GEICO fixture
+scripts/lib/geico-fixture/check.mjs	0	99	99	0	1127	1127	Check generated fixture consistency
+scripts/lib/geico-fixture/fields.mjs	0	14	14	0	166	166	Identify form controls and their sections
+scripts/lib/geico-fixture/html.mjs	0	189	189	0	1682	1682	Parse, traverse and serialize captured HTML
+scripts/lib/geico-fixture/pages.mjs	0	50	50	0	198	198	Define expected fixture pages and variants
+scripts/lib/geico-fixture/privacy.mjs	0	173	173	0	1590	1590	Identify private values and report residuals
+scripts/lib/geico-fixture/scrub.mjs	0	320	320	0	2639	2639	Remove sensitive data from fixture markup
+scripts/lib/geico-fixture/views.mjs	0	171	171	0	1402	1402	Construct captured and missing page views
+scripts/lib/injected.mjs	0	30	30	0	265	265	Build unminified classic injections and source maps
+scripts/lib/intake-pdfs.mjs	34	34	0	267	267	0	Resolve local intake PDFs by fingerprint
+scripts/lib/key/entries.mjs	0	102	102	0	1168	1168	Parse answer keys and locate unit-specific cells
+scripts/lib/key/score.mjs	0	136	136	0	1423	1423	Compare actual answers with expected cells
+scripts/lib/kit.mjs	24	14	-10	272	125	-147	Route fixed page script requests to their build targets
+scripts/lib/layouts.mjs	365	365	0	3800	3800	0	Merge layout observations by carrier and state
+scripts/lib/learn.mjs	551	328	-223	5601	3198	-2403	Infer answer sources from usage events
+scripts/lib/ledger.mjs	729	161	-568	7110	1563	-5547	Assemble weekly ledger trends
+scripts/lib/ledger/builds.mjs	0	101	101	0	1000	1000	Identify builds and compare their history
+scripts/lib/ledger/parse.mjs	0	90	90	0	877	877	Parse the learning ledger and its entries
+scripts/lib/ledger/patterns.mjs	0	141	141	0	1508	1508	Match field scenarios and failure signatures
+scripts/lib/ledger/report.mjs	0	100	100	0	1023	1023	Write ledger results as Markdown
+scripts/lib/ledger/trends.mjs	0	149	149	0	1088	1088	Aggregate ledger metrics by week
+scripts/lib/logs-pull.mjs	89	89	0	643	643	0	Validate daily downloads before writing them atomically
+scripts/lib/package.mjs	222	223	1	1872	1892	20	Define extension packaging and build identity rules
+scripts/lib/privacy.mjs	22	22	0	152	152	0	Identify private material in capture data
+scripts/lib/proposals.mjs	578	167	-411	4613	1036	-3577	Coordinate proposed rules from learned evidence
+scripts/lib/proposals/decisions.mjs	0	180	180	0	1222	1222	Build and parse Decisions proposal exchanges
+scripts/lib/proposals/inputs.mjs	0	38	38	0	396	396	Select proposal evidence from intakes and answers
+scripts/lib/proposals/luna.mjs	0	114	114	0	996	996	Build and parse Luna proposal exchanges
+scripts/lib/proposals/markdown.mjs	0	71	71	0	815	815	Render the proposal report
+scripts/lib/recording.mjs	950	232	-718	9993	2354	-7639	Read developer recordings
+scripts/lib/recording/actions.mjs	0	210	210	0	2068	2068	Render action and wait details
+scripts/lib/recording/events.mjs	0	8	8	0	143	143	Classify recorded events
+scripts/lib/recording/format.mjs	0	61	61	0	555	555	Format timestamps, durations and field labels
+scripts/lib/recording/input.mjs	0	46	46	0	495	495	Load recordings and parse CLI arguments
+scripts/lib/recording/outcomes.mjs	0	129	129	0	1511	1511	Explain fill and assistant outcomes
+scripts/lib/recording/summary.mjs	0	54	54	0	488	488	Summarize one recording
+scripts/lib/recording/time.mjs	0	113	113	0	1311	1311	Aggregate step and wait durations
+scripts/lib/recording/timeline.mjs	0	102	102	0	1126	1126	Prepare ordered events for reporting
+scripts/lib/release.mjs	64	64	0	517	517	0	Locate the release commit and its changes
+scripts/lib/replay-server.mjs	70	71	1	608	609	1	Serve replay assets and rebuilt page scripts
+scripts/lib/review-questions.mjs	0	68	68	0	631	631	Group review observations by question
+scripts/lib/rules-fingerprint.mjs	17	17	0	209	209	0	Fingerprint rule inputs for the extension
+scripts/lib/sales-push.mjs	39	39	0	334	334	0	Prepare sales records for the usage service
+scripts/lib/session.mjs	144	144	0	1645	1645	0	Reconstruct a quote or problem report from events
+scripts/lib/sheet/draft.js	0	173	173	0	1333	1333	Persist answer review drafts
+scripts/lib/sheet/editor.js	0	116	116	0	971	971	Edit answer decisions
+scripts/lib/sheet/table.js	0	175	175	0	1458	1458	Render the review rows
+scripts/lib/sheet/theme.css	0	276	276	0	1048	1048	Style the standalone review sheet
+scripts/lib/signals.mjs	1169	64	-1105	11935	442	-11493	Combine weekly usage signals
+scripts/lib/signals/activity.mjs	0	174	174	0	2084	2084	Summarize usage and review activity
+scripts/lib/signals/funnel.mjs	0	120	120	0	1231	1231	Measure quote progression and outcomes
+scripts/lib/signals/gaps.mjs	0	124	124	0	1211	1211	Find recurring missed autofill opportunities
+scripts/lib/signals/keys.mjs	0	29	29	0	462	462	Group and mask event identifiers
+scripts/lib/signals/markdown.mjs	0	271	271	0	2226	2226	Render learning signals as Markdown
+scripts/lib/signals/numbers.mjs	0	114	114	0	1162	1162	Compute weekly measures
+scripts/lib/signals/reliability.mjs	0	112	112	0	1199	1199	Classify reliability events and restricted pages
+scripts/lib/signals/renames.mjs	0	105	105	0	982	982	Identify possible field renames for review
+scripts/lib/signals/test-sessions.mjs	0	90	90	0	973	973	Read test identifiers and identify excluded sessions
+scripts/lib/transitions.mjs	132	132	0	1543	1543	0	Compare successive layouts in one visit
+scripts/lib/warehouse-enrich.mjs	269	269	0	1566	1566	0	Enrich warehouse data with Decisions
+scripts/lib/warehouse.mjs	631	33	-598	4027	347	-3680	Build and persist the quoting warehouse
+scripts/lib/warehouse/rows.mjs	0	193	193	0	1797	1797	Convert events to warehouse table rows
+scripts/lib/warehouse/schema.mjs	0	380	380	0	1840	1840	Define warehouse tables and views
+scripts/lib/zip.mjs	19	19	0	172	172	0	Write cross-platform ZIP archives
+scripts/logs-pull.mjs	44	44	0	365	365	0	Download event logs
+scripts/logs-push.mjs	54	54	0	450	450	0	Upload existing log files
+scripts/package.mjs	115	137	22	1092	1247	155	Assemble extension packages and source maps
+scripts/recording.mjs	48	48	0	406	406	0	Report on one developer recording
+scripts/refactor-audit/measure.mjs	177	177	0	1438	1438	0	Measure formatted production source
+scripts/refactor-audit/suppressions.mjs	54	54	0	445	445	0	Count existing suppression patterns
+scripts/refactor-audit/surface.mjs	179	179	0	1484	1484	0	Snapshot the public interface
+scripts/refactor-audit/tokens.mjs	88	88	0	748	748	0	Tokenize source for the frozen measurement
+scripts/refresh-fixtures.mjs	34	34	0	265	265	0	Refresh Progressive replay layouts
+scripts/release-notes.mjs	56	56	0	448	448	0	Describe changes in a release
+scripts/replay.mjs	9	9	0	114	114	0	Start the replay server
+scripts/review.mjs	430	430	0	3883	3883	0	Run weekly usage review commands
+scripts/rule-proposals.mjs	100	92	-8	775	693	-82	Request proposed answers for review
+scripts/sales-push.mjs	55	47	-8	476	400	-76	Send warehouse sales to the service
+scripts/schema-gate.mjs	32	32	0	254	254	0	Verify service schema compatibility before release
+scripts/server-check.mjs	14	14	0	141	141	0	Check the deployed service version
+scripts/session.mjs	30	30	0	245	245	0	Inspect one session from the command line
+scripts/skill-drift.mjs	109	109	0	1144	1144	0	Check project guidance for drift
+scripts/summarize-usage.mjs	170	170	0	1620	1620	0	Summarize usage and follow-up items
+scripts/transitions.mjs	110	110	0	781	781	0	Report question visibility changes
+scripts/vendor.mjs	26	26	0	220	220	0	Prepare runtime libraries for the extension
+scripts/warehouse.mjs	106	94	-12	1026	882	-144	Build the local history database
+scripts/weekly-signals.mjs	98	82	-16	914	755	-159	Print weekly signals
+server/address.mjs	217	217	0	1654	1654	0	Standardize addresses for the service
+server/agent-defaults.mjs	33	33	0	269	269	0	Manage server-side agent defaults
+server/dashboard.mjs	695	289	-406	6478	2351	-4127	Assemble the usage dashboard
+server/index.mjs	1977	382	-1595	15111	2787	-12324	Start the usage service and dispatch requests
+server/privacy.html	144	144	0	1051	1051	0	Present the privacy policy
+server/sales.mjs	268	268	0	2559	2559	0	Render the sales dashboard
+server/service/ai-summary.mjs	0	122	122	0	1158	1158	Summarize assistant usage
+server/service/capacity.mjs	0	95	95	0	656	656	Enforce upload limits and available disk space
+server/service/export.mjs	0	61	61	0	544	544	Export requested days of usage data
+server/service/pages.mjs	0	97	97	0	664	664	Serve dashboard views
+server/service/provider.mjs	0	206	206	0	1399	1399	Relay provider requests with accounting and time limits
+server/service/reader.mjs	0	41	41	0	364	364	Read event archives by date
+server/service/requests.mjs	0	149	149	0	1139	1139	Validate provider configuration and request bodies
+server/service/respond.mjs	0	204	204	0	1385	1385	Construct HTTP responses and request logs
+server/service/sanitize.mjs	0	249	249	0	2428	2428	Clean incoming event fields and enforce size bounds
+server/service/schema.mjs	0	308	308	0	2404	2404	Define event fields and their validators
+server/service/sessions.mjs	0	41	41	0	454	454	Associate events with quotes and identify test sessions
+server/service/stats.mjs	0	243	243	0	2212	2212	Compute dashboard windows and totals
+server/service/store.mjs	0	95	95	0	725	725	Append events to the local store
+sidepanel/guide.html	324	324	0	1176	1176	0	Present the agent guide
+sidepanel/panel/agent-defaults/store.js	356	357	1	2698	2703	5	Store agent default profiles
+sidepanel/panel/agent-defaults/view.jsx	400	400	0	2777	2777	0	Render controls for editing personal defaults
+sidepanel/panel/ai-view.jsx	214	214	0	1449	1449	0	Render assistant suggestions
+sidepanel/panel/announce.js	25	25	0	193	193	0	Announce panel updates to screen readers
+sidepanel/panel/ask-focus.js	24	24	0	220	220	0	Manage focus for inline questions
+sidepanel/panel/assistant.js	1665	29	-1636	12058	91	-11967	Expose assistant actions to the panel
+sidepanel/panel/assistant/apply.js	0	1	1	0	7	7	Expose the guarded AI application action
+sidepanel/panel/assistant/approval.js	0	310	310	0	2464	2464	Apply a reviewed choice with cross-frame edit guards
+sidepanel/panel/assistant/cards.js	0	295	295	0	2212	2212	Render suggestions and their evidence
+sidepanel/panel/assistant/events.js	0	135	135	0	1169	1169	Prepare redacted assistant telemetry
+sidepanel/panel/assistant/guardian.js	0	88	88	0	577	577	Run the post-fill review
+sidepanel/panel/assistant/page.js	0	290	290	0	2022	2022	Coordinate per-page AI requests, checks and follow-up
+sidepanel/panel/assistant/pending.js	0	65	65	0	467	467	Identify and display pending decisions
+sidepanel/panel/assistant/requests.js	0	187	187	0	1287	1287	Handle intake reviews and edits to their inputs
+sidepanel/panel/assistant/reviews.js	0	318	318	0	2178	2178	Coordinate intake checks and selected corrections
+sidepanel/panel/board-view.jsx	122	122	0	1159	1159	0	Render carrier status cards
+sidepanel/panel/cards-view.jsx	125	125	0	931	931	0	Show the current page overview
+sidepanel/panel/checks-view.jsx	353	353	0	2381	2381	0	Render intake checks
+sidepanel/panel/client-view.jsx	281	281	0	1894	1894	0	Render the client header
+sidepanel/panel/coordinator.js	2585	455	-2130	19997	3225	-16772	Connect panel controllers to automatic fill and stop events
+sidepanel/panel/coordinator/board.js	0	68	68	0	551	551	Render quote page and tab status
+sidepanel/panel/coordinator/changes.js	0	79	79	0	606	606	Retire stale fills after edits
+sidepanel/panel/coordinator/continue.js	0	135	135	0	860	860	Describe Continue decisions
+sidepanel/panel/coordinator/dock.js	0	237	237	0	1828	1828	Render the fill controls and pause state
+sidepanel/panel/coordinator/evidence.js	0	105	105	0	822	822	Report fill results, timing and errors
+sidepanel/panel/coordinator/issue.js	0	22	22	0	86	86	Describe an issue to the agent
+sidepanel/panel/coordinator/layouts.js	0	311	311	0	2524	2524	Schedule layout captures after navigation or edits
+sidepanel/panel/coordinator/options.js	0	160	160	0	1203	1203	Resolve fill options and page identity
+sidepanel/panel/coordinator/premium.js	0	35	35	0	350	350	Track displayed premium evidence
+sidepanel/panel/coordinator/progress.js	0	152	152	0	1322	1322	Monitor and stop active fills
+sidepanel/panel/coordinator/queue.js	0	60	60	0	409	409	Schedule pending page and redraw fills
+sidepanel/panel/coordinator/reports.js	0	55	55	0	435	435	Store and select tab reports
+sidepanel/panel/coordinator/results.js	0	233	233	0	2321	2321	Remember the fill result and decide follow-up work
+sidepanel/panel/coordinator/sessions.js	0	41	41	0	305	305	Manage tab-scoped completion state
+sidepanel/panel/coordinator/site.js	0	244	244	0	1688	1688	Display carrier and state-specific notices
+sidepanel/panel/coordinator/sound.js	0	93	93	0	615	615	Handle completion and turn audio
+sidepanel/panel/coordinator/state.js	0	51	51	0	435	435	Read and inherit quote state
+sidepanel/panel/coordinator/steps.js	0	181	181	0	1502	1502	Render step status and completion feedback
+sidepanel/panel/coordinator/stop.js	0	91	91	0	616	616	Handle stopped pages and review mode
+sidepanel/panel/coordinator/views.js	0	39	39	0	378	378	Track the current view and problem context
+sidepanel/panel/core.js	1562	122	-1440	12369	764	-11605	Initialize the panel session and guard incoming work
+sidepanel/panel/core/completion.js	0	74	74	0	598	598	Restore completed reports
+sidepanel/panel/core/controls.js	0	9	9	0	87	87	Find panel controls and read switches
+sidepanel/panel/core/frames.js	0	72	72	0	532	532	Track readiness and frame timeouts
+sidepanel/panel/core/journal.js	0	142	142	0	1273	1273	Retain and restore work journals
+sidepanel/panel/core/origins.js	0	182	182	0	1490	1490	Check whether assistant answers still reflect their origins
+sidepanel/panel/core/pending.js	0	160	160	0	1234	1234	Validate cached and pending decision signatures
+sidepanel/panel/core/recovery.js	0	65	65	0	554	554	Recover from storage migration and report failures
+sidepanel/panel/core/report-store.js	0	71	71	0	541	541	Persist and remove saved reports
+sidepanel/panel/core/snapshots.js	0	126	126	0	902	902	Fingerprint assistant answers and field origins
+sidepanel/panel/core/state.js	0	153	153	0	818	818	Initialize shared panel state
+sidepanel/panel/core/storage.js	0	385	385	0	3452	3452	Adapt local and in-memory storage to panel records
+sidepanel/panel/decisions-assist.js	105	105	0	926	926	0	Connect the panel to Decisions assistance
+sidepanel/panel/details-view.jsx	175	175	0	1179	1179	0	Render intake answers and edits
+sidepanel/panel/dev-recording.js	407	409	2	3071	3081	10	Control developer recordings from the panel
+sidepanel/panel/env.js	9	9	0	103	103	0	Distinguish preview and extension contexts
+sidepanel/panel/feed-view.jsx	291	291	0	2109	2109	0	Show the tabbed page feed
+sidepanel/panel/file-drop.js	48	48	0	258	258	0	Accept an intake file from selection or drop
+sidepanel/panel/fill-checks.js	88	88	0	656	656	0	Check whether pending work still matches the displayed quote
+sidepanel/panel/fill-watch.js	39	39	0	234	234	0	Watch the active fill from the panel
+sidepanel/panel/fill.js	2160	46	-2114	17583	140	-17443	Expose manual fill actions
+sidepanel/panel/fill/actions.js	0	187	187	0	1511	1511	Handle report row actions
+sidepanel/panel/fill/answer.js	0	254	254	0	1720	1720	Save the agent's manual selection
+sidepanel/panel/fill/capture.js	0	148	148	0	1216	1216	Capture a page on demand or by shortcut
+sidepanel/panel/fill/dispatch.js	0	437	437	0	2568	2568	Run a manual fill and resume a held fill
+sidepanel/panel/fill/documents.js	0	33	33	0	269	269	Open a fill document and track continuation
+sidepanel/panel/fill/focus.js	0	49	49	0	446	446	Move focus between pending items
+sidepanel/panel/fill/follow.js	0	131	131	0	1018	1018	Coordinate required post-fill checks
+sidepanel/panel/fill/kit.js	0	144	144	0	1173	1173	Route page kit calls and recover stale frame targets
+sidepanel/panel/fill/live.js	0	264	264	0	2401	2401	Reconcile reported fields against the live page
+sidepanel/panel/fill/report.js	0	291	291	0	2754	2754	Render and extend a fill report
+sidepanel/panel/fill/rows.js	0	90	90	0	859	859	Render individual answers and report rows
+sidepanel/panel/fill/units.js	0	274	274	0	2555	2555	Match vehicle or driver list entries to active units
+sidepanel/panel/guardian.js	464	464	0	3582	3582	0	Coordinate panel quote review
+sidepanel/panel/help-link.jsx	23	23	0	95	95	0	Render contextual help links
+sidepanel/panel/home-view.jsx	40	40	0	343	343	0	Render the home screen
+sidepanel/panel/intake.js	464	361	-103	3475	2876	-599	Load an intake and manage switching clients
+sidepanel/panel/intake/profile.js	0	49	49	0	305	305	Schedule profile and settings telemetry
+sidepanel/panel/intake/save.js	0	34	34	0	265	265	Persist intake edits and held work
+sidepanel/panel/live-view.jsx	130	130	0	1093	1093	0	Render current activity
+sidepanel/panel/live.js	48	48	0	498	498	0	Manage live fill updates
+sidepanel/panel/messages.js	351	351	0	1821	1821	0	Define agent-facing messages by ID
+sidepanel/panel/notes-view.jsx	53	53	0	416	416	0	Render client notes
+sidepanel/panel/overlay-keys.js	38	38	0	295	295	0	Handle keyboard controls for overlays
+sidepanel/panel/panel-root.jsx	55	55	0	362	362	0	Mount React views in panel containers
+sidepanel/panel/pdf-sheet-view.jsx	197	197	0	1088	1088	0	Render the PDF sheet
+sidepanel/panel/pdf-view.js	538	167	-371	4098	928	-3170	Coordinate viewing an intake PDF
+sidepanel/panel/pdf/canvas.js	0	200	200	0	1846	1846	Draw, zoom and pan PDF pages
+sidepanel/panel/pdf/messages.js	0	13	13	0	84	84	Describe client and saved work state
+sidepanel/panel/pdf/session.js	0	73	73	0	571	571	Manage PDF bytes, document lifetime and tab opening
+sidepanel/panel/pdf/sheet.js	0	22	22	0	181	181	Open and close PDF and detail sheets
+sidepanel/panel/plan-for.js	17	17	0	115	115	0	Construct a plan from panel state
+sidepanel/panel/quote-owner.js	228	229	1	2027	2032	5	Associate quote tabs with their intake
+sidepanel/panel/quote-summary.js	369	369	0	3311	3311	0	Prepare the quote summary
+sidepanel/panel/rater-board.js	86	86	0	624	624	0	Assemble the client carrier board
+sidepanel/panel/record.js	644	49	-595	5460	114	-5346	Expose client record actions
+sidepanel/panel/record/client.js	0	389	389	0	3132	3132	Manage client edits and coordinate record views
+sidepanel/panel/record/details.js	0	123	123	0	959	959	Render record sections and empty states
+sidepanel/panel/record/field.js	0	39	39	0	281	281	Render editable record fields
+sidepanel/panel/record/navigation.js	0	150	150	0	1096	1096	Navigate record sections and settings
+sidepanel/panel/record/units.js	0	72	72	0	604	604	Manage unit selectors and release old forms
+sidepanel/panel/recording-line.jsx	0	77	77	0	494	494	Mount the recording status indicator
+sidepanel/panel/report-model.js	205	205	0	1938	1938	0	Decide what a page report should show
+sidepanel/panel/report-rows.js	193	193	0	1396	1396	0	Build ordered page report rows
+sidepanel/panel/report-view.jsx	400	400	0	2781	2781	0	Render page answers and outstanding items
+sidepanel/panel/review-groups.js	34	34	0	266	266	0	Group rows for review
+sidepanel/panel/review-view.jsx	8	8	0	38	38	0	Mount the legacy review screen
+sidepanel/panel/roving-focus.js	38	38	0	353	353	0	Manage keyboard navigation across grouped controls
+sidepanel/panel/rule-view.jsx	19	19	0	175	175	0	Render the header progress indicator
+sidepanel/panel/scope.js	206	206	0	1825	1825	0	Resolve the active page, form and unit
+sidepanel/panel/screen-view.jsx	135	135	0	1161	1161	0	Render the current screen heading
+sidepanel/panel/screen.js	48	48	0	238	238	0	Select the active panel screen
+sidepanel/panel/settings-inputs.jsx	0	42	42	0	344	344	Render reusable preference controls
+sidepanel/panel/settings-summary.js	13	13	0	78	78	0	Summarize active settings
+sidepanel/panel/settings-view.jsx	620	491	-129	3593	2702	-891	Render the settings screen
+sidepanel/panel/site-view.jsx	15	15	0	131	131	0	Render quote steps in the site strip
+sidepanel/panel/state-store.js	33	33	0	280	280	0	Maintain shared panel state
+sidepanel/panel/steps-view.jsx	250	250	0	1942	1942	0	Render the step tabs and action dock
+sidepanel/panel/summary-view.jsx	173	173	0	1239	1239	0	Render the quote summary
+sidepanel/panel/tab-mark.js	46	46	0	354	354	0	Update the quote tab badge
+sidepanel/panel/tab.js	291	292	1	2182	2187	5	Track the active tab
+sidepanel/panel/update-ready.js	50	50	0	361	361	0	Notify the agent of a ready update
+sidepanel/panel/usage-panel.js	312	199	-113	2298	1553	-745	Present usage and problem report controls
+sidepanel/panel/usage.js	499	299	-200	4083	2597	-1486	Record usage from panel events
+sidepanel/panel/usage/edits.js	0	126	126	0	961	961	Settle and report field changes
+sidepanel/panel/usage/settings.js	0	157	157	0	1142	1142	Connect usage and assistant settings to the panel
+sidepanel/panel/usage/steps.js	0	53	53	0	409	409	Track the current quote step
+sidepanel/panel/usage/watch.js	0	81	81	0	647	647	Attach and communicate with the recorder
+sidepanel/panel/whats-new.js	45	45	0	371	371	0	Announce version changes once
+sidepanel/panel/window.js	152	154	2	1241	1255	14	Switch between side panel and popup
+sidepanel/panel/wire.js	0	402	402	0	3026	3026	Connect panel actions to events and views
+sidepanel/recording.js	198	198	0	1515	1515	0	Store developer recordings
+sidepanel/sidepanel.css	4278	21	-4257	18699	63	-18636	Compose panel styles in cascade order
+sidepanel/sidepanel.html	224	224	0	1681	1681	0	Provide panel layout and mount points
+sidepanel/sidepanel.js	507	93	-414	3608	668	-2940	Start the panel and restore the session
+sidepanel/styles/access.css	0	93	93	0	329	329	Style API key and connection controls
+sidepanel/styles/answers.css	0	260	260	0	1041	1041	Style answer lists
+sidepanel/styles/assistant.css	0	169	169	0	689	689	Style assistant suggestions and decisions
+sidepanel/styles/base.css	0	263	263	0	1069	1069	Define the panel layout and common elements
+sidepanel/styles/board.css	0	180	180	0	734	734	Style the quote board
+sidepanel/styles/checks.css	0	341	341	0	1477	1477	Present review checks
+sidepanel/styles/client.css	0	279	279	0	1346	1346	Style intake and client inputs
+sidepanel/styles/defaults.css	0	163	163	0	646	646	Lay out agent defaults
+sidepanel/styles/details.css	0	180	180	0	830	830	Style expanded detail sheets
+sidepanel/styles/dock.css	0	268	268	0	1356	1356	Lay out docked actions
+sidepanel/styles/header.css	0	169	169	0	836	836	Style header navigation
+sidepanel/styles/home.css	0	107	107	0	423	423	Style the starting view
+sidepanel/styles/notices.css	0	143	143	0	579	579	Present notices and warnings
+sidepanel/styles/page.css	0	381	381	0	1670	1670	Style active page controls
+sidepanel/styles/pdf.css	0	178	178	0	768	768	Lay out the PDF viewer
+sidepanel/styles/responsive.css	0	103	103	0	336	336	Adjust panel layout for viewport size
+sidepanel/styles/rows.css	0	270	270	0	1109	1109	Style report rows and their actions
+sidepanel/styles/settings.css	0	205	205	0	823	823	Style preference forms
+sidepanel/styles/steps.css	0	219	219	0	1151	1151	Style the workflow step indicators
+sidepanel/styles/summary.css	0	156	156	0	601	601	Present summary sections
+sidepanel/styles/tokens.css	0	87	87	0	534	534	Define shared CSS values
+sidepanel/usage-log.js	453	450	-3	3669	3658	-11	Persist local usage and apply managed log settings
+src/agent-defaults/index.js	148	148	0	1501	1501	0	Expose agent default profiles
+src/agent-defaults/overlay.js	117	117	0	949	949	0	Apply eligible profile choices to a plan
+src/agent-defaults/registry.js	91	91	0	674	674	0	List standards an agent may override
+src/ai/common.js	423	468	45	3643	4090	447	Restrict AI inputs to relevant records and permitted fields
+src/ai/decisions.js	1415	200	-1215	9749	1354	-8395	Coordinate Decisions suggestions and reviews
+src/ai/decisions/answers.js	0	61	61	0	592	592	Look up validated Decisions answers and confidence
+src/ai/decisions/fields.js	0	227	227	0	1385	1385	Build field decision requests and prompt identifiers
+src/ai/decisions/names.js	0	84	84	0	504	504	Request and interpret driver name reviews
+src/ai/decisions/notes.js	0	225	225	0	1493	1493	Request and interpret intake notes reviews
+src/ai/decisions/policy.js	0	83	83	0	312	312	Define model, endpoint and policy limits
+src/ai/decisions/response.js	0	182	182	0	1246	1246	Parse rule choices and supporting evidence
+src/ai/decisions/transport.js	0	94	94	0	725	725	Send Decisions calls and handle proxy failures
+src/ai/decisions/verify.js	0	133	133	0	1028	1028	Request and parse verification of proposed choices
+src/ai/evaluation/compare.js	0	155	155	0	1278	1278	Compare model results and format the comparison
+src/ai/evaluation/pages.js	0	115	115	0	939	939	Run provider evaluation for one page
+src/ai/evaluation/results.js	0	33	33	0	218	218	Index evaluation cases, outcomes and usage
+src/ai/evaluation/reviews.js	0	222	222	0	1449	1449	Evaluate name and note review tasks
+src/ai/evaluation/scoring.js	0	265	265	0	1695	1695	Score choices, cost and calibration
+src/ai/guardian.js	533	152	-381	2969	1011	-1958	Review the whole quote for conflicts
+src/ai/guardian/checks.js	0	214	214	0	763	763	Select relevant coverage and contradiction checks
+src/ai/guardian/request.js	0	144	144	0	1103	1103	Build a bounded guardian payload
+src/ai/luna.js	1186	168	-1018	8554	1271	-7283	Coordinate bounded Luna choices
+src/ai/luna/names.js	0	70	70	0	569	569	Request and interpret driver name reviews
+src/ai/luna/notes.js	0	157	157	0	1204	1204	Request and interpret intake notes reviews
+src/ai/luna/request.js	0	141	141	0	904	904	Build Luna requests under model and context limits
+src/ai/luna/response.js	0	292	292	0	1952	1952	Parse responses and validate citations
+src/ai/luna/transport.js	0	122	122	0	835	835	Send model requests and account for usage
+src/ai/luna/verification.js	0	121	121	0	860	860	Group requests and build verification inputs
+src/ai/provider-http.js	0	66	66	0	434	434	Resolve endpoints and retry model HTTP calls
+src/ai/providers.js	94	94	0	705	705	0	Register provider capabilities and settings
+src/ai/review-names.js	0	33	33	0	257	257	Prepare shared driver name evidence
+src/ai/review-notes.js	0	64	64	0	559	559	Select shared notes and evidence for review
+src/ai/rulebook/amwins.js	216	216	0	739	739	0	Document TNI decisions for AmWINS
+src/ai/rulebook/geico-pa.js	169	169	0	481	481	0	Document TNI decisions for GEICO personal auto
+src/ai/rulebook/geico.js	216	216	0	694	694	0	Document TNI decisions for GEICO commercial auto
+src/ai/rulebook/general-pa.js	35	35	0	103	103	0	Document TNI personal auto standards
+src/ai/rulebook/general.js	115	115	0	331	331	0	Document shared TNI standards
+src/ai/rulebook/progressive-pa.js	206	206	0	599	599	0	Document TNI decisions for Progressive personal auto
+src/ai/rulebook/progressive.js	407	407	0	1298	1298	0	Document TNI decisions for Progressive commercial auto
+src/ai/tni-rules.js	24	24	0	214	214	0	Select rulebook entries for assistant requests
+src/answers/claims.js	9	9	0	75	75	0	Interpret claims and violations
+src/answers/classes.js	13	13	0	144	144	0	Determine business class
+src/answers/contact.js	9	9	0	63	63	0	Interpret contact numbers
+src/answers/courses.js	10	10	0	114	114	0	Interpret defensive driving course evidence
+src/answers/filings.js	34	34	0	340	340	0	Interpret federal filing selections
+src/answers/insurance.js	84	84	0	804	804	0	Interpret current insurance
+src/answers/normalize/boxes.js	0	328	328	0	1946	1946	Define form checkbox consistency checks
+src/answers/normalize/cargo.js	0	57	57	0	324	324	Read cargo limits and deductibles
+src/answers/normalize/drivers.js	0	137	137	0	1049	1049	Interpret driver entries and licensing evidence
+src/answers/normalize/edit.js	0	124	124	0	769	769	Parse edits and reconcile numeric fields
+src/answers/normalize/fields.js	0	95	95	0	329	329	Identify supported intake fields and missing forms
+src/answers/normalize/liability.js	0	44	44	0	384	384	Recognize non-trucking liability evidence and conflicts
+src/answers/normalize/ownership.js	0	81	81	0	630	630	Interpret ownership and claims information
+src/answers/normalize/policies.js	0	148	148	0	947	947	Read prior policy entries
+src/answers/normalize/prior.js	0	68	68	0	354	354	Check quoted and incomplete prior coverage
+src/answers/normalize/radius.js	0	61	61	0	534	534	Interpret operating radius and long haul answers
+src/answers/normalize/rederive.js	0	212	212	0	1733	1733	Recalculate answers affected by edits
+src/answers/normalize/row-checks.js	0	80	80	0	764	764	Generate driver and unit review items
+src/answers/normalize/tenure.js	0	126	126	0	1112	1112	Derive and check insurer tenure
+src/answers/normalize/units.js	0	78	78	0	583	583	Read vehicle and trailer rows
+src/answers/normalize/years.js	0	345	345	0	2642	2642	Derive years in business from intake evidence
+src/answers/owner.js	174	174	0	1468	1468	0	Resolve business owner information
+src/answers/state.js	2	2	0	43	43	0	Determine the relevant garaging state
+src/answers/vehicles.js	30	30	0	252	252	0	Resolve vehicle and trailer facts
+src/carriers.js	87	87	0	741	741	0	Register carrier configurations
+src/carriers/amwins.js	1362	118	-1244	8033	601	-7432	Compose AmWINS commercial rules
+src/carriers/amwins/applicant.js	0	278	278	0	1388	1388	Map applicant identity and contact fields
+src/carriers/amwins/business.js	0	10	10	0	108	108	Interpret the insured business and operation
+src/carriers/amwins/coverages.js	0	144	144	0	760	760	Map requested policy coverages
+src/carriers/amwins/disclosure.js	0	88	88	0	680	680	Choose disclosure answers and warnings
+src/carriers/amwins/drivers.js	0	87	87	0	718	718	Map driver rows
+src/carriers/amwins/filings.js	0	188	188	0	1318	1318	Apply filing rules
+src/carriers/amwins/insurance.js	0	84	84	0	620	620	Map current and previous insurance
+src/carriers/amwins/rows.js	0	35	35	0	262	262	Identify controls by section and unit
+src/carriers/amwins/standard-no.js	0	11	11	0	45	45	Construct documented standard negative answers
+src/carriers/amwins/underwriting.js	0	129	129	0	651	651	Assemble underwriting questions in form order
+src/carriers/amwins/vehicles.js	0	125	125	0	783	783	Map vehicles and validate VINs
+src/carriers/geico-pa.js	2024	136	-1888	12010	600	-11410	Compose GEICO personal auto rules
+src/carriers/geico-pa/actions.js	0	83	83	0	477	477	Declare personal auto page actions
+src/carriers/geico-pa/applicant.js	0	244	244	0	1126	1126	Map gateway and policyholder fields
+src/carriers/geico-pa/drivers.js	0	314	314	0	1690	1690	Choose driver education and employment options
+src/carriers/geico-pa/groups.js	0	23	23	0	125	125	Map group membership questions
+src/carriers/geico-pa/insurance.js	0	251	251	0	1726	1726	Select prior insurance terms and limits
+src/carriers/geico-pa/licensing.js	0	106	106	0	716	716	Calculate licensing history from driver evidence
+src/carriers/geico-pa/manual-choice.js	0	15	15	0	82	82	Identify choices that require the agent
+src/carriers/geico-pa/providers.js	0	162	162	0	661	661	Resolve insurer names to provider options
+src/carriers/geico-pa/quote-summary.js	0	177	177	0	1048	1048	Map quote summary coverage selections
+src/carriers/geico-pa/steps.js	0	14	14	0	86	86	Define page keys and vehicle and driver limits
+src/carriers/geico-pa/vehicles.js	0	238	238	0	1538	1538	Map vehicle ownership and mileage
+src/carriers/geico.js	2788	117	-2671	15899	542	-15357	Compose GEICO commercial rules
+src/carriers/geico/account.js	0	256	256	0	1255	1255	Map policyholder identity and account fields
+src/carriers/geico/actions.js	0	152	152	0	847	847	Declare commercial page actions
+src/carriers/geico/activation.js	0	30	30	0	166	166	Identify supported steps and quote boundaries
+src/carriers/geico/address.js	0	57	57	0	345	345	Resolve address components and missing-unit notes
+src/carriers/geico/business.js	0	246	246	0	1353	1353	Map business classification and DOT fields
+src/carriers/geico/cargo.js	0	171	171	0	1063	1063	Map cargo coverage questions
+src/carriers/geico/drivers.js	0	281	281	0	1763	1763	Check listed, missing and omitted drivers
+src/carriers/geico/equipment.js	0	56	56	0	518	518	Determine customization values and missing evidence
+src/carriers/geico/filings.js	0	51	51	0	571	571	Choose filing requirements and notes
+src/carriers/geico/gateway.js	0	62	62	0	277	277	Map the initial gateway questions
+src/carriers/geico/history.js	0	344	344	0	2081	2081	Interpret prior insurance and time with carrier
+src/carriers/geico/optional-coverages.js	0	211	211	0	1027	1027	Handle optional coverage cards and sections
+src/carriers/geico/protection.js	0	269	269	0	1541	1541	Map protection choices
+src/carriers/geico/questions.js	0	26	26	0	292	292	Provide common rule and evidence helpers
+src/carriers/geico/vehicle-coverages.js	0	112	112	0	660	660	Build coverage and customization rows
+src/carriers/geico/vehicles.js	0	390	390	0	2112	2112	Map each insured vehicle
+src/carriers/progressive-pa.js	1614	63	-1551	9791	317	-9474	Compose Progressive personal auto rules
+src/carriers/progressive-pa/actions.js	0	71	71	0	436	436	Declare personal auto page actions
+src/carriers/progressive-pa/controls.js	0	55	55	0	311	311	Define step constraints and common name fields
+src/carriers/progressive-pa/coverages.js	0	213	213	0	1257	1257	Map coverage and portfolio questions
+src/carriers/progressive-pa/details.js	0	222	222	0	1327	1327	Map additional policy details
+src/carriers/progressive-pa/drivers.js	0	329	329	0	2148	2148	Map driver rows
+src/carriers/progressive-pa/insured.js	0	153	153	0	776	776	Map named insured details
+src/carriers/progressive-pa/prior.js	0	64	64	0	577	577	Select prior liability and tenure bands
+src/carriers/progressive-pa/vehicles.js	0	271	271	0	1691	1691	Map vehicle and product questions
+src/carriers/progressive.js	3402	141	-3261	16266	674	-15592	Compose Progressive commercial rules
+src/carriers/progressive/actions.js	0	385	385	0	1804	1804	Declare commercial page actions
+src/carriers/progressive/active-devices.js	0	31	31	0	234	234	Map telematics and dashcam vendors
+src/carriers/progressive/add-driver.js	0	45	45	0	335	335	Map driver entry and claims questions
+src/carriers/progressive/add-vehicle.js	0	268	268	0	1059	1059	Map vehicle entry
+src/carriers/progressive/amounts.js	0	33	33	0	344	344	Select coverage amounts and deductible rows
+src/carriers/progressive/applicant.js	0	330	330	0	1353	1353	Map applicant and contact details
+src/carriers/progressive/attestations.js	0	23	23	0	159	159	Resolve explicit declarations and placard questions
+src/carriers/progressive/business.js	0	380	380	0	1393	1393	Map business fields
+src/carriers/progressive/cargo.js	0	15	15	0	136	136	Derive cargo and commodity answers
+src/carriers/progressive/classification.js	0	116	116	0	917	917	Select business type and classification search terms
+src/carriers/progressive/closing.js	0	164	164	0	605	605	Apply end-of-quote rules
+src/carriers/progressive/driver.js	0	164	164	0	689	689	Map existing driver questions
+src/carriers/progressive/filings.js	0	59	59	0	493	493	Resolve federal and state filing choices
+src/carriers/progressive/general-liability.js	0	18	18	0	169	169	Derive general liability limits and warnings
+src/carriers/progressive/insurance.js	0	29	29	0	194	194	Choose prior carrier and liability answers
+src/carriers/progressive/interchange.js	0	37	37	0	293	293	Derive trailer interchange values
+src/carriers/progressive/liability.js	0	222	222	0	1132	1132	Map liability choices
+src/carriers/progressive/operations.js	0	282	282	0	1118	1118	Map operating details
+src/carriers/progressive/optional.js	0	244	244	0	1076	1076	Map optional policy questions
+src/carriers/progressive/ownership.js	0	40	40	0	417	417	Determine unit location and ownership history
+src/carriers/progressive/pages.js	0	148	148	0	593	593	Restrict label matches to eligible pages
+src/carriers/progressive/readiness.js	0	32	32	0	318	318	Determine which rate and interchange questions apply
+src/carriers/progressive/tiles.js	0	42	42	0	312	312	Choose vehicle and trailer tiles
+src/carriers/progressive/trailer.js	0	125	125	0	475	475	Map trailer rows
+src/carriers/progressive/unit-coverages.js	0	167	167	0	746	746	Map physical damage and trailer coverage
+src/concepts.js	212	212	0	792	792	0	Map questions to insurance concepts
+src/content/carriers/amwins.js	18	18	0	140	140	0	Adapt AmWINS page controls
+src/content/carriers/geico-pa.js	415	415	0	2804	2804	0	Adapt GEICO personal auto controls
+src/content/carriers/geico.js	63	63	0	524	524	0	Adapt GEICO commercial controls
+src/content/carriers/progressive-pa.js	328	328	0	2703	2703	0	Adapt Progressive personal auto controls
+src/content/carriers/progressive.js	303	303	0	2592	2592	0	Adapt Progressive commercial controls
+src/content/field-key.js	66	66	0	586	586	0	Identify fields consistently across injected scripts
+src/content/page-press.js	28	28	0	210	210	0	Press approved GEICO controls in the page context
+src/content/recorder.js	873	478	-395	6895	3741	-3154	Install the recorder and emit usage observations
+src/content/recorder/controls.js	0	124	124	0	1129	1129	Resolve event targets and controls across shadow boundaries
+src/content/recorder/fields.js	0	198	198	0	1420	1420	Describe fields and snapshot their displayed answers
+src/content/recorder/page.js	0	77	77	0	591	591	Identify page, step, buttons, unit groups and alerts
+src/content/trace.js	759	333	-426	5448	2299	-3149	Install the developer trace and record page changes
+src/content/trace/interactions.js	0	219	219	0	1585	1585	Observe user input and navigation events
+src/content/trace/measurements.js	0	17	17	0	201	201	Normalize times, coordinates and viewport readings
+src/content/trace/mutations.js	0	211	211	0	1537	1537	Observe page changes and newly attached shadow trees
+src/fill-watch.js	38	38	0	266	266	0	Stop orphaned fills when the panel disappears
+src/intake-forms.js	36	36	0	300	300	0	Identify the intake form from PDF fields
+src/intake-source.js	127	127	0	1169	1169	0	Locate the source of a client answer
+src/intake.js	37	37	0	412	412	0	Extract intake PDF fields
+src/kept-work.js	57	57	0	666	666	0	Preserve agent corrections and checks
+src/kit/actions.js	220	220	0	2079	2079	0	Discover and safely press eligible page actions
+src/kit/adapter.js	362	362	0	2832	2832	0	Read carrier page identity and lifecycle signals
+src/kit/apply.js	344	344	0	2623	2599	-24	Coordinate applying an answer to a control
+src/kit/capture.js	256	256	0	1946	1946	0	Capture form layout for replay
+src/kit/cursor-actions.js	0	169	169	0	1623	1623	Execute planned helper actions
+src/kit/cursor-advance.js	0	150	150	0	1135	1135	Observe Continue and identify approved buttons
+src/kit/cursor-blockers.js	0	173	173	0	1625	1625	Detect unresolved conditions before continuing
+src/kit/cursor-eligibility.js	0	109	109	0	1082	1082	Decide whether a field may be answered
+src/kit/cursor-final-read.js	0	195	195	0	1768	1768	Read the settled page and remaining controls
+src/kit/cursor-judge.js	0	251	251	0	2019	2019	Evaluate whether another fill round is needed
+src/kit/cursor-outcome.js	0	141	141	0	1209	1209	Record the outcome of an answer
+src/kit/cursor-page.js	0	141	141	0	1051	1051	Monitor the current page and step
+src/kit/cursor-passes.js	0	282	282	0	2132	2132	Organize passes through eligible answers
+src/kit/cursor-preserve.js	0	117	117	0	936	936	Preserve existing answers and protected edits
+src/kit/cursor-reconcile.js	0	143	143	0	1398	1398	Reconcile planned results with the changed page
+src/kit/cursor-retention.js	0	183	183	0	1452	1452	Detect answers lost during recalculation
+src/kit/cursor-round.js	0	57	57	0	454	454	Read controls for a single fill round
+src/kit/cursor-rounds.js	0	341	341	0	2235	2235	Run successive rounds within the fill budget
+src/kit/cursor-run.js	0	217	217	0	1685	1685	Initialize per-fill state and limits
+src/kit/cursor-sections.js	0	168	168	0	1626	1626	Track answered and active sections
+src/kit/cursor-snapshots.js	0	162	162	0	1433	1433	Snapshot displayed answers for later comparison
+src/kit/cursor-units.js	0	77	77	0	804	804	Determine when a unit requires agent input
+src/kit/cursor-verify.js	0	114	114	0	980	980	Verify helper action results
+src/kit/cursor-write.js	0	56	56	0	430	430	Read back and settle field writes
+src/kit/cursor.js	3351	403	-2948	27361	2703	-24658	Manage fill execution, stop conditions and advance
+src/kit/dom-controls.js	0	188	188	0	1595	1595	Identify controls and field keys
+src/kit/dom-events.js	0	18	18	0	172	172	Set native values and dispatch change events
+src/kit/dom-labels.js	0	154	154	0	1490	1490	Associate controls with visible labels
+src/kit/dom-tree.js	0	92	92	0	864	864	Traverse the document, slots and shadow trees
+src/kit/dom-values.js	0	102	102	0	936	936	Read selected options, text and validation state
+src/kit/dom.js	625	94	-531	5776	858	-4918	Detect visible steps and page state
+src/kit/drivers/address.js	185	182	-3	1529	1482	-47	Apply addresses through carrier suggestions
+src/kit/drivers/select2.js	237	237	0	2104	2104	0	Drive Select2 controls
+src/kit/guard.js	191	191	0	1619	1619	0	Protect trusted user edits
+src/kit/locator-options.js	0	188	188	0	1924	1924	Match rule choices to available options
+src/kit/locator-rows.js	0	124	124	0	1161	1161	Match rules to repeated form rows
+src/kit/locator.js	583	273	-310	6290	2967	-3323	Locate controls for planned answers
+src/kit/marks.js	112	112	0	1011	1011	0	Mark affected controls on the page
+src/kit/pagekit.js	323	323	0	2039	2039	0	Install the page fill engine
+src/kit/rename-shape.js	16	16	0	164	164	0	Identify renamed field shapes
+src/kit/shadow.js	0	11	11	0	62	62	Resolve accessible shadow roots
+src/kit/text.js	48	34	-14	455	377	-78	Compare text and amount values
+src/kit/trace.js	54	54	0	555	555	0	Trace fill decisions and timing
+src/kit/units.js	259	259	0	2274	2274	0	Detect unit forms and match listed units
+src/kit/words.js	0	16	16	0	96	96	Normalize field and label text
+src/normalize.js	2157	237	-1920	15814	1781	-14033	Normalize commercial intake fields into a client record
+src/plan.js	627	388	-239	5544	3311	-2233	Construct a carrier fill plan
+src/plan/actions.js	0	87	87	0	933	933	Build helper action steps
+src/plan/evidence.js	0	51	51	0	445	445	Trace the record paths used by an answer
+src/plan/redaction.js	0	62	62	0	509	509	Select terms to redact
+src/plan/values.js	0	12	12	0	105	105	Associate client values with their indexed paths
+src/premium.js	66	66	0	579	579	0	Read quoted premiums
+src/product-parts.js	18	18	0	146	146	0	Resolve the product features needed by the panel
+src/products.js	10	10	0	85	85	0	Register supported insurance products
+src/products/personal-auto/answers.js	261	296	35	2617	2845	228	Interpret shared personal auto answers
+src/products/personal-auto/form.js	179	179	0	819	819	0	Describe the personal auto PDF form
+src/products/personal-auto/index.js	18	18	0	94	94	0	Expose the personal auto product
+src/products/personal-auto/read-drivers.js	0	242	242	0	1972	1972	Read drivers, licenses and discounts
+src/products/personal-auto/read-fields.js	0	15	15	0	239	239	Read personal auto form fields
+src/products/personal-auto/read-vehicles.js	0	199	199	0	1576	1576	Read personal auto vehicle entries
+src/products/personal-auto/read.js	560	107	-453	4473	780	-3693	Normalize personal auto form fields
+src/products/personal-auto/sections.js	233	233	0	891	891	0	Organize personal auto record fields into sections
+src/quote-state.js	26	26	0	282	282	0	Resolve the quote state
+src/rates.js	2	2	0	6	6	0	Detect out-of-date carrier rates
+src/recording.js	103	103	0	926	926	0	Define the portable recording format
+src/redaction.js	81	81	0	528	528	0	Redact client information
+src/resolution.js	51	51	0	303	303	0	Track how answers were resolved
+src/restricted.js	13	13	0	111	111	0	Identify actions reserved for the agent
+src/rules.js	223	223	0	805	805	0	Interpret generic field labels
+src/schema.js	248	248	0	1155	1155	0	Describe commercial record fields
+src/shared/address-merge.js	0	147	147	0	1138	1138	Merge standardized and original address components
+src/shared/address-parts.js	0	77	77	0	654	654	Parse street, unit and ZIP components
+src/shared/address-verify.js	37	37	0	286	286	0	Request address verification
+src/shared/address-words.js	0	64	64	0	159	159	Define street suffix and directional vocabulary
+src/shared/address.js	562	231	-331	3975	1930	-2045	Parse and standardize US address lines
+src/shared/parse.js	147	147	0	1354	1354	0	Parse scalar intake answers
+src/shared/record-paths.js	27	27	0	228	228	0	Traverse paths into client records
+src/standards.js	15	15	0	135	135	0	Provide TNI standard coverage answers
+src/states.js	53	53	0	211	211	0	Map US state codes and names
+src/storage-version.js	33	33	0	339	339	0	Manage extension storage versions
+src/tab-mark.js	157	157	0	1336	1336	0	Define quote tab badge behavior
+src/units.js	140	140	0	1636	1636	0	Choose which unit to add to a quote
+src/usage-schema.js	206	206	0	619	619	0	Define the usage event contract
+src/usage.js	721	421	-300	6401	3534	-2867	Assemble usage events and expose reporting functions
+src/usage/matching.js	0	52	52	0	539	539	Match text to intake values and redact sensitive terms
+src/usage/report.js	0	52	52	0	449	449	Explain waits and fill decisions
+src/usage/rules.js	0	143	143	0	438	438	List measured rule sources by carrier
+src/usage/summary.js	0	174	174	0	1811	1811	Compute intake identifiers and usage summaries
+src/util.js	262	262	0	2510	2510	0	Interpret free text in intake answers
+src/whats-new.js	102	102	0	416	416	0	Define agent-facing release announcements
+types.js	0	0	0	0	0	0	Declare shared extension types
+vite.config.js	111	112	1	646	645	-1	Configure the panel build and preview
+TOTAL	89056	89989	933	655098	662070	6972	Tracked production

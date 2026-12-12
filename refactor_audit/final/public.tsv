@@ -1,0 +1,1613 @@
+public_path	baseline_export	baseline_implementation	implementation	comparison
+scripts/ai-eval.mjs	DEFAULT_CASES_PATH	scripts/ai-eval.mjs	scripts/ai-eval.mjs	kind matches
+scripts/ai-eval.mjs	DEFAULT_NOTES_PATH	scripts/ai-eval.mjs	scripts/ai-eval.mjs	kind matches
+scripts/ai-eval.mjs	DEFAULT_NAMES_PATH	scripts/ai-eval.mjs	scripts/ai-eval.mjs	kind matches
+scripts/ai-eval.mjs	PROVIDERS	scripts/ai-eval.mjs	scripts/ai-eval.mjs	kind matches
+scripts/ai-eval.mjs	CALIBRATION_THRESHOLDS	scripts/ai-eval.mjs	src/ai/evaluation/scoring.js	kind matches
+scripts/ai-eval.mjs	DECISIONS_INPUT_COST_PER_MILLION_USD	scripts/ai-eval.mjs	src/ai/evaluation/scoring.js	kind matches
+scripts/ai-eval.mjs	DECISIONS_OUTPUT_COST_PER_MILLION_USD	scripts/ai-eval.mjs	src/ai/evaluation/scoring.js	kind matches
+scripts/ai-eval.mjs	readCases	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/ai-eval.mjs	providerItems	scripts/ai-eval.mjs	src/ai/evaluation/pages.js	parameters and defaults match
+scripts/ai-eval.mjs	providerContext	scripts/ai-eval.mjs	src/ai/evaluation/pages.js	parameters and defaults match
+scripts/ai-eval.mjs	safeLiveResult	scripts/ai-eval.mjs	src/ai/evaluation/pages.js	parameters and defaults match
+scripts/ai-eval.mjs	runProvider	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/ai-eval.mjs	runDecisionsProvider	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/ai-eval.mjs	estimateDecisionsCost	scripts/ai-eval.mjs	src/ai/evaluation/scoring.js	parameters and defaults match
+scripts/ai-eval.mjs	computeCalibration	scripts/ai-eval.mjs	src/ai/evaluation/scoring.js	parameters and defaults match
+scripts/ai-eval.mjs	scoreResult	scripts/ai-eval.mjs	src/ai/evaluation/scoring.js	parameters and defaults match
+scripts/ai-eval.mjs	readNotesCases	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/ai-eval.mjs	readNamesCases	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/ai-eval.mjs	runNotes	scripts/ai-eval.mjs	src/ai/evaluation/reviews.js	parameters and defaults match
+scripts/ai-eval.mjs	runNames	scripts/ai-eval.mjs	src/ai/evaluation/reviews.js	parameters and defaults match
+scripts/ai-eval.mjs	runDecisionsNotes	scripts/ai-eval.mjs	src/ai/evaluation/reviews.js	parameters and defaults match
+scripts/ai-eval.mjs	runDecisionsNames	scripts/ai-eval.mjs	src/ai/evaluation/reviews.js	parameters and defaults match
+scripts/ai-eval.mjs	scoreNotes	scripts/ai-eval.mjs	src/ai/evaluation/reviews.js	parameters and defaults match
+scripts/ai-eval.mjs	scoreNames	scripts/ai-eval.mjs	src/ai/evaluation/reviews.js	parameters and defaults match
+scripts/ai-eval.mjs	requestKey	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/ai-eval.mjs	savingCall	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/ai-eval.mjs	replayCall	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/ai-eval.mjs	compareProviders	scripts/ai-eval.mjs	src/ai/evaluation/compare.js	parameters and defaults match
+scripts/ai-eval.mjs	formatBakeoffTable	scripts/ai-eval.mjs	src/ai/evaluation/compare.js	parameters and defaults match
+scripts/ai-eval.mjs	parseArgs	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/ai-eval.mjs	main	scripts/ai-eval.mjs	scripts/ai-eval.mjs	parameters and defaults match
+scripts/bakeoff-score.mjs	score	scripts/bakeoff-score.mjs	scripts/bakeoff-score.mjs	parameters and defaults match
+scripts/captures.mjs	readCaptures	scripts/captures.mjs	scripts/captures.mjs	parameters and defaults match
+scripts/captures.mjs	captureStory	scripts/captures.mjs	scripts/captures.mjs	parameters and defaults match
+scripts/control-center.mjs	handler	scripts/control-center.mjs	scripts/control-center.mjs	parameters and defaults match
+scripts/control-center/charts.js	esc	scripts/control-center/charts.js	scripts/control-center/charts.js	parameters and defaults match
+scripts/control-center/charts.js	stackedColumns	scripts/control-center/charts.js	scripts/control-center/charts.js	parameters and defaults match
+scripts/control-center/charts.js	splitBar	scripts/control-center/charts.js	scripts/control-center/charts.js	parameters and defaults match
+scripts/control-center/charts.js	meter	scripts/control-center/charts.js	scripts/control-center/charts.js	parameters and defaults match
+scripts/control-center/charts.js	range	scripts/control-center/charts.js	scripts/control-center/charts.js	parameters and defaults match
+scripts/control-center/charts.js	sparkline	scripts/control-center/charts.js	scripts/control-center/charts.js	parameters and defaults match
+scripts/control-center/charts.js	heatmap	scripts/control-center/charts.js	scripts/control-center/charts.js	parameters and defaults match
+scripts/coverage.mjs	loadLayouts	scripts/coverage.mjs	scripts/coverage.mjs	parameters and defaults match
+scripts/coverage.mjs	report	scripts/coverage.mjs	scripts/coverage.mjs	parameters and defaults match
+scripts/geico-fixture.mjs	OUT	scripts/geico-fixture.mjs	scripts/geico-fixture.mjs	kind matches
+scripts/geico-fixture.mjs	FAKE	scripts/geico-fixture.mjs	scripts/lib/geico-fixture/privacy.mjs	kind matches
+scripts/geico-fixture.mjs	PREFILLS	scripts/geico-fixture.mjs	scripts/lib/geico-fixture/privacy.mjs	kind matches
+scripts/geico-fixture.mjs	build	scripts/geico-fixture.mjs	scripts/lib/geico-fixture/build.mjs	parameters and defaults match
+scripts/geico-fixture.mjs	TOKEN_PATTERNS	scripts/geico-fixture.mjs	scripts/lib/geico-fixture/privacy.mjs	kind matches
+scripts/geico-fixture.mjs	privacyFindings	scripts/geico-fixture.mjs	scripts/lib/geico-fixture/privacy.mjs	parameters and defaults match
+scripts/lib/agent-defaults.mjs	AGENT_DEFAULT_SOURCE	src/agent-defaults/overlay.js	src/agent-defaults/overlay.js	kind matches
+scripts/lib/agent-defaults.mjs	isOwnDefault	scripts/lib/agent-defaults.mjs	scripts/lib/agent-defaults.mjs	parameters and defaults match
+scripts/lib/agent-defaults.mjs	sessionDefaults	scripts/lib/agent-defaults.mjs	scripts/lib/agent-defaults.mjs	parameters and defaults match
+scripts/lib/agent-defaults.mjs	replayer	scripts/lib/agent-defaults.mjs	scripts/lib/agent-defaults.mjs	parameters and defaults match
+scripts/lib/agent-defaults.mjs	defaultSaid	scripts/lib/agent-defaults.mjs	scripts/lib/agent-defaults.mjs	parameters and defaults match
+scripts/lib/agent-defaults.mjs	defaultsInForce	scripts/lib/agent-defaults.mjs	scripts/lib/agent-defaults.mjs	parameters and defaults match
+scripts/lib/ai-cases.mjs	aiCases	scripts/lib/ai-cases.mjs	scripts/lib/ai-cases.mjs	parameters and defaults match
+scripts/lib/ai-cases.mjs	ENGINES	scripts/lib/ai-cases.mjs	scripts/lib/ai-cases.mjs	kind matches
+scripts/lib/ai-cases.mjs	crossCheckScore	scripts/lib/ai-cases.mjs	scripts/lib/ai-cases.mjs	parameters and defaults match
+scripts/lib/ai-cases.mjs	scoreCases	scripts/lib/ai-cases.mjs	scripts/lib/ai-cases.mjs	parameters and defaults match
+scripts/lib/ai-cases.mjs	withRules	scripts/lib/ai-cases.mjs	scripts/lib/ai-cases.mjs	parameters and defaults match
+scripts/lib/ai-score.mjs	PUT_IN	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	kind matches
+scripts/lib/ai-score.mjs	KEPT_OFF	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	kind matches
+scripts/lib/ai-score.mjs	sameChoice	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	parameters and defaults match
+scripts/lib/ai-score.mjs	wilson	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	parameters and defaults match
+scripts/lib/ai-score.mjs	outcomeIndex	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	parameters and defaults match
+scripts/lib/ai-score.mjs	aiScore	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	parameters and defaults match
+scripts/lib/ai-score.mjs	SIDE_REVIEWS	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	kind matches
+scripts/lib/ai-score.mjs	requestStats	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	parameters and defaults match
+scripts/lib/ai-score.mjs	summarize	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	parameters and defaults match
+scripts/lib/ai-score.mjs	compareScores	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	parameters and defaults match
+scripts/lib/ai-score.mjs	markdown	scripts/lib/ai-score.mjs	scripts/lib/ai-score.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	KEY_KIND	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	kind matches
+scripts/lib/answer-key.mjs	answerKind	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	byIdOnly	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	quotePage	scripts/lib/events.mjs	scripts/lib/events.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	keyable	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	readKey	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	unitName	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	unitPath	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	listPath	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	keyCells	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	keyEntry	scripts/lib/answer-key.mjs	scripts/lib/key/entries.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	wanted	scripts/lib/answer-key.mjs	scripts/lib/key/score.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	keyVerdict	scripts/lib/answer-key.mjs	scripts/lib/key/score.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	agentVerdict	scripts/lib/answer-key.mjs	scripts/lib/key/score.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	scoreCell	scripts/lib/answer-key.mjs	scripts/lib/key/score.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	RESULTS	scripts/lib/answer-key.mjs	scripts/lib/key/score.mjs	kind matches
+scripts/lib/answer-key.mjs	keyEntries	scripts/lib/answer-key.mjs	scripts/lib/key/score.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	scoreKey	scripts/lib/answer-key.mjs	scripts/lib/key/score.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	rightPercent	scripts/lib/answer-key.mjs	scripts/lib/key/score.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	keyByQuestion	scripts/lib/answer-key.mjs	scripts/lib/review-questions.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	compareKey	scripts/lib/answer-key.mjs	scripts/lib/key/score.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	sheetModel	scripts/lib/answer-key.mjs	scripts/lib/answer-key.mjs	parameters and defaults match
+scripts/lib/answer-key.mjs	sheetHtml	scripts/lib/answer-key.mjs	scripts/lib/answer-key.mjs	parameters and defaults match
+scripts/lib/benchmark.mjs	choiceVerdict	scripts/lib/benchmark.mjs	scripts/lib/benchmark.mjs	parameters and defaults match
+scripts/lib/benchmark.mjs	textVerdict	scripts/lib/benchmark.mjs	scripts/lib/benchmark.mjs	parameters and defaults match
+scripts/lib/benchmark.mjs	activeOf	scripts/lib/benchmark.mjs	scripts/lib/benchmark.mjs	parameters and defaults match
+scripts/lib/benchmark.mjs	shown	scripts/lib/benchmark.mjs	scripts/lib/benchmark.mjs	parameters and defaults match
+scripts/lib/benchmark.mjs	benchmark	scripts/lib/benchmark.mjs	scripts/lib/benchmark.mjs	parameters and defaults match
+scripts/lib/benchmark.mjs	summarize	scripts/lib/benchmark.mjs	scripts/lib/benchmark.mjs	parameters and defaults match
+scripts/lib/benchmark.mjs	byQuestion	scripts/lib/benchmark.mjs	scripts/lib/review-questions.mjs	parameters and defaults match
+scripts/lib/benchmark.mjs	CHANGES	scripts/lib/benchmark.mjs	scripts/lib/benchmark.mjs	kind matches
+scripts/lib/benchmark.mjs	changeKind	scripts/lib/benchmark.mjs	scripts/lib/benchmark.mjs	parameters and defaults match
+scripts/lib/benchmark.mjs	compareRuns	scripts/lib/benchmark.mjs	scripts/lib/benchmark.mjs	parameters and defaults match
+scripts/lib/bitrix.mjs	WEBHOOK_FILE	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	kind matches
+scripts/lib/bitrix.mjs	FIRST_SINCE	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	kind matches
+scripts/lib/bitrix.mjs	webhookUrl	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	parameters and defaults match
+scripts/lib/bitrix.mjs	bitrixClient	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	parameters and defaults match
+scripts/lib/bitrix.mjs	itemFieldName	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	parameters and defaults match
+scripts/lib/bitrix.mjs	intakeFields	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	parameters and defaults match
+scripts/lib/bitrix.mjs	emptyState	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	parameters and defaults match
+scripts/lib/bitrix.mjs	readBitrixState	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	parameters and defaults match
+scripts/lib/bitrix.mjs	writeBitrixState	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	parameters and defaults match
+scripts/lib/bitrix.mjs	pullBitrix	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	parameters and defaults match
+scripts/lib/bitrix.mjs	bitrixRows	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs	parameters and defaults match
+scripts/lib/carrier-reports.mjs	CARRIER_REPORTS	scripts/lib/carrier-reports.mjs	scripts/lib/carrier-reports.mjs	kind matches
+scripts/lib/carrier-reports.mjs	REPORT_KEYS	scripts/lib/carrier-reports.mjs	scripts/lib/carrier-reports.mjs	kind matches
+scripts/lib/carrier-reports.mjs	reportsOf	scripts/lib/carrier-reports.mjs	scripts/lib/carrier-reports.mjs	parameters and defaults match
+scripts/lib/carrier-reports.mjs	carrierRefusal	scripts/lib/carrier-reports.mjs	scripts/lib/carrier-reports.mjs	parameters and defaults match
+scripts/lib/central.mjs	CENTRAL_SERVER	scripts/lib/central.mjs	scripts/lib/central.mjs	kind matches
+scripts/lib/central.mjs	serverUrl	scripts/lib/central.mjs	scripts/lib/central.mjs	parameters and defaults match
+scripts/lib/central.mjs	uploadToken	scripts/lib/central.mjs	scripts/lib/central.mjs	parameters and defaults match
+scripts/lib/central.mjs	adminToken	scripts/lib/central.mjs	scripts/lib/central.mjs	parameters and defaults match
+scripts/lib/central.mjs	checkServer	scripts/lib/central.mjs	scripts/lib/central.mjs	parameters and defaults match
+scripts/lib/central.mjs	schemaGate	scripts/lib/central.mjs	scripts/lib/central.mjs	parameters and defaults match
+scripts/lib/concepts.mjs	questionId	scripts/lib/concepts.mjs	scripts/lib/concepts.mjs	parameters and defaults match
+scripts/lib/concepts.mjs	RULE_SETS	scripts/lib/concepts.mjs	scripts/lib/concepts.mjs	parameters and defaults match
+scripts/lib/concepts.mjs	conceptMatrix	scripts/lib/concepts.mjs	scripts/lib/concepts.mjs	parameters and defaults match
+scripts/lib/concepts.mjs	conceptMarkdown	scripts/lib/concepts.mjs	scripts/lib/concepts.mjs	parameters and defaults match
+scripts/lib/conditions.mjs	fieldId	scripts/lib/conditions.mjs	scripts/lib/conditions.mjs	parameters and defaults match
+scripts/lib/conditions.mjs	MIN_LAYOUTS	scripts/lib/conditions.mjs	scripts/lib/conditions.mjs	kind matches
+scripts/lib/conditions.mjs	inferShowWhen	scripts/lib/conditions.mjs	scripts/lib/conditions.mjs	parameters and defaults match
+scripts/lib/conditions.mjs	inferShowWhenByGroup	scripts/lib/conditions.mjs	scripts/lib/conditions.mjs	parameters and defaults match
+scripts/lib/control-center/actions.mjs	ACTIONS	scripts/lib/control-center/actions.mjs	scripts/lib/control-center/actions.mjs	kind matches
+scripts/lib/control-center/actions.mjs	actionRunner	scripts/lib/control-center/actions.mjs	scripts/lib/control-center/actions.mjs	parameters and defaults match
+scripts/lib/control-center/actions.mjs	actionList	scripts/lib/control-center/actions.mjs	scripts/lib/control-center/actions.mjs	parameters and defaults match
+scripts/lib/control-center/analytics.mjs	MIN_N	scripts/lib/control-center/analytics.mjs	scripts/lib/control-center/analytics.mjs	kind matches
+scripts/lib/control-center/analytics.mjs	ANALYTICS	scripts/lib/control-center/analytics.mjs	scripts/lib/control-center/analytics.mjs	kind matches
+scripts/lib/control-center/analytics.mjs	plain	scripts/lib/control-center/analytics.mjs	scripts/lib/control-center/analytics.mjs	parameters and defaults match
+scripts/lib/control-center/analytics.mjs	runAnalytics	scripts/lib/control-center/analytics.mjs	scripts/lib/control-center/analytics.mjs	parameters and defaults match
+scripts/lib/control-center/center.mjs	DEFAULT_TIME_ZONE	scripts/lib/control-center/center.mjs	scripts/lib/control-center/center.mjs	kind matches
+scripts/lib/control-center/center.mjs	centerOptions	scripts/lib/control-center/center.mjs	scripts/lib/control-center/center.mjs	parameters and defaults match
+scripts/lib/control-center/center.mjs	createCenter	scripts/lib/control-center/center.mjs	scripts/lib/control-center/center.mjs	parameters and defaults match
+scripts/lib/control-center/findings.mjs	carrierName	scripts/lib/control-center/findings.mjs	scripts/lib/control-center/findings.mjs	parameters and defaults match
+scripts/lib/control-center/findings.mjs	findings	scripts/lib/control-center/findings.mjs	scripts/lib/control-center/findings.mjs	parameters and defaults match
+scripts/lib/control-center/github.mjs	checksOf	scripts/lib/control-center/github.mjs	scripts/lib/control-center/github.mjs	parameters and defaults match
+scripts/lib/control-center/github.mjs	readGithub	scripts/lib/control-center/github.mjs	scripts/lib/control-center/github.mjs	parameters and defaults match
+scripts/lib/control-center/live.mjs	readLive	scripts/lib/control-center/live.mjs	scripts/lib/control-center/live.mjs	parameters and defaults match
+scripts/lib/control-center/live.mjs	liveHistory	scripts/lib/control-center/live.mjs	scripts/lib/control-center/live.mjs	parameters and defaults match
+scripts/lib/control-center/live.mjs	liveFacts	scripts/lib/control-center/live.mjs	scripts/lib/control-center/live.mjs	parameters and defaults match
+scripts/lib/control-center/lookup.mjs	queryKind	scripts/lib/control-center/lookup.mjs	scripts/lib/control-center/lookup.mjs	parameters and defaults match
+scripts/lib/control-center/lookup.mjs	isSessionId	scripts/lib/control-center/lookup.mjs	scripts/lib/control-center/lookup.mjs	parameters and defaults match
+scripts/lib/control-center/lookup.mjs	lookup	scripts/lib/control-center/lookup.mjs	scripts/lib/control-center/lookup.mjs	parameters and defaults match
+scripts/lib/control-center/lookup.mjs	quoteRecord	scripts/lib/control-center/lookup.mjs	scripts/lib/control-center/lookup.mjs	parameters and defaults match
+scripts/lib/control-center/ops.mjs	hourOf	scripts/lib/control-center/ops.mjs	scripts/lib/control-center/ops.mjs	parameters and defaults match
+scripts/lib/control-center/ops.mjs	opsSummary	scripts/lib/control-center/ops.mjs	scripts/lib/control-center/ops.mjs	parameters and defaults match
+scripts/lib/control-center/ops.mjs	opsReader	scripts/lib/control-center/ops.mjs	scripts/lib/control-center/ops.mjs	parameters and defaults match
+scripts/lib/control-center/tui-view.mjs	VIEWS	scripts/lib/control-center/tui-view.mjs	scripts/lib/control-center/tui-view.mjs	kind matches
+scripts/lib/control-center/tui-view.mjs	bigNumber	scripts/lib/control-center/tui-view.mjs	scripts/lib/control-center/tui/primitives.mjs	parameters and defaults match
+scripts/lib/control-center/tui-view.mjs	createScreen	scripts/lib/control-center/tui-view.mjs	scripts/lib/control-center/tui-view.mjs	parameters and defaults match
+scripts/lib/coverage.mjs	fieldStatus	scripts/lib/coverage.mjs	scripts/lib/coverage.mjs	parameters and defaults match
+scripts/lib/coverage.mjs	claimingRule	scripts/lib/coverage.mjs	scripts/lib/coverage.mjs	parameters and defaults match
+scripts/lib/coverage.mjs	coverage	scripts/lib/coverage.mjs	scripts/lib/coverage.mjs	parameters and defaults match
+scripts/lib/coverage.mjs	idsInHtml	scripts/lib/coverage.mjs	scripts/lib/coverage.mjs	parameters and defaults match
+scripts/lib/daily-run.mjs	refusal	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs	parameters and defaults match
+scripts/lib/daily-run.mjs	LOCK_MINUTES	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs	kind matches
+scripts/lib/daily-run.mjs	takeLock	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs	parameters and defaults match
+scripts/lib/daily-run.mjs	readState	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs	parameters and defaults match
+scripts/lib/daily-run.mjs	writeState	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs	parameters and defaults match
+scripts/lib/daily-run.mjs	pullStart	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs	parameters and defaults match
+scripts/lib/daily-run.mjs	fileTag	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs	parameters and defaults match
+scripts/lib/daily-run.mjs	runDaily	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs	parameters and defaults match
+scripts/lib/daily.mjs	receivedAt	scripts/lib/daily.mjs	server/service/reader.mjs	parameters and defaults match
+scripts/lib/daily.mjs	lastSuccess	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/daily.mjs	DOWNLOAD_STEP	scripts/lib/daily.mjs	scripts/lib/daily.mjs	kind matches
+scripts/lib/daily.mjs	windowStart	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/daily.mjs	questionId	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/daily.mjs	uncoveredQuestions	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/daily.mjs	QUIET_HOURS	scripts/lib/daily.mjs	scripts/lib/daily.mjs	kind matches
+scripts/lib/daily.mjs	lastReceipts	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/daily.mjs	quietStretch	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/daily.mjs	ALERTS	scripts/lib/daily.mjs	scripts/lib/daily-alerts.mjs	kind matches
+scripts/lib/daily.mjs	alerts	scripts/lib/daily.mjs	scripts/lib/daily-alerts.mjs	parameters and defaults match
+scripts/lib/daily.mjs	decide	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/daily.mjs	commentBody	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/daily.mjs	alertLines	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/daily.mjs	untrusted	scripts/lib/daily.mjs	scripts/lib/daily.mjs	parameters and defaults match
+scripts/lib/deploy.mjs	imageFiles	scripts/lib/deploy.mjs	scripts/lib/deploy.mjs	parameters and defaults match
+scripts/lib/deploy.mjs	dirtyFiles	scripts/lib/deploy.mjs	scripts/lib/deploy.mjs	parameters and defaults match
+scripts/lib/deploy.mjs	deployProblem	scripts/lib/deploy.mjs	scripts/lib/deploy.mjs	parameters and defaults match
+scripts/lib/deploy.mjs	waitForSame	scripts/lib/deploy.mjs	scripts/lib/deploy.mjs	parameters and defaults match
+scripts/lib/drift.mjs	DRIFT	scripts/lib/drift.mjs	scripts/lib/drift.mjs	kind matches
+scripts/lib/drift.mjs	fixedAnswer	scripts/lib/drift.mjs	scripts/lib/drift.mjs	parameters and defaults match
+scripts/lib/drift.mjs	optionFits	scripts/lib/drift.mjs	scripts/lib/drift.mjs	parameters and defaults match
+scripts/lib/drift.mjs	driftAlerts	scripts/lib/drift.mjs	scripts/lib/drift.mjs	parameters and defaults match
+scripts/lib/events.mjs	readEvents	scripts/lib/events.mjs	scripts/lib/events.mjs	parameters and defaults match
+scripts/lib/events.mjs	loadEvents	scripts/lib/events.mjs	scripts/lib/events.mjs	parameters and defaults match
+scripts/lib/events.mjs	isCarrierEvent	scripts/lib/events.mjs	server/service/sessions.mjs	parameters and defaults match
+scripts/lib/events.mjs	isPageLayout	scripts/lib/events.mjs	scripts/lib/events.mjs	parameters and defaults match
+scripts/lib/events.mjs	quoteSessions	scripts/lib/events.mjs	server/service/sessions.mjs	parameters and defaults match
+scripts/lib/events.mjs	sessionContexts	scripts/lib/events.mjs	scripts/lib/events.mjs	parameters and defaults match
+scripts/lib/events.mjs	quotePage	scripts/lib/events.mjs	scripts/lib/events.mjs	parameters and defaults match
+scripts/lib/intake-pdfs.mjs	readIntakes	scripts/lib/intake-pdfs.mjs	scripts/lib/intake-pdfs.mjs	parameters and defaults match
+scripts/lib/kit.mjs	KIT_ENTRY	scripts/lib/kit.mjs	scripts/lib/kit.mjs	kind matches
+scripts/lib/kit.mjs	KIT_OUTPUT	scripts/lib/kit.mjs	scripts/lib/kit.mjs	kind matches
+scripts/lib/kit.mjs	buildKit	scripts/lib/kit.mjs	scripts/lib/kit.mjs	parameters and defaults match
+scripts/lib/kit.mjs	kitCode	scripts/lib/kit.mjs	scripts/lib/kit.mjs	parameters and defaults match
+scripts/lib/layouts.mjs	STEPPED	scripts/lib/layouts.mjs	scripts/lib/layouts.mjs	kind matches
+scripts/lib/layouts.mjs	layoutStep	scripts/lib/layouts.mjs	scripts/lib/layouts.mjs	parameters and defaults match
+scripts/lib/layouts.mjs	ENTITY_PAGES	scripts/lib/layouts.mjs	scripts/lib/layouts.mjs	kind matches
+scripts/lib/layouts.mjs	layoutKey	scripts/lib/layouts.mjs	scripts/lib/layouts.mjs	parameters and defaults match
+scripts/lib/layouts.mjs	fieldIdentities	scripts/lib/layouts.mjs	scripts/lib/layouts.mjs	parameters and defaults match
+scripts/lib/layouts.mjs	buildLayouts	scripts/lib/layouts.mjs	scripts/lib/layouts.mjs	parameters and defaults match
+scripts/lib/learn.mjs	agentsOwn	scripts/lib/learn.mjs	scripts/lib/learn.mjs	parameters and defaults match
+scripts/lib/learn.mjs	questionOf	scripts/lib/learn.mjs	scripts/lib/final-answers.mjs	parameters and defaults match
+scripts/lib/learn.mjs	finalAnswers	scripts/lib/learn.mjs	scripts/lib/final-answers.mjs	parameters and defaults match
+scripts/lib/learn.mjs	newestRules	scripts/lib/learn.mjs	scripts/lib/learn.mjs	parameters and defaults match
+scripts/lib/learn.mjs	learn	scripts/lib/learn.mjs	scripts/lib/learn.mjs	parameters and defaults match
+scripts/lib/learn.mjs	decision	scripts/lib/learn.mjs	scripts/lib/learn.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	parseItemLine	scripts/lib/ledger.mjs	scripts/lib/ledger/parse.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	parseLedger	scripts/lib/ledger.mjs	scripts/lib/ledger/parse.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	unknownField	scripts/lib/ledger.mjs	scripts/lib/ledger/patterns.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	parsePattern	scripts/lib/ledger.mjs	scripts/lib/ledger/patterns.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	parseSignature	scripts/lib/ledger.mjs	scripts/lib/ledger/patterns.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	matches	scripts/lib/ledger.mjs	scripts/lib/ledger/patterns.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	scenarioOf	scripts/lib/ledger.mjs	scripts/lib/ledger/patterns.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	compareVersions	scripts/lib/ledger.mjs	scripts/lib/ledger/builds.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	fixOf	scripts/lib/ledger.mjs	scripts/lib/ledger/builds.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	buildContains	scripts/lib/ledger.mjs	scripts/lib/ledger/builds.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	buildKey	scripts/lib/ledger.mjs	scripts/lib/ledger/builds.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	buildName	scripts/lib/ledger.mjs	scripts/lib/ledger/builds.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	gitEnv	scripts/lib/ledger.mjs	scripts/lib/ledger/builds.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	gitReader	scripts/lib/ledger.mjs	scripts/lib/ledger/builds.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	judgePattern	scripts/lib/ledger.mjs	scripts/lib/ledger.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	combine	scripts/lib/ledger.mjs	scripts/lib/ledger.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	judgeItem	scripts/lib/ledger.mjs	scripts/lib/ledger.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	MIN_TREND_QUOTES	scripts/lib/ledger.mjs	scripts/lib/ledger/trends.mjs	kind matches
+scripts/lib/ledger.mjs	NUMBERS	scripts/lib/ledger.mjs	scripts/lib/ledger/trends.mjs	kind matches
+scripts/lib/ledger.mjs	cellNumber	scripts/lib/ledger.mjs	scripts/lib/ledger/trends.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	weeklyRows	scripts/lib/ledger.mjs	scripts/lib/ledger/trends.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	inPeriod	scripts/lib/ledger.mjs	scripts/lib/ledger.mjs	parameters and defaults match
+scripts/lib/ledger.mjs	markdown	scripts/lib/ledger.mjs	scripts/lib/ledger/report.mjs	parameters and defaults match
+scripts/lib/logs-pull.mjs	parseExport	scripts/lib/logs-pull.mjs	scripts/lib/logs-pull.mjs	parameters and defaults match
+scripts/lib/logs-pull.mjs	readExport	scripts/lib/logs-pull.mjs	scripts/lib/logs-pull.mjs	parameters and defaults match
+scripts/lib/logs-pull.mjs	writeDays	scripts/lib/logs-pull.mjs	scripts/lib/logs-pull.mjs	parameters and defaults match
+scripts/lib/package.mjs	STAMPED	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	buildId	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	stampBuild	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	PROVENANCE_FILE	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	stampProvenance	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	zipName	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	PACKAGED	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	mapsZipName	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	withoutMapUrl	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	VENDORED	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	packageOf	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	noticesPlugin	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	NOTICES_FILE	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	thirdPartyNotices	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	packagedCommit	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	provenancePlugin	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	RULES_FILE	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	stampRules	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	rulesOf	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	stampCarrierRules	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	carrierRulesOf	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	rulesPlugin	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	bundledPanelFile	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	kitSourceFile	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	DEV_KEY	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	DEV_EXTENSION_ID	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	devManifest	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	DEV_COMMANDS	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	LOCAL_PAGES_FILE	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	withoutLocalPages	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	LOCAL_HOST	scripts/lib/package.mjs	scripts/lib/package.mjs	kind matches
+scripts/lib/package.mjs	storeManifest	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/package.mjs	extensionId	scripts/lib/package.mjs	scripts/lib/package.mjs	parameters and defaults match
+scripts/lib/privacy.mjs	PII_PATTERNS	scripts/lib/privacy.mjs	scripts/lib/privacy.mjs	kind matches
+scripts/lib/privacy.mjs	findPii	scripts/lib/privacy.mjs	scripts/lib/privacy.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	KINDS	scripts/lib/proposals.mjs	scripts/lib/proposals/inputs.mjs	kind matches
+scripts/lib/proposals.mjs	PROPOSAL_PROVIDERS	scripts/lib/proposals.mjs	scripts/lib/proposals.mjs	kind matches
+scripts/lib/proposals.mjs	NONE	scripts/lib/proposals.mjs	scripts/lib/proposals/inputs.mjs	kind matches
+scripts/lib/proposals.mjs	MAX_EXPLANATION	scripts/lib/proposals.mjs	scripts/lib/proposals/luna.mjs	kind matches
+scripts/lib/proposals.mjs	intakeFields	scripts/lib/proposals.mjs	scripts/lib/proposals/inputs.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	proposalRequest	scripts/lib/proposals.mjs	scripts/lib/proposals/luna.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	parseProposal	scripts/lib/proposals.mjs	scripts/lib/proposals/luna.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	scoreProposal	scripts/lib/proposals.mjs	scripts/lib/proposals.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	proposeRules	scripts/lib/proposals.mjs	scripts/lib/proposals.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	decisionsProposalRequest	scripts/lib/proposals.mjs	scripts/lib/proposals/decisions.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	parseDecisionsProposal	scripts/lib/proposals.mjs	scripts/lib/proposals/decisions.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	proposeRulesWithDecisions	scripts/lib/proposals.mjs	scripts/lib/proposals.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	proposeRulesHybrid	scripts/lib/proposals.mjs	scripts/lib/proposals.mjs	parameters and defaults match
+scripts/lib/proposals.mjs	proposalsMarkdown	scripts/lib/proposals.mjs	scripts/lib/proposals/markdown.mjs	parameters and defaults match
+scripts/lib/recording.mjs	readRecording	scripts/lib/recording.mjs	scripts/lib/recording/input.mjs	parameters and defaults match
+scripts/lib/recording.mjs	cliArgs	scripts/lib/recording.mjs	scripts/lib/recording/input.mjs	parameters and defaults match
+scripts/lib/recording.mjs	recordingReport	scripts/lib/recording.mjs	scripts/lib/recording.mjs	parameters and defaults match
+scripts/lib/recording.mjs	recordingSummary	scripts/lib/recording.mjs	scripts/lib/recording.mjs	parameters and defaults match
+scripts/lib/recording.mjs	compareReport	scripts/lib/recording.mjs	scripts/lib/recording.mjs	parameters and defaults match
+scripts/lib/release.mjs	LOG_FORMAT	scripts/lib/release.mjs	scripts/lib/release.mjs	kind matches
+scripts/lib/release.mjs	parseLog	scripts/lib/release.mjs	scripts/lib/release.mjs	parameters and defaults match
+scripts/lib/release.mjs	prTitle	scripts/lib/release.mjs	scripts/lib/release.mjs	parameters and defaults match
+scripts/lib/release.mjs	releaseNotes	scripts/lib/release.mjs	scripts/lib/release.mjs	parameters and defaults match
+scripts/lib/release.mjs	broughtBy	scripts/lib/release.mjs	scripts/lib/release.mjs	parameters and defaults match
+scripts/lib/release.mjs	releaseOf	scripts/lib/release.mjs	scripts/lib/release.mjs	parameters and defaults match
+scripts/lib/replay-server.mjs	createReplayServer	scripts/lib/replay-server.mjs	scripts/lib/replay-server.mjs	parameters and defaults match
+scripts/lib/rules-fingerprint.mjs	codeOnly	scripts/lib/rules-fingerprint.mjs	scripts/lib/rules-fingerprint.mjs	parameters and defaults match
+scripts/lib/rules-fingerprint.mjs	rulesHash	scripts/lib/rules-fingerprint.mjs	scripts/lib/rules-fingerprint.mjs	parameters and defaults match
+scripts/lib/sales-push.mjs	salesRowsSql	scripts/lib/sales-push.mjs	scripts/lib/sales-push.mjs	parameters and defaults match
+scripts/lib/sales-push.mjs	toSalesPush	scripts/lib/sales-push.mjs	scripts/lib/sales-push.mjs	parameters and defaults match
+scripts/lib/session.mjs	problemJoin	scripts/lib/session.mjs	scripts/lib/session.mjs	parameters and defaults match
+scripts/lib/session.mjs	sessionCommand	scripts/lib/session.mjs	scripts/lib/session.mjs	parameters and defaults match
+scripts/lib/session.mjs	problemLines	scripts/lib/session.mjs	scripts/lib/session.mjs	parameters and defaults match
+scripts/lib/session.mjs	sessionTimeline	scripts/lib/session.mjs	scripts/lib/session.mjs	parameters and defaults match
+scripts/lib/session.mjs	sessionStory	scripts/lib/session.mjs	scripts/lib/session.mjs	parameters and defaults match
+scripts/lib/signals.mjs	mask	scripts/lib/signals.mjs	scripts/lib/signals/keys.mjs	parameters and defaults match
+scripts/lib/signals.mjs	RESTRICTED	scripts/lib/signals.mjs	scripts/lib/signals/reliability.mjs	kind matches
+scripts/lib/signals.mjs	TYPED_FROM_INTAKE_MIN_QUOTES	scripts/lib/signals.mjs	scripts/lib/signals/gaps.mjs	kind matches
+scripts/lib/signals.mjs	TYPED_FROM_INTAKE_MIN_SHARE	scripts/lib/signals.mjs	scripts/lib/signals/gaps.mjs	kind matches
+scripts/lib/signals.mjs	isRestricted	scripts/lib/signals.mjs	scripts/lib/signals/reliability.mjs	parameters and defaults match
+scripts/lib/signals.mjs	MIN_TEST_PREFIX	scripts/lib/signals.mjs	scripts/lib/signals/test-sessions.mjs	kind matches
+scripts/lib/signals.mjs	NO_TEST_LIST	scripts/lib/signals.mjs	scripts/lib/signals/test-sessions.mjs	kind matches
+scripts/lib/signals.mjs	readTestList	scripts/lib/signals.mjs	scripts/lib/signals/test-sessions.mjs	parameters and defaults match
+scripts/lib/signals.mjs	testSessionsOf	scripts/lib/signals.mjs	scripts/lib/signals/test-sessions.mjs	parameters and defaults match
+scripts/lib/signals.mjs	learnerTestRuns	scripts/lib/signals.mjs	scripts/lib/signals/test-sessions.mjs	parameters and defaults match
+scripts/lib/signals.mjs	quoteOutcomes	scripts/lib/signals.mjs	scripts/lib/signals/funnel.mjs	parameters and defaults match
+scripts/lib/signals.mjs	renamesToReview	scripts/lib/signals.mjs	scripts/lib/signals/renames.mjs	parameters and defaults match
+scripts/lib/signals.mjs	signals	scripts/lib/signals.mjs	scripts/lib/signals.mjs	parameters and defaults match
+scripts/lib/signals.mjs	markdown	scripts/lib/signals.mjs	scripts/lib/signals/markdown.mjs	parameters and defaults match
+scripts/lib/transitions.mjs	diff	scripts/lib/transitions.mjs	scripts/lib/transitions.mjs	parameters and defaults match
+scripts/lib/transitions.mjs	layoutTransitions	scripts/lib/transitions.mjs	scripts/lib/transitions.mjs	parameters and defaults match
+scripts/lib/transitions.mjs	summarizeTransitions	scripts/lib/transitions.mjs	scripts/lib/transitions.mjs	parameters and defaults match
+scripts/lib/warehouse-enrich.mjs	CARGO_SEGMENTS	scripts/lib/warehouse-enrich.mjs	scripts/lib/warehouse-enrich.mjs	kind matches
+scripts/lib/warehouse-enrich.mjs	RISK_TIER_RUBRIC	scripts/lib/warehouse-enrich.mjs	scripts/lib/warehouse-enrich.mjs	kind matches
+scripts/lib/warehouse-enrich.mjs	PROBLEM_ROOT_CAUSES	scripts/lib/warehouse-enrich.mjs	scripts/lib/warehouse-enrich.mjs	kind matches
+scripts/lib/warehouse-enrich.mjs	buildQuoteEnrichRequest	scripts/lib/warehouse-enrich.mjs	scripts/lib/warehouse-enrich.mjs	parameters and defaults match
+scripts/lib/warehouse-enrich.mjs	parseQuoteEnrichResponse	scripts/lib/warehouse-enrich.mjs	scripts/lib/warehouse-enrich.mjs	parameters and defaults match
+scripts/lib/warehouse-enrich.mjs	buildProblemEnrichRequest	scripts/lib/warehouse-enrich.mjs	scripts/lib/warehouse-enrich.mjs	parameters and defaults match
+scripts/lib/warehouse-enrich.mjs	parseProblemEnrichResponse	scripts/lib/warehouse-enrich.mjs	scripts/lib/warehouse-enrich.mjs	parameters and defaults match
+scripts/lib/warehouse-enrich.mjs	enrichWarehouseBatch	scripts/lib/warehouse-enrich.mjs	scripts/lib/warehouse-enrich.mjs	parameters and defaults match
+scripts/lib/warehouse.mjs	TABLES	scripts/lib/warehouse.mjs	scripts/lib/warehouse/schema.mjs	kind matches
+scripts/lib/warehouse.mjs	VIEWS	scripts/lib/warehouse.mjs	scripts/lib/warehouse/schema.mjs	kind matches
+scripts/lib/warehouse.mjs	schemaSql	scripts/lib/warehouse.mjs	scripts/lib/warehouse/schema.mjs	parameters and defaults match
+scripts/lib/warehouse.mjs	eventRows	scripts/lib/warehouse.mjs	scripts/lib/warehouse/rows.mjs	parameters and defaults match
+scripts/lib/warehouse.mjs	warehouseRows	scripts/lib/warehouse.mjs	scripts/lib/warehouse/rows.mjs	parameters and defaults match
+scripts/lib/warehouse.mjs	writeWarehouse	scripts/lib/warehouse.mjs	scripts/lib/warehouse.mjs	parameters and defaults match
+scripts/lib/zip.mjs	zipDirectory	scripts/lib/zip.mjs	scripts/lib/zip.mjs	parameters and defaults match
+scripts/skill-drift.mjs	listSkills	scripts/skill-drift.mjs	scripts/skill-drift.mjs	parameters and defaults match
+scripts/skill-drift.mjs	watchedBy	scripts/skill-drift.mjs	scripts/skill-drift.mjs	parameters and defaults match
+scripts/skill-drift.mjs	drift	scripts/skill-drift.mjs	scripts/skill-drift.mjs	parameters and defaults match
+scripts/skill-drift.mjs	removedNotes	scripts/skill-drift.mjs	scripts/skill-drift.mjs	parameters and defaults match
+scripts/skill-drift.mjs	acks	scripts/skill-drift.mjs	scripts/skill-drift.mjs	parameters and defaults match
+server/address.mjs	ADDRESS_MAX_CHARS	server/address.mjs	server/address.mjs	kind matches
+server/address.mjs	ADDRESS_TIMEOUT_MS	server/address.mjs	server/address.mjs	kind matches
+server/address.mjs	ADDRESS_DAILY_LIMIT	server/address.mjs	server/address.mjs	kind matches
+server/address.mjs	ADDRESS_CACHE_MAX	server/address.mjs	server/address.mjs	kind matches
+server/address.mjs	ADDRESS_CACHE_TTL_MS	server/address.mjs	server/address.mjs	kind matches
+server/address.mjs	GOOGLE_ADDRESS_URL	server/address.mjs	server/address.mjs	kind matches
+server/address.mjs	addressDailyLimitFrom	server/address.mjs	server/address.mjs	parameters and defaults match
+server/address.mjs	addressRequestError	server/address.mjs	server/address.mjs	parameters and defaults match
+server/address.mjs	parseGoogleValidationResponse	server/address.mjs	server/address.mjs	parameters and defaults match
+server/address.mjs	createAddressHandler	server/address.mjs	server/address.mjs	parameters and defaults match
+server/agent-defaults.mjs	AGENT_DEFAULT_SOURCE	server/agent-defaults.mjs	server/agent-defaults.mjs	kind matches
+server/agent-defaults.mjs	AGENT_DEFAULT_FIELDS	server/agent-defaults.mjs	server/agent-defaults.mjs	kind matches
+server/agent-defaults.mjs	AGENT_DEFAULT_RUN_FIELDS	server/agent-defaults.mjs	server/agent-defaults.mjs	kind matches
+server/agent-defaults.mjs	DEFAULTS_SHAPE	server/agent-defaults.mjs	server/agent-defaults.mjs	parameters and defaults match
+server/agent-defaults.mjs	cleanAgentDefaults	server/agent-defaults.mjs	server/agent-defaults.mjs	parameters and defaults match
+server/dashboard.mjs	WINDOWS	server/dashboard.mjs	server/service/stats.mjs	kind matches
+server/dashboard.mjs	MIN_DASHBOARD_TOKEN	server/dashboard.mjs	server/dashboard.mjs	kind matches
+server/dashboard.mjs	quoteSessions	server/dashboard.mjs	server/service/sessions.mjs	parameters and defaults match
+server/dashboard.mjs	testSessions	server/dashboard.mjs	server/service/stats.mjs	parameters and defaults match
+server/dashboard.mjs	testIntakesFrom	server/dashboard.mjs	server/service/stats.mjs	parameters and defaults match
+server/dashboard.mjs	prepare	server/dashboard.mjs	server/service/stats.mjs	parameters and defaults match
+server/dashboard.mjs	aiSummary	server/dashboard.mjs	server/service/ai-summary.mjs	parameters and defaults match
+server/dashboard.mjs	summarize	server/dashboard.mjs	server/service/stats.mjs	parameters and defaults match
+server/dashboard.mjs	eventReader	server/dashboard.mjs	server/service/reader.mjs	parameters and defaults match
+server/dashboard.mjs	renderDashboard	server/dashboard.mjs	server/dashboard.mjs	parameters and defaults match
+server/index.mjs	MAX_CONTEXT_BYTES	server/index.mjs	server/service/sanitize.mjs	kind matches
+server/index.mjs	SERVER_HASH	server/index.mjs	server/index.mjs	kind matches
+server/index.mjs	logLine	server/index.mjs	server/service/respond.mjs	parameters and defaults match
+server/index.mjs	UPLOAD_LIMITS	server/index.mjs	server/service/capacity.mjs	kind matches
+server/index.mjs	MIN_FREE_MB	server/index.mjs	server/service/capacity.mjs	kind matches
+server/index.mjs	minFreeBytesFrom	server/index.mjs	server/service/capacity.mjs	parameters and defaults match
+server/index.mjs	extensionIdsFrom	server/index.mjs	server/index.mjs	parameters and defaults match
+server/index.mjs	LUNA_MODEL	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	LUNA_MAX_CHARS	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	LUNA_TIMEOUT_MS	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	LUNA_DAILY_LIMIT	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	lunaDailyLimitFrom	server/index.mjs	server/service/requests.mjs	parameters and defaults match
+server/index.mjs	LUNA_DAILY_TOKENS	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	lunaDailyTokensFrom	server/index.mjs	server/service/requests.mjs	parameters and defaults match
+server/index.mjs	lunaRequestError	server/index.mjs	server/service/requests.mjs	parameters and defaults match
+server/index.mjs	DECISIONS_MODEL	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	DECISIONS_URL	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	DECISIONS_MAX_CHARS	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	DECISIONS_MAX_QUESTIONS	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	DECISIONS_MAX_OPTIONS	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	DECISIONS_MAX_SCORE_LEVELS	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	DECISIONS_TIMEOUT_MS	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	DECISIONS_DAILY_LIMIT	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	DECISIONS_DAILY_TOKENS	server/index.mjs	server/service/requests.mjs	kind matches
+server/index.mjs	decisionsDailyLimitFrom	server/index.mjs	server/service/requests.mjs	parameters and defaults match
+server/index.mjs	decisionsDailyTokensFrom	server/index.mjs	server/service/requests.mjs	parameters and defaults match
+server/index.mjs	decisionsRequestError	server/index.mjs	server/service/requests.mjs	parameters and defaults match
+server/index.mjs	startupError	server/index.mjs	server/index.mjs	parameters and defaults match
+server/index.mjs	COMMON	src/usage-schema.js	src/usage-schema.js	kind matches
+server/index.mjs	SCHEMA_VERSION	src/usage-schema.js	src/usage-schema.js	kind matches
+server/index.mjs	EVENT_FIELDS	server/index.mjs	server/service/schema.mjs	kind matches
+server/index.mjs	SUMMARY_SHAPE	server/index.mjs	server/service/schema.mjs	kind matches
+server/index.mjs	fillWaits	server/index.mjs	server/service/schema.mjs	parameters and defaults match
+server/index.mjs	ambiguousContinue	server/index.mjs	server/service/schema.mjs	parameters and defaults match
+server/index.mjs	RUN_FIELDS	server/index.mjs	server/service/schema.mjs	kind matches
+server/index.mjs	validTimeline	server/index.mjs	server/service/schema.mjs	parameters and defaults match
+server/index.mjs	COMMON_SHAPES	server/index.mjs	server/service/schema.mjs	kind matches
+server/index.mjs	FIELD_SOURCES	server/index.mjs	server/service/schema.mjs	kind matches
+server/index.mjs	ID_LIKE	src/usage-schema.js	src/usage-schema.js	kind matches
+server/index.mjs	LIMIT	src/usage-schema.js	src/usage-schema.js	kind matches
+server/index.mjs	PROFILE_UNITS	src/usage-schema.js	src/usage-schema.js	kind matches
+server/index.mjs	PROFILE	server/index.mjs	server/service/schema.mjs	kind matches
+server/index.mjs	createServer	server/index.mjs	server/index.mjs	parameters and defaults match
+server/sales.mjs	MAX_SALES_ROWS	server/sales.mjs	server/sales.mjs	kind matches
+server/sales.mjs	MAX_SALES_BYTES	server/sales.mjs	server/sales.mjs	kind matches
+server/sales.mjs	salesPushFrom	server/sales.mjs	server/sales.mjs	parameters and defaults match
+server/sales.mjs	storeSales	server/sales.mjs	server/sales.mjs	parameters and defaults match
+server/sales.mjs	readSales	server/sales.mjs	server/sales.mjs	parameters and defaults match
+server/sales.mjs	summarizeSales	server/sales.mjs	server/sales.mjs	parameters and defaults match
+server/sales.mjs	renderSales	server/sales.mjs	server/sales.mjs	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	defaultsShownFor	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	DEFAULTS_CARRIERS	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	kind matches
+sidepanel/panel/agent-defaults/store.js	loadDefaults	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	defaultsHold	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	quoteStarting	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	settingsDefaults	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	fillDefaultsHash	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	isOwnDefault	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	initialsChanged	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	onDefaultsAnswer	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	answerDefaults	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	refreshDefaults	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	setDefaultsShown	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/store.js	defaultsActs	sidepanel/panel/agent-defaults/store.js	sidepanel/panel/agent-defaults/store.js	parameters and defaults match
+sidepanel/panel/agent-defaults/view.jsx	TniDefaults	sidepanel/panel/agent-defaults/view.jsx	sidepanel/panel/agent-defaults/view.jsx	parameters and defaults match
+sidepanel/panel/agent-defaults/view.jsx	DefaultsChip	sidepanel/panel/agent-defaults/view.jsx	sidepanel/panel/agent-defaults/view.jsx	parameters and defaults match
+sidepanel/panel/agent-defaults/view.jsx	DefaultsDevSwitch	sidepanel/panel/agent-defaults/view.jsx	sidepanel/panel/agent-defaults/view.jsx	parameters and defaults match
+sidepanel/panel/ai-view.jsx	AiCard	sidepanel/panel/ai-view.jsx	sidepanel/panel/ai-view.jsx	parameters and defaults match
+sidepanel/panel/ai-view.jsx	AiHolder	sidepanel/panel/ai-view.jsx	sidepanel/panel/ai-view.jsx	parameters and defaults match
+sidepanel/panel/ai-view.jsx	GuardianCard	sidepanel/panel/ai-view.jsx	sidepanel/panel/ai-view.jsx	parameters and defaults match
+sidepanel/panel/ai-view.jsx	aiHolder	sidepanel/panel/ai-view.jsx	sidepanel/panel/ai-view.jsx	parameters and defaults match
+sidepanel/panel/ai-view.jsx	guardianHolder	sidepanel/panel/ai-view.jsx	sidepanel/panel/ai-view.jsx	parameters and defaults match
+sidepanel/panel/announce.js	ANNOUNCE_MS	sidepanel/panel/announce.js	sidepanel/panel/announce.js	kind matches
+sidepanel/panel/announce.js	announce	sidepanel/panel/announce.js	sidepanel/panel/announce.js	parameters and defaults match
+sidepanel/panel/announce.js	useAnnounce	sidepanel/panel/announce.js	sidepanel/panel/announce.js	parameters and defaults match
+sidepanel/panel/ask-focus.js	useAskFocus	sidepanel/panel/ask-focus.js	sidepanel/panel/ask-focus.js	parameters and defaults match
+sidepanel/panel/assistant.js	aiActs	sidepanel/panel/assistant.js	sidepanel/panel/assistant/requests.js	parameters and defaults match
+sidepanel/panel/assistant.js	aiDecisionEvent	sidepanel/panel/assistant.js	sidepanel/panel/assistant/events.js	parameters and defaults match
+sidepanel/panel/assistant.js	aiSettings	sidepanel/panel/assistant.js	sidepanel/panel/usage/settings.js	parameters and defaults match
+sidepanel/panel/assistant.js	applyCheckChoice	sidepanel/panel/assistant.js	sidepanel/panel/assistant/reviews.js	parameters and defaults match
+sidepanel/panel/assistant.js	claimsTextEdited	sidepanel/panel/assistant.js	sidepanel/panel/assistant/requests.js	parameters and defaults match
+sidepanel/panel/assistant.js	ntlAnswerEdited	sidepanel/panel/assistant.js	sidepanel/panel/assistant/requests.js	parameters and defaults match
+sidepanel/panel/assistant.js	ntlCargoEdited	sidepanel/panel/assistant.js	sidepanel/panel/assistant/requests.js	parameters and defaults match
+sidepanel/panel/assistant.js	ntlNotesItem	sidepanel/panel/assistant.js	sidepanel/panel/assistant/requests.js	parameters and defaults match
+sidepanel/panel/assistant.js	ntlPrimaryEdited	sidepanel/panel/assistant.js	sidepanel/panel/assistant/requests.js	parameters and defaults match
+sidepanel/panel/assistant.js	pendingAi	sidepanel/panel/assistant.js	sidepanel/panel/assistant/pending.js	parameters and defaults match
+sidepanel/panel/assistant.js	remarkAi	sidepanel/panel/assistant.js	sidepanel/panel/assistant/pending.js	parameters and defaults match
+sidepanel/panel/assistant.js	renderAiSettings	sidepanel/panel/assistant.js	sidepanel/panel/usage/settings.js	parameters and defaults match
+sidepanel/panel/assistant.js	reviewClaimsBox	sidepanel/panel/assistant.js	sidepanel/panel/assistant/reviews.js	parameters and defaults match
+sidepanel/panel/assistant.js	reviewDriverGender	sidepanel/panel/assistant.js	sidepanel/panel/assistant/reviews.js	parameters and defaults match
+sidepanel/panel/assistant.js	reviewIntake	sidepanel/panel/assistant.js	sidepanel/panel/assistant/reviews.js	parameters and defaults match
+sidepanel/panel/assistant.js	runAssist	sidepanel/panel/assistant.js	sidepanel/panel/assistant/page.js	parameters and defaults match
+sidepanel/panel/assistant.js	syncAiBanner	sidepanel/panel/assistant.js	sidepanel/panel/assistant/pending.js	parameters and defaults match
+sidepanel/panel/board-view.jsx	RaterBoard	sidepanel/panel/board-view.jsx	sidepanel/panel/board-view.jsx	parameters and defaults match
+sidepanel/panel/board-view.jsx	mountBoard	sidepanel/panel/board-view.jsx	sidepanel/panel/board-view.jsx	parameters and defaults match
+sidepanel/panel/board-view.jsx	summarySaid	sidepanel/panel/board-view.jsx	sidepanel/panel/board-view.jsx	parameters and defaults match
+sidepanel/panel/board-view.jsx	tabSaid	sidepanel/panel/board-view.jsx	sidepanel/panel/board-view.jsx	parameters and defaults match
+sidepanel/panel/cards-view.jsx	Cards	sidepanel/panel/cards-view.jsx	sidepanel/panel/cards-view.jsx	parameters and defaults match
+sidepanel/panel/cards-view.jsx	IssueCard	sidepanel/panel/cards-view.jsx	sidepanel/panel/cards-view.jsx	parameters and defaults match
+sidepanel/panel/cards-view.jsx	mountCards	sidepanel/panel/cards-view.jsx	sidepanel/panel/cards-view.jsx	parameters and defaults match
+sidepanel/panel/checks-view.jsx	CheckCard	sidepanel/panel/checks-view.jsx	sidepanel/panel/checks-view.jsx	parameters and defaults match
+sidepanel/panel/checks-view.jsx	Checks	sidepanel/panel/checks-view.jsx	sidepanel/panel/checks-view.jsx	parameters and defaults match
+sidepanel/panel/checks-view.jsx	FocusCheck	sidepanel/panel/checks-view.jsx	sidepanel/panel/checks-view.jsx	parameters and defaults match
+sidepanel/panel/checks-view.jsx	Pickers	sidepanel/panel/checks-view.jsx	sidepanel/panel/checks-view.jsx	parameters and defaults match
+sidepanel/panel/checks-view.jsx	mountChecks	sidepanel/panel/checks-view.jsx	sidepanel/panel/checks-view.jsx	parameters and defaults match
+sidepanel/panel/checks-view.jsx	mountPickers	sidepanel/panel/checks-view.jsx	sidepanel/panel/checks-view.jsx	parameters and defaults match
+sidepanel/panel/client-view.jsx	ClientHead	sidepanel/panel/client-view.jsx	sidepanel/panel/client-view.jsx	parameters and defaults match
+sidepanel/panel/client-view.jsx	mountClient	sidepanel/panel/client-view.jsx	sidepanel/panel/client-view.jsx	parameters and defaults match
+sidepanel/panel/coordinator.js	announce	sidepanel/panel/announce.js	sidepanel/panel/announce.js	parameters and defaults match
+sidepanel/panel/coordinator.js	cancelLayouts	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/layouts.js	parameters and defaults match
+sidepanel/panel/coordinator.js	dismissState	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/site.js	parameters and defaults match
+sidepanel/panel/coordinator.js	dropReports	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/reports.js	parameters and defaults match
+sidepanel/panel/coordinator.js	fillContext	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/options.js	parameters and defaults match
+sidepanel/panel/coordinator.js	fillOptions	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/options.js	parameters and defaults match
+sidepanel/panel/coordinator.js	fillProblem	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/steps.js	parameters and defaults match
+sidepanel/panel/coordinator.js	fillTimeline	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/evidence.js	parameters and defaults match
+sidepanel/panel/coordinator.js	holdLayouts	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/layouts.js	parameters and defaults match
+sidepanel/panel/coordinator.js	inheritQuoteState	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/state.js	parameters and defaults match
+sidepanel/panel/coordinator.js	intakeEdited	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/layouts.js	parameters and defaults match
+sidepanel/panel/coordinator.js	issueSaid	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/issue.js	parameters and defaults match
+sidepanel/panel/coordinator.js	logFill	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/evidence.js	parameters and defaults match
+sidepanel/panel/coordinator.js	logFillError	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/evidence.js	parameters and defaults match
+sidepanel/panel/coordinator.js	noteChangedAfterDone	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/sessions.js	parameters and defaults match
+sidepanel/panel/coordinator.js	notePageMoved	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/evidence.js	parameters and defaults match
+sidepanel/panel/coordinator.js	noteQuoteDone	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/sound.js	parameters and defaults match
+sidepanel/panel/coordinator.js	noteQuoteState	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/site.js	parameters and defaults match
+sidepanel/panel/coordinator.js	noteStaleFill	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/evidence.js	parameters and defaults match
+sidepanel/panel/coordinator.js	noteStaleFills	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/changes.js	parameters and defaults match
+sidepanel/panel/coordinator.js	onQuotePage	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/options.js	parameters and defaults match
+sidepanel/panel/coordinator.js	pageMoved	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/options.js	parameters and defaults match
+sidepanel/panel/coordinator.js	putReport	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/reports.js	parameters and defaults match
+sidepanel/panel/coordinator.js	recordLayout	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/layouts.js	parameters and defaults match
+sidepanel/panel/coordinator.js	recount	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/steps.js	parameters and defaults match
+sidepanel/panel/coordinator.js	rememberFill	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/results.js	parameters and defaults match
+sidepanel/panel/coordinator.js	renderBoard	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/board.js	parameters and defaults match
+sidepanel/panel/coordinator.js	renderDock	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/dock.js	parameters and defaults match
+sidepanel/panel/coordinator.js	renderSite	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/site.js	parameters and defaults match
+sidepanel/panel/coordinator.js	renderSteps	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/steps.js	parameters and defaults match
+sidepanel/panel/coordinator.js	resetViews	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/views.js	parameters and defaults match
+sidepanel/panel/coordinator.js	rulesFingerprint	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator.js	parameters and defaults match
+sidepanel/panel/coordinator.js	runPendingPage	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/queue.js	parameters and defaults match
+sidepanel/panel/coordinator.js	scheduleAutoFill	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/queue.js	parameters and defaults match
+sidepanel/panel/coordinator.js	scheduleLayout	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/layouts.js	parameters and defaults match
+sidepanel/panel/coordinator.js	scrollBehavior	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/steps.js	parameters and defaults match
+sidepanel/panel/coordinator.js	seedQuoteState	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/site.js	parameters and defaults match
+sidepanel/panel/coordinator.js	showFinish	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/steps.js	parameters and defaults match
+sidepanel/panel/coordinator.js	showOwnerNote	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/site.js	parameters and defaults match
+sidepanel/panel/coordinator.js	showPast	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/steps.js	parameters and defaults match
+sidepanel/panel/coordinator.js	showReport	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/reports.js	parameters and defaults match
+sidepanel/panel/coordinator.js	showStateNote	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/site.js	parameters and defaults match
+sidepanel/panel/coordinator.js	showStopPage	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/stop.js	parameters and defaults match
+sidepanel/panel/coordinator.js	stateIssue	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/state.js	parameters and defaults match
+sidepanel/panel/coordinator.js	stopFill	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/progress.js	parameters and defaults match
+sidepanel/panel/coordinator.js	stopFillFirst	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator.js	parameters and defaults match
+sidepanel/panel/coordinator.js	stopPageIsOurs	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/stop.js	parameters and defaults match
+sidepanel/panel/coordinator.js	tabMaps	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/sessions.js	parameters and defaults match
+sidepanel/panel/coordinator.js	unlockAudio	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/sound.js	parameters and defaults match
+sidepanel/panel/coordinator.js	viewOf	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/views.js	parameters and defaults match
+sidepanel/panel/coordinator.js	watchFill	sidepanel/panel/coordinator.js	sidepanel/panel/coordinator/progress.js	parameters and defaults match
+sidepanel/panel/core.js	$	sidepanel/panel/core.js	sidepanel/panel/core/controls.js	parameters and defaults match
+sidepanel/panel/core.js	framesReady	sidepanel/panel/core.js	sidepanel/panel/core/frames.js	parameters and defaults match
+sidepanel/panel/core.js	logCrash	sidepanel/panel/core.js	sidepanel/panel/core/recovery.js	parameters and defaults match
+sidepanel/panel/core.js	noteFrameTimeout	sidepanel/panel/core.js	sidepanel/panel/core/frames.js	parameters and defaults match
+sidepanel/panel/core.js	traced	sidepanel/panel/core.js	sidepanel/panel/core/state.js	parameters and defaults match
+sidepanel/panel/core.js	whenFrameLate	sidepanel/panel/core.js	sidepanel/panel/core/frames.js	parameters and defaults match
+sidepanel/panel/core.js	storageSaid	sidepanel/panel/core.js	sidepanel/panel/core.js	parameters and defaults match
+sidepanel/panel/core.js	FILLS_HELD_NOTE	sidepanel/panel/core.js	sidepanel/panel/core.js	kind matches
+sidepanel/panel/core.js	fillsHeld	sidepanel/panel/core.js	sidepanel/panel/core.js	parameters and defaults match
+sidepanel/panel/core.js	holdFills	sidepanel/panel/core.js	sidepanel/panel/core.js	parameters and defaults match
+sidepanel/panel/core.js	releaseFills	sidepanel/panel/core.js	sidepanel/panel/core.js	parameters and defaults match
+sidepanel/panel/core.js	aiActionCurrent	sidepanel/panel/core.js	sidepanel/panel/core/origins.js	parameters and defaults match
+sidepanel/panel/core.js	aiAnswerOrigin	sidepanel/panel/core.js	sidepanel/panel/core/snapshots.js	parameters and defaults match
+sidepanel/panel/core.js	aiCacheSignature	sidepanel/panel/core.js	sidepanel/panel/core/pending.js	parameters and defaults match
+sidepanel/panel/core.js	aiCurrentAnswerPresent	sidepanel/panel/core.js	sidepanel/panel/core/origins.js	parameters and defaults match
+sidepanel/panel/core.js	aiDecisionBlocks	sidepanel/panel/core.js	sidepanel/panel/core/pending.js	parameters and defaults match
+sidepanel/panel/core.js	aiFingerprint	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	aiItemFingerprint	sidepanel/panel/core.js	sidepanel/panel/core/snapshots.js	parameters and defaults match
+sidepanel/panel/core.js	aiLiveFieldHash	sidepanel/panel/core.js	sidepanel/panel/core/snapshots.js	parameters and defaults match
+sidepanel/panel/core.js	aiOriginRecord	sidepanel/panel/core.js	sidepanel/panel/core/snapshots.js	parameters and defaults match
+sidepanel/panel/core.js	aiQuestionHash	sidepanel/panel/core.js	sidepanel/panel/core/snapshots.js	parameters and defaults match
+sidepanel/panel/core.js	aiRetiredSignatures	sidepanel/panel/core.js	sidepanel/panel/core/pending.js	kind matches
+sidepanel/panel/core.js	aiSafeText	sidepanel/panel/core.js	sidepanel/panel/core/pending.js	parameters and defaults match
+sidepanel/panel/core.js	aiSettledOnPage	sidepanel/panel/core.js	sidepanel/panel/core/pending.js	parameters and defaults match
+sidepanel/panel/core.js	aiSnapshotFieldMatches	sidepanel/panel/core.js	sidepanel/panel/core/snapshots.js	parameters and defaults match
+sidepanel/panel/core.js	clearAgentKeys	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	discardAiSuggestions	sidepanel/panel/core.js	sidepanel/panel/core/pending.js	parameters and defaults match
+sidepanel/panel/core.js	doneRestored	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	kind matches
+sidepanel/panel/core.js	forgetKeptReports	sidepanel/panel/core.js	sidepanel/panel/core/report-store.js	parameters and defaults match
+sidepanel/panel/core.js	keepReport	sidepanel/panel/core.js	sidepanel/panel/core/report-store.js	parameters and defaults match
+sidepanel/panel/core.js	memory	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	kind matches
+sidepanel/panel/core.js	migrateStoredData	sidepanel/panel/core.js	sidepanel/panel/core/recovery.js	parameters and defaults match
+sidepanel/panel/core.js	persistAgentKeys	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	persistAiPending	sidepanel/panel/core.js	sidepanel/panel/core/pending.js	parameters and defaults match
+sidepanel/panel/core.js	persistDoneActions	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	persistGuardedEdits	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	persistUnitForms	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	pruneAgentRecords	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	restoreAgentKeys	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	restoreAiPending	sidepanel/panel/core.js	sidepanel/panel/core/pending.js	parameters and defaults match
+sidepanel/panel/core.js	restoreDoneActions	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	restoreReports	sidepanel/panel/core.js	sidepanel/panel/core/completion.js	parameters and defaults match
+sidepanel/panel/core.js	retireAiOrigins	sidepanel/panel/core.js	sidepanel/panel/core/origins.js	parameters and defaults match
+sidepanel/panel/core.js	settleRejectedAi	sidepanel/panel/core.js	sidepanel/panel/core/origins.js	parameters and defaults match
+sidepanel/panel/core.js	snapshotFingerprint	sidepanel/panel/core.js	sidepanel/panel/core/snapshots.js	parameters and defaults match
+sidepanel/panel/core.js	snapshotHashMatches	sidepanel/panel/core.js	sidepanel/panel/core/snapshots.js	parameters and defaults match
+sidepanel/panel/core.js	snapshotsEqual	sidepanel/panel/core.js	sidepanel/panel/core/snapshots.js	parameters and defaults match
+sidepanel/panel/core.js	state	sidepanel/panel/core.js	sidepanel/panel/core/state.js	kind matches
+sidepanel/panel/core.js	store	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	kind matches
+sidepanel/panel/core.js	switchOn	sidepanel/panel/core.js	sidepanel/panel/core/controls.js	parameters and defaults match
+sidepanel/panel/core.js	testIntakes	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	initializer changed
+sidepanel/panel/core.js	clearKeptWork	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	forgetKeptWork	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	keptWorkCleared	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	parameters and defaults match
+sidepanel/panel/core.js	keptWorkLocal	sidepanel/panel/core.js	sidepanel/panel/core/storage.js	kind matches
+sidepanel/panel/core.js	forgetJournals	sidepanel/panel/core.js	sidepanel/panel/core/journal.js	parameters and defaults match
+sidepanel/panel/core.js	keepJournal	sidepanel/panel/core.js	sidepanel/panel/core/journal.js	parameters and defaults match
+sidepanel/panel/core.js	restoreJournal	sidepanel/panel/core.js	sidepanel/panel/core/journal.js	parameters and defaults match
+sidepanel/panel/decisions-assist.js	assistPageWithDecisions	sidepanel/panel/decisions-assist.js	sidepanel/panel/decisions-assist.js	parameters and defaults match
+sidepanel/panel/details-view.jsx	Details	sidepanel/panel/details-view.jsx	sidepanel/panel/details-view.jsx	parameters and defaults match
+sidepanel/panel/details-view.jsx	mountDetails	sidepanel/panel/details-view.jsx	sidepanel/panel/details-view.jsx	parameters and defaults match
+sidepanel/panel/dev-recording.js	discardUnfinished	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	noteCaptured	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	noteFollowed	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	noteRecording	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	onTraceMessage	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	recordedTabRemoved	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	recordedTabUpdated	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	recoverRecording	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	renderUnfinished	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	startRecording	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	stopRecording	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	takeMoment	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/dev-recording.js	toggleRecording	sidepanel/panel/dev-recording.js	sidepanel/panel/dev-recording.js	parameters and defaults match
+sidepanel/panel/env.js	inExtension	sidepanel/panel/env.js	sidepanel/panel/env.js	kind matches
+sidepanel/panel/env.js	panelCopy	sidepanel/panel/env.js	sidepanel/panel/env.js	kind matches
+sidepanel/panel/env.js	popped	sidepanel/panel/env.js	sidepanel/panel/env.js	kind matches
+sidepanel/panel/feed-view.jsx	Feed	sidepanel/panel/feed-view.jsx	sidepanel/panel/feed-view.jsx	parameters and defaults match
+sidepanel/panel/feed-view.jsx	mountFeed	sidepanel/panel/feed-view.jsx	sidepanel/panel/feed-view.jsx	parameters and defaults match
+sidepanel/panel/file-drop.js	fileReplacer	sidepanel/panel/file-drop.js	sidepanel/panel/file-drop.js	parameters and defaults match
+sidepanel/panel/fill-checks.js	fillCurrent	sidepanel/panel/fill-checks.js	sidepanel/panel/fill-checks.js	parameters and defaults match
+sidepanel/panel/fill-checks.js	fillErrorMessage	sidepanel/panel/fill-checks.js	sidepanel/panel/fill-checks.js	parameters and defaults match
+sidepanel/panel/fill-checks.js	fillErrorText	sidepanel/panel/fill-checks.js	sidepanel/panel/fill-checks.js	parameters and defaults match
+sidepanel/panel/fill-checks.js	layoutErrorKind	sidepanel/panel/fill-checks.js	sidepanel/panel/fill-checks.js	parameters and defaults match
+sidepanel/panel/fill-checks.js	safeDocumentUrl	sidepanel/panel/fill-checks.js	sidepanel/panel/fill-checks.js	parameters and defaults match
+sidepanel/panel/fill-checks.js	sameLayoutScope	sidepanel/panel/fill-checks.js	sidepanel/panel/fill-checks.js	parameters and defaults match
+sidepanel/panel/fill-checks.js	staleFill	sidepanel/panel/fill-checks.js	sidepanel/panel/fill-checks.js	parameters and defaults match
+sidepanel/panel/fill-checks.js	stepOfResults	sidepanel/panel/fill-checks.js	sidepanel/panel/fill-checks.js	parameters and defaults match
+sidepanel/panel/fill-checks.js	superseded	sidepanel/panel/fill-checks.js	sidepanel/panel/fill-checks.js	parameters and defaults match
+sidepanel/panel/fill-watch.js	fillEnded	sidepanel/panel/fill-watch.js	sidepanel/panel/fill-watch.js	parameters and defaults match
+sidepanel/panel/fill-watch.js	fillRunning	sidepanel/panel/fill-watch.js	sidepanel/panel/fill-watch.js	parameters and defaults match
+sidepanel/panel/fill.js	afterFill	sidepanel/panel/fill.js	sidepanel/panel/fill/follow.js	parameters and defaults match
+sidepanel/panel/fill.js	answerOf	sidepanel/panel/fill.js	sidepanel/panel/fill/rows.js	parameters and defaults match
+sidepanel/panel/fill.js	answeredOnPage	sidepanel/panel/fill.js	sidepanel/panel/fill/live.js	parameters and defaults match
+sidepanel/panel/fill.js	appendRows	sidepanel/panel/fill.js	sidepanel/panel/fill/report.js	parameters and defaults match
+sidepanel/panel/fill.js	assistAfterFill	sidepanel/panel/fill.js	sidepanel/panel/fill/follow.js	parameters and defaults match
+sidepanel/panel/fill.js	captureFromShortcut	sidepanel/panel/fill.js	sidepanel/panel/fill/capture.js	parameters and defaults match
+sidepanel/panel/fill.js	capturePage	sidepanel/panel/fill.js	sidepanel/panel/fill/capture.js	parameters and defaults match
+sidepanel/panel/fill.js	checkItems	sidepanel/panel/fill.js	sidepanel/panel/fill/live.js	parameters and defaults match
+sidepanel/panel/fill.js	clearMarks	sidepanel/panel/fill.js	sidepanel/panel/fill/dispatch.js	parameters and defaults match
+sidepanel/panel/fill.js	drawRow	sidepanel/panel/fill.js	sidepanel/panel/fill/rows.js	parameters and defaults match
+sidepanel/panel/fill.js	fillPage	sidepanel/panel/fill.js	sidepanel/panel/fill/dispatch.js	parameters and defaults match
+sidepanel/panel/fill.js	liveFrames	sidepanel/panel/fill.js	sidepanel/panel/fill/live.js	parameters and defaults match
+sidepanel/panel/fill.js	liveItems	sidepanel/panel/fill.js	sidepanel/panel/fill/live.js	parameters and defaults match
+sidepanel/panel/fill.js	lookRight	sidepanel/panel/fill.js	sidepanel/panel/fill/live.js	parameters and defaults match
+sidepanel/panel/fill.js	noteLiveItems	sidepanel/panel/fill.js	sidepanel/panel/fill/live.js	parameters and defaults match
+sidepanel/panel/fill.js	noteMissingUnit	sidepanel/panel/fill.js	sidepanel/panel/fill/units.js	parameters and defaults match
+sidepanel/panel/fill.js	openFillDocument	sidepanel/panel/fill.js	sidepanel/panel/fill/documents.js	parameters and defaults match
+sidepanel/panel/fill.js	pickListItem	sidepanel/panel/fill.js	sidepanel/panel/fill/units.js	parameters and defaults match
+sidepanel/panel/fill.js	refreshAnswers	sidepanel/panel/fill.js	sidepanel/panel/fill/live.js	parameters and defaults match
+sidepanel/panel/fill.js	renderReport	sidepanel/panel/fill.js	sidepanel/panel/fill/report.js	parameters and defaults match
+sidepanel/panel/fill.js	resumeHeldFill	sidepanel/panel/fill.js	sidepanel/panel/fill/dispatch.js	parameters and defaults match
+sidepanel/panel/fill.js	rowActs	sidepanel/panel/fill.js	sidepanel/panel/fill/actions.js	kind matches
+sidepanel/panel/fill.js	runKit	sidepanel/panel/fill.js	sidepanel/panel/fill/kit.js	parameters and defaults match
+sidepanel/panel/fill.js	showNextNeed	sidepanel/panel/fill.js	sidepanel/panel/fill/focus.js	parameters and defaults match
+sidepanel/panel/fill.js	toggleRow	sidepanel/panel/fill.js	sidepanel/panel/fill/focus.js	parameters and defaults match
+sidepanel/panel/fill.js	unitArrival	sidepanel/panel/fill.js	sidepanel/panel/fill/units.js	parameters and defaults match
+sidepanel/panel/fill.js	worldFor	sidepanel/panel/fill.js	sidepanel/panel/fill/kit.js	parameters and defaults match
+sidepanel/panel/guardian.js	MAX_COLLECTED_ANSWERS	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	kind matches
+sidepanel/panel/guardian.js	SUPERSEDED_NOTES_CODES	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	kind matches
+sidepanel/panel/guardian.js	collectEnteredAnswers	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	parameters and defaults match
+sidepanel/panel/guardian.js	guardianFindingKey	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	parameters and defaults match
+sidepanel/panel/guardian.js	guardianCardFromResult	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	parameters and defaults match
+sidepanel/panel/guardian.js	guardianUnavailableCard	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	parameters and defaults match
+sidepanel/panel/guardian.js	parseBusinessYearsFromLine	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	parameters and defaults match
+sidepanel/panel/guardian.js	needsYearsExtractionFallback	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	parameters and defaults match
+sidepanel/panel/guardian.js	triageNotes	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	parameters and defaults match
+sidepanel/panel/guardian.js	triageDriverNames	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	parameters and defaults match
+sidepanel/panel/guardian.js	runQuoteAudit	sidepanel/panel/guardian.js	sidepanel/panel/guardian.js	parameters and defaults match
+sidepanel/panel/help-link.jsx	HELP_TOPICS	sidepanel/panel/help-link.jsx	sidepanel/panel/help-link.jsx	kind matches
+sidepanel/panel/help-link.jsx	HelpLink	sidepanel/panel/help-link.jsx	sidepanel/panel/help-link.jsx	parameters and defaults match
+sidepanel/panel/home-view.jsx	SetupCard	sidepanel/panel/home-view.jsx	sidepanel/panel/home-view.jsx	parameters and defaults match
+sidepanel/panel/home-view.jsx	mountSetup	sidepanel/panel/home-view.jsx	sidepanel/panel/home-view.jsx	parameters and defaults match
+sidepanel/panel/intake.js	applyVerifiedAddress	sidepanel/panel/intake.js	sidepanel/panel/intake.js	parameters and defaults match
+sidepanel/panel/intake.js	verifyIntakeAddress	sidepanel/panel/intake.js	sidepanel/panel/intake.js	parameters and defaults match
+sidepanel/panel/intake.js	firstUnits	sidepanel/panel/intake.js	sidepanel/panel/core/state.js	parameters and defaults match
+sidepanel/panel/intake.js	loadFile	sidepanel/panel/intake.js	sidepanel/panel/intake.js	parameters and defaults match
+sidepanel/panel/intake.js	logProfile	sidepanel/panel/intake.js	sidepanel/panel/intake/profile.js	parameters and defaults match
+sidepanel/panel/intake.js	logSettings	sidepanel/panel/intake.js	sidepanel/panel/intake/profile.js	parameters and defaults match
+sidepanel/panel/intake.js	markTestRun	sidepanel/panel/intake.js	sidepanel/panel/intake.js	parameters and defaults match
+sidepanel/panel/intake.js	problemContext	sidepanel/panel/intake.js	sidepanel/panel/coordinator/views.js	parameters and defaults match
+sidepanel/panel/intake.js	profileLater	sidepanel/panel/intake.js	sidepanel/panel/intake/profile.js	parameters and defaults match
+sidepanel/panel/intake.js	profileTimer	sidepanel/panel/intake.js	sidepanel/panel/intake/profile.js	kind matches
+sidepanel/panel/intake.js	save	sidepanel/panel/intake.js	sidepanel/panel/intake/save.js	parameters and defaults match
+sidepanel/panel/live-view.jsx	LiveView	sidepanel/panel/live-view.jsx	sidepanel/panel/live-view.jsx	parameters and defaults match
+sidepanel/panel/live-view.jsx	entryKeys	sidepanel/panel/live-view.jsx	sidepanel/panel/live-view.jsx	parameters and defaults match
+sidepanel/panel/live-view.jsx	mountLive	sidepanel/panel/live-view.jsx	sidepanel/panel/live-view.jsx	parameters and defaults match
+sidepanel/panel/live.js	DOCK_PHASES	sidepanel/panel/live.js	sidepanel/panel/live.js	kind matches
+sidepanel/panel/live.js	QUIET_MS	sidepanel/panel/live.js	sidepanel/panel/live.js	kind matches
+sidepanel/panel/live.js	fillShown	sidepanel/panel/live.js	sidepanel/panel/live.js	parameters and defaults match
+sidepanel/panel/live.js	liveEntries	sidepanel/panel/live.js	sidepanel/panel/live.js	parameters and defaults match
+sidepanel/panel/live.js	liveOf	sidepanel/panel/live.js	sidepanel/panel/live.js	parameters and defaults match
+sidepanel/panel/live.js	liveSource	sidepanel/panel/live.js	sidepanel/panel/live.js	parameters and defaults match
+sidepanel/panel/live.js	phaseSaid	sidepanel/panel/live.js	sidepanel/panel/live.js	parameters and defaults match
+sidepanel/panel/messages.js	DOCK	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/messages.js	FILLING	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/messages.js	CONTINUE	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/messages.js	REPORT	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/messages.js	CHECKS	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/messages.js	SOURCE	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/messages.js	SCREEN	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/messages.js	SETTINGS	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/messages.js	NEEDS	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/messages.js	FEED	sidepanel/panel/messages.js	sidepanel/panel/messages.js	kind matches
+sidepanel/panel/notes-view.jsx	LoadError	sidepanel/panel/notes-view.jsx	sidepanel/panel/notes-view.jsx	parameters and defaults match
+sidepanel/panel/notes-view.jsx	Note	sidepanel/panel/notes-view.jsx	sidepanel/panel/notes-view.jsx	parameters and defaults match
+sidepanel/panel/notes-view.jsx	ReportHead	sidepanel/panel/notes-view.jsx	sidepanel/panel/notes-view.jsx	parameters and defaults match
+sidepanel/panel/notes-view.jsx	mountLoadError	sidepanel/panel/notes-view.jsx	sidepanel/panel/notes-view.jsx	parameters and defaults match
+sidepanel/panel/notes-view.jsx	mountNote	sidepanel/panel/notes-view.jsx	sidepanel/panel/notes-view.jsx	parameters and defaults match
+sidepanel/panel/notes-view.jsx	mountReportHead	sidepanel/panel/notes-view.jsx	sidepanel/panel/notes-view.jsx	parameters and defaults match
+sidepanel/panel/overlay-keys.js	overlayKey	sidepanel/panel/overlay-keys.js	sidepanel/panel/overlay-keys.js	parameters and defaults match
+sidepanel/panel/overlay-keys.js	tabStops	sidepanel/panel/overlay-keys.js	sidepanel/panel/overlay-keys.js	parameters and defaults match
+sidepanel/panel/panel-root.jsx	PanelBoundary	sidepanel/panel/panel-root.jsx	sidepanel/panel/panel-root.jsx	kind matches
+sidepanel/panel/panel-root.jsx	createRoot	sidepanel/panel/panel-root.jsx	sidepanel/panel/panel-root.jsx	parameters and defaults match
+sidepanel/panel/panel-root.jsx	onViewCrash	sidepanel/panel/panel-root.jsx	sidepanel/panel/panel-root.jsx	parameters and defaults match
+sidepanel/panel/pdf-sheet-view.jsx	PdfSheet	sidepanel/panel/pdf-sheet-view.jsx	sidepanel/panel/pdf-sheet-view.jsx	parameters and defaults match
+sidepanel/panel/pdf-sheet-view.jsx	mountPdf	sidepanel/panel/pdf-sheet-view.jsx	sidepanel/panel/pdf-sheet-view.jsx	parameters and defaults match
+sidepanel/panel/pdf-view.js	PDF_FOCUS_ZOOM	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/canvas.js	kind matches
+sidepanel/panel/pdf-view.js	PDF_ZOOMS	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/canvas.js	kind matches
+sidepanel/panel/pdf-view.js	askFile	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf-view.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	clearClient	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf-view.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	clientNote	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/messages.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	closeDetails	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/sheet.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	closePdf	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/sheet.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	drawPdf	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/canvas.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	keepPdf	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/session.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	newQuote	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf-view.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	noteStep	sidepanel/panel/pdf-view.js	sidepanel/panel/usage/steps.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	openDetails	sidepanel/panel/pdf-view.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	openPdf	sidepanel/panel/pdf-view.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	openPdfInTab	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/session.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	pdfAvailable	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/session.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	pdfPage	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/canvas.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	pdfPageSaid	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/session.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	pdfPan	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/canvas.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	pdfZoom	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/canvas.js	parameters and defaults match
+sidepanel/panel/pdf-view.js	workSaid	sidepanel/panel/pdf-view.js	sidepanel/panel/pdf/messages.js	parameters and defaults match
+sidepanel/panel/plan-for.js	planFor	sidepanel/panel/plan-for.js	sidepanel/panel/plan-for.js	parameters and defaults match
+sidepanel/panel/plan-for.js	onPlanRuleError	sidepanel/panel/plan-for.js	sidepanel/panel/plan-for.js	parameters and defaults match
+sidepanel/panel/plan-for.js	onPlanEdits	sidepanel/panel/plan-for.js	sidepanel/panel/plan-for.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	bindQuoteTab	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	forgetQuoteTab	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	noteNewTab	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	noteQuoteClick	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	noteQuoteTab	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	noteTabUrl	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	openAllRaters	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	openPortal	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	portalHold	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	quoteOwnerIssue	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	releasePortal	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	restoreQuoteOwners	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	settleQuoteEntries	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-owner.js	whenQuoteTabsChange	sidepanel/panel/quote-owner.js	sidepanel/panel/quote-owner.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	SOURCES	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	kind matches
+sidepanel/panel/quote-summary.js	closeSummary	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	summaryNow	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	openSummary	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	saveSummary	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	summaryEvent	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	downloadSummary	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	quoteSummary	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	summaryFileName	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	summaryHtml	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/quote-summary.js	summaryRow	sidepanel/panel/quote-summary.js	sidepanel/panel/quote-summary.js	parameters and defaults match
+sidepanel/panel/rater-board.js	boardRows	sidepanel/panel/rater-board.js	sidepanel/panel/rater-board.js	parameters and defaults match
+sidepanel/panel/record.js	changedFromRead	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/record.js	followChecks	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/record.js	agentEdit	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/record.js	checkShown	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/record.js	closeSettings	sidepanel/panel/record.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/record.js	decideLater	sidepanel/panel/record.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/record.js	firstView	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/record.js	jumpTo	sidepanel/panel/record.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/record.js	openKeyForm	sidepanel/panel/record.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/record.js	openSettings	sidepanel/panel/record.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/record.js	pickUnit	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/record.js	releaseDiscardedForms	sidepanel/panel/record.js	sidepanel/panel/record/units.js	parameters and defaults match
+sidepanel/panel/record.js	render	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/record.js	renderPickers	sidepanel/panel/record.js	sidepanel/panel/record/units.js	parameters and defaults match
+sidepanel/panel/record.js	renderSections	sidepanel/panel/record.js	sidepanel/panel/record/details.js	parameters and defaults match
+sidepanel/panel/record.js	renderWarnings	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/record.js	setAllAnswers	sidepanel/panel/record.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/record.js	setChecksAll	sidepanel/panel/record.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/record.js	setFilter	sidepanel/panel/record.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/record.js	setView	sidepanel/panel/record.js	sidepanel/panel/record/navigation.js	parameters and defaults match
+sidepanel/panel/record.js	showEmpty	sidepanel/panel/record.js	sidepanel/panel/record/details.js	parameters and defaults match
+sidepanel/panel/record.js	showScreen	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/record.js	toggleDone	sidepanel/panel/record.js	sidepanel/panel/record/client.js	parameters and defaults match
+sidepanel/panel/report-model.js	agentPickable	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	answerItems	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	answerSources	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	choiceSaid	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	choicesOf	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	currentReportKey	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	earlierReports	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	finishingAction	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	finishLeftOk	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	groupRows	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	itemsLeft	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	looseText	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	quoteFinished	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	reportKey	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	reportTitle	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	reviewItems	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	stopNoteFor	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-model.js	stopPageRefusal	sidepanel/panel/report-model.js	sidepanel/panel/report-model.js	parameters and defaults match
+sidepanel/panel/report-rows.js	answerRecord	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	defaultFilter	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	leftOf	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	listCounts	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	needId	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	needRecord	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	needSay	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	nowSaid	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	optionsSaid	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	reopenRow	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	rowClass	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	rowHead	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	setHead	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	settleRow	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	showLive	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-rows.js	worthRank	sidepanel/panel/report-rows.js	sidepanel/panel/report-rows.js	parameters and defaults match
+sidepanel/panel/report-view.jsx	AnswerBody	sidepanel/panel/report-view.jsx	sidepanel/panel/report-view.jsx	parameters and defaults match
+sidepanel/panel/report-view.jsx	Note	sidepanel/panel/report-view.jsx	sidepanel/panel/report-view.jsx	parameters and defaults match
+sidepanel/panel/report-view.jsx	ReportRows	sidepanel/panel/report-view.jsx	sidepanel/panel/report-view.jsx	parameters and defaults match
+sidepanel/panel/report-view.jsx	mountRows	sidepanel/panel/report-view.jsx	sidepanel/panel/report-view.jsx	parameters and defaults match
+sidepanel/panel/report-view.jsx	setJumpToPath	sidepanel/panel/report-view.jsx	sidepanel/panel/report-view.jsx	parameters and defaults match
+sidepanel/panel/review-groups.js	reviewGroups	sidepanel/panel/review-groups.js	sidepanel/panel/review-groups.js	parameters and defaults match
+sidepanel/panel/review-groups.js	reviewRowHead	sidepanel/panel/review-groups.js	sidepanel/panel/review-groups.js	parameters and defaults match
+sidepanel/panel/review-view.jsx	Review	sidepanel/panel/review-view.jsx	sidepanel/panel/review-view.jsx	parameters and defaults match
+sidepanel/panel/review-view.jsx	mountReview	sidepanel/panel/review-view.jsx	sidepanel/panel/review-view.jsx	parameters and defaults match
+sidepanel/panel/roving-focus.js	handleRovingKey	sidepanel/panel/roving-focus.js	sidepanel/panel/roving-focus.js	parameters and defaults match
+sidepanel/panel/roving-focus.js	rovingItems	sidepanel/panel/roving-focus.js	sidepanel/panel/roving-focus.js	parameters and defaults match
+sidepanel/panel/rule-view.jsx	SiteRule	sidepanel/panel/rule-view.jsx	sidepanel/panel/rule-view.jsx	parameters and defaults match
+sidepanel/panel/rule-view.jsx	mountSiteRule	sidepanel/panel/rule-view.jsx	sidepanel/panel/rule-view.jsx	parameters and defaults match
+sidepanel/panel/scope.js	agentEdited	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	changeScopes	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	editScope	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	fillSkip	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	fillSkipBy	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	formScoped	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	hasAgentPageEdit	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	pageEditScope	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	pageEditScopes	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	stepScope	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	tabStep	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	unitNameFor	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/scope.js	unitScope	sidepanel/panel/scope.js	sidepanel/panel/scope.js	parameters and defaults match
+sidepanel/panel/screen-view.jsx	Screen	sidepanel/panel/screen-view.jsx	sidepanel/panel/screen-view.jsx	parameters and defaults match
+sidepanel/panel/screen-view.jsx	doneFacts	sidepanel/panel/screen-view.jsx	sidepanel/panel/screen-view.jsx	parameters and defaults match
+sidepanel/panel/screen-view.jsx	headShown	sidepanel/panel/screen-view.jsx	sidepanel/panel/screen-view.jsx	parameters and defaults match
+sidepanel/panel/screen-view.jsx	mountScreen	sidepanel/panel/screen-view.jsx	sidepanel/panel/screen-view.jsx	parameters and defaults match
+sidepanel/panel/screen.js	screenFor	sidepanel/panel/screen.js	sidepanel/panel/screen.js	parameters and defaults match
+sidepanel/panel/settings-summary.js	modeSaid	sidepanel/panel/settings-summary.js	sidepanel/panel/settings-summary.js	parameters and defaults match
+sidepanel/panel/settings-view.jsx	mountRecordingLine	sidepanel/panel/settings-view.jsx	sidepanel/panel/recording-line.jsx	parameters and defaults match
+sidepanel/panel/settings-view.jsx	mountSettings	sidepanel/panel/settings-view.jsx	sidepanel/panel/settings-view.jsx	parameters and defaults match
+sidepanel/panel/settings-view.jsx	RecordingLine	sidepanel/panel/settings-view.jsx	sidepanel/panel/recording-line.jsx	parameters and defaults match
+sidepanel/panel/settings-view.jsx	Settings	sidepanel/panel/settings-view.jsx	sidepanel/panel/settings-view.jsx	parameters and defaults match
+sidepanel/panel/site-view.jsx	SiteTrack	sidepanel/panel/site-view.jsx	sidepanel/panel/site-view.jsx	parameters and defaults match
+sidepanel/panel/site-view.jsx	mountSiteTrack	sidepanel/panel/site-view.jsx	sidepanel/panel/site-view.jsx	parameters and defaults match
+sidepanel/panel/state-store.js	panelStore	sidepanel/panel/state-store.js	sidepanel/panel/state-store.js	kind matches
+sidepanel/panel/state-store.js	storeState	sidepanel/panel/state-store.js	sidepanel/panel/state-store.js	parameters and defaults match
+sidepanel/panel/steps-view.jsx	Dock	sidepanel/panel/steps-view.jsx	sidepanel/panel/steps-view.jsx	parameters and defaults match
+sidepanel/panel/steps-view.jsx	Steps	sidepanel/panel/steps-view.jsx	sidepanel/panel/steps-view.jsx	parameters and defaults match
+sidepanel/panel/steps-view.jsx	mountDock	sidepanel/panel/steps-view.jsx	sidepanel/panel/steps-view.jsx	parameters and defaults match
+sidepanel/panel/steps-view.jsx	mountSteps	sidepanel/panel/steps-view.jsx	sidepanel/panel/steps-view.jsx	parameters and defaults match
+sidepanel/panel/summary-view.jsx	Summary	sidepanel/panel/summary-view.jsx	sidepanel/panel/summary-view.jsx	parameters and defaults match
+sidepanel/panel/summary-view.jsx	mountSummary	sidepanel/panel/summary-view.jsx	sidepanel/panel/summary-view.jsx	parameters and defaults match
+sidepanel/panel/tab-mark.js	markTab	sidepanel/panel/tab-mark.js	sidepanel/panel/tab-mark.js	parameters and defaults match
+sidepanel/panel/tab.js	learnTabUrls	sidepanel/panel/tab.js	sidepanel/panel/tab.js	parameters and defaults match
+sidepanel/panel/tab.js	onTabUpdated	sidepanel/panel/tab.js	sidepanel/panel/tab.js	parameters and defaults match
+sidepanel/panel/tab.js	quoteHere	sidepanel/panel/tab.js	sidepanel/panel/tab.js	parameters and defaults match
+sidepanel/panel/tab.js	refreshTab	sidepanel/panel/tab.js	sidepanel/panel/tab.js	parameters and defaults match
+sidepanel/panel/tab.js	showTab	sidepanel/panel/tab.js	sidepanel/panel/tab.js	parameters and defaults match
+sidepanel/panel/update-ready.js	showUpdateReady	sidepanel/panel/update-ready.js	sidepanel/panel/update-ready.js	parameters and defaults match
+sidepanel/panel/update-ready.js	reloadHeldBy	sidepanel/panel/update-ready.js	sidepanel/panel/update-ready.js	parameters and defaults match
+sidepanel/panel/update-ready.js	reloadNow	sidepanel/panel/update-ready.js	sidepanel/panel/update-ready.js	parameters and defaults match
+sidepanel/panel/update-ready.js	updateCard	sidepanel/panel/update-ready.js	sidepanel/panel/update-ready.js	parameters and defaults match
+sidepanel/panel/usage-panel.js	problemSaid	sidepanel/panel/usage-panel.js	sidepanel/panel/usage-panel.js	parameters and defaults match
+sidepanel/panel/usage-panel.js	renderUsage	sidepanel/panel/usage-panel.js	sidepanel/panel/usage/settings.js	parameters and defaults match
+sidepanel/panel/usage-panel.js	settingsActs	sidepanel/panel/usage-panel.js	sidepanel/panel/usage-panel.js	parameters and defaults match
+sidepanel/panel/usage-panel.js	setupItems	sidepanel/panel/usage-panel.js	sidepanel/panel/usage/settings.js	parameters and defaults match
+sidepanel/panel/usage-panel.js	uploadNow	sidepanel/panel/usage-panel.js	sidepanel/panel/usage-panel.js	parameters and defaults match
+sidepanel/panel/usage-panel.js	wireUsage	sidepanel/panel/usage-panel.js	sidepanel/panel/usage-panel.js	parameters and defaults match
+sidepanel/panel/usage.js	TEXT_SETTLE_MS	sidepanel/panel/usage.js	sidepanel/panel/usage/edits.js	kind matches
+sidepanel/panel/usage.js	ensureRecorder	sidepanel/panel/usage.js	sidepanel/panel/usage/watch.js	parameters and defaults match
+sidepanel/panel/usage.js	flushPendingTextChanges	sidepanel/panel/usage.js	sidepanel/panel/usage/edits.js	parameters and defaults match
+sidepanel/panel/usage.js	onRecorderMessage	sidepanel/panel/usage.js	sidepanel/panel/usage.js	parameters and defaults match
+sidepanel/panel/usage.js	pageOf	sidepanel/panel/usage.js	sidepanel/panel/usage/watch.js	parameters and defaults match
+sidepanel/panel/usage.js	samePage	sidepanel/panel/usage.js	sidepanel/panel/usage/watch.js	parameters and defaults match
+sidepanel/panel/usage.js	tellRecorder	sidepanel/panel/usage.js	sidepanel/panel/usage/watch.js	parameters and defaults match
+sidepanel/panel/whats-new.js	showWhatsNew	sidepanel/panel/whats-new.js	sidepanel/panel/whats-new.js	parameters and defaults match
+sidepanel/panel/whats-new.js	whatsNewCard	sidepanel/panel/whats-new.js	sidepanel/panel/whats-new.js	parameters and defaults match
+sidepanel/panel/window.js	announceCopy	sidepanel/panel/window.js	sidepanel/panel/window.js	parameters and defaults match
+sidepanel/panel/window.js	dock	sidepanel/panel/window.js	sidepanel/panel/window.js	parameters and defaults match
+sidepanel/panel/window.js	keepPlace	sidepanel/panel/window.js	sidepanel/panel/window.js	parameters and defaults match
+sidepanel/panel/window.js	onPanelMessage	sidepanel/panel/window.js	sidepanel/panel/window.js	parameters and defaults match
+sidepanel/panel/window.js	popOut	sidepanel/panel/window.js	sidepanel/panel/window.js	parameters and defaults match
+sidepanel/recording.js	fileSystem	sidepanel/recording.js	sidepanel/recording.js	kind matches
+sidepanel/recording.js	RecordingStore	sidepanel/recording.js	sidepanel/recording.js	kind matches
+sidepanel/usage-log.js	build	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	lastSave	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	startSession	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	restoreSession	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	currentSession	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	settings	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	saveSettings	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	MANAGED_KEYS	sidepanel/usage-log.js	sidepanel/usage-log.js	kind matches
+sidepanel/usage-log.js	managedSettings	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	settingsWithPolicy	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	agentInitials	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	onLogged	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	beforeLog	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	log	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	counts	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	count	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	logMark	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	exportLog	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	DEFAULT_SERVER	sidepanel/usage-log.js	sidepanel/usage-log.js	kind matches
+sidepanel/usage-log.js	DEFAULT_TOKEN	sidepanel/usage-log.js	sidepanel/usage-log.js	kind matches
+sidepanel/usage-log.js	serverConfig	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	UPLOAD_TIMEOUT_MS	sidepanel/usage-log.js	sidepanel/usage-log.js	kind matches
+sidepanel/usage-log.js	lastUpload	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	upload	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	eventFate	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+sidepanel/usage-log.js	clearLog	sidepanel/usage-log.js	sidepanel/usage-log.js	parameters and defaults match
+src/agent-defaults/index.js	AGENT_DEFAULT_SOURCE	src/agent-defaults/overlay.js	src/agent-defaults/overlay.js	kind matches
+src/agent-defaults/index.js	REGISTRY	src/agent-defaults/registry.js	src/agent-defaults/registry.js	kind matches
+src/agent-defaults/index.js	amountSaid	src/agent-defaults/overlay.js	src/agent-defaults/overlay.js	parameters and defaults match
+src/agent-defaults/index.js	RELEASED_TO_AGENTS	src/agent-defaults/index.js	src/agent-defaults/index.js	kind matches
+src/agent-defaults/index.js	setAgentDefaultsOn	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	agentDefaultsOn	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	setActiveDefaults	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	onDefaultsError	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	effectiveDefaults	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	overlayFor	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	rulebookRewriteFor	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	makeRulebookRewrite	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	isAgentDefault	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	carrierOverrides	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	defaultsForLog	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	profileFromLog	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	replayOverlay	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/index.js	defaultsHash	src/agent-defaults/index.js	src/agent-defaults/index.js	parameters and defaults match
+src/agent-defaults/overlay.js	AGENT_DEFAULT_SOURCE	src/agent-defaults/overlay.js	src/agent-defaults/overlay.js	kind matches
+src/agent-defaults/overlay.js	amountSaid	src/agent-defaults/overlay.js	src/agent-defaults/overlay.js	parameters and defaults match
+src/agent-defaults/overlay.js	liabilityAmount	src/agent-defaults/overlay.js	src/agent-defaults/overlay.js	parameters and defaults match
+src/agent-defaults/overlay.js	makeOverlay	src/agent-defaults/overlay.js	src/agent-defaults/overlay.js	parameters and defaults match
+src/agent-defaults/overlay.js	safeOverlay	src/agent-defaults/overlay.js	src/agent-defaults/overlay.js	parameters and defaults match
+src/agent-defaults/registry.js	REGISTRY	src/agent-defaults/registry.js	src/agent-defaults/registry.js	kind matches
+src/agent-defaults/registry.js	entryOf	src/agent-defaults/registry.js	src/agent-defaults/registry.js	parameters and defaults match
+src/ai/common.js	LEAVE	src/ai/common.js	src/ai/common.js	kind matches
+src/ai/common.js	stableJson	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	assistContextKey	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	manualOnlyReason	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	neverReason	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	collectItems	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	intakePathOf	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	intakeValue	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	entityOf	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	rowsFor	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	pseudonymizeChoices	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	pageAnswers	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	scopedIntake	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	rulesSent	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	evidenceFor	src/ai/common.js	src/ai/common.js	parameters and defaults match
+src/ai/common.js	AssistError	src/ai/common.js	src/ai/common.js	kind matches
+src/ai/common.js	RequestTooLarge	src/ai/common.js	src/ai/common.js	kind matches
+src/ai/decisions.js	DECISIONS_MODEL	src/ai/decisions.js	src/ai/decisions/policy.js	kind matches
+src/ai/decisions.js	DECISIONS_API_URL	src/ai/decisions.js	src/ai/decisions/policy.js	kind matches
+src/ai/decisions.js	DECISIONS_POLICY_VERSION	src/ai/decisions.js	src/ai/decisions/policy.js	kind matches
+src/ai/decisions.js	TIMEOUT_MS	src/ai/decisions.js	src/ai/decisions/policy.js	kind matches
+src/ai/decisions.js	MAX_QUESTIONS	src/ai/decisions.js	src/ai/decisions/policy.js	kind matches
+src/ai/decisions.js	MAX_CHOICE_OPTIONS	src/ai/decisions.js	src/ai/decisions/policy.js	kind matches
+src/ai/decisions.js	MAX_REQUEST_CHARS	src/ai/decisions.js	src/ai/decisions/policy.js	kind matches
+src/ai/decisions.js	MAX_NOTE_LINES	src/ai/decisions.js	src/ai/review-notes.js	kind matches
+src/ai/decisions.js	MAX_NAMES	src/ai/decisions.js	src/ai/review-names.js	kind matches
+src/ai/decisions.js	isDecisionsProxyUnavailable	src/ai/decisions.js	src/ai/decisions/transport.js	parameters and defaults match
+src/ai/decisions.js	resetDecisionsProxyState	src/ai/decisions.js	src/ai/decisions/transport.js	parameters and defaults match
+src/ai/decisions.js	DEFAULT_THRESHOLDS	src/ai/decisions.js	src/ai/decisions/policy.js	kind matches
+src/ai/decisions.js	NOTE_TRAP_DETECTORS	src/ai/decisions.js	src/ai/decisions/policy.js	kind matches
+src/ai/decisions.js	indexAnswers	src/ai/decisions.js	src/ai/decisions/answers.js	parameters and defaults match
+src/ai/decisions.js	readPredicate	src/ai/decisions.js	src/ai/decisions/answers.js	parameters and defaults match
+src/ai/decisions.js	readChoice	src/ai/decisions.js	src/ai/decisions/answers.js	parameters and defaults match
+src/ai/decisions.js	extractDecisionsUsage	src/ai/decisions.js	src/ai/decisions/transport.js	parameters and defaults match
+src/ai/decisions.js	decisionsPromptHash	src/ai/decisions.js	src/ai/decisions/fields.js	parameters and defaults match
+src/ai/decisions.js	buildDecisionsRequest	src/ai/decisions.js	src/ai/decisions/fields.js	parameters and defaults match
+src/ai/decisions.js	parseDecisionsResponse	src/ai/decisions.js	src/ai/decisions/response.js	parameters and defaults match
+src/ai/decisions.js	callDecisions	src/ai/decisions.js	src/ai/decisions/transport.js	parameters and defaults match
+src/ai/decisions.js	suggestWithDecisions	src/ai/decisions.js	src/ai/decisions.js	parameters and defaults match
+src/ai/decisions.js	buildDecisionsNotesRequest	src/ai/decisions.js	src/ai/decisions/notes.js	parameters and defaults match
+src/ai/decisions.js	parseDecisionsNotesResponse	src/ai/decisions.js	src/ai/decisions/notes.js	parameters and defaults match
+src/ai/decisions.js	decisionsNotesWarnings	src/ai/decisions.js	src/ai/decisions/notes.js	parameters and defaults match
+src/ai/decisions.js	reviewNotesWithDecisions	src/ai/decisions.js	src/ai/decisions/notes.js	parameters and defaults match
+src/ai/decisions.js	buildDecisionsNameRequest	src/ai/decisions.js	src/ai/decisions/names.js	parameters and defaults match
+src/ai/decisions.js	parseDecisionsNameResponse	src/ai/decisions.js	src/ai/decisions/names.js	parameters and defaults match
+src/ai/decisions.js	reviewDriverNamesWithDecisions	src/ai/decisions.js	src/ai/decisions/names.js	parameters and defaults match
+src/ai/decisions.js	buildDecisionsVerifyRequest	src/ai/decisions.js	src/ai/decisions/verify.js	parameters and defaults match
+src/ai/decisions.js	parseDecisionsVerifyResponse	src/ai/decisions.js	src/ai/decisions/verify.js	parameters and defaults match
+src/ai/decisions.js	verifyWithDecisions	src/ai/decisions.js	src/ai/decisions/verify.js	parameters and defaults match
+src/ai/decisions.js	RequestTooLarge	src/ai/common.js	src/ai/common.js	kind matches
+src/ai/guardian.js	GUARDIAN_POLICY_VERSION	src/ai/guardian.js	src/ai/guardian.js	kind matches
+src/ai/guardian.js	GUARDIAN_DEFAULT_THRESHOLD	src/ai/guardian.js	src/ai/guardian.js	kind matches
+src/ai/guardian.js	MAX_GUARDIAN_FIELDS	src/ai/guardian.js	src/ai/guardian/request.js	kind matches
+src/ai/guardian.js	COVERAGE_CHECKS	src/ai/guardian.js	src/ai/guardian/checks.js	kind matches
+src/ai/guardian.js	CONTRADICTION_CHECKS	src/ai/guardian.js	src/ai/guardian/checks.js	kind matches
+src/ai/guardian.js	RISK_LEVELS	src/ai/guardian.js	src/ai/guardian/checks.js	kind matches
+src/ai/guardian.js	buildGuardianRequest	src/ai/guardian.js	src/ai/guardian/request.js	parameters and defaults match
+src/ai/guardian.js	parseGuardianResponse	src/ai/guardian.js	src/ai/guardian.js	parameters and defaults match
+src/ai/guardian.js	auditQuote	src/ai/guardian.js	src/ai/guardian.js	parameters and defaults match
+src/ai/luna.js	DEFAULT_MODEL	src/ai/luna.js	src/ai/luna/request.js	kind matches
+src/ai/luna.js	isLunaModel	src/ai/luna.js	src/ai/luna/request.js	parameters and defaults match
+src/ai/luna.js	API_URL	src/ai/luna.js	src/ai/luna/request.js	kind matches
+src/ai/luna.js	POLICY_VERSION	src/ai/luna.js	src/ai/luna/request.js	kind matches
+src/ai/luna.js	MAX_REQUEST_CHARS	src/ai/luna.js	src/ai/luna/request.js	kind matches
+src/ai/luna.js	OLD_SERVER_CHARS	src/ai/luna.js	src/ai/luna/request.js	kind matches
+src/ai/luna.js	TIMEOUT_MS	src/ai/luna.js	src/ai/luna/transport.js	kind matches
+src/ai/luna.js	buildRequest	src/ai/luna.js	src/ai/luna/request.js	parameters and defaults match
+src/ai/luna.js	citedSaid	src/ai/luna.js	src/ai/luna/response.js	parameters and defaults match
+src/ai/luna.js	citedRuleFull	src/ai/luna.js	src/ai/luna/response.js	parameters and defaults match
+src/ai/luna.js	responseData	src/ai/luna.js	src/ai/luna/response.js	parameters and defaults match
+src/ai/luna.js	parseResponse	src/ai/luna.js	src/ai/luna/response.js	parameters and defaults match
+src/ai/luna.js	buildVerification	src/ai/luna.js	src/ai/luna/verification.js	parameters and defaults match
+src/ai/luna.js	promptHash	src/ai/luna.js	src/ai/luna/request.js	parameters and defaults match
+src/ai/luna.js	verifyResponse	src/ai/luna.js	src/ai/luna/response.js	parameters and defaults match
+src/ai/luna.js	restsOnClientText	src/ai/luna.js	src/ai/luna/response.js	parameters and defaults match
+src/ai/luna.js	OldServerLimit	src/ai/luna.js	src/ai/luna/transport.js	kind matches
+src/ai/luna.js	callModel	src/ai/luna.js	src/ai/luna/transport.js	parameters and defaults match
+src/ai/luna.js	suggest	src/ai/luna.js	src/ai/luna.js	parameters and defaults match
+src/ai/luna.js	claimsTruncated	src/ai/luna.js	src/ai/review-notes.js	parameters and defaults match
+src/ai/luna.js	noteLines	src/ai/luna.js	src/ai/review-notes.js	parameters and defaults match
+src/ai/luna.js	buildNotesReview	src/ai/luna.js	src/ai/luna/notes.js	parameters and defaults match
+src/ai/luna.js	parseNotesReview	src/ai/luna.js	src/ai/luna/notes.js	parameters and defaults match
+src/ai/luna.js	GL_CHOICES	src/ai/luna.js	src/ai/luna/notes.js	kind matches
+src/ai/luna.js	notesWarnings	src/ai/luna.js	src/ai/luna/notes.js	parameters and defaults match
+src/ai/luna.js	reviewNotes	src/ai/luna.js	src/ai/luna/notes.js	parameters and defaults match
+src/ai/luna.js	NAME_GUESSES	src/ai/luna.js	src/ai/review-names.js	kind matches
+src/ai/luna.js	firstNameOf	src/ai/luna.js	src/ai/review-names.js	parameters and defaults match
+src/ai/luna.js	buildNameReview	src/ai/luna.js	src/ai/luna/names.js	parameters and defaults match
+src/ai/luna.js	parseNameReview	src/ai/luna.js	src/ai/luna/names.js	parameters and defaults match
+src/ai/luna.js	genderChoices	src/ai/luna.js	src/ai/luna/names.js	parameters and defaults match
+src/ai/luna.js	nameWarnings	src/ai/luna.js	src/ai/luna/names.js	parameters and defaults match
+src/ai/luna.js	reviewDriverNames	src/ai/luna.js	src/ai/luna/names.js	parameters and defaults match
+src/ai/providers.js	PROVIDERS	src/ai/providers.js	src/ai/providers.js	kind matches
+src/ai/providers.js	settingsFrom	src/ai/providers.js	src/ai/providers.js	parameters and defaults match
+src/ai/providers.js	suggest	src/ai/providers.js	src/ai/providers.js	parameters and defaults match
+src/ai/providers.js	reviewNotes	src/ai/providers.js	src/ai/providers.js	parameters and defaults match
+src/ai/providers.js	reviewDriverNames	src/ai/providers.js	src/ai/providers.js	parameters and defaults match
+src/ai/providers.js	suggestWithDecisions	src/ai/providers.js	src/ai/providers.js	parameters and defaults match
+src/ai/providers.js	verifyWithDecisions	src/ai/providers.js	src/ai/providers.js	parameters and defaults match
+src/ai/providers.js	reviewNotesWithDecisions	src/ai/providers.js	src/ai/providers.js	parameters and defaults match
+src/ai/providers.js	reviewDriverNamesWithDecisions	src/ai/providers.js	src/ai/providers.js	parameters and defaults match
+src/ai/providers.js	auditQuote	src/ai/providers.js	src/ai/providers.js	parameters and defaults match
+src/ai/rulebook/amwins.js	amwins	src/ai/rulebook/amwins.js	src/ai/rulebook/amwins.js	kind matches
+src/ai/rulebook/geico-pa.js	geicoPa	src/ai/rulebook/geico-pa.js	src/ai/rulebook/geico-pa.js	kind matches
+src/ai/rulebook/geico.js	geico	src/ai/rulebook/geico.js	src/ai/rulebook/geico.js	kind matches
+src/ai/rulebook/general-pa.js	generalPa	src/ai/rulebook/general-pa.js	src/ai/rulebook/general-pa.js	kind matches
+src/ai/rulebook/general.js	general	src/ai/rulebook/general.js	src/ai/rulebook/general.js	kind matches
+src/ai/rulebook/progressive-pa.js	progressivePa	src/ai/rulebook/progressive-pa.js	src/ai/rulebook/progressive-pa.js	kind matches
+src/ai/rulebook/progressive.js	progressive	src/ai/rulebook/progressive.js	src/ai/rulebook/progressive.js	kind matches
+src/ai/tni-rules.js	GENERAL	src/ai/tni-rules.js	src/ai/tni-rules.js	kind matches
+src/ai/tni-rules.js	GENERAL_PA	src/ai/tni-rules.js	src/ai/tni-rules.js	kind matches
+src/ai/tni-rules.js	CARRIER_PARTS	src/ai/tni-rules.js	src/ai/tni-rules.js	kind matches
+src/ai/tni-rules.js	generalFor	src/ai/tni-rules.js	src/ai/tni-rules.js	parameters and defaults match
+src/ai/tni-rules.js	rulebookFor	src/ai/tni-rules.js	src/ai/tni-rules.js	parameters and defaults match
+src/answers/claims.js	incidentRowNote	src/answers/claims.js	src/answers/claims.js	parameters and defaults match
+src/answers/classes.js	EXPEDITER	src/answers/classes.js	src/answers/classes.js	kind matches
+src/answers/classes.js	FREIGHT_HAULER	src/answers/classes.js	src/answers/classes.js	kind matches
+src/answers/classes.js	isExpediter	src/answers/classes.js	src/answers/classes.js	parameters and defaults match
+src/answers/classes.js	isFreightHauler	src/answers/classes.js	src/answers/classes.js	parameters and defaults match
+src/answers/classes.js	isGeneralFreightHauler	src/answers/classes.js	src/answers/classes.js	parameters and defaults match
+src/answers/classes.js	EXPEDITING_OR_GENERAL_FREIGHT	src/answers/classes.js	src/answers/classes.js	kind matches
+src/answers/classes.js	namesExpeditingOrGeneralFreight	src/answers/classes.js	src/answers/classes.js	parameters and defaults match
+src/answers/contact.js	phoneDigits	src/answers/contact.js	src/answers/contact.js	parameters and defaults match
+src/answers/contact.js	phoneNote	src/answers/contact.js	src/answers/contact.js	parameters and defaults match
+src/answers/courses.js	defensiveMention	src/answers/courses.js	src/answers/courses.js	parameters and defaults match
+src/answers/courses.js	militaryCourse	src/answers/courses.js	src/answers/courses.js	parameters and defaults match
+src/answers/filings.js	filingsIntent	src/answers/filings.js	src/answers/filings.js	parameters and defaults match
+src/answers/insurance.js	currentlyInsured	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	priorExpirationCurrent	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	onlyNotAuto	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	onlyNoPop	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	currentlyInsuredAnswer	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	currentlyInsuredSource	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	notAutoType	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	noPopText	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	currentlyInsuredNote	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	continuousCoverageAnswer	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	continuousCoverageSource	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	continuousCoverageNote	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	priorLimit	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	priorBoxValue	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	priorBoxIgnored	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	priorBoxSource	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/insurance.js	priorBoxNote	src/answers/insurance.js	src/answers/insurance.js	parameters and defaults match
+src/answers/owner.js	nameWords	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerIsDriver	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerRow	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerRowNameDiffers	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerDrivesSaid	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerDrivesAnswered	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerNoPending	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	nonDrivingOwnerRow	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	driverExcluded	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerRowExcluded	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerExcluded	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerDrives	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerDrivesSource	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerDrivesWarn	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerDailyOps	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerDailyOpsSource	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	owner	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/owner.js	ownerDobNote	src/answers/owner.js	src/answers/owner.js	parameters and defaults match
+src/answers/state.js	garagingIs	src/answers/state.js	src/answers/state.js	parameters and defaults match
+src/answers/vehicles.js	vehicleValueNote	src/answers/vehicles.js	src/answers/vehicles.js	parameters and defaults match
+src/answers/vehicles.js	recentModel	src/answers/vehicles.js	src/answers/vehicles.js	parameters and defaults match
+src/answers/vehicles.js	financing	src/answers/vehicles.js	src/answers/vehicles.js	parameters and defaults match
+src/answers/vehicles.js	vehicleFinancing	src/answers/vehicles.js	src/answers/vehicles.js	parameters and defaults match
+src/answers/vehicles.js	vehicleFinancingNote	src/answers/vehicles.js	src/answers/vehicles.js	parameters and defaults match
+src/answers/vehicles.js	trailerFinancing	src/answers/vehicles.js	src/answers/vehicles.js	parameters and defaults match
+src/answers/vehicles.js	trailerFinancingNote	src/answers/vehicles.js	src/answers/vehicles.js	parameters and defaults match
+src/carriers.js	CARRIERS	src/carriers.js	src/carriers.js	kind matches
+src/carriers.js	RATERS	src/carriers.js	src/carriers.js	kind matches
+src/carriers.js	ratersFor	src/carriers.js	src/carriers.js	parameters and defaults match
+src/carriers.js	ratersSaid	src/carriers.js	src/carriers.js	parameters and defaults match
+src/carriers.js	raterOrigins	src/carriers.js	src/carriers.js	parameters and defaults match
+src/carriers.js	carrierForUrl	src/carriers.js	src/carriers.js	parameters and defaults match
+src/carriers.js	quoteProgress	src/carriers.js	src/carriers.js	parameters and defaults match
+src/carriers.js	stopScreen	src/carriers.js	src/carriers.js	parameters and defaults match
+src/carriers/amwins.js	amwins	src/carriers/amwins.js	src/carriers/amwins.js	kind matches
+src/carriers/geico-pa.js	geicoProviderChoice	src/carriers/geico-pa.js	src/carriers/geico-pa/providers.js	parameters and defaults match
+src/carriers/geico-pa.js	geicoPriorYearsChoice	src/carriers/geico-pa.js	src/carriers/geico-pa/insurance.js	parameters and defaults match
+src/carriers/geico-pa.js	geicoPriorBiChoice	src/carriers/geico-pa.js	src/carriers/geico-pa/insurance.js	parameters and defaults match
+src/carriers/geico-pa.js	hadInsuranceLast30Days	src/carriers/geico-pa.js	src/carriers/geico-pa/insurance.js	parameters and defaults match
+src/carriers/geico-pa.js	policyExpiration	src/carriers/geico-pa.js	src/carriers/geico-pa/insurance.js	parameters and defaults match
+src/carriers/geico-pa.js	geicoOwnershipLength	src/carriers/geico-pa.js	src/carriers/geico-pa/vehicles.js	parameters and defaults match
+src/carriers/geico-pa.js	geicoAnnualMileageBand	src/carriers/geico-pa.js	src/carriers/geico-pa/vehicles.js	parameters and defaults match
+src/carriers/geico-pa.js	geicoAnnualMileageChoice	src/carriers/geico-pa.js	src/carriers/geico-pa/vehicles.js	parameters and defaults match
+src/carriers/geico-pa.js	geicoEducationChoice	src/carriers/geico-pa.js	src/carriers/geico-pa/drivers.js	parameters and defaults match
+src/carriers/geico-pa.js	geicoEmploymentChoice	src/carriers/geico-pa.js	src/carriers/geico-pa/drivers.js	parameters and defaults match
+src/carriers/geico-pa.js	substantialLicenseHistory	src/carriers/geico-pa.js	src/carriers/geico-pa/licensing.js	parameters and defaults match
+src/carriers/geico-pa.js	geicoAgeFirstLicensed	src/carriers/geico-pa.js	src/carriers/geico-pa/licensing.js	parameters and defaults match
+src/carriers/geico-pa.js	geicoPa	src/carriers/geico-pa.js	src/carriers/geico-pa.js	kind matches
+src/carriers/geico.js	geico	src/carriers/geico.js	src/carriers/geico.js	kind matches
+src/carriers/progressive-pa.js	progressivePa	src/carriers/progressive-pa.js	src/carriers/progressive-pa.js	kind matches
+src/carriers/progressive.js	progressive	src/carriers/progressive.js	src/carriers/progressive.js	kind matches
+src/concepts.js	CONCEPTS	src/concepts.js	src/concepts.js	kind matches
+src/fill-watch.js	watchedRun	src/fill-watch.js	src/fill-watch.js	parameters and defaults match
+src/fill-watch.js	createFillWatch	src/fill-watch.js	src/fill-watch.js	parameters and defaults match
+src/intake-forms.js	INTAKE_FORMS	src/intake-forms.js	src/intake-forms.js	kind matches
+src/intake-forms.js	detectIntakeForm	src/intake-forms.js	src/intake-forms.js	parameters and defaults match
+src/intake-forms.js	readIntake	src/intake-forms.js	src/intake-forms.js	parameters and defaults match
+src/intake-source.js	sourceFields	src/intake-source.js	src/intake-source.js	parameters and defaults match
+src/intake-source.js	sourcePlace	src/intake-source.js	src/intake-source.js	parameters and defaults match
+src/intake.js	readIntakeFields	src/intake.js	src/intake.js	parameters and defaults match
+src/intake.js	readIntakePlaces	src/intake.js	src/intake.js	parameters and defaults match
+src/kept-work.js	KEPT_WORK_PREFIX	src/kept-work.js	src/kept-work.js	kind matches
+src/kept-work.js	KEPT_WORK_MS	src/kept-work.js	src/kept-work.js	kind matches
+src/kept-work.js	keptWorkOf	src/kept-work.js	src/kept-work.js	parameters and defaults match
+src/kept-work.js	checksOn	src/kept-work.js	src/kept-work.js	parameters and defaults match
+src/kept-work.js	keptFresh	src/kept-work.js	src/kept-work.js	parameters and defaults match
+src/kept-work.js	pruneKeptWork	src/kept-work.js	src/kept-work.js	parameters and defaults match
+src/kit/actions.js	NEVER_ADVANCE	src/restricted.js	src/restricted.js	kind matches
+src/kit/actions.js	NEVER_CLICK	src/restricted.js	src/restricted.js	kind matches
+src/kit/actions.js	COVERED	src/kit/actions.js	src/kit/actions.js	kind matches
+src/kit/actions.js	COVERED_HELPER	src/kit/actions.js	src/kit/actions.js	kind matches
+src/kit/actions.js	closedSection	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/actions.js	coveredBy	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/actions.js	pressButton	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/actions.js	insideOf	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/actions.js	findAdvanceButton	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/actions.js	advanceAmbiguity	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/actions.js	isNear	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/actions.js	findButton	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/actions.js	downloadLinkUrl	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/actions.js	agentPress	src/kit/actions.js	src/kit/actions.js	parameters and defaults match
+src/kit/adapter.js	NO_ADAPTER	src/kit/adapter.js	src/kit/adapter.js	kind matches
+src/kit/adapter.js	setAdapterHooks	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	adapter	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	withAdapter	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	closestOwn	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	fieldRef	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	dataName	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	pageBusy	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	setComponentPrefix	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	partsUndefined	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	recentRequests	src/kit/adapter.js	src/kit/adapter.js	kind matches
+src/kit/adapter.js	watchingRequests	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	isBeat	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	perfNow	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	requestSentSince	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	watchRequests	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	stopWaitsWhen	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	waitsStopped	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	INTERRUPTED	src/kit/adapter.js	src/kit/adapter.js	kind matches
+src/kit/adapter.js	pause	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	tallyWaits	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	waitsTallied	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	noteOwnAction	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	settle	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	pageAt	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	currentPage	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	ratesStale	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/adapter.js	premiumReady	src/kit/adapter.js	src/kit/adapter.js	parameters and defaults match
+src/kit/apply.js	extraRowKeys	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	waitedOut	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	unpicked	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	waitedOutUndrawn	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	WAIT_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	WAIT_ROUND_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	AFTER_WAIT_QUIET_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	LOAD_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	LOAD_RESULT_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	LOAD_QUIET_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	LOAD_HALT	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	KEPT_WATCH_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	FILL_BUDGET_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	BUDGET_HALT	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	ONCE_UNVERIFIED	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	NOTHING_LEFT	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	AGENT_PRESSED	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	CONTINUE_REFUSED	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	RESET_QUIET_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	noMatch	src/kit/apply.js	src/kit/apply.js	parameters and defaults match
+src/kit/apply.js	summaryAccepted	src/kit/apply.js	src/kit/apply.js	parameters and defaults match
+src/kit/apply.js	{ assign, matchOption, matchHow, holdingCondition, moneyTokens, businessNameKey, uniqueBusinessNames, heldFormNote, unitName, unitNoun, unmatchedRowNote, witnessName, }	src/kit/apply.js	src/kit/apply.js	destructuring unchanged
+src/kit/apply.js	drivers	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	apply	src/kit/apply.js	src/kit/apply.js	parameters and defaults match
+src/kit/apply.js	TYPING_WAIT_MS	src/kit/apply.js	src/kit/apply.js	kind matches
+src/kit/apply.js	agreesWith	src/kit/apply.js	src/kit/apply.js	parameters and defaults match
+src/kit/apply.js	exceedsTarget	src/kit/apply.js	src/kit/apply.js	parameters and defaults match
+src/kit/apply.js	looseMatch	src/kit/apply.js	src/kit/apply.js	parameters and defaults match
+src/kit/apply.js	looseNote	src/kit/apply.js	src/kit/apply.js	parameters and defaults match
+src/kit/capture.js	CAPTURE_OPTIONS	src/kit/capture.js	src/kit/capture.js	kind matches
+src/kit/capture.js	withoutTyped	src/kit/capture.js	src/kit/capture.js	parameters and defaults match
+src/kit/capture.js	listOwner	src/kit/capture.js	src/kit/capture.js	parameters and defaults match
+src/kit/capture.js	captureOptions	src/kit/capture.js	src/kit/capture.js	parameters and defaults match
+src/kit/capture.js	capture	src/kit/capture.js	src/kit/capture.js	parameters and defaults match
+src/kit/capture.js	readBack	src/kit/capture.js	src/kit/capture.js	parameters and defaults match
+src/kit/capture.js	present	src/kit/capture.js	src/kit/capture.js	parameters and defaults match
+src/kit/capture.js	decisionSnapshot	src/kit/capture.js	src/kit/capture.js	parameters and defaults match
+src/kit/cursor.js	getRunning	src/kit/cursor.js	src/kit/cursor.js	parameters and defaults match
+src/kit/cursor.js	progress	src/kit/cursor.js	src/kit/cursor.js	parameters and defaults match
+src/kit/cursor.js	stop	src/kit/cursor.js	src/kit/cursor.js	parameters and defaults match
+src/kit/cursor.js	stopRun	src/kit/cursor.js	src/kit/cursor.js	parameters and defaults match
+src/kit/cursor.js	resolveItems	src/kit/cursor.js	src/kit/cursor.js	parameters and defaults match
+src/kit/cursor.js	fill	src/kit/cursor.js	src/kit/cursor.js	parameters and defaults match
+src/kit/dom.js	SKIP_INPUT_TYPES	src/kit/dom.js	src/kit/dom-controls.js	kind matches
+src/kit/dom.js	ADDRESS_SEARCH	src/kit/dom.js	src/kit/dom-controls.js	kind matches
+src/kit/dom.js	REVIEW_LISTS	src/kit/dom.js	src/kit/dom-controls.js	kind matches
+src/kit/dom.js	VEHICLE_LABEL	src/kit/dom.js	src/kit/dom-controls.js	kind matches
+src/kit/dom.js	CONTROL_SELECTOR	src/kit/dom.js	src/kit/dom-tree.js	kind matches
+src/kit/dom.js	drawnParent	src/kit/dom.js	src/kit/dom-tree.js	parameters and defaults match
+src/kit/dom.js	shadowOf	src/kit/dom.js	src/kit/shadow.js	parameters and defaults match
+src/kit/dom.js	deepQueryAll	src/kit/dom.js	src/kit/dom-tree.js	parameters and defaults match
+src/kit/dom.js	radioHost	src/kit/dom.js	src/kit/dom-tree.js	parameters and defaults match
+src/kit/dom.js	slotText	src/kit/dom.js	src/kit/dom-tree.js	parameters and defaults match
+src/kit/dom.js	buttonText	src/kit/dom.js	src/kit/dom-tree.js	parameters and defaults match
+src/kit/dom.js	hostDisabled	src/kit/dom.js	src/kit/dom-tree.js	parameters and defaults match
+src/kit/dom.js	isVisible	src/kit/dom.js	src/kit/dom-tree.js	parameters and defaults match
+src/kit/dom.js	textOutsideControls	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	countControls	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	byId	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	withoutCalendar	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	labelFor	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	legendHolder	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	legendWords	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	radioGroupLabel	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	isRequired	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	sectionOf	src/kit/dom.js	src/kit/dom-labels.js	parameters and defaults match
+src/kit/dom.js	fieldKey	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	safeMatches	src/kit/dom.js	src/kit/dom-tree.js	parameters and defaults match
+src/kit/dom.js	shownControl	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	otherStep	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	getHiddenOk	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	setHiddenOk	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	getControlReads	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	collectControls	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	hiddenKeys	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	keyIndex	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	controlOf	src/kit/dom.js	src/kit/dom-controls.js	parameters and defaults match
+src/kit/dom.js	optionsOf	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	describe	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	optionOn	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	textValue	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	hasValue	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	selectedText	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	invalidControl	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	shownNow	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	setNativeValue	src/kit/dom.js	src/kit/dom-events.js	parameters and defaults match
+src/kit/dom.js	textFor	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	hasOptions	src/kit/dom.js	src/kit/dom-values.js	parameters and defaults match
+src/kit/dom.js	cssPath	src/kit/dom.js	src/kit/dom-tree.js	parameters and defaults match
+src/kit/dom.js	rated	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/dom.js	stepBars	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/dom.js	barStep	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/dom.js	stepKey	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/dom.js	stepIs	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/dom.js	getKnownStopSteps	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/dom.js	addStopSteps	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/dom.js	stopStepOn	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/dom.js	receipt	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/dom.js	signature	src/kit/dom.js	src/kit/dom.js	parameters and defaults match
+src/kit/drivers/address.js	createAddressDriver	src/kit/drivers/address.js	src/kit/drivers/address.js	parameters and defaults match
+src/kit/drivers/select2.js	createSelect2Drivers	src/kit/drivers/select2.js	src/kit/drivers/select2.js	parameters and defaults match
+src/kit/guard.js	EDIT_HALT	src/kit/guard.js	src/kit/guard.js	kind matches
+src/kit/guard.js	BUTTON_HALT	src/kit/guard.js	src/kit/guard.js	kind matches
+src/kit/guard.js	EDIT_HALT_ANSWERS	src/kit/guard.js	src/kit/guard.js	kind matches
+src/kit/guard.js	STOP_HALT	src/kit/guard.js	src/kit/guard.js	kind matches
+src/kit/guard.js	STOP_STEP_HALT	src/kit/guard.js	src/kit/guard.js	kind matches
+src/kit/guard.js	STEP_UNREAD_HALT	src/kit/guard.js	src/kit/guard.js	kind matches
+src/kit/guard.js	TYPING_MS	src/kit/guard.js	src/kit/guard.js	kind matches
+src/kit/guard.js	watchTyping	src/kit/guard.js	src/kit/guard.js	parameters and defaults match
+src/kit/guard.js	activeNow	src/kit/guard.js	src/kit/guard.js	parameters and defaults match
+src/kit/guard.js	focusedControl	src/kit/guard.js	src/kit/guard.js	parameters and defaults match
+src/kit/guard.js	typingElsewhere	src/kit/guard.js	src/kit/guard.js	parameters and defaults match
+src/kit/guard.js	guardEdits	src/kit/guard.js	src/kit/guard.js	parameters and defaults match
+src/kit/guard.js	getAnswerEditSession	src/kit/guard.js	src/kit/guard.js	parameters and defaults match
+src/kit/guard.js	answerEdits	src/kit/guard.js	src/kit/guard.js	parameters and defaults match
+src/kit/locator.js	ruleRegex	src/kit/locator.js	src/kit/locator-options.js	parameters and defaults match
+src/kit/locator.js	createLocator	src/kit/locator.js	src/kit/locator.js	parameters and defaults match
+src/kit/marks.js	MARK	src/kit/marks.js	src/kit/marks.js	kind matches
+src/kit/marks.js	COLORS	src/kit/marks.js	src/kit/marks.js	kind matches
+src/kit/marks.js	SOLID_MARKS	src/kit/marks.js	src/kit/marks.js	kind matches
+src/kit/marks.js	BANNER_ID	src/kit/marks.js	src/kit/marks.js	kind matches
+src/kit/marks.js	highlightTargets	src/kit/marks.js	src/kit/marks.js	parameters and defaults match
+src/kit/marks.js	mark	src/kit/marks.js	src/kit/marks.js	parameters and defaults match
+src/kit/marks.js	clear	src/kit/marks.js	src/kit/marks.js	parameters and defaults match
+src/kit/marks.js	markKey	src/kit/marks.js	src/kit/marks.js	parameters and defaults match
+src/kit/marks.js	reveal	src/kit/marks.js	src/kit/marks.js	parameters and defaults match
+src/kit/marks.js	aiBanner	src/kit/marks.js	src/kit/marks.js	parameters and defaults match
+src/kit/rename-shape.js	RENAME_SHAPE_MAX	src/kit/rename-shape.js	src/kit/rename-shape.js	kind matches
+src/kit/rename-shape.js	renameShape	src/kit/rename-shape.js	src/kit/rename-shape.js	parameters and defaults match
+src/kit/rename-shape.js	isRenameShape	src/kit/rename-shape.js	src/kit/rename-shape.js	parameters and defaults match
+src/kit/text.js	STATE_NAMES	src/kit/text.js	src/kit/text.js	kind matches
+src/kit/text.js	sleep	src/kit/text.js	src/kit/text.js	parameters and defaults match
+src/kit/text.js	squash	src/kit/text.js	src/kit/words.js	parameters and defaults match
+src/kit/text.js	humanize	src/kit/text.js	src/kit/words.js	parameters and defaults match
+src/kit/text.js	oneLine	src/kit/text.js	src/kit/words.js	parameters and defaults match
+src/kit/text.js	loose	src/kit/text.js	src/kit/text.js	parameters and defaults match
+src/kit/text.js	multiValue	src/kit/text.js	src/kit/text.js	parameters and defaults match
+src/kit/text.js	isPlaceholderOption	src/kit/text.js	src/kit/text.js	parameters and defaults match
+src/kit/trace.js	isTracing	src/kit/trace.js	src/kit/trace.js	parameters and defaults match
+src/kit/trace.js	setTracing	src/kit/trace.js	src/kit/trace.js	parameters and defaults match
+src/kit/trace.js	traceReset	src/kit/trace.js	src/kit/trace.js	parameters and defaults match
+src/kit/trace.js	kitTrace	src/kit/trace.js	src/kit/trace.js	parameters and defaults match
+src/kit/trace.js	traceTail	src/kit/trace.js	src/kit/trace.js	parameters and defaults match
+src/kit/units.js	setKnownUnitMarkers	src/kit/units.js	src/kit/units.js	parameters and defaults match
+src/kit/units.js	getFillUnits	src/kit/units.js	src/kit/units.js	parameters and defaults match
+src/kit/units.js	setFillUnits	src/kit/units.js	src/kit/units.js	parameters and defaults match
+src/kit/units.js	unitFormsOf	src/kit/units.js	src/kit/units.js	parameters and defaults match
+src/kit/units.js	unitFormsNow	src/kit/units.js	src/kit/units.js	parameters and defaults match
+src/kit/units.js	listed	src/kit/units.js	src/kit/units.js	parameters and defaults match
+src/kit/units.js	unitList	src/kit/units.js	src/kit/units.js	parameters and defaults match
+src/kit/units.js	unitListsNow	src/kit/units.js	src/kit/units.js	parameters and defaults match
+src/kit/units.js	makePager	src/kit/units.js	src/kit/units.js	parameters and defaults match
+src/normalize.js	ROWS	src/normalize.js	src/answers/normalize/fields.js	kind matches
+src/normalize.js	MARITAL_FIELDS	src/normalize.js	src/answers/normalize/fields.js	kind matches
+src/normalize.js	isLongHaul	src/normalize.js	src/answers/normalize/radius.js	parameters and defaults match
+src/normalize.js	parseRadius	src/normalize.js	src/answers/normalize/radius.js	parameters and defaults match
+src/normalize.js	parseLimitDeductible	src/normalize.js	src/answers/normalize/cargo.js	parameters and defaults match
+src/normalize.js	NTL_WORDS	src/normalize.js	src/answers/normalize/liability.js	kind matches
+src/normalize.js	intakeNotes	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	insurerTenure	src/normalize.js	src/answers/normalize/tenure.js	parameters and defaults match
+src/normalize.js	tenureBand	src/normalize.js	src/answers/normalize/tenure.js	parameters and defaults match
+src/normalize.js	nonTruckingAnswer	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	cdlStandard	src/normalize.js	src/answers/normalize/drivers.js	parameters and defaults match
+src/normalize.js	cdlAnswer	src/normalize.js	src/answers/normalize/drivers.js	parameters and defaults match
+src/normalize.js	ntlMention	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	NTL_RATES	src/normalize.js	src/answers/normalize/liability.js	kind matches
+src/normalize.js	ntlCheckMessage	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	NTL_FORM_MESSAGE	src/normalize.js	src/answers/normalize/liability.js	kind matches
+src/normalize.js	ntlWithCargo	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	NTL_CARGO_MESSAGE	src/normalize.js	src/answers/normalize/liability.js	kind matches
+src/normalize.js	ntlUndecided	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	ntlWithPrimary	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	ntlNoDotFilings	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	NTL_PRIMARY_MESSAGE	src/normalize.js	src/answers/normalize/liability.js	kind matches
+src/normalize.js	ntlDotFilingsHold	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	ntlHeld	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	ntlHoldOr	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	ntlFilingsMessage	src/normalize.js	src/answers/normalize/liability.js	parameters and defaults match
+src/normalize.js	yearsInBusinessFromNotes	src/normalize.js	src/answers/normalize/years.js	parameters and defaults match
+src/normalize.js	ownershipFromNotes	src/normalize.js	src/answers/normalize/ownership.js	parameters and defaults match
+src/normalize.js	KNOWN_FIELDS	src/normalize.js	src/answers/normalize/fields.js	kind matches
+src/normalize.js	UNKNOWN_INTAKE_ERROR	src/normalize.js	src/answers/normalize/fields.js	kind matches
+src/normalize.js	isCommercialAutoIntake	src/normalize.js	src/answers/normalize/fields.js	parameters and defaults match
+src/normalize.js	normalizeIntake	src/normalize.js	src/normalize.js	parameters and defaults match
+src/normalize.js	noNumberEdit	src/normalize.js	src/answers/normalize/edit.js	parameters and defaults match
+src/normalize.js	parseEdit	src/normalize.js	src/answers/normalize/edit.js	parameters and defaults match
+src/normalize.js	checkHolds	src/normalize.js	src/answers/normalize/edit.js	parameters and defaults match
+src/normalize.js	rederive	src/normalize.js	src/answers/normalize/rederive.js	parameters and defaults match
+src/plan.js	SOURCES	src/plan.js	src/plan.js	kind matches
+src/plan.js	AGENT_SOURCES	src/plan.js	src/plan.js	kind matches
+src/plan.js	supportedClass	src/plan.js	src/plan.js	parameters and defaults match
+src/plan.js	reviewWarn	src/plan.js	src/plan.js	parameters and defaults match
+src/plan.js	buildPlan	src/plan.js	src/plan.js	parameters and defaults match
+src/plan.js	redactionTerms	src/plan.js	src/plan/redaction.js	parameters and defaults match
+src/premium.js	PREMIUM_EVENT	src/premium.js	src/premium.js	kind matches
+src/premium.js	premiumHere	src/premium.js	src/premium.js	parameters and defaults match
+src/premium.js	readPremium	src/premium.js	src/premium.js	parameters and defaults match
+src/premium.js	notePremium	src/premium.js	src/premium.js	parameters and defaults match
+src/product-parts.js	partsOf	src/product-parts.js	src/product-parts.js	parameters and defaults match
+src/product-parts.js	sectionsOf	src/product-parts.js	src/product-parts.js	parameters and defaults match
+src/product-parts.js	fieldInfo	src/product-parts.js	src/product-parts.js	parameters and defaults match
+src/product-parts.js	rederive	src/product-parts.js	src/product-parts.js	parameters and defaults match
+src/products.js	PRODUCTS	src/products.js	src/products.js	kind matches
+src/products.js	DEFAULT_PRODUCT	src/products.js	src/products.js	kind matches
+src/products.js	productOf	src/products.js	src/products.js	parameters and defaults match
+src/products/personal-auto/answers.js	RIDESHARE_OR_DELIVERY	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	kind matches
+src/products/personal-auto/answers.js	SR22_NOTES	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	kind matches
+src/products/personal-auto/answers.js	MILITARY_NOTES	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	kind matches
+src/products/personal-auto/answers.js	EXCLUDED_WORD	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	kind matches
+src/products/personal-auto/answers.js	NON_LICENSE_WORD	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	kind matches
+src/products/personal-auto/answers.js	isValidLicenseNumber	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	EXTRA_RESIDENTS	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	kind matches
+src/products/personal-auto/answers.js	INCIDENT_NOTES	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	kind matches
+src/products/personal-auto/answers.js	notesOf	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	stateFullName	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	todayMmDdYyyy	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	insuredDriver	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	orderedDrivers	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	driverAt	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	vehicleAt	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	driverFirstMiddle	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	dashedPhone	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	exactDurationMonths	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	addressMonths	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	recentlyMoved	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	driverLooksExcluded	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	parseVehicleUse	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	commuteDaysValue	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	commuteMilesValue	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	parseAnnualMiles	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	parseNonEmployedCategory	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	normalizeDeductible	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	resolveVehicleDeductible	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	parseSplitLiability	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/answers.js	stripGlassDeductible	src/products/personal-auto/answers.js	src/products/personal-auto/answers.js	parameters and defaults match
+src/products/personal-auto/form.js	DRIVER_ROWS	src/products/personal-auto/form.js	src/products/personal-auto/form.js	kind matches
+src/products/personal-auto/form.js	VEHICLE_ROWS	src/products/personal-auto/form.js	src/products/personal-auto/form.js	kind matches
+src/products/personal-auto/form.js	LIENHOLDER_ROWS	src/products/personal-auto/form.js	src/products/personal-auto/form.js	kind matches
+src/products/personal-auto/form.js	FIELDS	src/products/personal-auto/form.js	src/products/personal-auto/form.js	kind matches
+src/products/personal-auto/form.js	OLD_FIELDS	src/products/personal-auto/form.js	src/products/personal-auto/form.js	kind matches
+src/products/personal-auto/form.js	formVersion	src/products/personal-auto/form.js	src/products/personal-auto/form.js	parameters and defaults match
+src/products/personal-auto/form.js	fieldsOf	src/products/personal-auto/form.js	src/products/personal-auto/form.js	parameters and defaults match
+src/products/personal-auto/index.js	PERSONAL_AUTO_FORM	src/products/personal-auto/index.js	src/products/personal-auto/index.js	kind matches
+src/products/personal-auto/index.js	PERSONAL_AUTO_PARTS	src/products/personal-auto/index.js	src/products/personal-auto/index.js	kind matches
+src/products/personal-auto/read.js	UNKNOWN_FORM_ERROR	src/products/personal-auto/read.js	src/products/personal-auto/read.js	kind matches
+src/products/personal-auto/read.js	splitNameAndBirth	src/products/personal-auto/read.js	src/products/personal-auto/read-drivers.js	parameters and defaults match
+src/products/personal-auto/read.js	splitLicense	src/products/personal-auto/read.js	src/products/personal-auto/read-drivers.js	parameters and defaults match
+src/products/personal-auto/read.js	readPersonalAuto	src/products/personal-auto/read.js	src/products/personal-auto/read.js	parameters and defaults match
+src/products/personal-auto/sections.js	SECTIONS	src/products/personal-auto/sections.js	src/products/personal-auto/sections.js	kind matches
+src/products/personal-auto/sections.js	fieldInfo	src/products/personal-auto/sections.js	src/products/personal-auto/sections.js	parameters and defaults match
+src/quote-state.js	stateCode	src/quote-state.js	src/quote-state.js	parameters and defaults match
+src/quote-state.js	quoteStatePick	src/quote-state.js	src/quote-state.js	parameters and defaults match
+src/quote-state.js	stateMismatch	src/quote-state.js	src/quote-state.js	parameters and defaults match
+src/rates.js	RATES_STALE	src/rates.js	src/rates.js	kind matches
+src/recording.js	RECORDING_VERSION	src/recording.js	src/recording.js	kind matches
+src/recording.js	canRecord	src/recording.js	src/recording.js	parameters and defaults match
+src/recording.js	recordingId	src/recording.js	src/recording.js	parameters and defaults match
+src/recording.js	stampEvents	src/recording.js	src/recording.js	parameters and defaults match
+src/recording.js	newManifest	src/recording.js	src/recording.js	parameters and defaults match
+src/recording.js	recordingFiles	src/recording.js	src/recording.js	parameters and defaults match
+src/redaction.js	redactionPattern	src/redaction.js	src/redaction.js	parameters and defaults match
+src/redaction.js	scrubPatterns	src/redaction.js	src/redaction.js	parameters and defaults match
+src/redaction.js	hasPrivateOptions	src/redaction.js	src/redaction.js	parameters and defaults match
+src/redaction.js	sanitizeFieldLabel	src/redaction.js	src/redaction.js	parameters and defaults match
+src/resolution.js	stepResolution	src/resolution.js	src/resolution.js	parameters and defaults match
+src/resolution.js	LIST_STATUS	src/resolution.js	src/resolution.js	kind matches
+src/resolution.js	itemResolution	src/resolution.js	src/resolution.js	parameters and defaults match
+src/resolution.js	resolutionOf	src/resolution.js	src/resolution.js	parameters and defaults match
+src/resolution.js	isStandard	src/resolution.js	src/resolution.js	parameters and defaults match
+src/resolution.js	agentsAlone	src/resolution.js	src/resolution.js	parameters and defaults match
+src/restricted.js	NEVER_ADVANCE	src/restricted.js	src/restricted.js	kind matches
+src/restricted.js	NEVER_CLICK	src/restricted.js	src/restricted.js	kind matches
+src/restricted.js	cleanAdvanceLabel	src/restricted.js	src/restricted.js	parameters and defaults match
+src/rules.js	GENERIC_RULES	src/rules.js	src/rules.js	kind matches
+src/schema.js	SECTIONS	src/schema.js	src/schema.js	kind matches
+src/schema.js	NOT_ON_INTAKE	src/schema.js	src/schema.js	kind matches
+src/schema.js	fieldInfo	src/schema.js	src/schema.js	parameters and defaults match
+src/shared/address-verify.js	VERIFY_TIMEOUT_MS	src/shared/address-verify.js	src/shared/address-verify.js	kind matches
+src/shared/address-verify.js	verifyAddress	src/shared/address-verify.js	src/shared/address-verify.js	parameters and defaults match
+src/shared/address.js	parseAddress	src/shared/address.js	src/shared/address.js	parameters and defaults match
+src/shared/address.js	readGaraging	src/shared/address.js	src/shared/address.js	parameters and defaults match
+src/shared/address.js	zip5	src/shared/address.js	src/shared/address-parts.js	parameters and defaults match
+src/shared/address.js	zipValue	src/shared/address.js	src/shared/address-parts.js	parameters and defaults match
+src/shared/address.js	zipNote	src/shared/address.js	src/shared/address-parts.js	parameters and defaults match
+src/shared/address.js	streetParts	src/shared/address.js	src/shared/address-parts.js	parameters and defaults match
+src/shared/address.js	unitParts	src/shared/address.js	src/shared/address-parts.js	parameters and defaults match
+src/shared/address.js	streetWithUnit	src/shared/address.js	src/shared/address-parts.js	parameters and defaults match
+src/shared/address.js	streetLine	src/shared/address.js	src/shared/address-parts.js	parameters and defaults match
+src/shared/address.js	streetMatchTokens	src/shared/address.js	src/shared/address-parts.js	parameters and defaults match
+src/shared/address.js	mergeStandardizedAddress	src/shared/address.js	src/shared/address-merge.js	parameters and defaults match
+src/shared/parse.js	clean	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	toMoney	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	cleanMultiline	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	yesNo	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	toInt	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	toYear	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	toYears	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	toDate	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	toPhone	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	vinProblem	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	vinUnreadable	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	splitName	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	plainLicense	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/parse.js	parseLicense	src/shared/parse.js	src/shared/parse.js	parameters and defaults match
+src/shared/record-paths.js	get	src/shared/record-paths.js	src/shared/record-paths.js	parameters and defaults match
+src/shared/record-paths.js	set	src/shared/record-paths.js	src/shared/record-paths.js	parameters and defaults match
+src/shared/record-paths.js	listOf	src/shared/record-paths.js	src/shared/record-paths.js	parameters and defaults match
+src/standards.js	STANDARDS	src/standards.js	src/standards.js	kind matches
+src/standards.js	STANDARD_IDS	src/standards.js	src/standards.js	kind matches
+src/standards.js	usd	src/standards.js	src/standards.js	parameters and defaults match
+src/standards.js	usdK	src/standards.js	src/standards.js	parameters and defaults match
+src/states.js	STATES	src/states.js	src/states.js	kind matches
+src/storage-version.js	STORAGE_VERSION_KEY	src/storage-version.js	src/storage-version.js	kind matches
+src/storage-version.js	MIGRATIONS	src/storage-version.js	src/storage-version.js	kind matches
+src/storage-version.js	STORAGE_VERSION	src/storage-version.js	src/storage-version.js	kind matches
+src/storage-version.js	migrateStorage	src/storage-version.js	src/storage-version.js	parameters and defaults match
+src/tab-mark.js	MARKS	src/tab-mark.js	src/tab-mark.js	kind matches
+src/tab-mark.js	markFor	src/tab-mark.js	src/tab-mark.js	parameters and defaults match
+src/tab-mark.js	TURN_DELAY	src/tab-mark.js	src/tab-mark.js	kind matches
+src/tab-mark.js	CLOSE_GRACE	src/tab-mark.js	src/tab-mark.js	kind matches
+src/tab-mark.js	createTabMarker	src/tab-mark.js	src/tab-mark.js	parameters and defaults match
+src/units.js	unitListSpecs	src/units.js	src/units.js	parameters and defaults match
+src/units.js	unitToAdd	src/units.js	src/units.js	parameters and defaults match
+src/units.js	unitMissing	src/units.js	src/units.js	parameters and defaults match
+src/units.js	unitMissingItem	src/units.js	src/units.js	parameters and defaults match
+src/units.js	unitExtraRowsItem	src/units.js	src/units.js	parameters and defaults match
+src/units.js	advanceFor	src/units.js	src/units.js	parameters and defaults match
+src/usage-schema.js	SCHEMA_VERSION	src/usage-schema.js	src/usage-schema.js	kind matches
+src/usage-schema.js	COMMON	src/usage-schema.js	src/usage-schema.js	kind matches
+src/usage-schema.js	EVENT_FIELDS	src/usage-schema.js	src/usage-schema.js	kind matches
+src/usage-schema.js	ID_LIKE	src/usage-schema.js	src/usage-schema.js	kind matches
+src/usage-schema.js	LIMIT	src/usage-schema.js	src/usage-schema.js	kind matches
+src/usage-schema.js	PROFILE_UNITS	src/usage-schema.js	src/usage-schema.js	kind matches
+src/usage.js	FILL_FIELD_OPTIONS	src/usage.js	src/usage.js	kind matches
+src/usage.js	waitSummary	src/usage.js	src/usage/report.js	parameters and defaults match
+src/usage.js	ambiguousContinue	src/usage.js	src/usage/report.js	parameters and defaults match
+src/usage.js	LOG_KEY	src/usage.js	src/usage.js	kind matches
+src/usage.js	MAX_EVENTS	src/usage.js	src/usage.js	kind matches
+src/usage.js	sha256Hex	src/usage.js	src/usage/summary.js	parameters and defaults match
+src/usage.js	intakeSummary	src/usage.js	src/usage/summary.js	parameters and defaults match
+src/usage.js	ID_LIKE	src/usage-schema.js	src/usage-schema.js	kind matches
+src/usage.js	LIMIT	src/usage-schema.js	src/usage-schema.js	kind matches
+src/usage.js	PROFILE_UNITS	src/usage-schema.js	src/usage-schema.js	kind matches
+src/usage.js	intakeProfile	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	normalizeForMatch	src/usage.js	src/usage/matching.js	parameters and defaults match
+src/usage.js	compareText	src/usage.js	src/usage/matching.js	parameters and defaults match
+src/usage.js	matchIntake	src/usage.js	src/usage/matching.js	parameters and defaults match
+src/usage.js	redactor	src/usage.js	src/usage/matching.js	parameters and defaults match
+src/usage.js	platformOf	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	checkDismissedEvent	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	agentSettingsEvent	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	clientErrorEvent	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	loggedTimeline	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	tidyLabel	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	fieldChangeEvent	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	STEP_MAX	src/usage.js	src/usage.js	kind matches
+src/usage.js	knownStep	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	RULE_FILES	src/usage.js	src/usage/rules.js	kind matches
+src/usage.js	RULE_CARRIERS	src/usage.js	src/usage/rules.js	kind matches
+src/usage.js	carrierRuleFiles	src/usage.js	src/usage/rules.js	parameters and defaults match
+src/usage.js	fillEvents	src/usage.js	src/usage.js	parameters and defaults match
+src/usage.js	aiAuditEvent	src/usage.js	src/usage.js	parameters and defaults match
+src/util.js	STATES	src/states.js	src/states.js	kind matches
+src/util.js	otherNotes	src/util.js	src/util.js	parameters and defaults match
+src/util.js	noProofOfPrior	src/util.js	src/util.js	parameters and defaults match
+src/util.js	noPriorInsurance	src/util.js	src/util.js	parameters and defaults match
+src/util.js	noCargoDeductible	src/util.js	src/util.js	parameters and defaults match
+src/util.js	GENERAL_FREIGHT	src/util.js	src/util.js	kind matches
+src/util.js	haulsGeneralFreight	src/util.js	src/util.js	parameters and defaults match
+src/util.js	CAR_PARTS	src/util.js	src/util.js	kind matches
+src/util.js	haulsCarParts	src/util.js	src/util.js	parameters and defaults match
+src/util.js	CARS	src/util.js	src/util.js	kind matches
+src/util.js	carPartsMixed	src/util.js	src/util.js	parameters and defaults match
+src/util.js	carPartsMixedNote	src/util.js	src/util.js	parameters and defaults match
+src/util.js	cargoCommodity	src/util.js	src/util.js	parameters and defaults match
+src/util.js	CARGO_DEDUCTIBLE_NOTE	src/util.js	src/util.js	kind matches
+src/util.js	glRequested	src/util.js	src/util.js	parameters and defaults match
+src/util.js	glUnrequested	src/util.js	src/util.js	parameters and defaults match
+src/util.js	glAnswer	src/util.js	src/util.js	parameters and defaults match
+src/util.js	oilGasNote	src/util.js	src/util.js	parameters and defaults match
+src/util.js	GL_OIL_GAS	src/util.js	src/util.js	kind matches
+src/util.js	interchangeRequested	src/util.js	src/util.js	parameters and defaults match
+src/util.js	interchangeUnrequested	src/util.js	src/util.js	parameters and defaults match
+src/util.js	INTERCHANGE_TRAILERS	src/util.js	src/util.js	kind matches
+src/util.js	interchangeLimitPick	src/util.js	src/util.js	parameters and defaults match
+src/util.js	interchangeLimitNote	src/util.js	src/util.js	parameters and defaults match
+src/util.js	interchangeLimitRaised	src/util.js	src/util.js	parameters and defaults match
+src/util.js	interchangeLimitSource	src/util.js	src/util.js	parameters and defaults match
+src/util.js	interchangeTrailerTypes	src/util.js	src/util.js	parameters and defaults match
+src/util.js	interchangeTrailerType	src/util.js	src/util.js	parameters and defaults match
+src/util.js	interchangeTypeSaid	src/util.js	src/util.js	parameters and defaults match
+src/util.js	sameCarrier	src/util.js	src/util.js	parameters and defaults match
+src/util.js	quotedCarrierPolicy	src/util.js	src/util.js	parameters and defaults match
+src/util.js	untypedCarrierPolicy	src/util.js	src/util.js	parameters and defaults match
+src/util.js	quotedCarriersOf	src/util.js	src/util.js	parameters and defaults match
+src/util.js	priorPolicyCurrent	src/util.js	src/util.js	parameters and defaults match
+src/util.js	priorPolicyExpiredBy	src/util.js	src/util.js	parameters and defaults match
+src/util.js	priorPolicyExpired	src/util.js	src/util.js	parameters and defaults match
+src/util.js	priorInsuranceAssumed	src/util.js	src/util.js	parameters and defaults match
+src/util.js	priorPolicyNotAuto	src/util.js	src/util.js	parameters and defaults match
+src/util.js	companyName	src/util.js	src/util.js	parameters and defaults match
+src/util.js	companyStructure	src/util.js	src/util.js	parameters and defaults match
+src/util.js	companyStructureWarn	src/util.js	src/util.js	parameters and defaults match
+src/util.js	companyStructureNote	src/util.js	src/util.js	parameters and defaults match
+src/util.js	HAZ_HAUL	src/util.js	src/util.js	kind matches
+src/whats-new.js	WHATS_NEW	src/whats-new.js	src/whats-new.js	kind matches
+src/whats-new.js	WHATS_NEW_LINE_MAX	src/whats-new.js	src/whats-new.js	kind matches
+src/whats-new.js	compareVersions	src/whats-new.js	src/whats-new.js	parameters and defaults match
+src/whats-new.js	whatsNewSince	src/whats-new.js	src/whats-new.js	parameters and defaults match
+vite.config.js	default	vite.config.js	vite.config.js	kind matches

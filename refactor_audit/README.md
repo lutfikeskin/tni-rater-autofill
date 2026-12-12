@@ -1,5 +1,14 @@
 # Halve-LOC refactor audit
 
+## Phase 4 results
+
+See the [verified report](final/report.md), [all file sizes and module purposes](final/files.tsv),
+[original public names](final/public.tsv) and [rule audit](final/audit.md) for
+production at `561b8df0`. These results supersede all draft projections.
+No production file exceeds 497 code lines. No import cycle remains.
+The tracked totals grew from 89,056 to 89,989 lines and from 655,098 to
+662,070 tokens. The requested reductions remain open.
+
 ## Current review
 
 Phase 3 is approved. See [the running measurements](progress.md#phase-3) and

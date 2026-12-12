@@ -1,5 +1,9 @@
 # Progress
 
+The [Phase 4 results](final/report.md) cover the production tree at `561b8df0`.
+The earlier proposals below describe their own review dates. See the
+[final counts](final/files.tsv) for the complete list of 613 tracked files.
+
 ## Revised goal
 
 | Commit | Scope | Checks | Code lines | Tokens |
@@ -158,6 +162,8 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `ca3c47c5` | Remove the panel controller import cycle | 90,115 | 663,610 | 89,966 | 662,351 | 3,003 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `b7267c9e` | Freeze injection readers and Windows normalization | 90,145 | 663,875 | 89,996 | 662,616 | 3,003 passed, frozen check, types, lint, skill drift passed |
 | `9d21e3e5` | Share option and input validation across eight CLIs | 90,094 | 663,109 | 89,945 | 661,850 | 3,003 passed, frozen check, types, lint, skill drift passed |
+| `561b8df0` | Build recorder and trace from focused modules | 90,138 | 663,329 | 89,989 | 662,070 | 3,003 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| Phase 4 report | Record measurements and review for the same production tree | 90,138 | 663,329 | 89,989 | 662,070 | 3,003 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1267,6 +1273,21 @@ Eight commands use the same first-occurrence lookup and reject a missing value a
 ### Separate recording, observation and packaging
 
 The recorder now uses control targeting, field snapshots and page signals from distinct modules. Trace delegates interaction and mutation observation and shares timing, viewport and password checks. Both build into classic scripts at their existing URLs using the same installed builder as the page kit. The kit and recorder share shadow-root resolution and text normalization. Preview, replay and the extension package consume the same builder. The build stamp accounts for changed build scripts, and the two local packaging references reflect the unpacked and dirty build behavior. All 19 paths match the previously checked isolated combination. The 18 source and boundary checks and 132 package, recording, recorder and trace checks passed along with typecheck and lint before commit.
+
+## Phase 4
+
+The final production commit passed 3,003 tests, the frozen checks, types,
+lint, guidance drift, packaging and all 11 browser jobs. Two measurements
+produced identical CSV bytes. The tracked result is 89,989 code lines and
+662,070 tokens, plus 149 lines and 1,259 tokens locally from the existing
+untracked doctor. No measured production file exceeds 497 code lines.
+The full graph has no cycles. Neither reduction target was reached.
+
+The [independent review and rule audit](final/audit.md) includes follow-up
+checks on the three panel returns and all three Store scripts and their
+separate maps. The [interface comparison](final/public.tsv) follows all
+1,612 original entries. The [benchmarks](final/report.md#timings) include
+both the sample replay and recorder hot paths.
 
 ## Earlier goal
 

@@ -1,0 +1,134 @@
+group	literal	original_files	current_files
+cliFlags	--abbrev-ref	scripts/daily.mjs	scripts/daily.mjs
+cliFlags	--absolute-git-dir	scripts/daily.mjs	scripts/daily.mjs
+cliFlags	--against	scripts/ai-score.mjs, scripts/benchmark.mjs	scripts/ai-score.mjs, scripts/benchmark.mjs
+cliFlags	--all	scripts/review.mjs, scripts/weekly-signals.mjs	scripts/review.mjs, scripts/weekly-signals.mjs
+cliFlags	--allow-shrink	scripts/logs-pull.mjs	scripts/logs-pull.mjs
+cliFlags	--ancestry-path	scripts/lib/ledger.mjs	scripts/lib/ledger/builds.mjs
+cliFlags	--before	scripts/release-notes.mjs	scripts/release-notes.mjs
+cliFlags	--bitrix	scripts/lib/control-center/actions.mjs, scripts/warehouse.mjs	scripts/lib/control-center/actions.mjs, scripts/warehouse.mjs
+cliFlags	--body-file	scripts/daily-issue.mjs	scripts/daily-issue.mjs
+cliFlags	--branch	scripts/daily-issue.mjs	scripts/daily-issue.mjs
+cliFlags	--cases	scripts/ai-eval.mjs	scripts/ai-eval.mjs
+cliFlags	--check	scripts/concepts.mjs, scripts/geico-fixture.mjs	scripts/concepts.mjs, scripts/geico-fixture.mjs
+cliFlags	--ci	scripts/deploy-server.mjs	scripts/deploy-server.mjs
+cliFlags	--compare	scripts/lib/recording.mjs	scripts/lib/recording.mjs, scripts/lib/recording/input.mjs
+cliFlags	--count	scripts/daily.mjs	scripts/daily.mjs
+cliFlags	--data	scripts/daily.mjs, scripts/lib/control-center/actions.mjs	scripts/daily.mjs, scripts/lib/control-center/actions.mjs
+cliFlags	--description	scripts/daily-issue.mjs	scripts/daily-issue.mjs
+cliFlags	--details	scripts/bakeoff-score.mjs	scripts/bakeoff-score.mjs
+cliFlags	--disable-extensions-except=${ext}	scripts/extension-e2e.mjs, scripts/luna-mock.mjs	scripts/extension-e2e.mjs, scripts/luna-mock.mjs
+cliFlags	--dry-run	scripts/deploy-server.mjs, scripts/geico-fixture.mjs, scripts/lib/control-center/actions.mjs	scripts/deploy-server.mjs, scripts/geico-fixture.mjs, scripts/lib/control-center/actions.mjs
+cliFlags	--failed	scripts/daily-issue.mjs, scripts/lib/daily-run.mjs	scripts/daily-issue.mjs, scripts/lib/daily-run.mjs
+cliFlags	--failed-step	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs
+cliFlags	--first-parent	scripts/lib/release.mjs, scripts/release-notes.mjs	scripts/lib/release.mjs, scripts/release-notes.mjs
+cliFlags	--fixtures	scripts/e2e.mjs	scripts/e2e.mjs
+cliFlags	--force	scripts/daily-issue.mjs	scripts/daily-issue.mjs
+cliFlags	--format=${LOG_FORMAT}	scripts/release-notes.mjs	scripts/release-notes.mjs
+cliFlags	--format=%B	scripts/skill-drift.mjs	scripts/skill-drift.mjs
+cliFlags	--format=%H	scripts/lib/ledger.mjs, scripts/lib/release.mjs	scripts/lib/ledger/builds.mjs, scripts/lib/release.mjs
+cliFlags	--from	scripts/geico-fixture.mjs	scripts/geico-fixture.mjs
+cliFlags	--git-common-dir	scripts/daily.mjs, scripts/geico-fixture.mjs	scripts/daily.mjs, scripts/geico-fixture.mjs
+cliFlags	--headed	scripts/amwins-mock.mjs, scripts/e2e.mjs, scripts/geico-mock.mjs, scripts/geico-pa-mock.mjs, scripts/intake-mocks.mjs, scripts/progressive-pa-mock.mjs	scripts/amwins-mock.mjs, scripts/e2e.mjs, scripts/geico-mock.mjs, scripts/geico-pa-mock.mjs, scripts/intake-mocks.mjs, scripts/progressive-pa-mock.mjs
+cliFlags	--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1	scripts/extension-e2e.mjs	scripts/extension-e2e.mjs
+cliFlags	--intakes	scripts/answer-key-sheet.mjs, scripts/benchmark.mjs, scripts/weekly-signals.mjs	scripts/answer-key-sheet.mjs, scripts/benchmark.mjs, scripts/weekly-signals.mjs
+cliFlags	--is-ancestor	scripts/lib/ledger.mjs, scripts/lib/release.mjs	scripts/lib/ledger/builds.mjs, scripts/lib/release.mjs
+cliFlags	--json	scripts/ai-cases.mjs, scripts/ai-score.mjs, scripts/coverage.mjs, scripts/daily-issue.mjs, scripts/learn-rules.mjs, scripts/ledger.mjs, scripts/lib/control-center/github.mjs, scripts/rule-proposals.mjs, scripts/summarize-usage.mjs, scripts/weekly-signals.mjs	scripts/ai-cases.mjs, scripts/ai-score.mjs, scripts/coverage.mjs, scripts/daily-issue.mjs, scripts/learn-rules.mjs, scripts/ledger.mjs, scripts/lib/control-center/github.mjs, scripts/rule-proposals.mjs, scripts/summarize-usage.mjs, scripts/weekly-signals.mjs
+cliFlags	--key	scripts/answer-key-sheet.mjs, scripts/benchmark.mjs, scripts/weekly-signals.mjs	scripts/answer-key-sheet.mjs, scripts/benchmark.mjs, scripts/weekly-signals.mjs
+cliFlags	--label	scripts/daily-issue.mjs, scripts/ledger.mjs, scripts/package.mjs	scripts/daily-issue.mjs, scripts/ledger.mjs, scripts/package.mjs
+cliFlags	--last	scripts/ledger.mjs	scripts/ledger.mjs
+cliFlags	--ledger	scripts/ledger.mjs	scripts/ledger.mjs
+cliFlags	--left-right	scripts/daily.mjs	scripts/daily.mjs
+cliFlags	--limit	scripts/daily-issue.mjs, scripts/ledger.mjs, scripts/lib/control-center/github.mjs	scripts/daily-issue.mjs, scripts/ledger.mjs, scripts/lib/control-center/github.mjs
+cliFlags	--live	scripts/ai-eval.mjs, scripts/rule-proposals.mjs	scripts/ai-eval.mjs, scripts/rule-proposals.mjs
+cliFlags	--load-extension=${ext}	scripts/extension-e2e.mjs, scripts/luna-mock.mjs	scripts/extension-e2e.mjs, scripts/luna-mock.mjs
+cliFlags	--log	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs
+cliFlags	--lookup-check	scripts/intake-mocks.mjs	scripts/intake-mocks.mjs
+cliFlags	--main	scripts/ledger.mjs	scripts/ledger.mjs
+cliFlags	--max	scripts/rule-proposals.mjs	scripts/rule-proposals.mjs
+cliFlags	--max-drop	scripts/ai-score.mjs	scripts/ai-score.mjs
+cliFlags	--md	scripts/coverage.mjs, scripts/lib/daily-run.mjs, scripts/server-check.mjs	scripts/coverage.mjs, scripts/lib/daily-run.mjs, scripts/server-check.mjs
+cliFlags	--min	scripts/learn-rules.mjs, scripts/rule-proposals.mjs	scripts/learn-rules.mjs, scripts/rule-proposals.mjs
+cliFlags	--name-only	.claude/skills/verify-tni-rater/scripts/doctor.mjs, scripts/skill-drift.mjs	.claude/skills/verify-tni-rater/scripts/doctor.mjs, scripts/skill-drift.mjs
+cliFlags	--names-cases	scripts/ai-eval.mjs	scripts/ai-eval.mjs
+cliFlags	--no-batch	scripts/amwins-mock.mjs	scripts/amwins-mock.mjs
+cliFlags	--no-proxy-server	scripts/extension-e2e.mjs	scripts/extension-e2e.mjs
+cliFlags	--no-pull	scripts/lib/control-center/actions.mjs, scripts/lib/daily-run.mjs	scripts/lib/control-center/actions.mjs, scripts/lib/daily-run.mjs
+cliFlags	--notes-cases	scripts/ai-eval.mjs	scripts/ai-eval.mjs
+cliFlags	--offline	scripts/lib/control-center/center.mjs	scripts/lib/control-center/center.mjs
+cliFlags	--out	scripts/ai-cases.mjs, scripts/ai-eval.mjs, scripts/ai-score.mjs, scripts/answer-key-sheet.mjs, scripts/benchmark.mjs, scripts/build-layouts.mjs, scripts/captures.mjs, scripts/learn-rules.mjs, scripts/ledger.mjs, scripts/lib/control-center/actions.mjs, scripts/lib/daily-run.mjs, scripts/lib/recording.mjs, scripts/release-notes.mjs, scripts/review.mjs, scripts/rule-proposals.mjs, scripts/session.mjs, scripts/transitions.mjs, scripts/warehouse.mjs, scripts/weekly-signals.mjs	scripts/ai-cases.mjs, scripts/ai-eval.mjs, scripts/ai-score.mjs, scripts/answer-key-sheet.mjs, scripts/benchmark.mjs, scripts/build-layouts.mjs, scripts/captures.mjs, scripts/learn-rules.mjs, scripts/ledger.mjs, scripts/lib/control-center/actions.mjs, scripts/lib/daily-run.mjs, scripts/lib/recording/input.mjs, scripts/release-notes.mjs, scripts/review.mjs, scripts/rule-proposals.mjs, scripts/session.mjs, scripts/transitions.mjs, scripts/warehouse.mjs, scripts/weekly-signals.mjs
+cliFlags	--path-format=absolute	scripts/geico-fixture.mjs	scripts/geico-fixture.mjs
+cliFlags	--porcelain	.claude/skills/verify-tni-rater/scripts/doctor.mjs, scripts/deploy-server.mjs, scripts/lib/package.mjs, scripts/warehouse.mjs	.claude/skills/verify-tni-rater/scripts/doctor.mjs, scripts/deploy-server.mjs, scripts/lib/package.mjs, scripts/warehouse.mjs
+cliFlags	--port	scripts/replay.mjs	scripts/replay.mjs
+cliFlags	--post	scripts/daily-issue.mjs, scripts/lib/control-center/actions.mjs, scripts/lib/daily-run.mjs	scripts/daily-issue.mjs, scripts/lib/control-center/actions.mjs, scripts/lib/daily-run.mjs
+cliFlags	--provider	scripts/ai-eval.mjs, scripts/rule-proposals.mjs	scripts/ai-eval.mjs, scripts/rule-proposals.mjs
+cliFlags	--quiet	scripts/daily.mjs, scripts/deploy-server.mjs, scripts/lib/ledger.mjs	scripts/daily.mjs, scripts/deploy-server.mjs, scripts/lib/ledger/builds.mjs
+cliFlags	--ref	scripts/release-notes.mjs	scripts/release-notes.mjs
+cliFlags	--renumber	scripts/e2e.mjs	scripts/e2e.mjs
+cliFlags	--replay	scripts/ai-eval.mjs	scripts/ai-eval.mjs
+cliFlags	--repo	scripts/ledger.mjs	scripts/ledger.mjs
+cliFlags	--responses	scripts/ai-eval.mjs	scripts/ai-eval.mjs
+cliFlags	--reverse	scripts/lib/ledger.mjs, scripts/lib/release.mjs	scripts/lib/ledger/builds.mjs, scripts/lib/release.mjs
+cliFlags	--reversed	scripts/amwins-mock.mjs	scripts/amwins-mock.mjs
+cliFlags	--review	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs
+cliFlags	--rules	scripts/learn-rules.mjs	scripts/learn-rules.mjs
+cliFlags	--save	scripts/ai-score.mjs, scripts/benchmark.mjs, scripts/lib/ai-score.mjs	scripts/ai-score.mjs, scripts/benchmark.mjs, scripts/lib/ai-score.mjs
+cliFlags	--score	scripts/ai-eval.mjs	scripts/ai-eval.mjs
+cliFlags	--search	scripts/ledger.mjs	scripts/ledger.mjs
+cliFlags	--server	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs
+cliFlags	--server-note	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs
+cliFlags	--service	scripts/deploy-server.mjs	scripts/deploy-server.mjs
+cliFlags	--short	scripts/ai-cases.mjs, scripts/daily.mjs, scripts/deploy-server.mjs	scripts/ai-cases.mjs, scripts/daily.mjs, scripts/deploy-server.mjs
+cliFlags	--short=10	scripts/lib/package.mjs	scripts/lib/package.mjs
+cliFlags	--since	scripts/ai-cases.mjs, scripts/ai-score.mjs, scripts/ledger.mjs, scripts/lib/control-center/actions.mjs, scripts/lib/daily-run.mjs, scripts/review.mjs, scripts/weekly-signals.mjs	scripts/ai-cases.mjs, scripts/ai-score.mjs, scripts/ledger.mjs, scripts/lib/control-center/actions.mjs, scripts/lib/daily-run.mjs, scripts/review.mjs, scripts/weekly-signals.mjs
+cliFlags	--state	scripts/daily-issue.mjs, scripts/ledger.mjs, scripts/lib/control-center/github.mjs	scripts/daily-issue.mjs, scripts/ledger.mjs, scripts/lib/control-center/github.mjs
+cliFlags	--status	scripts/daily-issue.mjs	scripts/daily-issue.mjs
+cliFlags	--summary	scripts/lib/daily-run.mjs, scripts/review.mjs	scripts/lib/daily-run.mjs, scripts/review.mjs
+cliFlags	--tests	scripts/ai-cases.mjs, scripts/ai-score.mjs, scripts/answer-key-sheet.mjs, scripts/benchmark.mjs, scripts/learn-rules.mjs, scripts/ledger.mjs, scripts/lib/control-center/actions.mjs, scripts/review.mjs, scripts/rule-proposals.mjs, scripts/warehouse.mjs, scripts/weekly-signals.mjs	scripts/ai-cases.mjs, scripts/ai-score.mjs, scripts/answer-key-sheet.mjs, scripts/benchmark.mjs, scripts/learn-rules.mjs, scripts/ledger.mjs, scripts/lib/control-center/actions.mjs, scripts/review.mjs, scripts/rule-proposals.mjs, scripts/warehouse.mjs, scripts/weekly-signals.mjs
+cliFlags	--threshold	scripts/learn-rules.mjs, scripts/rule-proposals.mjs	scripts/learn-rules.mjs, scripts/rule-proposals.mjs
+cliFlags	--title	scripts/daily-issue.mjs	scripts/daily-issue.mjs
+cliFlags	--until	scripts/lib/daily-run.mjs	scripts/lib/daily-run.mjs
+cliFlags	--untracked-files=all	scripts/deploy-server.mjs	scripts/deploy-server.mjs
+cliFlags	--untracked-files=no	scripts/warehouse.mjs	scripts/warehouse.mjs
+cliFlags	--update	scripts/e2e.mjs	scripts/e2e.mjs
+cliFlags	--verify	scripts/lib/ledger.mjs	scripts/lib/ledger/builds.mjs
+cliFlags	--version	scripts/release-notes.mjs	scripts/release-notes.mjs
+cliFlags	--wait	scripts/schema-gate.mjs	scripts/schema-gate.mjs
+cliFlags	--warehouse	scripts/lib/control-center/actions.mjs	scripts/lib/control-center/actions.mjs
+cliFlags	--workflow	scripts/daily-issue.mjs	scripts/daily-issue.mjs
+envVars	DATA_DIR	server/index.mjs	server/index.mjs
+envVars	DEFAULT_BRANCH	scripts/daily-issue.mjs, scripts/daily.mjs	scripts/daily-issue.mjs, scripts/daily.mjs
+envVars	E2E_CHANNEL	scripts/extension-e2e.mjs	scripts/extension-e2e.mjs
+envVars	E2E_DEFAULTS	scripts/extension-e2e.mjs	scripts/extension-e2e.mjs
+envVars	E2E_EXT_DIR	scripts/extension-e2e.mjs	scripts/extension-e2e.mjs
+envVars	GITHUB_ACTIONS	scripts/schema-gate.mjs	scripts/schema-gate.mjs
+envVars	GOOGLE_ADDRESS_KEY	server/index.mjs	server/index.mjs
+envVars	HOST	server/index.mjs	server/index.mjs
+envVars	OPENAI_API_KEY	scripts/rule-proposals.mjs, server/index.mjs	scripts/rule-proposals.mjs, server/index.mjs
+envVars	PORT	server/index.mjs	server/index.mjs
+envVars	RATER_ADDRESS_DAILY_LIMIT	server/index.mjs	server/index.mjs
+envVars	RATER_ADMIN_TOKEN	scripts/lib/central.mjs, server/index.mjs	scripts/lib/central.mjs, server/index.mjs
+envVars	RATER_BITRIX_WEBHOOK	scripts/lib/bitrix.mjs	scripts/lib/bitrix.mjs
+envVars	RATER_CLIENT_IP_HEADER	server/index.mjs	server/index.mjs
+envVars	RATER_DASHBOARD_TOKEN	server/index.mjs	server/index.mjs
+envVars	RATER_DECISIONS_DAILY_LIMIT	server/index.mjs	server/index.mjs
+envVars	RATER_DECISIONS_DAILY_TOKENS	server/index.mjs	server/index.mjs
+envVars	RATER_EXTENSION_IDS	server/index.mjs	server/index.mjs
+envVars	RATER_LUNA_DAILY_LIMIT	server/index.mjs	server/index.mjs
+envVars	RATER_LUNA_DAILY_TOKENS	server/index.mjs	server/index.mjs
+envVars	RATER_MIN_FREE_MB	server/index.mjs	server/index.mjs
+envVars	RATER_SERVER	scripts/lib/central.mjs	scripts/lib/central.mjs
+envVars	RATER_TEST_INTAKES	server/index.mjs	server/index.mjs
+envVars	RATER_TOKEN	scripts/lib/central.mjs, server/index.mjs	scripts/lib/central.mjs, server/index.mjs
+envVars	SCHEMA_GATE_EVERY_MS	scripts/schema-gate.mjs	scripts/schema-gate.mjs
+routes	/dashboard	server/index.mjs	server/index.mjs, server/service/respond.mjs
+routes	/dashboard/sales	server/dashboard.mjs, server/index.mjs	server/dashboard.mjs, server/index.mjs, server/service/pages.mjs, server/service/respond.mjs
+routes	/privacy	server/index.mjs	server/index.mjs, server/service/respond.mjs
+routes	/v1/address	server/index.mjs	server/index.mjs, server/service/respond.mjs
+routes	/v1/days	server/index.mjs	server/index.mjs, server/service/export.mjs, server/service/respond.mjs
+routes	/v1/decisions	server/index.mjs	server/index.mjs, server/service/respond.mjs
+routes	/v1/events	server/index.mjs	server/index.mjs, server/service/respond.mjs
+routes	/v1/export	server/index.mjs	server/index.mjs, server/service/respond.mjs
+routes	/v1/health	server/index.mjs	server/index.mjs, server/service/respond.mjs
+routes	/v1/luna	server/index.mjs	server/index.mjs, server/service/respond.mjs
+routes	/v1/sales	server/index.mjs	server/index.mjs, server/service/respond.mjs
