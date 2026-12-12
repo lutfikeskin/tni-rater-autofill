@@ -121,6 +121,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `7b572f44` | Share native input listeners and assistant switch rows | 89,173 | 657,470 | 89,024 | 656,211 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `8d7f8443` | Separate Settings controls and recording footer | 89,183 | 657,544 | 89,034 | 656,285 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `2fc287c5` | Share fixture parsing and whole-token privacy matching | 89,170 | 657,568 | 89,021 | 656,309 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `e41ff958` | Pin the approved 23-line panel loader insertion | 89,170 | 657,568 | 89,021 | 656,309 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -844,6 +845,15 @@ produced the same 21 paths and joined contents before the first panel split.
 The freeze check verifies the original manifest entry, compares the actual diff
 with the reviewed patch, checks the new hash and pins the patch, mapping and
 625-case inventory to `4aea3557`. No test case or assertion changed.
+
+The split keeps CLI dispatch, paths and six public exports in
+`scripts/geico-fixture.mjs`. Its private modules separate HTML parsing,
+field lookup, page descriptions, secret discovery and privacy checks,
+scrubbing, view synthesis, build sequencing and the Chromium comparison.
+The largest module is 379 lines. The nine files total 1,474, up 54 from
+the original after imports and exports. The same synthetic comparison
+passed, including both CLI outputs, with 193.36 ms original and 171.66 ms
+split median. The 25 targeted checks passed.
 
 ## Earlier goal
 
