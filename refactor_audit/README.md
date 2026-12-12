@@ -2,9 +2,11 @@
 
 ## Current review
 
-Start with [the Phase 1 test mapping](test_mapping.md). The revised goal requires
-review of that mapping before retiring any tests, then a separate architecture review.
-The inventory and architecture study below belong to the earlier goal.
+Start with [the Phase 2 proposal](architecture.md). Production is unchanged.
+The [Phase 1 mapping](test_mapping.md) is a frozen review artifact. Its status and
+old line numbers describe `537e3693`. The maintainer subsequently approved the
+317 proposed retirements, unused setup and the empty update-ready file.
+See [the deletion ledger](retirements.tsv) and [evidence](dead_code.md).
 
 The original baseline is preserved. The revised scope excludes precisely the six
 frozen mock scripts listed in [the extra manifest](replacement-hashes.sha256).
@@ -16,7 +18,8 @@ The 50% target is 44,528 lines. At exactly that reduction the token cap is
 
 The [freeze check](check-frozen.sh) checks original hashes and the two approved
 test discovery changes separately. All replacement tests and their helpers are
-frozen at `157175d4`. No original test has been retired.
+frozen at `157175d4`. The surviving bytes in the nine affected paths and the
+deletion ledger are anchored to `54fad500`. The original baseline is intact.
 
 ## Historical baseline
 
@@ -81,12 +84,12 @@ What the frozen tests fix, which decides the legal refactoring moves:
 - `test-reach.tsv`: how many test files import each production file (directly, transitively)
   or read it as text.
 
-## Phases 1 and 2
+## Earlier inventory and architecture study
 
 - `inventory.md`: the 77 files over 300 measured lines, classified (essential, duplicated, dead,
   boilerplate, over-engineered) with estimated savings; scanners' full tables in `inventory/`.
 - `dead_code.md`: dead-code candidates, the evidence, and what was ruled out.
-- `architecture.md`: the target layout, the function map, the Phase 3 commit plan and the
+- `architecture-legacy.md`: the earlier layout, function map, commit plan and
   projection (about 98% of baseline); `architecture/` holds the study it rests on.
 - `progress.md`: one row per refactor commit.
 - `evidence/`: the clone detector's output (exact 60-token windows, identifier-normalized 50- and

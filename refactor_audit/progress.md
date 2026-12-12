@@ -5,10 +5,12 @@
 | Commit | Scope | Checks | Code lines | Tokens |
 |---|---|---|---:|---:|
 | `157175d4` | Freeze 664 new cases on the original production code. All original tests remain. | 2,349 Node, 926 Vitest and 23 characterization passed. Hashes, typecheck and lint passed. | 89,056 | 655,098 |
+| `54fad500` | Retire 317 approved cases, unused setup and one empty file. | 2,033 Node, 925 Vitest and 23 characterization passed, zero skipped. Frozen bytes, discovery diff, typecheck and lint passed. | 89,056 | 655,098 |
 
 The [scope change](README.md#current-review) excludes six frozen mock scripts from
-the old baseline. It contributes zero savings. [The test mapping](test_mapping.md)
-is awaiting approval. No production refactor has started.
+the old baseline. It contributes zero savings. Counts above are carried forward
+from identical production files. The [architecture proposal](architecture.md)
+awaits approval. No production refactor has started.
 
 ## Earlier goal
 

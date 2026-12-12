@@ -4,6 +4,7 @@ set -euo pipefail
 source_commit=98ca1566c75a7e1e749d5dcff8f50d5ff27fe975
 replacement_commit=157175d48c240db7ecc09c7a8d450619e959e48f
 mapping_commit=537e3693eda63ce87f7cfca32e92190cd0864057
+retirement_commit=54fad500ba00eacc938db281ddd75d65d74efbf2
 manifest=refactor_audit/baseline/test-hashes.sha256
 configs=(tsconfig.node.json vitest.config.js)
 retired=test/update-ready.test.mjs
@@ -28,6 +29,8 @@ git diff --exit-code --stat --no-renames --diff-filter=DMRTUXB "$replacement_com
 git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
   "$source_commit" -- "${configs[@]}" | diff -u refactor_audit/test-discovery.patch -
 git diff --exit-code --stat "$mapping_commit" -- refactor_audit/test_mapping.md
+git diff --exit-code --stat "$retirement_commit" -- refactor_audit/retirements.tsv \
+  refactor_audit/retained-hashes.sha256 "${revised[@]}" "$retired"
 
 # Verify each unaffected path directly. The exceptions have original hashes above
 # and separate frozen bytes below. A removed file must stay absent.

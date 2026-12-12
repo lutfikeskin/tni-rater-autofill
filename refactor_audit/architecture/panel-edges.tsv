@@ -1,0 +1,108 @@
+importer	rank	target	rank_target	proposal	bindings_in_reviewed_files	replacement_for_removed_import
+sidepanel/panel/core.js	0	sidepanel/panel/fill.js	10	remove import	liveFrames, liveItems, refreshAnswers, renderReport, runKit, worldFor	Supply live frame snapshots to core. Schedule kit and report work at startup.
+sidepanel/panel/core.js	0	sidepanel/panel/intake.js	9	remove import	firstUnits	Compute initial unit choices before restoring state.
+sidepanel/panel/core.js	0	sidepanel/panel/report-model.js	3	remove import	answerItems, currentReportKey, reviewItems, stopNoteFor	Pass the report key and derived rows into persistence.
+sidepanel/panel/core.js	0	sidepanel/panel/scope.js	1	remove import	editScope	Pass an edit scope key to storage.
+sidepanel/panel/core.js	0	sidepanel/panel/usage.js	2	remove import	pageOf	Persist the resolved page ID.
+sidepanel/panel/agent-defaults/store.js	1	sidepanel/panel/core.js	0	allowed	–	–
+sidepanel/panel/fill-checks.js	1	sidepanel/panel/core.js	0	allowed	–	–
+sidepanel/panel/quote-owner.js	1	sidepanel/panel/core.js	0	allowed	–	–
+sidepanel/panel/scope.js	1	sidepanel/panel/core.js	0	allowed	–	–
+sidepanel/panel/tab-mark.js	1	sidepanel/panel/core.js	0	allowed	–	–
+sidepanel/panel/usage.js	2	sidepanel/panel/assistant.js	11	remove import	syncAiBanner	Refresh the banner after the recorder commits an event.
+sidepanel/panel/usage.js	2	sidepanel/panel/coordinator.js	12	remove import	noteChangedAfterDone, noteQuoteDone, noteQuoteState, onQuotePage, renderSteps, scheduleAutoFill, scheduleLayout, seedQuoteState, showStopPage, stopPageIsOurs, tabMaps, viewOf	Return observed page or quote changes. Apply them in order at the panel root.
+sidepanel/panel/usage.js	2	sidepanel/panel/core.js	0	allowed	framesReady, keepJournal, logCrash, noteFrameTimeout, persistAgentKeys, persistDoneActions, settleRejectedAi, state, switchOn	–
+sidepanel/panel/usage.js	2	sidepanel/panel/fill.js	10	remove import	answeredOnPage, fillPage, unitArrival	Handle unit arrival and follow-up only after the recorder flushes edits.
+sidepanel/panel/usage.js	2	sidepanel/panel/quote-owner.js	1	allowed	noteQuoteClick, quoteOwnerIssue	–
+sidepanel/panel/usage.js	2	sidepanel/panel/record.js	6	remove import	releaseDiscardedForms	Release discarded forms after the edit is committed.
+sidepanel/panel/usage.js	2	sidepanel/panel/report-model.js	3	remove import	currentReportKey, stopNoteFor	Provide the current key and stop reason with the recording context.
+sidepanel/panel/usage.js	2	sidepanel/panel/scope.js	1	allowed	changeScopes, pageEditScopes, tabStep	–
+sidepanel/panel/report-model.js	3	sidepanel/panel/core.js	0	allowed	–	–
+sidepanel/panel/report-model.js	3	sidepanel/panel/scope.js	1	allowed	–	–
+sidepanel/panel/report-model.js	3	sidepanel/panel/usage.js	2	allowed	–	–
+sidepanel/panel/report-rows.js	4	sidepanel/panel/report-model.js	3	allowed	–	–
+sidepanel/panel/report-view.jsx	5	sidepanel/panel/report-model.js	3	allowed	–	–
+sidepanel/panel/report-view.jsx	5	sidepanel/panel/report-rows.js	4	allowed	–	–
+sidepanel/panel/record.js	6	sidepanel/panel/assistant.js	11	remove import	applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlPrimaryEdited, renderAiSettings, reviewClaimsBox, reviewDriverGender	Send edited paths to the claims, name and settings handlers.
+sidepanel/panel/record.js	6	sidepanel/panel/coordinator.js	12	remove import	intakeEdited, noteStaleFills, renderDock, renderSite, renderSteps, scheduleLayout, scrollBehavior	Invalidate stale fills, repaint and reschedule capture after edit.
+sidepanel/panel/record.js	6	sidepanel/panel/core.js	0	allowed	$, persistUnitForms, state	–
+sidepanel/panel/record.js	6	sidepanel/panel/fill.js	10	remove import	refreshAnswers	Request an answer refresh after edit.
+sidepanel/panel/record.js	6	sidepanel/panel/intake.js	9	remove import	profileLater, save	Schedule profile logging and save after commit.
+sidepanel/panel/record.js	6	sidepanel/panel/pdf-view.js	8	remove import	openDetails, openPdf, pdfAvailable, pdfPageSaid	Use supplied availability and page data. Open PDF or details on selection.
+sidepanel/panel/record.js	6	sidepanel/panel/scope.js	1	allowed	tabStep	–
+sidepanel/panel/record.js	6	sidepanel/panel/usage.js	2	allowed	flushPendingTextChanges, pageOf	–
+sidepanel/panel/dev-recording.js	7	sidepanel/panel/agent-defaults/store.js	1	allowed	fillDefaultsHash	–
+sidepanel/panel/dev-recording.js	7	sidepanel/panel/coordinator.js	12	remove import	rulesFingerprint	Pass the current rules fingerprint at recording start.
+sidepanel/panel/dev-recording.js	7	sidepanel/panel/core.js	0	allowed	$, state, switchOn	–
+sidepanel/panel/dev-recording.js	7	sidepanel/panel/fill.js	10	remove import	runKit	Provide a capture operation with the current tab and deadline.
+sidepanel/panel/dev-recording.js	7	sidepanel/panel/usage.js	2	allowed	ensureRecorder, flushPendingTextChanges	–
+sidepanel/panel/pdf-view.js	8	sidepanel/panel/agent-defaults/store.js	1	allowed	refreshDefaults	–
+sidepanel/panel/pdf-view.js	8	sidepanel/panel/coordinator.js	12	remove import	cancelLayouts, dropReports, holdLayouts, renderSite, resetViews, stopFillFirst, stopPageIsOurs, viewOf	Stop fills and hold layout before clearing the previous client.
+sidepanel/panel/pdf-view.js	8	sidepanel/panel/core.js	0	allowed	$, clearAgentKeys, FILLS_HELD_NOTE, holdFills, persistAiPending, releaseFills, state, store, clearKeptWork, forgetJournals	–
+sidepanel/panel/pdf-view.js	8	sidepanel/panel/dev-recording.js	7	allowed	stopRecording	–
+sidepanel/panel/pdf-view.js	8	sidepanel/panel/fill.js	10	remove import	refreshAnswers, runKit	Request kit cleanup and answer refresh through the quote owner.
+sidepanel/panel/pdf-view.js	8	sidepanel/panel/intake.js	9	remove import	loadFile, logProfile, profileTimer	Own timer cancellation and load in the client change handler.
+sidepanel/panel/pdf-view.js	8	sidepanel/panel/quote-owner.js	1	allowed	quoteOwnerIssue	–
+sidepanel/panel/pdf-view.js	8	sidepanel/panel/record.js	6	allowed	render, showScreen	–
+sidepanel/panel/pdf-view.js	8	sidepanel/panel/usage.js	2	allowed	flushPendingTextChanges, pageOf, samePage	–
+sidepanel/panel/intake.js	9	sidepanel/panel/agent-defaults/store.js	1	allowed	quoteStarting, refreshDefaults, settingsDefaults	–
+sidepanel/panel/intake.js	9	sidepanel/panel/assistant.js	11	remove import	ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, reviewIntake	Run checks and supersede stale notes after intake changes.
+sidepanel/panel/intake.js	9	sidepanel/panel/coordinator.js	12	remove import	cancelLayouts, dropReports, holdLayouts, resetViews, stopFillFirst, viewOf	Cancel fills and reset views before installing the intake.
+sidepanel/panel/intake.js	9	sidepanel/panel/core.js	0	allowed	$, discardAiSuggestions, doneRestored, fillsHeld, persistAiPending, pruneAgentRecords, restoreAiPending, state, store, switchOn, testIntakes, forgetKeptWork, keptWorkCleared, keptWorkLocal, forgetJournals	–
+sidepanel/panel/intake.js	9	sidepanel/panel/dev-recording.js	7	allowed	stopRecording	–
+sidepanel/panel/intake.js	9	sidepanel/panel/pdf-view.js	8	allowed	clientNote, keepPdf, workSaid	–
+sidepanel/panel/intake.js	9	sidepanel/panel/quote-owner.js	1	allowed	settleQuoteEntries	–
+sidepanel/panel/intake.js	9	sidepanel/panel/record.js	6	allowed	changedFromRead, firstView, render	–
+sidepanel/panel/intake.js	9	sidepanel/panel/tab.js	14	remove import	refreshTab	Refresh the active tab after installation.
+sidepanel/panel/intake.js	9	sidepanel/panel/usage-panel.js	13	remove import	uploadNow	Upload after storage succeeds, with the existing error path.
+sidepanel/panel/intake.js	9	sidepanel/panel/usage.js	2	allowed	flushPendingTextChanges	–
+sidepanel/panel/fill.js	10	sidepanel/panel/agent-defaults/store.js	1	allowed	defaultsHold, isOwnDefault	–
+sidepanel/panel/fill.js	10	sidepanel/panel/assistant.js	11	remove import	aiDecisionEvent, remarkAi, runAssist, syncAiBanner	Let the root dispatch assistance on a current fill result.
+sidepanel/panel/fill.js	10	sidepanel/panel/coordinator.js	12	remove import	announce, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteStaleFill, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderDock, renderSite, renderSteps, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, showFinish, showOwnerNote, showStateNote, showStopPage, stateIssue, tabMaps, viewOf, watchFill	Supply run options and watch handle. Return progress, result and stop reason to coordinator.
+sidepanel/panel/fill.js	10	sidepanel/panel/core.js	0	allowed	$, framesReady, traced, aiSnapshotFieldMatches, keepJournal, keepReport, memory, noteFrameTimeout, persistAgentKeys, persistAiPending, persistDoneActions, persistGuardedEdits, retireAiOrigins, state, switchOn	–
+sidepanel/panel/fill.js	10	sidepanel/panel/fill-checks.js	1	allowed	fillCurrent, fillErrorMessage, fillErrorText, safeDocumentUrl, staleFill	–
+sidepanel/panel/fill.js	10	sidepanel/panel/intake.js	9	allowed	save	–
+sidepanel/panel/fill.js	10	sidepanel/panel/pdf-view.js	8	allowed	openPdf, pdfAvailable, pdfPageSaid	–
+sidepanel/panel/fill.js	10	sidepanel/panel/quote-owner.js	1	allowed	bindQuoteTab, portalHold, quoteOwnerIssue, releasePortal	–
+sidepanel/panel/fill.js	10	sidepanel/panel/record.js	6	allowed	renderPickers, showScreen	–
+sidepanel/panel/fill.js	10	sidepanel/panel/report-model.js	3	allowed	agentPickable, answerSources, choiceSaid, choicesOf, currentReportKey, finishLeftOk, groupRows, itemsLeft, looseText, reportKey, stopNoteFor	–
+sidepanel/panel/fill.js	10	sidepanel/panel/report-rows.js	4	allowed	answerRecord, defaultFilter, needId, needRecord, reopenRow, setHead, settleRow, showLive	–
+sidepanel/panel/fill.js	10	sidepanel/panel/report-view.jsx	5	allowed	mountRows	–
+sidepanel/panel/fill.js	10	sidepanel/panel/scope.js	1	allowed	editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep	–
+sidepanel/panel/fill.js	10	sidepanel/panel/usage.js	2	allowed	ensureRecorder, flushPendingTextChanges, pageOf, tellRecorder	–
+sidepanel/panel/assistant.js	11	sidepanel/panel/coordinator.js	12	remove import	announce, noteChangedAfterDone, recount, renderSteps, scheduleAutoFill, scheduleLayout, tabMaps, viewOf	Apply decision effects in order, then schedule the next action.
+sidepanel/panel/assistant.js	11	sidepanel/panel/core.js	0	allowed	$, traced, aiActionCurrent, aiAnswerOrigin, aiCacheSignature, aiCurrentAnswerPresent, aiDecisionBlocks, aiFingerprint, aiItemFingerprint, aiLiveFieldHash, aiOriginRecord, aiQuestionHash, aiRetiredSignatures, aiSafeText, aiSettledOnPage, aiSnapshotFieldMatches, keepJournal, persistAiPending, persistGuardedEdits, snapshotFingerprint, snapshotHashMatches, snapshotsEqual, state, switchOn	–
+sidepanel/panel/assistant.js	11	sidepanel/panel/fill.js	10	allowed	drawRow, fillPage, resumeHeldFill, runKit	–
+sidepanel/panel/assistant.js	11	sidepanel/panel/intake.js	9	allowed	logSettings, save	–
+sidepanel/panel/assistant.js	11	sidepanel/panel/record.js	6	allowed	agentEdit, openKeyForm, openSettings, render, renderSections, toggleDone	–
+sidepanel/panel/assistant.js	11	sidepanel/panel/report-rows.js	4	allowed	needId, setHead	–
+sidepanel/panel/assistant.js	11	sidepanel/panel/scope.js	1	allowed	agentEdited, editScope, hasAgentPageEdit, pageEditScope, tabStep	–
+sidepanel/panel/assistant.js	11	sidepanel/panel/usage-panel.js	13	remove import	renderUsage	Refresh usage after accounting completes.
+sidepanel/panel/assistant.js	11	sidepanel/panel/usage.js	2	allowed	pageOf, tellRecorder	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/agent-defaults/store.js	1	allowed	defaultsHold, fillDefaultsHash, isOwnDefault	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/assistant.js	11	allowed	pendingAi	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/core.js	0	allowed	$, forgetKeptReports, keepJournal, noteFrameTimeout, persistAgentKeys, persistDoneActions, persistUnitForms, retireAiOrigins, state, store, switchOn	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/fill-checks.js	1	allowed	fillCurrent, fillErrorMessage, fillErrorText, layoutErrorKind, sameLayoutScope, staleFill, stepOfResults, superseded	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/fill.js	10	allowed	afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pickListItem, renderReport, resumeHeldFill, runKit, worldFor	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/intake.js	9	allowed	firstUnits, save	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/pdf-view.js	8	allowed	openPdf, pdfAvailable, pdfPageSaid	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/quote-owner.js	1	allowed	bindQuoteTab, portalHold, quoteOwnerIssue	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/record.js	6	allowed	checkShown, renderPickers, renderWarnings, showScreen	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/report-model.js	3	allowed	answerSources, currentReportKey, earlierReports, finishLeftOk, finishingAction, groupRows, itemsLeft, quoteFinished, reportKey, reportTitle, stopNoteFor, stopPageRefusal	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/report-rows.js	4	allowed	leftOf, listCounts	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/scope.js	1	allowed	editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep, unitNameFor, unitScope	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/tab-mark.js	1	allowed	markTab	–
+sidepanel/panel/coordinator.js	12	sidepanel/panel/usage.js	2	allowed	pageOf, tellRecorder	–
+sidepanel/panel/usage-panel.js	13	sidepanel/panel/agent-defaults/store.js	1	allowed	–	–
+sidepanel/panel/usage-panel.js	13	sidepanel/panel/assistant.js	11	allowed	–	–
+sidepanel/panel/usage-panel.js	13	sidepanel/panel/coordinator.js	12	allowed	–	–
+sidepanel/panel/usage-panel.js	13	sidepanel/panel/core.js	0	allowed	–	–
+sidepanel/panel/usage-panel.js	13	sidepanel/panel/intake.js	9	allowed	–	–
+sidepanel/panel/usage-panel.js	13	sidepanel/panel/usage.js	2	allowed	–	–
+sidepanel/panel/tab.js	14	sidepanel/panel/coordinator.js	12	allowed	–	–
+sidepanel/panel/tab.js	14	sidepanel/panel/core.js	0	allowed	–	–
+sidepanel/panel/tab.js	14	sidepanel/panel/dev-recording.js	7	allowed	–	–
+sidepanel/panel/tab.js	14	sidepanel/panel/intake.js	9	allowed	–	–
+sidepanel/panel/tab.js	14	sidepanel/panel/quote-owner.js	1	allowed	–	–
+sidepanel/panel/tab.js	14	sidepanel/panel/record.js	6	allowed	–	–
+sidepanel/panel/tab.js	14	sidepanel/panel/usage.js	2	allowed	–	–
