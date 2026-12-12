@@ -48,6 +48,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `8868d6e9` | Split Decisions into eight focused modules. Fresh package passed 109 Luna checks | 88,712 | 652,000 | 88,563 | 650,741 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `99e949c1` | Unify provider retries and safe errors. Fresh package passed 109 Luna checks | 88,670 | 651,879 | 88,521 | 650,620 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `91ff5420` | Separate Luna workflows. Fresh package passed 109 Luna checks | 88,694 | 652,116 | 88,545 | 650,857 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `68abbd9f` | Separate usage summaries, matching and validation | 88,712 | 652,221 | 88,563 | 650,962 | 2,981 passed, frozen check, types and lint passed. Additional skill drift check flagged the comment review guidance for src/usage.js. |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
