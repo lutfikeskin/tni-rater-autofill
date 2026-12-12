@@ -107,6 +107,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `3c9a0ed3` | Restore address split after capture case failed | 89,087 | 657,059 | 88,938 | 655,800 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `e5e67a43` | Keep Dock fallback scoped to the originating windows API | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `33c7bd12` | Share evaluator checks and review scoring, reverted | 89,040 | 656,448 | 88,891 | 655,189 | 3,001 passed, hashes, types and lint passed. Skill drift flagged the live command reference in the Luna guide. |
+| `66195e1b` | Restore evaluator and verify original production tree | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -670,6 +671,12 @@ and constant values. The simplified version matched 500 synthetic paired
 score, calibration and comparison reports and 75 case file validation shapes.
 The median time for a batch of 500 was 11.33 ms vs 11.19 ms (21 alternating
 pairs after four warmups). All 22 offline evaluator tests passed in isolation.
+
+The repository's skill drift check resolves `npm run ai:eval` from
+the Luna guide to this command. The guide now covers the two offline
+evaluation suites (29 tests, all passed) and retains the separate explicit
+permission requirement for live use. No drift acknowledgment or exemption
+was added. The evaluator bytes match the independently measured draft.
 
 ## Earlier goal
 
