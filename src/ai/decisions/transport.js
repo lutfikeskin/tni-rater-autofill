@@ -1,3 +1,4 @@
+import { destination, failureMessage, networkFailure, postWithRetry } from '../provider-http.js';
 import { AssistError } from '../common.js';
 import { isLunaModel } from '../luna.js';
 import { isObject } from './answers.js';
@@ -62,97 +63,28 @@ export async function callDecisions({
   timeoutMs = TIMEOUT_MS,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }) {
-  if (!apiKey && !proxy?.url) {
-    throw new AssistError(
-      'The AI assistant needs an OpenAI API key. Add it in Settings, under AI assistant.',
-    );
-  }
-
-  const url = apiKey ? DECISIONS_API_URL : proxy.url;
-  const token = apiKey || proxy.token;
-  const headers = {
-    'content-type': 'application/json',
-    ...(token ? { authorization: `Bearer ${token}` } : {}),
-  };
+  const { url, token } = destination(DECISIONS_API_URL, apiKey, proxy);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
   const wire = JSON.stringify(body);
 
   try {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const res = await fetchImpl(url, {
-        method: 'POST',
-        headers,
-        body: wire,
-        signal: abort.signal,
-      });
-
-      if ([429, 500, 502, 503].includes(res.status) && attempt < 2) {
-        const header = res.headers?.get('retry-after');
-        const seconds = header == null ? NaN : Number(header);
-        const delay = Number.isFinite(seconds) ? seconds * 1000 : 500 * 2 ** attempt;
-        if (delay > 5000)
-          throw new AssistError('The AI assistant is busy or rate-limited. Try again shortly.');
-        await sleep(Math.max(250, delay));
-        if (abort.signal.aborted) throw new Error('timeout');
-        continue;
-      }
-
-      if (!res.ok && !apiKey) {
-        if (res.status === 501 || res.status === 404) unavailableProxies.add(url);
-        const notSetUp =
-          "The AI assistant isn't set up on TNI's server yet. Tell TNI, or add your own API key in Settings, under AI assistant.";
-        /** @type {Record<number, string>} */
-        const proxyErrors = {
-          400: 'The AI assistant could not review this page context. Answer it manually.',
-          401: "TNI's server refused this copy of the extension. Tell TNI.",
-          404: notSetUp,
-          424: "The AI assistant isn't working on TNI's server right now. Tell TNI.",
-          429: 'The AI assistant is rate-limited. Try again shortly.',
-          501: notSetUp,
-          504: 'The AI assistant took too long. Nothing was applied.',
-        };
-        const err = new AssistError(
-          proxyErrors[res.status] ??
-            `The AI assistant returned HTTP ${res.status}. Try again shortly.`,
-        );
-        /** @type {any} */ (err).status = res.status;
-        throw err;
-      }
-
-      if (!res.ok) {
-        /** @type {Record<number, string>} */
-        const directErrors = {
-          400: 'The AI assistant could not review this page context. Answer it manually.',
-          401: 'The OpenAI API key was refused. Check it in Settings, under AI assistant.',
-          403: 'This OpenAI API key cannot use the AI assistant.',
-          404: "The AI assistant's model is unavailable for this API project.",
-          429: 'The AI assistant is rate-limited. Try again shortly.',
-        };
-        const err = new AssistError(
-          directErrors[res.status] ??
-            `The AI assistant returned HTTP ${res.status}. Try again shortly.`,
-        );
-        /** @type {any} */ (err).status = res.status;
-        throw err;
-      }
-
-      const json = /** @type {DecisionsResponseJson} */ (await res.json());
-      if (!isObject(json) || !isLunaModel(json.model)) {
-        throw new AssistError(
-          'The AI assistant returned an unexpected model response. Nothing was applied.',
-        );
-      }
-      return json;
+    const res = await postWithRetry({ url, token }, wire, abort.signal, fetchImpl, sleep);
+    if (!res.ok) {
+      if (!apiKey && (res.status === 501 || res.status === 404)) unavailableProxies.add(url);
+      const message = failureMessage(res.status, Boolean(apiKey), 'decisions');
+      throw Object.assign(new AssistError(message), { status: res.status });
     }
-    throw new AssistError('The AI assistant is busy or rate-limited. Try again shortly.');
+    const json = /** @type {DecisionsResponseJson} */ (await res.json());
+    if (!isObject(json) || !isLunaModel(json.model)) {
+      throw new AssistError(
+        'The AI assistant returned an unexpected model response. Nothing was applied.',
+      );
+    }
+    return json;
   } catch (error) {
     if (error instanceof AssistError) throw error;
-    throw new AssistError(
-      abort.signal.aborted
-        ? 'The AI assistant took too long. Nothing was applied.'
-        : 'Cannot reach the AI assistant or read its response. Nothing was applied.',
-    );
+    throw networkFailure(abort.signal);
   } finally {
     clearTimeout(timer);
   }

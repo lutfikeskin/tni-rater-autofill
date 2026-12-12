@@ -18,6 +18,7 @@ import {
   unitLabel,
   blankFieldStep,
 } from './common.js';
+import { destination, failureMessage, networkFailure, postWithRetry, rejectedContext, unreachable } from './provider-http.js';
 import { sha256Hex } from '../usage.js';
 import { rulebookFor } from './tni-rules.js';
 import { fieldInfo } from '../schema.js';
@@ -351,46 +352,24 @@ export class OldServerLimit extends AssistError {}
 // upload token) adds TNI's key and passes the same request on (server/index.mjs).
 export async function callModel({ apiKey, proxy = null, body, fetchImpl = globalThis.fetch, timeoutMs = TIMEOUT_MS,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
-  const via = apiKey ? { url: API_URL, token: apiKey } : proxy?.url ? proxy : null;
-  if (!via) throw new AssistError('The AI assistant needs an OpenAI API key. Add it in Settings, under AI assistant.');
+  const via = destination(API_URL, apiKey, proxy);
   const abort = new AbortController(), timer = setTimeout(() => abort.abort(), timeoutMs);
   const wire = JSON.stringify(body), overOldServer = !apiKey && wire.length > OLD_SERVER_CHARS;
   // Only over the old server's body limit (twice its bound, in bytes) can it cut the connection.
   const overOldBody = overOldServer && new TextEncoder().encode(wire).length > 2 * OLD_SERVER_CHARS;
   try {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const res = await fetchImpl(via.url, { method: 'POST', headers: { 'content-type': 'application/json', ...(via.token ? { authorization: `Bearer ${via.token}` } : {}) },
-        body: wire, signal: abort.signal });
-      if ([429, 500, 502, 503].includes(res.status) && attempt < 2) {
-        const header = res.headers?.get('retry-after'), seconds = header == null ? NaN : Number(header);
-        const delay = Number.isFinite(seconds) ? seconds * 1000 : 500 * 2 ** attempt;
-        if (delay > 5000) throw new AssistError('The AI assistant is busy or rate-limited. Try again shortly.');
-        await sleep(Math.max(250, delay));
-        if (abort.signal.aborted) throw new Error('timeout');
-        continue;
-      }
-      // Provider errors can echo inputs and credentials. Never expose their bodies. Through the
-      // usage server, 404 is a server from before /v1/luna: Luna isn't set up there, as with no key.
-      const notSetUp = "The AI assistant isn't set up on TNI's server yet. Tell TNI, or add your own OpenAI key in Settings, under AI assistant.";
-      // The server's own refusal of the size (its error text, never OpenAI's: that comes back as a status).
-      if (overOldServer && (res.status === 413
-        || res.status === 400 && await Promise.resolve().then(() => res.json()).then(x => x?.error === 'request too large', () => false))) throw new OldServerLimit('The AI assistant could not review this page context. Answer it manually.');
-      if (!res.ok && !apiKey) throw new AssistError(({ 401: "TNI's server refused this copy of the extension. Tell TNI.",
-        404: notSetUp, 501: notSetUp,
-        424: "The AI assistant isn't working on TNI's server right now. Tell TNI.", 400: 'The AI assistant could not review this page context. Answer it manually.',
-        504: 'The AI assistant took too long. Nothing was applied.',
-        429: 'The AI assistant is rate-limited. Try again shortly.' })[res.status]
-        ?? `The AI assistant returned HTTP ${res.status}. Try again shortly.`);
-      if (!res.ok) throw new AssistError(({ 401: 'The OpenAI API key was refused. Check it in Settings, under AI assistant.',
-        403: 'This OpenAI key cannot use the AI assistant.', 400: 'The AI assistant could not review this page context. Answer it manually.',
-        404: "The AI assistant's model is unavailable for this OpenAI project.", 429: 'The AI assistant is rate-limited. Try again shortly.' })[res.status]
-        ?? `The AI assistant returned HTTP ${res.status}. Try again shortly.`);
-      return await res.json();
+    const res = await postWithRetry(via, wire, abort.signal, fetchImpl, sleep);
+    // The server's own refusal of the size (its error text, never OpenAI's: that comes back as a status).
+    if (overOldServer && (res.status === 413
+        || res.status === 400 && await Promise.resolve().then(() => res.json()).then(x => x?.error === 'request too large', () => false))) {
+      throw new OldServerLimit(rejectedContext);
     }
+    if (!res.ok) throw new AssistError(failureMessage(res.status, Boolean(apiKey), 'responses'));
+    return await res.json();
   } catch (error) {
     if (error instanceof AssistError) throw error;
-    if (overOldBody && !abort.signal.aborted) throw new OldServerLimit('Cannot reach the AI assistant or read its response. Nothing was applied.');
-    throw new AssistError(abort.signal.aborted ? 'The AI assistant took too long. Nothing was applied.' : 'Cannot reach the AI assistant or read its response. Nothing was applied.');
+    if (overOldBody && !abort.signal.aborted) throw new OldServerLimit(unreachable);
+    throw networkFailure(abort.signal);
   } finally { clearTimeout(timer); }
 }
 

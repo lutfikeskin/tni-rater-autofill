@@ -45,6 +45,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `15dd47d2` | Unify proposal evidence and batching, separate validation and presentation | 88,750 | 652,580 | 88,601 | 651,321 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `4b8180e2` | Share AI review inputs and validation. Fresh package passed 109 Luna checks | 88,703 | 651,935 | 88,554 | 650,676 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `e13c0ab1` | Split Guardian policy and request builder. Fresh package passed 109 Luna checks | 88,688 | 651,908 | 88,539 | 650,649 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `8868d6e9` | Split Decisions into eight focused modules. Fresh package passed 109 Luna checks | 88,712 | 652,000 | 88,563 | 650,741 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -222,6 +223,16 @@ questions use ordered data in the counted request modules. Adding verification
 to the synthetic comparison brought it to 810 matching results, including
 serialized prompt text and order. Median time was 29.72 ms versus 29.83 ms
 across 17 alternating pairs after three warmups.
+
+### Provider transport
+
+Compared the original and shared HTTP code with 616 simulated calls. Both APIs
+matched on request destination, method, headers, body length, delays, response
+reads, proxy availability and returned values or error type, status and text.
+Cases cover direct, proxied, tokenless and unconfigured calls, small through
+oversized bodies, old server refusals, different retry headers, broken JSON,
+invalid models and network failures. No network was used for the comparison.
+Median 2.38 ms versus 2.41 ms over 17 alternating pairs after three warmups.
 
 ## Earlier goal
 
