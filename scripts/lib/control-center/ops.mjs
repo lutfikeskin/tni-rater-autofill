@@ -8,11 +8,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { eventReader, prepare, quoteSessions, summarize } from '../../../server/dashboard.mjs';
-import { testSessionsOf } from '../signals.mjs';
-import { alerts } from '../daily.mjs';
+import { testSessionsOf } from '../signals/test-sessions.mjs';
+import { alerts } from '../daily-alerts.mjs';
 
-const DAY = 24 * 60 * 60 * 1000;
-const receivedAt = (/** @type {any} */ e) => e.receivedAt ?? e.t ?? '';
+import { DAY, receivedAt } from '../../../server/service/reader.mjs';
 
 /**
  * The hour and weekday of a time in a time zone.

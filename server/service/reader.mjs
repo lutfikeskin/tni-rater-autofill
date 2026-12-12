@@ -4,6 +4,9 @@ import path from 'node:path';
 
 export const DAY = 24 * 60 * 60 * 1000;
 
+// Panel exports have a log time only. Server reports count late uploads on receipt.
+export const receivedAt = (e) => e.receivedAt ?? e.t ?? '';
+
 export function dayFiles(eventsDir) {
   return fs
     .readdirSync(eventsDir)

@@ -115,6 +115,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `492d6e34` | Share personal auto field reads and vehicle answers | 89,067 | 656,451 | 88,918 | 655,192 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `20a6ecc7` | Separate personal auto field access, drivers, vehicles and policy assembly | 89,091 | 656,717 | 88,942 | 655,458 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `174dc362` | Share control center formatting, labels and action status | 89,034 | 656,319 | 88,885 | 655,060 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `008aa61d` | Separate terminal views and primitives from screen state and keys | 89,068 | 656,761 | 88,919 | 655,502 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -742,6 +743,26 @@ drawing primitives and table layout now support five view modules. The
 split matched all 312 screen and keyboard comparisons. The original
 presentation annotations moved with their uses (104 occurrences of
 `any` across both presentation trees before and after, none added).
+
+### Control center report dependencies
+
+`daily.mjs` still exports its thresholds and alerts and keeps the dated
+maintainer decision. Alert calculation is now a separate module so the
+control center need not load coverage and layout analysis for each start.
+The daily review, control center and live dashboard share the same receipt
+time fallback. Agent and recording review instructions identify the new
+source of untrusted alert data. No definition of a test session, threshold,
+displayed message or escaping policy changed.
+
+Loading carrier indexes only on the first quote made that request take
+52.1 ms rather than 18.3 ms in an isolated browser comparison. That draft
+was rejected. With a warehouse, readers now load alongside analytics.
+The combined web draft matched the original quote JSON for synthetic data.
+Medians over 13 alternating pairs in milliseconds were 200.75 → 214.55
+for startup, 225.44 → 236.83 for first paint with data, 18.0 → 17.9 for
+first lookup and 15.17 → 14.77 for warm lookups. Without a warehouse,
+startup took 114.83 vs 123.47 ms. No client warehouse or live endpoint
+was used.
 
 ## Earlier goal
 

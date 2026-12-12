@@ -12,8 +12,6 @@
 // the intake.
 
 import fs from 'node:fs';
-import { loadEvents } from '../events.mjs';
-import { finalAnswers } from '../learn.mjs';
 import { problemJoin, sessionTimeline } from '../session.mjs';
 import { plain } from './analytics.mjs';
 
@@ -136,6 +134,12 @@ export async function lookup(file, q) {
 /** fill_field results the record lists as what the fill could not do. */
 const PROBLEM_RESULTS = new Set(['failed', 'leftRequired', 'unfamiliar']);
 
+// These readers load the carrier and layout indexes. Load them alongside
+// warehouse analytics when there are quotes to look up.
+export function quoteReaders() {
+  return Promise.all([import('../events.mjs'), import('../final-answers.mjs')]);
+}
+
 /**
  * Everything the warehouse holds of one quote (a usage session).
  * @param {string} file  the warehouse
@@ -148,6 +152,7 @@ export async function quoteRecord(file, session) {
     const quote = (await read(QUOTES_SQL('q.session = $1'), [session]))[0] ?? null;
     const bodies = (await read('SELECT body FROM events WHERE session = $1 ORDER BY t', [session])).map((r) => (typeof r.body === 'string' ? JSON.parse(r.body) : r.body));
     if (!quote && !bodies.length) throw Object.assign(new Error('This warehouse has no quote with that id.'), { status: 404 });
+    const [{ loadEvents }, { finalAnswers }] = await quoteReaders();
     const events = loadEvents([], bodies);
     const profile = (await read('SELECT profile, requested, vehicle_types, has_claims, profile_source FROM quotes WHERE session = $1', [session]))[0] ?? null;
     const prior = await read('SELECT n, type, insurer, policy_limit, expires FROM quote_prior_insurance WHERE session = $1 ORDER BY n', [session]);

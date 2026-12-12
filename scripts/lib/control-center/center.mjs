@@ -6,14 +6,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readTestList } from '../signals.mjs';
+import { readTestList } from '../signals/test-sessions.mjs';
 import { liveFacts, liveHistory, readLive } from './live.mjs';
 import { opsReader } from './ops.mjs';
 import { ANALYTICS, runAnalytics } from './analytics.mjs';
 import { readGithub } from './github.mjs';
 import { findings } from './findings.mjs';
 import { actionList, actionRunner } from './actions.mjs';
-import { lookup, quoteRecord } from './lookup.mjs';
+import { lookup, quoteReaders, quoteRecord } from './lookup.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const DEFAULT_TIME_ZONE = 'America/New_York';
@@ -78,7 +78,11 @@ export function createCenter({ dataDir, tests = null, timeZone = DEFAULT_TIME_ZO
     const stamp = fs.existsSync(warehouseFile) ? String(fs.statSync(warehouseFile).mtimeMs) : 'none';
     if (!force && stamp === warehouseStamp && state.analytics) return;
     warehouseStamp = stamp;
-    state.analytics = await runAnalytics(warehouseFile, { timeZone });
+    const [analytics] = await Promise.all([
+      runAnalytics(warehouseFile, { timeZone }),
+      stamp === 'none' ? null : quoteReaders(),
+    ]);
+    state.analytics = analytics;
   });
   const refreshGithub = () => guard('github', async () => { state.github = await readGithub(); });
 

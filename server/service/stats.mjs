@@ -1,13 +1,11 @@
 // Live report totals, time windows and breakdowns. Inputs are the stored events.
 import { answerOnce, carrierEvents, isCarrierEvent, markedTests, quoteSessions } from './sessions.mjs';
 import { aiSummary } from './ai-summary.mjs';
-import { DAY } from './reader.mjs';
+import { DAY, receivedAt } from './reader.mjs';
 
 export const WINDOWS = { '24h': 1, '7d': 7, '30d': 30 };
 const RECENT_ROWS = 40;
 const LIST_ROWS = 30;
-
-const receivedAt = (e) => e.receivedAt ?? e.t ?? '';
 
 // Test runs (signals.mjs testSessionsOf): an intake loaded as one or listed by fingerprint (full or
 // leading hex), then the agent's latest mark in the panel.
