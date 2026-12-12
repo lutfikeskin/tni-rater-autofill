@@ -1,7 +1,7 @@
 // The side panel's build: sidepanel/sidepanel.html and everything it imports (the panel, src/, the
 // vendored PDF.js) bundled into one page for the extension, with the agent's guide (guide.html, a
 // static page the panel's '?' links open). The fill engine injected into carrier
-// pages is built too, from src/kit/ (scripts/lib/kit.mjs); the manifest, background.js and the other
+// pages, recorder and trace are built too (scripts/lib/kit.mjs). The manifest, background.js and other
 // scripts injected into carrier pages are packaged as they are.
 //
 //   npm run package       -> builds the panel into each packaged copy (scripts/package.mjs)
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { packagedCommit, provenancePlugin, rulesPlugin } from './scripts/lib/package.mjs';
-import { buildKit, KIT_OUTPUT } from './scripts/lib/kit.mjs';
+import { pageScript } from './scripts/lib/kit.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -41,10 +41,9 @@ const previewShim = {
       // The preview page and the practice carrier pages as they are, without Vite's client: after
       // an edit only the panel reloads, and the preview keeps what the panel stored. Only files
       // under test/ (review of #241: an encoded `..` reached outside the repository).
-      // The fill engine the panel injects has no file in the repository: built from src/kit/ on
-      // each request (scripts/lib/kit.mjs), as the package builds it.
-      if (pathname === `/${KIT_OUTPUT}` || pathname === `/${KIT_OUTPUT}.map`) {
-        buildKit().then(({ code, map }) => {
+      const script = pageScript(pathname.slice(1));
+      if (script) {
+        script.then(({ code, map }) => {
           res.setHeader('Content-Type', pathname.endsWith('.map') ? 'application/json' : 'text/javascript; charset=utf-8');
           res.end(pathname.endsWith('.map') ? map : code);
         }, next);

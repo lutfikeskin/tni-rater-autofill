@@ -157,6 +157,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `4d5462c1` | Freeze the approved panel wiring readers | 89,934 | 663,077 | 89,785 | 661,818 | 3,003 passed, frozen check, types, lint, skill drift passed |
 | `ca3c47c5` | Remove the panel controller import cycle | 90,115 | 663,610 | 89,966 | 662,351 | 3,003 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `b7267c9e` | Freeze injection readers and Windows normalization | 90,145 | 663,875 | 89,996 | 662,616 | 3,003 passed, frozen check, types, lint, skill drift passed |
+| `9d21e3e5` | Share option and input validation across eight CLIs | 90,094 | 663,109 | 89,945 | 661,850 | 3,003 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1262,6 +1263,10 @@ Applied [the approved injection patch](injected-readers.patch) followed by the [
 ### Share command-line value checks
 
 Eight commands use the same first-occurrence lookup and reject a missing value at the point the flag is read. Five also share positional usage paths and the server-data default. Ledger and warehouse retain their distinct error hints. The proposal CLI keeps its own numeric, threshold, provider and unknown-flag validation. The more permissive commands and repeated-option lists still have their own semantics. Compared exit code, stdout and stderr byte-for-byte against 0f826521 for 45 isolated invocations across the eight scripts. These covered absent and duplicate values, another flag as the next argument, invalid dates, missing paths, thresholds and command-specific error priority. No remote operation or user data was needed.
+
+### Separate recording, observation and packaging
+
+The recorder now uses control targeting, field snapshots and page signals from distinct modules. Trace delegates interaction and mutation observation and shares timing, viewport and password checks. Both build into classic scripts at their existing URLs using the same installed builder as the page kit. The kit and recorder share shadow-root resolution and text normalization. Preview, replay and the extension package consume the same builder. The build stamp accounts for changed build scripts, and the two local packaging references reflect the unpacked and dirty build behavior. All 19 paths match the previously checked isolated combination. The 18 source and boundary checks and 132 package, recording, recorder and trace checks passed along with typecheck and lint before commit.
 
 ## Earlier goal
 

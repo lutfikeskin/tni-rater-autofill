@@ -15,6 +15,10 @@
 
 /** @import { PanelMessage, PageMessage } from '../../types.js' */
 
+import { round, scroll, viewport, when } from './trace/measurements.js';
+import { traceInteractions } from './trace/interactions.js';
+import { traceMutations } from './trace/mutations.js';
+
 (() => {
   const VERSION = 2;
   const previous = globalThis.__raterTrace;
@@ -26,10 +30,6 @@
   if (!read || /^about:/.test(location.href ?? '')) return;
 
   const isTop = window === window.top;
-  const round = (n) => Math.round(n * 10) / 10;
-  // When an event happened, on the page's clock (wall-clock ms), not when this saw it (`at`: a
-  // moment given as wall-clock ms, as a document's navigation start).
-  const when = (e) => round(typeof e?.at === 'number' ? e.at : performance.timeOrigin + (typeof e?.timeStamp === 'number' && e.timeStamp > 0 ? e.timeStamp : performance.now()));
   const BATCH_MS = 250;
   // Kept while no panel takes them (closed, reloading); past this the oldest go, and the next batch
   // says how many (`dropped`). With no panel taking them for a minute, the trace stops: a panel opened
@@ -37,8 +37,6 @@
   const MAX_BUFFER = 2000;
   const ORPHAN_MS = 60_000;
   let failingSince = 0;
-  const NAMED_KEYS = new Set(['Enter', 'Tab', 'Escape', 'Backspace', 'Delete', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
-  const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph']);
 
   let disposed = false;
   let seq = 0;
@@ -77,137 +75,7 @@
     });
   }
 
-  const num = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n) : null);
-  const viewport = () => ({ w: num(window.innerWidth), h: num(window.innerHeight), dpr: window.devicePixelRatio ?? null });
-  const scroll = () => ({ x: num(window.scrollX), y: num(window.scrollY) });
-  // Where an element is: its box in the viewport, and its height on the page (`docY`), by which the
-  // report tells whether answers went down the page.
-  const box = (el) => {
-    try {
-      const r = el.getBoundingClientRect();
-      return { x: num(r.left), y: num(r.top), w: num(r.width), h: num(r.height), docY: num(r.top + (window.scrollY ?? 0)) };
-    } catch { return null; }
-  };
-  // Where a question is: its own box, or, for one drawn with no size and a label on screen (a radio
-  // or checkbox shown by its label), the label's, so the report can tell its order down the page.
-  const fieldBox = (el) => {
-    const own = box(el);
-    if (!own || own.w || own.h) return own;
-    const label = [...(el.labels ?? [])].find((l) => l.getClientRects?.().length);
-    return label ? box(label) ?? own : own;
-  };
-  const isPassword = (el) => String(el?.type ?? '').toLowerCase() === 'password';
-
-  // What an event was on: the question, as the recorder names it, else the button (its words, as the
-  // recorder's agent_click reads them), else the element's tag.
-  function targetOf(e) {
-    const path = e.composedPath?.() ?? [e.target];
-    const el = path[0];
-    let control = null;
-    try { control = read.controlForEvent(el); } catch { /* not a control */ }
-    // An input that is a button (Progressive's Select Product(s), Add Products to Quote) is named
-    // by its words, as a button.
-    if (control && /^(button|submit|reset|image)$/i.test(control.type ?? '')) {
-      return { button: { text: String(control.value || control.alt || control.getAttribute?.('aria-label') || '').trim().slice(0, 60), rect: box(control) } };
-    }
-    if (control) {
-      if (isPassword(control)) return { password: true };
-      let field;
-      try { field = read.describe(control); } catch { field = { key: null, q: null, kind: null, label: '' }; }
-      return { control, field: { key: field.key, q: field.q, kind: field.kind, label: field.label, rect: fieldBox(control) } };
-    }
-    const selector = read.buttons();
-    const button = path.find((n) => n?.matches?.(selector));
-    if (button) return { button: { text: read.buttonText(button).slice(0, 60), rect: box(button) } };
-    return { other: { tag: String(el?.tagName ?? '').toLowerCase() || null } };
-  }
-  const about = (/** @type {{ field?: object, button?: object, other?: object }} */ { field, button, other }) => (field ? { field } : button ? { button } : { other });
-
-  // The last trusted gesture on each control: a value event long after it (or with none) is the
-  // page's or the extension's (the recorder's rule; the report judges, from `trusted` and this).
-  const gestures = new WeakMap();
-
-  for (const type of ['pointerdown', 'click']) {
-    listen(window, type, (e) => {
-      const target = targetOf(e);
-      if (target.password) return;
-      if (e.isTrusted && target.control) gestures.set(target.control, when(e));
-      push(type === 'click' ? 'click' : 'pointer', { trusted: !!e.isTrusted, x: num(e.clientX), y: num(e.clientY), ...about(target) }, e);
-    });
-  }
-
-  listen(window, 'keydown', (e) => {
-    if (!e.isTrusted || MODIFIERS.has(e.key)) return;
-    const target = targetOf(e);
-    if (target.password) return;
-    if (target.control) gestures.set(target.control, when(e));
-    // Space types a character in a text box (printable); on a radio, a box or a button it picks.
-    const key = e.key === ' ' ? (target.field?.kind === 'text' ? null : 'Space') : NAMED_KEYS.has(e.key) ? e.key : null;
-    const mods = ['ctrlKey', 'altKey', 'metaKey', 'shiftKey'].filter((m) => e[m]).map((m) => m.replace('Key', ''));
-    push('key', { ...(key ? { key } : { printable: String(e.key ?? '').length === 1 }), ...(mods.length ? { mods } : {}), ...about(target) }, e);
-  });
-
-  for (const type of ['input', 'change']) {
-    listen(window, type, (e) => {
-      const target = targetOf(e);
-      if (!target.control || target.password) return;
-      const g = gestures.get(target.control);
-      const base = { trusted: !!e.isTrusted, gestureMs: g == null ? null : round(when(e) - g), ...about(target) };
-      // A choice's words once the page has shown it: a GEICO option shows its pick on its host only
-      // after the page has handled the event (as the recorder reads it, a task later).
-      setTimeout(() => {
-        let value = null;
-        try { value = read.choiceText(target.control); } catch { /* unreadable */ }
-        push(type, value == null ? { ...base, len: String(target.control.value ?? '').length } : { ...base, value }, e);
-      }, 0);
-    });
-  }
-
-  for (const [type, kind] of [['focusin', 'focus'], ['focusout', 'blur']]) {
-    listen(window, type, (e) => {
-      const target = targetOf(e);
-      if (!target.control || target.password) return;
-      push(kind, about(target), e);
-    });
-  }
-
-  // Scrolling, at most one event per 100 ms per scrolled thing: the window's position and the page's
-  // height, or a scrolled element's own offset. A text box scrolling its own text as it's typed into
-  // isn't the page moving.
-  const scrolling = new Map();
-  listen(window, 'scroll', (e) => {
-    const el = e.target && e.target !== document && e.target !== window && e.target.nodeType === 1 ? e.target : null;
-    if (/^(INPUT|TEXTAREA)$/.test(el?.tagName ?? '')) return;
-    const which = el ?? window;
-    if (scrolling.has(which)) return;
-    scrolling.set(which, setTimeout(() => {
-      scrolling.delete(which);
-      push('scroll', el
-        ? { el: { tag: el.tagName.toLowerCase(), id: el.id || null }, top: num(el.scrollTop), left: num(el.scrollLeft) }
-        : { ...scroll(), height: num(document.documentElement?.scrollHeight) });
-    }, 100));
-  });
-
-  // The tab shown or hidden: once, from its top frame (every frame of it sees the same).
-  if (isTop) listen(document, 'visibilitychange', (e) => push('visible', { state: document.visibilityState }, e));
-  for (const type of ['pageshow', 'pagehide']) {
-    listen(window, type, (e) => {
-      if (isTop) push('visible', { state: type === 'pagehide' ? 'hidden' : document.visibilityState, why: type }, e);
-      if (type === 'pagehide') flush();
-    });
-  }
-  // Pasting or dropping into a box is the person's too (as the recorder counts gestures).
-  for (const type of ['paste', 'drop']) {
-    listen(window, type, (e) => {
-      const target = targetOf(e);
-      if (e.isTrusted && target.control && !target.password) gestures.set(target.control, when(e));
-    });
-  }
-  let resizing = null;
-  listen(window, 'resize', () => {
-    if (resizing) return;
-    resizing = setTimeout(() => { resizing = null; push('resize', viewport()); }, 200);
-  });
+  const stopInteractions = traceInteractions({ read, isTop, listen, push, flush });
 
   // The page and, in the top frame, the step on screen (GEICO's progress bar, AmWINS' headings; null
   // while they can't be read, as mid-redraw), looked at twice a second.
@@ -255,174 +123,7 @@
     lateRoots();
   }, 500);
 
-  // What the page does on its own. A run of DOM changes ends BURST_QUIET_MS after the last one, as
-  // one `burst` (stamped when it began): its end, how many records, and the questions it drew
-  // (named as the recorder names them, at most MAX_DRAWN) or took away (counted). Open shadow roots
-  // are watched too (GEICO's gds-* components draw their controls in them): each one on the page as
-  // the trace starts, and each one a change brings, once (REC-19, 2026-11-07: a control redrawn in
-  // its shadow root left no change, and a busy GEICO page read as quiet).
-  const BURST_QUIET_MS = 100;
-  const MAX_DRAWN = 12;
-  const MAX_NODES = 500;
-  const CONTROLS = 'input, select, textarea';
-  let burst = null;
-  let burstTimer = null;
-  // In an element, or in a shadow root a change brought (11).
-  const controlsIn = (node) => {
-    if (node?.nodeType !== 1 && node?.nodeType !== 11) return [];
-    let inside = [];
-    try { inside = [...(node.querySelectorAll?.(CONTROLS) ?? [])]; } catch { /* not queryable */ }
-    return node.matches?.(CONTROLS) ? [node, ...inside] : inside;
-  };
-  const asQuestion = (el) => !isPassword(el) && !/^(hidden|button|submit|reset|image)$/i.test(String(el.type ?? ''));
-  // A box drawn with no size and no label on screen is the page's own bookkeeping, not a question
-  // (Progressive's Current Page Errored and SSID values, named among every page's new questions in
-  // the recordings of 2026-11-04).
-  // The boxes left out as they were drawn (`shown`), so their removal isn't counted either.
-  const unseen = new WeakSet();
-  const shown = (el) => {
-    let r = null;
-    try { r = el.getBoundingClientRect?.() ?? null; } catch { /* not laid out */ }
-    return !r || r.width > 0 || r.height > 0 || [...(el.labels ?? [])].some((l) => l.getClientRects?.().length);
-  };
-  function endBurst() {
-    clearTimeout(burstTimer);
-    burstTimer = null;
-    const b = burst;
-    burst = null;
-    if (!b) return;
-    // Counted before this burst's own draws change what was left out: a box left out as it was
-    // drawn is left out as it goes too (it has no size to measure by then). Only what is off the page as the burst ends
-    // counts (a control moved stays on it), and not one this burst made: added and taken away again,
-    // it was never drawn in the trace.
-    let removed = 0;
-    for (const node of b.removed) {
-      if (node.isConnected === true || b.created.has(node)) continue;
-      removed += controlsIn(node).filter((el) => asQuestion(el) && !unseen.has(el)).length;
-    }
-    const drawn = [];
-    let drawnCount = 0;
-    const seen = new Set();
-    for (const node of b.added) {
-      if (node.isConnected === false) continue;
-      for (const el of controlsIn(node)) {
-        if (seen.has(el) || !asQuestion(el)) continue;
-        if (!shown(el)) { unseen.add(el); continue; }
-        // Drawn again where it shows: a question now, and its removal counted.
-        unseen.delete(el);
-        seen.add(el);
-        drawnCount++;
-        if (drawn.length >= MAX_DRAWN) continue;
-        try { const f = read.describe(el); drawn.push({ key: f.key, kind: f.kind, label: f.label }); } catch { /* unreadable */ }
-      }
-    }
-    push('burst', { end: b.end, records: b.records, ...(drawnCount ? { drawn, drawnCount } : {}), ...(removed ? { removed } : {}) }, { timeStamp: b.start });
-  }
-  let mutations = null;
-  // A change now (`records` of them): the burst it is part of, begun or carried on.
-  const changeNow = (records) => {
-    const now = performance.now();
-    burst ??= { start: now, records: 0, added: new Set(), removed: new Set(), created: new Set() };
-    burst.end = round(performance.timeOrigin + now);
-    burst.records += records;
-    clearTimeout(burstTimer);
-    burstTimer = setTimeout(endBurst, BURST_QUIET_MS);
-  };
-  // The open shadow roots in and under the page as the trace starts and each node a change adds
-  // (theirs too), each observed once. Looked through in turns of at most SHADOW_SCAN elements, the
-  // rest on the next tick, so a large page or redraw never stalls the page and none is left unlooked
-  // (review of PR #377). A node added under one still waiting its turn waits on that one's look.
-  // A root a change brought is part of that change: its controls, drawn before it was watched,
-  // count as drawn (`drawn`). A component whose root came after it was looked at (one defined
-  // later: its upgrade attaches the root, and no change says so) is looked at again each half
-  // second while it has none, at most MAX_BARE of them (`bare`).
-  const watchedRoots = new WeakSet();
-  const SHADOW_SCAN = 5000;
-  const MAX_BARE = 1000;
-  const shadowWork = [];
-  const waiting = new Set();
-  const bare = new Set();
-  let looking = null;
-  let shadowTimer = null;
-  const toLook = (node, drawn) => { shadowWork.push({ node, drawn }); waiting.add(node); };
-  const waitsAbove = (node) => {
-    for (let p = node.parentNode ?? node.host; p; p = p.parentNode ?? p.host) if (waiting.has(p)) return true;
-    return false;
-  };
-  // The elements under a node one at a time (a tree walker, so a turn's look stops where its budget
-  // does, never listing a large subtree first); a list of them where there is no walker.
-  const SHOW_ELEMENT = (typeof NodeFilter === 'object' && NodeFilter?.SHOW_ELEMENT) || 1;
-  const elementsIn = (node) => {
-    try {
-      const walker = document.createTreeWalker?.(node, SHOW_ELEMENT);
-      if (typeof walker?.nextNode === 'function') return () => walker.nextNode();
-    } catch { /* not walkable */ }
-    let list = [];
-    try { list = node.querySelectorAll?.('*') ?? []; } catch { /* not queryable */ }
-    let i = 0;
-    return () => (i < list.length ? list[i++] : null);
-  };
-  const rootOf = (el, drawn) => {
-    const root = el?.shadowRoot;
-    if (!root) {
-      if (String(el?.localName ?? '').includes('-') && bare.size < MAX_BARE) bare.add(el);
-      return;
-    }
-    bare.delete(el);
-    if (watchedRoots.has(root)) return;
-    watchedRoots.add(root);
-    try { mutations.observe(root, { childList: true, subtree: true }); } catch { return; }
-    if (drawn) {
-      changeNow(0);
-      if (burst.added.size < MAX_NODES) { burst.added.add(root); burst.created.add(root); }
-    }
-    toLook(root, drawn);
-  };
-  const lookForShadows = () => {
-    shadowTimer = null;
-    if (!mutations || disposed) return;
-    let budget = SHADOW_SCAN;
-    while (budget > 0) {
-      if (!looking) {
-        const next = shadowWork.shift();
-        if (!next) break;
-        waiting.delete(next.node);
-        looking = { next: elementsIn(next.node), drawn: next.drawn };
-        if (next.node.nodeType === 1) { rootOf(next.node, next.drawn); budget--; }
-      }
-      while (budget > 0) {
-        const el = looking.next();
-        if (!el) { looking = null; break; }
-        rootOf(el, looking.drawn);
-        budget--;
-      }
-    }
-    if (looking || shadowWork.length) shadowTimer = setTimeout(lookForShadows, 0);
-  };
-  // The components seen with no root, again: one that has one now is a change that drew it.
-  const lateRoots = () => {
-    if (!mutations || disposed) return;
-    for (const el of bare) {
-      if (el.shadowRoot) rootOf(el, true);
-      else if (el.isConnected === false) bare.delete(el);
-    }
-    if (shadowWork.length && !shadowTimer) lookForShadows();
-  };
-  if (typeof MutationObserver === 'function') {
-    mutations = new MutationObserver((records) => {
-      changeNow(records.length);
-      for (const r of records) {
-        // Added before this burst took it away: made in this burst, not moved (`created`).
-        for (const n of r.addedNodes ?? []) if (burst.added.size < MAX_NODES) { burst.added.add(n); if (!burst.removed.has(n)) burst.created.add(n); }
-        for (const n of r.removedNodes ?? []) if (burst.removed.size < MAX_NODES) burst.removed.add(n);
-        // A component drawn in this change attaches its shadow root as it is put in the page.
-        for (const n of r.addedNodes ?? []) if (n?.nodeType === 1 && !waiting.has(n) && !waitsAbove(n)) toLook(n, true);
-      }
-      if (!shadowTimer) lookForShadows();
-    });
-    try { mutations.observe(document.documentElement ?? document, { childList: true, subtree: true }); } catch { mutations = null; }
-    if (mutations) { toLook(document, false); lookForShadows(); }
-  }
+  const { lateRoots, endBurst, stopMutations } = traceMutations({ read, push });
 
   // The page's own requests (fetch or XHR to its origin), each as it finishes: its path without the
   // query or ids, when it started (the event's time) and ended, and the HTTP status the server
@@ -510,12 +211,9 @@
     disposed = true;
     clearInterval(watch);
     clearTimeout(timer);
-    clearTimeout(resizing);
-    clearTimeout(burstTimer);
-    clearTimeout(shadowTimer);
-    mutations?.disconnect();
+    stopInteractions();
+    stopMutations();
     requests?.disconnect();
-    for (const t of scrolling.values()) clearTimeout(t);
     for (const [target, type, fn] of listeners) target.removeEventListener(type, fn, true);
     chrome.runtime.onMessage.removeListener?.(onMessage);
     if (globalThis.__raterTrace === api) delete globalThis.__raterTrace;

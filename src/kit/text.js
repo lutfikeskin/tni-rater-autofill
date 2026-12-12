@@ -1,4 +1,6 @@
 // @ts-check
+import { oneLine } from './words.js';
+export { humanize, oneLine, squash } from './words.js';
 // Pure string, amount, and value comparison helpers with zero DOM dependencies.
 
 import { STATES } from '../states.js';
@@ -11,27 +13,6 @@ export const STATE_NAMES = Object.fromEntries(Object.entries(STATES).map(([code,
  * @returns {Promise<void>}
  */
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * Normalizes text to lower-case alphanumeric words joined by a single space.
- * @param {any} s
- * @returns {string}
- */
-export const squash = (s) => String(s ?? '').toLowerCase().replace(/['’*]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-
-/**
- * Converts camelCase and delimited identifiers into humanized squashed words.
- * @param {any} s
- * @returns {string}
- */
-export const humanize = (s) => squash(String(s ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_\-.[\]$:]+/g, ' '));
-
-/**
- * Normalizes any whitespace runs into a single space and trims.
- * @param {any} s
- * @returns {string}
- */
-export const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 /**
  * Same answer, different formatting: 45000 / "45,000" / "$45,000", 02/03/1988 / 1988-02-03.

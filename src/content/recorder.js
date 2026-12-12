@@ -15,6 +15,11 @@
 
 /** @import { PanelMessage, PageMessage, RecorderEvent } from '../../types.js' */
 
+import { oneLine } from '../kit/words.js';
+import { controlForEvent, eventTarget, isControl, radioHost, shared } from './recorder/controls.js';
+import { choiceText, describe, snapshot } from './recorder/fields.js';
+import { buttons, buttonText, messages, pageKey, stepKey, unitForms, unitLists } from './recorder/page.js';
+
 (() => {
   const VERSION = 16;
   const previous = globalThis.__raterRecorder;
@@ -48,80 +53,7 @@
     && globalThis.__raterRecorderGeneration === generation
     && globalThis.__raterRecorder === api;
 
-  const SKIP_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image', 'file', 'password', 'search']);
-  // A search box that is an address question is recorded, as pagekit collects it: GEICO's street
-  // box (type=search with its suggestion list). A site search or a select2 list's filter box is not.
-  const ADDRESS_SEARCH = 'input[type=search][aria-autocomplete=list][aria-controls]:not(.select2-search__field)';
   const TICK_MS = 1500;
-  const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-  // As pagekit's squash and humanize.
-  const squash = (s) => String(s ?? '').toLowerCase().replace(/['’*]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-
-  // What only one carrier's pages draw is its page adapter's `shared` part (src/content/carriers/,
-  // which the panel injects into this world before the recorder): its own elements by role, its
-  // page names, how it names questions and draws dropdowns. None on a plain page.
-  const shared = () => globalThis.__raterAdapter?.shared ?? {};
-  const own = (role) => shared().selectors?.[role] ?? [];
-  const withOwn = (base, role) => [base, ...own(role)].filter(Boolean).join(', ');
-  const closestOwn = (el, role) => (own(role).length ? el?.closest?.(own(role).join(', ')) ?? null : null);
-  const humanize = (s) => squash(String(s ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_\-.[\]$:]+/g, ' '));
-
-  // Every match under root in page order, open shadow roots included: a shadow root's matches at
-  // its host's place, as pagekit's deepQueryAll. A page with no shadow root (Progressive, AmWINS)
-  // is read with one query, as before.
-  function deepAll(root, selector) {
-    const all = [...(root.querySelectorAll?.('*') ?? [])];
-    const roots = all.map(shadowOf);
-    if (!roots.some(Boolean)) return [...(root.querySelectorAll?.(selector) ?? [])];
-    const out = [];
-    all.forEach((el, i) => {
-      if (el.matches?.(selector)) out.push(el);
-      if (roots[i]) out.push(...deepAll(roots[i], selector));
-    });
-    return out;
-  }
-  // An element's shadow root, a closed one too where Chrome gives it (the kit's shadowOf, src/kit/dom.js).
-  function shadowOf(el) {
-    if (el?.shadowRoot) return el.shadowRoot;
-    if (!el?.localName?.includes('-')) return null;
-    try { return globalThis.chrome?.dom?.openOrClosedShadowRoot?.(el) ?? null; } catch { return null; }
-  }
-
-  // The element an event happened on. An event from inside a shadow root reaches the window
-  // retargeted to the host (GEICO's <gds-radio-button>, <gds-button>), which is no control.
-  const eventTarget = (e) => e.composedPath?.()[0] ?? e.target;
-
-  // A design-system radio option (GEICO's <gds-radio-button>): its radio input is alone in the
-  // option's own shadow root, named like the option. Another tree's radios don't uncheck it, so the
-  // pick is the host's [checked] (as pagekit's optionOn reads it), and the option's words are its
-  // [slot=label] child. Null for any other radio.
-  const radioHost = (el) => {
-    const root = el?.getRootNode?.();
-    const host = root?.host;
-    if (!host || el.type?.toLowerCase() !== 'radio' || host.getAttribute?.('name') !== el.name) return null;
-    return (root.querySelectorAll?.('input[type=radio]') ?? []).length === 1 ? host : null;
-  };
-  const radioOn = (el) => {
-    const host = radioHost(el);
-    return host ? host.hasAttribute?.('checked') === true : !!el.checked;
-  };
-  // The words of a host's direct child in slot `name`, without a tooltip in it (GEICO's legend holds
-  // a <gds-tooltip> whose body is ordinary text: its adapter's `tooltips`).
-  const slotText = (host, name) => {
-    const part = [...(host?.children ?? [])].find((n) => n.getAttribute?.('slot') === name);
-    if (!part) return '';
-    let text = part.textContent ?? '';
-    for (const tip of part.querySelectorAll?.(withOwn('[role=tooltip]', 'tooltips')) ?? []) text = text.replace(tip.textContent, ' ');
-    return oneLine(text);
-  };
-  // The radio of the option a gesture is on: its card, its slotted words, anything in its shadow root.
-  const optionRadio = (target) => {
-    for (let n = target, i = 0; n && i < 12; n = n.parentElement ?? n.getRootNode?.()?.host ?? null, i++) {
-      const radio = shadowOf(n)?.querySelector?.('input[type=radio]');
-      if (radio && radioHost(radio) === n) return radio;
-    }
-    return null;
-  };
 
   let lastTrusted = 0;
   let lastTrustedControl = null;
@@ -167,61 +99,6 @@
     const own = guarded(listener);
     addEventListener(type, own, true);
     eventListeners.push([type, own]);
-  };
-  const isControl = (el) => {
-    const tag = el?.tagName?.toUpperCase();
-    return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
-  };
-
-  const controlForEvent = (target) => {
-    if (isControl(target)) return target;
-    const direct = target?.closest?.('input, select, textarea');
-    if (isControl(direct)) return direct;
-    const option = optionRadio(target);
-    if (option) return option;
-    // Inside a widget's box with its own buttons (the adapter's `fieldWrap`: an ExtJS trigger wrap).
-    const wrapper = closestOwn(target, 'fieldWrap');
-    const nested = wrapper?.querySelector?.('input, select, textarea');
-    if (isControl(nested)) return nested;
-    // A select2 option (the pick sends only select2's own jQuery events): its list, drawn at the end
-    // of the page, is select2-<id>-results, and its <select> sits before the box, which holds no
-    // input; the owner lookup below gives the list's search box (from 4.0.9 it names the list too).
-    // #<id>, else the <select> before the box that owns the open list (aria-owns), as pagekit's
-    // guardEdits reads it.
-    const drawn = target?.closest?.('.select2-results__option')?.closest?.('.select2-results__options[id]');
-    const drawnId = /^select2-(.+)-results$/.exec(drawn?.id ?? '')?.[1];
-    if (drawnId) {
-      const own = (el) => (el?.tagName?.toUpperCase() === 'SELECT' && /\bselect2-hidden-accessible\b/.test(String(el.className ?? '')) ? el : null);
-      const named = own(document.getElementById?.(drawnId));
-      if (named) return named;
-      const box = [...(document.querySelectorAll?.('.select2-selection[aria-owns]') ?? [])]
-        .find((b) => String(b.getAttribute?.('aria-owns') ?? '').split(/\s+/).includes(drawn.id));
-      const boxed = own(box?.closest?.('.select2-container')?.previousElementSibling);
-      if (boxed) return boxed;
-    }
-    const listOption = target?.closest?.(withOwn('[role=option]', 'options'));
-    const popup = listOption?.closest?.(withOwn('[role=listbox]', 'lists'));
-    if (popup) {
-      const popupId = popup.id || popup.getAttribute?.('id');
-      if (popupId) {
-        const owners = document.querySelectorAll?.('input, select, textarea, [role=combobox]') ?? [];
-        for (const owner of owners) {
-          const refs = `${owner.getAttribute?.('aria-owns') ?? ''} ${owner.getAttribute?.('aria-controls') ?? ''}`.split(/\s+/).filter(Boolean);
-          if (!refs.includes(popupId)) continue;
-          const ownerControl = isControl(owner) ? owner : owner.querySelector?.('input, select, textarea');
-          if (isControl(ownerControl)) return ownerControl;
-        }
-      }
-      // ExtJS often leaves the combo input focused while the option popup receives the click.
-      const focused = document.activeElement;
-      if (isControl(focused)) return focused;
-      const focusedControl = focused?.closest?.('input, select, textarea');
-      if (isControl(focusedControl)) return focusedControl;
-    }
-    // A label names a control of its own tree (a shadow root's label, one of its own radios).
-    const id = target?.htmlFor || target?.getAttribute?.('for');
-    const linked = id ? (target.getRootNode?.()?.getElementById?.(id) ?? document.getElementById?.(id)) : null;
-    return isControl(linked) ? linked : null;
   };
 
   // The last trusted gesture, kept apart from lastTrusted (which a value event resets). While
@@ -321,175 +198,7 @@
   listen('input', trustedValue);
   listen('change', trustedValue);
 
-  // The page's own question id: the carrier's (its adapter's `keys.question`: Duck Creek's, from the
-  // element id), else one a field name carries.
-  const questionId = (el) => shared().keys?.question?.(el)
-    ?? el.name?.match(/^[a-z]+_([0-9A-F]+)(\||$)/i)?.[1]?.toUpperCase() ?? null;
-
-  const fieldKey = (el, q, radio) => {
-    try {
-      if (typeof globalThis.__raterFieldKey === 'function') {
-        return globalThis.__raterFieldKey(el, { q, radio });
-      }
-    } catch { /* fall through to the stable legacy key */ }
-    return q ?? ((radio ? el.name : el.name || el.id) || '');
-  };
-
-  const isVisible = (el) => el.getClientRects().length > 0 || [...(el.labels ?? [])].some((l) => l.getClientRects().length);
-
-  // Nearest text before the field (Duck Creek puts the question text just above its answers).
-  function textBefore(el) {
-    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    w.currentNode = el;
-    for (let i = 0; i < 12 && w.previousNode(); i++) {
-      const p = w.currentNode.parentElement;
-      // Skip other fields' answers, validation messages and bare numbers (ZIPs, dates).
-      if (!p || p.closest('script, style, option, label, button, [role=alert], [class*="error"], [class*="invalid"], [class*="boxLabel"], [class*="cb-label"], [aria-hidden="true"], .sr-only, .visually-hidden, help-icon, [class*="help-text"]')) continue;
-      const t = oneLine(w.currentNode.nodeValue);
-      if (t.length > 2 && !/^[\d\s/().,$-]+$/.test(t) && !/^(mm\/dd\/yyyy|continue|back|next)$/i.test(t)) return t.slice(0, 160);
-    }
-    return '';
-  }
-
-  // A question's caption as the carrier draws it (its adapter's `caption`: Progressive's c_<id>
-  // label, which pagekit reads from ExtJS where this isolated world can't). textBefore skips labels.
-  const captionOf = (el) => shared().caption?.(el) || '';
-
-  // A design-system radio group's question (GEICO), as pagekit's radioGroupLabel reads it: the
-  // [slot=legend] child of the nearest element around the option. The option's own shadow root has
-  // no text before its radio, so textBefore finds nothing there.
-  function legendFor(control) {
-    for (let n = radioHost(control), i = 0; n && i < 4; n = n.parentElement ?? n.getRootNode?.()?.host ?? null, i++) {
-      const text = slotText(n, 'legend');
-      if (text) return text;
-    }
-    return '';
-  }
-
-  // GEICO's data-model name (field-key.js), without the render number its name and id carry.
-  const dataName = (el) => {
-    try { return globalThis.__raterFieldKey?.dataName?.(el) ?? null; } catch { return null; }
-  };
-  const refName = (el) => {
-    try { return globalThis.__raterFieldKey?.ref?.(el)?.split('.').pop() ?? null; } catch { return null; }
-  };
-
-  const labels = new Map();
-  // el: the field, or a radio's group; control: the field's own control (a radio of the group).
-  function labelFor(key, el, control = el) {
-    if (!labels.has(key)) {
-      const own = oneLine([...(el.labels ?? [])].map((l) => l.textContent).join(' ') || el.getAttribute('aria-label') || '');
-      const radioOwn = el.type === 'radio' ? '' : own;
-      const name = dataName(control) || refName(control);
-      labels.set(key, captionOf(control) || legendFor(control) || radioOwn || textBefore(el)
-        || el.placeholder || (name ? humanize(name) : own || el.name) || '');
-    }
-    return labels.get(key);
-  }
-
-  // A carrier's dropdown drawn as a text box (its adapter's `combo`: an ExtJS combo, never a date
-  // picker, whose text is typed).
-  const isCombo = (el) => !!shared().combo?.(el);
-  // A date control: native <input type="date">, common date-picker inputs (.datepicker-input,
-  // data-type="date"), or the carrier adapter's own `date` hook (ExtJS calendar triggers, GEICO's
-  // <gds-date-input-wrapper>). Keeps kind 'text' so values are never logged, and carries `date: true`
-  // so the panel logs one event per change instead of coalescing as free text.
-  const isDate = (el, type) => type === 'date'
-    || !!el?.classList?.contains?.('datepicker-input')
-    || el?.getAttribute?.('data-type')?.toLowerCase() === 'date'
-    || !!shared().date?.(el);
-
-  function snapshot() {
-    const out = new Map();
-    for (const el of deepAll(document, 'input, select, textarea')) {
-      const type = (el.type || el.tagName).toLowerCase();
-      if ((SKIP_TYPES.has(type) && !(type === 'search' && el.matches?.(ADDRESS_SEARCH))) || el.disabled || !isVisible(el)) continue;
-      const q = questionId(el);
-      if (type === 'radio') {
-        const key = fieldKey(el, q, true);
-        const entry = out.get(key) ?? { key, q, kind: 'radio', label: labelFor(key, el.closest('[role=radiogroup], fieldset') ?? el, el), v: '', controls: [] };
-        if (!entry.controls.includes(el)) entry.controls.push(el);
-        if (radioOn(el)) entry.v = oneLine([...(el.labels ?? [])].map((l) => l.textContent).join(' ')) || slotText(radioHost(el), 'label') || el.value;
-        out.set(key, entry);
-        continue;
-      }
-      const key = fieldKey(el, q, false);
-      let kind = 'text';
-      let combo;
-      let date;
-      let v = el.value;
-      if (el.tagName === 'SELECT') {
-        kind = 'select';
-        const o = el.selectedOptions[0];
-        v = o && o.value !== '' ? oneLine(o.text) : '';
-      } else if (type === 'checkbox') {
-        kind = 'checkbox';
-        v = el.checked ? 'checked' : 'unchecked';
-      } else if (isCombo(el)) {
-        // The box text, which can be a search typed into it, not a pick. Flagged so the side panel
-        // logs it as a choice only when it's one of the combo's options.
-        kind = 'select';
-        combo = true;
-      } else if (isDate(el, type)) {
-        date = true;
-      }
-      out.set(key, { key, q, kind, combo, ...(date ? { date: true } : {}), label: labelFor(key, el), v: String(v ?? ''), controls: [el] });
-    }
-    return out;
-  }
-
-  // Progressive reloads a page as "<Page>-Reload" after some answers; it's the same page.
-  // A page's name: the carrier's own (its adapter's `page`: Progressive's ?pageName=), else its path
-  // or #/route (ids normalised).
-  const pageKey = () => (shared().page?.(location) || (location.pathname + ((location.hash ?? '').startsWith('#/') ? location.hash.slice(1).split('?')[0] : '')).replace(/\/(?:[0-9a-f]{8}-[0-9a-f-]{27,}|\d{3,})(?=\/|$)/gi, '/:id')).replace(/-Reload$/, '');
   const isTop = window === window.top;
-  // The step of a one-address application (AmWINS), as pagekit's stepKey reads it: the visible
-  // h1-h3 headings. Sent with each batch of changes, new questions and page arrival, so the panel
-  // can name the step a change was on and see the agent move to the next step (its steps share the
-  // page's address); the panel keeps it only as one of such a carrier's step names.
-  // A page with a step progress bar (GEICO: every step is /quote, and its visible headings read
-  // "Dashboard" on every step) names the step by the one part under way (0 < value < 100), as
-  // pagekit's stepKey reads it, only while the page title names it too: mid-redraw, the bar and the
-  // form can be different steps', and then no step is named.
-  // An adapter's own `step` hook (Progressive Personal Auto's navigation bar) takes precedence and
-  // never falls back to headings, returning undefined when no step is marked.
-  const stepKey = () => {
-    const ownStep = shared().step;
-    if (typeof ownStep === 'function') return ownStep() || undefined;
-    // The bar's parts are the adapter's `stepBar` (GEICO's <gds-progress-bar>).
-    const bars = own('stepBar').length ? [...(document.querySelectorAll?.(own('stepBar').join(', ')) ?? [])] : [];
-    if (bars.length) {
-      const current = bars.filter((el) => { const v = Number(el.getAttribute?.('value')); return v > 0 && v < 100; });
-      const step = current.length === 1 ? oneLine(current[0].textContent) : '';
-      return squash(step) && squash(document.title).includes(squash(step)) ? step : undefined;
-    }
-    const headings = [...(document.querySelectorAll?.('h1, h2, h3') ?? [])].filter((el) => /^H[1-3]$/.test(el.tagName ?? '')
-      && el.getClientRects?.().length && globalThis.getComputedStyle?.(el)?.visibility !== 'hidden');
-    return headings.map((el) => oneLine(el.textContent)).filter(Boolean).slice(0, 4).join(' / ') || undefined;
-  };
-
-  // Error and validation messages on screen, as pagekit's capture reads them. When one appears that
-  // wasn't there (a Continue the carrier refused: "This field is required"), the panel records the
-  // page's layout again, which carries the messages. Only that one appeared is sent, never its text.
-  const messages = () => new Set([...(document.querySelectorAll?.(withOwn('[role=alert], [class*="error-message"], [class*="validation-message"], [class*="help-block"]', 'errors')) ?? [])]
-    .filter((el) => el.getClientRects?.().length).map((el) => oneLine(el.textContent)).filter(Boolean));
-
-  // The unit forms on screen as the kit reads them (pagekit unitFormsNow): GEICO draws every
-  // vehicle's, trailer's and driver's form at one address, one at a time. [{ list, id }], the id the
-  // form's first question's element name; [] when none is; null when no fill has told the kit which
-  // questions start a form, or the kit runs in another world (Progressive's, in the page's own). Sent
-  // with each batch of changes, so the panel files an agent edit under the form it was made on, also
-  // one no fill has read yet. Element names only, never a value.
-  const unitForms = () => {
-    try { return globalThis.__raterKit?.unitFormsNow?.() ?? null; } catch { return null; }
-  };
-
-  // The unit lists on screen as the kit reads them (pagekit unitListsNow), with their rows: GEICO
-  // draws a vehicle or driver list with no question on it, seconds after the form it saves went
-  // away. '' when none is, or the kit isn't in this world. Selectors and counts only.
-  const unitLists = () => {
-    try { return globalThis.__raterKit?.unitListsNow?.() ?? ''; } catch { return ''; }
-  };
 
   let paused = false;
   let page = pageKey();
@@ -702,15 +411,6 @@
   // extension's own clicks are untrusted and never reported. Only the button's text (60
   // characters), the step on screen and the unit forms on it (element names, no values; the panel
   // logs neither the forms nor more than the text).
-  // With the carrier's own buttons (its adapter's `buttons`: ExtJS's .x-btn).
-  const buttons = () => withOwn('a, button, [role=button], input[type=button], input[type=submit]', 'buttons');
-  // A button's words: its own, else the words slotted into it. GEICO's <gds-button> draws a
-  // <button> in its shadow root around a <slot>: "Next" is the host's text, shown through the slot.
-  // Not the host's whole text: a tooltip's icon button (<gds-tooltip>) would be logged with the help
-  // paragraph its host holds.
-  const buttonText = (el) => oneLine(el.value || el.textContent)
-    || oneLine([...(el.querySelectorAll?.('slot') ?? [])].flatMap((s) => [...(s.assignedNodes?.({ flatten: true }) ?? [])])
-      .map((n) => n.textContent).join(' '));
   listen('click', (e) => {
     if (!isCurrent() || !e.isTrusted) return;
     // The button on the click's path, also inside a shadow root: the click reaches the window as the
@@ -758,28 +458,6 @@
     eventListeners.forEach(([type, listener]) => removeEventListener?.(type, listener, true));
     chrome.runtime.onMessage.removeListener?.(onMessage);
   }
-
-  // A control as the snapshot names it (its key, question id, kind and label), and the words of the
-  // choice it shows (null for a text box): for the developer recording's trace (trace.js), so a
-  // recording names a question exactly as this recorder and the usage log do.
-  const describe = (el) => {
-    const type = (el.type || el.tagName).toLowerCase();
-    const q = questionId(el);
-    if (type === 'radio') {
-      const key = fieldKey(el, q, true);
-      return { key, q, kind: 'radio', label: labelFor(key, el.closest?.('[role=radiogroup], fieldset') ?? el, el) };
-    }
-    const key = fieldKey(el, q, false);
-    const kind = el.tagName === 'SELECT' || isCombo(el) ? 'select' : type === 'checkbox' ? 'checkbox' : 'text';
-    return { key, q, kind, label: labelFor(key, el) };
-  };
-  const choiceText = (el) => {
-    const type = (el.type || el.tagName).toLowerCase();
-    if (type === 'radio') return radioOn(el) ? oneLine([...(el.labels ?? [])].map((l) => l.textContent).join(' ')) || slotText(radioHost(el), 'label') || el.value : null;
-    if (type === 'checkbox') return el.checked ? 'checked' : 'unchecked';
-    if (el.tagName === 'SELECT') { const o = el.selectedOptions?.[0]; return o && o.value !== '' ? oneLine(o.text) : ''; }
-    return null;
-  };
 
   api = {
     version: VERSION,

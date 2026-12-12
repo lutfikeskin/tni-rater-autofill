@@ -80,7 +80,7 @@ Report per PR, then stop:
 - **Findings**: real and fixed (test name), not real (why), needs the maintainer (the question).
 - **Checks**: local `npm test`, focused checks and comparisons with results; every GitHub Checks job on the pushed head (the run URL), or which didn't run or failed and why.
 - **Verified how**: unit, replay or mock, packaged extension, or live carrier page. Live carrier behaviour is unverified unless it was run on the live site.
-- **Test manually**: exactly what to check on the live site, and the absolute path of a build to load if the maintainer asked for one (`npm run package`).
+- **Test manually**: exactly what to check on the live site, and the absolute path of a build to load if the maintainer asked for one (`npm run package`). Load the unpacked directory from dist so Chrome uses the bundled recorder and trace scripts.
 - **Merge order** for stacked or overlapping PRs.
 
 Then ask whether to merge. Do nothing further until the maintainer answers.

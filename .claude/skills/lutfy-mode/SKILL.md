@@ -36,7 +36,7 @@ Done for a code change means the related tests passed and the claim was proven o
 - A skill, doc, or asset-only change needs no local checks beyond the ones it touches.
 - Reproduce a fill or UI bug on the real page first, and prove the fix the same way. For panel or page changes, exercise the flow in a real browser: a screenshot is not verification.
 - A new switch, disclosure, tab list or menu in a panel view gets a `checkPattern` in `test/panel/aria-patterns.test.jsx`.
-- When they will live-test, give a loadable `npm run package` build with its version, base commit, and whether it includes latest `main`.
+- When they will live-test, give a loadable `npm run package` build with its version, base commit, and whether it includes latest `main`. A change to a script that builds the extension, including scripts/lib/injected.mjs, also marks the packaged commit as +dirty.
 
 A green unit suite does not prove a carrier quote. Live carrier acceptance is unverified until they ran it, or you did on the live site.
 

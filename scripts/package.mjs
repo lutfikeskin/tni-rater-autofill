@@ -21,6 +21,7 @@ import { build as buildPanel } from 'vite';
 import { zipDirectory } from './lib/zip.mjs';
 import { STAMPED, buildId, stampBuild, devManifest, storeManifest, bundledPanelFile, kitSourceFile, PACKAGED, packagedCommit, zipName, mapsZipName, withoutMapUrl, noticesPlugin, packageOf, thirdPartyNotices, NOTICES_FILE } from './lib/package.mjs';
 import { buildKit, KIT_OUTPUT } from './lib/kit.mjs';
+import { buildInjection, RECORDER, TRACE } from './lib/injected.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
@@ -33,20 +34,32 @@ for (const f of named) {
   if (!INCLUDE.some((p) => f === p || f.startsWith(`${p}/`))) throw new Error(`manifest names ${f}, which isn't packaged`);
 }
 
-// The fill engine, built from src/kit/ once for both copies (scripts/lib/kit.mjs).
-const kit = await buildKit();
+// Build each injection once for both copies. Only the kit takes the build stamp.
+const [kit, recorder, trace] = await Promise.all([
+  buildKit(),
+  buildInjection(RECORDER),
+  buildInjection(TRACE),
+]);
 
 const copy = async (to, channel) => {
   fs.rmSync(to, { recursive: true, force: true });
-  const keep = (src) => !src.endsWith('.DS_Store') && !bundledPanelFile(path.relative(root, src)) && !kitSourceFile(path.relative(root, src));
+  const keep = (src) => {
+    const file = path.relative(root, src).split(path.sep).join('/');
+    return !src.endsWith('.DS_Store') && !bundledPanelFile(file) && !kitSourceFile(file)
+      && file !== 'src/content/recorder' && file !== 'src/content/trace';
+  };
   for (const p of INCLUDE) fs.cpSync(path.join(root, p), path.join(to, p), { recursive: true, filter: keep });
   const build = buildId([...STAMPED.map((f) => fs.readFileSync(path.join(root, f), 'utf8')), kit.code]);
   for (const f of STAMPED) fs.writeFileSync(path.join(to, f), stampBuild(fs.readFileSync(path.join(to, f), 'utf8'), build));
   fs.writeFileSync(path.join(to, KIT_OUTPUT), stampBuild(channel === 'store' ? withoutMapUrl(kit.code) : kit.code, build));
   fs.writeFileSync(path.join(to, `${KIT_OUTPUT}.map`), kit.map);
+  for (const [name, script] of Object.entries({ [RECORDER]: recorder, [TRACE]: trace })) {
+    fs.writeFileSync(path.join(to, name), channel === 'store' ? withoutMapUrl(script.code) : script.code);
+    fs.writeFileSync(path.join(to, name + '.map'), script.map);
+  }
   // The panel, bundled (vite.config.js), stamped with which copy logs the usage events (the build's
   // mode), from which commit; with the packages it took in, for the notices.
-  const found = new Set(JSON.parse(kit.map).sources.map(packageOf).filter(Boolean));
+  const found = new Set([kit, recorder, trace].flatMap((script) => JSON.parse(script.map).sources.map(packageOf)).filter(Boolean));
   await buildPanel({
     configFile: path.join(root, 'vite.config.js'),
     mode: channel,
