@@ -78,6 +78,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `734d005d` | Revert after panel timeout and verify the original tree | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `85ebd6b8` | Keep both recording Markdown renderers with the wait labels | 88,661 | 654,728 | 88,512 | 653,469 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `07631135` | Share fill snapshots and stop and recalculation handling | 88,642 | 654,557 | 88,493 | 653,298 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `ac956b50` | First cursor split, reverted | 88,993 | 657,141 | 88,844 | 655,882 | Frozen check, Node 2,032, characterization 23, typecheck, lint, skills, package and all 11 browser jobs passed. Vitest 945 passed and one timed out in safety-06:847 after 5,015 ms. |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -473,11 +474,9 @@ Both the answer pass and the check for newly revealed controls now take the same
 
 The page kit, trace and plan-hook tests passed together (465). Compared complete reports from both injected bundles with 20 synthetic text controls and independent virtual clocks starting at the same time. A shared advancing test clock had made the second run see 100 ms of prior activity, so each instance got its own clock with all waits compared. The two report sequences matched including durations. Median changes over 21 alternating pairs were −0.03% for batch fills and +0.06% for sequential fills. No guards, phase transitions or deadlines moved.
 
-### Fill cursor
+### Intake-switch timeout during cursor verification
 
-The cursor stays flat under `src/kit/` so the existing nonrecursive checks for wait labels, failure codes and carrier independence keep seeing every module. The public entry owns run lifetimes and every actual press or nudge. It drives the rounds, which read, judge and apply answers. Verification, retained values and final reports consume the same mutable run state. A wrong-page start, a changed vehicle and an agent edit still have distinct outcomes. The dated decision index in the entry points to the original comments beside the rules.
-
-The post-cleanup split costs 351 formatted lines across the family (3,332 to 3,683). Entry 464, next largest 314. A local replay of 20 synthetic text fields compared complete reports to the pre-cleanup kit under virtual clocks. Reports matched. For 21 alternating pairs of four fills after warmup the batch median went from 21.16 to 21.30 ms and sequential from 72.22 to 72.49 ms. The six catch sites, six inline JSDoc any references and eleven properties containing any moved without additions. All 467 focused kit, trace, plan-hook, cycle and export cases passed before commit.
+The 467 focused checks passed on the first split. Both Progressive browser reports matched the baseline on all nine layouts. The full run hit the same 5-second timeout as a07daa6a in the failure branch of the intake-switch case. It substitutes the page kit in `safety-06-helpers.js`. The 50 advances of 100 ms share a 5,000 ms virtual window with a 4,000 ms stop wait that starts only after PDF reads, two hashes and storage. The run alone does not establish which step delayed it. The independent checks that follow Vitest in check.sh ran separately. Reverted the whole production change and kept the results. No timeout, timer or test changed.
 
 ## Earlier goal
 
