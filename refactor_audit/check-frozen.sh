@@ -16,8 +16,13 @@ mocks=(scripts/amwins-mock.mjs scripts/geico-mock.mjs scripts/geico-pa-mock.mjs
 carrier_tests=(test/provenance.test.mjs test/package.test.mjs)
 template=.github/ISSUE_TEMPLATE/new-carrier.md
 panel_loader=test/panel-source.mjs
-approved=("$panel_loader" "$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
-frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization')
+style_base=bd662fce1a6609cccb3153ba41bd825f444f083d
+style_readers=(test/focus-rings.test.mjs test/panel-contrast.test.mjs test/pagekit.test.mjs
+               test/panel/feed-view.test.jsx test/panel/screen-view.test.jsx)
+safety=test/sidepanel-safety.test.mjs
+style_loader=test/panel-styles.mjs
+approved=("${style_readers[@]}" "$panel_loader" "$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
+frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization' ":!$style_loader")
 for file in "${approved[@]}"; do
   original=$(git show "$source_commit:$file" | shasum -a 256 | cut -d ' ' -f 1)
   grep -Fxq "$original  $file" "$manifest"
@@ -44,7 +49,22 @@ git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-p
   "$source_commit" -- "$template" | diff -u refactor_audit/new-carrier-checklist.patch -
 git diff --exit-code --stat "$mapping_commit" -- refactor_audit/test_mapping.md
 git diff --exit-code --stat "$retirement_commit" -- refactor_audit/retirements.tsv \
-  refactor_audit/retained-hashes.sha256 "${revised[@]}" "$retired"
+  refactor_audit/retained-hashes.sha256 "${revised[@]}" "$retired" ":!$safety"
+
+# Five readers start at the original bytes. Safety starts at the approved
+# retirement. The new reader and all six callers must equal the reviewed patch.
+git diff --exit-code --stat "$source_commit" "$style_base" -- "${style_readers[@]}"
+git diff --exit-code --stat "$retirement_commit" "$style_base" -- "$safety"
+safety_hash=$(git show "$style_base:$safety" | shasum -a 256 | cut -d ' ' -f 1)
+grep -Fxq "$safety_hash  $safety" refactor_audit/retained-hashes.sha256
+shasum -a 256 -c --quiet <<'HASHES'
+9465dfab302cc716b7c62490f5f804d37e55f4d28cf1a7759cdc0f689188e479  refactor_audit/panel-styles.patch
+f2d365ccfa6add128f8f7de91c8945080cd08fd4e707292dd21030001a2bfadd  refactor_audit/test_mapping_styles.md
+b49189c27a240bd4422bca003b260f00bd9e7cba61617cb9e4febb58bebfc176  refactor_audit/style-hashes.sha256
+HASHES
+shasum -a 256 -c --quiet refactor_audit/style-hashes.sha256
+git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
+  "$style_base" -- "${style_readers[@]}" "$safety" "$style_loader" | diff -u refactor_audit/panel-styles.patch -
 
 # Verify each unaffected path directly. The exceptions have original hashes above
 # and separate frozen bytes below. A removed file must stay absent.
@@ -54,7 +74,7 @@ awk -v approved="${approved[*]}" '
 ' "$manifest" | shasum -a 256 -c --quiet
 test ! -e "$retired"
 shasum -a 256 -c --quiet refactor_audit/replacement-hashes.sha256
-shasum -a 256 -c --quiet refactor_audit/retained-hashes.sha256
+awk -v replaced="$safety" '$2 != replaced' refactor_audit/retained-hashes.sha256 | shasum -a 256 -c --quiet
 git diff --exit-code --stat HEAD -- test tests/replacement "${configs[@]}" "${mocks[@]}" \
   .github tsconfig.json .oxlintrc.json package.json "$manifest" refactor_audit/*sha256 \
   refactor_audit/retirements.tsv refactor_audit/test-discovery.patch

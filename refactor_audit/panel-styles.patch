@@ -1,0 +1,103 @@
+diff --git a/test/focus-rings.test.mjs b/test/focus-rings.test.mjs
+index 4a59373a9b6ddb6303a8cf5e9fd0db478768d8c7..b2865b545d4418d02a466f18ded7117438b602ff 100644
+--- a/test/focus-rings.test.mjs
++++ b/test/focus-rings.test.mjs
+@@ -4 +4 @@ import assert from 'node:assert/strict';
+-import fs from 'node:fs';
++import { panelStyles } from './panel-styles.mjs';
+@@ -9 +9 @@ import fs from 'node:fs';
+-const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
++const css = panelStyles();
+diff --git a/test/pagekit.test.mjs b/test/pagekit.test.mjs
+index e87b62afcabe35fd45a77083a3192248c09ca1e9..d2a4cee2dcc3bc478ddb0ee74803e0cf12c3a1f6 100644
+--- a/test/pagekit.test.mjs
++++ b/test/pagekit.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { panelStyles } from './panel-styles.mjs';
+@@ -1031 +1032 @@ test('the side panel key shows the page marks in the page kit colors', () => {
+-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
++  const css = panelStyles();
+diff --git a/test/panel-contrast.test.mjs b/test/panel-contrast.test.mjs
+index 67522901e2526c79941794bedaf9fa023aada89a..c4c77a8c5b9f95db2e8192ad7e73ff0e8000c1a1 100644
+--- a/test/panel-contrast.test.mjs
++++ b/test/panel-contrast.test.mjs
+@@ -8 +8 @@ import assert from 'node:assert/strict';
+-import { readFileSync } from 'node:fs';
++import { panelStyles } from './panel-styles.mjs';
+@@ -10 +10 @@ import { readFileSync } from 'node:fs';
+-const CSS = readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
++const CSS = panelStyles();
+diff --git a/test/panel-styles.mjs b/test/panel-styles.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba7e5448cfc2b4bad10d1d1ec51ddf9805cb7786
+--- /dev/null
++++ b/test/panel-styles.mjs
+@@ -0,0 +1,28 @@
++// Read the linked panel styles in cascade order. Keep the raw selectors and
++// declarations so the focus and contrast checks also inspect imported rules.
++import { readFileSync } from 'node:fs';
++import path from 'node:path';
++import { JSDOM } from 'jsdom';
++
++const root = path.resolve(import.meta.dirname, '../sidepanel');
++
++/** @param {string} file @param {Set<string>} stack @returns {string} */
++function readSheet(file, stack) {
++  if (!file.startsWith(root + path.sep)) throw new Error(`Outside panel: ${file}`);
++  if (stack.has(file)) throw new Error(`Circular stylesheet import: ${file}`);
++  stack.add(file);
++  const css = readFileSync(file, 'utf8');
++  const imports = /@import\s+(?:url\(\s*)?["']?([^"')\s]+)["']?\s*\)?[^;]*;/gi;
++  const text = css.replace(imports, (_, href) => readSheet(path.resolve(path.dirname(file), href), stack));
++  stack.delete(file);
++  return text;
++}
++
++export function panelStyles() {
++  const html = readFileSync(path.join(root, 'sidepanel.html'), 'utf8');
++  const page = JSDOM.fragment(html);
++  const links = Array.from(page.querySelectorAll('link[rel~="stylesheet"]'));
++  const sheets = links.map((link) => path.resolve(root, link.getAttribute('href') ?? ''));
++  if (!sheets.includes(path.join(root, 'sidepanel.css'))) throw new Error('Missing panel stylesheet');
++  return sheets.map((file) => readSheet(file, new Set())).join('\n');
++}
+diff --git a/test/panel/feed-view.test.jsx b/test/panel/feed-view.test.jsx
+index 5c66f2aef51cf82f5db67fd2d0b42127a0be9142..3372a7e146558fdb211e3f40457adb4afb7455bc 100644
+--- a/test/panel/feed-view.test.jsx
++++ b/test/panel/feed-view.test.jsx
+@@ -1 +1 @@
+-import fs from 'node:fs';
++import { panelStyles } from '../panel-styles.mjs';
+@@ -229 +229 @@ test('unified sheet CSS avoids nested :has(), retires data-focus="need" and #rev
+-  const css = fs.readFileSync('sidepanel/sidepanel.css', 'utf8');
++  const css = panelStyles();
+diff --git a/test/panel/screen-view.test.jsx b/test/panel/screen-view.test.jsx
+index 4895f7b72fe66150360f069d816b81526acddf8b..5183004f30ad35d7081ae2aac69fec45faaa37db 100644
+--- a/test/panel/screen-view.test.jsx
++++ b/test/panel/screen-view.test.jsx
+@@ -2,0 +3 @@ import fs from 'node:fs';
++import { panelStyles } from '../panel-styles.mjs';
+@@ -102 +103 @@ test('screen-head, dock sr-only/aria-hidden text, filling count from fillingFor,
+-  const css = fs.readFileSync('sidepanel/sidepanel.css', 'utf8');
++  const css = panelStyles();
+diff --git a/test/sidepanel-safety.test.mjs b/test/sidepanel-safety.test.mjs
+index fc6a7d167b814388f469e6b82d3446e921c8c354..c39d14ec685c2ad4c9c015c7b0d38665900a0665 100644
+--- a/test/sidepanel-safety.test.mjs
++++ b/test/sidepanel-safety.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { panelStyles } from './panel-styles.mjs';
+@@ -1743 +1744 @@ test('the page menu lists the other pages filled on this tab, by name, and shows
+-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
++  const css = panelStyles();
+@@ -3578 +3579 @@ test('an alert intake check is red and first on the check screen, with its field
+-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
++  const css = panelStyles();
+@@ -4712 +4713 @@ test('nothing scrolls the panel\'s body: it is clipped, and the dock shrinks bef
+-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
++  const css = panelStyles();
+@@ -4942 +4943 @@ test('client details hide the fields the intake leaves blank unless flagged, fol
+-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
++  const css = panelStyles();
+@@ -5710 +5711 @@ test('the header carrier logo has its own class, sized by one rule without paddi
+-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
++  const css = panelStyles();

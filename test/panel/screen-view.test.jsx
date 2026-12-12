@@ -1,5 +1,6 @@
 // @ts-check
 import fs from 'node:fs';
+import { panelStyles } from '../panel-styles.mjs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { storeState } from '../../sidepanel/panel/state-store.js';
@@ -99,7 +100,7 @@ test('headShown is true on the 17 canvas screens and false on review, check, ai,
 });
 
 test('screen-head, dock sr-only/aria-hidden text, filling count from fillingFor, and review/ai feed-title work together', () => {
-  const css = fs.readFileSync('sidepanel/sidepanel.css', 'utf8');
+  const css = panelStyles();
   const { container } = render(
     <div className="view">
       <style>{css}</style>

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { panelStyles } from './panel-styles.mjs';
 import nodeVm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import * as MESSAGES from '../sidepanel/panel/messages.js';
@@ -1740,7 +1741,7 @@ test('the page menu lists the other pages filled on this tab, by name, and shows
   assert.match(extractFunction('renderSteps'), /const earlier = onRater && !filling \? earlierReports\(\) : \[\];/, 'never while a fill runs');
   assert.match(extractFunction('setView'), /state\.pastKey = null;/, 'a step button goes back to the page in front');
   // Read-only: what changes an answer works only on the page in front, so it isn't offered there.
-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
+  const css = panelStyles();
   const start = css.indexOf('.past .change');
   const rule = css.slice(start, css.indexOf('}', start) + 1);
   for (const cls of ['change', 'mark-done', 'show-on-page', 'opts', 'opt-select', 'change-slot', 'ai-slot', 'ai-holder', 'ai-orphan']) assert.ok(rule.includes(`.past .${cls}`), cls);
@@ -3575,7 +3576,7 @@ test('an alert intake check is red and first on the check screen, with its field
   intake.done = [1];
   sandbox.renderWarnings();
   assert.equal(cards()[0].done, true);
-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
+  const css = panelStyles();
   assert.match(css, /\.check\.alert\s*\{[^}]*border-color:\s*var\(--signal-line\)/);
   // Only on that carrier's site (TNI, 2026-10-27): on another carrier's, or before any carrier page,
   // it isn't shown or counted.
@@ -4709,7 +4710,7 @@ test('a fill an intake change let go of leaves the next holder\'s lock and the r
 // strip and the dock outgrew the window. The body is clipped, so nothing can scroll it; the dock
 // gives way (and scrolls) instead, and the middle keeps a minimum.
 test('nothing scrolls the panel\'s body: it is clipped, and the dock shrinks before the header goes', () => {
-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
+  const css = panelStyles();
   const start = css.indexOf('\nbody {');
   const body = css.slice(start, css.indexOf('\n}', start));
   assert.match(body, /overflow: clip;/);
@@ -4939,7 +4940,7 @@ test('New quote with this intake loads the kept PDF again as the same file, afte
 // too long to scroll (the maintainer, 2026-10-23). Dense rows, sections that fold, and the blank
 // fields hidden unless flagged, behind "Show N empty fields"; Show in client details brings one out.
 test('client details hide the fields the intake leaves blank unless flagged, fold by section, and a jump brings a hidden field out', async () => {
-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
+  const css = panelStyles();
   assert.match(css, /\.drawer-panel\[data-empty="hidden"\] \.field\.empty:not\(\.flagged\) \{ display: none; \}/);
   const fieldHeight = Number(css.match(/\.field \{[^}]*min-height:\s*(\d+)px;/)?.[1]);
   assert.ok(fieldHeight > 0 && fieldHeight <= 30, `dense .field min-height <= 30px, got ${fieldHeight}`);
@@ -5707,7 +5708,7 @@ test('a check on a field follows the agent\'s edit of it: fixed, it is checked; 
 // squeezed the 15px image to a few pixels (the maintainer, 2026-11-09). Its class is its own: one
 // rule sizes it, with no padding, at a readable height.
 test('the header carrier logo has its own class, sized by one rule without padding', () => {
-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
+  const css = panelStyles();
   const html = fs.readFileSync(new URL('../sidepanel/sidepanel.html', import.meta.url), 'utf8');
   const cls = html.match(/<img id="site-logo" class="([\w-]+)"/)?.[1];
   assert.equal(cls, 'carrier-logo');

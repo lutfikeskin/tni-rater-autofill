@@ -1,12 +1,12 @@
 // @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { panelStyles } from './panel-styles.mjs';
 
 // Scout review 2026-12-11: the focus ring is drawn outside a control, and a container that clips its
 // overflow cut it off (no ring at all on the client tools, one line on All client details). Every
 // clipping container either holds no control or draws its controls' rings inside.
-const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
+const css = panelStyles();
 
 // Clipping rules that hold no focusable control: text cut with an ellipsis, bars, hidden text.
 const NO_CONTROLS = new Set(['.sr-only', '.svg-defs', '.brand span', '.site', '.site-step', '.rule', '.client-name', '.step-label', '.step-note',

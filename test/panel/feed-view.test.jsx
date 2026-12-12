@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { panelStyles } from '../panel-styles.mjs';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { storeState } from '../../sidepanel/panel/state-store.js';
@@ -226,7 +226,7 @@ const findNestedHas = (source) => {
 };
 
 test('unified sheet CSS avoids nested :has(), retires data-focus="need" and #review, and keeps #feed-root display:contents', () => {
-  const css = fs.readFileSync('sidepanel/sidepanel.css', 'utf8');
+  const css = panelStyles();
   expect(findNestedHas('.a:has(> .b:not(:has(.c))) {}')).toHaveLength(1);
   expect(findNestedHas(css)).toEqual([]);
   expect(css).toContain('#feed-root { display: contents; }');

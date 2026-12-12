@@ -5,9 +5,9 @@
 // These read sidepanel.css itself: jsdom computes no colors, so an axe pass there could not see them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { panelStyles } from './panel-styles.mjs';
 
-const CSS = readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
+const CSS = panelStyles();
 const token = (name) => {
   const m = CSS.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`, 'i'));
   assert.ok(m, `--${name} is a hex token`);

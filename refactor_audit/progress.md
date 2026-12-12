@@ -137,6 +137,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `005c0f67` | Separate intake saving and reporting from loading | 89,433 | 659,110 | 89,284 | 657,851 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `195206a5` | Separate retained reports from live rendering | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `870328a1` | REVERTED — PDF session and reset split | 89,469 | 659,495 | 89,320 | 658,236 | 2,032 Node, 945/946 Vitest, 23 characterization. Defaults PDF failure case timed out. Hashes, typecheck, lint, skill drift, package and three extension jobs passed |
+| `0ba390cb` | Restore public save path and preserve failed defaults case | 89,429 | 659,283 | 89,280 | 658,024 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1065,6 +1066,18 @@ The draft above was reverted. The split's focused panel runs missed
 the defaults case in tests/replacement/logic. A separate diagnostic
 copy routing through the public PDF module passed all 51 targeted
 tests covering agent defaults and quote reset. No test was edited.
+
+### Approved stylesheet test reader
+
+The maintainer approved [the exact loader patch](panel-styles.patch)
+and its [16-case mapping](test_mapping_styles.md). Applied the reviewed
+bytes without editing the proposal. No cases or assertions were retired.
+The staged zero-context diff against bd662fce matches the reviewed patch.
+The audit verifies the five unchanged original inputs against 98ca1566,
+the safety file against its approved retirement commit and hash, and all
+seven final paths against both the patch and their hashes. All earlier
+manifests remain intact. The 620 staged Node checks, typecheck and lint
+passed. This commit changes no production source.
 
 ## Earlier goal
 

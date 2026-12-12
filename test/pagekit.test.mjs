@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { panelStyles } from './panel-styles.mjs';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { buildPlan } from '../src/plan.js';
@@ -1028,7 +1029,7 @@ test('a TNI standard gets its own mark, an intake answer the filled green, and a
 });
 
 test('the side panel key shows the page marks in the page kit colors', () => {
-  const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
+  const css = panelStyles();
   const colors = [...MARKS_SOURCE.match(/const COLORS = \{([^}]*)\}/)[1].matchAll(/(\w+): '(#[0-9a-f]{6})'/gi)];
   assert.deepEqual(colors.map(([, status]) => status).sort(), ['agent', 'ai', 'failed', 'filled', 'needs', 'own', 'standard']);
   for (const [, status, hex] of colors) {
