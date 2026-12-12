@@ -10,17 +10,10 @@
 // (chmod 600). It is never printed. Then run npm run warehouse.
 
 import { bitrixClient, emptyState, pullBitrix, readBitrixState, webhookUrl, writeBitrixState, WEBHOOK_FILE } from './lib/bitrix.mjs';
+import { fail, optionReader } from './lib/cli.mjs';
 
 const args = process.argv.slice(2);
-/** @param {string} msg @returns {never} */
-const fail = (msg) => { console.error(msg); process.exit(1); };
-/** @param {string} name */
-const opt = (name) => {
-  const i = args.indexOf(`--${name}`);
-  if (i < 0) return null;
-  if (args[i + 1] === undefined || args[i + 1].startsWith('--')) fail(`--${name} needs a value.`);
-  return args[i + 1];
-};
+const opt = optionReader(args);
 const out = opt('out') ?? 'server-data/bitrix/deals.json';
 const sinceOpt = opt('since');
 const since = sinceOpt ? new Date(sinceOpt).toISOString() : null;

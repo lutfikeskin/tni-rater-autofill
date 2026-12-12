@@ -14,17 +14,10 @@ import fs from 'node:fs';
 import { DuckDBInstance } from '@duckdb/node-api';
 import { adminToken, serverUrl } from './lib/central.mjs';
 import { salesRowsSql, toSalesPush } from './lib/sales-push.mjs';
+import { fail, optionReader } from './lib/cli.mjs';
 
 const args = process.argv.slice(2);
-/** @param {string} msg @returns {never} */
-const fail = (msg) => { console.error(msg); process.exit(1); };
-/** @param {string} name */
-const opt = (name) => {
-  const i = args.indexOf(`--${name}`);
-  if (i < 0) return null;
-  if (args[i + 1] === undefined || args[i + 1].startsWith('--')) fail(`--${name} needs a value.`);
-  return args[i + 1];
-};
+const opt = optionReader(args);
 const file = opt('warehouse') ?? 'server-data/warehouse.duckdb';
 // Agents' quotes began on 2026-11-03; earlier ones were the maintainer's pilot.
 const since = opt('since') ?? '2026-11-03';

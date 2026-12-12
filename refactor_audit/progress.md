@@ -156,6 +156,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `4a874cbb` | Compare the tracked branch and isolated proposal, with a new module map | 89,934 | 663,077 | 89,785 | 661,818 | 3,003 passed, frozen check, types, lint, skill drift passed |
 | `4d5462c1` | Freeze the approved panel wiring readers | 89,934 | 663,077 | 89,785 | 661,818 | 3,003 passed, frozen check, types, lint, skill drift passed |
 | `ca3c47c5` | Remove the panel controller import cycle | 90,115 | 663,610 | 89,966 | 662,351 | 3,003 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `b7267c9e` | Freeze injection readers and Windows normalization | 90,145 | 663,875 | 89,996 | 662,616 | 3,003 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1257,6 +1258,10 @@ The coordinator constructs the client editor, assistant reviews, guarded applica
 ### Approved injection readers and Windows path normalization
 
 Applied [the approved injection patch](injected-readers.patch) followed by the [one-line separator fix](windows-reader.patch). Their combined diff and all nine file hashes match the independent checkout. This covers six Node readers, the replacement helper, the GEICO mock loader and the counted builder. The checker verifies the old hashes at ca3c47c5 and pins both the complete diff and new bytes. Neither expected answers nor fixture data changed. Only the loader changed in GEICO. Its excluded row is now 1,988 lines and 16,593 tokens compared with 1,987 and 16,585 at baseline. The fixed counter and six excluded paths are unchanged.
+
+### Share command-line value checks
+
+Eight commands use the same first-occurrence lookup and reject a missing value at the point the flag is read. Five also share positional usage paths and the server-data default. Ledger and warehouse retain their distinct error hints. The proposal CLI keeps its own numeric, threshold, provider and unknown-flag validation. The more permissive commands and repeated-option lists still have their own semantics. Compared exit code, stdout and stderr byte-for-byte against 0f826521 for 45 isolated invocations across the eight scripts. These covered absent and duplicate values, another flag as the next argument, invalid dates, missing paths, thresholds and command-specific error priority. No remote operation or user data was needed.
 
 ## Earlier goal
 

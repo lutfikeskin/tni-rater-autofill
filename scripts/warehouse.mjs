@@ -27,20 +27,12 @@ import { loadEvents, readEvents } from './lib/events.mjs';
 import { readTestList } from './lib/signals.mjs';
 import { eventRows, warehouseRows, writeWarehouse } from './lib/warehouse.mjs';
 import { bitrixRows, readBitrixState } from './lib/bitrix.mjs';
+import { fail, optionReader, usageInputs } from './lib/cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
-const fail = (msg) => { console.error(msg); process.exit(1); };
-const opt = (name) => {
-  const i = args.indexOf(`--${name}`);
-  if (i < 0) return null;
-  if (args[i + 1] === undefined || args[i + 1].startsWith('--')) fail(`--${name} needs a value.`);
-  return args[i + 1];
-};
-const valued = new Set(['--tests', '--out', '--bitrix']);
-const inputs = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
-if (!inputs.length) inputs.push('server-data');
-for (const p of inputs) if (!fs.existsSync(p)) fail(`No usage data at ${p}. Run npm run pull first.`);
+const opt = optionReader(args);
+const inputs = usageInputs(args, ['--tests', '--out', '--bitrix'], 'Run npm run pull first.');
 const shown = opt('out') ?? 'server-data/warehouse.duckdb';
 const out = path.resolve(shown);
 

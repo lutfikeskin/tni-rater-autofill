@@ -17,21 +17,11 @@ import { execFileSync } from 'node:child_process';
 import { loadEvents } from './lib/events.mjs';
 import { readTestList, testSessionsOf } from './lib/signals.mjs';
 import { aiCases } from './lib/ai-cases.mjs';
+import { fail, optionReader, usageInputs } from './lib/cli.mjs';
 
 const args = process.argv.slice(2);
-/** @param {string} msg @returns {never} */
-const fail = (msg) => { console.error(msg); process.exit(1); };
-/** @param {string} name */
-const opt = (name) => {
-  const i = args.indexOf(`--${name}`);
-  if (i < 0) return null;
-  if (args[i + 1] === undefined || args[i + 1].startsWith('--')) fail(`--${name} needs a value.`);
-  return args[i + 1];
-};
-const valued = new Set(['--since', '--out', '--tests']);
-const inputs = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
-if (!inputs.length) inputs.push('server-data');
-for (const p of inputs) if (!fs.existsSync(p)) fail(`No usage data at ${p}. Run npm run pull first, or pass exported logs.`);
+const opt = optionReader(args);
+const inputs = usageInputs(args, ['--since', '--out', '--tests']);
 const since = opt('since');
 if (since && Number.isNaN(Date.parse(since))) fail(`--since ${since} is not a date.`);
 

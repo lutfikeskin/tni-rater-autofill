@@ -26,19 +26,15 @@ import { loadEvents, quoteSessions } from './lib/events.mjs';
 import { receivedAt } from './lib/daily.mjs';
 import { readTestList, signals, testSessionsOf } from './lib/signals.mjs';
 import { buildContains, buildKey, buildName, fixOf, gitReader, inPeriod, judgeItem, markdown, parseLedger, weeklyRows } from './lib/ledger.mjs';
+import { fail, optionReader, usageInputs } from './lib/cli.mjs';
 
 const args = process.argv.slice(2);
-const fail = (msg) => { console.error(msg); process.exit(1); };
-const opt = (name) => {
-  const i = args.indexOf(`--${name}`);
-  if (i < 0) return null;
-  if (args[i + 1] === undefined || args[i + 1].startsWith('--')) fail(`--${name} needs a value.`);
-  return args[i + 1];
-};
-const valued = new Set(['--ledger', '--since', '--last', '--tests', '--main', '--repo', '--out']);
-const inputs = args.filter((a, i) => !a.startsWith('--') && !valued.has(args[i - 1]));
-if (!inputs.length) inputs.push('server-data');
-for (const p of inputs) if (!fs.existsSync(p)) fail(`No usage data at ${p}. Run npm run pull first, or pass the folder (in a worktree, the main checkout's server-data).`);
+const opt = optionReader(args);
+const inputs = usageInputs(
+  args,
+  ['--ledger', '--since', '--last', '--tests', '--main', '--repo', '--out'],
+  "Run npm run pull first, or pass the folder (in a worktree, the main checkout's server-data).",
+);
 // The test-run list, as the review and the signals read it, checked before anything asks gh.
 // Without one, the maintainer's test quotes count as agents' work: said on stderr and in the report.
 let testList;
