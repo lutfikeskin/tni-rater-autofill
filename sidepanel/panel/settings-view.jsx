@@ -24,44 +24,50 @@ import { modeSaid } from './settings-summary.js';
 
 /** @import { PanelSwitches } from '../../types.js' */
 
+// Both controls use native change events. Text commits on blur or Enter,
+// and switching a checkbox reports the new checked state.
+/**
+ * @template {'checked' | 'value'} K
+ * @param {K} property
+ * @param {(value: HTMLInputElement[K]) => void} onChange
+ */
+function useBoxChange(property, onChange) {
+  const ref = useRef(/** @type {HTMLInputElement | null} */ (null));
+  useEffect(() => {
+    const box = ref.current;
+    const changed = () => onChange(box[property]);
+    box.addEventListener('change', changed);
+    return () => box.removeEventListener('change', changed);
+  }, [onChange, property]);
+  return ref;
+}
+
 // A checkbox the panel reads by id. It shows `checked` whenever that changes, or whenever `said`
 // (what it was said in) is said again, and the agent's click is passed on as the box's own change
 // event says it (`onChange(checked)`), as the panel's listener took it before.
-/** @param {{ checked: boolean, said?: any, onChange: (checked: boolean) => void } & Record<string, any>} props */
+/** @param {{ checked: boolean, said?: unknown, onChange: (checked: boolean) => void } & Record<string, unknown>} props */
 function Check({ checked, said, onChange, ...props }) {
-  const ref = useRef(null);
+  const ref = useBoxChange('checked', onChange);
   useLayoutEffect(() => {
     if (ref.current.checked !== checked) ref.current.checked = checked;
   }, [checked, said]);
-  useEffect(() => {
-    const box = ref.current;
-    const changed = () => onChange(box.checked);
-    box.addEventListener('change', changed);
-    return () => box.removeEventListener('change', changed);
-  }, [onChange]);
   return <input ref={ref} type="checkbox" {...props} />;
 }
 
 // A text box whose value the panel reads and writes by id; `onChange(value)` when the agent leaves it
 // changed or presses Enter (its change event), not on each key.
 function TextBox({ onChange, ...props }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const box = ref.current;
-    const changed = () => onChange(box.value);
-    box.addEventListener('change', changed);
-    return () => box.removeEventListener('change', changed);
-  }, [onChange]);
+  const ref = useBoxChange('value', onChange);
   return <input ref={ref} {...props} />;
 }
 
 // A Filling switch, as a row: its name, what it does under it, and the switch. What it does is
 // written out, not left to a tooltip that keyboard, touch and screen-reader users never get (audit
 // 2026-11-07, UX-10; as Your defaults' Per carrier, #305).
-/** @param {{ id: string, name: string, title?: string, rowId?: string, sub?: boolean, checked: boolean, said?: any, disabled?: boolean, onChange: (checked: boolean) => void }} props */
-function SwitchRow({ id, name, title, rowId, sub, checked, said, disabled, onChange }) {
+/** @param {{ id: string, name: string, title?: string, rowId?: string, hidden?: boolean, sub?: boolean, checked: boolean, said?: unknown, disabled?: boolean, onChange: (checked: boolean) => void }} props */
+function SwitchRow({ id, name, title, rowId, hidden, sub, checked, said, disabled, onChange }) {
   return (
-    <label id={rowId} className={`opt${sub ? ' sub' : ''}`}>
+    <label id={rowId} hidden={hidden} className={`opt${sub ? ' sub' : ''}`}>
       <span className="opt-text"><b>{name}</b>{title ? <span>{title}</span> : null}</span>
       <Check role="switch" className="switch" id={id} checked={checked} said={said} disabled={disabled} onChange={onChange} />
     </label>
@@ -83,12 +89,33 @@ function Assistant({ act }) {
     <details id="assistant" ref={fold} className="group fold">
       <summary className="list-row"><svg className="fold-icon" aria-hidden="true"><use href="#brain" /></svg><span className="fold-name">AI assistant</span><span id="ai-note" className={ai?.noteTone}>{ai?.note ?? ''}</span><span className="chev" aria-hidden="true">›</span></summary>
       <div id="agent-card" className={`card${ai?.warn ? ' warn' : ''}`}>
-        <label className="opt"><span className="opt-text"><b>Suggest answers</b><span>For questions the intake doesn’t answer</span></span><Check id="ai-on" role="switch" className="switch" checked={!!ai?.on} said={ai} onChange={act.aiOn} /></label>
-        <label id="ai-auto-option" className="opt" hidden={!!ai && !ai.autoShown}>
-          <span className="opt-text"><b>Put checked picks in</b><span>Shown in purple. You still approve them before Continue.</span></span>
-          <Check id="ai-auto" role="switch" className="switch" checked={!!ai?.auto} said={ai} disabled={!!ai?.autoOff} onChange={act.aiAuto} />
-        </label>
-        <label className="opt"><span className="opt-text"><b>Check driver names</b><span>Flags a first name more often a woman’s. You set the gender on its Intake check item.</span></span><Check id="ai-names" role="switch" className="switch" checked={!!ai?.names} said={ai} onChange={act.aiNames} /></label>
+        <SwitchRow
+          id="ai-on"
+          name="Suggest answers"
+          title="For questions the intake doesn’t answer"
+          checked={!!ai?.on}
+          said={ai}
+          onChange={act.aiOn}
+        />
+        <SwitchRow
+          id="ai-auto"
+          rowId="ai-auto-option"
+          name="Put checked picks in"
+          title="Shown in purple. You still approve them before Continue."
+          hidden={!!ai && !ai.autoShown}
+          checked={!!ai?.auto}
+          said={ai}
+          disabled={!!ai?.autoOff}
+          onChange={act.aiAuto}
+        />
+        <SwitchRow
+          id="ai-names"
+          name="Check driver names"
+          title="Flags a first name more often a woman’s. You set the gender on its Intake check item."
+          checked={!!ai?.names}
+          said={ai}
+          onChange={act.aiNames}
+        />
         <div className="key-row">
           <div className="opt">
             <span className="opt-text"><b id="key-label">OpenAI key</b><span id="key-status" className={ai?.keyTone}>{ai?.keyStatus ?? ''}</span></span>

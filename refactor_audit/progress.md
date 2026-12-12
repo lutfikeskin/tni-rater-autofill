@@ -117,6 +117,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `174dc362` | Share control center formatting, labels and action status | 89,034 | 656,319 | 88,885 | 655,060 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `008aa61d` | Separate terminal views and primitives from screen state and keys | 89,068 | 656,761 | 88,919 | 655,502 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `72e30898` | Separate daily alert calculation, share event timestamps and prepare quote readers | 89,075 | 656,802 | 88,926 | 655,543 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `00f29962` | Separate control center web tabs with shared snapshot and navigation | 89,193 | 657,597 | 89,044 | 656,338 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -784,6 +785,17 @@ elements and styles with no request or page errors. A combined draft had
 a stale copy of the earlier terminal renderer. Replacing it in the scratch
 checkout with the tested terminal code restored the action display and
 all 32 report, control center and characterization checks passed there.
+
+### Settings controls
+
+Text inputs and checkboxes use the same listener setup and cleanup for
+native change events. The listener reads the typed property on the element.
+The checked state still updates in the layout effect and text stays in the
+input until committed. The three assistant options reuse the Filling switch
+row, including the automatic-pick row's visibility, disabled state and
+specific callback. The 16 component and visual cases and 201 panel,
+consistency and guide checks passed before the change was committed.
+No original source-check expression, loader or test has changed.
 
 ## Earlier goal
 
