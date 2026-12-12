@@ -3,7 +3,7 @@
 // One part of the panel; sidepanel.js wires the parts together.
 import { redactionTerms } from '../../src/plan.js';
 import { knownStep, redactor } from '../../src/usage.js';
-import { state } from './core.js';
+import { state } from './core/state.js';
 
 // The intake was replaced or corrected while the page was being filled: the answers on the page
 // are the earlier intake's, and nothing from this fill may be remembered, logged or shown as the

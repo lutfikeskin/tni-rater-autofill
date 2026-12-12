@@ -5,7 +5,7 @@
 // One part of the panel; sidepanel.js wires the parts together.
 import { resolutionOf } from '../../src/resolution.js';
 import { neverReason } from '../../src/ai/common.js';
-import { state } from './core.js';
+import { state } from './core/state.js';
 import { stepScope, tabStep } from './scope.js';
 import { pageOf } from './usage.js';
 /** @import { FillReport } from '../../types.js' */

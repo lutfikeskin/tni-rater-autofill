@@ -6,7 +6,7 @@
 import { markFor } from '../../src/tab-mark.js';
 import * as usage from '../usage-log.js';
 import { inExtension } from './env.js';
-import { state } from './core.js';
+import { state } from './core/state.js';
 
 /** @type {chrome.runtime.Port | null} */
 let port = null;

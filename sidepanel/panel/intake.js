@@ -14,6 +14,7 @@ import { ownerDrivesAnswered } from '../../src/answers/owner.js';
 import { redactionTerms } from '../../src/plan.js';
 import { intakeSummary, intakeProfile, agentSettingsEvent, platformOf, redactor } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
+import { firstUnits } from './core/state.js';
 import { $, discardAiSuggestions, doneRestored, fillsHeld, persistAiPending, pruneAgentRecords, restoreAiPending, state, store, switchOn, testIntakes, forgetKeptWork, keptWorkCleared, keptWorkLocal, forgetJournals } from './core.js';
 import { changedFromRead, firstView, render } from './record.js';
 import { refreshTab } from './tab.js';
@@ -324,11 +325,6 @@ async function save() {
   await keepKeptWork(state.intake);
   await store.set('active', state.active);
   await store.set('activeTab', state.tab?.id ?? null);
-}
-
-// Vehicle 1, driver 1, trailer 1: where an intake, and a quote tab, starts.
-function firstUnits() {
-  return { drivers: 0, vehicles: 0, trailers: 0 };
 }
 
 const PARSE_WARNING_CODES = new Set([

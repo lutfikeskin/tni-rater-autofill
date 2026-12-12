@@ -10,7 +10,7 @@
 /** @import { StoredLocal } from '../../types.js' */
 import { compareVersions } from '../../src/whats-new.js';
 import { inExtension } from './env.js';
-import { state } from './core.js';
+import { state } from './core/state.js';
 import { issueSaid } from './coordinator.js';
 
 const KEY = 'updateReady';

@@ -126,6 +126,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `169c395a` | REVERTED — extension harness with a declaration file | 89,249 | 657,990 | 89,100 | 656,731 | Frozen check passed. 2,031 Node passed, one tracked TypeScript rule failed. 946 Vitest, 23 characterization, types, lint and drift passed. Package, AmWINS, reversed and panel passed before interruption. |
 | `32287341` | Restore 81dab23c after the tracked declaration failure | 89,237 | 657,906 | 89,088 | 656,647 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `350f62f2` | Share typed browser harness probes in JavaScript | 89,246 | 657,932 | 89,097 | 656,673 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `c70a7a1c` | Split extension harness and keep launch controls at entry | 89,349 | 658,482 | 89,200 | 657,223 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -900,6 +901,20 @@ shared waits and screenshots. Each is at most 230 lines. The command is
 236 lines and the total is 1,269 versus 1,157 at baseline. The maintainer's
 2026-11-09 channel decision remains with setup and is referenced at the call.
 The indexed preflight including the host and tracked source checks passed.
+
+### Panel state and frame readiness
+
+Panel initialization and intake loading now call the same `firstUnits`
+function. Its old export still works. State-only consumers import the state
+owner directly. The frame module owns the ready and stuck document sets,
+both deadlines, and late arrivals. The original static panel graph had one
+mutually dependent group of 19 files. It is down to 16.
+
+A disposable draft moved the recording subscription too. The recording
+test reads the subscription directly in `core.js` and failed. Keeping the
+subscription with the other initialization hooks restored the recorded
+start, end and fill-kind checks. The final staged preflight passed 668 Node
+cases, five state and quote ownership cases, typecheck and lint.
 
 ## Earlier goal
 
