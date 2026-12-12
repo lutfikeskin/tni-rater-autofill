@@ -89,6 +89,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `7023d403` | Separate intake parsing, validation and edit policies | 88,886 | 655,486 | 88,737 | 654,227 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `033ff765` | Separate guarded cursor operations from fill scheduling and answer policy | 89,203 | 658,071 | 89,054 | 656,812 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `535fca7a` | Separate DOM readers and share committed input events | 89,232 | 658,187 | 89,083 | 656,928 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `d8b71efb` | Share VIN and caption rankings and isolate option matching | 89,234 | 657,954 | 89,085 | 656,695 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -553,6 +554,12 @@ All 468 focused checks passed. The original DOM, apply and address entry points 
 One caption pass finds the best rows. The same VIN and caption comparisons now resolve both unique matches and genuine ties. A missing unit sharing only part of a caption still gets its own review item. The old independent scans in vehicleRow, matchedVehicleRow and tiedVehicleRows were consolidated, with the named-row restriction retained. The locator still returns an array with its original metadata properties. The final read represents an unavailable assignment separately and still gives the identity check an empty list on a departed page.
 
 The focused checks passed 468 cases. The original and new locator exports, signatures, returned methods and assignments agreed over 10,000 deterministic cases with 6,910 assignments, 6,449 tied units and 26,700 unmatched rows. Scenarios included exact and partial captions, same- and different-VIN rivals, missing IDs, duplicate IDs and missing units. Median time for 2,000 assignments in 21 paired samples fell from 13.994 to 9.286 ms. The three locator files total 585 measured lines.
+
+### Plan resolution
+
+The same typed reader now resolves literal and client-specific fields. A callback keeps its receiver and can return undefined or null deliberately. Path lists and action scopes share the same indexing functions. The separate rule and action defaults, explicit driver and trailer suffixes and the special qualified vehicle case stay intact. Expanding a single rule now returns its descriptor directly to flatMap without allocating a one-item array.
+
+The complete plans, errors and redaction terms matched the original for 181 variants per commercial carrier and local page and 81 per personal carrier. Twelve separate comparisons covered callback receivers, literal and computed missing values and 84 actions with mixed scopes. The first draft slowed the generic-only local page by 13.29% and 18.90% in two timings. Removing the single-item allocation brought the paired 21-sample medians to −5.77% Progressive, +2.41% GEICO, −2.59% AmWINS, −1.28% GEICO PA, +8.62% Progressive PA and −2.61% local. The dedicated generic-only check (31 samples of 1,000) was +0.76%.
 
 ## Earlier goal
 
