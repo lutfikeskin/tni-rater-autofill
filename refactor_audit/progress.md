@@ -57,6 +57,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `427e9708` | Track private rule ownership in fingerprints and field rename reports | 88,691 | 651,886 | 88,542 | 650,627 | 2,998 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `5abd55b3` | Share personal-auto answer provenance and VIN fallback | 88,521 | 650,797 | 88,372 | 649,538 | 2,998 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `f9234991` | Freeze nested rule checks and weekly report link coverage | 88,521 | 650,797 | 88,372 | 649,538 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `fc5e74b4` | Split both personal-auto carriers into ordered steps | 88,643 | 651,360 | 88,494 | 650,101 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -359,6 +360,12 @@ Three supplemental cases in `tests/replacement/rule-modules.test.js` passed agai
 GEICO PA now composes applicant, insurance, vehicles, drivers, licensing, groups and quote summary. Separate modules supply step definitions, actions, provider choices and manual-choice notes. Progressive PA composes insured, drivers, vehicles, details, prior insurance and coverages, with separate controls and actions. Both original entry points keep the same 14 exports and function arities. Registering the 19 files in `RULE_FILES` changed the global hash and only these two carrier hashes. The weekly report still finds all 46 literal field names and links to the right source line, including the applicant match first for three fields shared with drivers.
 
 Before committing, compared 618 rules, 162 plans, 587 licensing pairs and 16,604 answer cases with the original production tree. All matched. Alternating 13 batches on the personal-auto fixture gave median changes for plan, assignment and resolution of +1.28%, −0.42%, −0.04% for GEICO and +1.07%, +0.73%, −0.43% for Progressive. 129 targeted Node and 22 Vitest cases passed. Dated decision checks found no losses.
+
+### Repeated AmWINS rules
+
+The question patterns and concepts now share one ordered lookup. Standard No answers retain their individual names, label patterns and rulebook IDs. Vehicle imports use one list for the four trusted fields. Dollar choices use the existing standard IDs for both their current value and the labels shown on changes. Explicit true, false and unknown filing answers stay distinct.
+
+In an isolated copy, the fixed measurement fell from 1,362 to 1,260 lines and 8,033 to 7,613 tokens. Compared all 189 rules, 181 plans and 720 row selector and standard override results against `98ca1566`. They matched, with a +0.05% difference in the median of 13 alternating plan batches. The 364 targeted Node tests and 22 Vitest cases passed. The preceding personal-auto browser jobs matched all nine Progressive layouts in both modes.
 
 ## Earlier goal
 

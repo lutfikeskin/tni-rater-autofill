@@ -93,3 +93,7 @@ The other 28 cases still run. In `test/package.test.mjs` only lines 187–190
 were retired, the comment and list loop. All 14 cases still run. Both files
 are compared byte for byte to the originals minus exactly these ranges, and
 to the [retained SHA-256 manifest](carrier-retained.sha256).
+
+### AmWINS question table consolidation
+
+No dead rule deleted. The former `UNDERWRITING_CONCEPTS` object and the separate `UNDERWRITING_NO` list had one private consumer, the map in `src/carriers/amwins.js`. A search of source, scripts and tests found no other lookup by either name. The combined table retains all 21 spellings and their order, including misspellings on the form. The original and revised configurations yielded the same 189 rules and 181 plans.
