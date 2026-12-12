@@ -41,6 +41,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `2de4d91f` | Split weekly reporting into focused modules | 88,831 | 653,028 | 88,682 | 651,769 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `761be080` | Share weekly headings and ranking layout | 88,794 | 652,931 | 88,645 | 651,672 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `80bee29b` | Consolidate panel styles and remove two unused selectors | 88,763 | 652,757 | 88,614 | 651,498 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `4754ba78` | Share and separate control center styles behind one response | 88,758 | 652,728 | 88,609 | 651,469 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -176,6 +177,17 @@ was discarded. The combined response took 6.1 ms versus 5.9 ms (+3.4%,
 median of 23 alternating pairs after five warmups). Chromium matched layout
 and style samples on 1,851 elements across seven tabs at widths of 375, 850
 and 1,440 pixels after transitions finished. These are local measurements.
+
+### Offline proposals
+
+The common batch handles one candidate at a time. Provider-specific validation,
+token counters and hybrid fallback remain separate. The original and current
+entry modules agreed on 14 exports and 480 request and limit cases from 120
+synthetic candidates. For each of Luna, Decisions and hybrid, a 75-candidate
+batch with stubbed replies, missing fields, Error and non-Error failures gave
+the same results, call counts, token totals and Markdown. Request construction
+took a median of 23.29 ms versus 30.42 ms in 19 alternating pairs after three
+warmups. No provider or external data was used.
 
 ## Earlier goal
 
