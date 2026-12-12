@@ -17,10 +17,14 @@ export async function sha256Hex(data) {
  */
 export async function intakeSummary(pdfBytes, raw, result) {
   const { record, warnings, stats } = result;
+  // The PDF identifies this intake. The field names identify TNI's form version.
+  const [intakeId, formHash] = await Promise.all([
+    sha256Hex(pdfBytes),
+    sha256Hex(Object.keys(raw).sort().join('|')),
+  ]);
   return {
-    intakeId: await sha256Hex(pdfBytes),
-    // Changes when TNI edits the intake form's fields.
-    formVersion: (await sha256Hex(Object.keys(raw).sort().join('|'))).slice(0, 16),
+    intakeId,
+    formVersion: formHash.slice(0, 16),
     answers: stats.filled,
     state: record.garaging?.state ?? null,
     businessClass: record.operations?.businessClass ?? null,

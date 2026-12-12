@@ -130,6 +130,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `68eef918` | Isolate panel state and frame readiness | 89,355 | 658,524 | 89,206 | 657,265 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `39f661e4` | Separate recorder attachment and page identity | 89,357 | 658,560 | 89,208 | 657,301 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `7f1e19b6` | REVERTED — isolate kit calls | 89,361 | 658,600 | 89,212 | 657,341 | 2,032 Node, 945/946 Vitest, 23 characterization. Intake switch timed out. Frozen check, types, lint, skill drift, package and all 11 browser jobs passed |
+| `f2374f9c` | Restore previous kit path and preserve timeout evidence | 89,357 | 658,560 | 89,208 | 657,301 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -948,6 +949,30 @@ matched the reference on all nine layouts. No test or timeout changed.
 Restored the previous tree outside this log and retained the failure.
 The timing probe below is separate from the failed run and cannot
 attribute the timeout to a particular operation.
+
+### Independent intake hashes
+
+Compute both SHA-256 digests concurrently. The PDF bytes, sorted field-name
+string, 16-character version, response shape, locations, storage order and
+Stop deadlines are unchanged. Each individual digest failure reached the
+caller in an isolated rejection check. The inputs are the already-read
+PDF and form fields. The panel does not mutate either during hashing.
+
+In a separate Node process, paired old and proposed summaries with the same
+concurrent location read as the loader. Used six warmups, then 121 pairs
+per checked-in synthetic fixture, alternating which implementation ran
+first. Deep comparisons matched all 363 summary and location pairs. The
+last columns count event-loop turns using a recurring setImmediate. These
+are scheduling observations, not a guaranteed bound on a real PDF read.
+
+| Fixture | Median ms before | After | Maximum turns before | After |
+|---|---:|---:|---:|---:|
+| Multi-vehicle | 3.908 | 3.725 | 5 | 1 |
+| October | 1.942 | 1.932 | 25 | 1 |
+| Sample | 2.867 | 2.828 | 13 | 1 |
+
+The branch preflight passed 72 tests, typecheck and lint. No test,
+timer, configuration or retry changed.
 
 ## Earlier goal
 
