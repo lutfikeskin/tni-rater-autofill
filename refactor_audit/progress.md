@@ -63,6 +63,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `32acbbce` | Separate the fingerprint registry and pin the exact two-line checklist diff | 88,590 | 651,296 | 88,441 | 650,037 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `7b52b7e2` | Share GEICO coverage choices and equipment calculations | 88,507 | 650,971 | 88,358 | 649,712 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `2e7fb877` | Split commercial GEICO into quote steps and coverage modules | 88,649 | 651,842 | 88,500 | 650,583 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `3a07a0fe` | Share report totals and type the answer-key replay rows | 88,637 | 651,709 | 88,488 | 650,450 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -401,6 +402,10 @@ All 108 original dated TNI or maintainer comment lines were found verbatim in th
 Shared the grouping and ranking of question totals via `scripts/lib/review-questions.mjs` while preserving the two different blank-answer labels, count fields and secondary sort keys. The sheet now tallies each answer as it renders that cell. The benchmark and key share the row type and no longer use file-wide type suppressions. Replay detail stays non-enumerable.
 
 Against `2e7fb877`, compared exported names and arities, replay results including private detail, question reports, sheet models and standalone HTML using only the sample PDF and synthetic quotes. Covered 1,061 rows, 213 questions and 1,056 cells in all five groups, including reversed order, a subset and empty input. Serialized outputs matched. An early ranking draft was 11.7% slower and was discarded. The selected version initializes groups once and skips sorting single pairs. Median changes across 21 alternating pairs were −5.05% for the sheet, +8.05% for the key report and +0.74% for the agent report. These are local microbenchmarks, with the key report closest to the limit.
+
+### Answer-key modules
+
+The old import path prepares the review sheet and re-exports the existing key API. `scripts/lib/key/entries.mjs` validates keys and resolves quote cells. `scripts/lib/key/score.mjs` depends on those entries for verdicts and score comparisons. All original runtime names and arities were present. The same 1,061-row comparison against `2e7fb877` passed, including the output bytes of both reports and the HTML. The three median timing changes were −2.14%, +6.52% and +1.48% respectively. This split adds import and re-export lines.
 
 ## Earlier goal
 
