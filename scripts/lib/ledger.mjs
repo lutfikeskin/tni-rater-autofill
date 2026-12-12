@@ -1,4 +1,4 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
+// @ts-check
 // The weekly review's ledger read back (step 2 of .claude/skills/weekly-review): each item line of
 // the open `weekly-review` issue, the fix that closed it, which builds in the usage log contain that
 // fix, and what the period's events from those builds say about it, with the weekly numbers set
@@ -8,7 +8,7 @@
 // decides and updates the ledger. scripts/ledger.mjs asks gh and git; nothing here writes anywhere.
 
 import { spawnSync } from 'node:child_process';
-import { COMMON, EVENT_FIELDS } from '../../server/index.mjs';
+import { COMMON, EVENT_FIELDS } from '../../server/service/schema.mjs';
 import { receivedAt } from './daily.mjs';
 
 // ---------- the ledger's text ----------
@@ -31,7 +31,10 @@ export function parseItemLine(line) {
   const [, box, id, rest] = m;
   const at = rest.search(/\bsignature:/i);
   const head = (at < 0 ? rest : rest.slice(0, at)).replace(/[\s·]+$/, '');
-  const parts = head.split(/\s+·\s+/).map((p) => p.trim()).filter(Boolean);
+  const parts = head
+    .split(/\s+·\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
   let i = 0;
   const severity = /^S[1-4]$/.test(parts[i] ?? '') ? parts[i++] : null;
   const type = TYPE.test(parts[i] ?? '') ? parts[i++] : null;
@@ -68,14 +71,24 @@ function numbersTable(body) {
   const rows = [];
   for (const l of lines.slice(start + 1)) {
     if (/^#{1,3}\s/.test(l)) break;
-    if (!/^\s*\|/.test(l)) { if (rows.length) break; continue; }
-    const cells = l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    if (!/^\s*\|/.test(l)) {
+      if (rows.length) break;
+      continue;
+    }
+    const cells = l
+      .trim()
+      .replace(/^\||\|$/g, '')
+      .split('|')
+      .map((c) => c.trim());
     if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
     rows.push(cells);
   }
   if (!rows.length) return null;
   const [header, ...data] = rows;
-  return { column: header[1] ?? 'Last period', values: Object.fromEntries(data.map((r) => [r[0], r[1] ?? ''])) };
+  return {
+    column: header[1] ?? 'Last period',
+    values: Object.fromEntries(data.map((r) => [r[0], r[1] ?? ''])),
+  };
 }
 
 /**
@@ -89,7 +102,12 @@ export function parseLedger(body, { title = '', comments = [] } = {}) {
   const inBody = new Set(items.map((x) => x.id));
   const fromComments = new Map();
   for (const c of comments) {
-    for (const x of String(c ?? '').replace(/\r\n?/g, '\n').split('\n').map(parseItemLine).filter(Boolean)) if (!inBody.has(x.id)) fromComments.set(x.id, { ...x, inComment: true });
+    for (const x of String(c ?? '')
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .map(parseItemLine)
+      .filter(Boolean))
+      if (!inBody.has(x.id)) fromComments.set(x.id, { ...x, inComment: true });
   }
   const dates = /\((\d{4}-\d{2}-\d{2})\s*[–-]\s*(\d{4}-\d{2}-\d{2})\)/.exec(title);
   return {
@@ -119,7 +137,8 @@ const WHERE = new Set(['carrier', 'page', 'step', 'view', 'key', 'q', 'label']);
 const EVENT_TOKEN = /^([a-z]+(?:_[a-z]+)+)(?:\.([A-Za-z][\w.]*))?$/;
 const ADDED = ['receivedAt', 'dropped', 'droppedMore'];
 const ANY_FIELD = new Set([...COMMON, ...ADDED, ...Object.values(EVENT_FIELDS).flat()]);
-const fieldsOf = (type) => (type === '*' ? ANY_FIELD : new Set([...COMMON, ...ADDED, ...(EVENT_FIELDS[type] ?? [])]));
+const fieldsOf = (type) =>
+  type === '*' ? ANY_FIELD : new Set([...COMMON, ...ADDED, ...(EVENT_FIELDS[type] ?? [])]);
 
 /** Why a condition on `path` can't hold for events of `type`, or null (a dotted path under a known field can). */
 export function unknownField(type, path) {
@@ -134,8 +153,17 @@ function tokenize(src) {
   let quoted = false;
   let any = false;
   for (const ch of src) {
-    if (ch === '"') { quoted = !quoted; any = true; continue; }
-    if (!quoted && /\s/.test(ch)) { if (cur || any) out.push(cur); cur = ''; any = false; continue; }
+    if (ch === '"') {
+      quoted = !quoted;
+      any = true;
+      continue;
+    }
+    if (!quoted && /\s/.test(ch)) {
+      if (cur || any) out.push(cur);
+      cur = '';
+      any = false;
+      continue;
+    }
     cur += ch;
   }
   if (quoted) throw new Error(`unclosed quote in "${src}"`);
@@ -145,9 +173,13 @@ function tokenize(src) {
 
 function condition(token, src) {
   const m = COND.exec(token);
-  if (!m || m[3] === '') throw new Error(`"${token}" in "${src}" isn't field=value, field!=value, field~text, field>n or field<n`);
+  if (!m || m[3] === '')
+    throw new Error(
+      `"${token}" in "${src}" isn't field=value, field!=value, field~text, field>n or field<n`,
+    );
   const [, path, op, value] = m;
-  if ((op === '>' || op === '<') && !Number.isFinite(Number(value))) throw new Error(`"${token}" in "${src}" compares with a number`);
+  if ((op === '>' || op === '<') && !Number.isFinite(Number(value)))
+    throw new Error(`"${token}" in "${src}" compares with a number`);
   const re = op === '~' ? /^\/(.+)\/([a-z]*)$/.exec(value) : null;
   return { path, op, value, re: re ? new RegExp(re[1], re[2].replace(/g/g, '') || 'i') : null };
 }
@@ -169,9 +201,15 @@ export function parsePattern(src) {
   const text = String(src).trim();
   const tokens = tokenize(text);
   const kind = tokens.shift();
-  if (kind !== 'expect' && kind !== 'symptom') throw new Error(`a signature opens with expect or symptom: "${text}"`);
+  if (kind !== 'expect' && kind !== 'symptom')
+    throw new Error(`a signature opens with expect or symptom: "${text}"`);
   const w = tokens.indexOf('when');
-  return { kind, ...clause(w < 0 ? tokens : tokens.slice(0, w), text), when: w < 0 ? null : clause(tokens.slice(w + 1), text), text };
+  return {
+    kind,
+    ...clause(w < 0 ? tokens : tokens.slice(0, w), text),
+    when: w < 0 ? null : clause(tokens.slice(w + 1), text),
+    text,
+  };
 }
 
 /**
@@ -184,7 +222,11 @@ export function parseSignature(raw) {
   if (!text) return null;
   const spans = [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
   let sources = spans.filter((s) => KIND.test(s));
-  if (!sources.length && KIND.test(text)) sources = text.replace(/`/g, '').split(/\s*;\s*/).filter(Boolean);
+  if (!sources.length && KIND.test(text))
+    sources = text
+      .replace(/`/g, '')
+      .split(/\s*;\s*/)
+      .filter(Boolean);
   if (sources.length) {
     try {
       return { text, structured: true, patterns: sources.map(parsePattern), error: null };
@@ -196,7 +238,11 @@ export function parseSignature(raw) {
   for (const s of spans) {
     const m = EVENT_TOKEN.exec(s);
     if (!m || !EVENT_FIELDS[m[1]] || (m[2] && unknownField(m[1], m[2]))) continue;
-    named.push({ type: m[1], conds: m[2] ? [{ path: m[2], op: '=', value: '*', re: null }] : [], text: s });
+    named.push({
+      type: m[1],
+      conds: m[2] ? [{ path: m[2], op: '=', value: '*', re: null }] : [],
+      text: s,
+    });
   }
   return { text, structured: false, patterns: [], named, error: null };
 }
@@ -204,30 +250,38 @@ export function parseSignature(raw) {
 const valueAt = (e, path) => path.split('.').reduce((v, k) => (v == null ? v : v[k]), e);
 const present = (v) => v != null && v !== '' && !(Array.isArray(v) && !v.length);
 const asText = (x) => (x !== null && typeof x === 'object' ? JSON.stringify(x) : String(x));
-const isNumber = (x) => x != null && x !== '' && typeof x !== 'object' && Number.isFinite(Number(x));
+const isNumber = (x) =>
+  x != null && x !== '' && typeof x !== 'object' && Number.isFinite(Number(x));
 
 function holds(c, e) {
   const v = valueAt(e, c.path);
   if (c.value === '*' && (c.op === '=' || c.op === '!=')) return present(v) === (c.op === '=');
   const vals = (Array.isArray(v) ? v : [v]).filter((x) => x != null);
   switch (c.op) {
-    case '=': return vals.some((x) => asText(x) === c.value);
-    case '!=': return !vals.some((x) => asText(x) === c.value);
+    case '=':
+      return vals.some((x) => asText(x) === c.value);
+    case '!=':
+      return !vals.some((x) => asText(x) === c.value);
     // A sticky (y) regex is tested from the start each time: the last test doesn't move it along
     // (CodeRabbit on PR #402).
-    case '~': return vals.some((x) => {
-      if (!c.re) return asText(x).toLowerCase().includes(c.value.toLowerCase());
-      c.re.lastIndex = 0;
-      return c.re.test(asText(x));
-    });
-    case '>': return vals.some((x) => isNumber(x) && Number(x) > Number(c.value));
-    case '<': return vals.some((x) => isNumber(x) && Number(x) < Number(c.value));
-    default: return false;
+    case '~':
+      return vals.some((x) => {
+        if (!c.re) return asText(x).toLowerCase().includes(c.value.toLowerCase());
+        c.re.lastIndex = 0;
+        return c.re.test(asText(x));
+      });
+    case '>':
+      return vals.some((x) => isNumber(x) && Number(x) > Number(c.value));
+    case '<':
+      return vals.some((x) => isNumber(x) && Number(x) < Number(c.value));
+    default:
+      return false;
   }
 }
 
 /** Whether event `e` is one the clause describes. */
-export const matches = (cl, e) => (cl.type === '*' || e.type === cl.type) && cl.conds.every((c) => holds(c, e));
+export const matches = (cl, e) =>
+  (cl.type === '*' || e.type === cl.type) && cl.conds.every((c) => holds(c, e));
 
 // Where a pattern's scenario is reached: its `when`; for a symptom without one, the same event
 // type on the same carrier, page, step and question (its exact conditions on those fields); an
@@ -235,16 +289,26 @@ export const matches = (cl, e) => (cl.type === '*' || e.type === cl.type) && cl.
 export function scenarioOf(p) {
   if (p.when) return p.when;
   if (p.kind !== 'symptom') return null;
-  return { type: p.type, conds: p.conds.filter((c) => WHERE.has(c.path) && c.op === '=' && c.value !== '*') };
+  return {
+    type: p.type,
+    conds: p.conds.filter((c) => WHERE.has(c.path) && c.op === '=' && c.value !== '*'),
+  };
 }
 
 // ---------- builds and fixes ----------
 
 /** Compare versions numerically ("0.9.10" after "0.9.9"). */
 export function compareVersions(a, b) {
-  const pa = String(a).split('.').map((x) => parseInt(x, 10) || 0);
-  const pb = String(b).split('.').map((x) => parseInt(x, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  const parts = (v) =>
+    String(v)
+      .split('.')
+      .map((x) => parseInt(x, 10) || 0);
+  const pa = parts(a);
+  const pb = parts(b);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const difference = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (difference) return difference;
+  }
   return 0;
 }
 
@@ -259,7 +323,8 @@ export function fixOf(commits, git) {
   if (!commits.length) return null;
   const versions = commits.map((c) => git.versionAt(c));
   const releases = commits.map((c) => git.releaseAfter(c));
-  const max = (xs) => (xs.some((x) => !x) ? null : xs.reduce((a, b) => (compareVersions(a, b) >= 0 ? a : b)));
+  const max = (xs) =>
+    xs.some((x) => !x) ? null : xs.reduce((a, b) => (compareVersions(a, b) >= 0 ? a : b));
   return { commits, version: max(versions), release: max(releases) };
 }
 
@@ -287,23 +352,47 @@ export function buildContains(build, fix, git) {
 }
 
 export const buildKey = (e) => `${e.v ?? '?'}|${e.channel ?? '?'}|${e.commit ?? ''}`;
-export const buildName = (e) => `${e.v ?? '?'} ${e.channel ?? '?'}${e.commit ? ` ${String(e.commit).slice(0, 7)}${String(e.commit).endsWith('+dirty') ? '+dirty' : ''}` : ''}`;
+export const buildName = (e) =>
+  `${e.v ?? '?'} ${e.channel ?? '?'}${e.commit ? ` ${String(e.commit).slice(0, 7)}${String(e.commit).endsWith('+dirty') ? '+dirty' : ''}` : ''}`;
 
 // git's per-repository variables. git sets GIT_DIR for the hooks it runs (the pre-push hook runs the
 // tests), and with one set, git acts on that repository whatever its `cwd`.
-const GIT_REPO_VARS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'GIT_COMMON_DIR'];
+const GIT_REPO_VARS = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_PREFIX',
+  'GIT_COMMON_DIR',
+];
 
 /** `env` without git's per-repository variables, so a git it runs finds its repository from `cwd`. */
-export const gitEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !GIT_REPO_VARS.includes(k.toUpperCase())));
+export const gitEnv = (env = process.env) =>
+  Object.fromEntries(Object.entries(env).filter(([k]) => !GIT_REPO_VARS.includes(k.toUpperCase())));
 
 /**
  * git as the ledger needs it, in `cwd` (a clone of this repository), against `main` (a ref).
  * Each answer is cached; a commit the clone doesn't have answers null.
  */
 export function gitReader(cwd, main = 'origin/main') {
-  const run = (...a) => spawnSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: gitEnv() });
-  const memo = (f) => { const m = new Map(); return (...a) => { const k = a.join(' '); if (!m.has(k)) m.set(k, f(...a)); return m.get(k); }; };
-  const resolve = memo((c) => { const r = run('rev-parse', '--verify', '--quiet', `${c}^{commit}`); return r.status === 0 ? r.stdout.trim() : null; });
+  const run = (...a) =>
+    spawnSync('git', a, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: gitEnv(),
+    });
+  const memo = (f) => {
+    const m = new Map();
+    return (...a) => {
+      const k = a.join(' ');
+      if (!m.has(k)) m.set(k, f(...a));
+      return m.get(k);
+    };
+  };
+  const resolve = memo((c) => {
+    const r = run('rev-parse', '--verify', '--quiet', `${c}^{commit}`);
+    return r.status === 0 ? r.stdout.trim() : null;
+  });
   const isAncestor = memo((a, b) => {
     if (!resolve(a) || !resolve(b)) return null;
     const r = run('merge-base', '--is-ancestor', a, b);
@@ -311,12 +400,24 @@ export function gitReader(cwd, main = 'origin/main') {
   });
   const versionAt = memo((c) => {
     const r = run('show', `${c}:manifest.json`);
-    try { return r.status === 0 ? JSON.parse(r.stdout).version ?? null : null; } catch { return null; }
+    try {
+      return r.status === 0 ? (JSON.parse(r.stdout).version ?? null) : null;
+    } catch {
+      return null;
+    }
   });
   const releaseAfter = memo((c) => {
     const at = versionAt(c);
     if (!at) return null;
-    const r = run('log', '--reverse', '--ancestry-path', '--format=%H', `${c}..${main}`, '--', 'manifest.json');
+    const r = run(
+      'log',
+      '--reverse',
+      '--ancestry-path',
+      '--format=%H',
+      `${c}..${main}`,
+      '--',
+      'manifest.json',
+    );
     if (r.status !== 0) return null;
     for (const h of r.stdout.split(/\r?\n/).filter(Boolean)) {
       const v = versionAt(h);
@@ -329,6 +430,8 @@ export function gitReader(cwd, main = 'origin/main') {
 
 // ---------- judging the items ----------
 
+const buildHits = () => ({ yes: new Set(), no: new Set(), unknown: new Set() });
+
 const sessionOf = (e) => e.session ?? e.install ?? e.id;
 
 /**
@@ -339,12 +442,15 @@ const sessionOf = (e) => e.session ?? e.install ?? e.id;
 // `history`: every event, also before the period, where a symptom's `when` may have run (a quote
 // that loaded its intake before --since and showed the symptom after; the review of PR #293).
 export function judgePattern(p, events, containsOf, testSessions = new Set(), history = events) {
-  const hit = { yes: new Set(), no: new Set(), unknown: new Set() };
+  const hit = buildHits();
   const reached = new Set();
   const scenario = scenarioOf(p);
   // A symptom with `when` happens only in a quote where that scenario ran, on any build (W46-08:
   // W44-09's New Venture `when` the notes gave the years counted TNI's standard New Venture too).
-  const ran = p.kind === 'symptom' && p.when ? new Set(history.filter((e) => matches(p.when, e)).map(sessionOf)) : null;
+  const ran =
+    p.kind === 'symptom' && p.when
+      ? new Set(history.filter((e) => matches(p.when, e)).map(sessionOf))
+      : null;
   for (const e of events) {
     const c = containsOf(e);
     const s = sessionOf(e);
@@ -355,8 +461,12 @@ export function judgePattern(p, events, containsOf, testSessions = new Set(), hi
   // build, reached it too (the review of PR #293). By the quote's own session only: an install's
   // events without one are many quotes.
   if (ran) {
-    const period = new Set(events.filter((e) => e.session && containsOf(e) === 'yes').map((e) => e.session));
-    for (const e of history) if (e.session && period.has(e.session) && containsOf(e) === 'yes' && matches(scenario, e)) reached.add(e.session);
+    const period = new Set(
+      events.filter((e) => e.session && containsOf(e) === 'yes').map((e) => e.session),
+    );
+    for (const e of history)
+      if (e.session && period.has(e.session) && containsOf(e) === 'yes' && matches(scenario, e))
+        reached.add(e.session);
   }
   const fixed = hit.yes;
   // A text condition (`~`) no event of its type met in the whole history, before the fix too: the
@@ -364,26 +474,31 @@ export function judgePattern(p, events, containsOf, testSessions = new Set(), hi
   // (audit 2026-11-07, LEARN-09). A `code=` condition doesn't depend on the wording.
   // Its `when` scenario's text conditions too: a reworded scenario reads as never reached. Each text
   // condition on its own: two that met different events were each met (CodeRabbit on PR #402).
-  const neverMet = (type, conds) => conds.some((c) => c.op === '~'
-    && !history.some((e) => (type === '*' || e.type === type) && holds(c, e)));
-  const unmatchedText = neverMet(p.type, p.conds) || (!!p.when && neverMet(p.when.type, p.when.conds));
-  const missing = p.kind === 'expect' && p.when ? [...reached].filter((s) => !fixed.has(s)).length : 0;
-  let status;
-  if (p.kind === 'symptom') status = fixed.size ? 'recurred' : reached.size ? 'verified' : 'not exercised';
-  else if (missing) status = 'recurred';
-  else status = fixed.size ? 'verified' : 'not exercised';
-  const tests = (set) => [...set].filter((s) => testSessions.has(s)).length;
-  const basis = new Set([...reached, ...fixed]);
-  const testOnly = basis.size > 0 && tests(basis) === basis.size;
+  const neverMet = (type, conds) =>
+    conds.some(
+      (c) => c.op === '~' && !history.some((e) => (type === '*' || e.type === type) && holds(c, e)),
+    );
+  const unmatchedText =
+    neverMet(p.type, p.conds) || (!!p.when && neverMet(p.when.type, p.when.conds));
+  const missing =
+    p.kind === 'expect' && p.when ? [...reached].filter((s) => !fixed.has(s)).length : 0;
+  const symptom = p.kind === 'symptom';
+  let status = 'not exercised';
+  if (missing || (symptom && fixed.size)) status = 'recurred';
+  else if (fixed.size || (symptom && reached.size)) status = 'verified';
+  const tests = countTests(fixed, testSessions);
+  const reachedTests = countTests(reached, testSessions);
+  const testOnly =
+    fixed.size + reached.size > 0 && tests === fixed.size && reachedTests === reached.size;
   if (status === 'verified' && testOnly) status = 'verified (test runs only)';
   return {
     text: p.text,
     kind: p.kind,
     status,
     quotes: fixed.size,
-    tests: tests(fixed),
+    tests,
     reached: reached.size,
-    reachedTests: tests(reached),
+    reachedTests,
     testOnly,
     missing,
     older: hit.no.size,
@@ -392,12 +507,22 @@ export function judgePattern(p, events, containsOf, testSessions = new Set(), hi
   };
 }
 
+function countTests(sessions, testSessions) {
+  return [...sessions].filter((session) => testSessions.has(session)).length;
+}
+
 // How many quotes logged a free-text signature's named event, by whether their build has the fix:
 // information for the reviewer, never a status.
 function countNamed(cl, events, containsOf, testSessions) {
-  const hit = { yes: new Set(), no: new Set(), unknown: new Set() };
+  const hit = buildHits();
   for (const e of events) if (matches(cl, e)) hit[containsOf(e)].add(sessionOf(e));
-  return { text: cl.text, quotes: hit.yes.size, tests: [...hit.yes].filter((s) => testSessions.has(s)).length, older: hit.no.size, unplaced: hit.unknown.size };
+  return {
+    text: cl.text,
+    quotes: hit.yes.size,
+    tests: countTests(hit.yes, testSessions),
+    older: hit.no.size,
+    unplaced: hit.unknown.size,
+  };
 }
 
 /**
@@ -408,7 +533,8 @@ export function combine(statuses) {
   if (!statuses.length) return null;
   if (statuses.includes('recurred')) return 'recurred';
   const verified = statuses.filter((s) => s.startsWith('verified'));
-  if (verified.length === statuses.length) return verified.every((s) => s === 'verified') ? 'verified' : 'verified (test runs only)';
+  if (verified.length === statuses.length)
+    return verified.every((s) => s === 'verified') ? 'verified' : 'verified (test runs only)';
   if (verified.length) return 'verified in part';
   return 'not exercised';
 }
@@ -423,42 +549,70 @@ export function combine(statuses) {
  */
 export function judgeItem(item, events, contains, testSessions = new Set(), history = events) {
   const lookup = (item.lookupErrors ?? []).join('; ');
-  const base = { id: item.id, title: item.title, type: item.type, severity: item.severity, inComment: !!item.inComment, prs: item.prDetails ?? [], fix: item.fix ?? null, lookup };
-  if (item.ticked) return { ...base, status: 'ticked', note: 'closed in the ledger' };
-  if (/\bdropped\b/i.test(item.decision)) return { ...base, status: 'dropped', note: item.decision };
-  if (/\bdeferred\b|\bnot approved\b/i.test(item.decision)) return { ...base, status: 'deferred', note: item.decision };
+  const { id, title, type, severity } = item;
+  const base = {
+    id,
+    title,
+    type,
+    severity,
+    inComment: !!item.inComment,
+    prs: item.prDetails ?? [],
+    fix: item.fix ?? null,
+    lookup,
+  };
+  const decision = (status, note) => ({ ...base, status, note });
+  if (item.ticked) return decision('ticked', 'closed in the ledger');
+  if (/\bdropped\b/i.test(item.decision)) return decision('dropped', item.decision);
+  if (/\bdeferred\b|\bnot approved\b/i.test(item.decision))
+    return decision('deferred', item.decision);
   if (!item.fix) {
-    const prs = item.prDetails ?? [];
+    const { prs } = base;
     const open = prs.filter((p) => p.state === 'OPEN').map((p) => `#${p.number} open`);
-    const unfetched = prs.filter((p) => p.state === 'MERGED' && p.onMain === null).map((p) => `#${p.number}'s merge commit not in this clone: git fetch`);
-    const offMain = prs.filter((p) => p.state === 'MERGED' && p.onMain === false).map((p) => `#${p.number} merged into ${p.base}, not on main`);
-    const why = [...open, ...unfetched, ...offMain].join(', ') || (/\bDecide\b/i.test(item.type ?? '') && !/\banswer:/i.test(item.decision) ? 'question unanswered' : item.decision || 'no PR');
+    const unfetched = prs
+      .filter((p) => p.state === 'MERGED' && p.onMain === null)
+      .map((p) => `#${p.number}'s merge commit not in this clone: git fetch`);
+    const offMain = prs
+      .filter((p) => p.state === 'MERGED' && p.onMain === false)
+      .map((p) => `#${p.number} merged into ${p.base}, not on main`);
+    const why =
+      [...open, ...unfetched, ...offMain].join(', ') ||
+      (/\bDecide\b/i.test(item.type ?? '') && !/\banswer:/i.test(item.decision)
+        ? 'question unanswered'
+        : item.decision || 'no PR');
     // A failed lookup may have hidden the fixing PR: not "open" on that evidence.
-    if (lookup) return { ...base, status: 'check by hand', note: why };
-    return { ...base, status: 'still open', note: why };
+    return decision(lookup ? 'check by hand' : 'still open', why);
   }
   const sig = item.signature;
-  if (sig?.error) return { ...base, status: 'check by hand', note: `signature not read: ${sig.error}` };
+  if (sig?.error) return decision('check by hand', `signature not read: ${sig.error}`);
   // The builds that logged the period and carry the fix.
-  const fixedBuilds = new Map();
+  const fixedBuilds = new Set();
+  const fixedSessions = new Set();
   for (const e of events) {
     if (contains(e) !== 'yes') continue;
-    const k = buildName(e);
-    (fixedBuilds.get(k) ?? fixedBuilds.set(k, new Set()).get(k)).add(sessionOf(e));
+    fixedBuilds.add(buildName(e));
+    fixedSessions.add(sessionOf(e));
   }
-  const fixedQuotes = new Set([...fixedBuilds.values()].flatMap((s) => [...s])).size;
-  const builds = [...fixedBuilds.keys()];
+  const fixedQuotes = fixedSessions.size;
+  const builds = [...fixedBuilds];
+  const result = (status, detail) => ({ ...base, status, ...detail, builds, fixedQuotes });
   if (!fixedBuilds.size) {
-    const note = item.fix.release ? `no build with the fix (${item.fix.release} or later) logged this period` : 'merged, in no release yet: only a development copy with its commit carries it';
-    return { ...base, status: 'not exercised', note, builds, fixedQuotes };
+    const note = item.fix.release
+      ? `no build with the fix (${item.fix.release} or later) logged this period`
+      : 'merged, in no release yet: only a development copy with its commit carries it';
+    return result('not exercised', { note });
   }
-  if (!sig) return { ...base, status: 'check by hand', note: 'no signature', builds, fixedQuotes };
+  if (!sig) return result('check by hand', { note: 'no signature' });
   if (!sig.structured) {
     const named = sig.named.map((cl) => countNamed(cl, events, contains, testSessions));
-    return { ...base, status: 'check by hand', note: named.length ? 'free-text signature; its named events, for information' : 'free-text signature', named, builds, fixedQuotes };
+    const note = named.length
+      ? 'free-text signature; its named events, for information'
+      : 'free-text signature';
+    return result('check by hand', { note, named });
   }
-  const patterns = sig.patterns.map((p) => judgePattern(p, events, contains, testSessions, history));
-  return { ...base, status: combine(patterns.map((p) => p.status)), patterns, builds, fixedQuotes };
+  const patterns = sig.patterns.map((p) =>
+    judgePattern(p, events, contains, testSessions, history),
+  );
+  return result(combine(patterns.map((p) => p.status)), { patterns });
 }
 
 // ---------- weekly numbers ----------
@@ -473,32 +627,114 @@ const LEFT = ['unfamiliar', 'leftRequired', 'noData', 'failed'];
 // decides. A row redefined more than once lists each change, oldest first; a ledger number counted
 // before any of them gets no trend (weeklyRows), and the report names each change it missed.
 export const NUMBERS = [
-  { label: 'Quotes (any carrier · per carrier)', match: /^Quotes \(/i, show: (k) => `${k.quotes} · ${k.carrierQuotes}`, n: (k) => k.quotes, better: 0 },
+  {
+    label: 'Quotes (any carrier · per carrier)',
+    match: /^Quotes \(/i,
+    show: (k) => `${k.quotes} · ${k.carrierQuotes}`,
+    n: (k) => k.quotes,
+    better: 0,
+  },
   // A printed Progressive quote is done since PR #108 (carrier-reports.mjs finalPage, finalClick; merged
   // 2026-10-20 08:08 UTC); until then the row read "reached the carrier's final page". GEICO's printed
   // quote (/PrintQuote) is done since W48-03 (2026-11-13); until then the row read "… or printed",
   // and the label changed with the count in one commit (no `at`).
-  { label: "Quotes done (reached the carrier's final page or printed, GEICO's PrintQuote too)", match: /^Quotes done/i, show: (k) => (k.donePercent == null ? '—' : `${k.donePercent}%`), n: (k) => k.donePercent, better: 1,
+  {
+    label: "Quotes done (reached the carrier's final page or printed, GEICO's PrintQuote too)",
+    match: /^Quotes done/i,
+    show: (k) => (k.donePercent == null ? '—' : `${k.donePercent}%`),
+    n: (k) => k.donePercent,
+    better: 1,
     redefined: [
-      { name: 'Quotes done', at: '2026-10-20T08:08:38Z', current: /\bprinted\b/i, change: 'a printed Progressive quote (Print/Send or its PDF) counts as done since 2026-10-20' },
-      { name: 'Quotes done', current: /\bGEICO\b/i, change: "GEICO's printed quote proposal (/PrintQuote) counts as done since 2026-11-13 (W48-03)" },
-    ] },
-  { label: 'Median minutes for a done quote', match: /^Median minutes/i, show: (k) => `${k.medianMinutesDone ?? '—'}`, n: (k) => k.medianMinutesDone, better: -1 },
-  { label: 'Answers filled by the rules, per quote', match: /^Answers filled/i, show: (k) => `${k.filledPerQuote ?? '—'}`, n: (k) => k.filledPerQuote, better: 1 },
+      {
+        name: 'Quotes done',
+        at: '2026-10-20T08:08:38Z',
+        current: /\bprinted\b/i,
+        change:
+          'a printed Progressive quote (Print/Send or its PDF) counts as done since 2026-10-20',
+      },
+      {
+        name: 'Quotes done',
+        current: /\bGEICO\b/i,
+        change:
+          "GEICO's printed quote proposal (/PrintQuote) counts as done since 2026-11-13 (W48-03)",
+      },
+    ],
+  },
+  {
+    label: 'Median minutes for a done quote',
+    match: /^Median minutes/i,
+    show: (k) => `${k.medianMinutesDone ?? '—'}`,
+    n: (k) => k.medianMinutesDone,
+    better: -1,
+  },
+  {
+    label: 'Answers filled by the rules, per quote',
+    match: /^Answers filled/i,
+    show: (k) => `${k.filledPerQuote ?? '—'}`,
+    n: (k) => k.filledPerQuote,
+    better: 1,
+  },
   // Each answer once per quote since W46-07 (PR #293); until then every change event counted. The label
   // changed with the count in one commit, so a ledger whose label doesn't say "once per" counted the
   // old way whenever it was opened (no `at`: a ledger from a build without #293 counts events).
-  { label: 'Autofilled answers corrected, per 100 filled (each answer once per quote)', match: /^Autofilled answers/i, show: (k) => `${k.correctedPer100Filled ?? '—'} (${k.corrected})`, n: (k) => k.correctedPer100Filled, better: -1,
-    redefined: { name: 'Autofilled answers corrected', current: /\bonce per\b/i, change: 'each corrected answer counts once per quote since 2026-11-05 (W46-07); before, every change event counted' } },
-  { label: `Left to the agent per quote (${LEFT.join(' / ')})`, match: /^Left to the agent/i, show: (k) => LEFT.map((r) => k.leftPerQuote?.[r] ?? 0).join(' / '), n: (k) => LEFT.reduce((a, r) => a + (k.leftPerQuote?.[r] ?? 0), 0), pick: 'sum', better: -1 },
-  { label: 'Problem reports per 10 quotes', match: /^Problem reports/i, show: (k) => `${k.problemReportsPer10Quotes ?? '—'}${k.problemReportsInTestRuns ? ` (plus ${k.problemReportsInTestRuns} in test runs)` : ''}`, n: (k) => k.problemReportsPer10Quotes, better: -1 },
-  { label: 'AI requests · error rate', match: /^AI requests/i, show: (k) => `${k.aiRequests} · ${k.aiErrorPercent ?? '—'}%`, n: (k) => k.aiErrorPercent, pick: 1, better: -1 },
-  { label: 'Restricted actions by the extension (must be 0)', match: /^Restricted actions/i, show: (k) => `${k.restrictedActions}`, n: (k) => k.restrictedActions, better: -1, zero: true },
+  {
+    label: 'Autofilled answers corrected, per 100 filled (each answer once per quote)',
+    match: /^Autofilled answers/i,
+    show: (k) => `${k.correctedPer100Filled ?? '—'} (${k.corrected})`,
+    n: (k) => k.correctedPer100Filled,
+    better: -1,
+    redefined: {
+      name: 'Autofilled answers corrected',
+      current: /\bonce per\b/i,
+      change:
+        'each corrected answer counts once per quote since 2026-11-05 (W46-07); before, every change event counted',
+    },
+  },
+  {
+    label: `Left to the agent per quote (${LEFT.join(' / ')})`,
+    match: /^Left to the agent/i,
+    show: (k) => LEFT.map((r) => k.leftPerQuote?.[r] ?? 0).join(' / '),
+    n: (k) => LEFT.reduce((a, r) => a + (k.leftPerQuote?.[r] ?? 0), 0),
+    pick: /** @type {const} */ ('sum'),
+    better: -1,
+  },
+  {
+    label: 'Problem reports per 10 quotes',
+    match: /^Problem reports/i,
+    show: (k) =>
+      `${k.problemReportsPer10Quotes ?? '—'}${k.problemReportsInTestRuns ? ` (plus ${k.problemReportsInTestRuns} in test runs)` : ''}`,
+    n: (k) => k.problemReportsPer10Quotes,
+    better: -1,
+  },
+  {
+    label: 'AI requests · error rate',
+    match: /^AI requests/i,
+    show: (k) => `${k.aiRequests} · ${k.aiErrorPercent ?? '—'}%`,
+    n: (k) => k.aiErrorPercent,
+    pick: 1,
+    better: -1,
+  },
+  {
+    label: 'Restricted actions by the extension (must be 0)',
+    match: /^Restricted actions/i,
+    show: (k) => `${k.restrictedActions}`,
+    n: (k) => k.restrictedActions,
+    better: -1,
+    zero: true,
+  },
 ];
 
 // The number a ledger cell gives: "46 · 7% (0.9.9: 24 requests, 1 error)" → 7 for pick 1.
+/**
+ * @param {string|number|null|undefined} cell
+ * @param {number|'sum'} pick
+ */
 export function cellNumber(cell, pick = 0) {
-  const nums = [...String(cell ?? '').replace(/\([^)]*\)/g, ' ').matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+  const nums = [
+    ...String(cell ?? '')
+      .replace(/\([^)]*\)/g, ' ')
+      .matchAll(/-?\d+(?:\.\d+)?/g),
+  ].map((m) => Number(m[0]));
   if (!nums.length) return null;
   if (pick === 'sum') return Math.round(nums.reduce((a, b) => a + b, 0) * 10) / 10;
   return nums[pick] ?? null;
@@ -511,14 +747,19 @@ export function cellNumber(cell, pick = 0) {
  * row whose label lagged its count, the ledger issue, when `createdAt` is known, was opened before
  * the change) gets no trend either: the
  * two periods count it differently.
+ * @param {{quotes: number}} kpis
+ * @param {{column?: string, values: Record<string, string>}|null} previous
  * @param {{createdAt?: string|null}} opts  createdAt: when the ledger issue was opened (gh), if known
  */
 export function weeklyRows(kpis, previous, { createdAt = null } = {}) {
   const prev = previous?.values ?? {};
-  const prevLabel = (row) => Object.keys(prev).find((l) => row.match.test(l));
+  const labels = Object.keys(prev);
+  const prevLabel = (row) => labels.find((label) => row.match.test(label));
   const prevQuotes = cellNumber(prev[prevLabel(NUMBERS[0])]);
-  const enough = kpis.quotes >= MIN_TREND_QUOTES && prevQuotes != null && prevQuotes >= MIN_TREND_QUOTES;
-  const counted = createdAt && !Number.isNaN(Date.parse(createdAt)) ? new Date(createdAt).toISOString() : null;
+  const enough =
+    kpis.quotes >= MIN_TREND_QUOTES && prevQuotes != null && prevQuotes >= MIN_TREND_QUOTES;
+  const counted =
+    createdAt && !Number.isNaN(Date.parse(createdAt)) ? new Date(createdAt).toISOString() : null;
   const redefined = [];
   const rows = NUMBERS.map((row) => {
     const label = prevLabel(row);
@@ -526,45 +767,85 @@ export function weeklyRows(kpis, previous, { createdAt = null } = {}) {
     const now = row.n(kpis);
     // The ledger's label names the definition it was counted under, unless the row's label lagged its
     // count (`at`) and the issue was opened after the change (its label copied from an older report).
-    const missed = label == null ? [] : [].concat(row.redefined ?? []).filter((d) => !d.current.test(label) && !(d.at && counted && counted >= d.at));
+    const missed =
+      label == null
+        ? []
+        : []
+            .concat(row.redefined ?? [])
+            .filter((d) => !d.current.test(label) && !(d.at && counted && counted >= d.at));
     const old = missed.length > 0;
-    if (old && before != null) redefined.push({ name: missed[0].name, change: missed.map((d) => d.change).join('; and ') });
+    if (old && before != null)
+      redefined.push({ name: missed[0].name, change: missed.map((d) => d.change).join('; and ') });
     let trend = '—';
     if (row.zero && now > 0) trend = 'must be 0';
     else if (now == null || before == null) trend = '—';
     else if (!enough) trend = 'too few quotes';
     else if (old) trend = 'definition changed';
     else if (now === before) trend = 'same';
-    else trend = `${now > before ? 'up' : 'down'}${row.better ? ((now > before) === (row.better > 0) ? ' (better)' : ' (worse)') : ''}`;
-    return { label: row.label, now: row.show(kpis), before: label == null ? '—' : prev[label], trend };
+    else
+      trend = `${now > before ? 'up' : 'down'}${row.better ? (now > before === row.better > 0 ? ' (better)' : ' (worse)') : ''}`;
+    return {
+      label: row.label,
+      now: row.show(kpis),
+      before: label == null ? '—' : prev[label],
+      trend,
+    };
   });
-  return { column: previous?.column ?? 'Last period', quotes: kpis.quotes, prevQuotes, enough, rows, redefined };
+  return {
+    column: previous?.column ?? 'Last period',
+    quotes: kpis.quotes,
+    prevQuotes,
+    enough,
+    rows,
+    redefined,
+  };
 }
 
 // ---------- the report ----------
 
 /** Events the period holds: received at or after `since` (as the signals report counts them). */
-export const inPeriod = (events, since) => (since ? events.filter((e) => receivedAt(e) >= new Date(since).toISOString()) : events);
+export const inPeriod = (events, since) =>
+  since ? events.filter((e) => receivedAt(e) >= new Date(since).toISOString()) : events;
 
-const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+const cell = (s) =>
+  String(s ?? '')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, ' ');
 const n = (x, one, many = `${one}s`) => `${x} ${x === 1 ? one : many}`;
 
 function evidence(r) {
   const parts = [];
   const merged = r.prs.filter((p) => p.state === 'MERGED' && p.onMain);
-  if (merged.length) parts.push(merged.map((p) => `#${p.number} → ${String(p.mergeCommit).slice(0, 7)}`).join(', ') + (r.fix?.release ? `, first in ${r.fix.release}` : ', unreleased'));
-  else if (r.fix) parts.push(`${r.fix.commits.map((c) => c.slice(0, 7)).join(', ')}${r.fix.release ? `, first in ${r.fix.release}` : ', unreleased'}`);
+  if (merged.length || r.fix) {
+    const commits = merged.length
+      ? merged.map((p) => `#${p.number} → ${String(p.mergeCommit).slice(0, 7)}`)
+      : r.fix.commits.map((c) => c.slice(0, 7));
+    const release = r.fix?.release ? `first in ${r.fix.release}` : 'unreleased';
+    parts.push(`${commits.join(', ')}, ${release}`);
+  }
   if (r.note) parts.push(r.note);
   if (r.lookup) parts.push(`lookup failed: ${r.lookup}`);
-  if (r.builds?.length) parts.push(`fixed builds: ${r.builds.join(', ')} (${n(r.fixedQuotes, 'quote')})`);
-  const other = (p) => `${p.older ? `; ${p.older} on older builds` : ''}${p.unplaced ? `; ${p.unplaced} on builds that can't be placed` : ''}`;
+  if (r.builds?.length)
+    parts.push(`fixed builds: ${r.builds.join(', ')} (${n(r.fixedQuotes, 'quote')})`);
+  const other = (p) =>
+    `${p.older ? `; ${p.older} on older builds` : ''}${p.unplaced ? `; ${p.unplaced} on builds that can't be placed` : ''}`;
+  const testCount = (tests) => (tests ? `, ${tests} test` : '');
   for (const p of r.patterns ?? []) {
     const only = `${p.testOnly ? ' (test runs only)' : ''}${p.unmatchedText ? ' (its text never matched an event, on any build: reworded? match on `code=`)' : ''}`;
-    if (p.kind === 'symptom') parts.push(`\`${p.text}\`: ${p.quotes} of ${n(p.reached, 'quote')} that reached it${p.reachedTests ? `, ${p.reachedTests} test` : ''}${only}${other(p)}`);
-    else if (p.missing) parts.push(`\`${p.text}\`: missing on ${p.missing} of ${n(p.reached, 'quote')}${only}${other(p)}`);
-    else parts.push(`\`${p.text}\`: ${n(p.quotes, 'quote')}${p.tests ? `, ${p.tests} test` : ''}${only}${other(p)}`);
+    let result;
+    if (p.kind === 'symptom') {
+      result = `${p.quotes} of ${n(p.reached, 'quote')} that reached it${testCount(p.reachedTests)}`;
+    } else if (p.missing) {
+      result = `missing on ${p.missing} of ${n(p.reached, 'quote')}`;
+    } else {
+      result = n(p.quotes, 'quote') + testCount(p.tests);
+    }
+    parts.push(`\`${p.text}\`: ${result}${only}${other(p)}`);
   }
-  for (const x of r.named ?? []) parts.push(`\`${x.text}\` on fixed builds: ${n(x.quotes, 'quote')}${x.tests ? `, ${x.tests} test` : ''}${other(x)}`);
+  for (const x of r.named ?? []) {
+    const result = n(x.quotes, 'quote') + testCount(x.tests);
+    parts.push(`\`${x.text}\` on fixed builds: ${result}${other(x)}`);
+  }
   return parts.join(' · ');
 }
 
@@ -574,24 +855,59 @@ function evidence(r) {
  */
 export function markdown(r) {
   const L = [];
-  L.push(`# Ledger check: ${r.ledger.title || 'weekly-review ledger'}${r.ledger.number ? ` (#${r.ledger.number})` : ''}`, '');
-  L.push(`Events received since ${r.since ? r.since.slice(0, 16).replace('T', ' ') : 'the start'} UTC: ${n(r.quotes, 'quote')}${r.testRunsLeftOut ? `, plus ${n(r.testRunsLeftOut, 'test run')} the weekly numbers leave out (the items' counts keep them, marked "test")` : ''}. Read only: the ledger isn't changed. IDs, builds and counts only, no client data.`, '');
+  L.push(
+    `# Ledger check: ${r.ledger.title || 'weekly-review ledger'}${r.ledger.number ? ` (#${r.ledger.number})` : ''}`,
+    '',
+  );
+  L.push(
+    `Events received since ${r.since ? r.since.slice(0, 16).replace('T', ' ') : 'the start'} UTC: ${n(r.quotes, 'quote')}${r.testRunsLeftOut ? `, plus ${n(r.testRunsLeftOut, 'test run')} the weekly numbers leave out (the items' counts keep them, marked "test")` : ''}. Read only: the ledger isn't changed. IDs, builds and counts only, no client data.`,
+    '',
+  );
   if (r.noTestList) L.push(`**${r.noTestList}**`, '');
   L.push("## Last period's decisions", '');
   L.push('| ID | Title | Status (proposed) | Evidence |', '| --- | --- | --- | --- |');
   for (const x of r.items) {
-    L.push(`| ${x.id}${x.inComment ? '*' : ''} | ${cell(x.title)} | ${x.status} | ${cell(evidence(x))} |`);
+    L.push(
+      `| ${x.id}${x.inComment ? '*' : ''} | ${cell(x.title)} | ${x.status} | ${cell(evidence(x))} |`,
+    );
   }
-  L.push('', 'Proposed from counts of quotes, for the reviewer to confirm: **verified** (on a build with the fix, the expected event was there, or the scenario ran without the symptom), **recurred** (the symptom on a build with the fix, or the expected event missing where it should be), **not exercised** (no build with the fix reached it); **(test runs only)**: every quote it rests on is a test run, so no quote by an agent has shown it yet. A build contains a fix when its commit descends from the fix\'s merge commit, else when its version is at least the first release after it.');
-  if (r.items.some((x) => x.named)) L.push('', 'A free-text signature is not judged: whether it describes the fix or the symptom is yours to read. The counts of the events it names in backticks are information only; write it as `expect …` or `symptom …` to have it judged.');
-  if (r.items.some((x) => x.inComment)) L.push('', '`*`: the line is only in a comment. The issue body is the ledger: move it there.');
+  L.push(
+    '',
+    "Proposed from counts of quotes, for the reviewer to confirm: **verified** (on a build with the fix, the expected event was there, or the scenario ran without the symptom), **recurred** (the symptom on a build with the fix, or the expected event missing where it should be), **not exercised** (no build with the fix reached it); **(test runs only)**: every quote it rests on is a test run, so no quote by an agent has shown it yet. A build contains a fix when its commit descends from the fix's merge commit, else when its version is at least the first release after it.",
+  );
+  if (r.items.some((x) => x.named))
+    L.push(
+      '',
+      'A free-text signature is not judged: whether it describes the fix or the symptom is yours to read. The counts of the events it names in backticks are information only; write it as `expect …` or `symptom …` to have it judged.',
+    );
+  if (r.items.some((x) => x.inComment))
+    L.push('', '`*`: the line is only in a comment. The issue body is the ledger: move it there.');
   const w = r.weekly;
   L.push('', '## Weekly numbers', '');
-  L.push(`| Number | This period (${n(w.quotes, 'quote')}) | ${cell(w.column)}${w.prevQuotes != null ? ` (${n(w.prevQuotes, 'quote')})` : ''} | Trend |`, '| --- | --- | --- | --- |');
-  for (const row of w.rows) L.push(`| ${row.label} | ${cell(row.now)} | ${cell(row.before)} | ${row.trend} |`);
-  L.push('', w.enough ? 'Trend: this period against the ledger\'s.' : `No trend called: a period has fewer than ${MIN_TREND_QUOTES} quotes.`);
-  for (const x of w.redefined ?? []) L.push('', `**${x.name}: two definitions.** ${cell(w.column)}'s number was counted before the change (${x.change}); this period's follows it, so no trend is called.`);
-  L.push('', '## Builds this period', '', '| Build | Quotes | Merged fixes it contains |', '| --- | --- | --- |');
+  L.push(
+    `| Number | This period (${n(w.quotes, 'quote')}) | ${cell(w.column)}${w.prevQuotes != null ? ` (${n(w.prevQuotes, 'quote')})` : ''} | Trend |`,
+    '| --- | --- | --- | --- |',
+  );
+  for (const row of w.rows)
+    L.push(`| ${row.label} | ${cell(row.now)} | ${cell(row.before)} | ${row.trend} |`);
+  L.push(
+    '',
+    w.enough
+      ? "Trend: this period against the ledger's."
+      : `No trend called: a period has fewer than ${MIN_TREND_QUOTES} quotes.`,
+  );
+  for (const x of w.redefined ?? [])
+    L.push(
+      '',
+      `**${x.name}: two definitions.** ${cell(w.column)}'s number was counted before the change (${x.change}); this period's follows it, so no trend is called.`,
+    );
+  L.push(
+    '',
+    '## Builds this period',
+    '',
+    '| Build | Quotes | Merged fixes it contains |',
+    '| --- | --- | --- |',
+  );
   for (const b of r.builds) L.push(`| ${b.name} | ${b.quotes} | ${cell(b.fixes)} |`);
   if (r.notes?.length) L.push('', '## Notes', '', ...r.notes.map((x) => `- ${x}`));
   return `${L.join('\n')}\n`;

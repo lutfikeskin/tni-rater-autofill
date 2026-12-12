@@ -68,6 +68,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `785c67d9` | Share saved decisions and offline form components | 88,634 | 651,769 | 88,485 | 650,510 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `6bbd623f` | Separate counted offline sheet styles, draft, editor and table | 88,668 | 654,764 | 88,519 | 653,505 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `73e523e8` | Consolidate warehouse profile fields and SQL declarations | 88,639 | 654,684 | 88,490 | 653,425 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `7984730f` | Separate schema and row conversion from database writing | 88,643 | 654,721 | 88,494 | 653,462 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -434,6 +435,12 @@ Checked all 13 tables, three views and 117 SQL statements against `2e7fb877`. Co
 ### Warehouse modules
 
 `scripts/lib/warehouse.mjs` writes the file and preserves the public imports. `warehouse/schema.mjs` owns the ordered table definitions, views and SQL. `warehouse/rows.mjs` uses those definitions to convert events. The split retained every public name and arity and repeated the 201-batch comparison with identical results and median time changes of −0.28% for derived rows and +1.76% for event rows. All nine warehouse tests passed in the isolated checkout.
+
+### Ledger evidence and counts
+
+Use the server event schema directly, including the same agent-default fields. Count distinct builds and distinct sessions in two sets. The report never needed a separate set of sessions per build. Count test-only activity from the two existing sets, and share evidence text and decision construction. Preserve build order, the unknown-build category and the distinction between a symptom and a missing expected event. Keep the ledger's version semantics separate from the signals report. Restore typechecking, including the sum selector and the optional issue date.
+
+All 25 ledger tests passed. Compared 653 results to `2e7fb877` including 144 version pairs, past and current weekly metrics, 480 combinations of evidence and test cohorts and four complete Markdown strings. All matched, including serialized field order. The median for 75 item judgments on 800 events fell 8.10% across 21 alternating pairs.
 
 ## Earlier goal
 
