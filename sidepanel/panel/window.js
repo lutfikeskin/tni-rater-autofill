@@ -45,7 +45,12 @@ function dock() {
   if (state.filling) { windowProblem('Wait for the answers going in to finish, then try again.'); return; }
   if (!Number.isInteger(windowId)) { windowProblem('Click into the quote’s Chrome window, then try again.'); return; }
   windowProblem(null);
-  chrome.sidePanel.open({ windowId }).then(() => setTimeout(() => { if (!state.closing) closeSelf(); }, 5000),
+  // The fallback belongs to the popup that opened the side panel.
+  const { windows } = chrome;
+  chrome.sidePanel.open({ windowId }).then(
+    () => setTimeout(() => {
+      if (!state.closing) closeSelf(windows);
+    }, 5000),
     () => windowProblem('The side panel couldn’t open here. Use the extension’s icon in the toolbar.'));
 }
 
@@ -110,10 +115,10 @@ function takeOver(msg) {
 
 // Closes this copy of the panel: its own window, the tab it was opened in (a harness opens it as a
 // page), or Chrome's side panel (sidePanel.close from Chrome 141; before it, the page closes itself).
-async function closeSelf() {
-  const mine = await chrome.windows.getCurrent().catch(() => null);
+async function closeSelf(windows = chrome.windows) {
+  const mine = await windows.getCurrent().catch(() => null);
   if (popped) {
-    if (mine) chrome.windows.remove(mine.id).catch(() => {});
+    if (mine) windows.remove(mine.id).catch(() => {});
     return;
   }
   const tab = await chrome.tabs.getCurrent().catch(() => null);
