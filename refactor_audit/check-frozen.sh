@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the original files, approved test changes and two issue checklist lines.
+# Verify the original files, approved test changes, the panel loader and the two issue checklist lines.
 set -euo pipefail
 source_commit=98ca1566c75a7e1e749d5dcff8f50d5ff27fe975
 replacement_commit=157175d48c240db7ecc09c7a8d450619e959e48f
@@ -15,7 +15,8 @@ mocks=(scripts/amwins-mock.mjs scripts/geico-mock.mjs scripts/geico-pa-mock.mjs
        scripts/intake-mocks.mjs scripts/luna-mock.mjs scripts/progressive-pa-mock.mjs)
 carrier_tests=(test/provenance.test.mjs test/package.test.mjs)
 template=.github/ISSUE_TEMPLATE/new-carrier.md
-approved=("$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
+panel_loader=test/panel-source.mjs
+approved=("$panel_loader" "$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
 frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization')
 for file in "${approved[@]}"; do
   original=$(git show "$source_commit:$file" | shasum -a 256 | cut -d ' ' -f 1)
@@ -30,6 +31,13 @@ git diff --exit-code --stat "$replacement_commit" -- refactor_audit/test-discove
 git diff --exit-code --stat --no-renames --diff-filter=DMRTUXB "$replacement_commit" -- tests/replacement
 git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
   "$source_commit" -- "${configs[@]}" | diff -u refactor_audit/test-discovery.patch -
+# Keep the original helper and case inventory anchored. Only the reviewed insertion
+# may differ from the baseline, both as a patch and in the resulting file bytes.
+git diff --exit-code --stat 4aea3557cacbd8c2946dd02f56a4776c44a09142 -- \
+  refactor_audit/panel-source.patch refactor_audit/test_mapping_panel.md refactor_audit/panel-source-cases.tsv
+echo "b6ddc0a623b7eae456b8ba81eb2b2c47ebd68bf911f2aa22bffcdd27626adb65  $panel_loader" | shasum -a 256 -c --quiet
+git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
+  "$source_commit" -- "$panel_loader" | diff -u refactor_audit/panel-source.patch -
 # The checklist still has its original hash in the manifest. Only lines 22 and 23 changed.
 echo "e62d9bf95ec90d95ec42ab7e404f44c8886ac452a147bbd1b915aeb39fc2ec24  $template" | shasum -a 256 -c --quiet
 git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \

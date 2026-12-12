@@ -120,6 +120,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `00f29962` | Separate control center web tabs with shared snapshot and navigation | 89,193 | 657,597 | 89,044 | 656,338 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `7b572f44` | Share native input listeners and assistant switch rows | 89,173 | 657,470 | 89,024 | 656,211 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `8d7f8443` | Separate Settings controls and recording footer | 89,183 | 657,544 | 89,034 | 656,285 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `2fc287c5` | Share fixture parsing and whole-token privacy matching | 89,170 | 657,568 | 89,021 | 656,309 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -836,6 +837,13 @@ so the comparison is against the original command's output and status 1.
 No private capture or live carrier was used. The first temporary invocation
 used a symlinked path that bypassed the CLI's entry guard. Canonical paths
 were used for both sides of the reported comparison.
+
+The maintainer then approved this exact insertion and its hash audit. Applied
+the 23 lines without deletions to `test/panel-source.mjs`. The loader still
+produced the same 21 paths and joined contents before the first panel split.
+The freeze check verifies the original manifest entry, compares the actual diff
+with the reviewed patch, checks the new hash and pins the patch, mapping and
+625-case inventory to `4aea3557`. No test case or assertion changed.
 
 ## Earlier goal
 
