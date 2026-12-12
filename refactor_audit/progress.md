@@ -50,6 +50,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `91ff5420` | Separate Luna workflows. Fresh package passed 109 Luna checks | 88,694 | 652,116 | 88,545 | 650,857 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `68abbd9f` | Separate usage summaries, matching and validation | 88,712 | 652,221 | 88,563 | 650,962 | 2,981 passed, frozen check, types and lint passed. Additional skill drift check flagged the comment review guidance for src/usage.js. |
 | `837f5692` | Update fingerprint documentation | 88,712 | 652,221 | 88,563 | 650,962 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `ab2d0297` | Shared answer reconstruction and learner decisions | 88,680 | 651,811 | 88,531 | 650,552 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
