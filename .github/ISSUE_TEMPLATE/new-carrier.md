@@ -19,8 +19,8 @@ vehicle types, driver and vehicle counts, coverages, known exceptions.
 
 - [ ] Step 1: the module `src/carriers/<carrier>.js`, registered in `src/carriers.js`
 - [ ] Step 1: its hosts in `manifest.json` (`test/consistency.test.mjs` checks them), `autoFillUrl` and `layoutUrl` kept to the quote's own pages
-- [ ] Step 1: the module, and every module it imports, in `RULE_FILES` in `src/usage.js` (`test/usage.test.mjs` checks them)
-- [ ] Step 1: the carrier in `test/provenance.test.mjs`, and any new carrier option declared in `types.js`
+- [ ] Step 1: the module, and every module it imports, in `RULE_FILES` in `src/usage/rules.js` (re-exported by `src/usage.js`) (`test/usage.test.mjs` checks them)
+- [ ] Step 1: field exceptions in `tests/replacement/carriers/schema-exceptions.js` checked by `tests/replacement/carriers/provenance.test.js`, carrier behavior in `test/provenance.test.mjs`, and new carrier options in `types.js`
 - [ ] Step 1: its name in `server/dashboard.mjs`, its choices in `src/agent-defaults/registry.js`, and its same-carrier words in `src/util.js`, its synthetic-intake runs in `scripts/intake-mocks.mjs` and a `mock:<carrier>` command, or the reason it has none in `test/new-carrier.test.mjs` (`LEFT_OUT`)
 - [ ] Step 6: `premiumPages`, the page or step where it quotes its premium (read by `src/premium.js`), or the reason it has none yet in `test/new-carrier.test.mjs` (`LEFT_OUT`)
 - [ ] Step 2: generic label rules on or off (`useGenericRules`), decided; a `standard` rule only for an answer TNI has recorded (a `standard` entry in `src/ai/rulebook/`)

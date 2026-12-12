@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the original files and the two approved changes to the test suite.
+# Verify the original files, approved test changes and two issue checklist lines.
 set -euo pipefail
 source_commit=98ca1566c75a7e1e749d5dcff8f50d5ff27fe975
 replacement_commit=157175d48c240db7ecc09c7a8d450619e959e48f
@@ -14,7 +14,8 @@ revised=(test/assistant-name.test.mjs test/fill-watch.test.mjs test/kept-work.te
 mocks=(scripts/amwins-mock.mjs scripts/geico-mock.mjs scripts/geico-pa-mock.mjs
        scripts/intake-mocks.mjs scripts/luna-mock.mjs scripts/progressive-pa-mock.mjs)
 carrier_tests=(test/provenance.test.mjs test/package.test.mjs)
-approved=("${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
+template=.github/ISSUE_TEMPLATE/new-carrier.md
+approved=("$template" "${carrier_tests[@]}" "${configs[@]}" "${revised[@]}" "$retired")
 frozen=(test tsconfig.json .oxlintrc.json package.json .github ':!test/characterization')
 for file in "${approved[@]}"; do
   original=$(git show "$source_commit:$file" | shasum -a 256 | cut -d ' ' -f 1)
@@ -29,6 +30,10 @@ git diff --exit-code --stat "$replacement_commit" -- refactor_audit/test-discove
 git diff --exit-code --stat --no-renames --diff-filter=DMRTUXB "$replacement_commit" -- tests/replacement
 git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
   "$source_commit" -- "${configs[@]}" | diff -u refactor_audit/test-discovery.patch -
+# The checklist still has its original hash in the manifest. Only lines 22 and 23 changed.
+echo "e62d9bf95ec90d95ec42ab7e404f44c8886ac452a147bbd1b915aeb39fc2ec24  $template" | shasum -a 256 -c --quiet
+git diff --no-color --no-ext-diff --no-textconv --full-index --unified=0 --src-prefix=a/ --dst-prefix=b/ \
+  "$source_commit" -- "$template" | diff -u refactor_audit/new-carrier-checklist.patch -
 git diff --exit-code --stat "$mapping_commit" -- refactor_audit/test_mapping.md
 git diff --exit-code --stat "$retirement_commit" -- refactor_audit/retirements.tsv \
   refactor_audit/retained-hashes.sha256 "${revised[@]}" "$retired"
@@ -57,4 +62,6 @@ git diff --exit-code --stat 4e2f2b321aa13b35b2108b1b1e759c40e56ed968 -- refactor
 git show "$source_commit:test/provenance.test.mjs" | sed '9d;11,12d;112,276d' | cmp - test/provenance.test.mjs
 git show "$source_commit:test/package.test.mjs" | sed '187,190d' | cmp - test/package.test.mjs
 shasum -a 256 -c --quiet refactor_audit/carrier-retained.sha256
+git diff --exit-code --stat f923499111e0f0464c483d9110fba65a4f2435ff -- \
+  tests/replacement/rule-modules.test.js refactor_audit/module-checks.sha256
 shasum -a 256 -c --quiet refactor_audit/module-checks.sha256

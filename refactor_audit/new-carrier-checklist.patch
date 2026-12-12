@@ -1,0 +1,9 @@
+diff --git a/.github/ISSUE_TEMPLATE/new-carrier.md b/.github/ISSUE_TEMPLATE/new-carrier.md
+index 277d092f60aea7b0e4dd2a3480ad975e32cf385b..69e94822db7fd915f0dd4b49576489bb74aae107 100644
+--- a/.github/ISSUE_TEMPLATE/new-carrier.md
++++ b/.github/ISSUE_TEMPLATE/new-carrier.md
+@@ -22,2 +22,2 @@ vehicle types, driver and vehicle counts, coverages, known exceptions.
+-- [ ] Step 1: the module, and every module it imports, in `RULE_FILES` in `src/usage.js` (`test/usage.test.mjs` checks them)
+-- [ ] Step 1: the carrier in `test/provenance.test.mjs`, and any new carrier option declared in `types.js`
++- [ ] Step 1: the module, and every module it imports, in `RULE_FILES` in `src/usage/rules.js` (re-exported by `src/usage.js`) (`test/usage.test.mjs` checks them)
++- [ ] Step 1: field exceptions in `tests/replacement/carriers/schema-exceptions.js` checked by `tests/replacement/carriers/provenance.test.js`, carrier behavior in `test/provenance.test.mjs`, and new carrier options in `types.js`

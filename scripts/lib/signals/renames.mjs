@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { carrierRuleModules } from '../../../src/usage.js';
+import { carrierRuleModules } from '../../../src/usage/rules.js';
 import { receivedAt } from '../daily.mjs';
 import { isRenameShape } from '../../../src/kit/rename-shape.js';
 import { pageOf } from './keys.mjs';

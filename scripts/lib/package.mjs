@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { RULE_CARRIERS, RULE_FILES, carrierRuleFiles } from '../../src/usage.js';
+import { RULE_CARRIERS, RULE_FILES, carrierRuleFiles } from '../../src/usage/rules.js';
 import { rulesHash } from './rules-fingerprint.mjs';
 import { execFileSync } from 'node:child_process';
 
@@ -149,7 +149,7 @@ export function provenancePlugin(stamp) {
 }
 
 // Which rules a copy fills with (fill_run's `rules`): the fingerprint of the rule files
-// (rulesHash in scripts/lib/rules-fingerprint.mjs over src/usage.js RULE_FILES: their code, without
+// (rulesHash in scripts/lib/rules-fingerprint.mjs over src/usage/rules.js RULE_FILES: their code, without
 // comments or formatting), worked out by the panel's build from the files it bundles and stamped
 // into coordinator.js (audit 2026-11-07, QA-09). The panel used to fetch the files from its own
 // package as it started, and a failure left the fingerprint out without a word. Read as the
@@ -164,7 +164,7 @@ export function stampRules(text, hash) {
   return text.replace(RULES_PLACEHOLDER, `const RULES_VERSION = '${hash}';`);
 }
 export const rulesOf = (root) => rulesHash(RULE_FILES.map((f) => fs.readFileSync(path.join(root, f), 'utf8')), RULE_FILES);
-// Each carrier's own fingerprint (src/usage.js carrierRuleFiles; audit 2026-11-07, CARR-14), stamped
+// Each carrier's own fingerprint (src/usage/rules.js carrierRuleFiles; audit 2026-11-07, CARR-14), stamped
 // beside RULES_VERSION as { carrier id: fingerprint }.
 const CARRIER_RULES_PLACEHOLDER = 'const CARRIER_RULES = null;';
 export function stampCarrierRules(text, hashes) {

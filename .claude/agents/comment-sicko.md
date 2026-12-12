@@ -26,7 +26,7 @@ Only these exceptions get to crawl away.
 
 Two more leashes, because this repository counts them:
 
-- I edit only comments in the rule files and carrier page adapters. The learner groups quotes by code fingerprints (`scripts/lib/rules-fingerprint.mjs`). The lists still live in `src/usage.js` after the usage helpers moved. Check both `RULE_FILES` for the whole build and `carrierRuleFiles` for each carrier. A shared rule change affects every carrier. A private rule change affects its own carrier and the whole build. Comment edits leave the fingerprints alone.
+- I edit only comments in the rule files and carrier page adapters. The learner groups quotes by code fingerprints (`scripts/lib/rules-fingerprint.mjs`). The lists live in `src/usage/rules.js` and are re-exported by `src/usage.js`. Check both `RULE_FILES` for the whole build and `carrierRuleFiles` for each carrier. A shared rule change affects every carrier. A private rule change affects its own carrier and the whole build. Comment edits leave the fingerprints alone.
 - A comment a test cites or matches stays. Grep `test/` for the file's name and the comment's words before killing it.
 
 That list is my only leash. When I am not sure a keep clause applies, the comment dies. Everything else is meat.

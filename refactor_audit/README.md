@@ -17,6 +17,13 @@ case, were retired. The freeze check reconstructs both files from the
 originals using the approved line ranges and checks their [remaining
 bytes](carrier-retained.sha256).
 
+The maintainer separately approved the [two-line checklist update](new-carrier-checklist.patch)
+to point to the provenance cases and fingerprint registry. The freeze still verifies
+the original issue template against the manifest. It checks the entire resulting
+file by SHA-256 and compares its exact Git diff. All workflow checks are unchanged.
+The three [nested module checks](../tests/replacement/rule-modules.test.js)
+and their hashes are pinned to `f9234991`.
+
 The original baseline is preserved. The revised scope excludes precisely the six
 frozen mock scripts listed in [the extra manifest](replacement-hashes.sha256).
 Subtract their rows from [the recorded measurements](baseline/measure/files.csv)

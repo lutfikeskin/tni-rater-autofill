@@ -59,6 +59,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `f9234991` | Freeze nested rule checks and weekly report link coverage | 88,521 | 650,797 | 88,372 | 649,538 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `fc5e74b4` | Split both personal-auto carriers into ordered steps | 88,643 | 651,360 | 88,494 | 650,101 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `4aae9b69` | Share AmWINS question patterns and standard choices | 88,541 | 650,940 | 88,392 | 649,681 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `1c68b9cd` | Separate AmWINS rule groups, disclosures and row binding | 88,589 | 651,283 | 88,440 | 650,024 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -373,6 +374,12 @@ In an isolated copy, the fixed measurement fell from 1,362 to 1,260 lines and 8,
 The old entry retains the quote flow, actions, stop conditions and rule order. Applicant, filings, insurance, drivers, vehicles, coverages and underwriting each own their questions. Disclosure builds the agent's text. Business supplies shared evidence, rows handles repeated selectors and VIN matching, and standard-no constructs only fixed No decisions. Both special vehicle selectors are normalized before choosing their panel. Every original TNI note remains with the implementation. Dated references also identify the relevant steps at the entry point.
 
 The comparison against the original covered 189 rules, 181 plans and 720 row selector and amount cases. No differences. Median plan time changed by −3.60% on the paired batches. Only the global and AmWINS fingerprints changed. Typecheck, lint, 364 targeted Node tests and 22 Vitest cases passed.
+
+### Fingerprint registry and approved issue checklist
+
+The maintainer approved updating lines 22 and 23 of `.github/ISSUE_TEMPLATE/new-carrier.md`. The [exact diff](new-carrier-checklist.patch) points to the registry and provenance files. The previous constraint on moving this registry is resolved. The baseline manifest remains unchanged. The freeze check verifies the original hash from Git, the exact two-line change and the new hash. Every other path under `.github` remains frozen. It also anchors the three supplemental tests and their manifest to `f9234991`.
+
+`src/usage/rules.js` now owns file order and private carrier membership. The package and weekly reporter import it directly. `src/usage.js` re-exports the four names and retains its event declarations. Both global and per-carrier fingerprints matched the previous tree. Compared all 30 usage exports and function arities. Pre-commit checks in the Git checkout passed all 128 targeted Node cases and 21 Vitest cases, including the two Git checks unavailable in a source archive. Typecheck and lint passed.
 
 ## Earlier goal
 
