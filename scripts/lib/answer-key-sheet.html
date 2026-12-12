@@ -137,11 +137,24 @@ const sectionOf = (q) => ({ standard: 'A', mapping: 'B', derived: 'B' }[q.group]
 // reviewer changed or typed the answer; one confirmed without that is `proposed` in the key.
 let D;
 let extra;
+function proposal(row) {
+  return { ...clone(row.proposal), confirmed: false, edited: false };
+}
+function confirmed(entry) {
+  return {
+    answer: clone(entry.answer),
+    confirmed: true,
+    edited: !entry.proposed,
+    proposed: !!entry.proposed,
+    by: entry.by,
+    date: entry.date,
+  };
+}
 function fresh() {
   D = { q: {}, c: {} };
   extra = { questions: {}, quotes: {} };
-  for (const q of M.questions) D.q[q.id] = { ...clone(q.proposal), confirmed: false, edited: false };
-  for (const c of M.cells) D.c[c.id] = { ...clone(c.proposal), confirmed: false, edited: false };
+  for (const q of M.questions) D.q[q.id] = proposal(q);
+  for (const c of M.cells) D.c[c.id] = proposal(c);
 }
 // A key's entries onto this sheet's rows, by question and by quote; the rest kept as they are.
 function applyKey(key) {
@@ -150,14 +163,14 @@ function applyKey(key) {
   for (const [id, e] of Object.entries(key.questions ?? {})) {
     n++;
     if (!D.q[id]) { extra.questions[id] = e; continue; }
-    D.q[id] = { answer: clone(e.answer), states: e.states ?? undefined, listed: !!e.listed, confirmed: true, edited: !e.proposed, proposed: !!e.proposed, by: e.by, date: e.date };
+    D.q[id] = { ...confirmed(e), states: e.states ?? undefined, listed: !!e.listed };
   }
   for (const [intake, cells] of Object.entries(key.quotes ?? {})) {
     for (const [cell, e] of Object.entries(cells ?? {})) {
       n++;
       const id = `${intake}|${cell}`;
       if (!D.c[id]) { (extra.quotes[intake] ??= {})[cell] = e; continue; }
-      D.c[id] = { answer: clone(e.answer), confirmed: true, edited: !e.proposed, proposed: !!e.proposed, frozen: !!e.listed, by: e.by, date: e.date };
+      D.c[id] = { ...confirmed(e), frozen: !!e.listed };
     }
     if (!M.intakes.some((i) => i.id === intake)) extra.quotes[intake] ??= {};
   }
@@ -184,6 +197,17 @@ function stamp(d, quiet = false) {
   return true;
 }
 
+function decision(d, answer, listed, states = null) {
+  return {
+    answer,
+    ...(states?.length ? { states } : {}),
+    ...(listed ? { listed: true } : {}),
+    ...(d.proposed ? { proposed: true } : {}),
+    by: d.by,
+    date: d.date,
+  };
+}
+
 function buildKey() {
   const key = { kind: 'tni-answer-key', version: 1, saved: new Date().toISOString(), questions: clone(extra.questions), quotes: clone(extra.quotes) };
   for (const i of M.intakes) key.quotes[i.id] ??= {};
@@ -192,22 +216,24 @@ function buildKey() {
     if (!d.confirmed) continue;
     const kind = kindOf(d.answer);
     key.questions[q.id] = {
-      answer: d.answer, ...(kind === 'value' && d.states?.length ? { states: d.states } : {}), ...(d.listed ? { listed: true } : {}),
-      ...(d.proposed ? { proposed: true } : {}), by: d.by, date: d.date, carrier: q.carrier, page: q.page + (q.step ? ` › ${q.step}` : ''), label: q.label,
+      ...decision(d, d.answer, d.listed, kind === 'value' ? d.states : null),
+      carrier: q.carrier,
+      page: q.page + (q.step ? ` › ${q.step}` : ''),
+      label: q.label,
     };
     // A rule's answers confirmed as listed: each quote's becomes its entry (unless decided apart).
     if (d.listed) {
       for (const id of q.cells) {
         const c = C.get(id);
         if (D.c[id].confirmed || !c.frozen) continue;
-        key.quotes[c.intake][c.cell] = { answer: c.frozen, listed: true, ...(d.proposed ? { proposed: true } : {}), by: d.by, date: d.date };
+        key.quotes[c.intake][c.cell] = decision(d, c.frozen, true);
       }
     }
   }
   for (const c of M.cells) {
     const d = D.c[c.id];
     if (!d.confirmed) continue;
-    key.quotes[c.intake][c.cell] = { answer: d.answer, ...(d.frozen ? { listed: true } : {}), ...(d.proposed ? { proposed: true } : {}), by: d.by, date: d.date };
+    key.quotes[c.intake][c.cell] = decision(d, d.answer, d.frozen);
   }
   return key;
 }
@@ -248,16 +274,16 @@ function editor(d, { question = null, cell = null }) {
     d.listed = k === 'listed';
     d.states = question && k === 'value' ? states.value.split(/[\s,]+/).map((s) => s.trim().toUpperCase()).filter((s) => /^[A-Z]{2}$/.test(s)) : undefined;
     // Leaving "as listed" drops the quote entries it froze.
-    if (question && wasListed && !d.listed) for (const id of question.cells) if (D.c[id].frozen) D.c[id] = { ...clone(C.get(id).proposal), confirmed: false, edited: false };
+    if (question && wasListed && !d.listed) for (const id of question.cells) if (D.c[id].frozen) D.c[id] = proposal(C.get(id));
     d.edited = true;
     if (!stamp(d)) return;
-    keep(); render();
+    refresh();
   };
   sel.addEventListener('change', () => { show(); if (!['value', 'fromIntake'].includes(sel.value)) change(); });
   for (const i of [val, path, states]) i.addEventListener('change', change);
   confirm.addEventListener('change', () => {
     if (confirm.checked) { if (!stamp(d)) { confirm.checked = false; return; } } else { d.confirmed = false; }
-    keep(); render();
+    refresh();
   });
   box.append(sel, val, path, states);
   if (options.length) box.append(el('datalist', { id: listId }, options.map((o) => el('option', { value: o }))));
@@ -282,17 +308,25 @@ function quoteTable(q, open) {
   return el('details', { open }, el('summary', {}, `${cells.length} answer${cells.length === 1 ? '' : 's'} in ${q.quotes} quote${q.quotes === 1 ? '' : 's'}`), t);
 }
 
+function questionText(q, showRemaining) {
+  const label = el('div', { class: 'q' }, q.label || el('span', { class: 'empty' }, '(no text)'));
+  if (!q.options?.length) return [label];
+  const more = showRemaining && q.options.length > 14 ? ` · … ${q.options.length - 14} more` : '';
+  return [label, el('div', { class: 'opts' }, `Options: ${q.options.slice(0, 14).join(' · ')}${more}`)];
+}
+function fact(label, ...values) {
+  return el('div', {}, el('span', { class: 'k' }, label), ...values);
+}
+
 function questionRow(q) {
   const d = D.q[q.id];
-  const opts = q.options?.length ? el('div', { class: 'opts' }, `Options: ${q.options.slice(0, 14).join(' · ')}${q.options.length > 14 ? ` · … ${q.options.length - 14} more` : ''}`) : null;
   return el('div', { class: `row${d.confirmed ? ' confirmed' : ''}`, 'data-q': q.id },
     el('div', {},
       el('div', { class: 'where' }, where(q), ` · ${q.kind ?? '?'}${q.rule ? ` · rule ${q.rule}` : ''}`),
-      el('div', { class: 'q' }, q.label || el('span', { class: 'empty' }, '(no text)')),
-      opts,
+      ...questionText(q, true),
       el('div', { class: 'facts' },
-        el('div', {}, el('span', { class: 'k' }, 'Today\'s rules: '), chips(q.today)),
-        el('div', {}, el('span', { class: 'k' }, 'Agents\' final answers: '), chips(q.agents))),
+        fact('Today\'s rules: ', chips(q.today)),
+        fact('Agents\' final answers: ', chips(q.agents))),
       q.choose ? chooser(q, d) : null,
       quoteTable(q, q.group === 'mapping' || q.group === 'derived')),
     editor(d, { question: q }));
@@ -300,7 +334,7 @@ function questionRow(q) {
 
 // A standard the agents answered otherwise: no answer is preselected; one click takes either.
 function chooser(q, d) {
-  const take = (value) => () => { d.answer = { value }; d.listed = false; d.edited = true; if (stamp(d)) { keep(); render(); } };
+  const take = (value) => () => { d.answer = { value }; d.listed = false; d.edited = true; if (stamp(d)) { refresh(); } };
   const picks = [[q.choose.rules, 'today\'s rules'], ...q.choose.agents.filter((a) => a.text !== 'other typed text').map((a) => [a.text, `agents, ${a.n} quote${a.n === 1 ? '' : 's'}`])];
   return el('div', { class: 'why' }, 'Agents answered otherwise: choose. ',
     picks.map(([value, who]) => el('button', { type: 'button', onclick: take(value) }, `"${value}" (${who})`)), ' ',
@@ -314,18 +348,24 @@ function cellRow(c) {
   return el('div', { class: `row attention${d.confirmed ? ' confirmed' : ''}`, 'data-c': c.id },
     el('div', {},
       el('div', { class: 'where' }, where(q), ' · ', el('b', {}, quoteName(c))),
-      el('div', { class: 'q' }, q.label || el('span', { class: 'empty' }, '(no text)')),
-      q.options?.length ? el('div', { class: 'opts' }, `Options: ${q.options.slice(0, 14).join(' · ')}`) : null,
+      ...questionText(q, false),
       c.attention.length ? el('div', { class: 'why' }, `Here because: ${c.attention.join('; ')}.`) : null,
       el('div', { class: 'facts' },
-        el('div', {}, el('span', { class: 'k' }, 'Today\'s rules: '), c.today.text ?? '', c.today.source ? ` (${c.today.source})` : ''),
-        el('div', {}, el('span', { class: 'k' }, 'Agent\'s final answer: '), c.agent ?? '—'),
-        el('div', {}, el('span', { class: 'k' }, 'Intake: '), c.values.length ? c.values.map(([p, v]) => `${p} = ${v}`).join(' · ') : '—'),
-        el('div', {}, el('span', { class: 'k' }, 'The question\'s row: '), `${summaryOf(qd)}${qd.confirmed ? '' : ' (proposal)'}`))),
+        fact('Today\'s rules: ', c.today.text ?? '', c.today.source ? ` (${c.today.source})` : ''),
+        fact('Agent\'s final answer: ', c.agent ?? '—'),
+        fact('Intake: ', c.values.length ? c.values.map(([p, v]) => `${p} = ${v}`).join(' · ') : '—'),
+        fact('The question\'s row: ', `${summaryOf(qd)}${qd.confirmed ? '' : ' (proposal)'}`))),
     editor(d, { cell: c }));
 }
 
+function refresh() {
+  keep();
+  render();
+}
 const hideDone = document.getElementById('hideDone');
+function perQuote(d) {
+  return kindOf(d.answer) === 'perQuote' && !d.listed;
+}
 function render() {
   const sections = { A: [], B: [], C1: [], C2: [] };
   const count = { A: [0, 0], B: [0, 0], C: [0, 0] };
@@ -336,8 +376,7 @@ function render() {
   }
   for (const c of M.cells) {
     const qd = D.q[c.question];
-    const perQuote = kindOf(qd.answer) === 'perQuote' && !qd.listed;
-    if (!c.attention.length && !perQuote) continue;
+    if (!c.attention.length && !perQuote(qd)) continue;
     count.C[1]++; if (D.c[c.id].confirmed) count.C[0]++;
     if (!(hideDone.checked && D.c[c.id].confirmed)) sections.C2.push(cellRow(c));
   }
@@ -360,9 +399,9 @@ function confirmSection(s) {
   for (const q of M.questions) if (sectionOf(q) === 'C' && !D.q[q.id].confirmed && stamp(D.q[q.id], true)) n++;
   for (const c of M.cells) {
     const qd = D.q[c.question];
-    if (!c.attention.length && kindOf(qd.answer) === 'perQuote' && !qd.listed && !D.c[c.id].confirmed && stamp(D.c[c.id], true)) n++;
+    if (!c.attention.length && perQuote(qd) && !D.c[c.id].confirmed && stamp(D.c[c.id], true)) n++;
   }
-  keep(); render();
+  refresh();
   const waiting = M.cells.filter((c) => c.attention.length && !D.c[c.id].confirmed).length;
   if (waiting) alert(`${n} confirmed. ${waiting} flagged row${waiting === 1 ? '' : 's'} still need${waiting === 1 ? 's' : ''} your own decision.`);
 }

@@ -64,6 +64,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `7b52b7e2` | Share GEICO coverage choices and equipment calculations | 88,507 | 650,971 | 88,358 | 649,712 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `2e7fb877` | Split commercial GEICO into quote steps and coverage modules | 88,649 | 651,842 | 88,500 | 650,583 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `3a07a0fe` | Share report totals and type the answer-key replay rows | 88,637 | 651,709 | 88,488 | 650,450 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `cbae4a78` | Separate key validation and scoring from sheet preparation | 88,656 | 651,803 | 88,507 | 650,544 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -406,6 +407,12 @@ Against `2e7fb877`, compared exported names and arities, replay results includin
 ### Answer-key modules
 
 The old import path prepares the review sheet and re-exports the existing key API. `scripts/lib/key/entries.mjs` validates keys and resolves quote cells. `scripts/lib/key/score.mjs` depends on those entries for verdicts and score comparisons. All original runtime names and arities were present. The same 1,061-row comparison against `2e7fb877` passed, including the output bytes of both reports and the HTML. The three median timing changes were −2.14%, +6.52% and +1.48% respectively. This split adds import and re-export lines.
+
+### Simplify offline key review
+
+Share the proposal reset, loaded-answer metadata, saved-answer construction, question captions, fact rows and refresh path. The two option lists still treat overflow differently. A separately confirmed quote continues to override a listed answer, and state restrictions only accompany value answers.
+
+Compared two disposable Chromium contexts offline using the original sheet from `2e7fb877` and the revised one. Checked rendered text, dimensions, field values and local storage at eight stages (open, section C confirmation, individual edits, hiding confirmed rows, reload, save, load and invalid key). All matched, including three dialogs and a byte-identical 1,400-byte download under a fixed clock. The synthetic label containing script tags remained inert. All 19 answer-key tests passed before commit.
 
 ## Earlier goal
 
