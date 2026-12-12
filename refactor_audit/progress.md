@@ -98,6 +98,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `392ebc5d` | Share list storage and tab-record operations | 89,150 | 657,380 | 89,001 | 656,121 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `aca92f4c` | Share typed plan values and action scope indexing | 89,117 | 657,091 | 88,968 | 655,832 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `e1edbaf3` | Separate plan actions, evidence, typed values and redaction | 89,127 | 657,147 | 88,978 | 655,888 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `4aea3557` | Review only, map 625 panel cases and propose a loader patch | 89,127 | 657,147 | 88,978 | 655,888 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -604,6 +605,12 @@ The same 886 full comparisons and 12 callback and scope scenarios agreed, includ
 ### Proposed panel source loader
 
 [Review and results](test_mapping_panel.md) include the [23-line insertion](panel-source.patch) and [625 unchanged cases](panel-source-cases.tsv). The proposal has only been applied in disposable copies. The original clone passed 2,981 tests. In the current clone all mapped cases passed but the separate intake-switch failure branch timed out, for 3,000 of 3,001 overall. The diagnostic reproduced a stop wait extending beyond the simulated five seconds. The repository still uses the original helper and hashes.
+
+### Address vocabulary and comparisons
+
+Parsing, street matching and verified-address checks now share the common street types and directions. Parsing still accepts additional types and treats possible place names separately. ZIP display and warnings use the same trimmed input once. The confirmation branches keep the original messages, order and unit protections.
+
+A seeded comparison against the original checked all 11 public names and arities and deep-compared results for 6,000 generated inputs, including both street display modes, ambiguous cities, malformed ZIPs and verification verdicts. All matched. Over 21 alternating paired batches after five warmups, median parsing time changed +0.79%, merging −4.74% and street matching +1.48%. The two focused Node files passed all seven cases.
 
 ## Earlier goal
 
