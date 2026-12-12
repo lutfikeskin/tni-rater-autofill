@@ -11,6 +11,8 @@
 // request), the questions the page drew and how long after the last action, and per step where its
 // time went (filling, the fill's waits and their slack, the page's requests, the time without a fill).
 
+/** @import { TraceEvent, RecordingManifest } from '../../types.js' */
+import { tally } from './signals/keys.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -40,9 +42,11 @@ const clock = (ms) => {
   return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 };
 const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
-const quote = (s) => `"${String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)}"`;
+// Recorded words on one line: a line break in them would start Markdown of its own.
+const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+const quote = (s) => `"${oneLine(s).slice(0, 80)}"`;
 // A request's path as code, on one line: decoded, it can hold a line break or Markdown (review of PR #379).
-const codePath = (s) => `\`${String(s ?? '').replace(/\s+/g, ' ').replace(/`/g, "'").trim().slice(0, 120)}\``;
+const codePath = (s) => `\`${oneLine(s).replace(/`/g, "'").slice(0, 120)}\``;
 // Whose the kit's answer was (REC-14): a fill's (none said), an AI answer's or the agent's pick from
 // a row (the kit's `source`, from answer()'s `by`).
 const BY = { ai: 'the AI\'s answer went into', agent: 'your pick from the panel went into' };
@@ -103,8 +107,13 @@ const median = (xs) => {
   const s = [...xs].sort((a, b) => a - b);
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
 };
+const isAnswer = (e) => e.kind === 'kit' && e.what === 'answer';
+const isPress = (e) => e.kind === 'kit' && e.what === 'press';
+const isWait = (e) => e.kind === 'kit' && e.what === 'wait';
+const timedWait = (e) => isWait(e) && typeof e.start === 'number' && typeof e.ms === 'number';
+
 // An action the page may answer: anyone's click, key or change, or the fill's answer or press.
-const isAction = (e) => ['click', 'key', 'change'].includes(e.kind) || (e.kind === 'kit' && (e.what === 'answer' || e.what === 'press'));
+const isAction = (e) => ['click', 'key', 'change'].includes(e.kind) || (isAnswer(e) || isPress(e));
 
 /**
  * `npm run recording -- <zip or folder> [--out file.md]`: the source, and where the report goes
@@ -199,7 +208,7 @@ function actions(events) {
     } else if (e.kind === 'key') lines.push({ t: e.t, text: `pressed ${e.key}${e.mods ? ` with ${e.mods.join('+')}` : ''}${e.field ? ` in ${fieldName(e)}` : ''}` });
     // Once per tab: an older recording has one from each of its frames.
     else if (e.kind === 'visible' && (e.frame ?? 0) === 0) lines.push({ t: e.t, text: `the tab became ${e.state}` });
-    else if (e.kind === 'kit' && e.what === 'answer') {
+    else if (isAnswer(e)) {
       const timing = e.timing ?? null;
       // The wait after it, with how it ended and its slack when the recording has its event.
       const w = e.answerWait;
@@ -207,11 +216,11 @@ function actions(events) {
       const after = [timing?.settleMs ? `then waited ${secs(timing.settleMs)} for the page${how}` : '', timing?.ajax ? many(timing.ajax, 'request') : '',
         timing?.revealed ? `it drew ${timing.revealed}` : '', timing?.removed ? `took away ${timing.removed}` : ''].filter(Boolean).join(', ');
       lines.push({ t: e.start ?? e.t, text: `${(e.ok === false ? TRIED : BY)[e.source] ?? 'the extension answered'} ${fieldName(e)} in ${secs(e.applyMs ?? 0)}${after ? `, ${after}` : ''}${e.ok === false ? ` (${notTakenSaid(e.code)})` : ''}` });
-    } else if (e.kind === 'kit' && e.what === 'wait' && e.why !== 'answer') {
+    } else if (isWait(e) && e.why !== 'answer') {
       const slack = slackSaid(e);
       const unseen = e.slackTrace != null && e.slackTrace - e.slack >= 250 ? ` (the wait saw the page change or busy ${secs(e.slackTrace - e.slack)} after the trace's last change: not slack)` : '';
       lines.push({ t: e.start ?? e.t, text: `the extension waited ${secs(e.ms ?? 0)} ${WAITS[e.why] ?? 'for the page'} (quiet ${e.quietMs ?? '?'} ms${e.requests ? ' and its requests' : ''}): ${endedSaid(e)}${slack ? `; ${slack}` : ''}${unseen}` });
-    } else if (e.kind === 'kit' && e.what === 'press') lines.push({ t: e.t, text: `the extension pressed the ${quote(e.button?.text)} button` });
+    } else if (isPress(e)) lines.push({ t: e.t, text: `the extension pressed the ${quote(e.button?.text)} button` });
     else if (e.kind === 'burst' && (e.drawnCount || e.removed)) {
       const names = (e.drawn ?? []).map((d) => quote(d.label || d.key || 'a question')).join(', ');
       const more = e.drawnCount > (e.drawn?.length ?? 0) ? ', …' : '';
@@ -267,11 +276,11 @@ function stepTimes(ordered, told, end) {
     if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]);
     return out;
   }, []);
-  const waited = ordered.filter((e) => e.kind === 'kit' && e.what === 'wait' && typeof e.start === 'number' && typeof e.ms === 'number');
+  const waited = ordered.filter(timedWait);
   const waits = union(waited.map((e) => [e.start, e.start + e.ms]));
   const slacks = union(waited.map((e) => [e.start + e.ms - (e.slack ?? 0), e.start + e.ms]));
   const within = (list, a, b) => list.reduce((m, [from, to]) => m + overlap(from, to, a, b), 0);
-  const answers = ordered.filter((e) => e.kind === 'kit' && e.what === 'answer').map((e) => e.start ?? e.t);
+  const answers = ordered.filter(isAnswer).map((e) => e.start ?? e.t);
   const requests = ordered.filter((e) => e.kind === 'request');
   const all = { screen: 0, filling: 0, answers: 0, waiting: 0, slack: 0, requests: 0, requestMs: 0, failed: 0 };
   const rows = told.map(({ s, next, n }) => {
@@ -288,8 +297,8 @@ function stepTimes(ordered, told, end) {
 
 /**
  * **Where the time went**, per step and in all (stepTimes).
- * @param {any[]} ordered
- * @param {any[]} told
+ * @param {TraceEvent[]} ordered
+ * @param {{s: {start: number, page: string, step?: string|null}, next: number, n: number}[]} told
  * @param {number} end
  */
 function timeTable(ordered, told, end) {
@@ -331,7 +340,7 @@ function outcomes(ordered, t0) {
   }
   if (!runs.length) {
     for (const e of ends) {
-      const notTaken = ordered.filter((a) => a.kind === 'kit' && a.what === 'answer' && a.ok === false && a.frame === e.frame && (a.start ?? a.t) <= e.t && (a.start ?? a.t) >= (ordered.findLast((x) => x.kind === 'kit' && x.what === 'run' && x.on && x.frame === e.frame && x.t <= e.t)?.t ?? 0));
+      const notTaken = ordered.filter((a) => isAnswer(a) && a.ok === false && a.frame === e.frame && (a.start ?? a.t) <= e.t && (a.start ?? a.t) >= (ordered.findLast((x) => x.kind === 'kit' && x.what === 'run' && x.on && x.frame === e.frame && x.t <= e.t)?.t ?? 0));
       out.push(`- ${clock(e.t - t0)} the extension's fill${(e.frame ?? 0) ? ` (frame ${e.frame})` : ''}: ${e.filled ?? 0} filled${e.failed != null ? `, ${e.failed} failed, ${e.leftRequired ?? 0} left for you, ${e.blockers ?? 0} holding Continue, ${e.unknown ?? 0} unfamiliar` : ''}${e.halted ? ', halted' : ''}`);
       for (const a of notTaken) out.push(`  - ${fieldName(a)}: ${notTakenSaid(a.code)}`);
     }
@@ -345,7 +354,7 @@ function outcomes(ordered, t0) {
  * **Waits by kind** (REC-12): the fill's waits grouped by what they were for, each with how many,
  * the median and the longest, how they ended and the median slack, so a review needn't add them up
  * by hand. Each frame's waits count (the fill runs in every frame). None without the fill's waits.
- * @param {any[]} ordered
+ * @param {TraceEvent[]} ordered
  */
 function waitTable(ordered) {
   const groups = waitGroups(ordered);
@@ -361,8 +370,6 @@ function waitTable(ordered) {
 // Luna's calls (kind `luna`, the panel's while a recording runs; audit 2026-11-07, AI-08): one line
 // each in the timeline, and what each was asked and answered in the Luna section.
 const LEAVE = '__leave__';
-// Luna's own words on one line: a line break in them would start Markdown of its own.
-const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const lunaDecisions = (e) => Object.entries(e.answer?.decisions ?? {});
 function lunaLine(e) {
   const took = `${secs(e.ms ?? 0)}${e.tokensIn != null ? `, ${e.tokensIn} tokens in, ${e.tokensOut ?? '?'} out` : ''}`;
@@ -408,15 +415,16 @@ function lunaSection(ordered, t0) {
  * The fill's waits grouped by what they were for (its `why`, null for none), in the order first seen:
  * how many, the median and longest ms, how many ended quiet, at their limit or stopped, and the
  * median slack (null where none is known). Each frame's waits count.
- * @param {any[]} ordered
+ * @param {TraceEvent[]} ordered
  */
 function waitGroups(ordered) {
-  const waits = ordered.filter((e) => e.kind === 'kit' && e.what === 'wait' && typeof e.ms === 'number');
+  const waits = ordered.filter((e) => isWait(e) && typeof e.ms === 'number');
   return [...new Set(waits.map((e) => e.why ?? null))].map((why) => {
     const of = waits.filter((e) => (e.why ?? null) === why);
     const count = (ended) => of.filter((e) => e.ended === ended).length;
+    const durations = of.map((e) => e.ms);
     const slacks = of.map((e) => e.slack).filter((s) => typeof s === 'number');
-    return { why, n: of.length, medianMs: median(of.map((e) => e.ms)), maxMs: Math.max(...of.map((e) => e.ms)), quiet: count('quiet'), limit: count('limit'), stopped: count('stopped'),
+    return { why, n: of.length, medianMs: median(durations), maxMs: Math.max(...durations), quiet: count('quiet'), limit: count('limit'), stopped: count('stopped'),
       medianSlackMs: slacks.length ? median(slacks) : null };
   });
 }
@@ -441,9 +449,9 @@ function prepared({ manifest, events }) {
   // An answer is an action from when it began (its event comes once its wait is over).
   const requests = ordered.filter((e) => e.kind === 'request');
   const activity = ordered.filter((e) => e.kind === 'burst' || e.kind === 'request').map((e) => ({ at: e.end ?? e.t, frame: e.frame ?? 0 }));
-  const actionTimes = ordered.filter(isAction).map((e) => (e.kind === 'kit' && e.what === 'answer' ? e.start ?? e.t : e.t));
+  const actionTimes = ordered.filter(isAction).map((e) => (isAnswer(e) ? e.start ?? e.t : e.t));
   for (const e of ordered) {
-    if (e.kind === 'kit' && e.what === 'wait' && typeof e.start === 'number' && typeof e.ms === 'number') {
+    if (timedWait(e)) {
       const waitEnd = e.start + e.ms;
       e.slack = waitEnd - activity.reduce((m, a) => (a.frame === (e.frame ?? 0) && a.at <= waitEnd && a.at > m ? a.at : m), e.start);
       // What the wait saw itself (REC-02): the attributes it watches, a busy page, an undefined
@@ -466,9 +474,9 @@ function prepared({ manifest, events }) {
   }
   // Each answer's own wait: the frame's answer wait that ran between the answer's start and its event,
   // said by then (a wait said after the answer is the next answer's, though it began in the same ms).
-  const answerWaits = ordered.filter((e) => e.kind === 'kit' && e.what === 'wait' && e.why === 'answer' && typeof e.start === 'number');
+  const answerWaits = ordered.filter((e) => isWait(e) && e.why === 'answer' && typeof e.start === 'number');
   for (const e of ordered) {
-    if (e.kind !== 'kit' || e.what !== 'answer' || typeof e.start !== 'number') continue;
+    if (!isAnswer(e) || typeof e.start !== 'number') continue;
     e.answerWait = answerWaits.findLast((w) => (w.frame ?? 0) === (e.frame ?? 0) && w.start >= e.start && w.start <= e.t && w.t <= e.t) ?? null;
   }
   const t0 = Date.parse(manifest.started) || ordered[0]?.t || 0;
@@ -481,7 +489,7 @@ function prepared({ manifest, events }) {
     // Left by the last button pressed on it: the agent's (a trusted click) or the extension's (the
     // kit's press), whichever came last (REC-13, 2026-11-07: the agent's earlier click was named when
     // the fill pressed Continue, and a step only the fill left showed none).
-    const leftBy = s.events.filter((e) => e.button && ((e.kind === 'click' && e.trusted !== false) || (e.kind === 'kit' && e.what === 'press')))
+    const leftBy = s.events.filter((e) => e.button && ((e.kind === 'click' && e.trusted !== false) || (isPress(e))))
       .reduce((last, e) => (!last || e.t >= last.t ? e : last), null);
     return { s, lines, next, leftBy, n: i + 1 };
   });
@@ -556,7 +564,7 @@ export function recordingReport({ manifest, events }) {
  * by kind (as **Waits by kind**), the fill's answers in the order given (the field's key and label as
  * the trace redacted them, whether the page kept it and, when not, why) and the buttons it pressed.
  * Never a value: the trace keeps none.
- * @param {{ manifest: any, events: any[] }} recording
+ * @param {{ manifest: RecordingManifest, events: TraceEvent[] }} recording
  */
 export function recordingSummary({ manifest, events }) {
   const { ordered, t0, end, told } = prepared({ manifest, events });
@@ -573,9 +581,9 @@ export function recordingSummary({ manifest, events }) {
     }),
     all: time(all),
     waits: waitGroups(ordered),
-    answers: ordered.filter((e) => e.kind === 'kit' && e.what === 'answer').map((e) => ({ key: e.field?.key ?? null, label: e.field?.label ?? '', ok: e.ok !== false,
+    answers: ordered.filter(isAnswer).map((e) => ({ key: e.field?.key ?? null, label: e.field?.label ?? '', ok: e.ok !== false,
       ...(e.ok === false && e.code ? { code: e.code } : {}), ...(e.source ? { source: e.source } : {}), step: stepOf(e.start ?? e.t), atMs: at(e.start ?? e.t) })),
-    presses: ordered.filter((e) => e.kind === 'kit' && e.what === 'press').map((e) => ({ button: e.button?.text ?? '', step: stepOf(e.t), atMs: at(e.t) })),
+    presses: ordered.filter(isPress).map((e) => ({ button: e.button?.text ?? '', step: stepOf(e.t), atMs: at(e.t) })),
   };
 }
 
@@ -590,30 +598,33 @@ export function recordingSummary({ manifest, events }) {
  * @param {ReturnType<typeof recordingSummary>} b
  */
 export function compareReport(a, b) {
-  const keyOf = (x) => x.key ?? `label:${x.label}`;
-  const lastBy = (answers) => {
-    const m = new Map();
-    for (const x of answers) m.set(keyOf(x), x);
-    return m;
-  };
-  const A = lastBy(a.answers), B = lastBy(b.answers);
   const name = (x) => quote(x.label || x.key || 'a question');
   // A key counts as kept by how many of its answers the page kept, not by its last attempt: a refill
   // that failed after two kept answers leaves both kept (review of PR #481). GEICO gives each
   // vehicle's form the same keys, so one vehicle's answer missing in B leaves the key answered: a key
   // kept fewer times in B is flagged. A refill of a kept answer counts too, so a flag is a question to
   // look at, not proof, and equal counts can still hide a missing unit the trace doesn't name.
-  const keptTimes = (s) => s.answers.reduce((m, x) => (x.ok ? m.set(keyOf(x), (m.get(keyOf(x)) ?? 0) + 1) : m), new Map());
-  const timesA = keptTimes(a), timesB = keptTimes(b);
+  function attempts(answers) {
+    const last = new Map();
+    const kept = new Map();
+    for (const answer of answers) {
+      const key = answer.key ?? `label:${answer.label}`;
+      last.set(key, answer);
+      if (answer.ok) tally(kept, key);
+    }
+    return { last, kept };
+  }
+  const { last: A, kept: timesA } = attempts(a.answers);
+  const { last: B, kept: timesB } = attempts(b.answers);
   const inA = (k) => timesA.get(k) ?? 0, inB = (k) => timesB.get(k) ?? 0;
   const onlyA = [...A.keys()].filter((k) => inA(k) && !B.has(k));
   const onlyB = [...B.keys()].filter((k) => inB(k) && !A.has(k));
   const lostInB = [...A.keys()].filter((k) => inA(k) && B.has(k) && !inB(k));
   const gainedInB = [...B.keys()].filter((k) => inB(k) && A.has(k) && !inA(k));
   const fewerInB = [...A.keys()].filter((k) => inB(k) && inB(k) < inA(k));
-  const out = [`# Recordings compared: A ${a.id} · B ${b.id}`, '',
-    `A: ${a.carrier} · ${quote(a.scenario)} · build ${a.build?.version ?? '?'}${a.build?.commit ? ` (${a.build.commit})` : ''} · ${many(a.answers.length, 'answer')} · ${secs(a.all.onScreenMs)}`,
-    `B: ${b.carrier} · ${quote(b.scenario)} · build ${b.build?.version ?? '?'}${b.build?.commit ? ` (${b.build.commit})` : ''} · ${many(b.answers.length, 'answer')} · ${secs(b.all.onScreenMs)}`, ''];
+  const describe = (r) =>
+    `${r.carrier} · ${quote(r.scenario)} · build ${r.build?.version ?? '?'}${r.build?.commit ? ` (${r.build.commit})` : ''} · ${many(r.answers.length, 'answer')} · ${secs(r.all.onScreenMs)}`;
+  const out = [`# Recordings compared: A ${a.id} · B ${b.id}`, '', `A: ${describe(a)}`, `B: ${describe(b)}`, ''];
   if (a.carrier !== b.carrier) out.push('**Not the same carrier: the answers can\'t be compared.**', '');
   out.push('## Answers', '');
   if (!onlyA.length && !lostInB.length && !fewerInB.length) out.push('Every answer A\'s fill gave and the page kept, B\'s gave and the page kept too.');
@@ -623,9 +634,14 @@ export function compareReport(a, b) {
   for (const k of onlyB) out.push(`- answered in B only: ${name(B.get(k))} (step ${B.get(k).step} in B)`);
   for (const k of gainedInB) out.push(`- kept in B, not in A: ${name(A.get(k))}${A.get(k).code ? ` (\`${A.get(k).code}\` in A)` : ''}`);
   out.push('', '## Buttons the fill pressed', '');
-  const presses = (s) => s.presses.map((p) => p.button);
-  if (JSON.stringify(presses(a)) === JSON.stringify(presses(b))) out.push(`The same, in the same order: ${presses(a).map(quote).join(', ') || 'none'}.`);
-  else out.push(`- A: ${presses(a).map(quote).join(', ') || 'none'}`, `- B: ${presses(b).map(quote).join(', ') || 'none'}`);
+  const buttonsA = a.presses.map((p) => p.button);
+  const buttonsB = b.presses.map((p) => p.button);
+  const names = (buttons) => buttons.map(quote).join(', ') || 'none';
+  if (JSON.stringify(buttonsA) === JSON.stringify(buttonsB)) {
+    out.push(`The same, in the same order: ${names(buttonsA)}.`);
+  } else {
+    out.push(`- A: ${names(buttonsA)}`, `- B: ${names(buttonsB)}`);
+  }
   out.push('', '## Waits by kind', '', '| Wait | A n | A median | B n | B median | Median change |', '| --- | --- | --- | --- | --- | --- |');
   const kinds = [...new Set([...a.waits, ...b.waits].map((g) => g.why ?? null))];
   for (const why of kinds) {

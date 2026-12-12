@@ -70,6 +70,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `73e523e8` | Consolidate warehouse profile fields and SQL declarations | 88,639 | 654,684 | 88,490 | 653,425 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `7984730f` | Separate schema and row conversion from database writing | 88,643 | 654,721 | 88,494 | 653,462 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `df78dd9f` | Simplify ledger evidence and count distinct sessions | 88,641 | 654,599 | 88,492 | 653,340 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `f21c62cd` | Separate parsing, build checks, trends and Markdown | 88,656 | 654,670 | 88,507 | 653,411 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -446,6 +447,12 @@ All 25 ledger tests passed. Compared 653 results to `2e7fb877` including 144 ver
 ### Ledger modules
 
 The original module judges evidence and keeps the public API. The parser uses the signature matcher. The build reader handles local Git history. The Markdown report depends on weekly trend definitions. No child imports the entry point. Original exports and arities and all 653 ledger comparisons still matched. Median judgment time fell 9.24% versus `2e7fb877`. The largest file is 161 lines.
+
+### Recording report simplification
+
+Share the kit event predicates and one-line normalization. Count kept answers while recording the last attempt, collect press names once, and reuse wait durations. The distinct predicates still let old recordings with only a start or duration contribute where they did before. Use the project's trace and manifest types in place of the loose annotations.
+
+An early comparison draft omitted the final period on identical button sequences. The frozen check caught it and the wording was restored before committing. All 33 recording tests passed. Against `2e7fb877` compared 36 synthetic recordings, their full report text, summary JSON and the mutations to event objects. All matched. All 1,296 ordered comparisons also matched. For a 582-event recording the report and summary medians changed −0.19% and −2.63%. Comparing the 1,296 pairs took 4.12% less time, each measured over 21 alternating samples.
 
 ## Earlier goal
 
