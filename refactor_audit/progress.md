@@ -119,6 +119,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `72e30898` | Separate daily alert calculation, share event timestamps and prepare quote readers | 89,075 | 656,802 | 88,926 | 655,543 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `00f29962` | Separate control center web tabs with shared snapshot and navigation | 89,193 | 657,597 | 89,044 | 656,338 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `7b572f44` | Share native input listeners and assistant switch rows | 89,173 | 657,470 | 89,024 | 656,211 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `8d7f8443` | Separate Settings controls and recording footer | 89,183 | 657,544 | 89,034 | 656,285 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -803,6 +804,38 @@ and recording visibility checks. `settings-inputs.jsx` owns the native
 inputs and `recording-line.jsx` owns the recording footer and its mount.
 Both old component and mounting imports still work. The same 16 component
 and visual cases and 201 structural and behavior cases passed before commit.
+
+### Panel loader review on the Settings revision
+
+In a disposable clone at `8d7f8443` the only change was the [proposed loader](panel-source.patch).
+Its zero-context diff matched the saved bytes. The resulting helper matched SHA-256
+`b6ddc0a623b7eae456b8ba81eb2b2c47ebd68bf911f2aa22bffcdd27626adb65`.
+The second Node reporter recorded the same 625 distinct paths, locations, titles
+and pass results as in the [original and first current copies](test_mapping_panel.md).
+All 2,032 Node, 946 Vitest and 23 characterization cases passed before typecheck
+and lint also passed. The earlier timing failure remains recorded. No branch
+helper or intake-switch test was edited for this comparison.
+
+### GEICO fixture builder
+
+Shared tag parsing, whole-token matching, radio state and escaping in the
+builder. Kept the two ordered learning passes and separated reading, preparing
+forms, recovering captured views and rendering the document. Typechecking
+now covers the builder. No mock or saved fixture changed.
+
+Compared with `0f826521` using a synthetic reconstruction from the public
+fixture and five synthetic capture files. Both runs refused the same vehicle
+and premium collisions. A clean build produced identical 620,459 bytes,
+reports, maps, findings and six exported names, including function arities.
+Eleven measured alternating pairs after three warmups took 193.22 ms median
+original and 170.27 ms revised. The 24 targeted tests passed.
+
+In Chromium, the CLI's `--check` printed the same ten comparisons, four matches
+and six differences. The synthetic pages lack portions of their raw originals,
+so the comparison is against the original command's output and status 1.
+No private capture or live carrier was used. The first temporary invocation
+used a symlinked path that bypassed the CLI's entry guard. Canonical paths
+were used for both sides of the reported comparison.
 
 ## Earlier goal
 
