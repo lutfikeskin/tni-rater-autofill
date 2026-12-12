@@ -111,6 +111,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `5b77ff29` | Evaluator plus offline guide section, reverted | 89,040 | 656,448 | 88,891 | 655,189 | 3,000 passed, 1 failed. The fifth guide heading failed agent-rules line 196. Frozen check, types, lint and skill drift passed. |
 | `bd1c970f` | Restore original evaluator and four-section guide | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `735f9968` | Share provider scoring and case validation with offline guide | 89,040 | 656,448 | 88,891 | 655,189 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `35387122` | Separate evaluation modules and keep original CLI imports | 89,088 | 656,623 | 88,939 | 655,364 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -688,6 +689,20 @@ live mode and the response cache. Its portable evaluation code lives under
 `src/ai/evaluation/` so the command still runs when copied with just `src`.
 Page requests, normalized results, page scoring, provider comparison and
 claims/name reviews have separate modules. Their imports do not reach the CLI.
+
+The evaluator boundary adds 48 lines and 175 tokens to the simplified
+version. With all five modules counted it totals 1,119 lines, unchanged from
+the original, and 8,165 tokens, down 445. Its largest file has 329 lines.
+
+### Personal-auto reader
+
+Shared row lookups, vehicle answers and lienholder handling preserve field
+names and warning order. A deterministic comparison used both committed PDF
+versions and varied names, license data, contradictory and missing answers.
+All 1,058 reads matched, inputs stayed unchanged and both public splitters
+matched on the edge-case set. On 21 alternating measured pairs after four
+warmups, median time per read fell from 49.33 to 44.83 microseconds.
+All 14 focused tests passed.
 
 ## Earlier goal
 
