@@ -95,6 +95,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `1fc7a14e` | Scope delayed writes and redraws, reverted | 89,239 | 657,997 | 89,090 | 656,738 | 2,031/2,032 Node, 936 Vitest passed with one suite failing to load, 23 characterization passed. Frozen check, types, lint and drift passed |
 | `7a8fc1e9` | Restore the original panel after the failed context change | 89,234 | 657,954 | 89,085 | 656,695 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `eecf4825` | Keep delayed writes and redraws bound to the originating panel | 89,240 | 658,023 | 89,091 | 656,764 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `392ebc5d` | Share list storage and tab-record operations | 89,150 | 657,380 | 89,001 | 656,121 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -587,6 +588,10 @@ The corrected version passes the originating Settings pane into renderHealth wit
 The AI pending list, test intakes and agent edit keys now use a typed list store. The edit keys still wait for session initialization. The helper and unit stores use the same per-intake, per-tab key, enumeration and removal logic. Their names, empty results and deletion rules are preserved. In particular the preview retains an empty list of completed actions and Chrome removes its key. Both discard empty unit forms. The older Chrome fallback still reads all keys only when getKeys is absent. The session lock, nonce and queue ordering remain. The intake age map stays separate. The existing declaration says numbers, while pruneAgentRecords actually writes ISO text and calls Date.parse on it. Neither the public type nor the data format changed.
 
 All 45 ordered snapshots agreed byte for byte with the previous storage behavior in a two-version probe across preview, legacy Chrome and current Chrome. It covered a stale nonce, unrelated data, both empty cases, two tabs, similar and colon-containing intake IDs, writes, pruning and scoped clear. Also checked all 166 original Node panel cases and ran typecheck and lint. The intermediate formatted count drops from 1,564 to 1,474 lines in core.js.
+
+### Resume plan resolution
+
+After the panel changes passed the full gate, reapplied the typed resolution change described above. The source matches the proposal in `6e363ed2` byte for byte. The new integrated tree once again matched the original buildPlan and redaction outputs on 886 cases (181 each on three commercial carriers and the local page, 81 each on the two personal carriers) and all 12 separate receiver and scope comparisons. The earlier failed check remains recorded.
 
 ## Earlier goal
 
