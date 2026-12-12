@@ -40,6 +40,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `96fa2b25` | Type-check weekly events and share counts | 88,740 | 652,503 | 88,591 | 651,244 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `2de4d91f` | Split weekly reporting into focused modules | 88,831 | 653,028 | 88,682 | 651,769 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `761be080` | Share weekly headings and ranking layout | 88,794 | 652,931 | 88,645 | 651,672 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `80bee29b` | Consolidate panel styles and remove two unused selectors | 88,763 | 652,757 | 88,614 | 651,498 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -162,6 +163,19 @@ four warmups, the median computation took 9.84 ms versus 10.05 ms originally.
 The renderer shares heading and ranking formatting while keeping custom safety
 and failure messages separate. The same comparison includes empty lists,
 per-quote counts and builds.
+
+### Control center styles
+
+The six sheets follow the original cascade. Their boundaries fall at the section
+headings so that a table rule stays with the table, and action styles stay with
+the console. PostCSS matched all 305 selector contexts after grouping common
+badge and chart styles. The existing `/app.css` route serves the six counted
+sources together, using the original path allowlist. A trial with six browser
+imports took 6.9 ms versus 6.0 ms on an empty offline snapshot (+15%), so it
+was discarded. The combined response took 6.1 ms versus 5.9 ms (+3.4%,
+median of 23 alternating pairs after five warmups). Chromium matched layout
+and style samples on 1,851 elements across seven tabs at widths of 375, 850
+and 1,440 pixels after transitions finished. These are local measurements.
 
 ## Earlier goal
 

@@ -1,0 +1,240 @@
+/* Charts (scripts/control-center/charts.js). */
+.chart {
+  display: block;
+  width: 100%;
+  height: 76px;
+  overflow: visible;
+}
+.chart.tall {
+  height: 150px;
+}
+.chart.spark {
+  height: 38px;
+}
+.chart.heat {
+  height: 176px;
+}
+.bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--s-faint);
+}
+.bar.range {
+  height: 12px;
+  overflow: visible;
+  background: none;
+}
+[data-kind='stack'] rect,
+[data-kind='split'] rect {
+  stroke: var(--surface);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+svg rect:has(> title) {
+  transition: opacity 0.12s;
+}
+svg:hover rect:has(> title) {
+  opacity: 0.6;
+}
+svg:hover rect:has(> title):hover {
+  opacity: 1;
+}
+.c-axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.c-track,
+.c-faint {
+  fill: var(--s-faint);
+}
+.c-brand,
+.c-standard {
+  fill: var(--s-blue);
+}
+.c-brand-soft {
+  fill: rgba(0, 90, 169, 0.25);
+}
+.c-good {
+  fill: var(--good);
+}
+.c-bad {
+  fill: var(--bad);
+}
+.c-warn {
+  fill: var(--warn);
+}
+.c-own,
+.c-agent {
+  fill: var(--s-orange);
+}
+.c-muted {
+  fill: var(--s-rest);
+}
+.c-ai {
+  fill: #6d28d9;
+}
+.c-line-brand {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.c-area-brand {
+  fill: rgba(0, 90, 169, 0.1);
+}
+.c-line-good {
+  fill: none;
+  stroke: var(--good);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.c-area-good {
+  fill: rgba(23, 119, 93, 0.1);
+}
+.heat .h0 {
+  fill: #f0f3f8;
+}
+.heat .h1 {
+  fill: #84b9f3;
+}
+.heat .h2 {
+  fill: #519ced;
+}
+.heat .h3 {
+  fill: #2370cd;
+}
+.heat .h4 {
+  fill: #1757ac;
+}
+.heat .h5 {
+  fill: #0e3d7e;
+}
+.axis-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.chart-scale {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -8px;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.chart-scale span {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.heat-wrap {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 8px;
+}
+.heat-days {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  font-size: 11px;
+  color: var(--ink-3);
+  align-items: center;
+  height: 176px;
+}
+.heat-scale {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.heat-scale span:first-child {
+  margin-right: 4px;
+}
+.heat-scale span:last-child {
+  margin-left: 4px;
+}
+.heat-scale i {
+  display: inline-block;
+  width: 16px;
+  height: 10px;
+  border-radius: 3px;
+}
+.heat-scale .h0 {
+  background: #f0f3f8;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.heat-scale .h1 {
+  background: #84b9f3;
+}
+.heat-scale .h2 {
+  background: #519ced;
+}
+.heat-scale .h3 {
+  background: #2370cd;
+}
+.heat-scale .h4 {
+  background: #1757ac;
+}
+.heat-scale .h5 {
+  background: #0e3d7e;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.legend .good {
+  background: var(--good);
+}
+.legend .bad {
+  background: var(--bad);
+}
+.legend .warn {
+  background: var(--warn);
+}
+.legend .brand {
+  background: var(--s-blue);
+}
+.legend .standard {
+  background: var(--s-blue);
+}
+.legend .agent {
+  background: var(--s-orange);
+}
+.legend .muted {
+  background: var(--s-rest);
+}
+.legend .faint {
+  background: var(--s-faint);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.vs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.vs .bar {
+  height: 14px;
+  border-radius: 7px;
+}

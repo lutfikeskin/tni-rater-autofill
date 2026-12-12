@@ -31,6 +31,23 @@ const FILES = {
   '/charts.js': ['charts.js', 'text/javascript; charset=utf-8'],
   '/app.css': ['app.css', 'text/css; charset=utf-8'],
 };
+
+// Keep the original CSS endpoint and cascade. The local page always serves
+// fresh files, so edits to a view don't require a server restart.
+const STYLES = [
+  'app.css',
+  'styles/shell.css',
+  'styles/indicators.css',
+  'styles/charts.css',
+  'styles/actions.css',
+  'styles/lookup.css',
+];
+
+function readAsset(/** @type {string} */ file) {
+  const paths = file === 'app.css' ? STYLES : [file];
+  return paths.map((name) => fs.readFileSync(path.join(WEB, name), 'utf8')).join('\n');
+}
+
 const LOGO = path.join(ROOT, 'sidepanel', 'logo.png');
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
@@ -63,7 +80,7 @@ export function handler(center, { port, token }) {
 
     if (req.method === 'GET' && Object.hasOwn(FILES, url.pathname)) {
       const [file, type] = FILES[/** @type {keyof typeof FILES} */ (url.pathname)];
-      let body = fs.readFileSync(path.join(WEB, file), 'utf8');
+      let body = readAsset(file);
       if (file === 'index.html') body = body.replace('__CC_TOKEN__', token);
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
       return res.end(body);

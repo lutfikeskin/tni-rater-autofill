@@ -1,0 +1,200 @@
+/* Actions. */
+.actions-list {
+  display: grid;
+}
+.action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px;
+  margin: 0 -8px;
+  border-top: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  transition: background-color 0.12s;
+}
+.action:first-child {
+  border-top: 0;
+}
+.action:hover {
+  background: var(--surface-2);
+}
+[data-reach='remote'] .action:hover {
+  background: var(--bad-soft);
+}
+.action-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+[data-reach='remote'] .action-title::after {
+  content: 'Outside';
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bad-ink);
+  background: var(--bad-soft);
+  vertical-align: 1px;
+}
+.action-does {
+  grid-column: 1;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-2);
+}
+.action > button {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+.console {
+  margin: 0;
+  min-height: 300px;
+  max-height: 62vh;
+  overflow: auto;
+  padding: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+  font: 11px/16px var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.console .cmd {
+  color: var(--accent-2);
+  font-weight: 600;
+}
+.console .err {
+  color: var(--bad-ink);
+}
+/* An action's bar: a segment a step. The scripts print only when a step is done, so the running
+   segment moves without a share. */
+.progress {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.segs {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+.seg {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line-soft);
+}
+.seg.done {
+  background: var(--accent);
+}
+.seg.now {
+  background: var(--accent-soft);
+}
+.seg.now::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: slide 1.3s ease-in-out infinite;
+}
+.seg.bad {
+  background: var(--bad);
+}
+.seg.halt {
+  background: var(--line-strong);
+}
+.progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.progress-meta .fine {
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg.now::after,
+  .rule.busy > span {
+    animation: none;
+  }
+  .seg.now::after {
+    width: 100%;
+    opacity: 0.45;
+  }
+}
+.runs {
+  display: grid;
+  gap: 2px;
+}
+.run {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  font-size: 13px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+}
+.run:hover {
+  background: var(--surface-2);
+}
+
+/* The typed confirmation. */
+.popover-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 -8px 30px rgba(17, 24, 39, 0.18);
+}
+.popover-dialog::backdrop {
+  background: rgba(17, 24, 39, 0.3);
+}
+.confirm-form {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+.popover-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.popover-text {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+.confirm-form input {
+  min-height: 32px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+}
+.confirm-form input:focus {
+  outline: none;
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
+.popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
