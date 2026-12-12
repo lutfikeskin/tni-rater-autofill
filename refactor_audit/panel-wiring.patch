@@ -1,0 +1,55 @@
+diff --git a/test/boundaries.test.mjs b/test/boundaries.test.mjs
+index 664e79ec59337e797394c66a267ff0fd708047b4..12ef32b530dfc641debb0890098ac81434ac4b70 100644
+--- a/test/boundaries.test.mjs
++++ b/test/boundaries.test.mjs
+@@ -24,0 +25,6 @@ const COMMERCIAL = ['src/normalize.js', 'src/util.js', 'src/answers/', 'src/sche
++const record = fs.existsSync(path.join(ROOT, 'sidepanel/panel/record/client.js'))
++  ? 'sidepanel/panel/record/client.js'
++  : 'sidepanel/panel/record.js';
++const assistant = fs.existsSync(path.join(ROOT, 'sidepanel/panel/assistant/requests.js'))
++  ? 'sidepanel/panel/assistant/requests.js'
++  : 'sidepanel/panel/assistant.js';
+@@ -34 +40 @@ const KNOWN = [
+-  'sidepanel/panel/assistant.js -> src/normalize.js',
++  `${assistant} -> src/normalize.js`,
+@@ -39,3 +45,3 @@ const KNOWN = [
+-  'sidepanel/panel/record.js -> src/answers/owner.js',
+-  'sidepanel/panel/record.js -> src/normalize.js',
+-  'sidepanel/panel/record.js -> src/util.js',
++  `${record} -> src/answers/owner.js`,
++  `${record} -> src/normalize.js`,
++  `${record} -> src/util.js`,
+diff --git a/test/pagekit.test.mjs b/test/pagekit.test.mjs
+index d2a4cee2dcc3bc478ddb0ee74803e0cf12c3a1f6..b3b70f4c32b0d0921777d8e2fd0e2fb139d21221 100644
+--- a/test/pagekit.test.mjs
++++ b/test/pagekit.test.mjs
+@@ -6603 +6603,6 @@ for (const scenario of ['future frame', 'finished frame', 'same frame without ed
+-      return source.slice(match.index, source.indexOf('\n}', match.index) + 2);
++      const start = source.lastIndexOf('\n', match.index) + 1;
++      const indent = source.slice(start, match.index).match(/^[ \t]*/)[0];
++      const close = '\n' + indent + '}';
++      const end = source.indexOf(close, match.index);
++      assert.ok(end > match.index, name);
++      return source.slice(match.index, end + close.length);
+diff --git a/test/sidepanel-safety.test.mjs b/test/sidepanel-safety.test.mjs
+index d87cae4016c3fbedcf254ee726eb8118c315374b..b02af937829842f09f7e75e9e1caa1846d2fe87a 100644
+--- a/test/sidepanel-safety.test.mjs
++++ b/test/sidepanel-safety.test.mjs
+@@ -6610 +6610,4 @@ test('the fill injects the recorder whatever the tab is doing, and only the logg
+-  const fill = fs.readFileSync(new URL('../sidepanel/panel/fill.js', import.meta.url), 'utf8');
++  const panel = new URL('../sidepanel/panel/', import.meta.url);
++  const dispatch = 'fill/dispatch.js';
++  const owner = fs.existsSync(new URL(dispatch, panel)) ? dispatch : 'fill.js';
++  const fill = fs.readFileSync(new URL(owner, panel), 'utf8');
+@@ -6619 +6622 @@ test('the fill injects the recorder whatever the tab is doing, and only the logg
+-  assert.deepEqual(sites.sort(), ['coordinator.js', 'fill.js']);
++  assert.deepEqual(sites.sort(), ['coordinator.js', owner]);
+diff --git a/test/usage.test.mjs b/test/usage.test.mjs
+index e50ade569b372ffc41469de576b38e66f99a0ac3..60d5e5739e43e6f7a0f427dc67f9f44d4958d4fa 100644
+--- a/test/usage.test.mjs
++++ b/test/usage.test.mjs
+@@ -153 +153,3 @@ test('a fill_field says when its answer read the agent\'s correction, and the pa
+-  const recordJs = fs.readFileSync(new URL('../sidepanel/panel/record.js', import.meta.url), 'utf8');
++  const client = new URL('../sidepanel/panel/record/client.js', import.meta.url);
++  const entry = new URL('../sidepanel/panel/record.js', import.meta.url);
++  const recordJs = fs.readFileSync(fs.existsSync(client) ? client : entry, 'utf8');

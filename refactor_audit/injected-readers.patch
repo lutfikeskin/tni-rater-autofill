@@ -1,0 +1,130 @@
+diff --git a/scripts/geico-mock.mjs b/scripts/geico-mock.mjs
+index 809ea48266bf818fc7dcd7449b2845762a549999..4dd4531a16ef8a5c7c8cba3d113f487347e21211 100644
+--- a/scripts/geico-mock.mjs
++++ b/scripts/geico-mock.mjs
+@@ -52,0 +53 @@ import { assertReportResolutions } from '../test/resolution-check.mjs';
++import { injectedCode } from './lib/injected.mjs';
+@@ -64 +65 @@ const PRESS = source('page-press.js');
+-const RECORDER = source('recorder.js');
++const RECORDER = await injectedCode('src/content/recorder.js');
+diff --git a/scripts/lib/injected.mjs b/scripts/lib/injected.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..eb603c09ae9b90220901fd3f701689f2ac22810a
+--- /dev/null
++++ b/scripts/lib/injected.mjs
+@@ -0,0 +1,34 @@
++// Classic scripts for chrome.scripting, the replay server, preview and test pages.
++// Keep one unminified chunk per entry, with the source map alongside its output.
++import path from 'node:path';
++import { build } from 'rolldown';
++
++const root = path.resolve(import.meta.dirname, '../..');
++export const RECORDER = 'src/content/recorder.js';
++export const TRACE = 'src/content/trace.js';
++
++/** @param {string} input @param {string} [file] */
++export async function buildInjection(input, file = input) {
++  const { output } = await build({
++    cwd: root,
++    input: path.join(root, input),
++    write: false,
++    logLevel: 'warn',
++    treeshake: false,
++    transform: { target: 'esnext' },
++    output: { format: 'iife', sourcemap: true, minify: false, file: path.join(root, file) },
++  });
++  const chunks = output.filter((o) => o.type === 'chunk');
++  if (chunks.length !== 1) {
++    if (input !== file) throw new Error('the kit must build into one script');
++    throw new Error(`${input} must build into one script`);
++  }
++  const [chunk] = chunks;
++  const map = output.find((o) => o.type === 'asset' && o.fileName.endsWith('.map'));
++  return { code: chunk.code, map: map?.type === 'asset' ? String(map.source) : JSON.stringify(chunk.map) };
++}
++
++/** @param {string} file */
++export async function injectedCode(file) {
++  return (await buildInjection(file)).code;
++}
+diff --git a/test/geico-pa-adapter.test.mjs b/test/geico-pa-adapter.test.mjs
+index cfc0ac6cb5ddd1cb8ff81a5a1532049b6dda7dc2..22d991a0ae408238e5623dd710a68abf7a873d69 100644
+--- a/test/geico-pa-adapter.test.mjs
++++ b/test/geico-pa-adapter.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { injectedCode } from '../scripts/lib/injected.mjs';
+@@ -14 +15 @@ const FIELD_KEY_SRC = fs.readFileSync(new URL('../src/content/field-key.js', imp
+-const RECORDER_SRC = fs.readFileSync(new URL('../src/content/recorder.js', import.meta.url), 'utf8');
++const RECORDER_SRC = await injectedCode('src/content/recorder.js');
+diff --git a/test/pagekit.test.mjs b/test/pagekit.test.mjs
+index b3b70f4c32b0d0921777d8e2fd0e2fb139d21221..d2ec069aac6ad94e8cee3f16c6fbcf2866cf5537 100644
+--- a/test/pagekit.test.mjs
++++ b/test/pagekit.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { injectedCode } from '../scripts/lib/injected.mjs';
+@@ -31 +32 @@ const ADAPTERS = Object.fromEntries(['progressive', 'geico', 'amwins', 'progress
+-const RECORDER = fs.readFileSync(new URL('../src/content/recorder.js', import.meta.url), 'utf8');
++const RECORDER = await injectedCode('src/content/recorder.js');
+diff --git a/test/progressive-pa-adapter.test.mjs b/test/progressive-pa-adapter.test.mjs
+index 13a4d8dab98544dd672d7bdcd81459670c30b1af..c17522e74c4efa6abda6998daf43bc173e3675bb 100644
+--- a/test/progressive-pa-adapter.test.mjs
++++ b/test/progressive-pa-adapter.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { injectedCode } from '../scripts/lib/injected.mjs';
+@@ -17 +18 @@ const FIELD_KEY_SRC = fs.readFileSync(new URL('../src/content/field-key.js', imp
+-const RECORDER_SRC = fs.readFileSync(new URL('../src/content/recorder.js', import.meta.url), 'utf8');
++const RECORDER_SRC = await injectedCode('src/content/recorder.js');
+diff --git a/test/recorder.test.mjs b/test/recorder.test.mjs
+index 42e7f5929be36afac7780fdcc8ac774b3f758bc7..459455a0809b61b940911c1abeb43956e066ab8a 100644
+--- a/test/recorder.test.mjs
++++ b/test/recorder.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { injectedCode } from '../scripts/lib/injected.mjs';
+@@ -7 +8 @@ import vm from 'node:vm';
+-const RECORDER = fs.readFileSync(new URL('../src/content/recorder.js', import.meta.url), 'utf8');
++const RECORDER = await injectedCode('src/content/recorder.js');
+diff --git a/test/sidepanel-safety.test.mjs b/test/sidepanel-safety.test.mjs
+index b02af937829842f09f7e75e9e1caa1846d2fe87a..45794a70ce3636ddf558c20e6a71bb2e3d43fb47 100644
+--- a/test/sidepanel-safety.test.mjs
++++ b/test/sidepanel-safety.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { injectedCode } from '../scripts/lib/injected.mjs';
+@@ -6070 +6071 @@ test('real recorder date messages keep one event per change, while two plain tex
+-  const recorderSrc = fs.readFileSync(new URL('../src/content/recorder.js', import.meta.url), 'utf8');
++  const recorderSrc = await injectedCode('src/content/recorder.js');
+diff --git a/test/trace.test.mjs b/test/trace.test.mjs
+index 41ae80f309d0d5ab3a402f7ecca64075f7b492da..80b21b4f1af9aee07435914862bb233c507891e0 100644
+--- a/test/trace.test.mjs
++++ b/test/trace.test.mjs
+@@ -4,0 +5 @@ import fs from 'node:fs';
++import { injectedCode } from '../scripts/lib/injected.mjs';
+@@ -9,0 +11 @@ const RECORDER = fs.readFileSync(new URL('../src/content/recorder.js', import.me
++const RECORDER_CODE = await injectedCode('src/content/recorder.js');
+@@ -10,0 +13 @@ const TRACE = fs.readFileSync(new URL('../src/content/trace.js', import.meta.url
++const TRACE_CODE = await injectedCode('src/content/trace.js');
+@@ -103,2 +106,2 @@ function harness({ reply = () => ({ ok: true }), href = 'https://synthetic.examp
+-  vm.runInNewContext(RECORDER, context, { filename: 'src/content/recorder.js' });
+-  vm.runInNewContext(TRACE, context, { filename: 'src/content/trace.js' });
++  vm.runInNewContext(RECORDER_CODE, context, { filename: 'src/content/recorder.js' });
++  vm.runInNewContext(TRACE_CODE, context, { filename: 'src/content/trace.js' });
+@@ -402 +405 @@ test('the trace only watches: nothing in it clicks, types, scrolls or dispatches
+-  const code = TRACE.replace(/\/\/.*$/gm, '');
++  const code = TRACE_CODE.replace(/\/\/.*$/gm, '');
+@@ -525 +528 @@ test('a document the trace is in from its load: stamped at its navigation start,
+-  vm.runInContext(TRACE, h.context);
++  vm.runInContext(TRACE_CODE, h.context);
+diff --git a/tests/replacement/content/injected.js b/tests/replacement/content/injected.js
+index bfe855be1330b2c90033c45df3b1afef6cfe82a0..934dbab301779f3871c6024ae0a9775b31243985 100644
+--- a/tests/replacement/content/injected.js
++++ b/tests/replacement/content/injected.js
+@@ -5,0 +6 @@ import fs from 'node:fs';
++import { injectedCode, RECORDER, TRACE } from '../../../scripts/lib/injected.mjs';
+@@ -7,0 +9,5 @@ import { loadPanel, put } from '../panel/harness.js';
++const scripts = new Map([
++  [RECORDER, await injectedCode(RECORDER)],
++  [TRACE, await injectedCode(TRACE)],
++]);
++
+@@ -61 +67 @@ export const readScripts = (files) =>
+-  files.map((file) => ({ file, code: fs.readFileSync(file, 'utf8') }));
++  files.map((file) => ({ file, code: scripts.get(file) ?? fs.readFileSync(file, 'utf8') }));

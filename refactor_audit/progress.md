@@ -150,6 +150,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `5d118dc1` | Keep PDF drawing out of the record import cycle | 89,588 | 660,342 | 89,439 | 659,083 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `c9269aca` | Isolate quote state, fill options and status models | 89,641 | 660,993 | 89,492 | 659,734 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `e3f6cb52` | Compose quote workflow controllers | 89,771 | 662,008 | 89,622 | 660,749 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `f042f75a` | Separate manual fill and report actions | 89,934 | 663,077 | 89,785 | 661,818 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1187,6 +1188,12 @@ The coordinator retains both timeout deletion sites, automatic fill execution, s
 ### Manual fill composition
 
 The fill entry retains unconditional recorder injection, timeout accounting and held-page checks. Active-unit matching, document routing, transitions, field reconciliation, focus, row updates, guarded manual choices, report rendering, actions and developer captures have separate modules. Both the omitted-driver decisions and the Florida Continue decision remain with unit matching. Compared all 53 previously top-level function bodies as syntax trees, with no differences. The draft preserved 569 panel JS exports, passed 651 focused Node cases and 795 Vitest cases. The six remaining cyclic imports still need decoupling.
+
+### Remaining test readers under review
+
+The [panel composition mapping](test_mapping_wiring.md) and [recorder and trace mapping](test_mapping_injected.md) are proposals only. The exact diffs are ordered because two readers are shared. No test, mock or production file changes in this checkpoint.
+
+A separate checkout with both proposed changes and the module drafts measured 612 tracked production files, 90,039 lines and 662,816 tokens. Its largest file was 497 lines. The static JS, JSX and CSS dependency scan found no cycle. The single computed import from the verification doctor goes to scripts/lib/package.mjs, which has no return path. All 1,612 baseline named exports were present, including 121 behind star exports checked at runtime. Original route literals, flags, environment keys, manifest, managed schema and package scripts were retained. The rule fingerprint file list now covers the additional modules. These draft results do not count as a completed Phase 4 or as a reduction.
 
 ## Earlier goal
 
