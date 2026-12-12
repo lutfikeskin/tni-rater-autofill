@@ -7,67 +7,7 @@
 <!-- Written by `npm run key:sheet` (scripts/answer-key-sheet.mjs). It holds client answers read
      from intake PDFs: keep it in ignored layouts/, never commit or share it. -->
 <style>
-  :root {
-    --bg: #f6f7f9; --card: #fff; --ink: #1b1f24; --muted: #5d6673; --line: #d9dde3;
-    --accent: #1f5fbf; --ok: #1d7a46; --okbg: #e6f4ec; --warn: #9a5b00; --warnbg: #fff4e0;
-    --bad: #b3261e; --chip: #eef1f5; --std: #1f5fbf; --stdbg: #e8f0fc;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #14171b; --card: #1d2126; --ink: #e6e9ed; --muted: #9aa4b1; --line: #343a42;
-      --accent: #7fb0ff; --ok: #6fd39a; --okbg: #183325; --warn: #f0b45c; --warnbg: #3a2c12;
-      --bad: #ff8a80; --chip: #2a3038; --std: #7fb0ff; --stdbg: #1e2b40;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-  header h1 { font-size: 16px; margin: 0 8px 0 0; }
-  header label { color: var(--muted); }
-  header input[type=text] { width: 70px; }
-  button { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button:disabled { opacity: .5; cursor: default; }
-  input, select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
-  main { max-width: 1180px; margin: 0 auto; padding: 16px; }
-  .progress { color: var(--muted); }
-  .intro, .intakes { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
-  .intro p { margin: 6px 0; }
-  .intro ul { margin: 6px 0; padding-left: 20px; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: 3px 8px 3px 0; vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; }
-  section { margin: 24px 0; }
-  section > h2 { font-size: 17px; margin: 0 0 4px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
-  section > p { margin: 0 0 10px; color: var(--muted); }
-  .row { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; }
-  .row.confirmed { border-left-color: var(--ok); }
-  .row.attention:not(.confirmed) { border-left-color: var(--warn); }
-  .where { color: var(--muted); font-size: 12px; }
-  .q { font-weight: 600; margin: 2px 0 4px; overflow-wrap: anywhere; }
-  .facts { font-size: 13px; }
-  .facts div { margin: 1px 0; overflow-wrap: anywhere; }
-  .k { color: var(--muted); }
-  .chip { display: inline-block; background: var(--chip); border-radius: 10px; padding: 0 7px; margin: 1px 2px 1px 0; font-size: 12px; }
-  .chip.standard { background: var(--stdbg); color: var(--std); }
-  .chip.warn { background: var(--warnbg); color: var(--warn); }
-  .chip.ok { background: var(--okbg); color: var(--ok); }
-  .why { color: var(--warn); font-size: 13px; }
-  .why button { margin: 2px 4px 2px 0; font-size: 12.5px; }
-  .resume, .notice { background: var(--warnbg); color: var(--warn); border-radius: 6px; padding: 6px 10px; }
-  .resume:empty, .notice:empty { display: none; }
-  .notice { font-weight: 600; }
-  details { margin-top: 4px; font-size: 13px; }
-  summary { cursor: pointer; color: var(--accent); }
-  .quotes td { font-size: 12.5px; border-top: 1px solid var(--line); }
-  .editor { display: flex; flex-direction: column; gap: 6px; }
-  .editor select, .editor input[type=text] { width: 100%; }
-  .editor .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .editor .stamp { color: var(--muted); font-size: 12px; }
-  .opts { color: var(--muted); font-size: 12.5px; }
-  .hidden { display: none !important; }
-  .empty { color: var(--muted); font-style: italic; }
-  @media (max-width: 820px) { .row { grid-template-columns: minmax(0, 1fr); } header input[type=text] { width: 60px; } }
+/*THEME*/
 </style>
 </head>
 <body>
@@ -110,18 +50,13 @@
 </main>
 <datalist id="paths"></datalist>
 <script type="application/json" id="model">/*MODEL*/null</script>
-<script>
-'use strict';
+<script type="module">
+
+/*DRAFT*/
+/*EDITOR*/
+/*TABLE*/
+
 const M = JSON.parse(document.getElementById('model').textContent);
-const Q = new Map(M.questions.map((q) => [q.id, q]));
-const C = new Map(M.cells.map((c) => [c.id, c]));
-// One copy of unsaved answers for every sheet, kept as a key: a sheet made again (after adding PDFs)
-// takes back what was decided, question by question and quote by quote. Saving clears it.
-const STORE = 'tni-answer-key:unsaved';
-const KINDS = { value: 'This answer', fromIntake: 'The intake\'s answer at', agent: 'The agent\'s (client fact or attestation)', na: 'Not applicable', perQuote: 'Depends on the client (decide per quote in C)', listed: 'Its rule\'s answer for each quote, as listed' };
-const today = () => new Date().toISOString().slice(0, 10);
-const kindOf = (a) => (a ? Object.keys(a).find((k) => k in KINDS) : null);
-const clone = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -133,230 +68,12 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 const sectionOf = (q) => ({ standard: 'A', mapping: 'B', derived: 'B' }[q.group] ?? 'C');
 
-// Decisions: the proposals, then a loaded key, then this browser's unsaved copy. `edited`: the
-// reviewer changed or typed the answer; one confirmed without that is `proposed` in the key.
-let D;
-let extra;
-function proposal(row) {
-  return { ...clone(row.proposal), confirmed: false, edited: false };
-}
-function confirmed(entry) {
-  return {
-    answer: clone(entry.answer),
-    confirmed: true,
-    edited: !entry.proposed,
-    proposed: !!entry.proposed,
-    by: entry.by,
-    date: entry.date,
-  };
-}
-function fresh() {
-  D = { q: {}, c: {} };
-  extra = { questions: {}, quotes: {} };
-  for (const q of M.questions) D.q[q.id] = proposal(q);
-  for (const c of M.cells) D.c[c.id] = proposal(c);
-}
-// A key's entries onto this sheet's rows, by question and by quote; the rest kept as they are.
-function applyKey(key) {
-  if (!key || key.kind !== 'tni-answer-key' || key.version !== 1) throw new Error('Not an answer key (kind tni-answer-key, version 1).');
-  let n = 0;
-  for (const [id, e] of Object.entries(key.questions ?? {})) {
-    n++;
-    if (!D.q[id]) { extra.questions[id] = e; continue; }
-    D.q[id] = { ...confirmed(e), states: e.states ?? undefined, listed: !!e.listed };
-  }
-  for (const [intake, cells] of Object.entries(key.quotes ?? {})) {
-    for (const [cell, e] of Object.entries(cells ?? {})) {
-      n++;
-      const id = `${intake}|${cell}`;
-      if (!D.c[id]) { (extra.quotes[intake] ??= {})[cell] = e; continue; }
-      D.c[id] = { ...confirmed(e), frozen: !!e.listed };
-    }
-    if (!M.intakes.some((i) => i.id === intake)) extra.quotes[intake] ??= {};
-  }
-  return n;
-}
-function keep() { try { localStorage.setItem(STORE, JSON.stringify({ key: buildKey(), by: by.value, at: new Date().toISOString() })); } catch { /* not kept: Save key.json */ } }
-function forget() { try { localStorage.removeItem(STORE); } catch { /* nothing kept */ } }
-// This browser's unsaved answers, merged over the sheet's: { entries, at } or null.
-function restore() {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORE) ?? 'null');
-    if (!s?.key) return null;
-    if (s.by && !by.value) by.value = s.by;
-    return { entries: applyKey(s.key), at: s.at };
-  } catch { return null; }
-}
+const by = document.getElementById('by');
 
-// A row is confirmed only with an answer (a pick with no proposal waits for one) and the reviewer's initials.
-const answered = (a) => { const k = kindOf(a); return k === 'value' ? String(a.value).trim() !== '' : k === 'fromIntake' ? !!a.fromIntake : !!k; };
-function stamp(d, quiet = false) {
-  if (!answered(d.answer)) { if (!quiet) alert('Choose an answer first.'); return false; }
-  if (!by.value.trim()) { alert('Enter your initials as reviewer first.'); by.focus(); return false; }
-  d.confirmed = true; d.proposed = !d.edited; d.by = by.value.trim(); d.date = today();
-  return true;
-}
-
-function decision(d, answer, listed, states = null) {
-  return {
-    answer,
-    ...(states?.length ? { states } : {}),
-    ...(listed ? { listed: true } : {}),
-    ...(d.proposed ? { proposed: true } : {}),
-    by: d.by,
-    date: d.date,
-  };
-}
-
-function buildKey() {
-  const key = { kind: 'tni-answer-key', version: 1, saved: new Date().toISOString(), questions: clone(extra.questions), quotes: clone(extra.quotes) };
-  for (const i of M.intakes) key.quotes[i.id] ??= {};
-  for (const q of M.questions) {
-    const d = D.q[q.id];
-    if (!d.confirmed) continue;
-    const kind = kindOf(d.answer);
-    key.questions[q.id] = {
-      ...decision(d, d.answer, d.listed, kind === 'value' ? d.states : null),
-      carrier: q.carrier,
-      page: q.page + (q.step ? ` › ${q.step}` : ''),
-      label: q.label,
-    };
-    // A rule's answers confirmed as listed: each quote's becomes its entry (unless decided apart).
-    if (d.listed) {
-      for (const id of q.cells) {
-        const c = C.get(id);
-        if (D.c[id].confirmed || !c.frozen) continue;
-        key.quotes[c.intake][c.cell] = decision(d, c.frozen, true);
-      }
-    }
-  }
-  for (const c of M.cells) {
-    const d = D.c[c.id];
-    if (!d.confirmed) continue;
-    key.quotes[c.intake][c.cell] = decision(d, d.answer, d.frozen);
-  }
-  return key;
-}
-
-// ---- Rendering ----
-const intakeOf = new Map(M.intakes.map((i) => [i.id, i]));
-function summaryOf(d) {
-  const k = d.listed ? 'listed' : kindOf(d.answer);
-  if (k === 'value') return `"${d.answer.value}"${d.states?.length ? ` in ${d.states.join(', ')}` : ''}`;
-  if (k === 'fromIntake') return `the intake's ${d.answer.fromIntake}`;
-  return KINDS[k] ?? '?';
-}
-
-function editor(d, { question = null, cell = null }) {
-  const box = el('div', { class: 'editor' });
-  const options = (question ?? Q.get(cell.question)).options ?? [];
-  const kinds = question ? Object.keys(KINDS).filter((k) => k !== 'listed' || question.group === 'derived') : ['value', 'fromIntake', 'agent', 'na'];
-  const current = d.listed ? 'listed' : kindOf(d.answer);
-  const sel = el('select', { 'aria-label': 'Kind of answer' }, kinds.map((k) => el('option', { value: k, selected: k === current }, KINDS[k])));
-  const listId = `o${Math.random().toString(36).slice(2)}`;
-  const val = el('input', { type: 'text', list: options.length ? listId : null, placeholder: options.length ? 'pick or type the option' : 'the answer', value: current === 'value' ? String(d.answer.value) : '' });
-  const path = el('input', { type: 'text', list: 'paths', placeholder: 'record path, e.g. drivers[].dob', value: current === 'fromIntake' ? d.answer.fromIntake : '' });
-  const states = el('input', { type: 'text', placeholder: 'states (blank: all), e.g. FL, GA', value: (d.states ?? []).join(', ') });
-  const confirm = el('input', { type: 'checkbox', checked: d.confirmed });
-  const show = () => {
-    const k = sel.value;
-    val.classList.toggle('hidden', k !== 'value');
-    path.classList.toggle('hidden', k !== 'fromIntake');
-    states.classList.toggle('hidden', !question || k !== 'value');
-  };
-  const change = () => {
-    const k = sel.value;
-    const wasListed = d.listed;
-    if (k === 'value') { if (!val.value.trim()) return show(); const raw = val.value.trim(); d.answer = { value: typeof d.answer?.value === 'number' && String(d.answer.value) === raw ? d.answer.value : raw }; }
-    else if (k === 'fromIntake') { if (!/^[A-Za-z_]\w*(\[\d*\])?(\.[A-Za-z_]\w*(\[\d*\])?)*$/.test(path.value.trim())) return show(); d.answer = { fromIntake: path.value.trim() }; }
-    else if (k === 'listed') d.answer = { perQuote: true };
-    else d.answer = { [k]: true };
-    d.listed = k === 'listed';
-    d.states = question && k === 'value' ? states.value.split(/[\s,]+/).map((s) => s.trim().toUpperCase()).filter((s) => /^[A-Z]{2}$/.test(s)) : undefined;
-    // Leaving "as listed" drops the quote entries it froze.
-    if (question && wasListed && !d.listed) for (const id of question.cells) if (D.c[id].frozen) D.c[id] = proposal(C.get(id));
-    d.edited = true;
-    if (!stamp(d)) return;
-    refresh();
-  };
-  sel.addEventListener('change', () => { show(); if (!['value', 'fromIntake'].includes(sel.value)) change(); });
-  for (const i of [val, path, states]) i.addEventListener('change', change);
-  confirm.addEventListener('change', () => {
-    if (confirm.checked) { if (!stamp(d)) { confirm.checked = false; return; } } else { d.confirmed = false; }
-    refresh();
-  });
-  box.append(sel, val, path, states);
-  if (options.length) box.append(el('datalist', { id: listId }, options.map((o) => el('option', { value: o }))));
-  box.append(el('div', { class: 'line' }, el('label', {}, confirm, ' Confirmed'), d.confirmed ? el('span', { class: 'stamp' }, `${d.proposed ? 'as proposed' : 'decided'} · ${d.by ?? ''} ${d.date ?? ''}`) : el('span', { class: 'stamp' }, d.answer ? 'proposal' : 'choose an answer')));
-  show();
-  return box;
-}
-
-const chips = (list, cls = '') => (list.length ? list.map((t) => el('span', { class: `chip ${/standard/.test(t.text) ? 'standard' : cls}` }, `${t.text}${t.n > 1 ? ` ×${t.n}` : ''}`)) : el('span', { class: 'empty' }, 'none'));
-const where = (q) => `${q.carrier} · ${q.page}${q.step ? ` › ${q.step}` : ''}`;
-const quoteName = (c) => { const i = intakeOf.get(c.intake); return `${i.short} ${c.state ?? ''}${c.unit ? ` · ${c.unit}` : ''}`; };
-
-function quoteTable(q, open) {
-  const cells = q.cells.map((id) => C.get(id));
-  const rows = cells.map((c) => el('tr', {},
-    el('td', {}, quoteName(c)),
-    el('td', {}, c.today.text ?? '', c.today.source ? el('span', { class: 'k' }, ` (${c.today.source})`) : ''),
-    el('td', {}, c.agent ?? el('span', { class: 'k' }, '—')),
-    el('td', {}, c.values.length ? c.values.map(([p, v]) => el('div', {}, el('span', { class: 'k' }, `${p} = `), v)) : el('span', { class: 'k' }, '—')),
-    el('td', {}, c.attention.length ? el('span', { class: 'chip warn' }, 'in C') : '')));
-  const t = el('table', { class: 'quotes' }, el('thead', {}, el('tr', {}, ['Quote', 'Today\'s rules', 'Agent\'s final answer', 'Intake', ''].map((h) => el('th', {}, h)))), el('tbody', {}, rows));
-  return el('details', { open }, el('summary', {}, `${cells.length} answer${cells.length === 1 ? '' : 's'} in ${q.quotes} quote${q.quotes === 1 ? '' : 's'}`), t);
-}
-
-function questionText(q, showRemaining) {
-  const label = el('div', { class: 'q' }, q.label || el('span', { class: 'empty' }, '(no text)'));
-  if (!q.options?.length) return [label];
-  const more = showRemaining && q.options.length > 14 ? ` · … ${q.options.length - 14} more` : '';
-  return [label, el('div', { class: 'opts' }, `Options: ${q.options.slice(0, 14).join(' · ')}${more}`)];
-}
-function fact(label, ...values) {
-  return el('div', {}, el('span', { class: 'k' }, label), ...values);
-}
-
-function questionRow(q) {
-  const d = D.q[q.id];
-  return el('div', { class: `row${d.confirmed ? ' confirmed' : ''}`, 'data-q': q.id },
-    el('div', {},
-      el('div', { class: 'where' }, where(q), ` · ${q.kind ?? '?'}${q.rule ? ` · rule ${q.rule}` : ''}`),
-      ...questionText(q, true),
-      el('div', { class: 'facts' },
-        fact('Today\'s rules: ', chips(q.today)),
-        fact('Agents\' final answers: ', chips(q.agents))),
-      q.choose ? chooser(q, d) : null,
-      quoteTable(q, q.group === 'mapping' || q.group === 'derived')),
-    editor(d, { question: q }));
-}
-
-// A standard the agents answered otherwise: no answer is preselected; one click takes either.
-function chooser(q, d) {
-  const take = (value) => () => { d.answer = { value }; d.listed = false; d.edited = true; if (stamp(d)) { refresh(); } };
-  const picks = [[q.choose.rules, 'today\'s rules'], ...q.choose.agents.filter((a) => a.text !== 'other typed text').map((a) => [a.text, `agents, ${a.n} quote${a.n === 1 ? '' : 's'}`])];
-  return el('div', { class: 'why' }, 'Agents answered otherwise: choose. ',
-    picks.map(([value, who]) => el('button', { type: 'button', onclick: take(value) }, `"${value}" (${who})`)), ' ',
-    q.choose.agents.some((a) => a.text === 'other typed text') ? 'An agent typed something else.' : '');
-}
-
-function cellRow(c) {
-  const d = D.c[c.id];
-  const q = Q.get(c.question);
-  const qd = D.q[q.id];
-  return el('div', { class: `row attention${d.confirmed ? ' confirmed' : ''}`, 'data-c': c.id },
-    el('div', {},
-      el('div', { class: 'where' }, where(q), ' · ', el('b', {}, quoteName(c))),
-      ...questionText(q, false),
-      c.attention.length ? el('div', { class: 'why' }, `Here because: ${c.attention.join('; ')}.`) : null,
-      el('div', { class: 'facts' },
-        fact('Today\'s rules: ', c.today.text ?? '', c.today.source ? ` (${c.today.source})` : ''),
-        fact('Agent\'s final answer: ', c.agent ?? '—'),
-        fact('Intake: ', c.values.length ? c.values.map(([p, v]) => `${p} = ${v}`).join(' · ') : '—'),
-        fact('The question\'s row: ', `${summaryOf(qd)}${qd.confirmed ? '' : ' (proposal)'}`))),
-    editor(d, { cell: c }));
-}
+const draft = createReviewDraft(M, by);
+const { decisions, kindOf, fresh, applyKey, keep, forget, restore, stamp, buildKey } = draft;
+const editor = createAnswerEditor(draft, el, refresh);
+const { questionRow, cellRow } = createReviewRows(draft, el, editor, refresh);
 
 function refresh() {
   keep();
@@ -371,14 +88,14 @@ function render() {
   const count = { A: [0, 0], B: [0, 0], C: [0, 0] };
   for (const q of M.questions) {
     const s = sectionOf(q);
-    count[s][1]++; if (D.q[q.id].confirmed) count[s][0]++;
-    if (!(hideDone.checked && D.q[q.id].confirmed)) sections[s === 'C' ? 'C1' : s].push(questionRow(q));
+    count[s][1]++; if (decisions.q[q.id].confirmed) count[s][0]++;
+    if (!(hideDone.checked && decisions.q[q.id].confirmed)) sections[s === 'C' ? 'C1' : s].push(questionRow(q));
   }
   for (const c of M.cells) {
-    const qd = D.q[c.question];
+    const qd = decisions.q[c.question];
     if (!c.attention.length && !perQuote(qd)) continue;
-    count.C[1]++; if (D.c[c.id].confirmed) count.C[0]++;
-    if (!(hideDone.checked && D.c[c.id].confirmed)) sections.C2.push(cellRow(c));
+    count.C[1]++; if (decisions.c[c.id].confirmed) count.C[0]++;
+    if (!(hideDone.checked && decisions.c[c.id].confirmed)) sections.C2.push(cellRow(c));
   }
   for (const [s, rows] of Object.entries(sections)) {
     const box = s.startsWith('C') ? document.getElementById(s) : document.querySelector(`#${s} .rows`);
@@ -396,17 +113,16 @@ function confirmSection(s) {
   if (s !== 'C') return;
   if (!by.value.trim()) { alert('Enter your initials as reviewer first.'); by.focus(); return; }
   let n = 0;
-  for (const q of M.questions) if (sectionOf(q) === 'C' && !D.q[q.id].confirmed && stamp(D.q[q.id], true)) n++;
+  for (const q of M.questions) if (sectionOf(q) === 'C' && !decisions.q[q.id].confirmed && stamp(decisions.q[q.id], true)) n++;
   for (const c of M.cells) {
-    const qd = D.q[c.question];
-    if (!c.attention.length && perQuote(qd) && !D.c[c.id].confirmed && stamp(D.c[c.id], true)) n++;
+    const qd = decisions.q[c.question];
+    if (!c.attention.length && perQuote(qd) && !decisions.c[c.id].confirmed && stamp(decisions.c[c.id], true)) n++;
   }
   refresh();
-  const waiting = M.cells.filter((c) => c.attention.length && !D.c[c.id].confirmed).length;
+  const waiting = M.cells.filter((c) => c.attention.length && !decisions.c[c.id].confirmed).length;
   if (waiting) alert(`${n} confirmed. ${waiting} flagged row${waiting === 1 ? '' : 's'} still need${waiting === 1 ? 's' : ''} your own decision.`);
 }
 
-const by = document.getElementById('by');
 by.addEventListener('change', keep);
 const resume = document.getElementById('resume');
 function download(text) {

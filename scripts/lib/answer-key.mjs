@@ -361,10 +361,22 @@ export function sheetModel(rows, { key = null } = {}) {
   };
 }
 
-// The review page: answer-key-sheet.html with the model inside it. In a <script> block, so no "<"
-// of a label or an intake answer can close it early.
+// Deliver the static assets inline so key reviewers can open one file offline.
+// Insert the model last. A label containing an asset marker must remain plain data.
+const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+
+function offlineSheet() {
+  return read('./answer-key-sheet.html')
+    .replace('/*THEME*/', () => read('./sheet/theme.css'))
+    .replace('/*DRAFT*/', () => read('./sheet/draft.js'))
+    .replace('/*EDITOR*/', () => read('./sheet/editor.js'))
+    .replace('/*TABLE*/', () => read('./sheet/table.js'));
+}
+
+// Cache only the static shell. Every export gets its own escaped review data.
+let template;
 export function sheetHtml(model) {
-  const template = fs.readFileSync(new URL('./answer-key-sheet.html', import.meta.url), 'utf8');
+  template ??= offlineSheet();
   const json = JSON.stringify(model).replace(/</g, '\\u003c');
   return template.replace('/*MODEL*/null', () => json);
 }

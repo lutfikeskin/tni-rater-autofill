@@ -65,6 +65,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `2e7fb877` | Split commercial GEICO into quote steps and coverage modules | 88,649 | 651,842 | 88,500 | 650,583 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `3a07a0fe` | Share report totals and type the answer-key replay rows | 88,637 | 651,709 | 88,488 | 650,450 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `cbae4a78` | Separate key validation and scoring from sheet preparation | 88,656 | 651,803 | 88,507 | 650,544 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `785c67d9` | Share saved decisions and offline form components | 88,634 | 651,769 | 88,485 | 650,510 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -413,6 +414,14 @@ The old import path prepares the review sheet and re-exports the existing key AP
 Share the proposal reset, loaded-answer metadata, saved-answer construction, question captions, fact rows and refresh path. The two option lists still treat overflow differently. A separately confirmed quote continues to override a listed answer, and state restrictions only accompany value answers.
 
 Compared two disposable Chromium contexts offline using the original sheet from `2e7fb877` and the revised one. Checked rendered text, dimensions, field values and local storage at eight stages (open, section C confirmation, individual edits, hiding confirmed rows, reload, save, load and invalid key). All matched, including three dialogs and a byte-identical 1,400-byte download under a fixed clock. The synthetic label containing script tags remained inert. All 19 answer-key tests passed before commit.
+
+### Standalone sheet assets
+
+`answer-key-sheet.html` owns the document and page events. `sheet/theme.css` styles it. The three independently readable JS assets export functions for draft state and storage, single-answer editing and table rendering. The sheet supplies the dependencies directly. The two script blocks remain the JSON model and the offline program, now an inline ES module. The existing three storage catches moved from the HTML into `sheet/draft.js`. The JS-only scanner will see them for the first time.
+
+The first browser comparison caught changed section C wording, and a frozen source check required retaining the existing model binding. Both were corrected in the temporary copy. All eight Chromium comparisons, three dialogs and the identical download passed after the split. Escaped three successive model payloads including marker text, replacement metacharacters and a closing script tag. No data crossed exports.
+
+Repeated disk reads made 26-cell generation 167% slower in a draft. The process now caches the static template on first use. Only a process restart picks up edits to the asset files. Review data is inserted afresh on each call. Across 21 alternating pairs of 35 warm calls, export time changed −47.88% for 26 cells and −1.76% for 1,056 cells. The first call still reads five files. The HTML is no longer byte-identical as source, but preserves its offline format, data and interactions.
 
 ## Earlier goal
 
