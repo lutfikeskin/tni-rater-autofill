@@ -124,6 +124,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `e41ff958` | Pin the approved 23-line panel loader insertion | 89,170 | 657,568 | 89,021 | 656,309 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `81dab23c` | Split fixture builder and keep all six original exports | 89,237 | 657,906 | 89,088 | 656,647 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `169c395a` | REVERTED — extension harness with a declaration file | 89,249 | 657,990 | 89,100 | 656,731 | Frozen check passed. 2,031 Node passed, one tracked TypeScript rule failed. 946 Vitest, 23 characterization, types, lint and drift passed. Package, AmWINS, reversed and panel passed before interruption. |
+| `32287341` | Restore 81dab23c after the tracked declaration failure | 89,237 | 657,906 | 89,088 | 656,647 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -881,6 +882,15 @@ The outstanding Vitest, characterization, type and lint jobs passed, as did
 the separate drift check. Restored the complete tree from `81dab23c`
 apart from this audit log. The next attempt uses JavaScript with JSDoc
 and checks the Git index before committing new files.
+
+The restoration passed all 11 browser jobs. Both Progressive runs matched
+the nine layout rows of `8d7f8443`, including each failed-field count.
+The revised harness keeps its page-specific JSDoc local to JavaScript.
+It reuses the edit acknowledgement wait, step snapshots, fill button locator,
+radio and driver selectors, screenshots and usage reader. The same VIN and
+marital-status assertions run after the respective edits. It retains the
+offline browser and request checks, timeouts and failure messages.
+The staged preflight passed all 39 tests, typecheck and lint.
 
 ## Earlier goal
 
