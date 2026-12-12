@@ -522,6 +522,40 @@ export function geicoEmploymentChoice(occ) {
 }
 
 /**
+ * Both license questions use the same evidence but ask for different confirmations.
+ * @param {{ licenseState?: unknown, dob?: unknown, yearLicensed?: unknown } | null | undefined} driver
+ * @param {string} question
+ */
+function licenseEvidence(driver, question) {
+  if (!driver) return `Confirm ${question}`;
+  const state = String(driver.licenseState ?? '').trim().toUpperCase();
+  if (!state || !Object.hasOwn(STATES, state)) {
+    return `License state is blank or non-US — confirm ${question}`;
+  }
+  const birth = String(driver.dob ?? '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  // Year licensed written as text the intake reader couldn't take for a year ("10 yrs"): not blank.
+  const licensed = driver.yearLicensed;
+  if (typeof licensed === 'string') {
+    return `Year licensed on the intake is "${licensed}", not a year — confirm ${question}`;
+  }
+  if (!birth || typeof licensed !== 'number' || !Number.isFinite(licensed)) {
+    return `Date of birth or year licensed is blank — confirm ${question}`;
+  }
+  return { dobMonth: Number(birth[1]), dobDay: Number(birth[2]), dobYear: Number(birth[3]), licensed };
+}
+
+/**
+ * @param {{ dobMonth: number, dobDay: number, dobYear: number }} birth
+ * @param {Date} today
+ */
+function driverAge({ dobMonth, dobDay, dobYear }, today) {
+  const age = today.getFullYear() - dobYear;
+  const month = today.getMonth() + 1;
+  if (month < dobMonth || (month === dobMonth && today.getDate() < dobDay)) return age - 1;
+  return age;
+}
+
+/**
  * Determine whether driver `i` was unambiguously licensed in the U.S. before turning `age - 3`
  * (GEICO PA's dynamic 3-year substantial-license-history threshold on License History, D13).
  * Requires valid `dob`, valid `yearLicensed`, and a valid 2-letter US `licenseState`.
@@ -531,32 +565,14 @@ export function geicoEmploymentChoice(occ) {
  * @returns {{ value: 'Yes' | 'No' | null, source: 'derived' | 'fact', note: string | null }}
  */
 export function substantialLicenseHistory(d, today = new Date()) {
-  if (!d) return { value: null, source: 'fact', note: 'Confirm U.S. license history.' };
-  const st = String(d.licenseState ?? '').trim().toUpperCase();
-  if (!st || !Object.hasOwn(STATES, st)) {
-    return { value: null, source: 'fact', note: 'License state is blank or non-US — confirm U.S. license history.' };
-  }
-  const dobM = String(d.dob ?? '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  // Year licensed written as text the intake reader couldn't take for a year ("10 yrs"): not blank.
-  if (typeof d.yearLicensed === 'string') {
-    return { value: null, source: 'fact', note: `Year licensed on the intake is "${d.yearLicensed}", not a year — confirm U.S. license history.` };
-  }
-  if (!dobM || !Number.isFinite(d.yearLicensed)) {
-    return { value: null, source: 'fact', note: 'Date of birth or year licensed is blank — confirm U.S. license history.' };
-  }
-  const dobMonth = Number(dobM[1]);
-  const dobDay = Number(dobM[2]);
-  const dobYear = Number(dobM[3]);
-  const nowYear = today.getFullYear();
-  const nowMonth = today.getMonth() + 1;
-  const nowDay = today.getDate();
-  let age = nowYear - dobYear;
-  if (nowMonth < dobMonth || (nowMonth === dobMonth && nowDay < dobDay)) age--;
+  const evidence = licenseEvidence(d, 'U.S. license history.');
+  if (typeof evidence === 'string') return { value: null, source: 'fact', note: evidence };
+  const { dobYear, licensed: yr } = evidence;
+  const age = driverAge(evidence, today);
   // GEICO asks "licensed in the U.S. before turning X?" where X = age - 3 (checking >= 3 yrs licensed).
   const thresholdAge = age - 3;
   if (thresholdAge <= 0) return { value: null, source: 'fact', note: 'Confirm U.S. license history.' };
   const turnYear = dobYear + thresholdAge;
-  const yr = Number(d.yearLicensed);
   if (yr < turnYear) return { value: 'Yes', source: 'derived', note: null };
   if (yr > turnYear) return { value: 'No', source: 'derived', note: null };
   return { value: null, source: 'fact', note: `Year licensed (${yr}) falls in the boundary year for age ${thresholdAge} — confirm U.S. license history.` };
@@ -573,33 +589,14 @@ export function substantialLicenseHistory(d, today = new Date()) {
  * @returns {{ value: string | null, source: 'standard' | 'fact', note: string | null }}
  */
 export function geicoAgeFirstLicensed(d, today = new Date()) {
-  if (!d) return { value: null, source: 'fact', note: 'Confirm age first licensed in the U.S.' };
-  const st = String(d.licenseState ?? '').trim().toUpperCase();
-  if (!st || !Object.hasOwn(STATES, st)) {
-    return { value: null, source: 'fact', note: 'License state is blank or non-US — confirm age first licensed in the U.S.' };
-  }
-  const dobM = String(d.dob ?? '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  // Year licensed written as text the intake reader couldn't take for a year ("10 yrs"): not blank.
-  if (typeof d.yearLicensed === 'string') {
-    return { value: null, source: 'fact', note: `Year licensed on the intake is "${d.yearLicensed}", not a year — confirm age first licensed in the U.S.` };
-  }
-  if (!dobM || !Number.isFinite(d.yearLicensed)) {
-    return { value: null, source: 'fact', note: 'Date of birth or year licensed is blank — confirm age first licensed in the U.S.' };
-  }
-  const dobMonth = Number(dobM[1]);
-  const dobDay = Number(dobM[2]);
-  const dobYear = Number(dobM[3]);
+  const evidence = licenseEvidence(d, 'age first licensed in the U.S.');
+  if (typeof evidence === 'string') return { value: null, source: 'fact', note: evidence };
+  const { dobMonth, dobDay, dobYear, licensed } = evidence;
   if (dobMonth < 1 || dobMonth > 12 || dobDay < 1 || dobDay > 31 || dobYear < 1900) {
     return { value: null, source: 'fact', note: 'Date of birth is invalid — confirm age first licensed in the U.S.' };
   }
-  const nowYear = today.getFullYear();
-  const nowMonth = today.getMonth() + 1;
-  const nowDay = today.getDate();
-  let currentAge = nowYear - dobYear;
-  if (nowMonth < dobMonth || (nowMonth === dobMonth && nowDay < dobDay)) currentAge--;
-  const yr = Number(d.yearLicensed);
-  let age = yr - dobYear;
-  if (yr === nowYear && (dobMonth > nowMonth || (dobMonth === nowMonth && dobDay > nowDay))) age--;
+  const currentAge = driverAge(evidence, today);
+  const age = licensed === today.getFullYear() ? currentAge : licensed - dobYear;
   if (!Number.isInteger(age) || age < 14 || age > currentAge) {
     return { value: null, source: 'fact', note: `Calculated age first licensed (${age}) is out of range — confirm on GEICO.` };
   }
