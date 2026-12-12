@@ -33,6 +33,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `0d695235` | Local provider verification instructions | 89,052 | 655,425 | 88,903 | 654,166 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `61a3ddf7` | Validate optional event fields in drop order | 88,883 | 654,342 | 88,734 | 653,083 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `3b05c41c` | Share dashboard access guards and bounded JSON reads | 88,863 | 654,203 | 88,714 | 652,944 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `b0171aa3` | Separate nine service modules from the server entry point | 89,038 | 655,131 | 88,889 | 653,872 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -85,6 +86,37 @@ Browser evidence lives under the ignored
 `reviews/verify-tni-rater/2026-12-12-<short-commit>/` folders. Each carrier
 run checks both AmWINS orders, GEICO, GEICO PA, Progressive PA, Progressive
 fixtures and renumbering, Luna, unpacked panel, advanced defaults and store ZIP.
+
+### Server split at b0171aa3
+
+| Module in server/ | Responsibility | LOC | Tokens |
+|---|---|---:|---:|
+| index.mjs | Startup, dependency wiring and route dispatch | 378 | 2,707 |
+| service/capacity.mjs | Per-address limits and disk guard | 95 | 656 |
+| service/export.mjs | List days and stream event ranges | 65 | 566 |
+| service/pages.mjs | Authenticate and serve usage and sales pages | 97 | 664 |
+| service/provider.mjs | Forward allowed requests and meter daily usage | 206 | 1,399 |
+| service/requests.mjs | Model request contracts and limits | 149 | 1,139 |
+| service/respond.mjs | Request lifecycle, bounded input, CORS, metrics and error handling | 204 | 1,385 |
+| service/sanitize.mjs | Reject invalid events and drop invalid optional fields | 249 | 2,428 |
+| service/schema.mjs | Event shapes and allowed values | 308 | 2,404 |
+| service/store.mjs | Duplicate detection and durable receipts | 95 | 725 |
+| **Total** | **Originally 1,977 lines and 15,111 tokens** | **1,846** | **14,073** |
+
+The split adds 175 lines after simplifying away 306. Net savings are 131
+lines and 1,038 tokens. The entry point still exposes all 43 names. The
+comparison checked function names and arities, the formatted bodies of
+exported functions except createServer, and serialized constants except
+SERVER_HASH. The latter tracks the new Docker COPY list, tested by the
+existing deployment and server tests. The static snapshot sees re-exports
+and more than one file referring to the same paths. The set of 11 distinct
+route strings, all runtime probes, environment names, flags, manifest and
+package scripts matched. No deployment was performed.
+
+The same synthetic event comparison matched after splitting. Paired
+timings versus the original were −1.07% and −2.74% for the two model routes
+and −2.45%, +1.44%, +2.27% for the three upload batches. All 142 targeted
+tests passed before the full run.
 
 ## Earlier goal
 

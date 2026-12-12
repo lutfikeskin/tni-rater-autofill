@@ -113,6 +113,33 @@ export const orderedDrivers = (r) => {
 export const driverAt = (r, i) => orderedDrivers(r)[i] ?? null;
 
 /**
+ * A single resolver owns the value, provenance and message for a rule.
+ * Keep each read lazy. A later plan may use a different intake or edited row.
+ * @template {{source: string, value: unknown, note: string | null}} Answer
+ * @param {(record: ClientRecord) => Answer} resolve
+ */
+export function answerFields(resolve) {
+  return {
+    source: (/** @type {ClientRecord} */ record) => resolve(record).source,
+    value: (/** @type {ClientRecord} */ record) => resolve(record).value,
+    note: (/** @type {ClientRecord} */ record) => resolve(record).note,
+  };
+}
+
+/**
+ * GEICO PA and Progressive PA use the same three TNI discount standards.
+ * Only a checked intake box supplies a Yes. The carrier decides which rows apply.
+ * @param {(record: ClientRecord) => boolean | null | undefined} readBox
+ */
+export function discountAnswer(readBox) {
+  const checked = (/** @type {ClientRecord} */ record) => readBox(record) === true;
+  return {
+    source: (/** @type {ClientRecord} */ record) => checked(record) ? 'derived' : 'standard',
+    value: (/** @type {ClientRecord} */ record) => checked(record) ? 'Yes' : 'No',
+  };
+}
+
+/**
  * Vehicle at index `i` in intake order, or null.
  * @param {ClientRecord | null | undefined} r
  * @param {number} i
