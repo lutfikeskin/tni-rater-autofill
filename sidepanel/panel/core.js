@@ -14,7 +14,8 @@ import { panelStore } from './state-store.js';
 import { firstUnits, state, traced } from './core/state.js';
 import { framesReady, noteFrameTimeout, whenFrameLate } from './core/frames.js';
 import { pageOf } from './usage/watch.js';
-import { liveFrames, liveItems, refreshAnswers, renderReport, runKit, worldFor } from './fill.js';
+import { liveFrames, liveItems, refreshAnswers, renderReport } from './fill.js';
+import { runKit, worldFor } from './fill/kit.js';
 import { editScope } from './scope.js';
 import { answerItems, currentReportKey, reviewItems, stopNoteFor } from './report-model.js';
 

@@ -128,6 +128,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `350f62f2` | Share typed browser harness probes in JavaScript | 89,246 | 657,932 | 89,097 | 656,673 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `c70a7a1c` | Split extension harness and keep launch controls at entry | 89,349 | 658,482 | 89,200 | 657,223 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `68eef918` | Isolate panel state and frame readiness | 89,355 | 658,524 | 89,206 | 657,265 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `39f661e4` | Separate recorder attachment and page identity | 89,357 | 658,560 | 89,208 | 657,301 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -928,6 +929,17 @@ inside the inject helper. A frozen safety check requires the explicit
 choice at the call. The committed version retains that original call,
 its frame-disappearance retry and its separate timeout fallback.
 All 668 staged Node checks, typecheck and lint passed.
+
+### Kit calls
+
+Isolated the carrier world choice, kit build checks, injection and the
+guarded call in `fill/kit.js`. Recording and core use this boundary
+directly. Both names remain exported from `fill.js`. Kept frame targeting,
+retry conditions, the Stop race, deadline values and missing-result
+handling. Replaced two loose JSDoc type arguments with `unknown`. Only
+the optional run ID is read from the second argument. The staged
+preflight passed 668 cases, including dropped frames and unresponsive
+Stop, and typecheck and lint.
 
 ## Earlier goal
 
