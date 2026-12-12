@@ -88,6 +88,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `3d2a9eed` | Share intake and edit warnings for drivers and units | 88,730 | 654,729 | 88,581 | 653,470 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `7023d403` | Separate intake parsing, validation and edit policies | 88,886 | 655,486 | 88,737 | 654,227 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `033ff765` | Separate guarded cursor operations from fill scheduling and answer policy | 89,203 | 658,071 | 89,054 | 656,812 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `535fca7a` | Separate DOM readers and share committed input events | 89,232 | 658,187 | 89,083 | 656,928 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -546,6 +547,12 @@ The 21 files total 3,649 formatted lines. The largest are the cursor entry (403)
 The DOM entry keeps page and step detection, signatures and receipts. Its imports separate tree traversal, labels, control collection, reading values and writing native events. Text writes, multi-select and address fallback share the ordered bubbling input and change events. The autocomplete driver shares its value setter but retains its focus, InputEvent, key and suggestion sequence. Radio captions and raw required labels remain distinct. Shadow host checks share one helper.
 
 All 468 focused checks passed. The original DOM, apply and address entry points retain 56, 40 and one export respectively. A cross-import comparison used driver names and function signatures, and checked the weak collections by constructor because each import creates new instances. Twenty-control fill reports matched in both modes. Median times per four fills were 21.393 vs 21.387 ms batch and 72.842 vs 73.383 ms sequential (+0.74%).
+
+### Locator assignments, vehicle rows and options
+
+One caption pass finds the best rows. The same VIN and caption comparisons now resolve both unique matches and genuine ties. A missing unit sharing only part of a caption still gets its own review item. The old independent scans in vehicleRow, matchedVehicleRow and tiedVehicleRows were consolidated, with the named-row restriction retained. The locator still returns an array with its original metadata properties. The final read represents an unavailable assignment separately and still gives the identity check an empty list on a departed page.
+
+The focused checks passed 468 cases. The original and new locator exports, signatures, returned methods and assignments agreed over 10,000 deterministic cases with 6,910 assignments, 6,449 tied units and 26,700 unmatched rows. Scenarios included exact and partial captions, same- and different-VIN rivals, missing IDs, duplicate IDs and missing units. Median time for 2,000 assignments in 21 paired samples fell from 13.994 to 9.286 ms. The three locator files total 585 measured lines.
 
 ## Earlier goal
 

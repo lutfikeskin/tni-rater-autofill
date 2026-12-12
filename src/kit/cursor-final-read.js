@@ -40,13 +40,13 @@ export function readFinalPage(run, page, { unitGroups, holdUnit, maxRounds, acti
   const finalControls = stillHere
     ? (adapter().order?.(collectControls()) ?? collectControls())
     : [];
-  const finalPairs = stillHere ? assign(finalControls, plan) : [];
+  const finalPairs = stillHere ? assign(finalControls, plan) : null;
   // A unit form drawn after the last round read the page has its own edits, never the last one's.
-  if (skipBy && stillHere) skipWhere(finalPairs.units);
-  identityAfterAnswer(finalPairs, finalControls);
+  if (skipBy && finalPairs) skipWhere(finalPairs.units);
+  identityAfterAnswer(finalPairs ?? [], finalControls);
   // A unit whose row the page's rows don't show (its VIN on none of them, or on two): its
   // answers stay the agent's, once per unit, naming it and not its VIN.
-  for (const step of finalPairs.unwitnessed ?? []) {
+  for (const step of finalPairs?.unwitnessed ?? []) {
     const unit = unitName(step.witness.path);
     if (state.report.noData.some((x) => x.unit === unit)) continue;
     const why =
@@ -69,7 +69,7 @@ export function readFinalPage(run, page, { unitGroups, holdUnit, maxRounds, acti
   if (stillHere) state.report.noData.push(...unitGroups.missing());
   // A row showing a VIN no intake vehicle has: an unintended vehicle may be on the quote. Left
   // as it is (never removed or answered); Continue waits for the agent. Named by its place only.
-  for (const { witness, position, key } of finalPairs.extraRows ?? []) {
+  for (const { witness, position, key } of finalPairs?.extraRows ?? []) {
     if (skippedKey(key)) continue;
     const kind = String(witness.path ?? '').match(/^(\w+?)s?\[/)?.[1] ?? 'unit';
     const label = `${kind.replace(/^\w/, (ch) => ch.toUpperCase())} row ${position || '?'} on the page`;
@@ -84,7 +84,7 @@ export function readFinalPage(run, page, { unitGroups, holdUnit, maxRounds, acti
       note: `Its ${witnessName(witness)} matches no ${kind} on the intake. Remove it, or dismiss this check to confirm it belongs on this quote, before continuing.`,
     });
   }
-  for (const { step, control } of finalPairs) {
+  for (const { step, control } of finalPairs ?? []) {
     if (step.emptyNote && !hasValue(control) && !skippedField(control)) {
       state.report.noData.push({
         stepId: step.id,
