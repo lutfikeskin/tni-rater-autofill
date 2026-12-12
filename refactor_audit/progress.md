@@ -101,6 +101,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `4aea3557` | Review only, map 625 panel cases and propose a loader patch | 89,127 | 657,147 | 88,978 | 655,888 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `3e237de2` | Share street vocabulary and canonical address comparisons | 89,069 | 656,985 | 88,920 | 655,726 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `51f4024f` | First address split, reverted | 89,078 | 657,042 | 88,929 | 655,783 | 2,031/2,032 Node. Fingerprint sample rejects wildcard exports. 946 Vitest, 23 characterization, frozen check, types, lint, skill drift, package and 11 browser jobs passed. |
+| `43697b7a` | Restore the checked address vocabulary change | 89,069 | 656,985 | 88,920 | 655,726 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -621,6 +622,10 @@ Family 37 keeps parsing and readGaraging at the original entry, with re-exports 
 The same 6,000-case comparison passed on the split, with paired median changes of +0.35% for parsing, −1.54% for merging and +2.12% for street matching versus the original. The focused run passed 202 Node and three panel cases. All nine Progressive layouts matched baseline by filename, filled count, total and failed count on the preceding simplification, with and without renumbering.
 
 The first address split, `51f4024f`, used a wildcard to expose the eight formatting helpers. The syntax coverage case at test/rules-fingerprint.test.mjs:138 correctly rejected ExportAllDeclaration. The separate remaining jobs and all browser jobs passed. Both Progressive modes matched all nine baseline layouts. Reverted the step and compared the tree to `3e237de2` outside this log. No change to the frozen syntax sample or tests.
+
+### Explicit address exports
+
+The corrected split names all eight re-exported carrier helpers and keeps the AddressRecord type available from the entry. The remaining moves and registry additions are byte-identical to the first draft. The entry now measures 231 code lines, the family 519. All 213 targeted Node tests passed including the frozen fingerprint, graph and unused-export checks. The 6,000-input comparison matched. Median changes versus the original were −10.68% for parseAddress, +3.73% for merging and −1.65% for street matching in the paired diagnostic during other browser work.
 
 ## Earlier goal
 
