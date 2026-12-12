@@ -96,6 +96,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `7a8fc1e9` | Restore the original panel after the failed context change | 89,234 | 657,954 | 89,085 | 656,695 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `eecf4825` | Keep delayed writes and redraws bound to the originating panel | 89,240 | 658,023 | 89,091 | 656,764 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `392ebc5d` | Share list storage and tab-record operations | 89,150 | 657,380 | 89,001 | 656,121 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `aca92f4c` | Share typed plan values and action scope indexing | 89,117 | 657,091 | 88,968 | 655,832 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -592,6 +593,12 @@ All 45 ordered snapshots agreed byte for byte with the previous storage behavior
 ### Resume plan resolution
 
 After the panel changes passed the full gate, reapplied the typed resolution change described above. The source matches the proposal in `6e363ed2` byte for byte. The new integrated tree once again matched the original buildPlan and redaction outputs on 886 cases (181 each on three commercial carriers and the local page, 81 each on the two personal carriers) and all 12 separate receiver and scope comparisons. The earlier failed check remains recorded.
+
+### Plan modules
+
+The entry retains field planning, per-rule recovery, classification and the public exports. Four leaves in src/plan handle actions, indexed paths and typed values, rule-read evidence and redaction. Actions import the values helper. The existing evidence proxy and its fallback moved with their purpose. The TNI decision dated 2026-10-21 is next to the action policy, with a pointer in the entry. The five plan files measure 388, 87, 12, 51 and 62 code lines respectively. Added the four shared paths to RULE_FILES and the matching learning guide. All five carrier fingerprints changed as expected for a shared rule change. The usage entry kept all 30 named exports.
+
+The same 886 full comparisons and 12 callback and scope scenarios agreed, including order, error output, evidence and redaction. Against the original builder, 21 paired median samples gave −0.80% Progressive, −2.09% GEICO, −2.56% AmWINS, −1.57% GEICO PA, −1.25% Progressive PA and −2.69% local. The longer generic-only measurement was +4.32%. The focused checks passed 137 Node and 10 Vitest cases.
 
 ## Earlier goal
 
