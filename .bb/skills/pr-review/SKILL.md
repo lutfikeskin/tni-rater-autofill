@@ -78,6 +78,8 @@ Choose them from the table in [Testing](../../../docs/testing.md) ("Choose check
 
 Start with `npm run lint -- <changed .js and .mjs files>` and the focused test files, then `npm test` for any code change, then the harnesses the matched rows name (`npm run e2e:extension` needs `npm run replay` on port 8792 in a bb terminal). The PR's GitHub Checks run the rest on its head (`gh pr checks <n>`); no local CI run is needed.
 
+When checking the extension harness, review the offline browser arguments and request allowlist in `scripts/extension-e2e.mjs`. Verify that saved event counts and channel checks still read the same local log. The store ZIP and unpacked builds use different mock addresses.
+
 Record each command, its result and its time. A check that can't run here is reported as not run, with the reason, never as passed. GitHub's check status is evidence only for a run that actually happened.
 
 Before calling a failure the PR's, check whether it fails without the PR: when the failing test or the code it exercises is outside the diff, rerun that one check on the base commit (`git merge-base origin/<base> <headRefOid>`). In a review checkout you created, wait until the Cursor child is done, then `git checkout --detach <merge-base>`, rerun, and `git checkout --detach <headRefOid>`; never switch a checkout you didn't create. A check that fails on the base too is reported as "fails on main too", not as this PR's blocker. Don't fix a failure or update a baseline during the review.

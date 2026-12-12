@@ -122,6 +122,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `8d7f8443` | Separate Settings controls and recording footer | 89,183 | 657,544 | 89,034 | 656,285 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `2fc287c5` | Share fixture parsing and whole-token privacy matching | 89,170 | 657,568 | 89,021 | 656,309 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `e41ff958` | Pin the approved 23-line panel loader insertion | 89,170 | 657,568 | 89,021 | 656,309 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `81dab23c` | Split fixture builder and keep all six original exports | 89,237 | 657,906 | 89,088 | 656,647 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -854,6 +855,22 @@ The largest module is 379 lines. The nine files total 1,474, up 54 from
 the original after imports and exports. The same synthetic comparison
 passed, including both CLI outputs, with 193.36 ms original and 171.66 ms
 split median. The 25 targeted checks passed.
+
+### Extension browser harness
+
+Consolidated screenshot pairs, dock readiness, retained-answer selectors
+and event log decoding. Kept both wait deadlines, the settings branches
+and the priority of the failure messages. Typecheck now covers the script.
+The counted declaration file describes fields used only by browser probes.
+Updated the review skill to describe the local log and request checks.
+The existing host guards and their source checks remain intact.
+
+The 38 focused host, configuration, consistency and skill tests passed.
+Before consolidating the final four radio and five driver selectors, local
+Chromium with replay passed the TNI-defaults scenario on the cleanup draft
+and the personal-defaults scenario on the split draft. Both reported zero
+errors and no external requests. The post-commit browser jobs exercise
+the shared selectors on the committed revision.
 
 ## Earlier goal
 
