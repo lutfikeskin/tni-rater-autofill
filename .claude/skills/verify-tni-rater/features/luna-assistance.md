@@ -27,13 +27,6 @@ Steps:
 - **Proof.** Exit 0, and stdout ends `Luna mock: <n> checks passed.`. The folder gets `summary.json` and `luna-settings.png`, `luna-settings-narrow.png` and `luna-intake-checks.png`. Label it "Luna mock".
 - **Failure.** Exit 1. The folder gets `failure.png` and `failure.json`. Without a folder argument they go to a temporary folder.
 
-## Checking the evaluator offline
-
-Run `node --test test/ai-eval.test.mjs test/ai-eval-decisions.test.mjs`
-after changing case validation, provider scoring or replay. These tests use
-synthetic inputs and check both providers' saved results. Use the packaged
-Luna mock above to verify the panel's behavior.
-
 ## Gotchas
 
 - **Not the live eval.** `npm run ai:eval -- --live` is not this feature. It needs a real `OPENAI_API_KEY`, and running it is a separate, explicit ask.
