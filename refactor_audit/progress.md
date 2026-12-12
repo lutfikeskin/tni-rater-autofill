@@ -142,6 +142,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `858f369b` | Separate PDF session and sheet while preserving public save calls | 89,473 | 659,510 | 89,324 | 658,251 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `a64e108d` | Separate recorder edits and share the settle timer | 89,486 | 659,562 | 89,337 | 658,303 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `bb417bba` | Consolidate controls and split panel styles | 89,474 | 659,447 | 89,325 | 658,188 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `de0948ef` | Separate panel startup from event wiring | 89,468 | 659,519 | 89,319 | 658,260 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1147,6 +1148,10 @@ keyboard, window, tabs, settings and recording are unchanged.
 The original entry measured 507 lines. The entry now measures 93 and
 wiring 408. The staged preflight passed 698 Node checks, typecheck, lint
 and the dated-notes check.
+
+### Client record navigation, fields and units
+
+The record module supplies navigation with the screen, section, step, scrolling, AI settings, and answer callbacks. Navigation imports none of the callers. Unit selection uses the same ordered lists of label fields, one formatter and the original empty-label fallback. The field control reads the options once and imports the same state map directly. All 502 existing exports across 61 panel JS files were present in the draft. The preflight passed 668 Node cases, types and lint. This change does not eliminate the existing six-file import cycle. The new files sit outside it.
 
 ## Earlier goal
 

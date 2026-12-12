@@ -9,7 +9,6 @@ import { ownerDrivesAnswered } from '../../src/answers/owner.js';
 import * as usage from '../usage-log.js';
 import { $ } from './core/controls.js';
 import { state } from './core/state.js';
-import { persistUnitForms } from './core/storage.js';
 import { profileLater } from './intake/profile.js';
 import { save } from './intake/save.js';
 import { flushPendingTextChanges } from './usage/edits.js';
@@ -19,9 +18,17 @@ import { refreshAnswers } from './fill.js';
 import { applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, ntlPrimaryEdited, renderAiSettings, reviewClaimsBox, reviewDriverGender } from './assistant.js';
 import { openDetails, openPdf } from './pdf/sheet.js';
 import { pdfAvailable, pdfPageSaid } from './pdf/session.js';
-import { tabStep } from './scope.js';
 import { flushSync } from 'react-dom';
 import { CHECKS } from './messages.js';
+
+import { fieldSaid } from './record/field.js';
+import { recordNavigation } from './record/navigation.js';
+import { releaseDiscardedForms, releaseUnitForms, renderPickers } from './record/units.js';
+
+const {
+  closeSettings, decideLater, openKeyForm, openSettings, setAllAnswers,
+  setChecksAll, setFilter, setView, jumpTo,
+} = recordNavigation({ showScreen, renderSteps, scrollBehavior, renderAiSettings, refreshAnswers, openDetails, renderSections });
 
 // ---------------------------------------------------------------------------------------------
 // Rendering the client record
@@ -86,67 +93,6 @@ function showScreen() {
   renderDock();
 }
 
-// Settings closed by Done, Escape or its button: focus on its button (showScreen).
-function closeSettings() {
-  state.settingsOpen = false;
-  showScreen();
-  $('settings-btn').focus();
-}
-
-// Settings, at `focusId` when given (a setup reminder's field, the assistant's switch, its key).
-function openSettings(focusId = null) {
-  state.settingsOpen = true;
-  showScreen();
-  if (!focusId) { $('view').scrollTop = 0; return; }
-  // The fold that holds the box is opened first (Home's setup checklist asks for ai-on, in the AI
-  // fold, which the agent may have closed).
-  if ($('advanced').contains($(focusId))) $('advanced').open = true;
-  if ($('assistant').contains($(focusId))) $('assistant').open = true;
-  if (focusId === 'ai-openai-key') openKeyForm(true);
-  else $(focusId).focus();
-  $(focusId).scrollIntoView({ block: 'center', behavior: scrollBehavior() });
-}
-
-// The assistant's key in Settings: Add key (or Change) opens the box with the saved key in it, as
-// dots, so clearing it and saving removes it; Save or Cancel closes it. The box is drawn open (its
-// button says Cancel: settings-view.jsx) before the key is put in it; the key is only ever in the box.
-async function openKeyForm(open) {
-  flushSync(() => { state.keyFormOpen = open; });
-  if (!open) { await renderAiSettings(); return; }
-  $('ai-openai-key').value = (await usage.settings()).lunaKey || '';
-  $('ai-openai-key').focus();
-}
-
-// The step buttons: the quote's view, step 1's checks ('check') or the page's answers ('page').
-function setView(view) {
-  state.view = view;
-  state.pastKey = null;
-  showScreen();
-  renderSteps();
-  $('view').scrollTop = 0;
-}
-
-function setChecksAll(all) {
-  state.checksAll = !!all;
-}
-
-function setAllAnswers(all) {
-  state.allAnswers = !!all;
-  state.allAnswersFor = all ? state.reportFor : null;
-}
-
-// "Decide later and fill" / "Check the rest later": switches to the page view without starting a
-// fill on its own; when keyboard focus was inside the panel, moves focus to the dock's enabled
-// primary button instead of leaving it on #screen-title.
-function decideLater() {
-  const hadFocus = document.hasFocus() && !!document.activeElement && document.activeElement !== document.body;
-  flushSync(() => setView('page'));
-  if (!hadFocus) return;
-  const dock = $('dock');
-  if (!dock || dock.hidden) return;
-  dock.querySelector('.dock-body > button.primary:not([hidden]):not(:disabled)')?.focus();
-}
-
 // A check the agent sees here. The current insurance being with a carrier the panel quotes
 // (prior.carrier-is-quoted) only on that carrier's site: on another carrier's quote it is no
 // concern (TNI, 2026-10-27: GEICO's red card on a Progressive quote).
@@ -162,15 +108,6 @@ function checkShown(w, intake = state.intake) {
 function firstView(intake) {
   return intake?.warnings?.some((w, i) => checkShown(w, intake) && !intake.done?.includes(i)) ? 'check' : 'page';
 }
-
-// The feed's tabs: Needs ('needs'), Worth a look ('worth'), or All ('all'), whose answers are read
-// back from the page when inspecting filled answers (refreshAnswers).
-function setFilter(filter) {
-  state.filter = filter;
-  renderSteps();
-  if (filter === 'worth' || filter === 'all' || filter === 'done') refreshAnswers();
-}
-
 // Step 1, Intake: one card per thing that looked wrong or missing, with its field to fix,
 // Looks right now and where it is on the PDF; then the cleanup notes, and All client details below.
 // Said as data (state.checks); checks-view.jsx draws it.
@@ -315,26 +252,6 @@ function showEmpty(on = !state.showEmpty) {
   $('details-empty').focus();
 }
 
-// An intake field's box as data: its `id` in client details, the `control` ('select', 'textarea' or
-// 'input'), the `value` it shows, a select's `options` ([value, text]), and whether the intake leaves
-// it `blank`. In client details (fieldRow, details-view.jsx) and on a check card (checks-view.jsx).
-function fieldSaid(path, kind) {
-  const value = get(state.intake.record, path);
-  const said = { id: `f-${path.replace(/[^\w]/g, '_')}`, value: value == null ? '' : String(value), blank: value == null };
-  if (kind === 'bool') return { ...said, control: 'select', options: [['', '—'], ['true', 'Yes'], ['false', 'No']] };
-  if (kind === 'textarea') return { ...said, control: 'textarea' };
-  if (kind === 'state' || fieldInfo(path, state.intake?.record).options) {
-    // The intake form's dropdown, its options in client details too. Its boxes also take typed
-    // text, so a value off the list stays, as written, among the options.
-    const options = kind === 'state' ? Object.keys(STATES) : fieldInfo(path, state.intake?.record).options;
-    const shown = value == null ? null : String(value);
-    return { ...said, control: 'select', options: [['', '—'],
-      ...(shown != null && !options.includes(shown) ? [[shown, shown]] : []),
-      ...options.map((o) => [o, o])] };
-  }
-  return { ...said, control: 'input', maxLength: kind === 'state' ? 2 : 200 };
-}
-
 // A field's row in client details, as data: its box (fieldSaid), whether a check flags it, and
 // whether it is `empty` (blank on the intake and not the agent's own; `shown` keeps it out), hidden
 // unless the empty fields are shown. Its edit is the agent's (agentEdit). A field the agent changed
@@ -467,64 +384,6 @@ async function agentEdit(path, after, kind, { restore = false } = {}) {
   if (/^drivers\[\d+\]\.first$/.test(path)) reviewDriverGender({ retry: true });
 }
 
-// "Show in client details": the drawer opens at the field, which is focused and flashed. A field
-// hidden as empty, or in a folded section, is brought out first.
-function jumpTo(path) {
-  flushSync(openDetails);
-  const info = fieldInfo(path, state.intake?.record);
-  const sectionId = info.section?.id ?? sectionsOf(state.intake?.record).find((s) => s.id === path || s.list === path)?.id;
-  let section = $('sections').querySelector(`.section[data-id="${sectionId}"]`);
-  if (!section) return;
-  let row = $('sections').querySelector(`.field[data-path="${CSS.escape(path)}"]`) ?? section;
-  if (!state.showEmpty && row.classList.contains('empty') && !row.classList.contains('flagged')) {
-    state.showEmpty = true;
-    flushSync(renderSections);
-    section = $('sections').querySelector(`.section[data-id="${sectionId}"]`);
-    row = $('sections').querySelector(`.field[data-path="${CSS.escape(path)}"]`) ?? section;
-  }
-  if (section instanceof HTMLDetailsElement) section.open = true;
-  row.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
-  if (row.classList.contains('field')) {
-    row.classList.add('pulse');
-    row.querySelector('input, select, textarea')?.focus({ preventScroll: true });
-    setTimeout(() => row.classList.remove('pulse'), 1500);
-  }
-}
-
-// The intake lists the page in front is about one of, or adds the next of: Progressive's vehicle
-// and trailer pages and their list, Add Driver and the driver list; GEICO's Vehicles (vehicles and
-// trailers) and Drivers & Incidents steps. None elsewhere: a business page isn't about a driver,
-// and AmWINS shows every driver and every vehicle on one page.
-function unitListsHere(carrier = state.tab?.carrier, page = pageOf(state.tab?.url), step = tabStep(carrier)) {
-  if (!carrier) return [];
-  const lists = new Set();
-  if (carrier.vehiclePages?.includes(page) || carrier.vehicleList === page || (step && carrier.vehicleSteps?.includes(step))) lists.add('vehicles');
-  if (carrier.trailerPages?.includes(page) || carrier.trailerList === page || (step && carrier.vehicleSteps?.includes(step))) lists.add('trailers');
-  if (carrier.driverPage === page || carrier.driverList === page || (step && carrier.driverSteps?.includes(step))) lists.add('drivers');
-  return [...lists];
-}
-
-// Which driver / vehicle / trailer the page is about (only when the intake has several, and only
-// on a page about one of them: unitListsHere), as a compact choice each at the top of the page view.
-// Said as data (state.pickers: the list, what it is, each one's name, the one picked); checks-view.jsx
-// draws them.
-function renderPickers() {
-  if (!state.intake) return;
-  const { record } = state.intake;
-  const here = unitListsHere();
-  /** @type {['drivers' | 'vehicles' | 'trailers', string, (it: any) => string][]} */
-  const specs = [
-    ['drivers', 'Driver', (d) => [d.first, d.last].filter(Boolean).join(' ')],
-    ['vehicles', 'Vehicle', (v) => [v.year, v.make, v.model].filter(Boolean).join(' ')],
-    ['trailers', 'Trailer', (t) => [t.year, t.make, t.type].filter(Boolean).join(' ')],
-  ];
-  const pickers = specs
-    .filter(([list]) => here.includes(list) && (record[list] ?? []).length > 1)
-    .map(([list, what, describe]) => ({ list, what, names: record[list].map((it, i) => `${i + 1}. ${describe(it) || what}`), active: state.active[list] ?? null }));
-  // Said again only when what it shows changes.
-  if (JSON.stringify(pickers) !== JSON.stringify(state.pickers ?? [])) state.pickers = pickers;
-}
-
 // The agent picks driver (vehicle, trailer) `i` for the page in front.
 async function pickUnit(list, i) {
   flushPendingTextChanges();
@@ -537,36 +396,6 @@ async function pickUnit(list, i) {
   // The page is now about this vehicle or driver: its own layout (a capture waiting for
   // the previous one is dropped).
   scheduleLayout(pageOf(state.tab?.url), 'picked');
-}
-
-// The unit forms on screen as the agent discarded their changes (GEICO's "Yes, Discard Changes"; the
-// recorder sends the forms with the click): a form's unit was never saved from it, so it no longer
-// holds that unit (unitForms). The next blank form is filled for it, and the list's "+" adds it, unless
-// the list already shows it (W44-05, PA 2026-10-26: the van's discarded form kept the van bound, so the
-// next blank form was filled as the box truck and the van was never added). Its other marks stay: a
-// unit a list showed while bound is still on the quote.
-function releaseDiscardedForms(forms) {
-  let released = false;
-  for (const { list, id } of forms) {
-    if (!id || !Object.hasOwn(state.unitForms?.[list] ?? {}, id)) continue;
-    delete state.unitForms[list][id];
-    released = true;
-  }
-  if (released) persistUnitForms(state.tab?.id, state.unitForms);
-}
-
-// Picking vehicle (driver, trailer) `index` in the panel: the forms bound to it (unitForms) are
-// let go, so the form on the page now can be filled for it (pagekit holds a form while the active
-// unit was filled on another one). Other units' forms stay theirs, the one on the page too: picking
-// the next vehicle before saving this one must not type the next vehicle into it. (The kit binds
-// only a form it answered something on, so the owner's Add Driver, which GEICO already lists and
-// the kit leaves empty, never holds the next driver back.)
-function releaseUnitForms(list, index) {
-  const forms = state.unitForms?.[list];
-  if (!forms) return;
-  const gone = Object.keys(forms).filter((id) => forms[id] === index);
-  for (const id of gone) delete forms[id];
-  if (gone.length) persistUnitForms(state.tab?.id, state.unitForms);
 }
 
 export { agentEdit, checkShown, closeSettings, decideLater, firstView, jumpTo, openKeyForm, openSettings, pickUnit, releaseDiscardedForms, render, renderPickers, renderSections, renderWarnings, setAllAnswers, setChecksAll, setFilter, setView, showEmpty, showScreen, toggleDone };
