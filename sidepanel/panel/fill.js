@@ -11,7 +11,14 @@ import { fieldChangeEvent, checkDismissedEvent, redactor, knownStep } from '../.
 import * as usage from '../usage-log.js';
 import { isStandard } from '../../src/resolution.js';
 import { inExtension, popped } from './env.js';
-import { $, traced, aiSnapshotFieldMatches, keepJournal, keepReport, memory, persistAgentKeys, persistAiPending, persistDoneActions, persistGuardedEdits, retireAiOrigins, state, switchOn } from './core.js';
+import { keepReport } from './core/report-store.js';
+import { $, switchOn } from './core/controls.js';
+import { keepJournal } from './core/journal.js';
+import { retireAiOrigins } from './core/origins.js';
+import { persistAiPending } from './core/pending.js';
+import { aiSnapshotFieldMatches } from './core/snapshots.js';
+import { traced, state } from './core/state.js';
+import { memory, persistAgentKeys, persistDoneActions, persistGuardedEdits } from './core/storage.js';
 import { runKit, worldFor } from './fill/kit.js';
 import { save } from './intake/save.js';
 import { renderPickers, showScreen } from './record.js';

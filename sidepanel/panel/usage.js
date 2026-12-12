@@ -8,7 +8,12 @@ import { fieldChangeEvent, fillEvents, redactor, knownStep } from '../../src/usa
 import { quoteStatePick } from '../../src/quote-state.js';
 import * as usage from '../usage-log.js';
 import { ensureRecorder, pageOf, samePage, tellRecorder } from './usage/watch.js';
-import { keepJournal, logCrash, persistAgentKeys, persistDoneActions, settleRejectedAi, state, switchOn } from './core.js';
+import { switchOn } from './core/controls.js';
+import { keepJournal } from './core/journal.js';
+import { settleRejectedAi } from './core/origins.js';
+import { logCrash } from './core/recovery.js';
+import { state } from './core/state.js';
+import { persistAgentKeys, persistDoneActions } from './core/storage.js';
 import { releaseDiscardedForms } from './record.js';
 import { noteChangedAfterDone, noteQuoteDone, noteQuoteState, onQuotePage, renderSteps, scheduleAutoFill, scheduleLayout, seedQuoteState, showStopPage, stopPageIsOurs, tabMaps, viewOf } from './coordinator.js';
 import { answeredOnPage, fillPage, unitArrival } from './fill.js';

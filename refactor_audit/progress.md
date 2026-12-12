@@ -134,6 +134,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `66f4e405` | Compute both intake fingerprints concurrently | 89,361 | 658,574 | 89,212 | 657,315 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `bd662fce` | Share the page-kit build check and missing-frame retry | 89,351 | 658,518 | 89,202 | 657,259 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `dbce1c15` | Separate core storage and recovery from startup | 89,423 | 658,911 | 89,274 | 657,652 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `005c0f67` | Separate intake saving and reporting from loading | 89,433 | 659,110 | 89,284 | 657,851 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1026,6 +1027,18 @@ The original named exports remain at their previous paths. Compared all
 460 names in 50 pre-existing panel JS files. The preflight passed 674
 tests, typecheck and lint. Splitting the controls at the same boundary
 keeps the new profile module out of the existing dependency cycle.
+
+### Keep report writes independent of panel rendering
+
+Storage, eviction and the restored-tab registry now live in
+core/report-store.js. Rebuilding a report from live page data still
+belongs to core/completion.js, which also re-exports both write
+operations. Fill and coordinator import only the store. Callers of
+lower-level helpers now import them directly so loading a helper
+does not also import restoration through the core entry point.
+All 472 previously exported names in 54 panel JS files remained
+available. The 668 focused checks, typecheck and lint passed.
+The PDF workflow still connects the two sides of the dependency graph.
 
 ## Earlier goal
 
