@@ -24,11 +24,9 @@ import {
   RIDESHARE_OR_DELIVERY,
   SR22_NOTES,
   MILITARY_NOTES,
-  answerFields,
   commuteDaysValue,
   commuteMilesValue,
   dashedPhone,
-  discountAnswer,
   driverAt,
   driverFirstMiddle,
   driverLooksExcluded,
@@ -48,22 +46,6 @@ import {
 } from '../products/personal-auto/answers.js';
 
 /** @import { CarrierAction, CarrierConfig, CarrierRule, ClientRecord } from '../../types.js' */
-
-/**
- * Read-only controls and carrier defaults stay exactly as the page presents them.
- * @param {string} step
- */
-function ignoredOn(step) {
-  /**
-   * @param {string} concept
-   * @param {string} selector
-   * @param {string} name
-   * @returns {CarrierRule}
-   */
-  return function leaveAlone(concept, selector, name) {
-    return { concept, steps: [step], selector, name, ignore: true };
-  };
-}
 
 const MAX_VEHICLES = 4;
 const MAX_DRIVERS = 5;
@@ -275,10 +257,9 @@ const QUOTE_STEPS = ['Named Insured', 'Products', 'Household Members', 'Addition
 
 /** @returns {CarrierRule[]} */
 function namedInsuredRules() {
-  const leaveAlone = ignoredOn('Named Insured');
   return [
-    leaveAlone('quote.agency', `#${NI}AgentCode`, 'PGR Agent Code (preserve prefilled)'),
-    leaveAlone('quote.agency', `#${NI}QuoteOrigin`, 'Quote Origin (preserve prefilled)'),
+    { concept: 'quote.agency', steps: ['Named Insured'], selector: `#${NI}AgentCode`, name: 'PGR Agent Code (preserve prefilled)', ignore: true },
+    { concept: 'quote.agency', steps: ['Named Insured'], selector: `#${NI}QuoteOrigin`, name: 'Quote Origin (preserve prefilled)', ignore: true },
     { concept: 'quote.navigation', steps: QUOTE_STEPS, selector: 'input[type="checkbox"][aria-labelledby="helpTextToggleLabel"]', name: 'Keyboard access toggle', kind: 'bool', ignore: true },
     { concept: 'owner.name', steps: ['Named Insured'], selector: `#${NI}FirstName`, name: 'Named insured first name', source: 'derived', value: (r) => driverFirstMiddle(insuredDriver(r)).first },
     { concept: 'owner.name', steps: ['Named Insured'], selector: `#${NI}MiddleInitial`, name: 'Named insured middle initial', optional: true, source: 'derived', value: (r) => driverFirstMiddle(insuredDriver(r)).middle, ignore: (r) => !driverFirstMiddle(insuredDriver(r)).middle },
@@ -316,7 +297,9 @@ function namedInsuredRules() {
     {
       concept: 'residence.moved', steps: ['Named Insured'], selector: `#${NI}RecentlyMoved`, name: 'Has the insured moved in the last 2 months?', kind: 'choice',
       tni: 'progressive-pa.recently-moved',
-      ...answerFields(recentlyMoved),
+      source: (r) => recentlyMoved(r).source,
+      value: (r) => recentlyMoved(r).value,
+      note: (r) => recentlyMoved(r).note,
     },
     {
       concept: 'quote.disclosure', steps: ['Named Insured'], selector: `#${NI}DisclosureProvided`, name: 'Disclosure read or provided (standard: Yes)',
@@ -327,7 +310,6 @@ function namedInsuredRules() {
 
 /** @param {number} i @returns {CarrierRule[]} */
 function productVehicleRules(i) {
-  const leaveAlone = ignoredOn('Products');
   const p = `#ProductsAA_Vehicles_List_${i}_Embedded_Questions_List_`;
   const missing = (/** @type {ClientRecord} */ r) => !vehicleAt(r, i);
   const rideshareFlag = (/** @type {ClientRecord} */ r) => RIDESHARE_OR_DELIVERY.test(notesOf(r));
@@ -347,20 +329,18 @@ function productVehicleRules(i) {
     { concept: 'vehicle.year', steps: ['Products'], selector: `select${p}Year`, name: `Vehicle ${i + 1}: year`, path: `vehicles[${i}].year`, kind: 'choice', ignore: (r) => missing(r) || !!vehicleAt(r, i)?.vin },
     { concept: 'vehicle.make', steps: ['Products'], selector: `select${p}Make`, name: `Vehicle ${i + 1}: make`, path: `vehicles[${i}].make`, kind: 'choice', ignore: (r) => missing(r) || !!vehicleAt(r, i)?.vin },
     { concept: 'vehicle.model', steps: ['Products'], selector: `select${p}Model`, name: `Vehicle ${i + 1}: model`, path: `vehicles[${i}].model`, kind: 'choice', ignore: (r) => missing(r) || !!vehicleAt(r, i)?.vin },
-    leaveAlone(
-      'vehicle.type',
-      `select${p}BodyStyle`,
-      `Vehicle ${i + 1}: body style (from VIN decode)`,
-    ),
-    leaveAlone('vehicle.year', `input${p}Year`, `Vehicle ${i + 1}: decoded year`),
-    leaveAlone('vehicle.make', `input${p}Make`, `Vehicle ${i + 1}: decoded make`),
-    leaveAlone('vehicle.model', `input${p}Model`, `Vehicle ${i + 1}: decoded model`),
-    leaveAlone('vehicle.type', `input${p}BodyStyle`, `Vehicle ${i + 1}: decoded body style`),
+    { concept: 'vehicle.type', steps: ['Products'], selector: `select${p}BodyStyle`, name: `Vehicle ${i + 1}: body style (from VIN decode)`, ignore: true },
+    { concept: 'vehicle.year', steps: ['Products'], selector: `input${p}Year`, name: `Vehicle ${i + 1}: decoded year`, ignore: true },
+    { concept: 'vehicle.make', steps: ['Products'], selector: `input${p}Make`, name: `Vehicle ${i + 1}: decoded make`, ignore: true },
+    { concept: 'vehicle.model', steps: ['Products'], selector: `input${p}Model`, name: `Vehicle ${i + 1}: decoded model`, ignore: true },
+    { concept: 'vehicle.type', steps: ['Products'], selector: `input${p}BodyStyle`, name: `Vehicle ${i + 1}: decoded body style`, ignore: true },
     { concept: 'vehicle.garaging', steps: ['Products'], selector: `${p}GaragingZip`, name: `Vehicle ${i + 1}: garaging ZIP`, path: 'garaging.zip', source: 'derived', value: zipValue, ignore: missing },
     {
       concept: 'vehicle.ownership-length', steps: ['Products'], selector: `${p}LengthOfOwnership`, name: `Vehicle ${i + 1}: length of ownership`, kind: 'choice',
       tni: 'progressive-pa.ownership-length', ignore: missing,
-      ...answerFields((r) => ownershipBucket(vehicleAt(r, i)?.ownedFor)),
+      source: (r) => ownershipBucket(vehicleAt(r, i)?.ownedFor).source,
+      value: (r) => ownershipBucket(vehicleAt(r, i)?.ownedFor).value,
+      note: (r) => ownershipBucket(vehicleAt(r, i)?.ownedFor).note,
     },
     {
       concept: 'vehicle.use', steps: ['Products'], selector: `${p}VehicleUse`, name: `Vehicle ${i + 1}: primary use`, kind: 'choice', ignore: missing,
@@ -447,36 +427,11 @@ function productsRules() {
 
 /** @param {number} i @returns {CarrierRule[]} */
 function driverRowRules(i) {
-  const leaveAlone = ignoredOn('Household Members');
   const p = `#People_Drivers_List_${i}_Embedded_Questions_List_`;
   const psi = `#People_Drivers_List_${i}_ProductSpecificInformation_List_0_Embedded_Questions_List_`;
   const missing = (/** @type {ClientRecord} */ r) => !driverAt(r, i);
   const sr22Flag = (/** @type {ClientRecord} */ r) => SR22_NOTES.test(notesOf(r));
   const militaryMention = (/** @type {ClientRecord} */ r) => notesOf(r).match(MILITARY_NOTES)?.[0] ?? null;
-  /**
-   * Each editable discount is followed by its read-only counterpart.
-   * @param {string} concept
-   * @param {string} code
-   * @param {string} label
-   * @param {(record: ClientRecord) => boolean | null | undefined} readBox
-   * @returns {CarrierRule[]}
-   */
-  function discount(concept, code, label, readBox) {
-    const name = `Driver ${i + 1}: ${label}`;
-    return [
-      {
-        concept,
-        steps: ['Household Members'],
-        selector: `select${psi}${code}`,
-        name,
-        kind: 'choice',
-        tni: 'progressive-pa.driver-discounts',
-        ignore: missing,
-        ...discountAnswer(readBox),
-      },
-      leaveAlone(concept, `input${psi}${code}`, `${name} (read-only)`),
-    ];
-  }
   return [
     { concept: 'driver.name', steps: ['Household Members'], selector: `${p}FirstName`, name: `Driver ${i + 1}: first name`, source: 'derived', value: (r) => driverFirstMiddle(driverAt(r, i)).first, ignore: missing },
     { concept: 'driver.name', steps: ['Household Members'], selector: `${p}MiddleInitial`, name: `Driver ${i + 1}: middle initial`, optional: true, source: 'derived', value: (r) => driverFirstMiddle(driverAt(r, i)).middle, ignore: (r) => !driverFirstMiddle(driverAt(r, i)).middle },
@@ -490,24 +445,16 @@ function driverRowRules(i) {
       note: (r) => (driverAt(r, i)?.relation && !/^insured$/i.test(driverAt(r, i)?.relation ?? '') ? null : `Driver ${i + 1}: confirm relationship to named insured.`),
       ignore: (r) => missing(r) || i === 0,
     },
-    leaveAlone(
-      'driver.relationship',
-      `input${p}Relationship`,
-      `Driver ${i + 1}: relationship (read-only)`,
-    ),
+    { concept: 'driver.relationship', steps: ['Household Members'], selector: `input${p}Relationship`, name: `Driver ${i + 1}: relationship (read-only)`, ignore: true },
     {
       concept: 'driver.second-named-insured', steps: ['Household Members'], selector: `select${psi}SecondNamedInsured`,
       name: `Driver ${i + 1}: second named insured (Spouse: Yes, else No)`, kind: 'choice',
       source: 'standard', tni: 'progressive-pa.second-named-insured', ignore: (r) => missing(r) || i === 0,
       value: (r) => (/^spouse$/i.test(driverAt(r, i)?.relation ?? '') ? 'Yes' : 'No'),
     },
-    leaveAlone(
-      'driver.second-named-insured',
-      `input${psi}SecondNamedInsured`,
-      `Driver ${i + 1}: second named insured (read-only)`,
-    ),
+    { concept: 'driver.second-named-insured', steps: ['Household Members'], selector: `input${psi}SecondNamedInsured`, name: `Driver ${i + 1}: second named insured (read-only)`, ignore: true },
     { concept: 'driver.dob', steps: ['Household Members'], selector: `${p}DateOfBirth`, name: `Driver ${i + 1}: date of birth`, kind: 'date', source: 'derived', value: (r) => driverAt(r, i)?.dob ?? null, ignore: missing },
-    leaveAlone('owner.ssn', `${p}SocialSecurityNumber`, `Driver ${i + 1}: SSN (never filled)`),
+    { concept: 'owner.ssn', steps: ['Household Members'], selector: `${p}SocialSecurityNumber`, name: `Driver ${i + 1}: SSN (never filled)`, ignore: true },
     {
       concept: 'driver.gender', steps: ['Household Members'], selector: `${p}Gender`, name: `Driver ${i + 1}: gender`, kind: 'choice', ignore: missing,
       source: (r) => (/^(male|female)$/i.test(driverAt(r, i)?.gender ?? '') ? 'derived' : 'fact'),
@@ -532,11 +479,7 @@ function driverRowRules(i) {
         return occ ? `Driver ${i + 1} occupation is "${occ}": pick the Progressive occupation.` : `Driver ${i + 1}: confirm occupation.`;
       },
     },
-    leaveAlone(
-      'driver.employment',
-      `input${p}Occupation`,
-      `Driver ${i + 1}: occupation (read-only)`,
-    ),
+    { concept: 'driver.employment', steps: ['Household Members'], selector: `input${p}Occupation`, name: `Driver ${i + 1}: occupation (read-only)`, ignore: true },
     {
       concept: 'driver.excluded', steps: ['Household Members'], selector: `${psi}DriverIncluded`, name: `Driver ${i + 1}: auto driver status`, kind: 'choice',
       tni: 'progressive-pa.driver-status', ignore: missing,
@@ -595,34 +538,29 @@ function driverRowRules(i) {
           : `Driver ${i + 1}: year licensed is blank on the intake — confirm years licensed.`;
       },
     },
-    ...discount(
-      'driver.defensive-course',
-      'SeniorDriver',
-      'mature driver course',
-      (r) => driverAt(r, i)?.matureCourse,
-    ),
-    ...discount(
-      'driver.student-discount',
-      'StudentLocation',
-      'distant student',
-      (r) => driverAt(r, i)?.distantStudent,
-    ),
-    ...discount(
-      'driver.student-discount',
-      'GoodStudent',
-      'good student',
-      (r) => driverAt(r, i)?.goodStudent,
-    ),
-    leaveAlone(
-      'driver.claims',
-      `[id^="People_Drivers_List_${i}_Violations_List_"][id$="_Embedded_Questions_List_Code"]`,
-      `Driver ${i + 1}: incident code (agent enters if applicable)`,
-    ),
-    leaveAlone(
-      'driver.claims',
-      `[id^="People_Drivers_List_${i}_Violations_List_"][id$="_Embedded_Questions_List_Date"]`,
-      `Driver ${i + 1}: incident date (agent enters if applicable)`,
-    ),
+    {
+      concept: 'driver.defensive-course', steps: ['Household Members'], selector: `select${psi}SeniorDriver`, name: `Driver ${i + 1}: mature driver course`, kind: 'choice',
+      tni: 'progressive-pa.driver-discounts', ignore: missing,
+      source: (r) => (driverAt(r, i)?.matureCourse === true ? 'derived' : 'standard'),
+      value: (r) => (driverAt(r, i)?.matureCourse === true ? 'Yes' : 'No'),
+    },
+    { concept: 'driver.defensive-course', steps: ['Household Members'], selector: `input${psi}SeniorDriver`, name: `Driver ${i + 1}: mature driver course (read-only)`, ignore: true },
+    {
+      concept: 'driver.student-discount', steps: ['Household Members'], selector: `select${psi}StudentLocation`, name: `Driver ${i + 1}: distant student`, kind: 'choice',
+      tni: 'progressive-pa.driver-discounts', ignore: missing,
+      source: (r) => (driverAt(r, i)?.distantStudent === true ? 'derived' : 'standard'),
+      value: (r) => (driverAt(r, i)?.distantStudent === true ? 'Yes' : 'No'),
+    },
+    { concept: 'driver.student-discount', steps: ['Household Members'], selector: `input${psi}StudentLocation`, name: `Driver ${i + 1}: distant student (read-only)`, ignore: true },
+    {
+      concept: 'driver.student-discount', steps: ['Household Members'], selector: `select${psi}GoodStudent`, name: `Driver ${i + 1}: good student`, kind: 'choice',
+      tni: 'progressive-pa.driver-discounts', ignore: missing,
+      source: (r) => (driverAt(r, i)?.goodStudent === true ? 'derived' : 'standard'),
+      value: (r) => (driverAt(r, i)?.goodStudent === true ? 'Yes' : 'No'),
+    },
+    { concept: 'driver.student-discount', steps: ['Household Members'], selector: `input${psi}GoodStudent`, name: `Driver ${i + 1}: good student (read-only)`, ignore: true },
+    { concept: 'driver.claims', steps: ['Household Members'], selector: `[id^="People_Drivers_List_${i}_Violations_List_"][id$="_Embedded_Questions_List_Code"]`, name: `Driver ${i + 1}: incident code (agent enters if applicable)`, ignore: true },
+    { concept: 'driver.claims', steps: ['Household Members'], selector: `[id^="People_Drivers_List_${i}_Violations_List_"][id$="_Embedded_Questions_List_Date"]`, name: `Driver ${i + 1}: incident date (agent enters if applicable)`, ignore: true },
   ];
 }
 
@@ -766,27 +704,10 @@ function additionalDetailsRules() {
 
 /** @param {number} i @returns {CarrierRule[]} */
 function coverageVehicleRules(i) {
-  const leaveAlone = ignoredOn('Coverages');
   const p = `#CoveragesAA_Vehicles_List_${i}_Embedded_Questions_List_`;
   const missing = (/** @type {ClientRecord} */ r) => !vehicleAt(r, i);
-  /**
-   * @param {string} code
-   * @param {string} coverage
-   * @param {'compDeductible' | 'collDeductible'} field
-   * @returns {CarrierRule}
-   */
-  const deductible = (code, coverage, field) => ({
-    concept: 'coverage.comp-coll',
-    steps: ['Coverages'],
-    selector: `select${p}${code}`,
-    name: `Vehicle ${i + 1}: ${coverage} deductible`,
-    kind: 'choice',
-    replace: true,
-    ignore: (r) => vehicleDeductible(r, i, field).ignore,
-    ...answerFields((r) => vehicleDeductible(r, i, field)),
-  });
   return [
-    leaveAlone('coverage.liability', `${p}veh_liab`, `Vehicle ${i + 1}: liability display`),
+    { concept: 'coverage.liability', steps: ['Coverages'], selector: `${p}veh_liab`, name: `Vehicle ${i + 1}: liability display`, ignore: true },
     // TNI standard (2026-12-08): lower UMUIM/UMBI/UM/UIM to match requested BI only when
     // Progressive's current limit strictly exceeds requested BI (never raises, never turns None
     // into coverage). Placed ahead of BIPD so UM/UIM lowers before BIPD narrows it.
@@ -814,7 +735,7 @@ function coverageVehicleRules(i) {
           return shortSplitBi(parsed.bi) ? [parsed.bi] : [];
         },
       },
-      leaveAlone('coverage.um', `input${p}${code}`, `Vehicle ${i + 1}: ${label} display`),
+      { concept: 'coverage.um', steps: ['Coverages'], selector: `input${p}${code}`, name: `Vehicle ${i + 1}: ${label} display`, ignore: true },
     ])),
     {
       concept: 'coverage.liability', steps: ['Coverages'], selector: `select${p}BIPD`, name: `Vehicle ${i + 1}: BI/PD liability limit`,
@@ -830,48 +751,38 @@ function coverageVehicleRules(i) {
       },
       note: (r) => (r?.coverage?.liabilityLimit ? null : 'Requested liability limit is blank on the intake.'),
     },
-    leaveAlone('coverage.liability', `input${p}BIPD`, `Vehicle ${i + 1}: BI/PD display`),
+    { concept: 'coverage.liability', steps: ['Coverages'], selector: `input${p}BIPD`, name: `Vehicle ${i + 1}: BI/PD display`, ignore: true },
     // D20 & D21: Leave Progressive's defaults untouched for UMPD, MEDPAY, RENT, ROADSD, Custom Parts, PAYOFF.
-    leaveAlone('coverage.umpd', `${p}UMPD`, `Vehicle ${i + 1}: UMPD (keep Progressive default)`),
-    leaveAlone(
-      'coverage.medpay',
-      `${p}MEDPAY`,
-      `Vehicle ${i + 1}: Medical Payment (keep Progressive default)`,
-    ),
-    deductible('COMP', 'Comprehensive', 'compDeductible'),
-    deductible('COLL', 'Collision', 'collDeductible'),
-    leaveAlone(
-      'coverage.comp-coll',
-      `input${p}COLL`,
-      `Vehicle ${i + 1}: Collision deductible (read-only)`,
-    ),
-    leaveAlone(
-      'coverage.rental',
-      `${p}RENT`,
-      `Vehicle ${i + 1}: Rental (keep Progressive default)`,
-    ),
-    leaveAlone(
-      'coverage.roadside',
-      `${p}ROADSD`,
-      `Vehicle ${i + 1}: Roadside (keep Progressive default)`,
-    ),
+    { concept: 'coverage.umpd', steps: ['Coverages'], selector: `${p}UMPD`, name: `Vehicle ${i + 1}: UMPD (keep Progressive default)`, ignore: true },
+    { concept: 'coverage.medpay', steps: ['Coverages'], selector: `${p}MEDPAY`, name: `Vehicle ${i + 1}: Medical Payment (keep Progressive default)`, ignore: true },
+    {
+      concept: 'coverage.comp-coll', steps: ['Coverages'], selector: `select${p}COMP`, name: `Vehicle ${i + 1}: Comprehensive deductible`, kind: 'choice',
+      replace: true,
+      ignore: (r) => vehicleDeductible(r, i, 'compDeductible').ignore,
+      source: (r) => vehicleDeductible(r, i, 'compDeductible').source,
+      value: (r) => vehicleDeductible(r, i, 'compDeductible').value,
+      note: (r) => vehicleDeductible(r, i, 'compDeductible').note,
+    },
+    {
+      concept: 'coverage.comp-coll', steps: ['Coverages'], selector: `select${p}COLL`, name: `Vehicle ${i + 1}: Collision deductible`, kind: 'choice',
+      replace: true,
+      ignore: (r) => vehicleDeductible(r, i, 'collDeductible').ignore,
+      source: (r) => vehicleDeductible(r, i, 'collDeductible').source,
+      value: (r) => vehicleDeductible(r, i, 'collDeductible').value,
+      note: (r) => vehicleDeductible(r, i, 'collDeductible').note,
+    },
+    { concept: 'coverage.comp-coll', steps: ['Coverages'], selector: `input${p}COLL`, name: `Vehicle ${i + 1}: Collision deductible (read-only)`, ignore: true },
+    { concept: 'coverage.rental', steps: ['Coverages'], selector: `${p}RENT`, name: `Vehicle ${i + 1}: Rental (keep Progressive default)`, ignore: true },
+    { concept: 'coverage.roadside', steps: ['Coverages'], selector: `${p}ROADSD`, name: `Vehicle ${i + 1}: Roadside (keep Progressive default)`, ignore: true },
     {
       concept: 'coverage.vehicle-protection', steps: ['Coverages'], selector: `select${p}PVP`,
       name: `Vehicle ${i + 1}: Progressive Vehicle Protection (standard: None)`, kind: 'choice',
       source: 'standard', tni: 'progressive-pa.pvp', replace: true, ignore: missing,
       value: () => 'None',
     },
-    leaveAlone(
-      'coverage.vehicle-protection',
-      `input${p}PVP`,
-      `Vehicle ${i + 1}: Progressive Vehicle Protection (read-only)`,
-    ),
-    leaveAlone(
-      'vehicle.equipment',
-      `${p}veh_aoe_valu`,
-      `Vehicle ${i + 1}: Custom Parts & Equipment (keep default)`,
-    ),
-    leaveAlone('coverage.loan-payoff', `${p}PAYOFF`, `Vehicle ${i + 1}: Payoff (keep default)`),
+    { concept: 'coverage.vehicle-protection', steps: ['Coverages'], selector: `input${p}PVP`, name: `Vehicle ${i + 1}: Progressive Vehicle Protection (read-only)`, ignore: true },
+    { concept: 'vehicle.equipment', steps: ['Coverages'], selector: `${p}veh_aoe_valu`, name: `Vehicle ${i + 1}: Custom Parts & Equipment (keep default)`, ignore: true },
+    { concept: 'coverage.loan-payoff', steps: ['Coverages'], selector: `${p}PAYOFF`, name: `Vehicle ${i + 1}: Payoff (keep default)`, ignore: true },
     {
       concept: 'quote.snapshot', steps: ['Coverages'], selector: `${p}SnapshotEnrollmentType`,
       name: `Vehicle ${i + 1}: Snapshot enrollment (standard: Do Not Participate)`, kind: 'choice',
