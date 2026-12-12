@@ -71,9 +71,6 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `7984730f` | Separate schema and row conversion from database writing | 88,643 | 654,721 | 88,494 | 653,462 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `df78dd9f` | Simplify ledger evidence and count distinct sessions | 88,641 | 654,599 | 88,492 | 653,340 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `f21c62cd` | Separate parsing, build checks, trends and Markdown | 88,656 | 654,670 | 88,507 | 653,411 | 3,001 passed, frozen check, types, lint, skill drift passed |
-| `cc725098` | Share recording event tests and answer tallies | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
-| `71020bad` | Initial recording split, reverted | 88,662 | 654,728 | 88,513 | 653,469 | Frozen hashes passed. Node 2,031 passed, 1 failed (trace wait label scan). Suite stopped. Measurement and skill drift passed. |
-| `e14e7597` | Revert the recording split and restore cc725098 exactly | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -456,12 +453,6 @@ The original module judges evidence and keeps the public API. The parser uses th
 Share the kit event predicates and one-line normalization. Count kept answers while recording the last attempt, collect press names once, and reuse wait durations. The distinct predicates still let old recordings with only a start or duration contribute where they did before. Use the project's trace and manifest types in place of the loose annotations.
 
 An early comparison draft omitted the final period on identical button sequences. The frozen check caught it and the wording was restored before committing. All 33 recording tests passed. Against `2e7fb877` compared 36 synthetic recordings, their full report text, summary JSON and the mutations to event objects. All matched. All 1,296 ordered comparisons also matched. For a 582-event recording the report and summary medians changed −0.19% and −2.63%. Comparing the 1,296 pairs took 4.12% less time, each measured over 21 alternating samples.
-
-### Recording modules and trace enforcement
-
-The initial split moved the wait descriptions. The frozen check in `test/trace.test.mjs:483` reads the real dictionary from `scripts/lib/recording.mjs`. Reverted `71020bad` after that check failed. The tree at `e14e7597` matched `cc725098` exactly and passed the full checks.
-
-The revised split keeps the one wait dictionary in the original module. That entry point assembles Markdown and supplies the dictionary to timeline preparation, the wait table and comparisons. Input reads ZIP or directory data and parses the CLI. Event predicates and formatting support action, outcome and timing modules. The timeline orders events and associates actions and waits. Summary handles numeric and comparison views. The malformed JSON line handler moved to input. All 60 recording and trace tests and all differential comparisons passed before commit. Report, summary and comparison timing changes were −0.06%, −0.05% and −4.05%.
 
 ## Earlier goal
 
