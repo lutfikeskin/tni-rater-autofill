@@ -129,6 +129,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `c70a7a1c` | Split extension harness and keep launch controls at entry | 89,349 | 658,482 | 89,200 | 657,223 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `68eef918` | Isolate panel state and frame readiness | 89,355 | 658,524 | 89,206 | 657,265 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `39f661e4` | Separate recorder attachment and page identity | 89,357 | 658,560 | 89,208 | 657,301 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `7f1e19b6` | REVERTED — isolate kit calls | 89,361 | 658,600 | 89,212 | 657,341 | 2,032 Node, 945/946 Vitest, 23 characterization. Intake switch timed out. Frozen check, types, lint, skill drift, package and all 11 browser jobs passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -940,6 +941,13 @@ handling. Replaced two loose JSDoc type arguments with `unknown`. Only
 the optional run ID is read from the second argument. The staged
 preflight passed 668 cases, including dropped frames and unresponsive
 Stop, and typecheck and lint.
+
+The frozen guarded-edits case for the failed answer during an intake
+switch exceeded 5 seconds at safety-06.test.js:847. Both fixture jobs
+matched the reference on all nine layouts. No test or timeout changed.
+Restored the previous tree outside this log and retained the failure.
+The timing probe below is separate from the failed run and cannot
+attribute the timeout to a particular operation.
 
 ## Earlier goal
 
