@@ -47,6 +47,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `e13c0ab1` | Split Guardian policy and request builder. Fresh package passed 109 Luna checks | 88,688 | 651,908 | 88,539 | 650,649 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `8868d6e9` | Split Decisions into eight focused modules. Fresh package passed 109 Luna checks | 88,712 | 652,000 | 88,563 | 650,741 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `99e949c1` | Unify provider retries and safe errors. Fresh package passed 109 Luna checks | 88,670 | 651,879 | 88,521 | 650,620 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `91ff5420` | Separate Luna workflows. Fresh package passed 109 Luna checks | 88,694 | 652,116 | 88,545 | 650,857 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -245,6 +246,18 @@ original public modules retain their exports, and sibling implementations
 now import their specific dependencies directly. The assistant-name literal
 scan was also applied to all 25 AI files outside the rulebook. The only hit
 was the pre-existing provider label in unchanged `providers.js`.
+
+### Usage log
+
+The original event module retains all event type declarations and the
+commercial prior-policy check. A pre-commit attempt to move the list of
+rule files conflicted with the frozen new-carrier issue template. The list
+and docs therefore stay in place. Matching now walks the intake once, stops
+at the five-path cap and never collects ignored note values. Run totals and
+field events reuse the same frame lists. Matched all 29 existing exports,
+48 synthetic profiles, 624 comparisons and 96 event arrays including repeated
+kept fields. Profile construction was 1.6% slower, matching 26.1% faster and
+fill event creation 7.4% faster in 21 alternating pairs after six warmups.
 
 ## Earlier goal
 

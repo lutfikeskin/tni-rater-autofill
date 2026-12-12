@@ -8,129 +8,29 @@
 //  - text typed into boxes is never logged. It is compared with the intake on this computer and
 //    only the result is kept ("matches drivers[0].dob", "same as autofill except formatting").
 
-import { toDate, toMoney } from './shared/parse.js';
 import { noPriorInsurance } from './util.js';
-import { isStandard, resolutionOf } from './resolution.js';
-import { hasPrivateOptions, redactionPattern, sanitizeFieldLabel, scrubPatterns } from './redaction.js';
-import { ID_LIKE, LIMIT, PROFILE_UNITS } from './usage-schema.js';
 import { CARRIERS } from './carriers.js';
+import { waitSummary, ambiguousContinue, fieldWhy } from './usage/report.js';
+import { hasPrivateOptions, sanitizeFieldLabel } from './redaction.js';
+import { profileFields } from './usage/summary.js';
+import { compareText, matchIntake } from './usage/matching.js';
 import { RENAME_SHAPE_MAX, isRenameShape } from './kit/rename-shape.js';
+
+export { ID_LIKE, LIMIT, PROFILE_UNITS } from './usage-schema.js';
+export { sha256Hex, intakeSummary } from './usage/summary.js';
+export { normalizeForMatch, redactor } from './usage/matching.js';
+export { compareText, matchIntake };
+export { waitSummary, ambiguousContinue };
 
 // Max dropdown options kept on a fill_field event (matches page_layout's CAPTURE_OPTIONS so
 // 1,600-option controls such as GEICO GivePrimaryBusinessDescription stay well under MAX_EVENT_BYTES).
 export const FILL_FIELD_OPTIONS = 250;
 
 
-// A fill's waits by what they were for, summed over its frames (each frame's report's `waits`):
-// at most WAIT_KINDS kinds, each { n, ms, limit, slack } in whole numbers; null when it had none.
-const WAIT_KINDS = 12;
-/**
- * @param {Partial<FillReport>[]} frames
- * @returns {FillRunWaits | null}
- */
-export function waitSummary(frames) {
-  /** @type {FillRunWaits} */
-  const out = {};
-  for (const f of frames) {
-    for (const [why, w] of Object.entries(f?.waits ?? {})) {
-      if (!/^[a-z-]{1,20}$/.test(why) || !w || !['n', 'ms', 'limit', 'slack'].every((k) => Number.isSafeInteger(w[k]) && w[k] >= 0)) continue;
-      const t = out[why] ?? (Object.keys(out).length < WAIT_KINDS ? (out[why] = { n: 0, ms: 0, limit: 0, slack: 0 }) : null);
-      if (!t) continue;
-      t.n += w.n; t.ms += w.ms; t.limit += w.limit; t.slack += w.slack;
-    }
-  }
-  return Object.keys(out).length ? out : null;
-}
-
-// The Continue a fill pressed had another separate button reading as Continue: the frame's counts
-// and flags (pagekit advanceAmbiguity), rebuilt from numbers and one boolean so nothing else passes;
-// null when no frame says so. The server keeps the same shape (server/index.mjs ambiguousContinue).
-/**
- * @param {Partial<FillReport>[]} frames
- * @returns {AmbiguousContinue | null}
- */
-export function ambiguousContinue(frames) {
-  for (const f of frames) {
-    const a = f?.ambiguousContinue;
-    if (!a || !['n', 'dialog', 'form', 'pair'].every((k) => Number.isSafeInteger(a[k]) && a[k] >= 0 && a[k] <= 50) || a.n < 2 || typeof a.clickedDialog !== 'boolean') continue;
-    return { n: a.n, dialog: a.dialog, form: a.form, pair: a.pair, clickedDialog: a.clickedDialog };
-  }
-  return null;
-}
-
-/** @import { AgentSettingsEvent, AmbiguousContinue, CheckDismissedEvent, ClientErrorEvent, ClientRecord, FieldChangeEvent, FillFieldEvent, FillItem, FillReport, FillRunWaits, IntakeProfileEvent, IntakeResult, IntakeSummary, PlanStep, TimelineEvent, UsageEvent } from '../types.js' */
+/** @import { AgentSettingsEvent, CheckDismissedEvent, ClientErrorEvent, ClientRecord, FieldChangeEvent, FillFieldEvent, FillItem, FillReport, IntakeProfileEvent, PlanStep, TimelineEvent, UsageEvent } from '../types.js' */
 
 export const LOG_KEY = 'usageLog';
 export const MAX_EVENTS = 20000;
-
-export async function sha256Hex(data) {
-  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-// What kind of intake this was, without anything that identifies the client.
-/**
- * @param {Uint8Array} pdfBytes
- * @param {Record<string, string | boolean>} raw  the PDF's form fields (readIntakeFields)
- * @param {IntakeResult} result  normalizeIntake's, for a TNI intake
- * @returns {Promise<IntakeSummary>}
- */
-export async function intakeSummary(pdfBytes, raw, result) {
-  const { record, warnings, stats } = result;
-  return {
-    intakeId: await sha256Hex(pdfBytes),
-    // Changes when TNI edits the intake form's fields.
-    formVersion: (await sha256Hex(Object.keys(raw).sort().join('|'))).slice(0, 16),
-    answers: stats.filled,
-    state: record.garaging?.state ?? null,
-    businessClass: record.operations?.businessClass ?? null,
-    vehicleTypes: [...new Set(record.vehicles.map((v) => v.type).filter(Boolean))],
-    counts: { drivers: record.drivers.length, vehicles: record.vehicles.length, trailers: record.trailers.length },
-    coverages: Object.entries(record.coverage).filter(([, v]) => v === true || v === 'Yes').map(([k]) => k),
-    warnings: warnings.map((w) => ({ code: w.code, path: w.path, level: w.level })),
-  };
-}
-
-// What the client's business looks like, without names, numbers or addresses (intake_profile, for
-// TNI's analysis of its quoting): no name, contact, address, identification number, date of birth,
-// VIN or plate. It is pseudonymous, not anonymous: state, fleet and years together can still point
-// to one carrier. Where an identifier matters, a fact about it instead: whether a USDOT, MC or FEIN
-// number was given (`given`: a valid one; `other`: something else written, such as "Pending"), a
-// driver's age on `today`, the month a policy expires. A yes/no keeps null (unanswered, never No).
-// Gender is the panel's (the intake doesn't ask it): null is not set, filled Male by TNI's
-// standard. The intake's own words (what they haul, makes and models, the insurer) are redacted like
-// a label, the intake's VINs however they are spaced, and anything that could identify the client
-// becomes # (ID_LIKE: an @; a date with /, - or . between its parts; seven or more digits, even with
-// spaces, dashes, dots, slashes or brackets between them, as in a phone, SSN, licence or policy
-// number; five digits in a row; a word of eight or more letters and digits mixed, as in a VIN). A
-// limit as written is kept as it is (LIMIT: $1M CSL, $1,000,000, 1000000, 25/50/25). ID_LIKE, LIMIT
-// and PROFILE_UNITS are the event contract's (src/usage-schema.js), which the server shares; it
-// keeps each value only in its shape (PROFILE in server/index.mjs).
-export { ID_LIKE, LIMIT, PROFILE_UNITS };
-// ID_LIKE's parts, to replace each with # (an @ takes its whole word).
-const ID_PARTS = /\S*@\S*|\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}|\d(?:[\s()./-]{0,2}\d){6,}|\d{5,}|\b(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{8,}\b/gi;
-const MAX_DOLLARS = 99_999_999;
-const yesNo = (v) => (typeof v === 'boolean' ? v : null);
-// USDOT and MC as normalizeIntake keeps a valid one (digits, not all zero); FEIN 12-3456789.
-const idFact = (v, valid) => { const s = String(v ?? '').trim(); return !s ? 'blank' : valid.test(s) ? 'given' : 'other'; };
-const DOT_OR_MC = /^(?=\d*[1-9])\d{1,8}$/;
-const FEIN = /^\d{2}-?\d{7}$/;
-const whole = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) && Math.round(v) >= min && Math.round(v) <= max ? Math.round(v) : null);
-const usState = (v) => { const s = String(v ?? '').trim().toUpperCase(); return /^[A-Z]{2}$/.test(s) ? s : null; };
-// A real calendar date only (toDate): "13/01/2026" is no date, so no month.
-const MDY = /^(\d{2})\/(\d{2})\/(\d{4})$/;
-function ageOn(dob, today) {
-  const m = MDY.exec(toDate(dob) ?? '');
-  if (!m) return null;
-  const [month, day, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const birthdayPassed = today.getMonth() + 1 > month || (today.getMonth() + 1 === month && today.getDate() >= day);
-  return whole(today.getFullYear() - year - (birthdayPassed ? 0 : 1), 0, 120);
-}
-const monthOf = (date) => { const m = MDY.exec(toDate(date) ?? ''); return m ? `${m[3]}-${m[1]}` : null; };
-// The intake's own VINs written with spaces or dashes ("1FUJ GLDR 0CLB P8834"), which the redactor,
-// matching them as written, would miss.
-const looseVin = (vin) => new RegExp(String(vin).replace(/[\s-]/g, '').split('').join('[\\s-]*'), 'gi');
 
 /**
  * @param {ClientRecord} record
@@ -138,114 +38,7 @@ const looseVin = (vin) => new RegExp(String(vin).replace(/[\s-]/g, '').split('')
  * @returns {IntakeProfileEvent}
  */
 export function intakeProfile(record, { redact = (s) => s, today = new Date() } = {}) {
-  const r = record ?? {};
-  const a = r.applicant ?? {};
-  const o = r.operations ?? {};
-  const t = r.trailerInfo ?? {};
-  const c = r.coverage ?? {};
-  const vins = [...(r.vehicles ?? []), ...(r.trailers ?? [])].map((u) => String(u?.vin ?? '').replace(/[\s-]/g, ''))
-    .filter((v) => /^[a-z\d]{11,17}$/i.test(v)).map(looseVin);
-  const words = (v, max) => {
-    if (v == null || typeof v === 'object') return null;
-    const s = redact(vins.reduce((acc, re) => acc.replace(re, '#'), String(v))).replace(ID_PARTS, '#').replace(/\s+/g, ' ').trim().slice(0, max).trim();
-    return /[a-z\d]/i.test(s.replace(/#/g, '')) && !ID_LIKE.test(s) ? s : null;
-  };
-  // A limit as written ($1M CSL, 25/50/25), else words like any other text.
-  const limit = (v, max) => {
-    const s = v == null || typeof v === 'object' ? '' : redact(String(v)).replace(/\s+/g, ' ').trim();
-    return s && s.length <= max && LIMIT.test(s) ? s : words(v, max);
-  };
-  const dollars = (v) => whole(v, 0, MAX_DOLLARS);
-  const year = (v) => whole(v, 1900, 2100);
-  const unit = (u) => ({ type: words(u.type, 40), year: year(u.year), make: words(u.make, 40), model: words(u.model, 40), value: dollars(u.value) });
-  const list = (k) => (Array.isArray(r[k]) ? r[k].slice(0, PROFILE_UNITS) : []);
-  return {
-    type: 'intake_profile',
-    business: {
-      state: usState(r.garaging?.state), businessClass: words(o.businessClass, 80), dot: idFact(a.dot, DOT_OR_MC), mc: idFact(a.mc, DOT_OR_MC), fein: idFact(a.fein, FEIN),
-      dotWithin60Days: yesNo(a.mcDotWithin60Days), yearsInBusiness: whole(a.yearsInBusiness, 0, 200), yearsExperience: whole(a.yearsExperience, 0, 100),
-      ownerDrives: yesNo(a.ownerDrives),
-    },
-    operations: {
-      whatHaul: words(o.whatHaul, 120), radius: words(o.radius, 40), radiusMiles: whole(o.radiusMiles, 0, 10_000), vehicleOwnership: words(o.vehicleOwnership, 40),
-      personalUse: yesNo(o.personalUse), usesEld: yesNo(o.usesEld), eldBrand: words(o.eldBrand, 60), needSr22: yesNo(o.needSr22),
-      filingsRequired: yesNo(o.filingsRequired), filingsWhich: words(o.filingsWhich, 60), hazmat: yesNo(o.hazmat), hazPlacard: yesNo(o.hazPlacard),
-      movingState: yesNo(o.movingState), teamDriving: yesNo(o.teamDriving), canadaLoads: yesNo(o.canadaLoads), equipVehicle: dollars(o.equipVehicle),
-    },
-    vehicles: list('vehicles').map(unit),
-    trailers: list('trailers').map(unit),
-    trailerInfo: {
-      ownership: words(t.ownership, 40), hitch: words(t.hitch, 40), interchange: yesNo(t.interchange),
-      interchangeLimit: dollars(toMoney(t.interchangeLimit)), equipTrailer: dollars(t.equipTrailer),
-    },
-    drivers: list('drivers').map((d) => ({
-      age: ageOn(d.dob, today), licenseState: usState(d.licenseState), cdl: yesNo(d.cdl), cdlYear: year(d.cdlYear), excluded: yesNo(d.excluded),
-      maritalStatus: words(d.maritalStatus, 30), gender: /^f(emale)?$/i.test(String(d.gender ?? '').trim()) ? 'FEMALE' : /^m(ale)?$/i.test(String(d.gender ?? '').trim()) ? 'MALE' : null,
-    })),
-    coverage: {
-      autoLiability: words(c.autoLiability, 20), autoLiabLimit: limit(c.autoLiabLimit, 40), cargo: yesNo(c.cargo), cargoLimit: dollars(c.cargoLimit),
-      cargoDeductible: dollars(c.cargoDeductible), gl: yesNo(c.gl), hasGl: yesNo(c.hasGl), glLimit: limit(c.glLimit, 40),
-      reeferBreakdown: yesNo(c.reeferBreakdown), ntl: yesNo(c.ntl),
-    },
-    priorInsurance: list('priorInsurance').map((p) => ({
-      type: words(p.type, 40), carrier: words(p.carrier, 60), limit: limit(p.limit, 40), expires: noPriorInsurance(p) ? 'none' : monthOf(p.expiration),
-    })),
-    hasClaims: yesNo(r.claims?.hasClaims),
-  };
-}
-
-// ---------------------------------------------------------------------------------------------
-// Comparing values without keeping them
-
-const DATE = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/;
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-export function normalizeForMatch(v) {
-  const s = String(v ?? '').trim();
-  let m = s.match(DATE);
-  if (m) return `d${m[3]}${m[1].padStart(2, '0')}${m[2].padStart(2, '0')}`;
-  m = s.match(ISO_DATE);
-  if (m) return `d${m[1]}${m[2]}${m[3]}`;
-  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-// "same", "format" (same once spaces/punctuation/case are ignored), "different" or "cleared".
-export function compareText(expected, actual) {
-  const a = String(expected ?? '').trim();
-  const b = String(actual ?? '').trim();
-  if (!b) return 'cleared';
-  if (a === b) return 'same';
-  return normalizeForMatch(a) === normalizeForMatch(b) ? 'format' : 'different';
-}
-
-function leaves(obj, prefix = '', out = []) {
-  if (obj == null) return out;
-  if (Array.isArray(obj)) obj.forEach((v, i) => leaves(v, `${prefix}[${i}]`, out));
-  else if (typeof obj === 'object') for (const [k, v] of Object.entries(obj)) leaves(v, prefix ? `${prefix}.${k}` : k, out);
-  else if (typeof obj === 'string' || typeof obj === 'number') out.push([prefix, obj]);
-  return out;
-}
-
-// Which intake fields a typed value equals (after normalizing), e.g. ["drivers[0].dob"].
-export function matchIntake(record, typed) {
-  const want = normalizeForMatch(typed);
-  if (want.length < 3) return [];
-  const hits = [];
-  for (const [path, value] of leaves(record)) {
-    if (path.startsWith('claims.text') || path.startsWith('notes.text')) continue;
-    const norm = normalizeForMatch(value);
-    if (norm.length >= 3 && norm === want) hits.push(path);
-    // Phone and ID numbers are often typed in parts.
-    else if (/phone/.test(path) && /^\d{3,4}$/.test(want) && norm.includes(want)) hits.push(`${path}:part`);
-  }
-  return hits.slice(0, 5);
-}
-
-
-export function redactor(terms) {
-  const valid = terms.filter((t) => t && t.length >= 3);
-  const patterns = valid.map((term) => redactionPattern(term));
-  return (s) => (s == null ? s : patterns.reduce((acc, re) => acc.replace(re, '[client]'), scrubPatterns(String(s))));
+  return { type: 'intake_profile', ...profileFields(record, noPriorInsurance, { redact, today }) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -441,7 +234,8 @@ export const STEP_MAX = 120;
 export function knownStep(carrier, headings) {
   const names = Array.isArray(carrier?.layoutSteps) ? carrier.layoutSteps : [];
   for (const part of String(headings ?? '').split(' / ')) {
-    const hit = names.find((name) => name.toLowerCase() === oneLine(part).toLowerCase());
+    const heading = oneLine(part).toLowerCase();
+    const hit = names.find((name) => name.toLowerCase() === heading);
     if (hit) return hit;
   }
   return undefined;
@@ -473,21 +267,6 @@ export const carrierRuleFiles = (carrier) => {
     ...(config.pageAdapter ? [config.pageAdapter] : []),
   ];
 };
-
-// A fill_field event's why fields, set only when true or given, from the item's resolution (one
-// rebuilt from its fields for a report from before resolutions): `source` its method, `standard` a
-// TNI standard, `manualOnly` the agent's alone; `review` the item's own (see fillEvents).
-/** @param {FillItem} x @param {string} list @returns {Pick<FillFieldEvent, 'source' | 'standard' | 'manualOnly' | 'review' | 'edited'>} */
-function fieldWhy(x, list) {
-  const r = resolutionOf(x, list);
-  return {
-    ...(r.method ? { source: r.method } : {}), ...(isStandard(x, list) ? { standard: true } : {}),
-    ...(r.status === 'agent' ? { manualOnly: true } : {}), ...(x.review ? { review: true } : {}),
-    // From a value the agent set or corrected in the panel, not the parser's reading (plan.js `edited`).
-    // A filled answer only: one the carrier changed or refused isn't the agent's (CodeRabbit on #480).
-    ...(x.edited && list === 'filled' ? { edited: true } : {}),
-  };
-}
 
 // Fill results, minus typed values (text boxes) and client names.
 //   run: one fill invocation's id, shared by its fill_run and fill_field events (and a fill_error);
@@ -521,6 +300,15 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
   // `waits`; REC-09, audit 2026-11-07): counts and ms only.
   const waits = waitSummary(frames);
   const ambiguous = ambiguousContinue(frames);
+  // Reuse the same lists for the totals and field events. A kept field
+  // counts in the run even when it was logged on a previous fill.
+  const filled = all('filled');
+  const kept = all('kept');
+  const noData = all('noData');
+  const failed = all('failed');
+  const leftRequired = all('leftRequired');
+  const unknown = all('unknown');
+  const blockers = all('blockers');
   /** @type {UsageEvent[]} */
   const events = [{
     type: 'fill_run', carrier, page, view, overwrite, auto, ms,
@@ -538,17 +326,17 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
     ...(waits ? { waits } : {}),
     fields: frames.reduce((n, f) => n + (f.fields ?? 0), 0),
     rounds: Math.max(0, ...frames.map((f) => f.rounds ?? 0)),
-    filled: all('filled').length, kept: all('kept').length, noData: all('noData').length,
-    failed: all('failed').length, leftRequired: all('leftRequired').length,
-    unknown: all('unknown').length,
+    filled: filled.length, kept: kept.length, noData: noData.length,
+    failed: failed.length, leftRequired: leftRequired.length,
+    unknown: unknown.length,
     clicked: all('actions').filter((a) => !a.alreadyShown).map((a) => a.id),
-    blockers: all('blockers').length,
+    blockers: blockers.length,
     // Why the page wasn't continued: "differs: Zip code", "button: recalculate", … (no values); and
     // where nothing on the page held it (W43-40), "continue: none to click" or "continue: page
     // busy" (pagekit advanceDue), "continue: held for your check" (Let me look before Continue), or
     // "continue: page not listed" (a page or step the carrier's advance doesn't list, pagekit
     // `unlisted`: a new or renamed page for the weekly review).
-    blockerList: [...all('blockers'), ...frames.flatMap((f) => [
+    blockerList: [...blockers, ...frames.flatMap((f) => [
       ...(f.advanceDue ? [`continue: ${f.advanceDue === 'busy' ? 'page busy' : 'none to click'}`] : []),
       ...(f.unlisted ? ['continue: page not listed'] : []),
       ...(f.held ? ['continue: held for your check'] : []),
@@ -584,14 +372,14 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
       ...(x.timing ? { timing: x.timing } : {}),
     };
   };
-  events.push(...all('filled').map(item('filled')), ...all('failed').map(item('failed')), ...all('noData').map(item('noData')),
-    ...all('kept').filter((x) => {
+  events.push(...filled.map(item('filled')), ...failed.map(item('failed')), ...noData.map(item('noData')),
+    ...kept.filter((x) => {
       if (!keptLogged || x.differs) return true;
       const once = JSON.stringify([carrier, view, page, step ?? null, x.key ?? x.q ?? null, x.label ?? null, x.now ?? x.current ?? x.shown ?? null]);
       if (keptLogged.has(once)) return false;
       keptLogged.add(once);
       return true;
-    }).map(item('kept')), ...all('leftRequired').map(item('leftRequired')), ...all('unknown').map(item('unfamiliar', 'unknown')));
+    }).map(item('kept')), ...leftRequired.map(item('leftRequired')), ...unknown.map(item('unfamiliar', 'unknown')));
   // A helper the fill clicked that rates the answers (GEICO's Recalculate, W43-44), as a layout the
   // review scripts don't read as the page's (reason 'recalculate'): each choice it kept, what the
   // page showed at the click (`selected`) and after it ([ms after the click, value]), whether the
