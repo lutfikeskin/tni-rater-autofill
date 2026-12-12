@@ -152,6 +152,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `e3f6cb52` | Compose quote workflow controllers | 89,771 | 662,008 | 89,622 | 660,749 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `f042f75a` | Separate manual fill and report actions | 89,934 | 663,077 | 89,785 | 661,818 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `7a1ac87b` | Propose panel and injected script reader checks only | 89,934 | 663,077 | 89,785 | 661,818 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `b6d754a5` | Protect the nested product boundary and deployed import tree | 89,934 | 663,077 | 89,785 | 661,818 | 3,003 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1207,6 +1208,40 @@ The approved panel parts patch is still the final applied test change. A disposa
 A fresh reviewer inspected the full branch diff and both pending drafts, including 400 matching synthetic carrier plans, and identified gaps in the old entry-only checks. Added two tests without changing any existing case. The first enforces the same three commercial product imports across both entries and the complete plan and usage subtrees. The second follows server imports and re-exports from index.mjs through the files installed at their Docker runtime paths. Both tests passed on original production at `0f826521`, the current branch and the separate draft. In a disposable copy the first caught an additional commercial re-export under plan and the second caught an omitted service/schema.mjs COPY. Their own SHA-256 manifest is now pinned.
 
 The review also identified packaging provenance for the proposed builder and Windows separators in the pending timeout reader. The former belongs with the build change. The proposed test bytes have not been altered.
+
+### Cross-platform review supplement
+
+The [one-line Windows path proposal](windows-reader.patch) follows the two proposed reader patches and remains unapplied. It maps only the timeout ownership assertion in test/sidepanel-safety.test.mjs to itself. Normalize the directory separator returned by the recursive directory scan before comparing the same two exact owners. This keeps additional sites and missing sites visible. The 166 safety cases passed with this edit in the original production copy, current production copy and split draft. The split draft also passed all 166 with Windows separators simulated in the scan. Native Windows was not run.
+
+The draft packaging fix includes the proposed injection builder and other build inputs in dirty-tree detection. Ten individual file changes in a temporary Git repository produced the dirty marker. An unrelated notes file left the stamp clean. No production change was applied to the active branch for these proposals.
+
+### Phase 3 checkpoint at b6d754a5
+
+The [per-file comparison and new module map](evidence/phase3-checkpoint.tsv) gives separate columns for the recorded baseline, tracked branch and an isolated proposal. A zero on an absent path gives no credit for moving code. Both measurements used the original formatter and token counter with the six mock scripts removed at both ends. The tracked branch retains all 269 original paths and adds 328. Including the pre-existing untracked local verification script adds 149 lines and 1,259 tokens to the branch total as in the table above.
+
+| Measured tree | Tracked files | Code | Tokens | Above 500 | Largest |
+|---|---:|---:|---:|---:|---:|
+| Original | 269 | 89,056 | 655,098 | 43 | 4,278 |
+| b6d754a5 | 597 | 89,785 | 661,818 | 2 | 873 |
+| Separate proposal, pending approval | 612 | 90,040 | 662,836 | 0 | 497 |
+
+The branch grew by 729 lines and 6,720 tokens. The scripts and server shrank by 538 and 90 lines. Panel and src grew by 459 and 898. Neither tree meets the requested reduction. This checkpoint makes no claim about a minimum achievable size.
+
+The branch still has a mutually dependent group in the panel. The separate proposal composes the record, assistant and fill actions at startup. It builds the recorder and trace from small modules, leaving the same classic scripts at the injection paths. Its 2,138 resolved relative imports, re-exports and CSS references contained no cycles. The one computed import from the tracked doctor resolves to the package helper, which does not import the doctor.
+
+#### Integration checks in the separate copy
+
+The [panel proposal](test_mapping_wiring.md), [injection proposal](test_mapping_injected.md) and Windows path line were applied in order in a temporary checkout only. The frozen checks accepted the intermediate and final byte hashes. The SHA-256 of the zero-context full-index diff for the injection and Windows edits together, including the builder, is `c032bb5fb51d1640aba2e9802ae50a9a19b3536ae76e8cc8fcb4483c2ac62f36`. The Windows patch itself hashes to `e34a77987268fd6e7a0d3f75ce295ca9dbb91f9f9baed5cd5101ef8d3d13a503`.
+
+The split code passed the local GEICO exercise with all 100 expected answers, keeping the protected edits. The first combined check identified a maintainer note moved to fill/dispatch.js and two instructions referring to the package command. The draft now also records the decision in fill.js and describes the unpacked build and dirty stamp in the two guides. The final draft passed 2,032 Node cases, 948 Vitest cases, 23 characterization cases, hashes, typecheck, lint and skill drift. No test was skipped. These results do not replace verification after each branch commit.
+
+#### Branch checks before integration
+
+Resolved the 1,612 baseline export records through imports, aliases, star exports and panel controller return values. All were located. Parameter syntax including defaults matched after ignoring source positions and formatting. The initializer for testIntakes changed from a storage choice to localRecord. Both paths expose get and set and use the same storage key and empty list. Among 998 runtime snapshot entries the sole changed value was RULE_FILES, the approved expansion of the fingerprint inputs. The 97 CLI flag literals, 25 environment keys, 11 distinct route literals, managed schema, manifest, bin and npm scripts matched. This checks literal sets and signatures. It cannot prove every invocation behaves identically.
+
+Compared with original production at 0f826521, all 60 synthetic replay rows matched, including the full carrier plan and fixed-date intake checks. Over 21 paired timing samples, branch median changes were +2.0% for normalization, −0.2% for plans and −0.5% for replay. Native Windows and live carrier traffic were not exercised.
+
+An initial zero-context diff scan and JS syntax tree comparison covered the tracked production paths, including inline HTML scripts. The baseline counter, formatter config, package manifest and lockfile are unchanged. No added ignore directives appeared. Catch clauses fell from 353 to 342 and promise handlers from 107 to 105. The record-read proxy already existed in src/plan.js. Two changed same-line statement pairs in the answer-key sheet also existed in the original with D instead of decisions. Existing any annotations in the moved control center snapshot, quote state and cargo helper were compared with the originals. The final rule-by-rule review remains outstanding.
 
 ## Earlier goal
 

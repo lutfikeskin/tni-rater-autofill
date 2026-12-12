@@ -1,0 +1,7 @@
+diff --git a/test/sidepanel-safety.test.mjs b/test/sidepanel-safety.test.mjs
+index 45794a70ce3636ddf558c20e6a71bb2e3d43fb47..6af604e7ab7d6cf7d874b5286d7b2c4b6e8d450c 100644
+--- a/test/sidepanel-safety.test.mjs
++++ b/test/sidepanel-safety.test.mjs
+@@ -6621 +6621 @@ test('the fill injects the recorder whatever the tab is doing, and only the logg
+-    if (/frameTimeouts\.delete/.test(fs.readFileSync(new URL(`../sidepanel/panel/${f}`, import.meta.url), 'utf8'))) sites.push(f);
++    if (/frameTimeouts\.delete/.test(fs.readFileSync(new URL(`../sidepanel/panel/${f}`, import.meta.url), 'utf8'))) sites.push(f.replaceAll('\\', '/'));
