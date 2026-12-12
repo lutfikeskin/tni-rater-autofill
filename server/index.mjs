@@ -817,171 +817,179 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     res.end(JSON.stringify(body));
   };
 
-  // Luna today (UTC day): requests and tokens, so a leaked upload token can't spend more than the
-  // limit and the budget. Kept on the volume (DATA_DIR/luna/<day>.json, counts only), so a restart
-  // or redeploy goes on from the day's count (audit 2026-11-07, SRV-12). Written whole to a
-  // temporary file and renamed, so a crash never leaves half a file; one that can't be read or
-  // written is logged, and the count goes on in memory.
-  const lunaDir = path.join(dataDir, 'luna');
-  const lunaFile = (day) => path.join(lunaDir, `${day}.json`);
-  const LUNA_COUNTS = ['requests', 'inputTokens', 'outputTokens', 'estimated'];
-  const lunaDay = { day: '', requests: 0, inputTokens: 0, outputTokens: 0, estimated: 0 };
-  const lunaToday = () => {
-    const day = new Date().toISOString().slice(0, 10);
-    if (lunaDay.day === day) return lunaDay;
-    let saved = {};
-    try { saved = JSON.parse(fs.readFileSync(lunaFile(day), 'utf8')); } catch (e) {
-      if (e?.code !== 'ENOENT') logLine({ msg: `Luna usage for ${day} unreadable (${e?.name ?? 'error'}): counting from 0`, luna: 'usage unreadable', day, error: e?.name ?? 'error' }, 'error');
+  // Count only non-negative whole tokens reported by the provider.
+  const tokenCount = (value) => Number.isSafeInteger(value) && value >= 0 ? value : null;
+
+  // When usage is unavailable, the upper bound includes a token per byte of the
+  // request (four characters per token undercounted other scripts and punctuation,
+  // CodeRabbit on #375) plus framing. Luna also charges the full output bound.
+  const estimatedInput = (body) => Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS;
+
+  function lunaCost(usage, body) {
+    const input = tokenCount(usage?.input_tokens);
+    const output = tokenCount(usage?.output_tokens);
+    if (input === null || output === null) {
+      return { input: estimatedInput(body), output: body.max_output_tokens, estimated: true };
     }
-    Object.assign(lunaDay, { day }, ...LUNA_COUNTS.map((k) => ({ [k]: Number.isSafeInteger(saved?.[k]) && saved[k] >= 0 ? saved[k] : 0 })));
-    return lunaDay;
-  };
-  const saveLuna = () => {
-    try {
-      fs.mkdirSync(lunaDir, { recursive: true });
-      const tmp = `${lunaFile(lunaDay.day)}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(['day', ...LUNA_COUNTS].map((k) => [k, lunaDay[k]]))));
-      fs.renameSync(tmp, lunaFile(lunaDay.day));
-    } catch (e) {
-      logLine({ msg: 'Luna usage not saved: the count goes on in memory', luna: 'usage not saved', error: e?.name ?? 'error' }, 'error');
+    return { input, output, estimated: false };
+  }
+
+  function decisionsCost(usage, body) {
+    const input = tokenCount(usage?.input_tokens) ?? tokenCount(usage?.total_tokens);
+    return { input: input ?? estimatedInput(body), estimated: input === null };
+  }
+
+  // One UTC day per service. Only counts go to disk, never requests or responses.
+  // Retain each service's existing JSON keys and order across restarts (audit
+  // 2026-11-07, SRV-12). A failed write leaves the count in memory.
+  function dailyUsage(key, label, fields) {
+    const dir = path.join(dataDir, key);
+    const file = (day) => path.join(dir, `${day}.json`);
+    let current;
+
+    function today() {
+      const day = new Date().toISOString().slice(0, 10);
+      if (day === current?.day) return current;
+      let saved;
+      try {
+        saved = JSON.parse(fs.readFileSync(file(day), 'utf8'));
+      } catch (error) {
+        if (error?.code !== 'ENOENT') {
+          logLine({
+            msg: `${label} usage for ${day} unreadable (${error?.name ?? 'error'}): counting from 0`,
+            [key]: 'usage unreadable', day, error: error?.name ?? 'error',
+          }, 'error');
+        }
+      }
+      current = { day };
+      for (const field of fields) current[field] = tokenCount(saved?.[field]) ?? 0;
+      return current;
     }
+
+    function save() {
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        const target = file(current.day);
+        const tmp = `${target}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(current));
+        fs.renameSync(tmp, target);
+      } catch (error) {
+        logLine({
+          msg: `${label} usage not saved: the count goes on in memory`,
+          [key]: 'usage not saved', error: error?.name ?? 'error',
+        }, 'error');
+      }
+    }
+
+    return { today, save };
+  }
+
+  const lunaProxy = {
+    key: 'luna',
+    label: 'Luna',
+    provider: 'OpenAI',
+    url: openaiUrl,
+    timeoutMs: lunaTimeoutMs,
+    limit: lunaDailyLimit,
+    budget: lunaDailyTokens,
+    validate: lunaRequestError,
+    errorCode: /^[a-z0-9_]{1,40}$/,
+    cost: lunaCost,
+    usage: dailyUsage('luna', 'Luna', ['requests', 'inputTokens', 'outputTokens', 'estimated']),
   };
-  const lunaTokens = () => lunaDay.inputTokens + lunaDay.outputTokens;
-  const lunaSaid = () => ({ requests: lunaDay.requests, limit: lunaDailyLimit, tokens: lunaTokens(), budget: lunaDailyTokens });
-  // A whole number of tokens OpenAI says it used, or null.
-  const tokenCount = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : null);
-  async function askLuna(body, done, res) {
-    const problem = lunaRequestError(body);
+  const decisionsProxy = {
+    key: 'decisions',
+    label: 'Decisions',
+    provider: 'OpenAI Decisions',
+    url: decisionsUrl,
+    timeoutMs: decisionsTimeoutMs,
+    limit: decisionsDailyLimit,
+    budget: decisionsDailyTokens,
+    validate: decisionsRequestError,
+    errorCode: /^[a-z0-9_]{1,40}$/i,
+    cost: decisionsCost,
+    usage: dailyUsage('decisions', 'Decisions', ['requests', 'inputTokens', 'estimated']),
+  };
+
+  async function askModel(service, body, done, res) {
+    const problem = service.validate(body);
     if (problem) return done(400, { error: problem });
-    const day = lunaToday();
-    if (day.requests >= lunaDailyLimit || lunaTokens() >= lunaDailyTokens) {
+    const { key, label, provider, usage, limit, budget } = service;
+    const totals = (day) => ({
+      requests: day.requests,
+      limit,
+      tokens: day.inputTokens + (day.outputTokens ?? 0),
+      budget,
+    });
+    const day = usage.today();
+    const counts = totals(day);
+    if (counts.requests >= limit || counts.tokens >= budget) {
       res.setHeader('retry-after', '3600');
-      return day.requests >= lunaDailyLimit
-        ? done(429, { error: 'daily Luna limit reached' }, { luna: 'limit', ...lunaSaid() })
-        : done(429, { error: 'daily Luna token budget reached' }, { luna: 'budget', ...lunaSaid() });
+      if (counts.requests >= limit) {
+        return done(429, { error: `daily ${label} limit reached` }, { [key]: 'limit', ...counts });
+      }
+      return done(429, { error: `daily ${label} token budget reached` }, { [key]: 'budget', ...counts });
     }
     // Counted before the call: a request OpenAI refuses or doesn't answer still counts.
     day.requests++;
-    saveLuna();
-    let upstream;
-    // One wait for the whole answer, its body included: headers in time and a body still coming
-    // when it ends is a 504 too (CodeRabbit on #416), not an unreadable answer or OpenAI's status.
-    const signal = AbortSignal.timeout(lunaTimeoutMs);
-    const gaveUp = () => done(504, { error: 'OpenAI did not answer' }, { luna: 'no answer', error: signal.reason?.name ?? 'error' });
-    try {
-      upstream = await fetchImpl(openaiUrl, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey}` },
-        body: JSON.stringify(body), signal });
-    } catch (e) {
-      return done(504, { error: 'OpenAI did not answer' }, { luna: 'no answer', error: e?.name ?? 'error' });
-    }
-    // OpenAI's error bodies can echo the request: only the status goes back, and only its error code
-    // (an identifier such as insufficient_quota) is read, for the mapping and the log. The server's
-    // own key refused (401/403/404) or out of credit or over its budget (429 insufficient_quota) is
-    // 424, so the panel tells the agent to tell TNI, not to check a key they don't have or retry.
-    if (!upstream.ok) {
-      let code = '';
-      try { const e = (await upstream.json())?.error?.code; if (typeof e === 'string' && /^[a-z0-9_]{1,40}$/.test(e)) code = e; } catch {
-        if (signal.aborted) return gaveUp();
-        /* no JSON */
-      }
-      const status = [401, 403, 404].includes(upstream.status) || code === 'insufficient_quota' ? 424 : upstream.status;
-      const retry = upstream.headers.get('retry-after');
-      if (retry && status !== 424) res.setHeader('retry-after', retry);
-      return done(status, { error: `OpenAI returned HTTP ${upstream.status}` }, { luna: 'upstream', upstream: upstream.status, ...(code ? { code } : {}) });
-    }
-    let json;
-    try { json = await upstream.json(); } catch { return signal.aborted ? gaveUp() : done(502, { error: 'OpenAI sent an unreadable answer' }, { luna: 'unreadable' }); }
-    // What it cost: OpenAI's usage counts (never the answer). An answer without them is counted at
-    // the most it could have cost: a token is at least one byte of the request as sent (a token per
-    // 4 characters undercounted other scripts and punctuation: CodeRabbit on #375), plus the
-    // message framing, and the output bound.
-    const used = { input: tokenCount(json?.usage?.input_tokens), output: tokenCount(json?.usage?.output_tokens) };
-    const estimated = used.input === null || used.output === null;
-    if (estimated) Object.assign(used, { input: Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS, output: body.max_output_tokens });
-    // The day may have turned during the call: the tokens go on the day it is now.
-    const now = lunaToday();
-    now.inputTokens += used.input;
-    now.outputTokens += used.output;
-    if (estimated) now.estimated++;
-    saveLuna();
-    done(200, json, { luna: 'answered', ...lunaSaid(), in: used.input, out: used.output, ...(estimated ? { estimated: true } : {}) });
-  }
+    usage.save();
 
-  // OpenAI Decisions today (UTC day): requests and input tokens persisted in DATA_DIR/decisions/<day>.json.
-  // Mirrors /v1/luna: counts only, never stores or logs request or response bodies.
-  const decisionsDir = path.join(dataDir, 'decisions');
-  const decisionsFile = (day) => path.join(decisionsDir, `${day}.json`);
-  const DECISIONS_COUNTS = ['requests', 'inputTokens', 'estimated'];
-  const decisionsDay = { day: '', requests: 0, inputTokens: 0, estimated: 0 };
-  const decisionsToday = () => {
-    const day = new Date().toISOString().slice(0, 10);
-    if (decisionsDay.day === day) return decisionsDay;
-    let saved = {};
-    try { saved = JSON.parse(fs.readFileSync(decisionsFile(day), 'utf8')); } catch (e) {
-      if (e?.code !== 'ENOENT') logLine({ msg: `Decisions usage for ${day} unreadable (${e?.name ?? 'error'}): counting from 0`, decisions: 'usage unreadable', day, error: e?.name ?? 'error' }, 'error');
-    }
-    Object.assign(decisionsDay, { day }, ...DECISIONS_COUNTS.map((k) => ({ [k]: Number.isSafeInteger(saved?.[k]) && saved[k] >= 0 ? saved[k] : 0 })));
-    return decisionsDay;
-  };
-  const saveDecisions = () => {
-    try {
-      fs.mkdirSync(decisionsDir, { recursive: true });
-      const tmp = `${decisionsFile(decisionsDay.day)}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(['day', ...DECISIONS_COUNTS].map((k) => [k, decisionsDay[k]]))));
-      fs.renameSync(tmp, decisionsFile(decisionsDay.day));
-    } catch (e) {
-      logLine({ msg: 'Decisions usage not saved: the count goes on in memory', decisions: 'usage not saved', error: e?.name ?? 'error' }, 'error');
-    }
-  };
-  const decisionsSaid = () => ({ requests: decisionsDay.requests, limit: decisionsDailyLimit, tokens: decisionsDay.inputTokens, budget: decisionsDailyTokens });
-  async function askDecisions(body, done, res) {
-    const problem = decisionsRequestError(body);
-    if (problem) return done(400, { error: problem });
-    const day = decisionsToday();
-    if (day.requests >= decisionsDailyLimit || day.inputTokens >= decisionsDailyTokens) {
-      res.setHeader('retry-after', '3600');
-      return day.requests >= decisionsDailyLimit
-        ? done(429, { error: 'daily Decisions limit reached' }, { decisions: 'limit', ...decisionsSaid() })
-        : done(429, { error: 'daily Decisions token budget reached' }, { decisions: 'budget', ...decisionsSaid() });
-    }
-    day.requests++;
-    saveDecisions();
+    // The timeout includes reading the entire body, even after headers arrive (#416).
+    const signal = AbortSignal.timeout(service.timeoutMs);
+    const gaveUp = (error) => done(504, { error: `${provider} did not answer` }, {
+      [key]: 'no answer', error: error?.name ?? 'error',
+    });
     let upstream;
-    const signal = AbortSignal.timeout(decisionsTimeoutMs);
-    const gaveUp = () => done(504, { error: 'OpenAI Decisions did not answer' }, { decisions: 'no answer', error: signal.reason?.name ?? 'error' });
     try {
-      upstream = await fetchImpl(decisionsUrl, {
+      upstream = await fetchImpl(service.url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey}` },
         body: JSON.stringify(body),
         signal,
       });
-    } catch (e) {
-      return done(504, { error: 'OpenAI Decisions did not answer' }, { decisions: 'no answer', error: e?.name ?? 'error' });
+    } catch (error) {
+      return gaveUp(error);
     }
+
+    // An error body may echo private request data. Keep only a checked code
+    // and status. A refused server key or exhausted credit is TNI's to fix.
     if (!upstream.ok) {
       let code = '';
       try {
-        const e = (await upstream.json())?.error?.code;
-        if (typeof e === 'string' && /^[a-z0-9_]{1,40}$/i.test(e)) code = e;
+        const candidate = (await upstream.json())?.error?.code;
+        if (typeof candidate === 'string' && service.errorCode.test(candidate)) code = candidate;
       } catch {
-        if (signal.aborted) return gaveUp();
+        if (signal.aborted) return gaveUp(signal.reason);
       }
-      const status = [401, 403, 404].includes(upstream.status) || code === 'insufficient_quota' ? 424 : upstream.status;
+      const refused = [401, 403, 404].includes(upstream.status) || code === 'insufficient_quota';
+      const status = refused ? 424 : upstream.status;
       const retry = upstream.headers.get('retry-after');
       if (retry && status !== 424) res.setHeader('retry-after', retry);
-      return done(status, { error: `OpenAI Decisions returned HTTP ${upstream.status}` }, { decisions: 'upstream', upstream: upstream.status, ...(code ? { code } : {}) });
+      return done(status, { error: `${provider} returned HTTP ${upstream.status}` }, {
+        [key]: 'upstream', upstream: upstream.status, ...(code ? { code } : {}),
+      });
     }
+
     let json;
-    try { json = await upstream.json(); } catch { return signal.aborted ? gaveUp() : done(502, { error: 'OpenAI Decisions sent an unreadable answer' }, { decisions: 'unreadable' }); }
-    const measured = tokenCount(json?.usage?.input_tokens) ?? tokenCount(json?.usage?.total_tokens);
-    const estimated = measured === null;
-    const inputTokens = estimated ? Buffer.byteLength(JSON.stringify(body)) + LUNA_FRAME_TOKENS : measured;
-    const now = decisionsToday();
-    now.inputTokens += inputTokens;
-    if (estimated) now.estimated++;
-    saveDecisions();
-    done(200, json, { decisions: 'answered', ...decisionsSaid(), in: inputTokens, ...(estimated ? { estimated: true } : {}) });
+    try {
+      json = await upstream.json();
+    } catch {
+      if (signal.aborted) return gaveUp(signal.reason);
+      return done(502, { error: `${provider} sent an unreadable answer` }, { [key]: 'unreadable' });
+    }
+
+    // A request crossing midnight charges its tokens to the new UTC day.
+    const cost = service.cost(json?.usage, body);
+    const now = usage.today();
+    now.inputTokens += cost.input;
+    if (cost.output !== undefined) now.outputTokens += cost.output;
+    if (cost.estimated) now.estimated++;
+    usage.save();
+    done(200, json, {
+      [key]: 'answered', ...totals(now), in: cost.input,
+      ...(cost.output !== undefined ? { out: cost.output } : {}),
+      ...(cost.estimated ? { estimated: true } : {}),
+    });
   }
 
   const handleAddress = createAddressHandler({
@@ -1016,8 +1024,8 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
   const health = () => {
     let freeMB = null;
     try { freeMB = Math.round(freeSpace() / MB); } catch { /* unreadable: null */ }
-    const luna = openaiKey ? { ...lunaToday(), limit: lunaDailyLimit, budget: lunaDailyTokens } : null;
-    const decisions = openaiKey ? { ...decisionsToday(), limit: decisionsDailyLimit, budget: decisionsDailyTokens } : null;
+    const luna = openaiKey ? { ...lunaProxy.usage.today(), limit: lunaDailyLimit, budget: lunaDailyTokens } : null;
+    const decisions = openaiKey ? { ...decisionsProxy.usage.today(), limit: decisionsDailyLimit, budget: decisionsDailyTokens } : null;
     return { ...metrics, uptimeS: Math.round((Date.now() - Date.parse(metrics.startedAt)) / 1000), disk: { freeMB, guardMB: Math.round(minFreeBytes / MB) }, luna, decisions };
   };
 
@@ -1245,8 +1253,8 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       }
       let body;
       try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return done(400, { error: 'body is not valid JSON' }); }
-      if (luna) return askLuna(body, done, res);
-      if (decisions) return askDecisions(body, done, res);
+      if (luna) return askModel(lunaProxy, body, done, res);
+      if (decisions) return askModel(decisionsProxy, body, done, res);
       if (address) return handleAddress(body, done, res);
       if (!Array.isArray(body?.events)) return done(400, { error: 'body.events must be an array' });
       if (body.events.length > MAX_EVENTS_PER_REQUEST) return done(413, { error: `at most ${MAX_EVENTS_PER_REQUEST} events per request` });

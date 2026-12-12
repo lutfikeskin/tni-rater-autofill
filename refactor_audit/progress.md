@@ -9,8 +9,61 @@
 
 The [scope change](README.md#current-review) excludes six frozen mock scripts from
 the old baseline. It contributes zero savings. Counts above are carried forward
-from identical production files. The [architecture proposal](architecture.md)
-awaits approval. No production refactor has started.
+from identical production files. The maintainer approved [Phase 3](architecture.md)
+after `0f826521`, simplifying before splitting.
+
+## Phase 3
+
+The fixed counter sees one additional, pre-existing untracked source file,
+`.agents/skills/verify-tni-rater/scripts/doctor.mjs`. It matches the tracked
+`.claude` doctor byte for byte. The local totals include both copies and exclude
+only the six frozen mock scripts. The original targets remain unchanged.
+The control measurement before any production edit differed from the baseline
+only by this file. The tracked comparison isolates the effect of the code edits.
+
+| Commit | Change | Local LOC | Local tokens | Tracked LOC | Tracked tokens | Checks |
+|---|---|---:|---:|---:|---:|---|
+| `0f826521` | Pre-edit control | 89,205 | 656,357 | 89,056 | 655,098 | Baseline plus 149 lines and 1,259 tokens from the local doctor |
+| `ddf68d13` | Share license evidence and age calculation, GEICO PA | 89,169 | 656,169 | 89,020 | 654,910 | 2,981 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `008840c5` | REVERTED — indirect discount reads | 88,881 | 654,189 | 88,732 | 652,930 | Frozen check passed, 2,032 Node passed, one provenance failure. Suite stopped there. Package, all 11 browser jobs and drift passed. |
+| `74df7ce3` | Revert to the tree at ddf68d13 | 89,169 | 656,169 | 89,020 | 654,910 | 2,981 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `af540a02` | REVERTED — explicit intake reads | 88,901 | 654,247 | 88,752 | 652,988 | Frozen check passed, 2,033 Node passed, 924 Vitest passed, one focus failure. Suite stopped there. Package, 11 browser jobs and drift passed. |
+| `ea67fdb8` | Restore the tree at ddf68d13 | 89,169 | 656,169 | 89,020 | 654,910 | 2,981 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+
+The license change matched the original on 587 synthetic driver/date cases
+for each of two public decisions, 248 rules and 81 generated plans. The
+comparison used the committed personal-auto PDF fixture and deliberately
+missing, invalid, boundary and populated values. For the first commit the
+paired median times changed by −0.16% for buildPlan, +1.31% for assign and
++0.19% for resolveItems. Timed 13 alternating pairs after warmup, 100 plans
+or 800 smaller operations per sample. These are local microbenchmarks.
+
+In `008840c5`, indexing a driver by discount name hid the property reads
+from the frozen field audit (`test/provenance.test.mjs:254`). It flagged
+`drivers[].matureCourse` for GEICO PA. The revert restored the exact tree of
+`ddf68d13`. The revised version passes each actual field read to a common
+Yes/No rule and keeps all 29 provenance tests intact. Against the original,
+248 GEICO PA rules, 370 Progressive PA rules and 81 plans per carrier matched.
+The same paired timings on the revised version were +0.49%, +1.19%, +1.44%
+for GEICO PA and +1.12%, +2.25%, −0.75% for Progressive PA. A preliminary
+GEICO PA assign timing under concurrent browser load was +19.94%. Only
+compare quiet runs of the same revision before drawing conclusions.
+
+In `af540a02` all 2,033 Node cases passed, including provenance. Vitest
+reported 924 passes and one failure in `safety-04.test.js:2535`. The
+capture shortcut in an unfocused window set a message instead of leaving
+the status null. All 71 cases in that file passed separately against the
+original production tree at `0f826521`. The cause remains unconfirmed.
+The change was reverted. For subsequent checks the full suite runs before
+the browser jobs to avoid resource contention. No retry, test change or
+configuration change was added. The temporary driver printed a shell error
+after the failed run's final skill check because its schedule was edited
+while it was running. Individual exit codes for all jobs were already recorded.
+
+Browser evidence lives under the ignored
+`reviews/verify-tni-rater/2026-12-12-<short-commit>/` folders. Each carrier
+run checks both AmWINS orders, GEICO, GEICO PA, Progressive PA, Progressive
+fixtures and renumbering, Luna, unpacked panel, advanced defaults and store ZIP.
 
 ## Earlier goal
 
