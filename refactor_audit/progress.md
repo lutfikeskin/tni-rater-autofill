@@ -131,6 +131,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `39f661e4` | Separate recorder attachment and page identity | 89,357 | 658,560 | 89,208 | 657,301 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
 | `7f1e19b6` | REVERTED — isolate kit calls | 89,361 | 658,600 | 89,212 | 657,341 | 2,032 Node, 945/946 Vitest, 23 characterization. Intake switch timed out. Frozen check, types, lint, skill drift, package and all 11 browser jobs passed |
 | `f2374f9c` | Restore previous kit path and preserve timeout evidence | 89,357 | 658,560 | 89,208 | 657,301 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `66f4e405` | Compute both intake fingerprints concurrently | 89,361 | 658,574 | 89,212 | 657,315 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -973,6 +974,21 @@ are scheduling observations, not a guaranteed bound on a real PDF read.
 
 The branch preflight passed 72 tests, typecheck and lint. No test,
 timer, configuration or retry changed.
+
+### Share frame recovery at the page-kit boundary
+
+Both the build check and the page operation used to catch a vanished
+frame, read the eligible frames and repeat the call. The shared helper
+only retries a missing frame from a list discovered by the panel, exactly
+once. A target supplied by the caller stays fixed. The 4-second build
+check, top-frame fallback, separate reinjection for a replaced document
+and active run's 3-second Stop deadline remain separate. Original public
+imports through fill.js still work.
+
+The 668 focused checks passed. Typecheck and lint passed again after
+typing the retry callback to preserve its result. In a separate combined
+draft with the independent hashes and core split, 651 focused Node and
+764 panel cases passed. The checks for this commit run on its own tree.
 
 ## Earlier goal
 
