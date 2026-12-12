@@ -11,7 +11,8 @@
 // boxes are the agent's: the panel reads and writes their values by id, so the upload token and the
 // AI key never go into the panel's state.
 // One part of the panel; sidepanel.js mounts it (mountSettings, mountRecordingLine).
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
+import { Check, SwitchRow, TextBox } from './settings-inputs.jsx';
 import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
@@ -23,56 +24,6 @@ import { useAnnounce } from './announce.js';
 import { modeSaid } from './settings-summary.js';
 
 /** @import { PanelSwitches } from '../../types.js' */
-
-// Both controls use native change events. Text commits on blur or Enter,
-// and switching a checkbox reports the new checked state.
-/**
- * @template {'checked' | 'value'} K
- * @param {K} property
- * @param {(value: HTMLInputElement[K]) => void} onChange
- */
-function useBoxChange(property, onChange) {
-  const ref = useRef(/** @type {HTMLInputElement | null} */ (null));
-  useEffect(() => {
-    const box = ref.current;
-    const changed = () => onChange(box[property]);
-    box.addEventListener('change', changed);
-    return () => box.removeEventListener('change', changed);
-  }, [onChange, property]);
-  return ref;
-}
-
-// A checkbox the panel reads by id. It shows `checked` whenever that changes, or whenever `said`
-// (what it was said in) is said again, and the agent's click is passed on as the box's own change
-// event says it (`onChange(checked)`), as the panel's listener took it before.
-/** @param {{ checked: boolean, said?: unknown, onChange: (checked: boolean) => void } & Record<string, unknown>} props */
-function Check({ checked, said, onChange, ...props }) {
-  const ref = useBoxChange('checked', onChange);
-  useLayoutEffect(() => {
-    if (ref.current.checked !== checked) ref.current.checked = checked;
-  }, [checked, said]);
-  return <input ref={ref} type="checkbox" {...props} />;
-}
-
-// A text box whose value the panel reads and writes by id; `onChange(value)` when the agent leaves it
-// changed or presses Enter (its change event), not on each key.
-function TextBox({ onChange, ...props }) {
-  const ref = useBoxChange('value', onChange);
-  return <input ref={ref} {...props} />;
-}
-
-// A Filling switch, as a row: its name, what it does under it, and the switch. What it does is
-// written out, not left to a tooltip that keyboard, touch and screen-reader users never get (audit
-// 2026-11-07, UX-10; as Your defaults' Per carrier, #305).
-/** @param {{ id: string, name: string, title?: string, rowId?: string, hidden?: boolean, sub?: boolean, checked: boolean, said?: unknown, disabled?: boolean, onChange: (checked: boolean) => void }} props */
-function SwitchRow({ id, name, title, rowId, hidden, sub, checked, said, disabled, onChange }) {
-  return (
-    <label id={rowId} hidden={hidden} className={`opt${sub ? ' sub' : ''}`}>
-      <span className="opt-text"><b>{name}</b>{title ? <span>{title}</span> : null}</span>
-      <Check role="switch" className="switch" id={id} checked={checked} said={said} disabled={disabled} onChange={onChange} />
-    </label>
-  );
-}
 
 // The AI's card, folded under its row (the row says whether it's on). Opened by itself when AI is on
 // without a key, so that warning isn't hidden, each time renderAiSettings says so. The key's box opens
@@ -275,55 +226,11 @@ function Settings({ act }) {
   );
 }
 
-// The footer's "Recording usage": while an intake is loaded, except on a practice page (render,
-// renderSite, renderUsage say it: state.recordingLine).
-// `act`: the developer recording's (devrec: note(text), stop), whose pill shows here while one runs,
-// or null where it isn't offered.
-function RecordingLine({ act = null }) {
-  const on = useStore(panelStore, (s) => !!s.recordingLine);
-  return (
-    <>
-      <span id="recording" className="recording" title="Usage is recorded, never client information. See Settings." hidden={!on}><span className="rec-dot">●</span> Recording usage</span>
-      {act ? <DevRecordingPill act={act} /> : null}
-    </>
-  );
-}
-
-// While a developer recording runs: its time and events, Note (a one-line box here, so a note
-// doesn't mean leaving the quote for Settings) and Stop and save (REC-17).
-function DevRecordingPill({ act }) {
-  const devrec = useStore(panelStore, (s) => s.devrec);
-  const [noting, setNoting] = useState(false);
-  const [text, setText] = useState('');
-  if (!devrec?.on || !devrec.pill) return null;
-  const send = () => { if (act.note(text)) setText(''); setNoting(false); };
-  return (
-    // A group, not a live region: its time changes every second, and a screen reader would read it
-    // out each time. The recording's start and stop are said by #devrec-status (review of PR #471).
-    <span id="devrec-pill" className="devrec-pill" role="group" aria-label="Developer recording">
-      <span className="rec-dot devrec-dot" aria-hidden="true">●</span>
-      <span id="devrec-pill-text">Developer recording {devrec.pill}</span>
-      {noting
-        ? <input id="devrec-pill-note" type="text" maxLength={200} autoFocus placeholder="What's wrong here" aria-label="Note for the recording" value={text}
-          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); if (e.key === 'Escape') setNoting(false); }} />
-        : <button type="button" id="devrec-pill-noting" className="link small" onClick={() => setNoting(true)}>Note</button>}
-      {noting ? <button type="button" id="devrec-pill-add" className="link small" onClick={send}>Add</button> : null}
-      <button type="button" id="devrec-pill-stop" className="link small" onClick={() => act.stop()}>Stop</button>
-    </span>
-  );
-}
-
 // Draws Settings into #settings, before it returns (showScreen shows or hides it).
 function mountSettings(host, act) {
   const root = createRoot(host);
   flushSync(() => root.render(<Settings act={act} />));
 }
 
-// Draws the footer's Recording usage line (and the developer recording's pill) into #recording-root,
-// before it returns.
-function mountRecordingLine(host, act = null) {
-  const root = createRoot(host);
-  flushSync(() => root.render(<RecordingLine act={act} />));
-}
-
-export { mountRecordingLine, mountSettings, RecordingLine, Settings };
+export { mountRecordingLine, RecordingLine } from './recording-line.jsx';
+export { mountSettings, Settings };

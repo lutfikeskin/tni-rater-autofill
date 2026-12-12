@@ -118,6 +118,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `008aa61d` | Separate terminal views and primitives from screen state and keys | 89,068 | 656,761 | 88,919 | 655,502 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `72e30898` | Separate daily alert calculation, share event timestamps and prepare quote readers | 89,075 | 656,802 | 88,926 | 655,543 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `00f29962` | Separate control center web tabs with shared snapshot and navigation | 89,193 | 657,597 | 89,044 | 656,338 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `7b572f44` | Share native input listeners and assistant switch rows | 89,173 | 657,470 | 89,024 | 656,211 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -796,6 +797,12 @@ row, including the automatic-pick row's visibility, disabled state and
 specific callback. The 16 component and visual cases and 201 panel,
 consistency and guide checks passed before the change was committed.
 No original source-check expression, loader or test has changed.
+
+After splitting, Settings keeps the existing switch calls, password field
+and recording visibility checks. `settings-inputs.jsx` owns the native
+inputs and `recording-line.jsx` owns the recording footer and its mount.
+Both old component and mounting imports still work. The same 16 component
+and visual cases and 201 structural and behavior cases passed before commit.
 
 ## Earlier goal
 
