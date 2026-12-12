@@ -106,6 +106,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `e5e7e5bd` | First shared display helpers, reverted | 89,044 | 656,686 | 88,895 | 655,427 | 2,032 Node and 945/946 Vitest. Inactive-window capture reported a status at safety-04:2535. Frozen check, 23 characterization, types, lint and skill drift passed. |
 | `3c9a0ed3` | Restore address split after capture case failed | 89,087 | 657,059 | 88,938 | 655,800 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `e5e67a43` | Keep Dock fallback scoped to the originating windows API | 89,088 | 657,068 | 88,939 | 655,809 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `33c7bd12` | Share evaluator checks and review scoring, reverted | 89,040 | 656,448 | 88,891 | 655,189 | 3,001 passed, hashes, types and lint passed. Skill drift flagged the live command reference in the Luna guide. |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
