@@ -470,6 +470,128 @@ function keepShape(v, spec) {
   return { value, trimmed: Object.keys(value).length !== Object.keys(v).length };
 }
 
+// Optional fields that fail their check are removed in this order. The names
+// and the number of extra drops are part of the stored event format.
+const matchesText = (pattern) => (v) => typeof v === 'string' && pattern.test(v);
+const flag = (v) => typeof v === 'boolean';
+const trueOnly = (v) => v === true;
+const listed = (options) => (v) => typeof v === 'string' && options.includes(v);
+const integer = (min, max = Number.MAX_SAFE_INTEGER) => (v) =>
+  Number.isSafeInteger(v) && v >= min && v <= max;
+const positive = integer(1);
+const confidence = listed(['high', 'medium', 'low']);
+const score = (v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 1);
+const identifier = matchesText(/^[\w.:-]{1,80}$/);
+const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const price = (v) => Number.isFinite(v) && v > 0 && v < 100_000_000;
+
+function questionMap(valid) {
+  return (values) => plain(values) && Object.keys(values).length <= 50
+    && Object.entries(values).every(([id, value]) => /^f\d{1,3}$/.test(id) && valid(value));
+}
+
+function cleanDetails(out, drop) {
+  /**
+   * @param {string} key
+   * @param {(value: unknown) => boolean} valid
+   */
+  function check(key, valid) {
+    if (out[key] !== undefined && !valid(out[key])) drop(key);
+  }
+
+  // An order number, field key, tab and vehicle/driver/trailer (t1, t2:v0, t2:tr0).
+  check('seq', positive);
+  check('key', sTextOrNull(256));
+  check('view', matchesText(/^t\d{1,3}(:(?:v|d|tr)\d{1,3})?$/));
+  if (out.type === 'ai_decision') {
+    // The original confidence enum also counts as evidence on historical events.
+    for (const key of ['probability', 'support', 'evidenceProbability']) check(key, score);
+    check('confidence', (v) => score(v) || confidence(v));
+    check('ruleIds', sListOf(12, (id) => sText(80)(id) && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id)));
+  }
+  if (out.type === 'ai_leave') check('leaveWhy', listed(AI_LEAVE_WHY));
+  // Which model answered a page review, a group of it or a pick (none before schema 13: Luna).
+  if (['ai_suggest', 'ai_context', 'ai_decision'].includes(out.type)) {
+    check('engine', (v) => v === 'luna' || v === 'decisions');
+  }
+  if (out.type === 'ai_context') {
+    // Never retain text in place of a request or answer. A call not made or read is null.
+    for (const key of ['request', 'answer', 'check']) check(key, (v) => v === null || plain(v));
+    const ref = (r) => plain(r) && Object.keys(r).every((k) => k === 'q' || k === 'key')
+      && (r.q == null || sText(80)(r.q)) && (r.key == null || sText(256)(r.key));
+    check('refs', questionMap(ref));
+    check('error', sTextOrNull(200));
+    check('truncated', trueOnly);
+    check('crossCheck', questionMap(flag));
+    check('promptHash', matchesText(/^[0-9a-f]{12}$/));
+  }
+  if (out.type === 'ai_audit') {
+    check('model', sTextOrNull(60));
+    for (const key of ['ms', 'checked', 'flagged', 'tokensIn', 'tokensOut', 'modelCalls']) {
+      check(key, integer(0, 100_000_000));
+    }
+    check('riskScore', whole(0, 4));
+    check('riskConfidence', score);
+    check('codes', sListOf(40, matchesText(/^[a-z0-9_.-]{1,60}$/i)));
+    check('error', sTextOrNull(200));
+  }
+  check('test', flag);
+  check('timeline', validTimeline);
+  if (out.type === 'agent_click') check('text', sText(60));
+  if (out.type === 'problem_report') {
+    // The panel's 1,000-character bound (audit 2026-11-07, SRV-04).
+    check('text', sText(1000));
+    check('blockerList', sListOf(12, sText(120)));
+    check('since', integer(0));
+    // What kind of problem, from the panel's list (audit 2026-11-07, LEARN-14).
+    check('kind', listed(PROBLEM_KINDS));
+  }
+  check('source', listed(FIELD_SOURCES));
+  if (out.type === 'fill_field') {
+    for (const key of ['standard', 'manualOnly', 'review', 'edited']) check(key, flag);
+    // Rule names and a FailCode (types.js), never free text.
+    check('concept', identifier);
+    check('tni', identifier);
+    check('code', matchesText(/^[a-z]+\.[a-z-]{1,30}$/));
+  }
+  check('background', trueOnly);
+  check('hiddenMs', integer(1, 86_400_000));
+  check('waits', fillWaits);
+  check('retried', trueOnly);
+  check('ambiguousContinue', ambiguousContinue);
+  if (out.type === 'check_dismissed') check('mark', orNull(/^[a-z-]{1,20}$/));
+  check('install', matchesText(/^[0-9a-f-]{36}$/));
+  const platform = (v) => plain(v) && Object.keys(v).every((k) => k === 'os' || k === 'chrome')
+    && sTextOrNull(20)(v.os) && whole(1, 999)(v.chrome);
+  check('platform', platform);
+  if (out.type === 'usage_lost') check('count', positive);
+  cleanAgentDefaults(out, drop);
+  if (out.type === 'agent_settings') {
+    const settings = (v) => plain(v) && Object.keys(v).length <= 12
+      && Object.entries(v).every(([k, x]) => /^[a-zA-Z]{1,24}$/.test(k)
+        && (flag(x) || (k === 'uploads' && (x === 'central' || x === 'other' || x === 'off'))));
+    check('values', settings);
+    check('reason', listed(['intake', 'opened', 'changed']));
+    check('changed', matchesText(/^[a-zA-Z,]{1,60}$/));
+  }
+  check('messages', sListOf(40, sText(200)));
+  if (out.type === 'client_error') {
+    // A crash: where, a bounded message, and frames inside the extension's files only.
+    check('where', listed(['panel', 'recorder', 'plan']));
+    check('concept', identifier);
+    check('q', identifier);
+    check('error', sText(300));
+    check('stack', sListOf(4, (x) => sText(160)(x) && /^[\w./-]+:\d+:\d+$/.test(x)));
+  }
+  if (out.type === 'quote_premium') {
+    const amount = (x) => x === null || price(x);
+    check('dueToday', amount);
+    check('payment', amount);
+    check('termMonths', whole(1, 36));
+    check('payments', whole(1, 60));
+  }
+}
+
 // One token bucket per key: `size` at most, refilled at `perMinute`. take(key, n) spends n and
 // answers 0, or, when the bucket holds less than n, spends nothing and answers the seconds to wait.
 function rateLimiter({ size, perMinute }, clock) {
@@ -644,103 +766,9 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     const beforeMore = Number.isSafeInteger(e.droppedMore) && e.droppedMore > 0 ? e.droppedMore : 0;
     const dropped = Object.keys(e).filter((k) => !allowed.has(k) && k !== 'dropped' && k !== 'droppedMore' && e[k] !== undefined);
     const drop = (k) => { delete out[k]; dropped.push(k); };
-    // An order number and a field key (an element id or name), nothing else in those places.
-    if (out.seq !== undefined && !(Number.isSafeInteger(out.seq) && out.seq > 0)) drop('seq');
-    if (out.key != null && !(typeof out.key === 'string' && out.key.length <= 256)) drop('key');
-    // Which tab and vehicle/driver/trailer (t1, t2:v0, t2:tr0): an order number and an index, nothing else.
-    if (out.view !== undefined && !(typeof out.view === 'string' && /^t\d{1,3}(:(?:v|d|tr)\d{1,3})?$/.test(out.view))) drop('view');
-    // Historical AI evidence is a score, null (unavailable), or the original confidence enum.
-    // It never becomes a place to retain arbitrary text from an older/malformed client.
-    if (out.type === 'ai_decision') for (const k of ['probability', 'support', 'evidenceProbability', 'confidence']) {
-      if (out[k] !== undefined && !(out[k] === null || (typeof out[k] === 'number' && Number.isFinite(out[k]) && out[k] >= 0 && out[k] <= 1)
-        || (k === 'confidence' && ['high', 'medium', 'low'].includes(out[k])))) drop(k);
-    }
-    if (out.type === 'ai_decision' && out.ruleIds !== undefined && !(Array.isArray(out.ruleIds) && out.ruleIds.length <= 12
-      && out.ruleIds.every((id) => typeof id === 'string' && id.length <= 80 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id)))) drop('ruleIds');
-    if (out.type === 'ai_leave' && out.leaveWhy !== undefined && !AI_LEAVE_WHY.includes(out.leaveWhy)) drop('leaveWhy');
-    // Which model answered a page review, a group of it or a pick (none before schema 13: Luna).
-    if ((out.type === 'ai_suggest' || out.type === 'ai_context' || out.type === 'ai_decision') && out.engine !== undefined && out.engine !== 'luna' && out.engine !== 'decisions') drop('engine');
-    if (out.type === 'ai_context') {
-      // What the model saw and answered: objects (or null for a call not made or not read), never text in
-      // their place; each question's code and key by its id in the request (f1, f2, …).
-      const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-      for (const k of ['request', 'answer', 'check']) if (out[k] !== undefined && !(out[k] === null || plain(out[k]))) drop(k);
-      const ref = (r) => plain(r) && Object.keys(r).every((k) => k === 'q' || k === 'key')
-        && (r.q == null || (typeof r.q === 'string' && r.q.length <= 80)) && (r.key == null || (typeof r.key === 'string' && r.key.length <= 256));
-      if (out.refs !== undefined && !(plain(out.refs) && Object.keys(out.refs).length <= 50 && Object.entries(out.refs).every(([id, r]) => /^f\d{1,3}$/.test(id) && ref(r)))) drop('refs');
-      if (out.error !== undefined && !(out.error === null || (typeof out.error === 'string' && out.error.length <= 200))) drop('error');
-      if (out.truncated !== undefined && out.truncated !== true) drop('truncated');
-      if (out.crossCheck !== undefined && !(plain(out.crossCheck) && Object.keys(out.crossCheck).length <= 50
-        && Object.entries(out.crossCheck).every(([id, v]) => /^f\d{1,3}$/.test(id) && typeof v === 'boolean'))) drop('crossCheck');
-      if (out.promptHash !== undefined && !(typeof out.promptHash === 'string' && /^[0-9a-f]{12}$/.test(out.promptHash))) drop('promptHash');
-    }
-    if (out.type === 'ai_audit') {
-      if (out.model !== undefined && !(out.model === null || (typeof out.model === 'string' && out.model.length <= 60))) drop('model');
-      for (const k of ['ms', 'checked', 'flagged', 'tokensIn', 'tokensOut', 'modelCalls']) {
-        if (out[k] !== undefined && !(Number.isSafeInteger(out[k]) && out[k] >= 0 && out[k] <= 100_000_000)) drop(k);
-      }
-      if (out.riskScore !== undefined && !(out.riskScore === null || (Number.isSafeInteger(out.riskScore) && out.riskScore >= 0 && out.riskScore <= 4))) drop('riskScore');
-      if (out.riskConfidence !== undefined && !(out.riskConfidence === null || (typeof out.riskConfidence === 'number' && Number.isFinite(out.riskConfidence) && out.riskConfidence >= 0 && out.riskConfidence <= 1))) drop('riskConfidence');
-      if (out.codes !== undefined && !(Array.isArray(out.codes) && out.codes.length <= 40 && out.codes.every((c) => typeof c === 'string' && /^[a-z0-9_.-]{1,60}$/i.test(c)))) drop('codes');
-      if (out.error !== undefined && !(out.error === null || (typeof out.error === 'string' && out.error.length <= 200))) drop('error');
-    }
-    if (out.test !== undefined && typeof out.test !== 'boolean') drop('test');
-    // A fill's timeline (fill_run, fill_error): at most 40 value-free events of the kit's (TimelineEvent).
-    if (out.timeline !== undefined && !validTimeline(out.timeline)) drop('timeline');
-    if (out.type === 'agent_click' && out.text !== undefined && !(typeof out.text === 'string' && out.text.length <= 60)) drop('text');
-    // A problem report's words, at most the panel's 1,000 characters (audit 2026-11-07, SRV-04).
-    if (out.type === 'problem_report' && out.text !== undefined && !(typeof out.text === 'string' && out.text.length <= 1000)) drop('text');
-    if (out.type === 'problem_report') {
-      if (out.blockerList !== undefined && !(Array.isArray(out.blockerList) && out.blockerList.length <= 12 && out.blockerList.every((b) => typeof b === 'string' && b.length <= 120))) drop('blockerList');
-      if (out.since !== undefined && !(Number.isSafeInteger(out.since) && out.since >= 0)) drop('since');
-      // What kind of problem, from the panel's list (audit 2026-11-07, LEARN-14).
-      if (out.kind !== undefined && !PROBLEM_KINDS.includes(out.kind)) drop('kind');
-    }
-    if (out.source !== undefined && !FIELD_SOURCES.includes(out.source)) drop('source');
-    for (const k of ['standard', 'manualOnly', 'review', 'edited']) if (out[k] !== undefined && out.type === 'fill_field' && typeof out[k] !== 'boolean') drop(k);
-    // What the answer's rule means (its concept, its TNI rulebook entry): rule names, never text.
-    for (const k of ['concept', 'tni']) if (out.type === 'fill_field' && out[k] !== undefined && !(typeof out[k] === 'string' && out[k].length <= 80 && /^[\w.:-]+$/.test(out[k]))) drop(k);
-    // Why a fill's answer failed, as a code (types.js FailCode): words and dots, never text.
-    if (out.type === 'fill_field' && out.code !== undefined && !(typeof out.code === 'string' && /^[a-z]+\.[a-z-]{1,30}$/.test(out.code))) drop('code');
-    if (out.background !== undefined && out.background !== true) drop('background');
-    if (out.hiddenMs !== undefined && !(Number.isSafeInteger(out.hiddenMs) && out.hiddenMs > 0 && out.hiddenMs <= 86_400_000)) drop('hiddenMs');
-    if (out.waits !== undefined && !fillWaits(out.waits)) drop('waits');
-    if (out.retried !== undefined && out.retried !== true) drop('retried');
-    if (out.ambiguousContinue !== undefined && !ambiguousContinue(out.ambiguousContinue)) drop('ambiguousContinue');
-    if (out.type === 'check_dismissed' && out.mark !== undefined && !(out.mark === null || (typeof out.mark === 'string' && /^[a-z-]{1,20}$/.test(out.mark)))) drop('mark');
-    if (out.install !== undefined && !(typeof out.install === 'string' && /^[0-9a-f-]{36}$/.test(out.install))) drop('install');
-    if (out.platform !== undefined && !(out.platform && typeof out.platform === 'object' && !Array.isArray(out.platform) && Object.keys(out.platform).every((k) => ['os', 'chrome'].includes(k))
-      && (out.platform.os === null || (typeof out.platform.os === 'string' && out.platform.os.length <= 20))
-      && (out.platform.chrome === null || (Number.isSafeInteger(out.platform.chrome) && out.platform.chrome > 0 && out.platform.chrome < 1000)))) drop('platform');
-    if (out.type === 'usage_lost' && out.count !== undefined && !(Number.isSafeInteger(out.count) && out.count > 0)) drop('count');
-    // agent defaults: a list of defaults out of its shape goes whole.
-    cleanAgentDefaults(out, drop);
-    if (out.type === 'agent_settings') {
-      const v = out.values;
-      const ok = !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 12
-        && Object.entries(v).every(([k, x]) => /^[a-zA-Z]{1,24}$/.test(k) && (typeof x === 'boolean' || (k === 'uploads' && ['central', 'other', 'off'].includes(x))));
-      if (v !== undefined && !ok) drop('values');
-      if (out.reason !== undefined && !['intake', 'opened', 'changed'].includes(out.reason)) drop('reason');
-      if (out.changed !== undefined && !(typeof out.changed === 'string' && /^[a-zA-Z,]{1,60}$/.test(out.changed))) drop('changed');
-    }
-    // A page's messages: at most 40 lines of at most 200 characters.
-    if (out.messages !== undefined && !(Array.isArray(out.messages) && out.messages.length <= 40 && out.messages.every((m) => typeof m === 'string' && m.length <= 200))) drop('messages');
-    // A crash: where, a bounded message, and frames inside the extension's files only.
-    if (out.type === 'client_error') {
-      if (out.where !== undefined && !['panel', 'recorder', 'plan'].includes(out.where)) drop('where');
-      for (const k of ['concept', 'q']) if (out[k] !== undefined && !(typeof out[k] === 'string' && out[k].length <= 80 && /^[\w.:-]+$/.test(out[k]))) drop(k);
-      if (out.error !== undefined && !(typeof out.error === 'string' && out.error.length <= 300)) drop('error');
-      if (out.stack !== undefined && !(Array.isArray(out.stack) && out.stack.length <= 4 && out.stack.every((x) => typeof x === 'string' && x.length <= 160 && /^[\w./-]+:\d+:\d+$/.test(x)))) drop('stack');
-    }
-    if (out.type === 'quote_premium') {
-      // A premium without its total says nothing: refused, so the loss is counted.
-      if (!(typeof out.total === 'number' && Number.isFinite(out.total) && out.total > 0 && out.total < 100_000_000)) return { error: 'quote_premium needs a total' };
-      const amount = (x) => x === null || (typeof x === 'number' && Number.isFinite(x) && x > 0 && x < 100_000_000);
-      const count = (max) => (x) => x === null || (Number.isSafeInteger(x) && x > 0 && x <= max);
-      /** @type {[string, (x: any) => boolean][]} */
-      const checks = [['total', amount], ['dueToday', amount], ['payment', amount], ['termMonths', count(36)], ['payments', count(60)]];
-      for (const [k, ok] of checks) if (out[k] !== undefined && !ok(out[k])) drop(k);
-    }
+    // A premium without its total says nothing: refuse it so the loss is counted.
+    if (out.type === 'quote_premium' && !price(out.total)) return { error: 'quote_premium needs a total' };
+    cleanDetails(out, drop);
     if (out.type === 'intake_profile') {
       for (const group of Object.keys(PROFILE)) {
         if (out[group] === undefined) continue;

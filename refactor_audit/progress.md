@@ -30,6 +30,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `af540a02` | REVERTED — explicit intake reads | 88,901 | 654,247 | 88,752 | 652,988 | Frozen check passed, 2,033 Node passed, 924 Vitest passed, one focus failure. Suite stopped there. Package, 11 browser jobs and drift passed. |
 | `ea67fdb8` | Restore the tree at ddf68d13 | 89,169 | 656,169 | 89,020 | 654,910 | 2,981 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `fe0ccb1b` | Unify model requests and UTC counters | 89,052 | 655,425 | 88,903 | 654,166 | 2,981 passed, frozen check, types and lint passed. Skill drift flagged the server launch example. |
+| `0d695235` | Local provider verification instructions | 89,052 | 655,425 | 88,903 | 654,166 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
