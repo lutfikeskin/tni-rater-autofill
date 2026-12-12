@@ -100,6 +100,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `e1edbaf3` | Separate plan actions, evidence, typed values and redaction | 89,127 | 657,147 | 88,978 | 655,888 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
 | `4aea3557` | Review only, map 625 panel cases and propose a loader patch | 89,127 | 657,147 | 88,978 | 655,888 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `3e237de2` | Share street vocabulary and canonical address comparisons | 89,069 | 656,985 | 88,920 | 655,726 | 3,001 passed, frozen check, types, lint, skill drift, package and 11 browser jobs passed |
+| `51f4024f` | First address split, reverted | 89,078 | 657,042 | 88,929 | 655,783 | 2,031/2,032 Node. Fingerprint sample rejects wildcard exports. 946 Vitest, 23 characterization, frozen check, types, lint, skill drift, package and 11 browser jobs passed. |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -618,6 +619,8 @@ A seeded comparison against the original checked all 11 public names and arities
 Family 37 keeps parsing and readGaraging at the original entry, with re-exports for the remaining functions. The shared street vocabulary warrants a separate leaf because parsing, comparison and carrier display all need different subsets. The dependency order is address.js (222 code lines) → address-merge.js (147, verification decisions) → address-parts.js (77, carrier ZIP, street and unit values) → address-words.js (64, vocabulary). The three new paths join the shared rules fingerprint and its documented list.
 
 The same 6,000-case comparison passed on the split, with paired median changes of +0.35% for parsing, −1.54% for merging and +2.12% for street matching versus the original. The focused run passed 202 Node and three panel cases. All nine Progressive layouts matched baseline by filename, filled count, total and failed count on the preceding simplification, with and without renumbering.
+
+The first address split, `51f4024f`, used a wildcard to expose the eight formatting helpers. The syntax coverage case at test/rules-fingerprint.test.mjs:138 correctly rejected ExportAllDeclaration. The separate remaining jobs and all browser jobs passed. Both Progressive modes matched all nine baseline layouts. Reverted the step and compared the tree to `3e237de2` outside this log. No change to the frozen syntax sample or tests.
 
 ## Earlier goal
 
