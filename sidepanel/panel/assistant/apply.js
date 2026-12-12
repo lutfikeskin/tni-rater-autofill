@@ -8,7 +8,8 @@ import { aiAnswerOrigin, aiLiveFieldHash, aiOriginRecord, aiQuestionHash, aiSnap
 import { traced, state } from '../core/state.js';
 import { aiFingerprint, persistGuardedEdits } from '../core/storage.js';
 import { pageOf, tellRecorder } from '../usage/watch.js';
-import { noteChangedAfterDone, scheduleAutoFill, scheduleLayout, tabMaps } from '../coordinator.js';
+import { noteChangedAfterDone, tabMaps } from '../coordinator/sessions.js';
+import { scheduleAutoFill, scheduleLayout } from '../coordinator.js';
 import { resumeHeldFill } from '../fill.js';
 import { runKit } from '../fill/kit.js';
 import { agentEdited, editScope, pageEditScope, tabStep } from '../scope.js';

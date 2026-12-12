@@ -20,7 +20,9 @@ import { $, discardAiSuggestions, doneRestored, fillsHeld, persistAiPending, pru
 import { changedFromRead, firstView, render } from './record.js';
 import { refreshTab } from './tab.js';
 import { flushPendingTextChanges } from './usage.js';
-import { cancelLayouts, dropReports, holdLayouts, resetViews, stopFillFirst } from './coordinator.js';
+import { cancelLayouts, holdLayouts, stopFillFirst } from './coordinator.js';
+import { dropReports } from './coordinator/reports.js';
+import { resetViews } from './coordinator/views.js';
 import { stopRecording } from './dev-recording.js';
 import { ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, reviewIntake } from './assistant.js';
 import { uploadNow } from './usage-panel.js';

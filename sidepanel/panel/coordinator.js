@@ -1,138 +1,61 @@
 // @ts-check
-// The side panel: the quote's workflow: which fill runs when (automatic and follow-up fills), what each fill
-// is about and its options, the dock and the page strip.
-// One part of the panel; sidepanel.js wires the parts together.
+// Coordinate quote fills, layout capture and panel updates.
 import { sourcePlace } from '../../src/intake-source.js';
-import { redactionTerms, supportedClass } from '../../src/plan.js';
+import { redactionTerms } from '../../src/plan.js';
 import { issueSaid } from './coordinator/issue.js';
 import { planFor } from './plan-for.js';
-import { advanceFor } from '../../src/units.js';
 import { quoteProgress, ratersFor, ratersSaid, stopScreen } from '../../src/carriers.js';
 import { productOf } from '../../src/products.js';
 import { quotedCarrierPolicy } from '../../src/util.js';
 import { fillEvents, loggedTimeline, redactor, sha256Hex, knownStep } from '../../src/usage.js';
-import { stateCode, stateMismatch } from '../../src/quote-state.js';
+import { stateCode } from '../../src/quote-state.js';
 import { notePremium, premiumHere } from '../../src/premium.js';
 import { isStandard } from '../../src/resolution.js';
 import * as usage from '../usage-log.js';
 import { inExtension, popped } from './env.js';
-import { forgetKeptReports } from './core/report-store.js';
 import { $, switchOn } from './core/controls.js';
 import { noteFrameTimeout } from './core/frames.js';
 import { keepJournal } from './core/journal.js';
 import { retireAiOrigins } from './core/origins.js';
-import { firstUnits, state } from './core/state.js';
+import { state } from './core/state.js';
 import { persistAgentKeys, persistDoneActions, persistUnitForms } from './core/storage.js';
 import { save } from './intake/save.js';
 import { resetViews, viewOf } from './coordinator/views.js';
-import { checkShown, openPdf, renderPickers, renderWarnings, showScreen } from './record.js';
+import { checkShown, openPdf, renderWarnings, showScreen } from './record.js';
+import { renderPickers } from './record/units.js';
 import { pageOf, tellRecorder } from './usage/watch.js';
-import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pickListItem, renderReport, resumeHeldFill, runKit, worldFor } from './fill.js';
+import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pickListItem, renderReport, resumeHeldFill } from './fill.js';
+import { runKit, worldFor } from './fill/kit.js';
 import { pendingAi } from './assistant/pending.js';
-import { boardRows } from './rater-board.js';
 import { pdfAvailable, pdfPageSaid } from './pdf/session.js';
-import { editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep, unitNameFor, unitScope } from './scope.js';
+import { editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, tabStep, unitScope } from './scope.js';
 import { fillCurrent, fillErrorMessage, fillErrorText, layoutErrorKind, sameLayoutScope, staleFill, stepOfResults, superseded } from './fill-checks.js';
 import { DOCK_PHASES, QUIET_MS, fillShown, phaseSaid } from './live.js';
-import { answerSources, currentReportKey, earlierReports, finishLeftOk, finishingAction, groupRows, itemsLeft, quoteFinished, reportKey, reportTitle, stopNoteFor, stopPageRefusal } from './report-model.js';
+import { answerSources, earlierReports, finishLeftOk, groupRows, itemsLeft, quoteFinished, reportKey, reportTitle, stopNoteFor, stopPageRefusal } from './report-model.js';
 import { leftOf, listCounts } from './report-rows.js';
-import { defaultsHold, fillDefaultsHash, isOwnDefault } from './agent-defaults/store.js';
+import { defaultsHold, isOwnDefault } from './agent-defaults/store.js';
 import { markTab } from './tab-mark.js';
-// Polite announcements for screen readers (fill results, counts that change): announce.js.
 import { announce } from './announce.js';
-import { CONTINUE, DOCK, FILLING } from './messages.js';
+import { DOCK, FILLING } from './messages.js';
 import { fillEnded, fillRunning } from './fill-watch.js';
 import { bindQuoteTab, portalHold, quoteOwnerIssue } from './quote-owner.js';
-/** @import { CarrierConfig, FillOptions, FillReport } from '../../types.js' */
+import { tabMaps, noteChangedAfterDone } from './coordinator/sessions.js';
+import { onQuotePage, fillOptions, fillContext, pageMoved } from './coordinator/options.js';
+import { filledReport, showReport, reportShown, putReport, dropReports } from './coordinator/reports.js';
+import { premiumsSeen, noteFillPremium } from './coordinator/premium.js';
+import { noteQuoteDone, unlockAudio, noteTurn } from './coordinator/sound.js';
+import { noteStaleFills, retireStaleFills } from './coordinator/changes.js';
+import { continueSaid } from './coordinator/continue.js';
+import { showStopPage, stopPageIsOurs, showReviewMode } from './coordinator/stop.js';
+import { readQuoteState, inheritQuoteState, stateIssue } from './coordinator/state.js';
+import { pageTabSaid, renderBoard } from './coordinator/board.js';
+/** @import { CarrierConfig, FillReport } from '../../types.js' */
 
-// ---------------------------------------------------------------------------------------------
-// Automatic follow-up fills: once the agent has filled a page, questions that appear later
-// (revealed by an answer, or in a panel that opens) are filled with the intake/standard answers.
-// Fields that already have a value, or that the agent changed, are left alone.
-
-// Automatic fills only run on the carrier's quote pages (never e.g. its quote-search page).
-const onQuotePage = () => !!state.tab?.carrier && (!state.tab.carrier.autoFillUrl || state.tab.carrier.autoFillUrl.test(state.tab.url ?? ''));
-
-// `active`: the vehicle, driver and trailer the fill's plan is for (fillContext), which the agent's
-// picker may have left since. `unitsListed`: the unit list on screen holds every intake unit
-// (pickUnitToAdd), so its Looks Good may be clicked (advanceFor). `fill`: the fill's own tab, its
-// address and intake (fillContext): what the options say is that tab's, from its maps (tabMaps), never
-// the tab in front, which may have changed while the fill was prepared (audit 2026-11-07, FLOW-08).
-/** @type {(carrier: CarrierConfig, extra?: FillOptions, autoAdvance?: boolean, active?: object, unitsListed?: boolean, fill?: { tabId?: number, tabUrl?: string, intake?: any }) => FillOptions} */
-const fillOptions = (carrier, extra = {}, autoAdvance = switchOn('autoAdvance', 'auto-advance'), active = state.active, unitsListed = false,
-  fill = { tabId: state.tab?.id, tabUrl: state.tab?.url, intake: state.intake }) => fillOptionsFor(carrier, extra, autoAdvance, active, unitsListed, fill, tabMaps(fill.tabId), pageOf(fill.tabUrl));
-/** @type {(carrier: CarrierConfig, extra: FillOptions, autoAdvance: boolean, active: object, unitsListed: boolean, fill: { tabId?: number, tabUrl?: string, intake?: any }, maps: any, page: string) => FillOptions} */
-const fillOptionsFor = (carrier, extra, autoAdvance, active, unitsListed, fill, maps, page) => ({
-  replaceChoices: !!carrier.replaceChoices,
-  // Where the page takes an answer back (GEICO's Quote & Coverages: keepTakenBack), the field keys
-  // this tab's fills answered, so a later fill keeps what the page shows there now. Keys only. The
-  // agent's Fill this page passes none (fillPage): it gives the answer again.
-  takenBack: carrier.keepTakenBack?.length ? { steps: carrier.keepTakenBack, keys: Object.fromEntries([...Object.keys(givenEarlier(fill.tabId)), ...(maps.filled?.keys() ?? [])].map((key) => [key, true])) } : null,
-  // The field keys this tab's fills answered: one the page has reset since is given again only on a
-  // quiet page (W43-21). Keys only.
-  filledBefore: [...(maps.filled?.keys() ?? [])],
-  // Carriers whose pages never wait on a server per answer are filled a round at a time.
-  batch: !!carrier.batch,
-  // Steps of a one-address application already continued from (a step the agent goes back to
-  // isn't continued again). Each entry is scoped by its own step, not the one the panel last heard
-  // the tab was on: GEICO's Vehicles is continued per vehicle, its other steps once a quote, and
-  // each of its steps per form and button (advance `byForm`: "Vehicles@next@<form>").
-  doneSteps: [...(maps.doneSteps ?? [])].map((s) => [s, s.slice(s.indexOf('|', String(page).length + 1) + 1)])
-    .filter(([s, raw]) => s === stepScope(page, carrier, active, carrier.layoutSteps ? knownStep(carrier, raw.split('@')[0]) : undefined) + raw).map(([, raw]) => raw),
-  // Click the page's Continue when nothing is left for the agent (setting below), but never
-  // while the agent hasn't approved the AI's selections on this page.
-  // The fill's own tab's picks, of its quote: the address now when it is in front, else the one the fill was asked on.
-  advance: autoAdvance && carrier.advance && !pendingAi(fill.tabId, page, fill.tabId === state.tab?.id ? state.tab?.url : fill.tabUrl).length ? advanceFor(carrier, unitsListed) : null,
-  // "Check answers before Continue": Continue only for the page as the agent approved it (Looks
-  // right passes its receipt as `confirmed`). Kept on this computer, not in the usage log.
-  hold: switchOn('checkBeforeContinue', 'check-continue'),
-  confirmed: null,
-  // Add NTL done on this intake's quote survives a panel reload (its removal hold depends on it).
-  doneActions: [...(maps.doneActions ?? []), ...(fill.intake?.ntlAdded ? ['addNtl'] : [])],
-  visitedPages: [...(maps.visitedPages ?? [])],
-  // The carrier's own stop (see showStopPage): the page kit refuses to fill or click there too.
-  stopPages: Object.keys(carrier.stopPages ?? {}),
-  // Steps that are the agent's (GEICO's MVR & CLUE, Payment Information), by name: the kit reads
-  // the step on the page at the start and every round, as the panel's word on it can lag.
-  stopSteps: Object.keys(carrier.stopSteps ?? {}),
-  // Where the carrier quotes its premium (src/premium.js): the kit reads it there while current
-  // (before leaving the page or as the fill ends), so the panel logs quote_premium without racing
-  // navigation (#584, #585).
-  premiumPages: carrier.premiumPages ?? [],
-  // Which vehicle, driver and trailer the plan is for, how many the intake lists, and the forms
-  // earlier fills on this tab answered for them (unitForms): a form that may be another unit's is
-  // left for the agent (pagekit unitHeld). Element names and numbers only.
-  units: {
-    active: Object.fromEntries(['vehicles', 'drivers', 'trailers'].map((list) => [list, active?.[list] ?? 0])),
-    count: Object.fromEntries(['vehicles', 'drivers', 'trailers'].map((list) => [list, fill.intake?.record?.[list]?.length ?? 0])),
-    bound: Object.fromEntries(['vehicles', 'drivers', 'trailers'].map((list) => [list, { ...maps.unitForms?.[list] }])),
-  },
-  // A form that names its driver (carrier.unitNames: Progressive's "Questions about <name>") is
-  // filled only for the driver the plan is for (W43-37).
-  formUnit: unitNameFor(carrier, extra.expectPage ?? page, active, fill.intake?.record),
-  // What this tab's fills gave, by field key, with the unit each was for: a field still showing
-  // another unit's answer gets this unit's (W43-38), and one showing otherwise now is kept (pagekit
-  // `changedSince`). Those given before the panel opened too (givenEarlier), from the tab's kept reports.
-  givenBefore: { ...givenEarlier(fill.tabId), ...Object.fromEntries([...(maps.filled ?? [])].map(([key, x]) => [key, { path: x.path ?? null, shown: x.shown ?? null }])) },
-  // A page that shows a few units' rows at a time (Progressive's Rates): the kit pages through them.
-  pager: carrier.unitPager ?? null,
-  // Never change what the agent changed on this page, whether the fill is manual or automatic.
-  skip: [...(maps.agentKeys?.get(editScope(page)) ?? [])],
-  // A developer recording runs on this tab: the kit says what it waits for and does (its `trace`,
-  // docs/developer-recording.md). A fill is only ever on the tab in front.
-  ...(state.recording && !state.recording.stopping && state.recording.tabId === fill.tabId ? { trace: true } : {}),
-  // In MAIN world, clicking a target="_blank" download/proposal link after an async fill has no
-  // user gesture and Chrome's popup blocker swallows it. Ask the kit to hand back the same-origin
-  // URL so the panel opens it via chrome.tabs.create.
-  ...(carrier.world === 'MAIN' && !!globalThis.chrome?.tabs?.create ? { openDownloadInPanel: true } : {}),
-  ...extra,
-});
-
-// What the tab's fills gave before the panel opened (state.givenEarlier), for this intake only.
-function givenEarlier(tabId) {
-  const kept = state.givenEarlier?.get(tabId);
-  return kept && kept.scope === usage.currentSession()?.intakeId ? Object.fromEntries(kept.given) : {};
-}
+// The maintainer's Continue decisions are implemented in coordinator/continue.js.
+// 2026-11-07 (the maintainer, ENG-01) applies to pages where the extension does not continue.
+// 2026-10-23 (the maintainer) covers Continue after a manual update without replacing answers.
+// The 2026-10-25 chime in coordinator/sound.js marks the TNI finish point chosen by the maintainer
+// and keeps the maintainer's 2026-11-10 default for the turn cue.
 
 // Which rules this copy fills with, on every fill_run: the rule files' fingerprint (rulesHash in
 // scripts/lib/rules-fingerprint.mjs), stamped here by the panel's build from the files it bundles
@@ -147,30 +70,6 @@ const CARRIER_RULES = null;
 const carrierRulesOf = (id) => (/** @type {Record<string, string> | null} */ (CARRIER_RULES))?.[id ?? ''] ?? undefined;
 // The same fingerprint, for a developer recording's manifest.
 const rulesFingerprint = () => rulesVersion;
-
-// What a fill is about, taken before it waits on anything (audit 2026-10-08, finding 5): its own
-// id (`run`, shared by its events), the tab, carrier and page it fills, the intake and revision it
-// fills from, the view and edit scope for its tab, and the panel's switches. The intake may be
-// replaced or corrected while the carrier works; the results then belong to this context, not to
-// the panel's current state (staleFill), and its bookkeeping goes to this tab (rememberFill).
-// `ids`: the quote (usage session) and intake the fill began in, which its events keep when they're
-// logged after another intake was loaded. `settings.overwrite` is the overwrite the fill used
-// (never for an automatic fill), not the checkbox. `asked`: the agent's own Fill this page (not an
-// automatic fill, nor Looks right, which continues the page as approved).
-/** @param {{ tabId: number, carrier: CarrierConfig, page: string, tabUrl: string, auto?: boolean | string, overwrite?: boolean, asked?: boolean }} options */
-function fillContext({ tabId, carrier, page, tabUrl, auto = false, overwrite = false, asked = false }) {
-  const session = usage.currentSession();
-  return {
-    run: crypto.randomUUID(), tabId, carrier, page, tabUrl, auto, overwrite, asked,
-    // The quote tab filled while the agent is on another one (refreshTab's `background`).
-    background: !!state.tab?.background && state.tab.id === tabId,
-    intake: state.intake, revision: state.intakeRevision, ids: { session: session?.id ?? null, intakeId: session?.intakeId ?? null },
-    view: viewOf(tabId, page, carrier), scope: editScope(page, carrier, tabStep(carrier, tabId)), active: { ...state.active },
-    settings: { autoAdvance: switchOn('autoAdvance', 'auto-advance'), autoFollowUps: switchOn('autoFollowUps', 'auto-followups'), autoPages: switchOn('autoPages', 'auto-pages'), overwrite: !!overwrite },
-    // agent defaults: the fingerprint of the agent's own defaults this fill runs with (none: TNI's).
-    defaultsHash: fillDefaultsHash(),
-  };
-}
 // A correction (the same intake, a later revision): the fill went on with the answers it started
 // with, so the page was filled from the intake as it was before the correction.
 function noteStaleFill(ctx) {
@@ -178,16 +77,6 @@ function noteStaleFill(ctx) {
   fillProblem(ctx, state.intake === ctx.intake
     ? 'You corrected the intake during the fill: this page may hold answers from before the correction. Check it, then fill again.'
     : 'The intake changed during the fill: the page may hold earlier answers. Check it, then fill again.');
-}
-
-// Whether the fill's tab shows another page than the one it was asked for, as Chrome has the tab's
-// address now (the panel's own word on it can lag a message). Unknown counts as not moved: the kit
-// checks again as it starts.
-async function pageMoved(ctx) {
-  let url;
-  try { ({ url } = await chrome.tabs.get(ctx.tabId)); } catch { return false; }
-  const now = pageOf(url);
-  return now != null && now !== ctx.page;
 }
 // A fill whose page moved on before it began: nothing was filled or clicked. The page in front now is
 // filled as a new page when the agent fills each new page (runPendingPage, once the fill is over); a
@@ -396,14 +285,6 @@ async function fillTimeline(ctx) {
     ]);
     return frames.map((f) => f?.result).find((t) => Array.isArray(t) && t.length) ?? null;
   } catch { return null; }
-}
-
-// Whether a fill has answered the page whose report this is: one made only to say a fill was dropped
-// before it began (noteTabLeft's `unfilled`) hasn't, so the page's next fill is its opening one.
-/** @param {string | null} key */
-function filledReport(key) {
-  const report = key ? state.reports.get(key) : null;
-  return !!report && !report.unfilled;
 }
 
 // `drawn`: the page drew new questions (the recorder's new_fields), which a step that takes
@@ -634,42 +515,6 @@ function intakeEdited() {
   for (const reason of pending.reasons) scheduleLayout(pending.page, reason);
 }
 
-// The last premium logged per quote, tab and carrier (notePremium).
-const premiumsSeen = new Map();
-
-// The current premium a fill saw on a premium page (pagekit report.premium), logged with the same
-// guards, dedupe (premiumsSeen) and event shape as captureLayout so a fill that navigates or opens
-// a new tab before captureLayout lands still logs quote_premium (#584, #585).
-/** @param {{ carrier: CarrierConfig, [key: string]: any }} ctx @param {FillReport[]} frames @param {any[]} results */
-function noteFillPremium(ctx, frames, results) {
-  if (ctx.carrier.practice) return;
-  if (frames.some((f) => f?.stopStep)) return;
-  // A quote not shown to be this intake's (opened from the carrier's list, or the last client's) has
-  // another client's premium: never logged as this intake's.
-  if (quoteOwnerIssue(ctx.tabId)) return;
-  const session = ctx.ids?.session ?? usage.currentSession()?.id;
-  if (!session) return;
-  const top = results?.find?.((r) => r.frameId === 0)?.result;
-  const premium = top !== undefined ? top?.premium : frames.find((f) => f?.premium)?.premium;
-  if (!premium) return;
-  const step = ctx.carrier.layoutSteps
-    ? (top !== undefined ? stepOfResults(ctx.carrier, results) : knownStep(ctx.carrier, frames.find((f) => f?.stepKey)?.stepKey))
-    : undefined;
-  if (step && ctx.carrier.stopSteps?.[step]) return;
-  if (!premiumHere(ctx.carrier, ctx.page, step)) return;
-  notePremium({
-    key: `${session}|${ctx.tabId}|${ctx.carrier.id}`,
-    step: step ?? null,
-    seen: premiumsSeen,
-    premium,
-    log: (e) => {
-      if (usage.currentSession()?.id !== session) return false;
-      usage.log({ carrier: ctx.carrier.id, page: ctx.page, view: ctx.view, ...e });
-      return true;
-    },
-  });
-}
-
 // `reason`: given for a fill's capture; one asked for by page changes says its reasons when it's
 // logged, since later changes may have handed it theirs.
 async function captureLayout(job, reason) {
@@ -871,21 +716,6 @@ async function layoutWhenQuiet(job, tries = 0) {
   state.layoutPending = null;
   // No reason given (null, not a fill's): the job says its own when it's logged.
   await recordLayout(job.page, null, job);
-}
-
-// The maps of the tab a fill was about: the panel's own while that tab is in front, else the
-// session kept for it (refreshTab), made when there is none, so the bookkeeping of a fill whose
-// results come back after the agent moved to another tab never lands on that other tab (audit
-// 2026-10-08, finding 5).
-function tabMaps(tabId) {
-  if (!Number.isInteger(tabId) || state.tab?.id === tabId) return state;
-  let saved = state.tabSessions.get(tabId);
-  if (!saved) {
-    saved = { filled: new Map(), labels: new Map(), choices: new Map(), autoPages: new Set(), autoPaused: false, unreadRetried: false, triedAgain: null,
-      agentKeys: new Map(), agentPageEdits: new Set(), doneActions: new Set(), unitForms: { vehicles: {}, drivers: {}, trailers: {} }, unitShown: null, visitedPages: new Set(), doneSteps: new Set(), advanceRetried: new Set(), assistPage: null, unitNamed: null, active: firstUnits() };
-    state.tabSessions.set(tabId, saved);
-  }
-  return saved;
 }
 
 // Bookkeeping of a fill's results, for the tab, carrier and page the fill was about (fillContext;
@@ -1153,56 +983,6 @@ function showPast(key) {
   if (state.pastKey) announce(`Showing the answers of ${reportTitle(state.reports.get(state.pastKey))}, as filled.`);
 }
 
-// Puts the report of the page in front into the page view, keeping the one it replaces with its
-// own nodes, so its buttons and the AI's cards work again when its page is back. Returns it.
-function showReport() {
-  const key = currentReportKey();
-  const shown = state.reportFor;
-  if ((shown?.key ?? null) === key) return shown;
-  if (shown) {
-    for (const row of $('report').querySelectorAll?.('.row[data-search-hide]') ?? []) row.removeAttribute('data-search-hide');
-    shown.nodes = [...$('report').childNodes];
-  }
-  const next = key ? state.reports.get(key) ?? null : null;
-  // Kept while another page was in front: said in the page view (renderSteps).
-  if (next?.nodes) next.restored = true;
-  $('report').replaceChildren(...(next?.nodes ?? []));
-  state.reportFor = next;
-  return next;
-}
-function reportShown() { return !!showReport(); }
-
-// A fill's report for its page: shown when that page is in front, else kept until it is.
-function putReport(entry, nodes) {
-  showReport();
-  // The report it replaces: its list and its head taken down (report-view.jsx, notes-view.jsx).
-  const old = state.reports.get(entry.key);
-  if (old && old !== entry) { old.unmountRows?.(); old.unmountHead?.(); }
-  state.reports.set(entry.key, entry);
-  if (entry.key === currentReportKey()) {
-    $('report').replaceChildren(...nodes);
-    state.reportFor = entry;
-  } else {
-    entry.nodes = nodes;
-  }
-}
-
-// Forgets the reports `drop` picks (all: a new or cleared client; a closed tab's; one page's).
-/** @param {(entry: any) => boolean} [drop] */
-function dropReports(drop = (entry) => true) {
-  for (const [key, entry] of state.reports) {
-    if (!drop(entry)) continue;
-    state.reports.delete(key);
-    entry.unmountRows?.();
-    entry.unmountHead?.();
-  }
-  forgetKeptReports(drop);
-  if (state.reportFor && state.reports.get(state.reportFor.key) !== state.reportFor) {
-    state.reportFor = null;
-    $('report').replaceChildren();
-  }
-}
-
 // A fill that couldn't finish ('error'), or found nothing to do ('notice'), said above its page's
 // answers (a report is made for a page that has none), where Fill this page retries it. `ctx`: the
 // fill's tab, page, carrier and unit.
@@ -1231,55 +1011,6 @@ function recount() {
   entry.left = left;
   renderSteps();
   announce(left ? `${left} left for you on this page.` : 'Nothing is left for you on this page.');
-}
-
-// The two tabs under the client's name, Intake and This page: what each says about the intake and
-// the page in front, and which one's view is shown (state.steps, drawn by steps-view.jsx); then the
-// page view (the answers going in, or the last fill's, with their filters: state.feed, drawn by
-// feed-view.jsx) and the dock. This page shows the last fill of the page in front.
-// The This page tab's tone and note, in step with the dock (review of #454): a stop screen first,
-// even where an earlier fill of the same step left a report; a fill that stopped short (`halted`) is
-// never done; and a page still waiting on the agent (AI picks to approve, buttons left to click,
-// Looks right held) stays pending, never a done bar.
-function pageTabSaid({ onRater, filling, fillingIn = 0, error, stopped, filled, report, finished, left, aiPending = 0 }) {
-  if (!onRater) return { tone: '', note: 'Open a rater' };
-  if (filling) return { tone: 'active', note: `Filling… ${fillingIn} in` };
-  if (error) return { tone: 'bad', note: 'Didn’t finish' };
-  if (stopped) return { tone: 'bad', note: 'Stopped' };
-  if (!filled) return { tone: 'active', note: 'Ready to fill' };
-  if (finished) return { tone: 'done', note: 'Quote done' };
-  if (report.advanced) return report.halted ? { tone: 'warn', note: 'Continued · filling stopped' } : { tone: 'done', note: 'Continued' };
-  if (left) return { tone: report.halted ? 'warn' : 'active', note: `${left} need${left === 1 ? 's' : ''} you` };
-  if (report.halted) return { tone: 'warn', note: 'Filling stopped' };
-  if (aiPending) return { tone: 'active', note: `${aiPending} AI pick${aiPending === 1 ? '' : 's'} to approve` };
-  if (report.waiting || report.covered) return { tone: 'active', note: 'Buttons left to click' };
-  if (report.held) return { tone: 'active', note: 'Check, then Looks right' };
-  return { tone: 'done', note: `${report.filled} filled${report.auto ? ' automatically' : ''}` };
-}
-
-// The board of the client's raters (rater-board.js): each rater of the intake's product, its tabs for
-// this client, and what the panel holds of each. Drawn again whenever the steps or the dock are
-// (after every fill, recount, AI pick and tab switch: sidepanel.js) and when a tab's address or owner
-// changes (quote-owner.js whenQuoteTabsChange). Read from the panel's own state
-// only: nothing is asked of a page or said aloud.
-function renderBoard() {
-  if (!state.intake) { state.board = null; return; }
-  const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
-  const doneOf = (tabId) => (tabId === state.tab?.id ? state.doneActions : state.tabSessions.get(tabId)?.doneActions ?? new Set());
-  state.board = boardRows({
-    intakeId,
-    product: productOf(state.intake.record),
-    owners: state.quoteOwners,
-    portals: state.portalTabs,
-    entries: state.quoteEntries,
-    urls: state.tabUrls,
-    reports: state.reports.values(),
-    tabSteps: state.tabSteps,
-    front: state.tab?.id,
-    pageOf,
-    aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
-    finished: (carrier, report, page, step, tabId) => quoteFinished(carrier, report, page, step, doneOf(tabId)),
-  });
 }
 
 function renderSteps() {
@@ -1366,236 +1097,6 @@ function renderSteps() {
     age: age ? `From the fill at ${age}. Fill again if the page changed.` : null,
   };
   renderDock();
-}
-
-// The dock's word on a page the fill went through: whether Continue was clicked, is the panel's
-// to click, or the agent's, and what is left before it. `settled`: what was left has been settled
-// since the fill; the panel's Continue then waits for a fill again. `held`: the fill found the page
-// done but held Continue for the agent's check ('check'), or the page changed after they clicked
-// Looks right ('changed'). With "Let me look before Continue" on, Looks right takes the place of
-// Fill again and continue.
-function continueSaid({ advanced, filled = 0, left = 0, waiting = 0, covered = 0, page, step: reportStep = undefined, settled, held, unlisted, tabId }, carrier = state.tab?.carrier) {
-  const holding = left || waiting;
-  const advance = carrier?.advance;
-  const tab = tabId ?? state.tab?.id;
-  const step = tabStep(carrier, tab) ?? (carrier?.layoutSteps ? reportStep : undefined);
-  // A step the carrier's Continue is never clicked on (GEICO's Quote & Coverages: advance `steps`).
-  const offSteps = !!advance?.steps?.length && !advance.steps.includes(step);
-  const exceptPage = !!advance?.exceptPages?.includes(page);
-  // A page the carrier's advance doesn't list (`pages`, else the fill found a step it doesn't list,
-  // `unlisted`), or an advance that lists none: no Continue is clicked there, and the agent is told
-  // the page isn't one the extension continues on (the maintainer, 2026-11-07, audit ENG-01).
-  const offList = !!advance && !offSteps && !exceptPage && switchOn('autoAdvance', 'auto-advance')
-    && (!!unlisted || (!!advance.pages?.length && !advance.pages.includes(page)) || (!advance.pages?.length && !advance.steps?.length));
-  // An edit directly on the rater page keeps automatic mode from advancing on this step/page:
-  // Continue is the agent's, and the dock never claims the panel will continue for them.
-  const editedOnPage = !!advance && !offSteps && !exceptPage && !offList && switchOn('autoAdvance', 'auto-advance')
-    && hasAgentPageEdit(tabMaps(tab), page, carrier, step);
-  const autoAdvance = !!advance && switchOn('autoAdvance', 'auto-advance') && !exceptPage && !offSteps && !offList && !editedOnPage;
-  const check = autoAdvance && switchOn('checkBeforeContinue', 'check-continue');
-  // The words are CONTINUE's (messages.js); which are said, and with which button, is decided here.
-  const looks = { button: 'look-right', label: CONTINUE.looksRight };
-  const again = { alt: 'fill-again', altLabel: CONTINUE.fillAgain };
-  // Seen again once the agent went back to the page, or in a panel opened again (W43-39): it can be
-  // filled again.
-  if (advanced) return { phase: 'done', tone: 'good', ...CONTINUE.continued(advanced), ...again };
-  if (holding) {
-    const then = check ? CONTINUE.next.check
-      : offSteps ? CONTINUE.next.offSteps
-      : offList ? CONTINUE.next.offList
-      : editedOnPage ? CONTINUE.next.editedOnPage
-      : !autoAdvance ? (carrier?.advance && switchOn('autoAdvance', 'auto-advance') ? CONTINUE.next.continueHere : CONTINUE.next.manual)
-      : switchOn('autoFollowUps', 'auto-followups') ? CONTINUE.next.followUps
-      : CONTINUE.next.fillAgain;
-    // Buttons waiting on others (Progressive's bill plan before Recalculate): the fill clicks them
-    // in turn, and a question one waits on is a row of its own.
-    // Something open on the page over the button: never clicked in turn until it is closed.
-    if (!left && covered) return { phase: 'needs', tone: 'warn', eyebrow: CONTINUE.filled(filled), ...CONTINUE.covered, ...again };
-    // Only buttons left: the main button is the fill that clicks them in turn (and the page's
-    // Continue after them, where the panel may): nothing clicks them by itself (it read "The fill
-    // clicks the rest in turn" with no button for it). With Let me look before Continue on, the fill
-    // holds Continue for Looks right after them; a button it can't click isn't a row of the report.
-    if (!left) {
-      const continues = autoAdvance && !check;
-      return { phase: 'waiting', tone: 'blue', eyebrow: CONTINUE.filled(filled), title: CONTINUE.buttonsLeft.title,
-        sub: continues ? CONTINUE.buttonsLeft.sub : then,
-        button: 'fill', label: continues ? CONTINUE.buttonsLeft.continue : CONTINUE.buttonsLeft.click, go: 'continue', ...again };
-    }
-    return { phase: 'needs', tone: 'warn', eyebrow: CONTINUE.needs.eyebrow(filled, left),
-      title: CONTINUE.needs.title(left), sub: then, button: 'dock-next', label: CONTINUE.needs.label, ...again };
-  }
-  if (!editedOnPage && held === 'changed') return { phase: 'check', tone: 'warn', ...CONTINUE.changed, ...looks };
-  if (!editedOnPage && (held || (check && settled))) return { phase: 'check', tone: 'good', ...CONTINUE.check, ...looks };
-  if (offSteps) return { phase: 'yours', tone: 'good', ...CONTINUE.offSteps, ...again };
-  if (offList) return { phase: 'yours', tone: 'good', ...CONTINUE.offList, ...again };
-  if (!autoAdvance) {
-    return { phase: 'ready-continue', tone: 'good', eyebrow: CONTINUE.ready.eyebrow, title: CONTINUE.ready.title, ...again,
-      sub: editedOnPage ? CONTINUE.ready.editedOnPage : carrier?.advance && switchOn('autoAdvance', 'auto-advance') ? CONTINUE.ready.continueHere : CONTINUE.ready.manual };
-  }
-  // Nothing left and the page not moved on: the main button continues (a fill, which clicks the
-  // page's Continue once nothing is left: W43-40). The same once the agent settled what was left,
-  // on the page or here (`settled`): it read "Fill again and continue" then, for the same fill that
-  // replaces nothing (the maintainer, 2026-10-23: "I update something manually and the button still
-  // says Fill again").
-  return { phase: 'ready-continue', tone: 'good', eyebrow: CONTINUE.ready.eyebrow, title: CONTINUE.ready.title, sub: CONTINUE.ready.sub, button: 'fill', label: CONTINUE.ready.label, go: 'continue', ...again };
-}
-
-// The page changed on the finishing step after the action was clicked (a limit on GEICO's Quote &
-// Coverages after Print Quote Proposal; its Recalculate is clicked once a quote, so no fill re-rates or
-// re-prints): the printed proposal is no longer the quote on the page, so it isn't "Quote done" (the
-// review of PR #170). By the agent on the page (the recorder's field_changes), from the panel (their
-// pick, an AI pick: the recorder is paused then), or by a fill that put an answer in or kept the
-// agent's edit made during it without clicking the action (rememberFill). Marked with the tab's done
-// actions (`<id>:changed`, kept with them); the action clicked again, by a fill or by the agent
-// (agentHelperDone), lifts it. True when newly marked.
-function noteChangedAfterDone(carrier, page, step, tabId = state.tab?.id) {
-  const id = finishingAction(carrier, page, step);
-  if (!id) return false;
-  const { doneActions } = tabMaps(tabId);
-  if (!doneActions?.has(id) || doneActions.has(`${id}:changed`)) return false;
-  doneActions.add(`${id}:changed`);
-  persistDoneActions(tabId, doneActions);
-  return true;
-}
-
-// The agent corrected the intake after a page was filled with it (audit 2026-11-07, GAP-01): each
-// answer a fill put in from the corrected path or one derived from it (`paths`: record.js agentEdit),
-// on any tab the panel kept (tabMaps), is said in a card above the page's answers, with its carrier,
-// step and field. Nothing fills by itself: the agent fills the page again (a text field the page
-// holds is kept and flagged as differing, cursor.js keptDiffers) or changes it on the carrier page. A
-// fill of that page that puts the answer in again lifts it (retireStaleFills); so does Got it, and a
-// new intake (state.staleFills cleared with the tabs' maps).
-function noteStaleFills(paths) {
-  const changed = new Set(paths.filter(Boolean));
-  if (!changed.size) return;
-  const here = state.tab?.id;
-  const tabs = [...[...state.tabSessions].filter(([id]) => id !== here), ...(Number.isInteger(here) ? [[here, state]] : [])];
-  // By step too: one address can hold the same label on two steps (GEICO's /quote; review of PR #499).
-  const staleKey = (s) => `${s.tabId}|${s.page}|${s.step}|${s.path}|${s.label}`;
-  const said = new Map((state.staleFills ?? []).map((s) => [staleKey(s), s]));
-  for (const [tabId, maps] of tabs) {
-    for (const entry of maps.filled?.values?.() ?? []) {
-      if (!changed.has(entry.path) || entry.page == null) continue;
-      const s = { tabId, carrier: entry.carrier ?? null, page: entry.page, step: entry.step ?? null, path: entry.path, label: entry.label ?? entry.path };
-      said.set(staleKey(s), s);
-    }
-  }
-  state.staleFills = [...said.values()];
-  showStaleNote();
-}
-
-// A fill of the page put these paths' answers in again: no longer from before the correction. Each
-// as `path` or { path, step }: on a one-address application many steps share the page, so a fill on
-// one step lifts that step's notices only (review of PR #499); a notice or fill without a step, by page.
-function retireStaleFills(tabId, page, paths) {
-  if (!state.staleFills?.length) return;
-  const filled = paths.map((p) => (typeof p === 'string' ? { path: p, step: null } : p));
-  const left = state.staleFills.filter((s) => !(s.tabId === tabId && s.page === page
-    && filled.some((f) => f.path === s.path && (f.step == null || s.step == null || f.step === s.step))));
-  if (left.length === state.staleFills.length) return;
-  state.staleFills = left;
-  showStaleNote();
-}
-
-function showStaleNote() {
-  const list = state.staleFills ?? [];
-  if (!list.length) { state.cards = { ...state.cards, stale: null }; return; }
-  state.cards = { ...state.cards, stale: issueSaid({ tone: 'warn',
-    title: list.length === 1 ? 'You corrected the intake after this answer was filled' : `You corrected the intake after ${list.length} answers were filled`,
-    text: 'The page may still hold the answer from before your correction. Fill the page again and check what it flags, or change the answer on the carrier page.',
-    compare: list.map((s) => [[s.carrier, s.step ?? s.page].filter(Boolean).join(' · '), s.label]),
-    actions: [{ label: 'Got it', className: 'ghost', onClick: () => { state.staleFills = []; showStaleNote(); } }] }) };
-}
-
-// A short chime when the quote is done where TNI stops on the rater (the maintainer, 2026-10-25: "a
-// ding when we finish the quote, not just one page"): when the finishing action is clicked on a tab
-// where it wasn't done, or was changed or re-armed since (the tab's done actions): by the fill, whose
-// report is then the quote done (rememberFill), or by the agent (agentHelperDone). So once a print:
-// again after a change on the finishing step and another print, and on a new quote (New quote, Clear:
-// the done actions go), not on the same quote printed again, in this panel or one opened again (they
-// are kept). Off with Sound when the quote is done (Settings → Filling, `finish-sound`, saved on this
-// computer as `finishSound`, never logged). The sound is the maintainer's pick (2026-10-25),
-// sidepanel/sounds/quote-done.mp3, played with an audio element: no new permission. True when it was
-// started.
-function noteQuoteDone() {
-  if (!switchOn('finishSound', 'finish-sound')) return false;
-  return playChime();
-}
-// Chrome lets a page make sound once someone has clicked in it: the element is made and loaded on the
-// agent's first click in the panel (wireUsage), so it is ready when the quote ends.
-function unlockAudio() {
-  try {
-    if (!state.audio && typeof Audio === 'function') { state.audio = new Audio('sounds/quote-done.mp3'); state.audio.preload = 'auto'; }
-  } catch { state.audio = null; }
-  return !!state.audio;
-}
-function playChime() {
-  if (!unlockAudio()) return false;
-  try {
-    state.audio.currentTime = 0;
-    // Refused (no click in the panel yet) or unplayable: silent, never an error in the panel.
-    state.audio.play()?.catch?.(() => {});
-    return true;
-  } catch { return false; }
-}
-
-// A short "your turn" tone (audit 2026-11-07, LIVE-14): a fill ended with something left for the
-// agent (questions, checks, AI picks, a hold, a stop or an error) while they look elsewhere, in another
-// app or on another tab (lookingElsewhere), so they know to come back. Once per page of a tab, and
-// only with Settings → Filling → Sound when it's your turn on (`turnSound`, saved on this computer,
-// never logged; on unless the agent turns it off, the maintainer's default for agents, 2026-11-10). Two short notes made in the panel
-// (WebAudio), distinct from the quote-done chime: no sound file, no permission. True when it was asked.
-const TURN_SOUND_PHASES = new Set(['needs', 'check', 'ai', 'hold', 'yours', 'stopped-fill', 'error']);
-let turnFrom = null;
-// `turnPages`: the pages a tone was played for; one whose fill ended with the agent looking at it
-// stays eligible. `turnAsking`: the pages being checked now, so two checks never both play.
-const turnPages = new Set();
-const turnAsking = new Set();
-function noteTurn(d) {
-  const was = turnFrom;
-  turnFrom = d.phase;
-  if (was !== 'filling' || !TURN_SOUND_PHASES.has(d.phase) || state.switches?.turnSound === false) return false;
-  const tabId = state.tab?.id;
-  const page = `${tabId}|${state.tab?.url ?? ''}`;
-  if (turnPages.has(page) || turnAsking.has(page)) return false;
-  turnAsking.add(page);
-  lookingElsewhere(tabId).then((away) => {
-    turnAsking.delete(page);
-    if (!away || turnPages.has(page)) return;
-    turnPages.add(page);
-    playTurnTone();
-  });
-  return true;
-}
-// Whether the agent is in another app (no Chrome window focused) or on another tab than the quote's.
-async function lookingElsewhere(tabId) {
-  try {
-    const win = await chrome.windows.getLastFocused();
-    if (!win?.focused) return true;
-    const [active] = await chrome.tabs.query({ active: true, windowId: win.id });
-    return active?.id !== tabId;
-  } catch { return false; }
-}
-let turnAudio = null;
-function playTurnTone() {
-  try {
-    if (typeof AudioContext !== 'function') return false;
-    turnAudio ??= new AudioContext();
-    turnAudio.resume?.()?.catch?.(() => {});
-    const t = turnAudio.currentTime;
-    [[0, 660], [0.16, 880]].forEach(([at, hz]) => {
-      const o = turnAudio.createOscillator();
-      const g = turnAudio.createGain();
-      o.frequency.value = hz;
-      g.gain.setValueAtTime(0.0001, t + at);
-      g.gain.exponentialRampToValueAtTime(0.18, t + at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.14);
-      o.connect(g).connect(turnAudio.destination);
-      o.start(t + at);
-      o.stop(t + at + 0.15);
-    });
-    return true;
-  } catch { return false; }
 }
 
 // The dock: the one next thing to do, always in the same place under the panel, and its button.
@@ -1768,67 +1269,6 @@ function showCarrierNote() {
     compare: [['Intake’s current insurance', policy]], notes: ['Filling goes on as usual.'] }) };
 }
 
-// Review mode (plan.js supportedClass): the intake's business class isn't one this carrier's rules
-// were written for, so every standard answer is filled as a check item (Continue waits on every
-// page) and the agent is told why, above the page's answers.
-function showReviewMode() {
-  const carrier = state.tab?.carrier;
-  const record = state.intake?.record;
-  const on = !!carrier && !!record && !supportedClass(record, carrier);
-  if (!on) { state.cards = { ...state.cards, review: null }; return; }
-  const cls = String(record.operations?.businessClass ?? '').trim();
-  // The classes the carrier's rules were written for, as its display says them (supportedClasses decides).
-  const covers = carrier.display?.classesSaid ? 'cover ' + carrier.display.classesSaid : 'weren’t written for this business class';
-  state.cards = { ...state.cards, review: issueSaid({ tone: 'warn', title: `Review mode: ${cls ? `"${cls}"` : 'no business class'} on the intake`,
-    text: `${carrier.name}'s rules ${covers}. Confirm the marked answers: Continue waits on each page.` }) };
-}
-
-// Pages where the carrier has stopped the quote (Progressive's DeclinationNotice: the client
-// already has a commercial auto policy with Progressive). Nothing is filled or clicked there,
-// automatically or on request, and Luna isn't asked; the panel says why in red above the page's
-// answers (outside the fill report, which Clear marks empties) and the page is the agent's. The
-// carrier's reason is said of this client only once the tab is shown to be this intake's quote
-// (stopPageIsOurs). Steps of a one-address application that are the agent's (GEICO's Final Quote
-// Details, MVR & CLUE, Payment Information: `stopSteps`) are kept the same way, in a quiet card:
-// their note is the step's, about no client, so it is said as it is. So are screens that are the
-// agent's (`stopButtons`: GEICO's Add USDOT Number), and a screen that is the carrier's stop
-// (`stopped`: GEICO's referral, W44-04) is said in red, as a stop page.
-function showStopPage() {
-  const carrier = state.tab?.carrier;
-  const page = pageOf(state.tab?.url);
-  const step = tabStep(carrier);
-  const note = state.intake ? stopNoteFor(carrier, page, step) : null;
-  const say = (card) => { state.cards = { ...state.cards, stop: card ? issueSaid(card) : null }; };
-  // A step the fill still answers, with what the carrier says there (GEICO: stop at Quote & Coverages).
-  const stepNote = !note && state.intake && step ? carrier?.stepNotes?.[step] ?? null : null;
-  if (stepNote) { say({ tone: 'info', title: step, text: stepNote }); return; }
-  if (!note) { say(null); return; }
-  clearTimeout(state.autoTimer);
-  state.autoDrawn = null;
-  state.autoPending = false;
-  state.pagePending = null;
-  if (!carrier.stopPages?.[page]) {
-    // A stop step's, or a stop screen's (`stopButtons`) on a step that is no stop.
-    const screen = step && carrier.stopSteps?.[step] ? null : state.stopScreens?.get(state.tab?.id)?.name;
-    // The carrier's own stop on a screen (`stopped`: GEICO's referral, W44-04): in red, as a stop
-    // page's. A screen is noted only from this intake's layouts (noteStopScreen), so it is this client's.
-    if (carrier.stopButtons?.[screen]?.stopped) {
-      say({ role: 'alert', title: `${carrier.name} stopped this quote`, text: note, notes: ['Nothing on this page is filled or clicked.'] });
-      return;
-    }
-    say({ tone: 'quiet', title: `${screen ?? step}: yours`, text: note, notes: [`Nothing on this ${screen ? 'screen' : 'step'} is filled or clicked.`] });
-    return;
-  }
-  if (!stopPageRefusal(carrier.stopPages[page])) {
-    say({ tone: 'quiet', title: `${page}: yours`, text: note, notes: ['Nothing on this page is filled or clicked.'] });
-    return;
-  }
-  const ours = stopPageIsOurs();
-  say({ role: 'alert', title: ours ? `${carrier.name} stopped this quote` : `${carrier.name} stop page`,
-    text: ours ? note : 'This tab was on the stop page before this client was loaded; it may be another client\'s quote. Open this client\'s quote.',
-    notes: ['Nothing on this page is filled or clicked.'] });
-}
-
 // The tab's quote is for another state than the intake's garaging state (src/quote-state.js): said
 // above the page's answers, and filling waits, until the pick matches, the intake does, or the
 // agent says the pick is right (for this intake). Also when the pick came before this intake was loaded: the tab's quote
@@ -1855,29 +1295,6 @@ function seedQuoteState(tabId, carrier, page) {
   readQuoteState(tabId, carrier).then((shown) => { if (shown != null && state.quoteStates.get(tabId) === known) noteQuoteState(tabId, carrier.id, stateCode(shown)); });
 }
 
-// The quote-state control's pick on the page's top frame, by its field key: the option's text, ''
-// for no state, null when it isn't there (or the page can't be read).
-async function readQuoteState(tabId, carrier) {
-  const key = carrier?.quoteState?.key;
-  if (!inExtension || !key) return null;
-  try {
-    const [res] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, args: [key], func: (k) => {
-      const el = [...document.querySelectorAll('select')].find((x) => globalThis.__raterFieldKey?.(x) === k);
-      const o = el?.selectedOptions?.[0];
-      return el ? (o && o.value !== '' ? o.text : '') : null;
-    } });
-    return res?.result ?? null;
-  } catch { return null; }
-}
-
-// Progressive opens the quote in a new tab from its home page: that tab's quote is the one picked
-// there. Not while no intake is loaded: the tab isn't watched then, so its pick may be stale.
-function inheritQuoteState(tab) {
-  if (!state.intake) return;
-  const pick = state.quoteStates.get(tab?.openerTabId);
-  if (pick && Number.isInteger(tab.id) && !state.quoteStates.has(tab.id)) { state.quoteStates.set(tab.id, { ...pick }); keepJournal(tab.id); }
-}
-
 // The tab's quote state against the intake's garaging state (stateIssue): said in red above the
 // page's answers, with the pick and the intake's address side by side, "<state> is right" and
 // where the address is on the intake. Filling waits meanwhile (dockFor, fillPage, autoFill).
@@ -1899,21 +1316,6 @@ function showStateNote() {
       { label: `${picked} is right`, className: 'tinted', onClick: () => { dismissState(); resumeHeldFill(); } },
       pdf ? { label: `See intake${pdfPageSaid(place.page, ' · p')}`, className: 'ghost intake-action', onClick: () => openPdf({ path: 'garaging.state', label: 'Garaging state', kind: 'check' }) } : null,
     ] }) };
-}
-
-// The tab's quote is for another state than the intake's garaging state (src/quote-state.js), until
-// the pick matches, the intake does, or the agent says the pick is right (for this intake). Also
-// when the pick came before this intake was loaded: the tab's quote doesn't change with the
-// intake. A tab that moves to another carrier forgets its pick. Returns { picked, intake } (state
-// names) with the pick, or null.
-function stateIssue() {
-  const tabId = state.tab?.id;
-  let pick = state.quoteStates.get(tabId);
-  if (pick && state.tab?.carrier && pick.carrier !== state.tab.carrier.id) { state.quoteStates.delete(tabId); pick = null; keepJournal(tabId, { dropped: ['quoteState'] }); }
-  const intakeId = usage.currentSession()?.intakeId ?? null;
-  const off = !pick || !state.intake || pick.carrier !== state.tab?.carrier?.id || pick.dismissed === `${intakeId}|${pick.code}`;
-  const differs = off ? null : stateMismatch(pick.code, state.intake.record);
-  return differs ? { ...differs, pick, intakeId } : null;
 }
 
 // "<state> is right" or the dock's Fill anyway: the tab's quote state stands for this intake, and
@@ -1947,12 +1349,6 @@ function claimQuote() {
   bindQuoteTab(state.tab.id);
   showOwnerNote();
   renderSteps();
-}
-
-// A tab may still show the previous client's quote after an intake is loaded (or the panel
-// started): the same evidence as for layouts (a new page since, or a fill with this intake).
-function stopPageIsOurs() {
-  return !state.layoutHold || state.layoutReadyTabs.has(state.tab?.id);
 }
 
 export { announce, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderBoard, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };

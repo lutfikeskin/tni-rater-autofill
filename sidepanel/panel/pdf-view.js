@@ -6,7 +6,8 @@ import { $, clearAgentKeys, FILLS_HELD_NOTE, holdFills, persistAiPending, releas
 import { logProfile, profileTimer } from './intake/profile.js';
 import { render } from './record.js';
 import { flushPendingTextChanges } from './usage.js';
-import { cancelLayouts, dropReports, holdLayouts, renderSite, stopFillFirst } from './coordinator.js';
+import { cancelLayouts, holdLayouts, renderSite, stopFillFirst } from './coordinator.js';
+import { dropReports } from './coordinator/reports.js';
 import { resetViews } from './coordinator/views.js';
 import { runKit } from './fill/kit.js';
 import { stopRecording } from './dev-recording.js';

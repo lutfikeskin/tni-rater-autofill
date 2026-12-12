@@ -8,7 +8,9 @@ import { state } from './core/state.js';
 import { logSettings } from './intake/profile.js';
 import { problemContext } from './coordinator/views.js';
 import { pageOf } from './usage/watch.js';
-import { announce, renderSite, renderSteps, scheduleLayout, unlockAudio } from './coordinator.js';
+import { announce } from './announce.js';
+import { renderSite, renderSteps, scheduleLayout } from './coordinator.js';
+import { unlockAudio } from './coordinator/sound.js';
 import { connectSettings, renderAiSettings, renderUsage, setupItems } from './usage/settings.js';
 import { initialsChanged } from './agent-defaults/store.js';
 

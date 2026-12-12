@@ -147,6 +147,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `59b626aa` | Decouple settings display from AI actions | 89,528 | 659,759 | 89,379 | 658,500 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `501fad77` | Freeze the approved module readers and hashes | 89,528 | 659,759 | 89,379 | 658,500 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `88ad27dd` | Separate assistant decisions and evidence | 89,589 | 660,295 | 89,440 | 659,036 | 3,001 passed, frozen check, types, lint, skill drift, package and three extension jobs passed |
+| `5d118dc1` | Keep PDF drawing out of the record import cycle | 89,588 | 660,342 | 89,439 | 659,083 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -1172,6 +1173,10 @@ The new assistant modules own intake reviews, the post-fill guardian, applicatio
 ### Remove the record and PDF sheet import cycle
 
 The record navigation actions open the details and PDF sheets using the same render callback as keyboard navigation. Drawing, zoom and pan depend on the PDF session and panel state alone. The existing sheet API restores focus on close and re-exports the same controls. All 526 existing panel JS exports are preserved and record.js adds the two opening actions. The isolated draft passed 651 Node and 795 Vitest cases. Both PDF modules are outside the remaining import cycle.
+
+### Extract independent quote workflow modules
+
+Tab sessions, option resolution, stored reports, premium evidence, post-edit changes, quote state, stop conditions, board labels, Continue decisions and audio cues have focused owners. Callers now import these capabilities or existing announcement, view and issue helpers directly. The build still stamps both rule fingerprints in coordinator.js. The dated Continue and chime decisions are documented there and retained verbatim with the implementation. The ten extracted modules are outside the cyclic group. All 534 panel JS exports remain available. Preflight passed 698 Node cases, types and lint, with 795 Vitest cases in the separate copy. The two initial tab state objects stay separate because the frozen test at sidepanel-safety.test.mjs lines 981–983 requires the full initializer at both sites.
 
 ## Earlier goal
 

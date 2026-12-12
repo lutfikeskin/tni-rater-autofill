@@ -7,7 +7,8 @@ import { restoreAgentKeys, restoreDoneActions, restoreJournal, restoreReports, r
 import { firstUnits } from './core/state.js';
 import { renderPickers } from './record.js';
 import { ensureRecorder, flushPendingTextChanges, pageOf } from './usage.js';
-import { issueSaid, renderSite, scheduleLayout, seedQuoteState } from './coordinator.js';
+import { issueSaid } from './coordinator/issue.js';
+import { renderSite, scheduleLayout, seedQuoteState } from './coordinator.js';
 import { noteQuoteTab, noteTabUrl } from './quote-owner.js';
 import { noteFollowed } from './dev-recording.js';
 

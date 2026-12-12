@@ -4,7 +4,8 @@
 import * as usage from '../usage-log.js';
 import { inExtension, panelCopy, popped } from './env.js';
 import { $, state } from './core.js';
-import { issueSaid, renderSite, stopFill } from './coordinator.js';
+import { issueSaid } from './coordinator/issue.js';
+import { renderSite, stopFill } from './coordinator.js';
 import { stopRecording } from './dev-recording.js';
 import { flushPendingTextChanges } from './usage.js';
 
