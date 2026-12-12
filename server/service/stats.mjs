@@ -1,5 +1,5 @@
 // Live report totals, time windows and breakdowns. Inputs are the stored events.
-import { carrierEvents, isCarrierEvent, markedTests, quoteSessions } from './sessions.mjs';
+import { answerOnce, carrierEvents, isCarrierEvent, markedTests, quoteSessions } from './sessions.mjs';
 import { aiSummary } from './ai-summary.mjs';
 import { DAY } from './reader.mjs';
 
@@ -35,9 +35,6 @@ export function prepare(events) {
 
 const pageOf = (e) => `${e.page ?? '?'}${e.step ? ` › ${e.step}` : ''}`;
 const buildOf = (e) => `${e.v ?? '?'} ${e.channel ?? '?'}`;
-// One answer of one quote (signals.mjs filledOnce), and one page of one quote.
-const answerKey = (e) =>
-  `${e.session}|${e.page}|${e.view ?? ''}|${e.key ?? e.q ?? ''}|${e.label ?? ''}`;
 const pageKey = (e) => `${e.session}|${e.carrier}|${pageOf(e)}|${e.view ?? ''}`;
 const agentChange = (e) => e.type === 'field_change' && e.by === 'agent';
 
@@ -60,16 +57,16 @@ function counts(live, quoteCount) {
     answersFilled: distinct(
       live,
       (e) => e.type === 'fill_field' && e.result === 'filled',
-      answerKey,
+      answerOnce,
     ),
     // Another value or cleared, each answer once per quote as signals.mjs `corrected` (W46-07);
     // reformatted apart; and answers the agent gave where autofill gave none.
     corrected: distinct(
       auto,
       (e) => e.vsAutofill === 'different' || e.vsAutofill === 'cleared',
-      answerKey,
+      answerOnce,
     ),
-    reformatted: distinct(auto, (e) => e.vsAutofill === 'format', answerKey),
+    reformatted: distinct(auto, (e) => e.vsAutofill === 'format', answerOnce),
     byHand: live.filter((e) => agentChange(e) && !e.autofilled).length,
     problems: live.filter((e) => e.type === 'problem_report').length,
     unfamiliar: distinct(

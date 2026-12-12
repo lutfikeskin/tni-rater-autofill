@@ -50,3 +50,7 @@ export function markedTests(events, prefixes, maintainer) {
   }
   return tests;
 }
+
+// One answer per session, page, view and question. Preserve label text for
+// historical events without a stable key or question code.
+export const answerOnce = (e) => `${e.session}|${e.page}|${e.view ?? ''}|${e.key ?? e.q ?? ''}|${e.label ?? ''}`;

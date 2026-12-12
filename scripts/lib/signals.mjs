@@ -1,4 +1,3 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // What a period's usage events say that the review (scripts/review.mjs) doesn't show: which builds
 // logged them, how far quotes got, what was left to the agent and why, what held Continue, fill
 // errors, signs the carrier changed a page, fields the server dropped, the AI assistant by build,
@@ -8,7 +7,7 @@
 // line Renames to review proposes for a renamed field (renamesToReview). For the weekly review
 // (.claude/skills/weekly-review), where "which build" tells a problem already fixed from a live one.
 
-import { markedTests } from '../../server/service/sessions.mjs';
+import { answerOnce, markedTests } from '../../server/service/sessions.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -19,6 +18,72 @@ import { NEVER_ADVANCE, cleanAdvanceLabel } from '../../src/restricted.js';
 import { receivedAt } from './daily.mjs';
 import { defaultsInForce, isOwnDefault } from './agent-defaults.mjs';
 import { isRenameShape } from '../../src/kit/rename-shape.js';
+
+/**
+ * Fields read from archived events, including older extension versions.
+ * An event carries only the fields for its type. The current writer's
+ * required fields may be absent in the historical log.
+ * @typedef {object} ReportEvent
+ * @property {string} [type]
+ * @property {string} [session]
+ * @property {string} [carrier]
+ * @property {string} [page]
+ * @property {string} [step]
+ * @property {string} [t]
+ * @property {string} [receivedAt]
+ * @property {string} [agent]
+ * @property {string} [install]
+ * @property {number} [seq]
+ * @property {string} [v]
+ * @property {string} [channel]
+ * @property {string} [commit]
+ * @property {string} [rules]
+ * @property {string} [run]
+ * @property {string} [view]
+ * @property {string} [key]
+ * @property {string} [q]
+ * @property {string} [label]
+ * @property {string} [by]
+ * @property {string} [source]
+ * @property {string} [vsAutofill]
+ * @property {string} [result]
+ * @property {string} [kind]
+ * @property {string} [reason]
+ * @property {string} [mark]
+ * @property {string} [code]
+ * @property {string} [text]
+ * @property {string} [error]
+ * @property {string} [where]
+ * @property {string} [auto]
+ * @property {string} [decision]
+ * @property {string} [leaveWhy]
+ * @property {unknown} [advanced]
+ * @property {unknown[]} [clicked]
+ * @property {unknown[]} [renamed]
+ * @property {string[]} [dropped]
+ * @property {string[]} [matchesIntake]
+ * @property {string[]} [blockerList]
+ * @property {string[]} [ruleIds]
+ * @property {string[]} [stack]
+ * @property {boolean} [retried]
+ * @property {boolean} [autofilled]
+ * @property {boolean} [pageChanged]
+ * @property {boolean} [review]
+ * @property {boolean} [background]
+ * @property {number} [blockers]
+ * @property {number} [ms]
+ * @property {number} [hiddenMs]
+ * @property {number} [count]
+ * @property {number} [items]
+ * @property {number} [suggested]
+ * @property {number} [filled]
+ * @property {number} [unknown]
+ * @property {number} [reworded]
+ * @property {import('../../types.js').AmbiguousContinue} [ambiguousContinue]
+ * @property {{os?: string, chrome?: number}} [platform]
+ * @property {Record<string, unknown>} [values]
+ * @typedef {{total?: object, decided?: object, quotes?: number, entries?: number, proposed?: number}} AnswerTotals
+ */
 
 // Numbers and quoted values masked, so one problem across vehicles, amounts and options counts once.
 export const mask = (s) => String(s ?? '').replace(/"[^"]*"/g, '"…"').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
@@ -56,6 +121,13 @@ export const isRestricted = (action) => {
 };
 const tally = (map, key, n = 1) => map.set(key, (map.get(key) ?? 0) + n);
 const top = (map, n) => [...map].sort((a, b) => b[1] - a[1]).slice(0, n);
+const topGroups = (groups, n) => top([...groups].map(([key, sessions]) => [key, sessions.size]), n);
+
+function median(values) {
+  values.sort((a, b) => a - b);
+  return values.length ? Math.round(values[Math.floor(values.length / 2)]) : null;
+}
+
 const build = (e) => `${e.v ?? '?'} ${e.channel ?? '?'}`;
 const where = (e) => `${e.carrier ?? '?'} ${e.page ?? '?'}${e.step ? ` › ${mask(e.step)}` : ''}`;
 // Compare versions numerically ("0.9.10" after "0.9.9").
@@ -81,6 +153,7 @@ const loginPage = (e) => !!reportsOf(e.carrier)?.loginPage.test(e.page ?? '');
 // fingerprints the reviewer listed (`testIntakes`, full or leading hex).
 export const MIN_TEST_PREFIX = 8;
 // A short or non-hex line would match unrelated quotes: refused rather than hiding them.
+const intakePrefixes = (ids) => [...ids].map((x) => String(x).trim().toLowerCase()).filter(Boolean);
 const badFingerprints = (list) => list.filter((x) => x.length < MIN_TEST_PREFIX || !/^[0-9a-f]+$/.test(x));
 // `agent:AD` in the test-run list: the maintainer's initials, not a fingerprint.
 const AGENT_LINE = 'agent:';
@@ -134,8 +207,13 @@ const maintainerMatcher = (events, agents) => {
   return (e) => own.has(String(e.agent ?? '').toUpperCase()) || (!!e.install && installs.has(e.install));
 };
 
+/**
+ * @param {ReportEvent[]} all
+ * @param {Iterable<string>} testIntakes
+ * @param {{agents?: Iterable<string>}} options
+ */
 export function testSessionsOf(all, testIntakes = [], { agents = [] } = {}) {
-  const listed = [...testIntakes].map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+  const listed = intakePrefixes(testIntakes);
   const bad = badFingerprints(listed);
   if (bad.length) throw new Error(tooShort(bad));
   return markedTests(all, listed, maintainerMatcher(all, agents));
@@ -148,7 +226,7 @@ export function testSessionsOf(all, testIntakes = [], { agents = [] } = {}) {
 // (CodeRabbit on PR #369).
 export function learnerTestRuns(events, testIntakes = [], { agents = [] } = {}) {
   const tests = testSessionsOf(events, testIntakes, { agents });
-  const listed = [...testIntakes].map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+  const listed = intakePrefixes(testIntakes);
   const maintainers = maintainerMatcher(events, agents);
   const marks = new Map();
   for (const e of events) if (e.type === 'intake_marked' && e.session) marks.set(e.session, e.test === true);
@@ -164,7 +242,7 @@ export function learnerTestRuns(events, testIntakes = [], { agents = [] } = {}) 
  * quote's own fill there), declined (the carrier stopped it), or stopped at its last page; with its
  * first and last carrier event, and how often the carrier's login came up in the middle (its
  * session ran out). Shared by the weekly numbers and the quoting history warehouse (warehouse.mjs).
- * @param {object[]} events  in time order
+ * @param {ReportEvent[]} events  in time order
  * @param {Set<string>} quotes  the sessions to report
  * @returns {{carrier, session, first: number, last: number, lastPage: string|null, done: boolean, declined: boolean, logins: number, seenWork: boolean}[]}
  */
@@ -263,8 +341,8 @@ export function renamesToReview(runs, { root = REPO } = {}) {
 }
 
 /**
- * @param {object[]} all  every event (loadEvents), for which sessions are quotes
- * @param {{since?: string|null, top?: number, testIntakes?: Iterable<string>, testAgents?: Iterable<string>, answerKey?: object|null, root?: string}} opts  since: ISO
+ * @param {ReportEvent[]} all  every event (loadEvents), for which sessions are quotes
+ * @param {{since?: string|null, top?: number, testIntakes?: Iterable<string>, testAgents?: Iterable<string>, answerKey?: AnswerTotals|null, root?: string}} opts  since: ISO
  *   time the server received them from; testIntakes: intake fingerprints whose quotes are tests;
  *   testAgents: maintainer initials whose installs' quotes are tests (readTestList().agents);
  *   answerKey: today's rules scored against TNI's answer key (answer-key.mjs scoreKey: `total`,
@@ -426,7 +504,7 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
   // Chrome slows a hidden tab's timers. Their median time against the others', per carrier, to
   // judge whether the slowdown is worth saying in the dock.
   const hiddenFills = {};
-  const msMedian = (list) => { const x = list.filter(Number.isFinite).sort((a, b) => a - b); return x.length ? Math.round(x[Math.floor(x.length / 2)]) : null; };
+  const msMedian = (list) => median(list.filter(Number.isFinite));
   for (const carrier of [...new Set(runs.map((r) => r.carrier))].sort()) {
     const mine = runs.filter((r) => r.carrier === carrier && r.auto !== 'stop');
     const hidden = mine.filter((r) => r.background || r.hiddenMs > 0);
@@ -523,13 +601,10 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
     if (q.done) { o.done++; o.minutes.push((q.last - q.first) / 60000); } else if (q.declined) o.declined++; else tally(o.stopped, q.lastPage ?? '?');
     if (q.logins) o.loginInterrupted++;
   }
-  const med = (list) => { const x = [...list].sort((a, b) => a - b); return x.length ? Math.round(x[Math.floor(x.length / 2)]) : null; };
-  for (const o of Object.values(outcomes)) { o.medianMinutesDone = med(o.minutes); delete o.minutes; o.stopped = top(o.stopped, 8); }
+  for (const o of Object.values(outcomes)) { o.medianMinutesDone = median(o.minutes); delete o.minutes; o.stopped = top(o.stopped, 8); }
 
   // The fixed weekly numbers (the brief tracks them week over week): per quote, so a quote filled
   // twenty times counts once.
-  const answerOnce = (e) => `${e.session}|${e.page}|${e.view ?? ''}|${e.key ?? e.q ?? ''}|${e.label ?? ''}`;
-  const filledOnce = new Set(events.filter((e) => e.type === 'fill_field' && e.result === 'filled').map(answerOnce));
   // Each autofilled answer the agent changed counts once per quote, as the filled ones do (W46-07:
   // counting every change event, one answer changed three times was three).
   const agentChanges = events.filter((e) => e.type === 'field_change' && e.by === 'agent' && e.autofilled);
@@ -574,14 +649,14 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
     quotes: inPeriod.size,
     carrierQuotes,
     testRunsLeftOut: new Set(periodAll.filter((e) => e.type === 'intake_loaded' && testSessions.has(e.session) && quotes.has(e.session)).map((e) => e.session)).size,
-    filledPerQuote: per(filledOnce.size, inPeriod.size),
-    correctedPer100Filled: filledOnce.size ? Math.round((corrected / filledOnce.size) * 1000) / 10 : null,
+    filledPerQuote: per(filledSource.size, inPeriod.size),
+    correctedPer100Filled: filledSource.size ? Math.round((corrected / filledSource.size) * 1000) / 10 : null,
     corrected,
     correctedOwnDefault,
     reformatted,
     leftPerQuote: Object.fromEntries([...left].map(([r, s2]) => [r, per(s2.size, inPeriod.size)])),
     donePercent: carrierQuotes ? Math.round((allDone / carrierQuotes) * 100) : null,
-    medianMinutesDone: med(perQuote.filter((q) => q.done).map((q) => (q.last - q.first) / 60000)),
+    medianMinutesDone: median(perQuote.filter((q) => q.done).map((q) => (q.last - q.first) / 60000)),
     problemReportsPer10Quotes: per(events.filter((e) => e.type === 'problem_report').length * 10, inPeriod.size),
     problemReportsInTestRuns: periodAll.filter((e) => e.type === 'problem_report' && testSessions.has(e.session)).length,
     aiRequests: asks.length,
@@ -590,7 +665,7 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
     aiAcceptedPercent: percent(decided.filter((e) => e.decision === 'accepted' || e.decision === 'approved').length, decided.length),
     aiPutIn: putIn.size,
     aiChangedLater: changedAfter.size,
-    restrictedActions: [...actions].filter(([a]) => clickedAction(a)).reduce((x, [, c]) => x + c, 0),
+    restrictedActions: restricted.reduce((x, [, c]) => x + c, 0),
     // Not the period's: today's rules on the keyed quotes, whenever they were recorded.
     // All keyed answers, and those the reviewer decided (not confirmed as proposed) apart.
     answerKey: answerKey ? { quotes: answerKey.quotes, entries: answerKey.entries, proposed: answerKey.proposed, all: keyCounts(answerKey.total), decided: keyCounts(answerKey.decided) } : null,
@@ -665,7 +740,7 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
     typedFromIntake,
     failed: top(failed, n),
     failedCodes: top(failedCodes, n),
-    blockers: [...blockers].map(([b, s]) => [b, s.size]).sort((a, b) => b[1] - a[1]).slice(0, n),
+    blockers: topGroups(blockers, n),
     blockedRuns: runs.filter((r) => r.blockers > 0).length,
     runs: runs.length,
     pageChanges: top(changed, n),
@@ -684,8 +759,8 @@ export function signals(all, { since = null, top: n = 12, testIntakes = [], test
     crashes: top(crashes, n),
     settings: { quotes: lastSettings.size, on: top(settingsOn, 30) },
     ownDefaults,
-    agentClicks: [...clicks].map(([k, s2]) => [k, s2.size]).sort((a, b) => b[1] - a[1]).slice(0, n),
-    dismissed: [...dismissed].map(([k, s2]) => [k, s2.size]).sort((a, b) => b[1] - a[1]).slice(0, n),
+    agentClicks: topGroups(clicks, n),
+    dismissed: topGroups(dismissed, n),
     sources: top(sources, 10),
     platforms: top(platforms, 10),
     lost: { locally: lostLocally, installs: bySeq.size, missingInSeq: missing },
