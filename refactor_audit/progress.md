@@ -76,6 +76,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `e14e7597` | Revert the recording split and restore cc725098 exactly | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
 | `a07daa6a` | Share original wait-label table, reverted | 88,665 | 654,763 | 88,516 | 653,504 | Frozen hashes and 2,032 Node tests passed. Vitest 945 passed, one timed out in panel safety. Suite stopped. Measurement and skill drift passed. |
 | `734d005d` | Revert after panel timeout and verify the original tree | 88,630 | 654,478 | 88,481 | 653,219 | 3,001 passed, frozen check, types, lint, skill drift passed |
+| `85ebd6b8` | Keep both recording Markdown renderers with the wait labels | 88,661 | 654,728 | 88,512 | 653,469 | 3,001 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -464,6 +465,12 @@ An early comparison draft omitted the final period on identical button sequences
 The first split moved the wait descriptions. The frozen check in `test/trace.test.mjs:483` reads the dictionary in `scripts/lib/recording.mjs`. Reverted `71020bad`, verified that `e14e7597` restored the exact tree of `cc725098` and ran the full checks successfully. The second split retained the actual dictionary. All Node and trace tests passed. The intake switch and failed transport case at `tests/replacement/panel/safety-06.test.js:847` timed out after five seconds. The panel test uses both fake timers and real event-loop turns. It has no identified dependency on the CLI recording report. A separate kit test job overlapped that run. The cause is unproven. Reverted `a07daa6a` and verified the exact restored tree at `734d005d`. No changes to tests, configuration, timeouts or retry behavior.
 
 The revised split keeps both Markdown renderers with their shared wait dictionary. Input reads ZIP or directory data and parses the CLI. Event predicates and formatting support the action, outcome and timing modules. The timeline orders events and associates actions and waits. The summary module returns just the numeric and event data. The original malformed JSON line handler moved to input. The 60 trace and recording tests, 36 synthetic recording comparisons and 1,296 pairwise comparisons passed before commit. Report, summary and comparison timing changes were −0.79%, +0.34% and −3.66%. Run the post-commit suite without parallel verification jobs.
+
+### Cursor simplification
+
+Both the answer pass and the check for newly revealed controls now take the same snapshot. Four recalculation failures share their action metadata, retaining each reason, code and the point of premium invalidation. A matching run reuses the ordinary stop operation only after the scoped check. A stop step discovered during the final wait applies the same halt policy as one found between rounds.
+
+The page kit, trace and plan-hook tests passed together (465). Compared complete reports from both injected bundles with 20 synthetic text controls and independent virtual clocks starting at the same time. A shared advancing test clock had made the second run see 100 ms of prior activity, so each instance got its own clock with all waits compared. The two report sequences matched including durations. Median changes over 21 alternating pairs were −0.03% for batch fills and +0.06% for sequential fills. No guards, phase transitions or deadlines moved.
 
 ## Earlier goal
 

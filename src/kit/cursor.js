@@ -103,8 +103,34 @@ export function stop(run = null) {
 export function stopRun(run) {
   if (run == null) return false;
   if (!running || running.run !== run) { stoppedRuns.add(run); return false; }
-  running.halt(STOP_HALT);
-  return true;
+  return stop();
+}
+
+// A revealed action compares each control's value by its field key and label.
+function controlSnapshot(controls) {
+  return new Map(controls.map((control) => [
+    `${fieldKey(control)}|${control.label}`,
+    control.kind === 'text' ? control.el.value : selectedText(control),
+  ]));
+}
+
+/**
+ * A recalculation error belongs to the action itself, even if no individual field failed.
+ * @param {{action: string, label?: string|null}} action
+ * @param {FailCode} code
+ * @param {string} reason
+ */
+function recalculationFailure(action, code, reason) {
+  return {
+    label: action.label ?? 'Recalculate',
+    path: null,
+    name: action.label ?? action.action,
+    key: null,
+    q: null,
+    controlKind: null,
+    code,
+    reason,
+  };
 }
 
 // Each report item's resolution, as the fill returns: the answer, how it was decided, why, and
@@ -586,6 +612,16 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
   // A stop step the fill found on screen after it started: it does nothing more, and reads nothing
   // there for its report.
   state.stoppedAt = '';
+
+  // The agent can arrive on a stop step in the final wait as well as between rounds.
+  function atStopStep() {
+    state.stoppedAt = stopStepOn(stopSteps);
+    if (!state.stoppedAt) return false;
+    delete state.report.premium;
+    state.report.stopStep = state.stoppedAt;
+    if (!state.report.halted) halt(STOP_STEP_HALT);
+    return true;
+  }
   // A plan kept to steps on a page whose step bar can't be read (STEP_UNREAD_HALT): the same.
   const steppedPlan = plan.some((s) => s.steps?.length);
   state.unreadStep = false;
@@ -695,8 +731,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     phase(null);
     // The agent's Next changes the step without a new address: on a step that is the agent's the
     // fill does nothing more, and another step is left to a fill of its own.
-    state.stoppedAt = stopStepOn(stopSteps);
-    if (state.stoppedAt) { delete state.report.premium; state.report.stopStep = state.stoppedAt; if (!state.report.halted) halt(STOP_STEP_HALT); break; }
+    if (atStopStep()) break;
     if (stepChanged()) { if (state.agentPressed && !state.report.halted) halt(BUTTON_HALT); delete state.report.premium; break; }
     // The page moved on under the fill (the agent's Continue: Progressive draws the next page at
     // the same document): this fill's page is gone, and the next page gets a fill of its own. The
@@ -1201,8 +1236,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
         // Batch: a field an earlier answer this round redrew is answered next round.
         if (batch && c.el.isConnected === false) { thisRound.retry = true; continue; }
         thisRound.acted = true;
-        const snap = (list) => new Map(list.map((x) => [`${fieldKey(x)}|${x.label}`, x.kind === 'text' ? x.el.value : selectedText(x)]));
-        const before = batch ? null : snap(controls);
+        const before = batch ? null : controlSnapshot(controls);
         const t0 = Date.now();
         const requests0 = state.ajaxCount;
         let result;
@@ -1238,7 +1272,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
             if (!state.report.halted && agentStructuralChange(currentControls)) halt(BUTTON_HALT);
             fresh = assign(currentControls, plan).find((p) => p.step.id === step.id)?.control;
           }
-          const after = snap(currentControls);
+          const after = controlSnapshot(currentControls);
           const mine = `${fieldKey(c)}|${c.label}`;
           item.timing = {
             ms: Date.now() - t0, settleMs: Date.now() - tApplied, ajax: state.ajaxCount - requests0,
@@ -1578,10 +1612,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     if (thisRound.helperClicked) snapshotPremium(premiumPages == null && state.report.premium !== undefined);
   }
   // The agent's step after the last round (Next clicked during its wait): stopped there too.
-  if (!state.stoppedAt) {
-    state.stoppedAt = stopStepOn(stopSteps);
-    if (state.stoppedAt) { delete state.report.premium; state.report.stopStep = state.stoppedAt; if (!state.report.halted) halt(STOP_STEP_HALT); }
-  }
+  if (!state.stoppedAt) atStopStep();
 
   function revealedNow(a) {
     const before = a.before ?? new Map();
@@ -1604,7 +1635,7 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     // result didn't show; from here it is the agent's, and they're told.
     if (!accepted && a.once) {
       delete state.report.premium;
-      state.report.failed.push({ label: a.label ?? 'Recalculate', path: null, name: a.label ?? a.action, key: null, q: null, controlKind: null, code: 'action.unverified', reason: ONCE_UNVERIFIED });
+      state.report.failed.push(recalculationFailure(a, 'action.unverified', ONCE_UNVERIFIED));
       traceEnd(a);
       return false;
     }
@@ -1679,11 +1710,6 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     const agrees = (p) => pairs.some(({ step, control }) => step.path === p && step.value != null && !invalidControl(control) && agreesWith(step, control));
     const present = (p) => pairs.some(({ step, control }) => step.path === p && !invalidControl(control) && (!shown.answered || hasValue(control)));
     return a.after.every(agrees) && (shown.all.length ? shown.all.every(present) : shown.any.some(present));
-  }
-
-  // What the page's questions show, by question: the snapshot a `revealed` check compares with.
-  function controlSnapshot(controls) {
-    return new Map(controls.map((x) => [`${fieldKey(x)}|${x.label}`, x.kind === 'text' ? x.el.value : selectedText(x)]));
   }
 
   // The intake unit a form names (`formUnit`: { list, text, names, active, label }, Progressive's
@@ -1833,8 +1859,11 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
       if (missing.length) {
         state.premiumRejected = true;
         delete state.report.premium;
-        state.report.failed.push({ label: a.label ?? 'Recalculate', path: null, name: a.label ?? a.action, key: null, q: null, controlKind: null, code: 'answer.changed',
-          reason: `could not verify ${missing.length === 1 ? 'an answer' : `${missing.length} answers`} after recalculation: click Edit to confirm the coverages before printing.` });
+        state.report.failed.push(recalculationFailure(
+          a,
+          'answer.changed',
+          `could not verify ${missing.length === 1 ? 'an answer' : `${missing.length} answers`} after recalculation: click Edit to confirm the coverages before printing.`,
+        ));
         return true;
       }
     }
@@ -1842,8 +1871,11 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     if (errText) {
       state.premiumRejected = true;
       delete state.report.premium;
-      state.report.failed.push({ label: a.label ?? 'Recalculate', path: null, name: a.label ?? a.action, key: null, q: null, controlKind: null, code: 'answer.changed',
-        reason: `the page showed an error after recalculation ("${errText.slice(0, 120)}"): review coverages and click Recalculate yourself.` });
+      state.report.failed.push(recalculationFailure(
+        a,
+        'answer.changed',
+        `the page showed an error after recalculation ("${errText.slice(0, 120)}"): review coverages and click Recalculate yourself.`,
+      ));
       return true;
     }
     if (!keptChanged(a, now).length) return false;
@@ -1900,8 +1932,11 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
       if (step) state.handled.set(step.id, { status: 'failed', note: reason });
     }
     const n = changed.length;
-    state.report.failed.push({ label: a.label ?? 'Recalculate', path: null, name: a.label ?? a.action, key: null, q: null, controlKind: null, code: 'answer.changed',
-      reason: `the page changed ${n === 1 ? 'an answer' : `${n} answers`} when it recalculated (marked above), so the premium may not be for the answers shown. Check them and click Recalculate yourself: the fill clicks it once a quote.` });
+    state.report.failed.push(recalculationFailure(
+      a,
+      'answer.changed',
+      `the page changed ${n === 1 ? 'an answer' : `${n} answers`} when it recalculated (marked above), so the premium may not be for the answers shown. Check them and click Recalculate yourself: the fill clicks it once a quote.`,
+    ));
     return true;
   }
 
