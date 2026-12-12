@@ -43,6 +43,7 @@ only by this file. The tracked comparison isolates the effect of the code edits.
 | `80bee29b` | Consolidate panel styles and remove two unused selectors | 88,763 | 652,757 | 88,614 | 651,498 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `4754ba78` | Share and separate control center styles behind one response | 88,758 | 652,728 | 88,609 | 651,469 | 2,981 passed, frozen check, types, lint, skill drift passed |
 | `15dd47d2` | Unify proposal evidence and batching, separate validation and presentation | 88,750 | 652,580 | 88,601 | 651,321 | 2,981 passed, frozen check, types, lint, skill drift passed |
+| `4b8180e2` | Share AI review inputs and validation. Fresh package passed 109 Luna checks | 88,703 | 651,935 | 88,554 | 650,676 | 2,981 passed, frozen check, types, lint, skill drift passed |
 
 The license change matched the original on 587 synthetic driver/date cases
 for each of two public decisions, 248 rules and 81 generated plans. The
@@ -201,6 +202,15 @@ hashes across the five carriers and the shapes of 92 existing exports. Median
 time for all 720 results was 25.76 ms versus 25.28 ms over 17 alternating
 pairs after three warmups (+1.9%). Inputs include blank and explicit values,
 unread years, ranges, ambiguous surnames, multiple units and long notes.
+
+### Guardian checks
+
+The request builder now prepares the redactor once and sends the same checks
+in the same order. The response uses one loop for two finding categories
+with separate thresholds. Of 156 synthetic response cases, 18 were accepted
+and 138 were rejected identically to the original, including missing and
+duplicate answers, invalid probabilities and threshold overrides. The broader
+720 comparisons still matched, with a +1.6% median time difference.
 
 ## Earlier goal
 
