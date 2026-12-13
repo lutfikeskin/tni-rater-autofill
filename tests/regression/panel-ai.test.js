@@ -504,3 +504,26 @@ test('a fill retries a failed retirement even when the old hold has left memory'
   await h.core.retireAiOrigins(ctx);
   expect(h.chrome.api.storage.local.data.get('aiPendingDecisions')).toEqual([]);
 });
+
+for (const method of ['manual', 'approval']) {
+  test(`${method} still accepts the original callbacks and reports a failed recorder resume`, async () => {
+    const h = await quote();
+    const { guardedApproval } = await import('../../sidepanel/panel/assistant/approval.js');
+    const { manualChoice } = await import('../../sidepanel/panel/fill/answer.js');
+    const { scheduleAutoFill, scheduleLayout, resumeHeldFill, renderSteps } = h.actions;
+    const actions = { scheduleAutoFill, scheduleLayout, resumeHeldFill };
+    const manual = manualChoice({ ...actions, renderSteps, settleNeed: h.reportRows.settleRow });
+    const apply = guardedApproval(actions);
+    const send = h.chrome.api.tabs.sendMessage;
+    vi.spyOn(h.chrome.api.tabs, 'sendMessage').mockImplementation((tabId, message) => {
+      if (/** @type {{cmd?: string}} */ (message).cmd === 'resume') throw new Error('lost recorder');
+      return send(tabId, message);
+    });
+    h.state.pagePending = { tabId: 7, page };
+    if (method === 'manual') await manual(h.row, h.pick, 'Blue', h.ctx);
+    else await apply([h.pick], h.ctx, 'auto');
+    expect(h.state.filling).toBe(false);
+    expect(h.state.fillingLock).toBeNull();
+    expect(h.logged.some(e => e.type === 'client_error')).toBe(true);
+  });
+}

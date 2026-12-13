@@ -1,4 +1,5 @@
 // Apply approved choices with the page snapshot and guarded edit checks.
+import { logCrash } from '../core/recovery.js';
 import * as usage from '../../usage-log.js';
 import { assistContextKey } from '../../../src/ai/common.js';
 import { keepJournal } from '../core/journal.js';
@@ -15,8 +16,8 @@ import { aiDecisionEvent } from './events.js';
 
 /**
  * @param {{
- *   renderSteps: typeof import('../coordinator.js').renderSteps,
- *   runPendingPage: typeof import('../coordinator.js').runPendingPage,
+ *   renderSteps?: typeof import('../coordinator.js').renderSteps,
+ *   runPendingPage?: typeof import('../coordinator.js').runPendingPage,
  *   scheduleAutoFill: typeof import('../coordinator.js').scheduleAutoFill,
  *   scheduleLayout: typeof import('../coordinator.js').scheduleLayout,
  *   resumeHeldFill: typeof import('../fill.js').resumeHeldFill
@@ -235,7 +236,10 @@ export function guardedApproval({ renderSteps, runPendingPage, scheduleAutoFill,
       // let go of it, stopFillFirst).
       try {
         if (held() || !state.filling) await tellRecorder('resume', ctx.tabId);
-      } catch { /* the recorder may have disappeared with the document */ }
+      } catch (error) {
+        // A lost recorder must not strand the dock or a queued page.
+        logCrash(error);
+      }
       const owner = held();
       const follow = state.autoPending && isCurrent();
       if (held()) { state.fillingLock = null; state.filling = false; }
@@ -243,7 +247,7 @@ export function guardedApproval({ renderSteps, runPendingPage, scheduleAutoFill,
       resumeHeldFill();
       if (owner) {
         if (typeof renderSteps === 'function') renderSteps();
-        if (state.pagePending && !state.filling) runPendingPage({ intake: ctx.intake, revision });
+        if (state.pagePending && !state.filling) runPendingPage?.({ intake: ctx.intake, revision });
         if (follow) scheduleAutoFill(ctx.page);
         // The recorder was paused, so ask for the questions the picks revealed or hid.
         if (dispatched && state.tab?.id === ctx.tabId) scheduleLayout(ctx.page, 'changed');

@@ -1,6 +1,7 @@
 // Guard a manual choice against edits, page changes and stale snapshots.
 import { redactionTerms } from '../../../src/plan.js';
 import { fieldChangeEvent, redactor, knownStep } from '../../../src/usage.js';
+import { logCrash } from '../core/recovery.js';
 import * as usage from '../../usage-log.js';
 import { keepJournal } from '../core/journal.js';
 import { settleRejectedAi } from '../core/origins.js';
@@ -22,7 +23,7 @@ import { drawRow } from './rows.js';
 /**
  * @param {{
  *   renderSteps: typeof import('../coordinator.js').renderSteps,
- *   runPendingPage: typeof import('../coordinator.js').runPendingPage,
+ *   runPendingPage?: typeof import('../coordinator.js').runPendingPage,
  *   scheduleAutoFill: typeof import('../coordinator.js').scheduleAutoFill,
  *   scheduleLayout: typeof import('../coordinator.js').scheduleLayout,
  *   resumeHeldFill: () => void,
@@ -173,7 +174,10 @@ export function manualChoice({ renderSteps, runPendingPage, scheduleAutoFill, sc
       // Release only our own lock. An intake change may have abandoned this pick already.
       try {
         if (held() || !state.filling) await tellRecorder('resume', tabId);
-      } catch { /* the recorder may have disappeared with the document */ }
+      } catch (error) {
+        // A lost recorder must not strand the dock or a queued page.
+        logCrash(error);
+      }
       const owner = held();
       const follow = current() && (accepted() || state.autoPending);
       if (held()) { state.fillingLock = null; state.filling = false; }
@@ -182,7 +186,7 @@ export function manualChoice({ renderSteps, runPendingPage, scheduleAutoFill, sc
       resumeHeldFill();
       if (owner) {
         renderSteps();
-        if (state.pagePending && !state.filling) runPendingPage({ intake, revision });
+        if (state.pagePending && !state.filling) runPendingPage?.({ intake, revision });
         if (follow) scheduleAutoFill(page);
         // The recorder was paused: the questions the answer revealed or hid are read here.
         if (field && state.tab?.id === tabId) scheduleLayout(page, 'changed');
