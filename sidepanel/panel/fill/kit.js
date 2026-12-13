@@ -59,93 +59,115 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
     const t = setTimeout(() => reject(new Error('kit timeout')), ms);
     Promise.resolve(p).then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
   }));
-  // Every frame, less those whose document hasn't loaded and isn't waited for (framesReady).
-  let loaded = frameIds ? null : await framesReady(tabId);
-  let target = { tabId, ...(frameIds ? { frameIds } : loaded ? { frameIds: loaded } : { allFrames: true }) };
-  // Chrome refuses a call that names a frame its tab no longer has ("No frame with id"), before it
-  // runs anywhere, where one made in every frame just has one frame less. The frames named here
-  // (framesReady) are read again then, once.
-  /** @template Result @param {() => Promise<Result>} call @returns {Promise<Result>} */
-  const withFreshFrames = (call) => call().catch(async (e) => {
-    if (!loaded || !/No frame with id/i.test(String(e?.message))) throw e;
-    loaded = await framesReady(tabId);
-    target = loaded ? { tabId, frameIds: loaded } : { tabId, allFrames: true };
-    return call();
-  });
-  const checkBuild = (where = target) =>
-    timed(chrome.scripting.executeScript({ target: where, world, func: kitIn }), 4000);
-  let held;
-  try {
-    held = await withFreshFrames(checkBuild);
-  } catch (e) {
-    // A frame that stopped answering since it was read (framesReady) would hold the call for good:
-    // the top frame alone then, so the quote page still fills instead of staying on "Reading the page".
-    if (frameIds || e?.message !== 'kit timeout') throw e;
-    // Said in the usage log with the tab's next fill (noteFrameTimeout), as the injection's below.
-    noteFrameTimeout(tabId, 'kit check');
-    target = { tabId, frameIds: [0] };
-    held = await checkBuild();
-  }
-  const missing = held.filter((r) => kitBuild.now == null || r.result !== kitBuild.now).map((r) => r.frameId);
-  // The documents known to hold this kit, by the id Chrome gives each.
-  const ready = new Set(held.filter((r) => !missing.includes(r.frameId)).map((r) => r.documentId));
-  if (missing.length) {
-    let injected;
-    try {
-      injected = await timed(injectKit(tabId, carrier, missing), 4000);
-    } catch (e) {
-      if (frameIds || e?.message !== 'kit timeout' || !missing.includes(0)) throw e;
-      noteFrameTimeout(tabId, 'kit injection');
-      target = { tabId, frameIds: [0] };
-      injected = await timed(injectKit(tabId, carrier, [0]), 4000);
-    }
-    for (const r of injected) ready.add(r.documentId);
-    if (kitBuild.now == null) {
-      const checkFrames = 'frameIds' in target ? target.frameIds : missing;
-      const builds = await checkBuild({ tabId, frameIds: checkFrames });
-      kitBuild.now = builds.find((r) => r.result)?.result ?? null;
-    }
-  }
-  const exec = withFreshFrames(() => chrome.scripting.executeScript({ target, world, func, args }));
-  // Only a call carrying the active fill's run ID gets the Stop deadline.
+  // Stop covers the whole operation, including a replaced document and its one retry.
   const options = /** @type {{run?: unknown}} */ (args?.[1]);
   const runId = options?.run;
   const active = runId && typeof state !== 'undefined' && state.fillingFor?.run === runId ? state.fillingFor : null;
-  let results;
-  if (active && typeof setTimeout === 'function') {
-    const STOP_ABORT = Symbol('stop-abort');
-    let graceTimer;
-    const stopRace = new Promise((resolve) => {
-      const arm = () => { if (!graceTimer) graceTimer = setTimeout(() => resolve(STOP_ABORT), 3000); };
-      if (active.stopping) arm();
-      else {
-        const prev = active.onStop;
-        active.onStop = () => { prev?.(); arm(); };
-      }
-    });
-    const out = await Promise.race([exec, stopRace]);
-    clearTimeout(graceTimer);
-    if (out === STOP_ABORT) {
-      // The call is left to end by itself. What the page's fill put in never reaches the panel, so
-      // no report is made up in its place: the fill ends as one that failed, said and logged as a
-      // Stop the page didn't answer (fillErrorMessage), with none of a finished fill's bookkeeping.
-      exec.catch(() => {});
-      throw Object.assign(new Error('stop unanswered: the fill’s call did not return within 3 s of Stop'), { stopUnanswered: true });
+  let stopped = false;
+  function checkStop() {
+    if (!active) return;
+    const current = state.fillingFor;
+    if (stopped || current?.stopping || current?.run !== runId) {
+      throw Object.assign(new Error('stop unanswered: page changed during Stop'), { stopUnanswered: true });
     }
-    results = out;
-  } else {
-    results = await exec;
   }
-  // A frame of the page this call left out (framesReady, or the top frame alone after a timeout):
-  // said on what it returns (`leftOut`), so a fill's report tells the agent that part of the page
-  // wasn't read or filled.
-  const leftOut = !frameIds && 'frameIds' in target;
-  const said = (list) => (leftOut ? Object.assign(list, { leftOut: true }) : list);
-  const again = results.filter((r) => r.documentId && !ready.has(r.documentId) && r.result == null).map((r) => r.frameId);
-  if (!again.length) return said(results);
-  await timed(injectKit(tabId, carrier, again), 4000);
-  const retried = await chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args });
-  return said(results.map((r) => retried.find((x) => x.frameId === r.frameId) ?? r));
+
+  async function execute() {
+    // Every frame, less those whose document hasn't loaded and isn't waited for (framesReady).
+    let loaded = frameIds ? null : await framesReady(tabId);
+    let target = { tabId, ...(frameIds ? { frameIds } : loaded ? { frameIds: loaded } : { allFrames: true }) };
+    // Chrome refuses a call that names a frame its tab no longer has ("No frame with id"), before it
+    // runs anywhere, where one made in every frame just has one frame less. The frames named here
+    // (framesReady) are read again then, once.
+    /** @template Result @param {() => Promise<Result>} call @returns {Promise<Result>} */
+    const withFreshFrames = async (call) => {
+      checkStop();
+      try {
+        return await call();
+      } catch (e) {
+        if (!loaded || !/No frame with id/i.test(String(e?.message))) throw e;
+        loaded = await framesReady(tabId);
+        target = loaded ? { tabId, frameIds: loaded } : { tabId, allFrames: true };
+        checkStop();
+        return call();
+      }
+    };
+    const checkBuild = (where = target) =>
+      timed(chrome.scripting.executeScript({ target: where, world, func: kitIn }), 4000);
+    let held;
+    try {
+      held = await withFreshFrames(checkBuild);
+    } catch (e) {
+      // A frame that stopped answering since it was read (framesReady) would hold the call for good:
+      // the top frame alone then, so the quote page still fills instead of staying on "Reading the page".
+      if (frameIds || e?.message !== 'kit timeout') throw e;
+      // Said in the usage log with the tab's next fill (noteFrameTimeout), as the injection's below.
+      noteFrameTimeout(tabId, 'kit check');
+      target = { tabId, frameIds: [0] };
+      held = await checkBuild();
+    }
+    const missing = held.filter((r) => kitBuild.now == null || r.result !== kitBuild.now).map((r) => r.frameId);
+    // The documents known to hold this kit, by the id Chrome gives each.
+    const ready = new Set(held.filter((r) => !missing.includes(r.frameId)).map((r) => r.documentId));
+    if (missing.length) {
+      checkStop();
+      let injected;
+      try {
+        injected = await timed(injectKit(tabId, carrier, missing), 4000);
+      } catch (e) {
+        if (frameIds || e?.message !== 'kit timeout') throw e;
+        noteFrameTimeout(tabId, 'kit injection');
+        target = { tabId, frameIds: [0] };
+        checkStop();
+        injected = missing.includes(0) ? await timed(injectKit(tabId, carrier, [0]), 4000) : [];
+      }
+      for (const r of injected) ready.add(r.documentId);
+      if (kitBuild.now == null) {
+        const checkFrames = 'frameIds' in target ? target.frameIds : missing;
+        const builds = await checkBuild({ tabId, frameIds: checkFrames });
+        kitBuild.now = builds.find((r) => r.result)?.result ?? null;
+      }
+    }
+    const results = await withFreshFrames(() => chrome.scripting.executeScript({ target, world, func, args }));
+    // A frame of the page this call left out (framesReady, or the top frame alone after a timeout):
+    // said on what it returns (`leftOut`), so a fill's report tells the agent that part of the page
+    // wasn't read or filled.
+    const leftOut = !frameIds && 'frameIds' in target;
+    const said = (list) => (leftOut ? Object.assign(list, { leftOut: true }) : list);
+    const again = results.filter((r) => r.documentId && !ready.has(r.documentId) && r.result == null).map((r) => r.frameId);
+    if (!again.length) return said(results);
+    checkStop();
+    await timed(injectKit(tabId, carrier, again), 4000);
+    checkStop();
+    const retried = await chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args });
+    return said(results.map((r) => retried.find((x) => x.frameId === r.frameId) ?? r));
+  }
+
+  if (!active || typeof setTimeout !== 'function') return execute();
+  const previous = active.onStop;
+  let graceTimer;
+  let onStop;
+  const deadline = new Promise((_, reject) => {
+    onStop = () => {
+      if (stopped) return;
+      stopped = true;
+      graceTimer = setTimeout(() => {
+        const error = new Error('stop unanswered: the fill’s call did not return within 3 s of Stop');
+        reject(Object.assign(error, { stopUnanswered: true }));
+      }, 3000);
+      previous?.();
+    };
+    active.onStop = onStop;
+    if (active.stopping) onStop();
+  });
+  try {
+    return await Promise.race([execute(), deadline]);
+  } finally {
+    clearTimeout(graceTimer);
+    if (active.onStop === onStop) active.onStop = previous;
+    const current = state.fillingFor;
+    if (current && current.onStop === onStop) current.onStop = previous;
+  }
 }
 
 export { runKit, worldFor };
