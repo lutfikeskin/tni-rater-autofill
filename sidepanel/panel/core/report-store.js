@@ -42,4 +42,4 @@ function forgetKeptReports(drop) {
   }).catch((err) => persistFailed("forget the pages' reports", err));
 }
 
-export { forgetKeptReports, keepReport, REPORTS_PREFIX, reportsRestored };
+export { forgetKeptReports, keepReport, REPORTS_PREFIX, reportsQueue, reportsRestored };
