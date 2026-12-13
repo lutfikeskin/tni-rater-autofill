@@ -50,7 +50,11 @@ function dock() {
   const { windows } = chrome;
   chrome.sidePanel.open({ windowId }).then(
     () => setTimeout(() => {
-      if (!state.closing) closeSelf(windows);
+      if (state.closing) return;
+      // A fill may have started since the click. Even without the new copy's ID,
+      // stop it and wait for its final writes before closing the popup.
+      if (state.filling || state.fillingFor) giveWay(null, windows);
+      else closeSelf(windows);
     }, 5000),
     () => windowProblem('The side panel couldn’t open here. Use the extension’s icon in the toolbar.'));
 }
@@ -82,18 +86,29 @@ function onPanelMessage(msg) {
 // finishes; nothing more is filled or clicked), and what is underway (that fill's end, an answer
 // the agent picked, an AI answer) finishes, for up to 15 s, nothing new starting (state.closing).
 // It then hands over what it knows of the tabs and closes.
-async function giveWay(to) {
+/** @param {string | null} to @param {typeof chrome.windows} [windows] @returns {Promise<void>} */
+async function giveWay(to, windows) {
   if (state.closing) return;
   state.closing = true;
-  if (state.fillingFor && !state.fillingFor.stopping) await stopFill();
-  for (const end = Date.now() + 15000; state.filling && Date.now() < end;) await new Promise((r) => setTimeout(r, 100));
+  const end = Date.now() + 15000;
+  // A fill can have the lock before it has a run ID to stop.
+  const stopAndWait = async () => {
+    do {
+      if (state.fillingFor && !state.fillingFor.stopping) await stopFill();
+      if (!state.filling || Date.now() >= end) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } while (state.filling);
+  };
+  await stopAndWait();
   await flushPendingTextChanges();
   // The copy taking over doesn't take up a recording: this one saves it, with its last events.
   if (state.recording) await stopRecording('The panel moved, so the recording stopped.');
-  await handOver(to);
+  if (to != null) await handOver(to);
+  // A run published during the handoff shares the original deadline.
+  if (state.filling && Date.now() < end) await stopAndWait();
   // A late tick may arrive during stopRecording or handOver; flush and await again before closing.
   await flushPendingTextChanges();
-  closeSelf();
+  closeSelf(windows);
 }
 
 // What this copy knows of the quote's tabs that only its memory holds, for the copy taking over:
