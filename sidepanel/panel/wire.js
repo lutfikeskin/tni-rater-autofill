@@ -3,7 +3,7 @@ import * as usage from '../usage-log.js';
 import { canRecord } from '../../src/recording.js';
 import { inExtension } from './env.js';
 import { $, state, storageSaid, forgetJournals, whenFrameLate } from './core.js';
-import { loadFile, markTestRun } from './intake.js';
+import { loadFile, markTestRun, usePdfWriter } from './intake.js';
 import { closeSettings, jumpTo, openSettings, pickUnit, render, setAllAnswers, setChecksAll, setFilter, setView, showEmpty } from './record.js';
 import { onTabUpdated, refreshTab, showTab } from './tab.js';
 import { ensureRecorder, flushPendingTextChanges, onRecorderMessage, pageOf } from './usage.js';
@@ -15,7 +15,7 @@ import { captureFromShortcut, capturePage, checkItems, clearMarks, fillPage, loo
 import { discardUnfinished, noteCaptured, noteRecording, onTraceMessage, recordedTabRemoved, recordedTabUpdated, recoverRecording, renderUnfinished, startRecording, stopRecording, toggleRecording } from './dev-recording.js';
 import { aiActs } from './assistant.js';
 import { settingsActs, wireUsage } from './usage-panel.js';
-import { PDF_FOCUS_ZOOM, PDF_ZOOMS, askFile, clearClient, clientNote, closeDetails, closePdf, drawPdf, newQuote, noteStep, openDetails, openPdf, openPdfInTab, pdfPage, pdfPan, pdfZoom, workSaid } from './pdf-view.js';
+import { PDF_FOCUS_ZOOM, PDF_ZOOMS, askFile, clearClient, clientNote, closeDetails, closePdf, drawPdf, keepPdf, newQuote, noteStep, openDetails, openPdf, openPdfInTab, pdfPage, pdfPan, pdfZoom, workSaid } from './pdf-view.js';
 import { dock, onPanelMessage, popOut } from './window.js';
 import { mountDock, mountSteps } from './steps-view.jsx';
 import { mountScreen } from './screen-view.jsx';
@@ -45,6 +45,7 @@ import { overlayKey } from './overlay-keys.js';
 import { flushSync } from 'react-dom';
 
 function wire() {
+  usePdfWriter((bytes) => keepPdf(bytes));
   const drop = $('load');
   $('choose').addEventListener('click', (e) => { e.stopPropagation(); $('file').click(); });
   drop.addEventListener('click', () => $('file').click());

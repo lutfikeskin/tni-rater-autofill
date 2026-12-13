@@ -27,12 +27,20 @@ import { stopRecording } from './dev-recording.js';
 import { ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, reviewIntake } from './assistant.js';
 import { uploadNow } from './usage-panel.js';
 import { clientNote, workSaid } from './pdf/messages.js';
-import { keepPdf } from './pdf/session.js';
+import { keepPdf as keepSessionPdf } from './pdf/session.js';
 import { quoteStarting, refreshDefaults } from './agent-defaults/store.js';
 import { settleQuoteEntries } from './quote-owner.js';
 
 // ---------------------------------------------------------------------------------------------
 // Loading the intake PDF
+
+// The panel supplies its PDF view's writer. Standalone intake loads use the same
+// session storage directly, without importing the view that depends on this loader.
+let keepPdf = keepSessionPdf;
+/** @param {typeof keepSessionPdf} write */
+export function usePdfWriter(write) {
+  keepPdf = write;
+}
 
 // `reset`: the same intake loaded again for a new quote (newQuote), not a file the agent chose.
 /** @param {File} file @param {{ reset?: boolean }} [options] @returns {Promise<void>} */
