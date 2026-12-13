@@ -80,7 +80,10 @@ export function safeLiveResult(entries, providerCases, { provider = 'luna' } = {
   };
 }
 
-export async function runPageProvider(entries, { clock, provider, suggest }) {
+/** @type {Pick<typeof performance, 'now'>} */
+const systemClock = performance;
+
+export async function runPageProvider(entries, { clock = systemClock, provider = 'luna', suggest }) {
   const runs = [];
   for (const entry of entries) {
     const started = clock.now();
