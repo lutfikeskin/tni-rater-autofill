@@ -2,6 +2,7 @@
 import {
   adapter,
   currentPage,
+  isRetired,
   pageAt,
   pageBusy,
   perfNow,
@@ -17,14 +18,15 @@ import { kitTrace } from './trace.js';
 import { LOAD_MS, LOAD_RESULT_MS, FILL_BUDGET_MS, BUDGET_HALT } from './apply.js';
 import { itemResolution, LIST_STATUS } from '../resolution.js';
 import { cleanAdvanceLabel } from '../restricted.js';
-import { prepareRun } from './cursor-run.js';
+import { emptyReport, prepareRun } from './cursor-run.js';
+import { tracedFill } from './fill-trace.js';
 import { watchPage } from './cursor-page.js';
 import { answerSnapshots } from './cursor-snapshots.js';
 import { runRounds } from './cursor-rounds.js';
 import { approvedButton, observeContinue } from './cursor-advance.js';
 
 /** @import { Cursor } from './cursor-rounds.js' */
-/** @import { FillOptions, FillReport } from '../../types.js' */
+/** @import { FillOptions, FillReport, PlanStep, RaterKit } from '../../types.js' */
 
 // Decisions governing the fill, documented beside the corresponding branches:
 // TNI 2026-10-26 conditional limits and preset selection in cursor-eligibility and cursor-preserve.
@@ -47,6 +49,29 @@ stopWaitsWhen(() => !!running && (running.report.halted || running.timeUp()));
 const stoppedRuns = new Set();
 // How long a fill that begins waits for one it stopped in its frame to end (fill).
 const TAKEOVER_MS = 15000;
+// The trace and wait tally belong to the fill through its final microtask, even when
+// it returned before it had a running cursor. No other fill may start them meanwhile.
+let filling = false;
+/** @type {(() => boolean) | null} */
+let retiring = null;
+
+/** A Continue already pressed keeps its guard through the request, even across multiple builds.
+ * @returns {boolean}
+ */
+export function isFilling() {
+  if (retiring && !retiring()) retiring = null;
+  return filling || !!retiring;
+}
+
+/** @param {(RaterKit & { dispose?: () => void, isFilling?: () => boolean }) | undefined} previous */
+export function replaceKit(previous) {
+  if (!previous) return;
+  if (typeof previous.dispose === 'function') previous.dispose();
+  else previous.stop?.();
+  const pending = previous.isFilling ?? (() => !!previous.progress?.());
+  if (pending()) retiring = pending;
+}
+
 // The page a fill left settled as it ended, on a page that waits on its server (Progressive): a
 // helper (Add Vehicle, Cargo Van, View bill plan options) opened the next page and the fill's wait
 // held until that page and its requests were done. The next fill, a moment later, finds the same page,
@@ -210,13 +235,42 @@ export function resolveItems(report, plan) {
 // A fill on a page with a step progress bar ends when the step on screen changes (stepKey): the
 // rest of its plan is that step's, and the new step gets a fill of its own.
 /**
- * @param {any} plan
+ * @param {PlanStep[]} plan
  * @param {FillOptions} [options]
  * @returns {Promise<FillReport>}
  */
-export async function fill(
-  plan,
-  {
+export async function fill(plan, options = {}) {
+  // A panel that went away may have left a fill running. Stop it and wait until it
+  // has released everything, including the trace. Recheck after each wake because
+  // another waiting fill may have begun first (audit 2026-11-07, UX-03, #478).
+  for (const end = Date.now() + TAKEOVER_MS; ; ) {
+    if (isRetired()) {
+      const report = emptyReport();
+      report.halted = true;
+      report.reason = STOP_HALT;
+      return report;
+    }
+    if (!isFilling()) break;
+    if (running && !running.report.halted) stop();
+    if (Date.now() >= end)
+      throw new Error('An earlier fill on this page is still ending. Fill again in a moment.');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  filling = true;
+  try {
+    return await tracedFill(plan, options, () => fillFrame(plan, options));
+  } finally {
+    filling = false;
+  }
+}
+
+/**
+ * @param {PlanStep[]} givenPlan
+ * @param {FillOptions} frameOptions
+ * @returns {Promise<FillReport>}
+ */
+async function fillFrame(givenPlan, frameOptions) {
+  const {
     overwrite = false,
     maxRounds = 60,
     skip = [],
@@ -246,33 +300,13 @@ export async function fill(
     pager = null,
     restarted = false,
     openDownloadInPanel = false,
-  } = {},
-) {
-  // A fill still running here as this one begins was left by a panel that went away (closed while it
-  // ran, or reloaded): it stops as on Stop, and this one begins only once it has ended, so two fills
-  // never run in one frame: its waits, drivers and cleanup (the hidden selectors, the fill's units)
-  // stay its own, and this one's Stop reaches all that runs (audit 2026-11-07, UX-03; CodeRabbit on
-  // #478). A halted fill ends at its next wake; one still not ended after TAKEOVER_MS is said. The
-  // fill running is read again after each wait: another fill waiting too may have begun first, and
-  // it is stopped and waited for in turn (nothing awaits between here and `running = thisFill`), so
-  // the newest fill is the one that runs.
-  for (const end = Date.now() + TAKEOVER_MS; running; ) {
-    const previous = running;
-    previous.halt(STOP_HALT);
-    while (running === previous) {
-      if (Date.now() >= end)
-        throw new Error('An earlier fill on this page is still ending. Fill again in a moment.');
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  }
-  // The plan as given (helpers included, which the fill sets apart below), for a fill begun again.
-  const givenPlan = plan;
+  } = frameOptions;
   // The last helper's settled page, taken as this fill begins: one that returns early (another page,
   // a stop page or step) uses it up too, so a later fill can't take it for its own (review of #284).
   const left = settledAt;
   settledAt = null;
 
-  const fillRun = prepareRun(plan, {
+  const fillRun = prepareRun(givenPlan, {
     skip,
     skipBy,
     doneActions,
@@ -284,8 +318,8 @@ export async function fill(
     filledBefore,
   });
   if (fillRun.early) return fillRun.early;
-  const { state, startPage, serverBacked, countAjax, halt, stalled } = fillRun;
-  plan = fillRun.plan;
+  const { state, plan, startPage, serverBacked, countAjax, halt, stalled } = fillRun;
+  const source = adapter();
   // `phase`: what the fill is doing between answers, for the panel's live list and dock (progress):
   // null while it answers, else { name, what }: 'reading' the page as it begins, 'waiting' for the
   // page after an answer, a 'helper' it clicked (`what`: the button), the 'premium' it rates, or
@@ -302,7 +336,6 @@ export async function fill(
   const phase = (name, what = null) => {
     thisFill.phase = name ? { name, what } : null;
   };
-  running = thisFill;
   // Its time in all (`budgetMs`): once it is spent, the fill stops as on Stop, its waits with it, and
   // the report says why (`outOfTime`). A fill begun again in its frame (below) keeps this one's end
   // (`deadline`), not a new budget.
@@ -315,69 +348,89 @@ export async function fill(
         : BUDGET_HALT.replace('5 minutes', `${Math.round(budgetMs / 1000)} s`),
     );
     state.report.outOfTime = true;
+    // The budget can expire during the final button check, after blockers were collected.
+    const blockers = (state.report.blockers ??= []);
+    if (!blockers.includes(state.report.reason)) blockers.push(state.report.reason);
   };
   thisFill.timeUp = () => {
     if (Date.now() >= ends) outOfTime();
     return state.report.halted;
   };
   const budget = setTimeout(outOfTime, Math.max(0, ends - Date.now()));
-  // Stopped by the agent before it began (the panel was still preparing): nothing is done.
-  if (run != null && stoppedRuns.delete(run)) halt(STOP_HALT);
-  // A real user edit during a fill must survive even while the recorder is paused: its field is
-  // protected (also from this fill's later rounds) and the fill stops. The guard is on from before
-  // the fill's first wait for the page, as the recorder is paused already then: an edit in that
-  // wait (seconds, on a page waiting on its server) was neither the recorder's nor the guard's, and
-  // the fill put its own choice over it (LEARN-07, 2026-11-07). It stays on until the fill returns,
-  // so an edit during the wait before Continue stops that too.
-  const releaseEditGuard = guardEdits((key) => {
-    state.skipKeys.add(key);
-    if (!state.report.protectedKeys.includes(key)) state.report.protectedKeys.push(key);
-    halt(EDIT_HALT);
-  });
-  phase('reading');
-  // The page's own calls (pageBusy: Progressive's Ext.Ajax.isLoading) can throw in the fresh-page
-  // check as in the wait: either way the fill lets go as it throws (CodeRabbit on #478).
-  let settled;
+  /** @type {(() => void) | undefined} */
+  let releaseEditGuard;
+  /** @type {EventListener | undefined} */
+  let notePress;
+  /** @type {Array<() => void>} */
+  const releasePresses = [];
+  running = thisFill;
   try {
-    const sig = signature();
-    // Blank/tile-only pages (no fields: MostCommonVehicles, MostCommonTrailers) and hidden tabs
-    // (where Chrome suspends rAF and throttles timers) take the full 400 ms start settle rather
-    // than reusing the previous page's quiet window, so post-render tile wiring finishes first.
-    const visible = typeof document.visibilityState !== 'string' || document.visibilityState !== 'hidden';
-    const fresh = !!left && serverBacked && visible && Date.now() - left.at < SETTLED_FRESH_MS && !pageBusy() && currentPage() === left.page && !!left.sig && sig === left.sig;
-    settled = await settle({ quietMs: fresh ? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: !!sig && visible });
-  } catch (e) { releaseEditGuard(); clearTimeout(budget); if (running === thisFill) running = null; throw e; }
-  phase(null);
-  // Stopped while the page settled: nothing was done.
-  if (!settled || state.report.halted) {
-    releaseEditGuard();
-    if (!settled) stalled('The page is still waiting on its server. Review and retry.');
-    state.report.stepKey = stepKey();
-    clearTimeout(budget);
-    if (running === thisFill) running = null;
-    return state.report;
+    setHiddenOk(plan.filter((s) => s.hidden && s.selector).map((s) => s.selector));
+    source.onRequest(countAjax);
+    // Stopped by the agent before it began (the panel was still preparing): nothing is done.
+    if (run != null && stoppedRuns.delete(run)) halt(STOP_HALT);
+    // A real user edit during a fill must survive even while the recorder is paused: its field is
+    // protected (also from this fill's later rounds) and the fill stops. The guard is on from before
+    // the fill's first wait for the page, as the recorder is paused already then: an edit in that
+    // wait (seconds, on a page waiting on its server) was neither the recorder's nor the guard's, and
+    // the fill put its own choice over it (LEARN-07, 2026-11-07). It stays on until the fill returns,
+    // so an edit during the wait before Continue stops that too.
+    releaseEditGuard = guardEdits((key) => {
+      state.skipKeys.add(key);
+      if (!state.report.protectedKeys.includes(key)) state.report.protectedKeys.push(key);
+      halt(EDIT_HALT);
+    });
+    phase('reading');
+    // The page's own calls (pageBusy: Progressive's Ext.Ajax.isLoading) can throw in the fresh-page
+    // check as in the wait: either way the fill lets go as it throws (CodeRabbit on #478).
+    let settled;
+    try {
+      const sig = signature();
+      // Blank/tile-only pages (no fields: MostCommonVehicles, MostCommonTrailers) and hidden tabs
+      // (where Chrome suspends rAF and throttles timers) take the full 400 ms start settle rather
+      // than reusing the previous page's quiet window, so post-render tile wiring finishes first.
+      const visible = typeof document.visibilityState !== 'string' || document.visibilityState !== 'hidden';
+      const fresh = !!left && serverBacked && visible && Date.now() - left.at < SETTLED_FRESH_MS && !pageBusy() && currentPage() === left.page && !!left.sig && sig === left.sig;
+      settled = await settle({ quietMs: fresh ? START_SETTLED_QUIET_MS : 400, maxMs: 15000, why: 'start', since: !!sig && visible });
+    } catch (e) { releaseEditGuard(); clearTimeout(budget); if (running === thisFill) running = null; throw e; }
+    phase(null);
+    // Stopped while the page settled: nothing was done.
+    if (!settled || state.report.halted) {
+      if (!settled) stalled('The page is still waiting on its server. Review and retry.');
+      state.report.stepKey = stepKey();
+      return state.report;
+    }
+    // A frame that turned into the top's page while the fill waited to begin: Arizona's business
+    // type popup draws in a frame of its own, which showed Business Owner Info as the fill began there
+    // and the popup a moment later (AZ live recording, 2026-11-05: that frame's fill found its page
+    // gone and did nothing, and no fill came after it). The fill begins again on the page it shows
+    // now, once.
+    const restart =
+      !restarted &&
+      window !== window.top &&
+      currentPage() !== startPage &&
+      currentPage() === topPageNow();
+    if (!restart) return await runPage();
+  } finally {
+    setHiddenOk([]);
+    setFillUnits(null);
+    if (running === thisFill) {
+      running = null;
+      clearTimeout(budget);
+      releaseEditGuard?.();
+    }
+    if (notePress) document.removeEventListener('click', notePress, true);
+    for (const release of releasePresses) release();
+    source.offRequest(countAjax);
   }
-  // A frame that turned into the top's page while the fill waited to begin: Arizona's business
-  // type popup draws in a frame of its own, which showed Business Owner Info as the fill began there
-  // and the popup a moment later (AZ live recording, 2026-11-05: that frame's fill found its page
-  // gone and did nothing, and no fill came after it). The fill begins again on the page it shows
-  // now, once.
-  if (
-    !restarted &&
-    window !== window.top &&
-    currentPage() !== startPage &&
-    currentPage() === topPageNow()
-  ) {
-    adapter().offRequest(countAjax);
-    releaseEditGuard();
-    clearTimeout(budget);
-    if (running === thisFill) running = null;
-    return fill(givenPlan, { ...arguments[1], restarted: true, deadline: ends });
-  }
+  // Release the old frame's selectors and request callback before starting its replacement.
+  return fillFrame(givenPlan, { ...frameOptions, restarted: true, deadline: ends });
 
-  const page = watchPage(fillRun, premiumPages);
-  const { snapshotPremium, notePress } = page;
-  try {
+  /** @returns {Promise<FillReport>} */
+  async function runPage() {
+    const page = watchPage(fillRun, premiumPages);
+    notePress = page.notePress;
+    const { snapshotPremium } = page;
     const snapshots = answerSnapshots(fillRun, formUnit, givenBefore);
     const { beforeClick } = snapshots;
     const options = {
@@ -501,14 +554,12 @@ export async function fill(
           state.report.openDocumentUrl = docUrl;
           kitTrace('press', { button: { text: buttonText(button).slice(0, 60) }, how: 'kit' });
         } else {
-          const how = pressButton(button, {
-            late: trace
-              ? () => {
-                  trace.press = 'late';
-                }
-              : null,
-            kit: a.kitClick,
-          });
+          const late = trace ? () => { trace.press = 'late'; } : null;
+          const how = pressButton(button, { late, kit: a.kitClick });
+          // The bridge emits the late event only on its fallback path. A normal
+          // press leaves the once-listener attached until the cursor releases it.
+          if (late && how === 'page')
+            releasePresses.push(() => button.removeEventListener('rater-pressed-late', late));
           if (trace) trace.press = how;
         }
         return true;
@@ -571,14 +622,6 @@ export async function fill(
         return state.report;
       },
     };
-    return await runRounds(fillRun, page, snapshots, options, cursor);
-  } finally {
-    setHiddenOk([]);
-    setFillUnits(null);
-    adapter().offRequest(countAjax);
-    releaseEditGuard();
-    document.removeEventListener('click', notePress, true);
-    clearTimeout(budget);
-    if (running === thisFill) running = null;
+    return runRounds(fillRun, page, snapshots, options, cursor);
   }
 }

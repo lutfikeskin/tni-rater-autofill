@@ -107,6 +107,13 @@ export function helperActions(run, sections, resultShown, { nudge, openMenu, pre
         ? controls.filter((c) => c.required && !hasValue(c) && !skippedField(c))
         : [];
       const leftOpen = a.whenClear ? leftForAgent(controls) : 0;
+      const valueReady =
+        !a.afterValue ||
+        pairs.some(
+          ({ step, control }) =>
+            step.path === a.afterValue[0] &&
+            new RegExp(a.afterValue[1], 'i').test(selectedText(control) ?? ''),
+        );
       const ready =
         !holds.length &&
         !openRequired.length &&
@@ -117,12 +124,7 @@ export function helperActions(run, sections, resultShown, { nudge, openMenu, pre
         a.after.every(has) &&
         a.afterActions.every((id) => state.clicked.has(id)) &&
         (!a.afterPages.length || a.afterPages.some((p) => state.visited.has(p))) &&
-        (!a.afterValue ||
-          pairs.some(
-            ({ step, control }) =>
-              step.path === a.afterValue[0] &&
-              new RegExp(a.afterValue[1], 'i').test(selectedText(control) ?? ''),
-          ));
+        valueReady;
       if (!ready) {
         // Name what it waits for (field paths, buttons, pages: no client values), so the panel
         // and the usage log say why a helper didn't run: `why` for the log, and `waits` (the same,
@@ -135,7 +137,7 @@ export function helperActions(run, sections, resultShown, { nudge, openMenu, pre
             ? [{ pages: a.afterPages }]
             : []),
           ...(a.needsPremium && !premiumReady() ? [{ say: 'a current premium' }] : []),
-          ...(a.afterValue ? [{ path: a.afterValue[0], set: true }] : []),
+          ...(!valueReady ? [{ path: a.afterValue[0], set: true }] : []),
           ...holds.map((h) => ({ action: h.action, say: `${h.label ?? h.baseAction} resolved` })),
           ...openRequired
             .slice(0, 3)

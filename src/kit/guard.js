@@ -2,7 +2,7 @@
 // Trusted user gesture tracking, keystroke edit protection against rater overwrite, multi-frame AI answer edit sessions, and halt reasons.
 
 import { radioHost, deepQueryAll, collectControls, fieldKey, shadowOf } from './dom.js';
-import { closestOwn, withAdapter } from './adapter.js';
+import { closestOwn, isRetired, withAdapter } from './adapter.js';
 
 /** @import { PageControl } from './dom.js' */
 /** @import { FailCode } from '../../types.js' */
@@ -22,11 +22,16 @@ export const TYPING_MS = 1500;
 let lastKey = -Infinity;
 let typingWatched = false;
 
+/** @param {KeyboardEvent} event */
+function noteKey(event) {
+  if (event.isTrusted) lastKey = Date.now();
+}
+
 /** Watches the agent's key presses in this document, once. */
 export function watchTyping() {
   if (typingWatched || typeof document === 'undefined') return;
   typingWatched = true;
-  document.addEventListener('keydown', (event) => { if (event.isTrusted) lastKey = Date.now(); }, true);
+  document.addEventListener('keydown', noteKey, true);
 }
 
 /**
@@ -188,6 +193,14 @@ export function guardEdits(onEdit) {
 let answerEditSession = null;
 export const getAnswerEditSession = () => answerEditSession;
 
+/** A replaced build no longer watches the document or guards pending answers. */
+export function releaseGuards() {
+  if (typingWatched) document.removeEventListener('keydown', noteKey, true);
+  typingWatched = false;
+  answerEditSession?.release();
+  answerEditSession = null;
+}
+
 /**
  * Manages multi-frame AI answer edit protection session.
  * @param {'read' | 'begin' | 'end' | string} [command]
@@ -195,6 +208,7 @@ export const getAnswerEditSession = () => answerEditSession;
  * @returns {Array<{ key: string, label: string | null, ok: false, protected: true, code: FailCode, reason: string }> | null}
  */
 export function answerEdits(command = 'read', token = '') {
+  if (isRetired()) return null;
   if (command === 'begin') {
     answerEditSession?.release();
     const questions = new Map();

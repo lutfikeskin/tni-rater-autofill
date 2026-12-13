@@ -1,6 +1,8 @@
 // @ts-check
 import { withIndex, clientValues } from './values.js';
-/** @import { ActionStep, ActiveUnits, CarrierConfig, ClientRecord } from '../../types.js' */
+/** @import { ActionStep, ActiveUnits, CarrierAction, CarrierConfig, ClientRecord, ClientValue } from '../../types.js' */
+
+/** @typedef {Omit<CarrierAction, 'scope'> & { scope?: ClientValue<ActionStep['scope']> }} ActionRule */
 
 // A helper's `verify: { closed: id }`: the coverage section the carrier declares in `sections`, with
 // how its row is read (`words`, `anyLimit`), for the kit, which knows no carrier's sections.
@@ -14,6 +16,12 @@ const closedVerify = (carrier, verify, id) => {
   return { closed: verify.closed, words: section.words ?? null, anyLimit: !!section.anyLimit };
 };
 
+/**
+ * @param {string} id
+ * @param {string | null} scope
+ * @param {ActiveUnits} active
+ * @returns {string}
+ */
 function actionKey(id, scope, active) {
   if (scope === 'driver') return `${id}:${active.drivers ?? 0}`;
   if (scope === 'trailer') return `${id}:${active.trailers ?? 0}`;
@@ -23,6 +31,12 @@ function actionKey(id, scope, active) {
 
 // A dependency may name its own scope. Otherwise driver and trailer actions
 // inherit scope only for bare names. Vehicle actions also scope qualified names.
+/**
+ * @param {string} id
+ * @param {string | null} scope
+ * @param {ActiveUnits} active
+ * @returns {string}
+ */
 function unlessKey(id, scope, active) {
   const suffix = /:(driver|trailer|vehicle)$/.exec(id);
   if (suffix) return actionKey(id.slice(0, suffix.index), suffix[1], active);
@@ -33,7 +47,7 @@ function unlessKey(id, scope, active) {
 // Buttons to click (carrier.actions), resolved for this client. The page script clicks each at
 // most once per quote, on its page, once its `after` fields have values.
 /**
- * @param {CarrierConfig|null} carrier
+ * @param {(Omit<CarrierConfig, 'actions'> & { actions?: ActionRule[] }) | null} carrier
  * @param {ClientRecord} record
  * @param {ActiveUnits} active
  * @returns {ActionStep[]}
@@ -44,13 +58,14 @@ export function actionSteps(carrier, record, active) {
   const paths = (items) => (items ?? []).map((path) => withIndex(path, active));
   return (carrier?.actions ?? [])
     .filter((a) => !a.when || a.when(record, active))
-    .map(
-      /** @returns {ActionStep} */ (a, i) => ({
+    .map(/** @returns {ActionStep} */ (a, i) => {
+      const scope = resolve(a.scope) ?? null;
+      return {
         id: `action:${a.id}:${i}`,
         kind: 'action',
         // Vehicle helpers must be tracked per active vehicle so one VIN lookup cannot satisfy a
         // later vehicle. Other workflow actions remain quote-scoped and keep their stable names.
-        action: actionKey(a.id, a.scope, active),
+        action: actionKey(a.id, scope, active),
         baseAction: a.id,
         path: `action.${a.id}`,
         name: `Click ${a.id}`,
@@ -119,7 +134,7 @@ export function actionSteps(carrier, record, active) {
         // all there is): any other helper on a page the plan has questions for waits for them (W44-03).
         onBlankPage: !!a.onBlankPage,
         unfinished: resolve(a.unfinished) ?? null,
-        unlessActions: (resolve(a.unlessActions) ?? []).map((id) => unlessKey(id, a.scope, active)),
+        unlessActions: (resolve(a.unlessActions) ?? []).map((id) => unlessKey(id, scope, active)),
         afterActions: resolve(a.afterActions) ?? [],
         afterPages: resolve(a.afterPages) ?? [],
         afterValue: resolve(a.afterValue) ?? null,
@@ -134,10 +149,10 @@ export function actionSteps(carrier, record, active) {
         shownBy: a.shownBy
           ? { all: paths(a.shownBy.all), any: paths(a.shownBy.any), answered: !!a.shownBy.answered }
           : null,
-        scope: resolve(a.scope) ?? null,
+        scope,
         scopeIndex: resolve(a.scopeIndex),
         value: null,
-      }),
-    )
+      };
+    })
     .filter((s) => s.text || s.token || s.missing);
 }

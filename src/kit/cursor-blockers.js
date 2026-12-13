@@ -89,7 +89,9 @@ export function checkBlockers(run, page, sections, finalRead, reconcile, advance
     )
       return false;
     const a = actions.find((x) => x.action === b.id);
-    return !!a && !a.opener && !a.missing && !findButton(a);
+    // A missing button never proves a value-dependent action ran, even when
+    // that particular value was already selected and absent from its waits.
+    return !!a && !a.afterValue && !a.opener && !a.missing && !findButton(a);
   };
   for (const b of state.report.blocked) {
     if (state.clicked.has(b.id) || !doneByPage(b)) continue;

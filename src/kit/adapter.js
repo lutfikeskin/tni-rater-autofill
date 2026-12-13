@@ -277,7 +277,7 @@ export function requestSentSince(since) {
  * Starts observing this frame's network requests.
  */
 export function watchRequests() {
-  if (requestWatch !== null) return;
+  if (retired || requestWatch !== null) return;
   try {
     requestWatch = new PerformanceObserver((list) => recordRequests(list.getEntries()));
     requestWatch.observe({ type: 'resource', buffered: true });
@@ -294,7 +294,7 @@ const REQUESTS_MS = 30000;
 let stopWaits = () => false;
 /** @param {() => boolean} stopped */
 export function stopWaitsWhen(stopped) { stopWaits = stopped; }
-export const waitsStopped = () => !!stopWaits();
+export const waitsStopped = () => retired || !!stopWaits();
 // What an answer the fill stopped during comes back with.
 export const INTERRUPTED = 'the agent interrupted filling';
 const WAKE_MS = 60;
@@ -342,6 +342,18 @@ export function waitsTallied() {
 // or a body the page replaced), it counts from its start, as every wait did before.
 /** @type {{ mo: MutationObserver, body: HTMLElement, at: () => number } | null} */
 let watching = null;
+let retired = false;
+export const isRetired = () => retired;
+
+/** Release this build's frame-wide observers. Active waits release their own in finally. */
+export function retireAdapter() {
+  retired = true;
+  watching?.mo.disconnect();
+  watching = null;
+  if (requestWatch) requestWatch.disconnect();
+  requestWatch = null;
+}
+
 let ownActionAt = 0;
 /** The kit wrote an answer or pressed a button: a wait asked with `since` counts from now at the earliest. */
 export function noteOwnAction() {
@@ -365,6 +377,7 @@ function quietFrom(now) {
  * @returns {Promise<boolean>}
  */
 export async function settle({ quietMs = 250, maxMs = 15000, requests = null, why = null, abort = waitsStopped, since = false } = {}) {
+  if (retired && abort) return false;
   const floor = adapter().settleMaxMs?.(why);
   if (typeof floor === 'number' && Number.isFinite(floor) && floor > maxMs) maxMs = floor;
   const start = Date.now();
@@ -423,7 +436,7 @@ export async function settle({ quietMs = 250, maxMs = 15000, requests = null, wh
     return settled;
   } finally {
     // Still watching, for the next wait (quietFrom); a wait begun meanwhile took over and stopped it.
-    if (watching === null) watching = { mo, body, at: () => last };
+    if (!retired && watching === null) watching = { mo, body, at: () => last };
     else mo.disconnect();
   }
 }

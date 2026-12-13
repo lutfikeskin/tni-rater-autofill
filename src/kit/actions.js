@@ -209,7 +209,8 @@ export function isNear(el, near, re) {
 export function findButton(step, { disabledToo = false } = {}) {
   const re = step.text ? new RegExp(step.text, 'i') : null;
   let best = null;
-  const separate = [];
+  /** @type {Element[]} */
+  const matches = [];
   for (const el of deepQueryAll(document, withAdapter('a, button, [role=button], [role=link], input[type=button], input[type=submit], [onclick], [data-testid][tabindex]:not([tabindex="-1"])', 'buttons'))) {
     if (!el.getClientRects().length || closestOwn(el, 'stepLinks')) continue;
     if (step.within && !insideOf(el, step.within)) continue;
@@ -222,9 +223,14 @@ export function findButton(step, { disabledToo = false } = {}) {
     const hit = (re && text.length <= 80 && re.test(text)) || (step.token && attrs.includes(step.token));
     if (!hit || (step.near && !isNear(el, step.near, re))) continue;
     if (!best || best.contains(el)) best = el;
-    if (!separate.some((s) => s.contains(el) || el.contains(s))) separate.push(el);
+    if (step.unique) {
+      // A shadow host and its button are one target. Two matching siblings under
+      // the same matching host are still ambiguous, so compare every match.
+      if (matches.some((other) => !nested(other, el))) return null;
+      matches.push(el);
+    }
   }
-  return step.unique && separate.length > 1 ? null : best;
+  return best;
 }
 
 /**

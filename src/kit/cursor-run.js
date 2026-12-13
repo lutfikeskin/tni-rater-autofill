@@ -3,7 +3,6 @@ import { adapter, currentPage, pageAt, setComponentPrefix, watchRequests } from 
 import {
   fieldKey,
   hasValue,
-  setHiddenOk,
   stepKey,
   stepIs,
   stopStepOn,
@@ -14,6 +13,32 @@ import { setKnownUnitMarkers } from './units.js';
 import { BUTTON_HALT, STOP_STEP_HALT } from './guard.js';
 import { agreesWith, WAIT_MS } from './apply.js';
 /** @import { FillReport, FillOptions, PlanStep } from '../../types.js' */
+
+/** @returns {FillReport} */
+export function emptyReport() {
+  return {
+    frame: location.origin + location.pathname,
+    fields: 0,
+    filled: [],
+    noData: [],
+    kept: [],
+    failed: [],
+    leftRequired: [],
+    actions: [],
+    unknown: [],
+    blocked: [],
+    protectedKeys: [],
+    invalidatedActions: [],
+    checks: [],
+    reworded: [],
+    renamed: [],
+    halted: false,
+    rounds: 0,
+    unitForm: null,
+    unitHeld: null,
+    stepUnread: false,
+  };
+}
 
 /**
  * One fill's run state: what its rounds, waits and helpers change and read again later. `fill`
@@ -151,7 +176,6 @@ export function prepareRun(
   state.exhausted = new Set();
   // A lookup box its helper has already used (the VIN list Import Data empties) isn't given again.
   const immediateAfter = new Set(actions.filter((a) => a.immediate).flatMap((a) => a.after));
-  setHiddenOk(plan.filter((s) => s.hidden && s.selector).map((s) => s.selector));
   const consumedPaths = () =>
     new Set(actions.filter((a) => state.clicked.has(a.action)).flatMap((a) => a.after));
   // Choices whose option isn't offered yet (`whenOffered`), by step id.
@@ -199,7 +223,6 @@ export function prepareRun(
   const countAjax = () => {
     state.ajaxCount++;
   };
-  adapter().onRequest(countAjax);
   state.visited = new Set(visitedPages);
   const startPage = currentPage();
   // The plan has questions for this page (a field rule for it, not only helpers): while it shows no
@@ -207,29 +230,7 @@ export function prepareRun(
   // (`onBlankPage`: Most Common Vehicles, which may draw only its tiles).
   const expectsQuestions = plan.some((s) => s.kind !== 'action' && s.pages?.includes(startPage));
   state.handled = new Map(); // step id -> { status, note }
-  /** @type {FillReport} */
-  state.report = {
-    frame: location.origin + location.pathname,
-    fields: 0,
-    filled: [],
-    noData: [],
-    kept: [],
-    failed: [],
-    leftRequired: [],
-    actions: [],
-    unknown: [],
-    blocked: [],
-    protectedKeys: [],
-    invalidatedActions: [],
-    checks: [],
-    reworded: [],
-    renamed: [],
-    halted: false,
-    rounds: 0,
-    unitForm: null,
-    unitHeld: null,
-    stepUnread: false,
-  };
+  state.report = emptyReport();
   // The page the panel asked to fill (`expectPage`, as it reads the tab's address): the top frame
   // shows another one now (the agent or the carrier moved on while the panel prepared), so nothing
   // is filled, marked or clicked here (`pageMoved`, the page found). A frame inside the page reads
@@ -242,7 +243,6 @@ export function prepareRun(
     /* another origin */
   }
   if (expectPage != null && state.topPage != null && state.topPage !== expectPage) {
-    adapter().offRequest(countAjax);
     state.report.pageMoved = state.topPage;
     return { early: state.report };
   }
