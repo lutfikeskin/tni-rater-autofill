@@ -145,16 +145,34 @@ function recordedTabRemoved(tabId) {
   stopRecording('The recorded tab was closed.');
 }
 
+let startingRecording = false;
+
 async function startRecording() {
-  if (state.recording) return;
+  if (startingRecording || state.recording || state.closing || state.resetting) return;
+  startingRecording = true;
+  try {
+    await openRecording();
+  } finally {
+    startingRecording = false;
+  }
+}
+
+async function openRecording() {
   if (!state.tab?.carrier) { devrecSaid('Open a carrier page to record.'); return; }
   // Labels and choices are redacted with the loaded intake's names and numbers, as captures are.
   if (!state.intake?.record) { devrecSaid('Load the intake first, so client details can be redacted from the timeline.'); return; }
   const { id: tabId, carrier } = state.tab;
+  const intake = state.intake;
+  const revision = state.intakeRevision;
+  const session = usage.currentSession()?.id;
+  const current = () =>
+    !state.closing && !state.resetting && state.tab?.id === tabId && state.tab.carrier?.id === carrier.id &&
+    state.intake === intake && state.intakeRevision === revision && usage.currentSession()?.id === session;
   // A trace a closed panel left in the tab (alive for up to a minute) would be taken up as this
   // recording's, without its opening page and with events from before it: stopped first.
   await chrome.tabs.sendMessage(tabId, /** @type {PageMessage} */ ({ ra: 'trace', cmd: 'stop' })).catch(() => {});
-  const redact = redactor(redactionTerms(state.intake.record));
+  if (!current()) return;
+  const redact = redactor(redactionTerms(intake.record));
   const scenario = redact($('capture-scenario').value.trim()).slice(0, 60) || 'unnamed';
   const started = new Date();
   // What the run needs to be reproduced (REC-10): the session to join the usage log by, the rules
@@ -169,6 +187,11 @@ async function startRecording() {
       checkBeforeContinue: switchOn('checkBeforeContinue', 'check-continue') },
     platform: nav.userAgentData?.platform || nav.platform || null });
   const store = await RecordingStore.start(manifest);
+  // Only this start owns the empty store. Never attach its redactor to another quote.
+  if (!current()) {
+    await store.discard();
+    return;
+  }
   // `fills`: when fills ran ({ start, end, what }), noted by state.filling's setter.
   state.recording = { store, tabId, carrier, redact, fills: state.filling ? [{ start: started.getTime(), end: null, what: state.fillingKind ?? 'fill' }] : [], started: started.getTime(), timer: setInterval(renderDevrec, 1000), stopping: false, momentBusy: false };
   state.recording.untap = copyUsage(state.recording);
