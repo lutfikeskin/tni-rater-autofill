@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { CARRIERS } from '../../../src/carriers.js';
 import { carrierRuleModules } from '../../../src/usage/rules.js';
 import { receivedAt } from '../daily.mjs';
 import { isRenameShape } from '../../../src/kit/rename-shape.js';
@@ -55,9 +56,9 @@ export function renamesToReview(runs, { root = REPO } = {}) {
     .map((c) => {
       const id = String(c.carrier ?? '').replace(/[^\w-]/g, '');
       if (!indexes.has(id)) indexes.set(id, ruleIndex(root, id));
-      const fields = indexes.get(id);
+      const { fields, aliasOwners } = indexes.get(id);
       const hits = fields.get(c.field) ?? [];
-      const have = hits.length ? aliasesAt(hits[0]) : null;
+      const have = hits[0]?.aliases;
       const quoted = c.now && !c.shape && /^[\w.]+$/.test(c.now) ? `'${c.now}'` : null;
       const aliased = Boolean(
         quoted &&
@@ -65,7 +66,9 @@ export function renamesToReview(runs, { root = REPO } = {}) {
           have.split(',').some((a) => a.trim() === quoted || a.trim() === `"${c.now}"`),
       );
       // A new name that is another rule's own field is a different question, not a rename.
-      const other = c.now && !c.shape ? fields.get(c.now)?.[0] : null;
+      const other = c.now && !c.shape && !aliased
+        ? fields.get(c.now)?.[0] ?? aliasOwners.get(c.now)
+        : null;
       const { shapes, ...rest } = c;
       return {
         ...rest,
@@ -90,7 +93,8 @@ export function renamesToReview(runs, { root = REPO } = {}) {
 // Keep matches in registry and source order. A page can be set outside the rule,
 // so the report counts every match and points to the first one.
 function ruleIndex(root, carrier) {
-  const fields = new Map();
+  const locations = new Map();
+  const literal = new Map();
   for (const file of carrierRuleModules(carrier)) {
     let lines;
     try {
@@ -101,16 +105,39 @@ function ruleIndex(root, carrier) {
     }
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (!line.includes('field:')) continue;
       if (/^\s*(\/\/|\*|\/\*)/.test(line)) continue;
+      const location = `${file}:${i + 1}`;
+      // Helper calls can supply a field as a positional argument.
+      for (const match of line.matchAll(/['"]([\w.]+)['"]/g)) {
+        if (!literal.has(match[1])) literal.set(match[1], location);
+      }
       const field = /\bfield:\s*(['"])(.*?)\1/.exec(line)?.[2];
       if (field === undefined) continue;
-      const hits = fields.get(field) ?? [];
-      hits.push({ location: `${file}:${i + 1}`, lines, at: i });
-      fields.set(field, hits);
+      const hits = locations.get(field) ?? [];
+      hits.push({ location, aliases: aliasesAt({ lines, at: i }) });
+      locations.set(field, hits);
     }
   }
-  return fields;
+
+  // Never import code from a supplied historical or partial checkout. Only
+  // the current repository has a trusted, matching runtime configuration.
+  const aliasOwners = new Map();
+  const config = path.resolve(root) === REPO && CARRIERS.find((c) => c.id === carrier);
+  if (!config) return { fields: locations, aliasOwners };
+
+  const fields = new Map();
+  for (const { field, fieldAliases = [] } of config.rules) {
+    if (typeof field !== 'string') continue;
+    // Count distinct source declarations, not one runtime copy per vehicle or driver.
+    const hits = locations.get(field) ?? [
+      { location: literal.get(field) ?? `src/carriers/${carrier}.js` },
+    ];
+    const hit = hits[0];
+    hit.aliases = fieldAliases.map((name) => `'${name}'`).join(', ');
+    fields.set(field, hits);
+    for (const alias of fieldAliases) aliasOwners.set(alias, hit);
+  }
+  return { fields, aliasOwners };
 }
 
 // Look on this line and up to two more, stopping before the next rule.
