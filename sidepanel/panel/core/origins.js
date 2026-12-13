@@ -5,7 +5,7 @@ import { runKit, worldFor } from '../fill/kit.js';
 import { editScope } from '../scope.js';
 import { stopNoteFor } from '../report-model.js';
 import { aiFingerprint, persistAgentKeys } from './storage.js';
-import { aiRetiredSignatures, persistAiPending } from './pending.js';
+import { aiDecisionBlocks, aiRetiredSignatures, persistAiPending } from './pending.js';
 import { aiLiveFieldHash, aiOriginRecord, aiQuestionHash, snapshotHashMatches, aiSnapshotFields } from './snapshots.js';
 
 function aiActionCurrent(ctx, list) {
@@ -19,7 +19,7 @@ function aiCurrentAnswerPresent(frames, x) {
   const entries = (Array.isArray(frames) ? frames : []).flatMap(frame => aiSnapshotFields(frame)
     .map(field => ({ frame, field })));
   const origin = aiOriginRecord(x.origin);
-  if (x.originAmbiguous) return false;
+  if (x.originAmbiguous || (x.origin && !origin) || frames?.leftOut) return false;
   if (origin) {
     const matches = entries.filter(({ field }) => field.key === x.key
       && aiQuestionHash(field) === origin.questionHash);
@@ -35,36 +35,56 @@ function aiCurrentAnswerPresent(frames, x) {
     && matches.length === 1 && (!x.fieldHash || aiLiveFieldHash(matches[0].field) === x.fieldHash);
 }
 
-async function settleRejectedAi(page, changes, sender, tabId = state.tab?.id) {
-  if (!Number.isInteger(sender?.frameId) || typeof sender.documentId !== 'string') return false;
-  const tab = state.tab, intake = state.intake;
+// Callers supply only edits the recorder attributed to the agent, or a successful
+// guarded panel pick. A cleared field is still unanswered. A panel pick already read
+// the exact document and its questions before dispatch, including legacy holds.
+/**
+ * @param {string} page
+ * @param {{ key: string, label: string, after?: string, agent?: boolean }[]} changes
+ * @param {{ frameId?: number, documentId?: string, tab?: { id?: number, url?: string } }} sender
+ * @param {number} [tabId]
+ * @param {{ frameId: number, documentId?: string, result?: unknown }[] & { leftOut?: boolean }} [snapshot]
+ * @returns {Promise<boolean>}
+ */
+async function settleRejectedAi(page, changes, sender, tabId = state.tab?.id, snapshot = null) {
+  if (!Number.isInteger(sender?.frameId) || sender.frameId < 0
+    || typeof sender.documentId !== 'string' || !sender.documentId.trim()) return false;
+  const url = state.tab?.url, intake = state.intake, revision = state.intakeRevision;
+  if (state.tab?.id !== tabId || (sender.tab?.id != null && sender.tab.id !== tabId)
+    || (sender.tab?.url != null && sender.tab.url !== url) || (url && pageOf(url) !== page)) return false;
   const eligible = [...state.aiCache].filter(([sig, x]) => {
     const [cachedTab, cachedPage] = sig.split('\n');
-    return cachedTab === String(tabId) && cachedPage === page && x.done === 'auto' && !x.approved && !x.manual && !x.confirmed
-      && (!x.quoteHash || x.quoteHash === aiFingerprint(tab?.url));
+    return cachedTab === String(tabId) && cachedPage === page && aiDecisionBlocks(x)
+      && !x.originAmbiguous && changes.some(c => c.key === x.key)
+      && (!x.quoteHash || x.quoteHash === aiFingerprint(url));
   });
-  let fresh = null;
-  if (eligible.some(([, x]) => !x.origin && !x.originAmbiguous)) {
-    try { fresh = await runKit(tabId, tab.carrier, () => (globalThis.__raterKit?.decisionSnapshot() ?? null)); } catch { /* page navigating */ }
+  let fresh = snapshot;
+  if (!fresh && eligible.some(([, x]) => !x.origin)) {
+    try { fresh = await runKit(tabId, state.tab.carrier, () => (globalThis.__raterKit?.decisionSnapshot() ?? null)); } catch { /* page navigating */ }
   }
-  if (state.tab?.id !== tabId || state.tab?.url !== tab?.url || state.intake !== intake) return false;
+  if (state.tab?.id !== tabId || state.tab?.url !== url || state.intake !== intake || state.intakeRevision !== revision) return false;
   let changed = false;
   for (const [sig, x] of eligible) {
-    if (state.aiCache.get(sig) !== x || x.originAmbiguous) continue;
-    let questionHash = x.origin?.questionHash;
+    if (state.aiCache.get(sig) !== x || x.originAmbiguous || !aiDecisionBlocks(x)) continue;
+    const edits = changes.filter(c => c.key === x.key);
+    if (edits.length !== 1) continue;
+    const [edit] = edits;
+    if (typeof edit.label !== 'string' || !edit.label.trim() || edit.agent === false) continue;
+    if (('after' in edit || 'agent' in edit) && (typeof edit.after !== 'string' || !edit.after.trim())) continue;
+    const origin = aiOriginRecord(x.origin);
     if (x.origin) {
-      if (sender.frameId !== x.origin.frameId || sender.documentId !== x.origin.documentId) continue;
+      if (!origin || sender.frameId !== origin.frameId || sender.documentId !== origin.documentId
+        || aiQuestionHash(edit) !== origin.questionHash) continue;
     } else {
-      // An old record has no origin. A trusted edit must target the single live question with
-      // this key, in the sender's current document; another frame's copy cannot settle it.
-      const matches = (Array.isArray(fresh) ? fresh : []).flatMap(frame => aiSnapshotFields(frame)
+      // A partial read cannot establish that a legacy key is unique across frames.
+      if (!Array.isArray(fresh) || fresh.leftOut) continue;
+      const matches = fresh.flatMap(frame => aiSnapshotFields(frame)
         .filter(field => field.key === x.key).map(field => ({ frame, field })));
       if (matches.length !== 1 || matches[0].frame.frameId !== sender.frameId
-        || matches[0].frame.documentId !== sender.documentId) continue;
-      questionHash = aiQuestionHash(matches[0].field);
+        || matches[0].frame.documentId !== sender.documentId || matches[0].field.label !== edit.label
+        || (x.label && x.label !== edit.label)
+        || (!snapshot && edit.after !== undefined && matches[0].field.current !== edit.after)) continue;
     }
-    if (!changes.some(c => c?.key === x.key
-      && aiQuestionHash({ key: c.key, label: c.label }) === questionHash)) continue;
     x.manual = true;
     changed = true;
   }

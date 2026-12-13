@@ -4,6 +4,13 @@ import { aiDecisionBlocks } from '../core/pending.js';
 import { state } from '../core/state.js';
 import { aiFingerprint } from '../core/storage.js';
 import { runKit } from '../fill/kit.js';
+import { pageOf } from '../usage/watch.js';
+
+/** @param {{ tabId: number, page: string, tabUrl?: string }} ctx */
+function onAssistantPage(ctx) {
+  return state.tab?.id === ctx.tabId && pageOf(state.tab.url) === ctx.page
+    && (ctx.tabUrl === undefined || ctx.tabUrl === state.tab.url);
+}
 
 // AI selections on this tab's page that the agent hasn't approved or rejected yet. While there
 // are any, the page's Continue is never clicked automatically. Picks made before the agent
@@ -22,17 +29,19 @@ function pendingAi(tabId, page, url = state.tab?.url) {
 
 // A new fill clears the page's marks: put the purple back on the AI's answers on this page.
 async function remarkAi(ctx) {
+  if (!onAssistantPage(ctx)) return;
   const answered = [];
   const contextHash = aiFingerprint(assistContextKey(state.intake?.record, state.active, ctx.carrier?.id));
   for (const [sig, x] of state.aiCache) {
     const [t, p] = sig.split('\n');
-    if (t === String(ctx.tabId) && p === ctx.page && x.done && !x.rejected
+    if (t === String(ctx.tabId) && p === ctx.page && x.done && !x.rejected && !x.manual
+      && (!x.quoteHash || x.quoteHash === aiFingerprint(state.tab.url))
       && (x.contextKey === assistContextKey(state.intake?.record, state.active, ctx.carrier?.id) || x.contextHash === contextHash)) answered.push(x);
   }
   if (!answered.length) return;
   try {
     await runKit(ctx.tabId, ctx.carrier, (list) => list.forEach(([k, l, n]) => globalThis.__raterKit?.markKey(k, l, 'ai', n)),
-      [answered.map((x) => [x.key, x.label, x.done === 'auto' && !x.approved ? 'selected by the AI assistant: approve it in the side panel' : 'AI answer'])]);
+      [answered.map((x) => [x.key, x.label, aiDecisionBlocks(x) ? 'selected by the AI assistant: approve it in the side panel' : 'AI answer'])]);
   } catch { /* page navigating */ }
   await syncAiBanner(ctx);
 }
@@ -41,7 +50,7 @@ async function remarkAi(ctx) {
 // loaded again after the kit went in has none yet (the Luna mock, CI 2026-10-31): nothing is marked
 // there, as on this page's marks and the rejected pick's, and the page throws nothing.
 async function syncAiBanner(ctx) {
-  if (state.tab?.id !== ctx.tabId) return;
+  if (!onAssistantPage(ctx)) return;
   const lines = pendingAi(ctx.tabId, ctx.page).map((x) => `${x.label}: ${x.choice}`);
   try { await runKit(ctx.tabId, ctx.carrier, (l) => globalThis.__raterKit?.aiBanner(l), [lines]); } catch { /* page navigating */ }
 }

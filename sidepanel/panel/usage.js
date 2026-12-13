@@ -23,7 +23,7 @@ import { onQuotePage } from './coordinator/options.js';
 import { showStopPage, stopPageIsOurs } from './coordinator/stop.js';
 import { viewOf } from './coordinator/views.js';
 import { answeredOnPage, fillPage, unitArrival } from './fill.js';
-import { syncAiBanner } from './assistant.js';
+import { pendingAi, syncAiBanner } from './assistant.js';
 import { noteQuoteClick, quoteOwnerIssue } from './quote-owner.js';
 import { changeScopes, pageEditScopes, tabStep } from './scope.js';
 import { currentReportKey, stopNoteFor } from './report-model.js';
@@ -136,15 +136,30 @@ function onRecorderMessage(msg, sender, sendResponse) {
         state.agentKeys.set(scope, keys);
       }
       persistAgentKeys();
-      // What the agent answered is no longer left for them in step 3 (an answer cleared still is),
-      // and an answer the fill put in that they changed is theirs.
-      answeredOnPage(page, byAgent.filter((c) => c.after !== ''));
-      settleRejectedAi(page, byAgent, sender).then((released) => {
-        if (released && state.tab?.id === sender.tab?.id && pageOf(state.tab?.url) === page) {
-          syncAiBanner({ tabId: state.tab.id, page, carrier: state.tab.carrier });
-          scheduleAutoFill(page);
+      // An empty answer still belongs to the agent but resolves nothing. Ordinary rows
+      // update immediately. Check the ledger even before a card has mounted. A legacy
+      // decision can require a fresh snapshot before its row can be settled.
+      const answers = byAgent.filter(c => c.agent === true && typeof c.after === 'string' && c.after.trim());
+      const intake = state.intake, revision = state.intakeRevision, url = state.tab.url;
+      const report = state.reportFor;
+      const pending = state.aiCache?.size ? pendingAi(sender.tab.id, page) : [];
+      const held = new Set(pending.map(x => x.key));
+      answeredOnPage(page, answers.filter(c => !held.has(c.key)));
+      const review = answers.filter(c => held.has(c.key) && c.before !== c.after
+        && msg.changes.every(other => other === c || other.key !== c.key));
+      if (review.length) settleRejectedAi(page, review, sender).then((released) => {
+        if (!released || state.intake !== intake || state.intakeRevision !== revision
+          || state.tab?.id !== sender.tab?.id || state.tab?.url !== url || pageOf(url) !== page) return;
+        if (report === state.reportFor) {
+          const confirmed = review.filter(c => pending.some(x => x.key === c.key && x.manual));
+          answeredOnPage(page, confirmed);
         }
-      }).catch(() => {});
+        const dock = state.aiDocks.get(`${sender.tab.id}|${page}`);
+        if (dock?.refresh) dock.refresh();
+        else renderSteps();
+        syncAiBanner({ tabId: state.tab.id, page, carrier: state.tab.carrier });
+        scheduleAutoFill(page);
+      }).catch(err => logCrash(err));
       scheduleAutoFill(page);
     }
     sendResponse?.({ ok: true });

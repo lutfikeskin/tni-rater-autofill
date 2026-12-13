@@ -64,6 +64,13 @@ function rowClass(rec) {
 // "need you" at once, without a refill: its row says the answer is theirs.
 function settleRow(rec, how, undo = null, value = null) {
   rec.settled = how;
+  rec.pending = false;
+  if (how === 'answered' || how === 'picked') {
+    rec.aiCard = null;
+    rec.aiPick = null;
+    rec.aiAccept = null;
+    if (how === 'answered' && rec.now != null) rec.now = value;
+  }
   setHead(rec, { icon: '✓', value: value ?? (how === 'marked' ? 'Marked done' : 'Answered on the page'),
     tag: { kind: 'you', text: 'You', title: how === 'picked' ? 'Your answer, put in from the panel' : 'Your answer' } });
   rec.note = { text: how === 'answered' ? '✓ You answered it on the page.' : how === 'picked' ? '✓ Put in for you. No fill changes it now.'

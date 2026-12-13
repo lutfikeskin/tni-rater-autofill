@@ -1,4 +1,5 @@
 // Keep focus on a review item as it opens, closes or is settled.
+import { aiDecisionBlocks } from '../core/pending.js';
 import { state } from '../core/state.js';
 import { settleRow } from '../report-rows.js';
 import { flushSync } from 'react-dom';
@@ -17,6 +18,9 @@ export function rowFocus({ recount, showScreen, renderDock, renderSteps, scrollB
   // An item left for the agent that is settled now (settleRow): answered on the page ('answered'), put
   // in from its row ('picked', with what the page shows), or marked done ('marked', with `undo`).
   function settleNeed(rec, how, undo = null, value = null) {
+    // A key alone cannot identify the document of a pending AI choice. Only a
+    // verified correction or explicit review may take its controls off this row.
+    if (rec.ai && aiDecisionBlocks(rec.ai)) return;
     const node = rowNodes.get(rec);
     const focused = !!node?.contains(document.activeElement);
     settleRow(rec, how, undo, value);

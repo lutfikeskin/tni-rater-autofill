@@ -15,34 +15,41 @@ import { aiDecisionEvent } from './events.js';
 
 /**
  * @param {{
+ *   renderSteps: typeof import('../coordinator.js').renderSteps,
+ *   runPendingPage: typeof import('../coordinator.js').runPendingPage,
  *   scheduleAutoFill: typeof import('../coordinator.js').scheduleAutoFill,
  *   scheduleLayout: typeof import('../coordinator.js').scheduleLayout,
  *   resumeHeldFill: typeof import('../fill.js').resumeHeldFill
  * }} actions
  */
-export function guardedApproval({ scheduleAutoFill, scheduleLayout, resumeHeldFill }) {
+export function guardedApproval({ renderSteps, runPendingPage, scheduleAutoFill, scheduleLayout, resumeHeldFill }) {
   // Puts AI answers into the page through the fill engine, which checks the page kept each one.
   // decision: 'accepted' (the agent clicked Accept) or 'auto' (the auto-select setting).
   async function applyAi(list, ctx, decision) {
-    if (state.filling || state.closing) return false;
+    if (state.filling || state.closing || state.resetting || state.newQuoteFailed) return false;
     if (state.tab?.id !== ctx.tabId || pageOf(state.tab?.url) !== ctx.page) return false;
     if (ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id)) return false;
     if (ctx.run !== undefined && ctx.run !== state.aiRun) return false;
-    list = list.filter(x => ['radio', 'select', 'checkbox'].includes(x.controlKind) && !x.leave && !agentEdited(ctx.page, x.key) && (decision !== 'auto' || x.autoOk));
+    list = list.filter(x => !x.done && !x.dismissed && !x.manual && !x.leave
+      && ['radio', 'select', 'checkbox'].includes(x.controlKind)
+      && !agentEdited(ctx.page, x.key) && (decision !== 'auto' || x.autoOk));
     if (!list.length || !aiActionCurrent(ctx, list)) return false;
-    const isCurrent = () => aiActionCurrent(ctx, list)
+    const revision = state.intakeRevision;
+    const guardToken = crypto.randomUUID();
+    const held = () => state.fillingLock === guardToken;
+    const isCurrent = () => held() && !state.closing && !state.resetting && !state.newQuoteFailed
+      && revision === state.intakeRevision && aiActionCurrent(ctx, list)
       && ctx.contextKey === assistContextKey(state.intake?.record, state.active, ctx.carrier?.id)
       && (ctx.run === undefined || ctx.run === state.aiRun);
     const entries = [...state.aiCache].filter(([, x]) => list.includes(x));
     const editOrigin = { scope: usage.currentSession()?.intakeId, tabId: ctx.tabId,
       page: editScope(ctx.page, ctx.carrier), keys: state.agentKeys, epoch: state.agentKeysEpochs?.get(usage.currentSession()?.intakeId) ?? 0 };
     let dispatched = false, prepared = false, guarding = false;
-    const guardToken = crypto.randomUUID();
     state.fillingKind = 'ai';
     state.filling = true;
     state.fillingLock = guardToken;
-    await tellRecorder('pause', ctx.tabId);
     try {
+      await tellRecorder('pause', ctx.tabId);
       if (!isCurrent()) return false;
       // Watch every frame before the snapshot and pending-hold writes. An idle frame stays
       // guarded while another waits on its server, until the full apply finishes.
@@ -51,7 +58,7 @@ export function guardedApproval({ scheduleAutoFill, scheduleLayout, resumeHeldFi
       if (!isCurrent()) return false;
       const current = await runKit(ctx.tabId, ctx.carrier, () => (globalThis.__raterKit?.decisionSnapshot() ?? null));
       if (!isCurrent()) return false;
-      if (!snapshotsEqual(current, ctx.snapshots)) {
+      if (current.leftOut || !snapshotsEqual(current, ctx.snapshots)) {
         for (const x of list) x.error = 'the page changed; click Fill this page for fresh suggestions';
         return false;
       }
@@ -82,7 +89,12 @@ export function guardedApproval({ scheduleAutoFill, scheduleLayout, resumeHeldFi
         x.snapshotHash = snapshotFingerprint(current);
         x.done = 'auto';
       }
-      await persistAiPending();
+      try {
+        await persistAiPending({ strict: true });
+      } catch {
+        for (const x of list) x.error = 'could not save the review hold, so no answer was sent';
+        return false;
+      }
       if (!isCurrent()) return false;
       // One answer at a time lets an edit in any frame stop every answer still to come,
       // including later answers in the active frame.
@@ -103,21 +115,29 @@ export function guardedApproval({ scheduleAutoFill, scheduleLayout, resumeHeldFi
       for (let i = 0; i < answers.length; i++) {
         const a = answers[i];
         const interruption = await readEdits();
-        if (interruption || !isCurrent()) {
+        if (interruption || !isCurrent() || list[i].manual || agentEdited(ctx.page, a.key)) {
           results.push({ key: a.key, label: a.label, ok: false, reason: interruption
             ?? 'the intake or page context changed; request fresh suggestions' });
           continue;
         }
-        const frameId = aiSnapshotFieldMatches(current, list[i])[0].frame.frameId;
+        const { frameId, documentId } = aiSnapshotFieldMatches(current, list[i])[0].frame;
         const expected = startedFrames.has(frameId) ? null : ctx.snapshots.map(r => r.result);
         startedFrames.add(frameId);
         dispatched = true;
         // The carrier's stop steps go along: after a reload no fill has told this document about them.
         const answerFrames = await runKit(ctx.tabId, ctx.carrier, (a, snapshots, t, o) => globalThis.__raterKit?.answer(a, snapshots, t, o),
           [[a], expected, guardToken, { stopSteps: Object.keys(ctx.carrier.stopSteps ?? {}), ...(traced(ctx.tabId) ? { trace: true } : {}) }], [frameId]);
-        for (const frame of answerFrames) for (const item of frame.result ?? []) {
-          if (item && typeof item === 'object') results.push({ ...item, frameId: frame.frameId, documentId: frame.documentId });
-        }
+        // A missing or conflicting reply does not establish that the carrier left the
+        // field alone. Keep the pre-dispatch hold just as for a lost response.
+        const received = answerFrames.flatMap(f => (f.result ?? [])
+          .map(r => ({ ...r, frameId: f.frameId, documentId: f.documentId })));
+        const replies = received.filter(r => r.frameId === frameId && r.key === a.key && r.label === a.label);
+        const [reply] = replies;
+        // The kit explicitly refuses a guard token from a replaced document.
+        const refused = reply?.ok === false && reply.code === 'page.changed';
+        if (replies.length !== 1 || typeof reply.ok !== 'boolean'
+          || (reply.documentId !== documentId && !refused)) throw new Error('Unconfirmed answer');
+        results.push(...received.filter(item => item === reply || item.protected));
       }
       await readEdits('end');
       guarding = false;
@@ -166,7 +186,7 @@ export function guardedApproval({ scheduleAutoFill, scheduleLayout, resumeHeldFi
         x.snapshots = after;
         x.snapshotHash = snapshotFingerprint(after);
       }
-      if (sameContext) ctx.snapshots = after;
+      if (sameContext && isCurrent()) ctx.snapshots = after;
       return true;
     } catch (e) {
       // A transport failure after dispatch does not prove that no carrier field changed: keep any
@@ -213,17 +233,22 @@ export function guardedApproval({ scheduleAutoFill, scheduleLayout, resumeHeldFi
       }
       // Only while `filling` is still this apply's (as a fill's `finally`: an intake change may have
       // let go of it, stopFillFirst).
-      const held = () => state.fillingLock === guardToken;
-      if (held() || !state.filling) await tellRecorder('resume', ctx.tabId);
+      try {
+        if (held() || !state.filling) await tellRecorder('resume', ctx.tabId);
+      } catch { /* the recorder may have disappeared with the document */ }
+      const owner = held();
+      const follow = state.autoPending && isCurrent();
       if (held()) { state.fillingLock = null; state.filling = false; }
       // A page a hold kept back, whose hold lifted while the picks went in.
       resumeHeldFill();
-      // The recorder was paused while Luna's picks went in, so it won't report the questions they
-      // revealed or hid: ask for the page's layout, if that tab is still the one followed (a job
-      // is built from the followed tab, and checks the page).
-      if (dispatched && state.tab?.id === ctx.tabId) scheduleLayout(ctx.page, 'changed');
+      if (owner) {
+        if (typeof renderSteps === 'function') renderSteps();
+        if (state.pagePending && !state.filling) runPendingPage({ intake: ctx.intake, revision });
+        if (follow) scheduleAutoFill(ctx.page);
+        // The recorder was paused, so ask for the questions the picks revealed or hid.
+        if (dispatched && state.tab?.id === ctx.tabId) scheduleLayout(ctx.page, 'changed');
+      }
       if (prepared) await persistAiPending();
-      if (isCurrent() && state.autoPending) scheduleAutoFill(ctx.page);
     }
   }
 

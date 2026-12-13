@@ -57,7 +57,10 @@ function aiPendingRecord(sig, x, scope) {
   };
 }
 
-function persistAiPending() {
+// Only the write authorizing dispatch must reject. Cleanup and review callers wait for
+// the logged outcome, so a failed write never prevents the next save or a UI refresh.
+/** @param {{ strict?: boolean }} [options] @returns {Promise<void>} */
+function persistAiPending({ strict = false } = {}) {
   const task = aiPersistQueue.then(async () => {
     const scope = usage.currentSession()?.intakeId;
     const entries = [...state.aiCache.entries()];
@@ -71,7 +74,7 @@ function persistAiPending() {
     retired.forEach(sig => aiRetiredSignatures.delete(sig));
   });
   aiPersistQueue = task.catch((err) => persistFailed('save the AI answers waiting for you', err));
-  return task;
+  return strict ? task : aiPersistQueue;
 }
 
 async function restoreAiPending() {

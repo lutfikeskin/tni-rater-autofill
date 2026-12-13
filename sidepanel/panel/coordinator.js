@@ -94,6 +94,8 @@ const client = clientRecord({
 });
 const assistant = intakeAssistance(client);
 const applyAi = guardedApproval({
+  renderSteps,
+  runPendingPage,
   scheduleAutoFill, scheduleLayout, resumeHeldFill: () => manual.resumeHeldFill(),
 });
 const runAssist = pageAssistance({

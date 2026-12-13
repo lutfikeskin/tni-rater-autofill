@@ -76,6 +76,7 @@ export function manualFill({ openPdf, showScreen, fillProblem, fillTimeline, log
   });
   const agentAnswer = manualChoice({
     renderSteps,
+    runPendingPage,
     scheduleAutoFill,
     scheduleLayout,
     resumeHeldFill,

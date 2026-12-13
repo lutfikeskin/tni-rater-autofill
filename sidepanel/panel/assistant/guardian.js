@@ -14,7 +14,9 @@ import { agentEdited } from '../scope.js';
 // Active imperative React holder for the post-fill Semantic Guardian.
 // Tracked so each holder's React root is cleanly unmounted before replacement, when the intake
 // changes or is cleared (preventing cross-client persistence), or when a report is replaced.
+/** @type {ReturnType<typeof guardianHolder> | null} */
 let activeGuardianHolder = null;
+let latestAudit = 0;
 /** @type {Set<string>} */
 let guardianDismissed = new Set();
 
@@ -38,10 +40,18 @@ panelStore.subscribe((next, prev) => {
 // Never blocks Continue, never mutates carrier controls, stays silent when clean or on 501.
 async function runGuardian(frames, ctx, cfg, origin) {
   if (!cfg?.on || !cfg?.decisionsReady || !ctx?.intake?.record) return;
+  const audit = ++latestAudit;
+  const report = state.reportFor;
+  const revision = state.intakeRevision;
+  const settings = state.aiSettingsRun;
   const record = ctx.intake.record;
   const active = { ...state.active };
-  const isStale = () => !aiActionCurrent(ctx, [])
+  const isStale = () => audit !== latestAudit || report !== state.reportFor
+    || revision !== state.intakeRevision || settings !== state.aiSettingsRun || !aiActionCurrent(ctx, [])
     || ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id);
+  if (isStale()) return;
+  // A new clean review will have no card callback to retire an older warning.
+  clearGuardianHolder();
   let snapshots = [];
   try {
     const snap = await runKit(ctx.tabId, ctx.carrier, () => (globalThis.__raterKit?.decisionSnapshot() ?? null));
