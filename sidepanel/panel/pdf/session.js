@@ -4,6 +4,10 @@ import { inExtension } from '../env.js';
 import { state } from '../core/state.js';
 import { store } from '../core/storage.js';
 
+// Only a panel changing its quote needs this transient barrier. It never goes
+// into the intake or the stored session.
+/** @typedef {typeof state & { interruptNewQuote?: () => Promise<void> }} IntakeChanges */
+
 // Kept in session storage beside the intake (cleared when Chrome closes, or by Clear this client),
 // so a reopened panel can still show it. That storage holds 10 MB in all: a larger PDF is shown
 // only until the panel closes.
@@ -46,8 +50,9 @@ async function forgetPdf() {
 
 async function intakePdfBytes() {
   if (state.pdfBytes) return state.pdfBytes;
-  const kept = state.intake?.pdfKept ? await store.get(PDF_KEY) : null;
-  if (!kept) return null;
+  const intake = state.intake;
+  const kept = intake?.pdfKept ? await store.get(PDF_KEY) : null;
+  if (!kept || state.intake !== intake) return null;
   const text = atob(kept);
   const bytes = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);

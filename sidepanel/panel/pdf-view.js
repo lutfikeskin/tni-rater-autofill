@@ -1,8 +1,10 @@
 // Confirm file actions and manage the reset that protects a quote change.
+/** @import { IntakeChanges } from './pdf/session.js' */
 import { flushSync } from 'react-dom';
 import * as usage from '../usage-log.js';
 import { inExtension } from './env.js';
 import { $, clearAgentKeys, FILLS_HELD_NOTE, holdFills, persistAiPending, releaseFills, state, store, clearKeptWork, forgetJournals } from './core.js';
+import { loadFile as defaultLoadFile } from './intake.js';
 import { logProfile, profileTimer } from './intake/profile.js';
 import { render } from './record.js';
 import { flushPendingTextChanges } from './usage.js';
@@ -25,14 +27,14 @@ function askFile(what, text, yes, from = what === 'replace' ? 'replace' : what =
   $('file-confirm-no').focus();
 }
 
-// Intake owns file loading. New quote requests it again after releasing the reset hold.
+// A caller may override the reload, but a standalone panel always has the intake loader.
 /** @typedef {(file: File, options: { reset: true }) => Promise<void>} ReloadIntake */
 /** @type {ReloadIntake} */
-let loadFile;
+let loadFile = defaultLoadFile;
 
 /** @param {ReloadIntake} reload */
 export function onQuoteReload(reload) {
-  loadFile = reload;
+  loadFile = typeof reload === 'function' ? reload : defaultLoadFile;
 }
 
 // New quote with this intake (the restart button by the client's name): the agent quotes the same
@@ -45,16 +47,34 @@ export function onQuoteReload(reload) {
 // first, then the stored ones, so nothing saving the panel's meanwhile (an edit on the page, a unit
 // arrival) writes the old quote's back (the review of PR #170). No fill starts while it is under way
 // (`resetting`: fillPage, autoFill).
+/** @returns {Promise<void>} */
 async function newQuote() {
-  if (!state.intake) return;
+  const intake = state.intake;
+  if (!intake || state.resetting) return;
   if (state.filling) { clientNote('Wait for the answers going in to finish, then start the new quote.'); return; }
+  const scope = usage.currentSession()?.intakeId;
+  // Clear or a validated replacement can interrupt the PDF read and page cleanup.
+  // Once records start going, those changes wait for this reset's writes.
+  /** @type {IntakeChanges} */
+  const changes = state;
+  /** @type {() => void} */
+  let interrupt;
+  /** @type {() => void} */
+  let finish;
+  /** @type {Promise<void>} */
+  const interrupted = new Promise((resolve) => { interrupt = resolve; });
+  /** @type {Promise<void>} */
+  const done = new Promise((resolve) => { finish = resolve; });
+  changes.interruptNewQuote = () => { interrupt(); return done; };
   state.resetDepth = (state.resetDepth ?? 0) + 1;
   state.resetting = true;
+  const current = () => state.resetDepth === 1 && state.intake === intake && usage.currentSession()?.intakeId === scope;
   try {
     flushPendingTextChanges();
-    const bytes = await intakePdfBytes();
+    const bytes = await Promise.race([intakePdfBytes(), interrupted]);
+    if (!current()) return;
     if (!bytes) { clientNote('The PDF isn’t kept here: load it again with Change file to start a new quote.'); return; }
-    const scope = usage.currentSession()?.intakeId;
+    const file = new File([bytes], intake.fileName || 'intake.pdf', { type: 'application/pdf' });
     // Held first (holdFills): should the records go only in part, or the panel close meanwhile, this
     // intake fills nothing until a New quote for it finishes. Not saved: nothing is let go, and the
     // quote on screen keeps its records (CodeRabbit on PR #395).
@@ -63,7 +83,21 @@ async function newQuote() {
       render();
       return;
     }
-    if (inExtension && state.tab?.carrier) await runKit(state.tab.id, state.tab.carrier, () => globalThis.__raterKit?.clear?.()).catch(() => {});
+    if (current() && inExtension && state.tab?.carrier) {
+      // Marks are best effort. A blocked frame must neither hold this intake
+      // forever nor clear a later quote's marks when its script finally runs.
+      const wait = 4000;
+      const clear = runKit(state.tab.id, state.tab.carrier,
+        (/** @type {number} */ until) => Date.now() < until ? globalThis.__raterKit?.clear?.() : 0, [Date.now() + wait]).catch(() => {});
+      const timer = typeof setTimeout === 'function' ? setTimeout(interrupt, wait) : null;
+      try { await Promise.race([clear, interrupted]); }
+      finally { if (timer != null) clearTimeout(timer); }
+    }
+    if (!current()) {
+      // No records went. Preserve a pre-existing hold from a failed restart.
+      if (!state.newQuoteFailed) await releaseFills(scope);
+      return;
+    }
     state.tabSessions.clear();
     state.staleFills = [];
     state.cards = { ...state.cards, stale: null };
@@ -86,26 +120,31 @@ async function newQuote() {
       throw err;
     }
     await releaseFills(scope);
-    state.intake.ntlAdded = false;
-    await loadFile(new File([bytes], state.intake.fileName || 'intake.pdf', { type: 'application/pdf' }), { reset: true });
+    if (!current()) return;
+    intake.ntlAdded = false;
+    await loadFile(file, { reset: true });
   } finally {
+    delete changes.interruptNewQuote;
     state.resetDepth -= 1;
     state.resetting = state.resetDepth > 0;
+    finish();
+    if (!state.resetting) refreshDefaults();
   }
 }
 
+/** @returns {Promise<void>} */
 async function clearClient() {
   const scope = usage.currentSession()?.intakeId;
-  // A fill running on any tab is stopped first and waited for (stopFillFirst), and none starts
-  // until the client is gone (`resetting`, held with any other change under way: `resetDepth`).
+  // Hold fills across every overlapping change until this client is gone.
   state.resetDepth = (state.resetDepth ?? 0) + 1;
   state.resetting = true;
   try {
+    const interrupt = /** @type {IntakeChanges} */ (state).interruptNewQuote;
+    if (interrupt) await interrupt();
     await stopFillFirst();
     flushPendingTextChanges();
-    // A recording ends with its client, saved as it is.
     if (state.recording) await stopRecording('The client was cleared, so the recording stopped.');
-    // Flush again in case a tick arrived during stopRecording's wait, before intake_closed and session clear.
+    // Include any tick during stopRecording.
     flushPendingTextChanges();
     if (profileTimer) logProfile();
     usage.log({ type: 'intake_closed', reason: 'cleared' });

@@ -27,18 +27,15 @@ import { stopRecording } from './dev-recording.js';
 import { ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, reviewIntake } from './assistant.js';
 import { uploadNow } from './usage-panel.js';
 import { clientNote, workSaid } from './pdf/messages.js';
-import { keepPdf, onQuoteReload } from './pdf-view.js';
+import { keepPdf } from './pdf/session.js';
 import { quoteStarting, refreshDefaults } from './agent-defaults/store.js';
 import { settleQuoteEntries } from './quote-owner.js';
 
 // ---------------------------------------------------------------------------------------------
 // Loading the intake PDF
 
-// Both a file selection here and a session restored in sidepanel.js load this module
-// before a quote can restart. Use the same loader for the saved PDF in either case.
-onQuoteReload(loadFile);
-
 // `reset`: the same intake loaded again for a new quote (newQuote), not a file the agent chose.
+/** @param {File} file @param {{ reset?: boolean }} [options] @returns {Promise<void>} */
 async function loadFile(file, { reset = false } = {}) {
   $('load-error').hidden = true;
   if (!file || !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
@@ -71,6 +68,10 @@ async function loadFile(file, { reset = false } = {}) {
   state.resetDepth = (state.resetDepth ?? 0) + 1;
   state.resetting = true;
   try {
+    // New quote's own reload already owns the reset. A file the agent chose
+    // takes precedence once validated, without racing the reset's writes.
+    const interrupt = /** @type {import('./pdf/session.js').IntakeChanges} */ (state).interruptNewQuote;
+    if (!reset && interrupt) await interrupt();
     await stopFillFirst();
     flushPendingTextChanges();
     // The same PDF again (to see it in the panel again, or by mistake): the agent's work on it stays.
