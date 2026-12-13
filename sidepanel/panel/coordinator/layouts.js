@@ -18,10 +18,9 @@ import { premiumsSeen } from './premium.js';
  * @param {{
  *   showStateNote: () => void,
  *   renderSite: () => void,
- *   afterFill: typeof import('../fill.js').afterFill,
  * }} actions
  */
-export function quoteLayouts({ showStateNote, renderSite, afterFill }) {
+export function quoteLayouts({ showStateNote, renderSite }) {
   // Each page's question layout (ids, question text, options, which choice is picked; no typed
   // text) goes into the usage log whenever it differs from the last one logged for that page, so
   // layouts for every state and product collect themselves as agents quote, and a follow-up
@@ -235,9 +234,9 @@ export function quoteLayouts({ showStateNote, renderSite, afterFill }) {
     const live = () => state.layoutPending === job && jobCurrent(job);
     const drop = () => { job.done = true; if (state.layoutPending === job) state.layoutPending = null; };
     const reason = () => [...job.reasons].sort().join('+');
-    const afterFill = () => { state.layoutTimer = setTimeout(() => layoutWhenQuiet(job, tries), LAYOUT_DELAY_MS); };
+    const retryWhenIdle = () => { state.layoutTimer = setTimeout(() => layoutWhenQuiet(job, tries), LAYOUT_DELAY_MS); };
     if (!live()) return drop();
-    if (state.filling) return afterFill();
+    if (state.filling) return retryWhenIdle();
     let busy;
     try {
       busy = (await runKit(job.tabId, job.carrier, () => globalThis.__raterKit?.busy())).some((r) => r.result);
@@ -247,7 +246,7 @@ export function quoteLayouts({ showStateNote, renderSite, afterFill }) {
       return drop();
     }
     if (!live()) return drop();
-    if (state.filling) return afterFill();
+    if (state.filling) return retryWhenIdle();
     if (busy) {
       // Still loading (an answer's server round trip): look again shortly, a few times at most.
       // A page still busy after that (about eight seconds in all) is counted like one that couldn't

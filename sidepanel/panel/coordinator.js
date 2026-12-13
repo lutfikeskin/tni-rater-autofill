@@ -74,7 +74,7 @@ const { renderSite, showOwnerNote, showStateNote, noteQuoteState, seedQuoteState
   openPdf: (target) => client.openPdf(target),
 });
 const { cancelLayouts, holdLayouts, recordLayout, scheduleLayout, intakeEdited } = quoteLayouts({
-  showStateNote, renderSite, afterFill: (...args) => manual.afterFill(...args),
+  showStateNote, renderSite,
 });
 const { scheduleAutoFill, runPendingPage } = fillQueue({ autoFill, fillPage: (options) => manual.fillPage(options) });
 const rememberFill = fillResults({ scheduleAutoFill, noteQuoteState });
