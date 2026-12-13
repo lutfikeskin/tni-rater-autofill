@@ -1,7 +1,8 @@
 export const DECISIONS_MODEL = 'gpt-6-luna';
 export const DECISIONS_API_URL = 'https://api.openai.com/v1/decisions';
 export const DECISIONS_POLICY_VERSION = 'openai-decisions-v1';
-export const TIMEOUT_MS = 30_000;
+// Allow 10 s beyond the proxy's 35 s (server/service/requests.mjs) for its response or 504.
+export const TIMEOUT_MS = 45_000;
 export const MAX_QUESTIONS = 400;
 export const MAX_CHOICE_OPTIONS = 255;
 export const MAX_REQUEST_CHARS = 220_000;

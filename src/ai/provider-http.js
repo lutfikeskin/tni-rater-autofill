@@ -17,15 +17,43 @@ export function destination(url, apiKey, proxy) {
 }
 
 /**
+ * Cancel the built-in timer on abort. An injected sleep may not support cancellation,
+ * so stop waiting for it and handle its eventual resolution or rejection.
+ * @param {number} ms
+ * @param {AbortSignal} signal
+ * @param {(ms: number) => Promise<void>} [sleep]
+ * @returns {Promise<void>}
+ */
+async function waitForRetry(ms, signal, sleep) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  /** @type {() => void} */
+  let onAbort;
+  try {
+    await new Promise((resolve, reject) => {
+      onAbort = () => reject(networkFailure(signal));
+      if (signal.aborted) return onAbort();
+      signal.addEventListener('abort', onAbort, { once: true });
+      if (sleep) sleep(ms).then(resolve, reject);
+      else timer = setTimeout(resolve, ms);
+    });
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/**
  * A provider call shares a single deadline across the initial request and both retries.
  * @param {{url:string,token?:string}} via
  * @param {string} wire
  * @param {AbortSignal} signal
  * @param {typeof fetch} fetchImpl
- * @param {(ms:number)=>Promise<void>} sleep
+ * @param {(ms: number) => Promise<void>} [sleep]
  */
 export async function postWithRetry(via, wire, signal, fetchImpl, sleep) {
   for (let attempt = 0; attempt < 3; attempt++) {
+    if (signal.aborted) throw networkFailure(signal);
     const res = await fetchImpl(via.url, {
       method: 'POST',
       headers: {
@@ -37,11 +65,10 @@ export async function postWithRetry(via, wire, signal, fetchImpl, sleep) {
     });
     if (attempt === 2 || ![429, 500, 502, 503].includes(res.status)) return res;
     const header = res.headers?.get('retry-after');
-    const seconds = header == null ? NaN : Number(header);
+    const seconds = header?.trim() ? Number(header) : NaN;
     const delay = Number.isFinite(seconds) ? seconds * 1000 : 500 * 2 ** attempt;
     if (delay > 5000) throw new AssistError(busy);
-    await sleep(Math.max(250, delay));
-    if (signal.aborted) throw new Error('timeout');
+    await waitForRetry(Math.max(250, delay), signal, sleep);
   }
   throw new AssistError(busy);
 }
@@ -78,6 +105,7 @@ export function failureMessage(status, direct, api) {
   return fallback;
 }
 
+/** @param {AbortSignal} signal */
 export function networkFailure(signal) {
   return new AssistError(signal.aborted ? timeout : unreachable);
 }

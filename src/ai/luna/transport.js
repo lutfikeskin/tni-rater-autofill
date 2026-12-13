@@ -20,22 +20,33 @@ export class OldServerLimit extends AssistError {}
 
 // The agent's own key goes straight to OpenAI; without one, TNI's server (`proxy`: its /v1/luna and
 // upload token) adds TNI's key and passes the same request on (server/index.mjs).
+/**
+ * @param {{
+ *   apiKey?: string,
+ *   proxy?: { url: string, token?: string } | null,
+ *   body: ReturnType<typeof import('./request.js').request>,
+ *   fetchImpl?: typeof globalThis.fetch,
+ *   timeoutMs?: number,
+ *   sleep?: (ms: number) => Promise<void>
+ * }} params
+ */
 export async function callModel({
   apiKey,
   proxy = null,
   body,
   fetchImpl = globalThis.fetch,
   timeoutMs = TIMEOUT_MS,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep,
 }) {
   const via = destination(API_URL, apiKey, proxy);
-  const abort = new AbortController(),
-    timer = setTimeout(() => abort.abort(), timeoutMs);
-  const wire = JSON.stringify(body),
-    overOldServer = !apiKey && wire.length > OLD_SERVER_CHARS;
-  // Only over the old server's body limit (twice its bound, in bytes) can it cut the connection.
-  const overOldBody = overOldServer && new TextEncoder().encode(wire).length > 2 * OLD_SERVER_CHARS;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
+  let overOldBody = false;
   try {
+    const wire = JSON.stringify(body);
+    const overOldServer = !apiKey && wire.length > OLD_SERVER_CHARS;
+    // Only over the old server's body limit (twice its bound, in bytes) can it cut the connection.
+    overOldBody = overOldServer && new TextEncoder().encode(wire).length > 2 * OLD_SERVER_CHARS;
     const res = await postWithRetry(via, wire, abort.signal, fetchImpl, sleep);
     // The server's own refusal of the size (its error text, never OpenAI's: that comes back as a status).
     if (

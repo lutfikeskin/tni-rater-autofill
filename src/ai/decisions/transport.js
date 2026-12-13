@@ -61,14 +61,13 @@ export async function callDecisions({
   body,
   fetchImpl = globalThis.fetch,
   timeoutMs = TIMEOUT_MS,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep,
 }) {
   const { url, token } = destination(DECISIONS_API_URL, apiKey, proxy);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
-  const wire = JSON.stringify(body);
-
   try {
+    const wire = JSON.stringify(body);
     const res = await postWithRetry({ url, token }, wire, abort.signal, fetchImpl, sleep);
     if (!res.ok) {
       if (!apiKey && (res.status === 501 || res.status === 404)) unavailableProxies.add(url);

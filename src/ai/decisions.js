@@ -81,7 +81,7 @@ function decisionsCapture(capture, carrier, promptHash) {
           typeof a?.probability === 'number' ? a.probability : null;
         answer = {
           decisions: Object.fromEntries(
-            batch.map((x) => {
+            batch.map((x, i) => {
               const pick = got.get(`${x.id}__pick`);
               const rules = built.ruleChunks
                 .map((/** @type {any} */ c) => got.get(`${x.id}${c.suffix}`)?.choice)
@@ -90,7 +90,8 @@ function decisionsCapture(capture, carrier, promptHash) {
                 x.id,
                 {
                   option: typeof pick?.choice === 'string' ? pick.choice : null,
-                  probability: p(pick),
+                  // The parser keeps validated picks in batch order, including withheld ones.
+                  probability: parsed?.[i]?.probability ?? null,
                   confidence: typeof pick?.confidence === 'number' ? pick.confidence : null,
                   sufficient: p(got.get(`${x.id}__sufficient`)),
                   conflict: p(got.get(`${x.id}__conflict`)),
