@@ -110,8 +110,14 @@ export function thirdPartyNotices(root, names) {
   return `TNI Rater Autofill carries the following third-party software, under these licences.\n\n${parts.join('\n\n')}`;
 }
 
+// Offline evaluation must travel with src for the standalone CLI, never with Chrome.
+const EVALUATION = 'src/ai/evaluation';
+export const offlineEvaluation = (file) => file === EVALUATION || file.startsWith(EVALUATION + '/');
+
 // Changes to the builders affect the contents even if every input is clean.
-const BUILD_INPUTS = [
+export const PACKAGE_INPUTS = [
+  ...PACKAGED,
+  `:(exclude)${EVALUATION}`,
   'vite.config.js',
   'package.json',
   'package-lock.json',
@@ -129,7 +135,7 @@ export function packagedCommit(root) {
   try {
     const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     const sha = git('rev-parse', '--short=10', 'HEAD');
-    return git('status', '--porcelain', '--', ...PACKAGED, ...BUILD_INPUTS) ? `${sha}+dirty` : sha;
+    return git('status', '--porcelain', '--', ...PACKAGE_INPUTS) ? `${sha}+dirty` : sha;
   } catch {
     return null;
   }

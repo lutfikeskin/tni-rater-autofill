@@ -73,15 +73,14 @@ if (!fs.existsSync(manifest) || !fs.existsSync(bundle)) {
   const version = JSON.parse(fs.readFileSync(manifest, 'utf8')).version;
   const stamp = /PROVENANCE = \{\s*channel: "(\w+)",\s*commit: (?:"([^"]+)"|null)/.exec(fs.readFileSync(bundle, 'utf8'));
   const commit = stamp?.[2] ?? null;
-  const { PACKAGED } = await import(pathToFileURL(path.join(root, 'scripts', 'lib', 'package.mjs')).href);
-  const inputs = [...PACKAGED, 'vite.config.js', 'package.json', 'package-lock.json'];
+  const { PACKAGE_INPUTS } = await import(pathToFileURL(path.join(root, 'scripts', 'lib', 'package.mjs')).href);
   let stale = '';
   if (!commit) stale = 'it names no commit';
   else if (commit.endsWith('+dirty')) stale = `it was built from uncommitted changes on ${commit.slice(0, -6)}`;
   else {
     try {
-      if (git('diff', '--name-only', commit, 'HEAD', '--', ...inputs)) stale = `the packaged files changed since ${commit}`;
-      else if (git('status', '--porcelain', '--', ...inputs)) stale = 'the packaged files have uncommitted changes';
+      if (git('diff', '--name-only', commit, 'HEAD', '--', ...PACKAGE_INPUTS)) stale = `the packaged files changed since ${commit}`;
+      else if (git('status', '--porcelain', '--', ...PACKAGE_INPUTS)) stale = 'the packaged files have uncommitted changes';
     } catch {
       stale = `commit ${commit} is not in this checkout`;
     }

@@ -18,8 +18,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as buildPanel } from 'vite';
-import { zipDirectory } from './lib/zip.mjs';
-import { STAMPED, buildId, stampBuild, devManifest, storeManifest, bundledPanelFile, kitSourceFile, PACKAGED, packagedCommit, zipName, mapsZipName, withoutMapUrl, noticesPlugin, packageOf, thirdPartyNotices, NOTICES_FILE } from './lib/package.mjs';
+import { checkInjections, zipDirectory } from './lib/zip.mjs';
+import { STAMPED, buildId, stampBuild, devManifest, storeManifest, bundledPanelFile, kitSourceFile, offlineEvaluation, PACKAGED, packagedCommit, zipName, mapsZipName, withoutMapUrl, noticesPlugin, packageOf, thirdPartyNotices, NOTICES_FILE } from './lib/package.mjs';
 import { buildKit, KIT_OUTPUT } from './lib/kit.mjs';
 import { buildInjection, RECORDER, TRACE } from './lib/injected.mjs';
 
@@ -45,16 +45,19 @@ const copy = async (to, channel) => {
   fs.rmSync(to, { recursive: true, force: true });
   const keep = (src) => {
     const file = path.relative(root, src).split(path.sep).join('/');
-    return !src.endsWith('.DS_Store') && !bundledPanelFile(file) && !kitSourceFile(file)
+    return !src.endsWith('.DS_Store') && !bundledPanelFile(file) && !kitSourceFile(file) && !offlineEvaluation(file)
       && file !== 'src/content/recorder' && file !== 'src/content/trace';
   };
   for (const p of INCLUDE) fs.cpSync(path.join(root, p), path.join(to, p), { recursive: true, filter: keep });
   const build = buildId([...STAMPED.map((f) => fs.readFileSync(path.join(root, f), 'utf8')), kit.code]);
   for (const f of STAMPED) fs.writeFileSync(path.join(to, f), stampBuild(fs.readFileSync(path.join(to, f), 'utf8'), build));
-  fs.writeFileSync(path.join(to, KIT_OUTPUT), stampBuild(channel === 'store' ? withoutMapUrl(kit.code) : kit.code, build));
-  fs.writeFileSync(path.join(to, `${KIT_OUTPUT}.map`), kit.map);
-  for (const [name, script] of Object.entries({ [RECORDER]: recorder, [TRACE]: trace })) {
-    fs.writeFileSync(path.join(to, name), channel === 'store' ? withoutMapUrl(script.code) : script.code);
+  const injections = {
+    [KIT_OUTPUT]: stampBuild(channel === 'store' ? withoutMapUrl(kit.code) : kit.code, build),
+    [RECORDER]: channel === 'store' ? withoutMapUrl(recorder.code) : recorder.code,
+    [TRACE]: channel === 'store' ? withoutMapUrl(trace.code) : trace.code,
+  };
+  for (const [name, script] of Object.entries({ [KIT_OUTPUT]: kit, [RECORDER]: recorder, [TRACE]: trace })) {
+    fs.writeFileSync(path.join(to, name), injections[name]);
     fs.writeFileSync(path.join(to, name + '.map'), script.map);
   }
   // The panel, bundled (vite.config.js), stamped with which copy logs the usage events (the build's
@@ -68,6 +71,7 @@ const copy = async (to, channel) => {
     plugins: [noticesPlugin(found)],
   });
   fs.writeFileSync(path.join(to, NOTICES_FILE), thirdPartyNotices(root, [...found]));
+  return injections;
 };
 
 // Moves the source maps out of a copy into their own folder, at the same paths.
@@ -93,11 +97,12 @@ fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.rmSync(out, { force: true });
 fs.rmSync(maps, { force: true });
 fs.rmSync(stageMaps, { recursive: true, force: true });
-await copy(stage, 'store');
+const storeScripts = await copy(stage, 'store');
 // Without the developer copy's shortcuts (storeManifest).
 fs.writeFileSync(path.join(stage, 'manifest.json'), `${JSON.stringify(storeManifest(manifest), null, 2)}\n`);
 moveMaps(stage, stageMaps);
 fs.writeFileSync(out, zipDirectory(stage));
+checkInjections(fs.readFileSync(out), storeScripts);
 fs.writeFileSync(maps, zipDirectory(stageMaps));
 fs.rmSync(stage, { recursive: true, force: true });
 fs.rmSync(stageMaps, { recursive: true, force: true });
