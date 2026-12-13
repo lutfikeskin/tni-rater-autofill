@@ -35,10 +35,19 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const OUT = path.join(root, 'test/fixtures/geico/quote.html');
 // ---------------------------------------------------------------------------------------------------
 // 4. Build.
+/** @param {string[]} args @returns {string | null} */
 function locateRaw(args) {
   const i = args.indexOf('--from');
-  const tries = i >= 0 ? [path.resolve(args[i + 1])] : [path.join(root, 'layouts/geico')];
-  if (i < 0) {
+  const tries = [];
+  if (i >= 0) {
+    const from = args[i + 1];
+    if (!from?.trim() || from.startsWith('--')) {
+      console.error('--from requires a directory.');
+      process.exit(2);
+    }
+    tries.push(path.resolve(from));
+  } else {
+    tries.push(path.join(root, 'layouts/geico'));
     // A git worktree has no ignored folders of its own: try the main checkout's layouts/.
     try {
       const common = execFileSync(

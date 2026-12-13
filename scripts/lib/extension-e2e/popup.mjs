@@ -6,13 +6,14 @@ import { fillAgain, quiet, sleep } from './wait.mjs';
  * @param {import('playwright').Page} panel
  * @param {import('playwright').Page} mock
  * @param {import('playwright').Worker} sw
+ * @param {(page: import('playwright').Page) => Promise<unknown>} onAmwins
+ * @returns {Promise<boolean>}
  */
 export async function checkPopup(ctx, panel, mock, sw, onAmwins) {
   // Pop out: the panel in a window of its own follows the quote's tab (the browser window the agent
   // last used) and fills it, and the copy that was open gives way, so one copy fills at a time.
   // Back to the side panel opens Chrome's side panel and closes the window; a window popped out
   // again closes that side panel. Nothing is declared or submitted.
-  let poppedOk = false;
   const panelPages = () => ctx.pages().filter((p) => p.url().includes('/sidepanel/sidepanel.html'));
   // Chrome's side panel isn't a page Playwright shows: the extension's own count of them.
   const sidePanels = () =>
@@ -91,7 +92,7 @@ export async function checkPopup(ctx, panel, mock, sw, onAmwins) {
         animations: 'disabled',
       });
     }
-    poppedOk =
+    const poppedOk =
       restoredOk &&
       panelPages().length === 1 &&
       panelPages()[0] === popup &&
@@ -119,13 +120,12 @@ export async function checkPopup(ctx, panel, mock, sw, onAmwins) {
       declared: /** @type {HTMLInputElement} */ (document.querySelector('#accept'))?.checked,
     }));
     console.log('Back to the side panel:', JSON.stringify({ dockedOk, gaveWayOk, ...still }));
-    poppedOk &&= dockedOk && gaveWayOk && !still.submitted && !still.declared;
+    if (poppedOk && dockedOk && gaveWayOk && !still.submitted && !still.declared) return true;
   } catch (error) {
     console.log('POP OUT:', error.message);
   }
-  if (!poppedOk)
-    console.log(
-      'POP OUT: the panel in its own window did not replace the open one, show the earlier steps’ reports, follow the quote tab and fill it, go back to the side panel, or give way to a new window, or something was declared or submitted.',
-    );
-  return poppedOk;
+  console.log(
+    'POP OUT: the panel in its own window did not replace the open one, show the earlier steps’ reports, follow the quote tab and fill it, go back to the side panel, or give way to a new window, or something was declared or submitted.',
+  );
+  return false;
 }

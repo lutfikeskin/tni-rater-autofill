@@ -259,11 +259,16 @@ export function replayCall(store) {
   };
 }
 
+/** @param {string[]} args @param {string} flag @returns {string | null} */
 function valueAfter(args, flag) {
   const index = args.indexOf(flag);
-  return index >= 0 ? args[index + 1] : null;
+  if (index < 0) return null;
+  const value = args[index + 1];
+  if (!value?.trim() || value.startsWith('--')) fail(`${flag} requires a file path.`);
+  return value;
 }
 
+/** @param {string[]} args */
 export function parseArgs(args) {
   const live = args.includes('--live');
   const scorePath = valueAfter(args, '--score');
@@ -273,8 +278,8 @@ export function parseArgs(args) {
   const namesPath = valueAfter(args, '--names-cases') ?? DEFAULT_NAMES_PATH;
   const outPath = valueAfter(args, '--out');
   const responsesPath = valueAfter(args, '--responses');
-  const hasProvider = args.includes('--provider');
-  const provider = hasProvider ? valueAfter(args, '--provider') : 'luna';
+  const providerIndex = args.indexOf('--provider');
+  const provider = providerIndex < 0 ? 'luna' : args[providerIndex + 1];
   if (!PROVIDERS.includes(provider))
     fail(`Unsupported --provider "${provider ?? ''}"; choose luna, decisions, or both.`);
   if ([live, Boolean(scorePath), Boolean(replayPath)].filter(Boolean).length !== 1)

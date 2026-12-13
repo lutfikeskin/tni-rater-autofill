@@ -165,6 +165,17 @@
     tabs,
     windows,
     scripting,
+    permissions: {
+      onAdded: event(),
+      onRemoved: event(),
+      // The preview has no site-access controls. The panel queries exact manifest patterns.
+      /** @param {chrome.permissions.Permissions} requested */
+      async contains({ origins = [], permissions = [] }) {
+        const manifest = runtime.getManifest();
+        return origins.every((origin) => manifest.host_permissions?.includes(origin))
+          && permissions.every((name) => manifest.permissions?.includes(name));
+      },
+    },
     storage: { local: area('local'), session: area('session'), onChanged: event() },
     sidePanel: { open: noop, close: noop, setPanelBehavior: noop },
   };

@@ -9,6 +9,8 @@ import { idlePanel } from './wait.mjs';
 // that copy is the unit tests' (test/sidepanel-safety.test.mjs).
 /**
  * @param {import('playwright').Page} panel
+ * @param {boolean} RECORDS
+ * @returns {Promise<boolean>}
  */
 export async function startFill(panel, RECORDS) {
   if (RECORDS) {
@@ -24,9 +26,11 @@ export async function startFill(panel, RECORDS) {
   if (RECORDS) {
     try {
       await idlePanel(panel, 30000);
-      const saved = panel.waitForEvent('download', { timeout: 15000 });
-      await panel.click('#devrec-pill-stop');
-      const zip = unzipSync(fs.readFileSync(await (await saved).path()));
+      const [saved] = await Promise.all([
+        panel.waitForEvent('download', { timeout: 15000 }),
+        panel.click('#devrec-pill-stop'),
+      ]);
+      const zip = unzipSync(fs.readFileSync(await saved.path()));
       const named = (end) => Object.keys(zip).find((n) => n.endsWith(end));
       const manifest = JSON.parse(strFromU8(zip[named('/recording.json')]));
       const events = strFromU8(zip[named('/events.jsonl')])
