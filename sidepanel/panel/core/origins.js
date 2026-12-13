@@ -111,7 +111,9 @@ async function retireAiOrigins(ctx, frames = null) {
   const quoteHash = aiFingerprint(ctx.tabUrl);
   const entries = [...state.aiCache].filter(([sig, x]) => sig.split('\n')[0] === String(ctx.tabId)
     && x.done === 'auto' && (x.quoteHash || aiOriginRecord(x.origin)));
-  if (!entries.length) return false;
+  // A previous attempt may have retired a decision in memory but failed to save
+  // that retirement. Do not let the next fill bypass the pending write.
+  if (!entries.length && !aiRetiredSignatures.size) return false;
   if (frames == null && entries.some(([, x]) => x.origin && (!x.quoteHash || x.quoteHash === quoteHash))) {
     try { frames = await runKit(ctx.tabId, ctx.carrier, () => (globalThis.__raterKit?.decisionSnapshot() ?? null)); }
     catch { frames = null; }
@@ -140,8 +142,10 @@ async function retireAiOrigins(ctx, frames = null) {
     state.agentKeys.get(x.editScope ?? editScope(sig.split('\n')[1]))?.delete(x.key);
     changed = true;
   }
-  if (changed) {
-    await persistAiPending();
+  if (changed || aiRetiredSignatures.size) {
+    // A fill cannot dispatch until the previous quote's holds are retired on disk.
+    // A background tab refresh still logs a failed write and keeps it for the next fill.
+    await persistAiPending({ strict: !!state.filling });
     await persistAgentKeys();
   }
   return changed;

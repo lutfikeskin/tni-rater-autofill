@@ -485,3 +485,22 @@ test('a late rejection cannot supersede another click or emit duplicate telemetr
   expect(h.row.aiCard.kind).toBe('rejected');
   expect(h.core.aiDecisionBlocks(h.pick)).toBe(true);
 });
+
+test('a fill retries a failed retirement even when the old hold has left memory', async () => {
+  const h = await quote();
+  h.pick.done = 'auto';
+  await h.core.persistAiPending();
+  const tabUrl = 'https://synthetic.test/next';
+  setTab(h, { id: 7, url: tabUrl, carrier });
+  const ctx = { tabId: 7, tabUrl, intake: h.state.intake, carrier };
+  const writes = failWrites(h);
+  // Refresh may proceed after a logged storage failure. The fill must wait for a durable write.
+  await h.core.retireAiOrigins(ctx);
+  expect(h.state.aiCache.size).toBe(0);
+  expect(h.state.notes.storage.text).toMatch(/save the AI answers/);
+  h.state.filling = true;
+  await expect(h.core.retireAiOrigins(ctx)).rejects.toThrow('synthetic quota');
+  writes.mockRestore();
+  await h.core.retireAiOrigins(ctx);
+  expect(h.chrome.api.storage.local.data.get('aiPendingDecisions')).toEqual([]);
+});
