@@ -141,6 +141,7 @@ export function manualFill({ openPdf, showScreen, fillProblem, fillTimeline, log
   // for (its doneSteps key), logged as a retry only when this fill continued that step.
   /** @param {{ auto?: boolean | string, confirmed?: any, continuing?: boolean, retried?: string | false }} [options] */
   async function fillPage({ auto = false, confirmed = null, continuing = false, retried = false } = {}) {
+    if (!state.tab) return;
     // The carrier stopped the quote on this page: nothing is filled or clicked, even on request.
     if (state.intake && stopNoteFor(state.tab?.carrier, pageOf(state.tab.url))) { showStopPage(); return; }
     // The tab's quote is for another state than the intake's: nothing is filled until the agent says

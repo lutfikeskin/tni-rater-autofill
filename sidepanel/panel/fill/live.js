@@ -177,19 +177,22 @@ export function liveReview({ recount, toggleRow, settleNeed, fillPage }) {
   // if the page still matches it then; a page that changed meanwhile is held again. Only for the page
   // in front, and never while a fill runs.
   async function lookRight(tabId, page, carrier, button = null) {
-    const again = () => { if (button) button.disabled = false; };
-    if (state.filling || state.tab?.id !== tabId || pageOf(state.tab?.url) !== page) { again(); return; }
-    let confirmed = null;
+    const intake = state.intake;
+    const current = () =>
+      !state.filling && intake === state.intake && state.tab?.carrier && state.tab.id === tabId &&
+      state.tab.carrier.id === carrier?.id && pageOf(state.tab.url) === page;
     try {
-      const frames = await runKit(tabId, carrier, () => globalThis.__raterKit?.receipt?.() ?? null, []);
-      confirmed = frames.find((f) => f.frameId === 0)?.result ?? null;
-    } catch { /* the page is navigating */ }
-    if (!confirmed || state.filling || state.tab?.id !== tabId || pageOf(state.tab?.url) !== page) {
-      again();
+      if (!current()) return;
+      let confirmed = null;
+      try {
+        const frames = await runKit(tabId, carrier, () => globalThis.__raterKit?.receipt?.() ?? null, []);
+        confirmed = frames.find((f) => f.frameId === 0)?.result ?? null;
+      } catch { /* the page is navigating */ }
       if (!confirmed) announce('Couldn’t read the page. Try Looks right again.');
-      return;
+      if (confirmed && current()) await fillPage({ confirmed });
+    } finally {
+      if (button) button.disabled = !!state.dock?.busy;
     }
-    await fillPage({ confirmed });
   }
 
   // Whether the page still shows the answers the fill put in (pagekit readBack: reads only). A row

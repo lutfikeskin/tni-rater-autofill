@@ -222,7 +222,11 @@ function wire() {
     fill: (go) => fillPage({ continuing: go === 'continue' }),
     stop: () => stopFill(),
     next: () => showNextNeed(),
-    lookRight: (button) => { button.disabled = true; lookRight(state.tab?.id, pageOf(state.tab?.url), state.tab?.carrier, button); },
+    lookRight: (button) => {
+      if (!state.tab?.carrier) return;
+      button.disabled = true;
+      lookRight(state.tab.id, pageOf(state.tab.url), state.tab.carrier, button);
+    },
     approve: () => state.aiDocks.get(`${state.tab?.id}|${pageOf(state.tab?.url)}`)?.go(),
     // agent defaults: the quote's question, on the page's answers (the dock's hold off them).
     defaults: () => setView('page'),

@@ -149,10 +149,12 @@ async function autoFill(page) {
   // which may follow an answer.
   const drawn = state.autoDrawn === page;
   state.autoDrawn = null;
-  // The client may have been cleared while this fill was waiting to run.
-  if (state.autoPaused || state.filling || state.closing || state.resetting || state.newQuoteFailed || !state.intake || !state.tab?.carrier || pageOf(state.tab?.url) !== page) return;
-  // Nor on a tab whose quote wasn't started with this intake (quote-owner.js).
-  if (stopNoteFor(state.tab.carrier, page) || stateIssue() || defaultsHold() || quoteOwnerIssue() || portalHold()) return;
+  // The tab, its quote owner and the user's holds can change while the list is read.
+  const blocked = () =>
+    state.autoPaused || state.closing || state.resetting || state.newQuoteFailed || !state.intake ||
+    !state.tab?.carrier || pageOf(state.tab.url) !== page ||
+    stopNoteFor(state.tab.carrier, page) || stateIssue() || defaultsHold() || quoteOwnerIssue() || portalHold();
+  if (state.filling || blocked()) return;
   const { id: tabId, carrier } = state.tab;
   // A page or step without a report yet is new, not a follow-up: the agent moved to AmWINS' next
   // step themselves (same address, new questions). It's filled as a new page, with its report.
@@ -165,8 +167,11 @@ async function autoFill(page) {
   // Before any waiting: the agent may pick another vehicle or tab, or load another intake, while
   // the carrier works (fillContext; the view is taken there).
   const ctx = fillContext({ tabId, carrier, page, tabUrl: state.tab.url, auto: true });
+  const stillEligible = () =>
+    fillCurrent(ctx) && !blocked() && state.tab.carrier.id === carrier.id &&
+    state.tabSteps?.get(tabId) === stepBefore;
   await pickListItem(carrier, page, ctx);
-  if (staleFill(ctx) || state.tab?.id !== tabId) return;
+  if (!stillEligible()) return;
   // A fill the agent started while the list was read (Fill this page, Looks right) goes first;
   // this one follows it rather than running beside it.
   if (state.filling) { state.autoPending = true; if (drawn) state.autoDrawn = page; return; }
@@ -186,7 +191,7 @@ async function autoFill(page) {
     await tellRecorder('pause', tabId);
     await retireAiOrigins({ tabId, tabUrl: ctx.tabUrl, intake: ctx.intake, carrier });
     if (staleFill(ctx)) { noteStaleFill(ctx); return; }
-    if (!fillCurrent(ctx)) return;
+    if (!stillEligible() || state.fillingLock !== ctx.run) return;
     // The list page may have picked the next vehicle or driver: the plan is for that one.
     ctx.active = { ...state.active };
     // A unit no fill has a report for yet (the one the list added, or the next one's form): its
@@ -202,8 +207,7 @@ async function autoFill(page) {
     ctx.settings.autoAdvance = switchOn('autoAdvance', 'auto-advance');
     if (ctx.adding) ctx.adding = { ...ctx.adding, click: !!(ctx.settings.autoPages || ctx.settings.autoAdvance || ctx.asked) };
     const plan = planFor(ctx.intake.record, carrier, ctx.adding ? { ...ctx.active, adding: ctx.adding } : ctx.active);
-    // The panel moved to another tab during that wait: nothing is filled (and the options are this tab's).
-    if (!fillCurrent(ctx)) return;
+    if (!stillEligible() || state.fillingLock !== ctx.run) return;
     const options = fillOptions(carrier, { overwrite: false, skip, ...(skipBy ? { skipBy } : {}), keepMarks: true, run: ctx.run, expectPage: ctx.page }, ctx.settings.autoAdvance && !editedOnPage, ctx.active, ctx.unitsListed, ctx);
     // Its answers listed as they go in, as a fill the agent asked for, from the first one in (`auto`:
     // a follow-up that answers nothing never replaces the report; W43-42, 2026-10-22: a 29-second
@@ -274,7 +278,6 @@ async function autoFill(page) {
     logFillError(ctx, e, await fillTimeline(ctx));
   } finally {
     unwatch();
-    if (state.fillingFor?.run === ctx.run) state.fillingFor = null;
     // Only while `filling` is still this fill's (as fillPage's `finally`: an intake change may have
     // let go of it, stopFillFirst).
     const held = () => state.fillingLock === ctx.run;
@@ -283,6 +286,7 @@ async function autoFill(page) {
     const gaveUp = state.frameTimeouts?.get(tabId);
     if (gaveUp?.size) { state.frameTimeouts.delete(tabId); logFillError(ctx, `frame timeout: ${[...gaveUp].join(', ')}`); }
     if (held()) { state.fillingLock = null; state.filling = false; }
+    if (state.fillingFor?.run === ctx.run) state.fillingFor = null;
     keepJournal(tabId);
     renderSteps();
     // A follow-up asked for while this ran: this page's, or the tab's the agent moved to meanwhile (a
