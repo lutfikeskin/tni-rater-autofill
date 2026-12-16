@@ -108,12 +108,13 @@ Candidates are merged by `dot_number`, and each one's score is the sum of its si
 | Same city, *or* same 5-digit ZIP | 10 |
 
 - **High match** at **70 or more**, **Possible match** from **45 to 69**. Below 45, nothing is shown.
+- **A phone or email on 2 to 5 USDOT numbers** still scores, but a carrier found that way is at most a Possible match unless its name is exact or close too. Otherwise the same phone and state would mark several unrelated carriers High. The client may also have registered more than once, so they are still shown.
 - **No "weak match" pill.** The earlier draft had one, but an agent can't act on it and it teaches them to ignore the card.
 - **Status doesn't change the score.** Whether the number is active or inactive (`status_code`) is shown on the card, not scored.
   - *Inactive* plus a match is still worth seeing: the client may be running under a new entity.
 - **The points are a starting guess.** Nobody has tested them on real intakes. An exact name ignores the trade words, so EAGLE TRUCKING and EAGLE LOGISTICS in the same state score 55 and show as Possible. Before release, run Find on past intakes whose USDOT is known, with the number hidden, and count how often the right carrier comes first and how often a wrong one is shown.
 - **Some combinations:**
-  - phone + state = 70 (High);
+  - phone + state = 70 (High, when the phone is on one USDOT number only);
   - phone alone = 55 (Possible);
   - name + state + city = 65 (Possible);
   - name + state = 55 (Possible);
@@ -220,6 +221,7 @@ From these, a weekly review can tell how often a hidden USDOT turns up, which si
   - every combination in the scoring list;
   - the cap at 100;
   - a shared phone (6 DOTs) scores nothing and is reported;
+  - a phone on 2 to 5 DOTs with the same state is Possible, and High only when the name matches too;
   - exact and close name don't add up;
   - Verify's five results.
 - **`client`** (fake `fetchImpl`):
