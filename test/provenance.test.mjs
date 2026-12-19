@@ -164,7 +164,6 @@ const NOT_MAPPED = {
     'coverage.cargoAsWritten': 'the cargo box as written, for the agent to compare: the carriers read the limit and deductible parsed from it (coverage.cargoLimit, coverage.cargoDeductible)',
     'applicant.fein': 'not asked before Final Quote Details, which is the agent\'s (stopSteps)',
     'applicant.yearEstablished': 'GEICO asks how many years the business has been operating (applicant.yearsInBusiness)',
-    'applicant.yearsExperience': 'not asked on the captured quotes',
     'operations.eldBrand': 'not asked on the captured quotes',
     'operations.movingState': 'not asked on the captured quotes',
     'operations.canadaLoads': 'not asked on the captured quotes',

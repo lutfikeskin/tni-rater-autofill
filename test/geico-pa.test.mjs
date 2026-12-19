@@ -284,6 +284,13 @@ test('Current Insurance maps status, provider aliases + Not Listed standard (D8)
   const prevProv = byField(up, 'Current Insurance', 'GivePreviousAutoInsuranceProvider');
   assert.deepEqual([prevProv.value, prevProv.source, prevProv.tni], ['Not Listed', 'standard', 'geico-pa.prior-provider']);
 
+  // W53-04: GEICO offers only "No, <reason>" in some runs: with no plain "No" the answer is the agent's alone,
+  // with a note, and the fill never picks a reason. Insured clients carry no such note.
+  const noStep = byField(up, 'Current Insurance', 'GiveCurrentAutoInsuranceStatus');
+  assert.match(noStep.unofferedNote, /no plain "No".*pick the reason/);
+  assert.equal(noStep.exactOnly, true, 'never the one "No, <reason>" a list holds');
+  assert.equal(byField(buildPlan(baseRecord(), geicoPa, {}), 'Current Insurance', 'GiveCurrentAutoInsuranceStatus').unofferedNote, null);
+
   const deployed = baseRecord();
   deployed.priorInsurance[0].currentlyInsured = false;
   deployed.notes.text = 'Client was deployed overseas with military';

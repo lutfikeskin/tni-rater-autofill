@@ -654,9 +654,18 @@ const excludedWarn = (r, a) => {
 // --- Additional business info ------------------------------------------------------------------
 
 // "How many years has this business been operating?" from the intake's years in business (this
-// year minus the year established). None is the agent's: AmWINS' New Venture standard is AmWINS'.
+// year minus the year established). Really blank (no years in business, none under own authority,
+// no range or unread statement in the notes) is TNI's "Less than 1" (2026-12-19, W53-12).
 const startBucket = (n) => (!Number.isInteger(n) || n < 0 ? null
   : n < 1 ? 'Less than 1' : n === 1 ? '1' : n === 2 ? '2' : n <= 6 ? '3-6' : '7+');
+const yearsBlank = (r) => r.applicant.yearsInBusiness == null && r.applicant.yearsExperience == null
+  && r.applicant.yearsInBusinessRange !== true && r.applicant.yearsInBusinessUnread !== true;
+const startValue = (r) => startBucket(r.applicant.yearsInBusiness) ?? (yearsBlank(r) ? 'Less than 1' : null);
+const startSource = (r) => (yearsBlank(r) ? 'standard' : 'derived');
+const startNote = (r) => (startBucket(r.applicant.yearsInBusiness) != null || yearsBlank(r) ? null
+  // A range in the notes whose ends differ (TNI, 2026-10-27: answer to PR question V7).
+  : r.applicant.yearsInBusinessRange === true ? 'The notes give years in business as a range: answer it yourself.'
+    : 'The intake has no years in business (or year established): answer it yourself.');
 
 // "Does the customer currently have personal or commercial auto insurance?" Yes for a current auto
 // policy on the intake (commercial or personal, with an expiration date not passed; derived), No for
@@ -1338,6 +1347,13 @@ export const geico = {
     // --- Vehicles ------------------------------------------------------------------------------
     // The owner's identity again, with the Social Security number.
     ...on(VEHICLES, { whenShown: OWNER_CHECK }, OWNER_IDENTITY),
+    // W53-08: asked again on Vehicles; the same answer as on Business & Owner Info (TNI, 2026-10-27).
+    ...on(VEHICLES, {}, [
+      { concept: 'owner.daily-ops', tni: 'general.owner-daily-ops', field: 'GiveOwnerInvolvedInDailyOperationsYesNo',
+        ask: 'Is the owner involved in the daily operations of the business?',
+        name: 'Owner involved in daily operations (Vehicles; Yes when the owner drives)', kind: 'bool',
+        source: ownerDailyOpsSource, value: ownerDailyOps, warn: ownerDrivesWarn },
+    ]),
     ...on(VEHICLES, {}, [
       // The chooser behind Add Vehicle or Trailer: the unit the panel is adding (the intake's next
       // vehicle, then trailer, not on the quote: pickUnitToAdd), also when the agent clicked "+".
@@ -1427,6 +1443,12 @@ export const geico = {
       { concept: 'owner.drives', tni: 'general.owner-drives', field: 'GiveOwnerActiveDriverStatusYesNo', q: 'GiveOwnerActiveDriverStatusYesNo.owner', ask: 'Is the owner a driver on the policy?', path: 'applicant.ownerDrives',
         name: 'Owner is a driver (owner\'s form; TNI: Yes when the intake leaves it blank, unless excluded)', kind: 'bool',
         source: ownerDrivesSource, value: ownerDrives, warn: ownerDrivesWarn },
+      // W53-08: GEICO asks it again on the owner's row; the same answer as on Business & Owner Info
+      // (general.owner-daily-ops), never on Add Driver's form, which is a non-owner driver's.
+      { concept: 'owner.daily-ops', tni: 'general.owner-daily-ops', field: 'GiveOwnerInvolvedInDailyOperationsYesNo', q: 'GiveOwnerInvolvedInDailyOperationsYesNo.owner',
+        ask: 'Is the owner involved in the daily operations of the business?',
+        name: 'Owner involved in daily operations (owner\'s form; Yes when the owner drives)', kind: 'bool',
+        source: ownerDailyOpsSource, value: ownerDailyOps, warn: ownerDrivesWarn },
       { concept: 'driver.defensive-course', field: 'YesNoDefensiveDriverCourse', q: 'YesNoDefensiveDriverCourse.owner', tni: 'geico.armed-forces-course',
         name: 'Armed Forces defensive driving course (owner\'s form; TNI: No unless the notes say military)', kind: 'bool', source: 'standard', value: armedForcesCourse, note: armedForcesNote, labelHas: ARMED_FORCES, labelNote: NOT_ARMED_FORCES },
     ]),
@@ -1459,11 +1481,12 @@ export const geico = {
 
     // --- Additional Business Info --------------------------------------------------------------
     ...on(MORE_BUSINESS, {}, [
-      { concept: 'business.years', field: 'GiveBusinessStartDate', ask: 'How many years has this business been operating?', path: 'applicant.yearsInBusiness', name: 'Years in business', kind: 'choice', source: 'derived',
-        value: (r) => startBucket(r.applicant.yearsInBusiness), note: (r) => (startBucket(r.applicant.yearsInBusiness) != null ? null
-          // A range in the notes whose ends differ (TNI, 2026-10-27: answer to PR question V7).
-          : r.applicant.yearsInBusinessRange === true ? 'The notes give years in business as a range: answer it yourself.'
-            : 'The intake has no years in business (or year established): answer it yourself.') },
+      // TNI, 2026-12-19 (W53-12): no years in business on the intake is "Less than 1", TNI's standard
+      // (as AmWINS' New Venture; rulebook geico.years). Only for a really blank intake: the years
+      // under own authority, a range or a statement the reader doesn't take in the notes, and a year
+      // established box that isn't a year (held by plan.js HELD_READS, which reads that box) stay the agent's.
+      { concept: 'business.years', tni: 'geico.years', field: 'GiveBusinessStartDate', ask: 'How many years has this business been operating?', path: 'applicant.yearsInBusiness', name: 'Years in business', kind: 'choice', source: startSource,
+        value: startValue, note: startNote },
       { concept: 'business.employees', field: 'GiveNumberOfEmployees', ask: 'How many employees does the customer\'s business have, including part-time employees?', tni: 'geico.employees', name: 'Number of employees (the drivers besides the owner)', kind: 'choice',
         source: (r) => (employees(r) ? 'standard' : 'fact'), value: employees, note: (r) => (employees(r) ? null : 'The intake lists no drivers: answer how many employees the business has yourself.') },
       { concept: 'prior.currently-insured', tni: 'geico.current-auto', field: 'GiveCurrentAutoInsuranceStatus', ask: 'Does the customer currently have personal or commercial auto insurance?', name: 'Currently has auto insurance', kind: 'choice', source: currentAutoSource, clientFact: true, value: currentAuto, note: currentAutoNote },
