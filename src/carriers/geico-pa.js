@@ -770,6 +770,10 @@ function currentInsuranceRules() {
         if (cur === false && !noInsFlag(r)) return 'No';
         return null;
       },
+      // W53-04: GEICO offers only "No, <reason>" (haven't needed insurance, deployed…): the reason is a
+      // client fact the intake doesn't hold, so with no plain "No" in the list it is the agent's, never picked.
+      unofferedNote: (r) => (prior(r)?.currentlyInsured === false && !noInsFlag(r)
+        ? 'GEICO offers no plain "No" here, only "No" with a reason: pick the reason that fits the client yourself.' : null),
       note: (r) => {
         const cur = prior(r)?.currentlyInsured;
         if (cur === true) return null;

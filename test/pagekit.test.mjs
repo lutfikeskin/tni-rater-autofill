@@ -9,6 +9,7 @@ import { collectItems, evidenceFor } from '../src/ai/common.js';
 import { progressive } from '../src/carriers/progressive.js';
 import { amwins } from '../src/carriers/amwins.js';
 import { geico } from '../src/carriers/geico.js';
+import { geicoPa } from '../src/carriers/geico-pa.js';
 import { advanceFor } from '../src/units.js';
 import { fieldChangeEvent, fillEvents, redactor } from '../src/usage.js';
 import { assistContextKey } from '../src/ai/common.js';
@@ -3844,6 +3845,26 @@ test('a trailer make the list lacks is the agent\'s with its note, never Not Lis
   const wabash = choiceSelect(listed, 'make', ['Great Dane', 'Wabash', 'Not Listed']);
   assert.equal((await listed.kit.fill([step('WABASH')], { maxRounds: 3 })).filled.length, 1);
   assert.equal(wabash.value, 'Wabash');
+});
+
+// W53-04: GEICO PA's "Do you currently have auto insurance?" offered only "No, <reason>": No is the agent's
+// alone, with the rule's note and no reason picked; a plain "No" in the list is still picked.
+test('GEICO PA currently insured: No with only "No, <reason>" options is the agent\'s; a plain No is picked', async () => {
+  const rule = geicoPa.rules.find((r) => r.field === 'GiveCurrentAutoInsuranceStatus');
+  const uninsured = { priorInsurance: [{ currentlyInsured: false, carrier: null, limit: null, insuredFor: null, expiration: null }], notes: { text: null } };
+  const note = rule.unofferedNote(uninsured);
+  assert.ok(note);
+  const step = { id: 'ins', selector: '#ins', path: 'priorInsurance[0].currentlyInsured', name: 'Do you currently have auto insurance?', kind: 'choice', value: 'No', unofferedNote: note };
+  const h = harness();
+  const select = choiceSelect(h, 'ins', ['Yes', 'No, I haven\'t needed insurance', 'No, I was deployed (Military/Government)']);
+  const report = await h.kit.fill([step], { maxRounds: 3 });
+  assert.equal(select.value, '', 'no reason is picked');
+  assert.deepEqual([report.failed.length, report.filled.length], [0, 0]);
+  assert.deepEqual(plain(report.noData.map((x) => [x.note, x.manualOnly])), [[note, true]]);
+  const plainNo = harness();
+  const withNo = choiceSelect(plainNo, 'ins', ['Yes', 'No, I haven\'t needed insurance', 'No']);
+  assert.equal((await plainNo.kit.fill([step], { maxRounds: 3 })).filled.length, 1);
+  assert.equal(withNo.value, 'No');
 });
 
 test('a yes/no answer never takes an option only beginning with the word: "No" is not "Not sure", "None" or "Not applicable"', async () => {
