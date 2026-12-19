@@ -296,6 +296,57 @@ test('topCorrected, leftToAgent and findings tell fixed rules from active or reg
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('fixed needs evidence: a stray build, another carrier\'s rules or thin earlier numbers never make a rule fixed', async () => {
+  const dir = tmp();
+  /** @type {any[]} */
+  const events = [];
+  let t = Date.parse('2026-11-01T14:00:00Z');
+  const push = (/** @type {string} */ session, /** @type {string} */ v, /** @type {object} */ x) => {
+    events.push({ id: crypto.randomUUID(), t: new Date(t += 1000).toISOString(), receivedAt: new Date(t + 500).toISOString(), session, v, channel: 'store', agent: 'AB', install: 'i1', intakeId: hex(session.slice(-2).padStart(2, '0')), ...x });
+  };
+  // One GEICO quote: Active (Medical Payments), Fixed (Tax Exemption) and Thin (Radius, asked in 4 earlier quotes only).
+  const addQuote = (/** @type {string} */ session, /** @type {string} */ v, /** @type {string} */ rules, /** @type {string} */ carrierRules, /** @type {{med: boolean, tax: boolean, radius?: boolean}} */ o) => {
+    const run = `run-${session}`;
+    push(session, v, { type: 'intake_loaded', state: 'TX', businessClass: 'General freight', vehicleTypes: ['Semi Truck'], counts: { drivers: 1, vehicles: 1, trailers: 0 }, coverages: ['autoLiability'] });
+    push(session, v, { type: 'page_view', carrier: 'geico', page: 'quote', step: 'Business' });
+    for (const [q, key, label, changed, present] of /** @type {[string, string, string, boolean, boolean][]} */ ([
+      ['Q1', 'ref:MedPay', 'Medical Payments', o.med, true], ['Q2', 'ref:TaxExemption', 'Tax Exemption', o.tax, true], ['Q3', 'ref:Radius', 'Radius', !!o.radius, o.radius !== undefined]])) {
+      if (!present) continue;
+      push(session, v, { type: 'fill_field', carrier: 'geico', page: 'quote', step: 'Business', run, q, key, label, controlKind: 'select', result: 'filled', shown: 'Yes', source: 'standard' });
+      if (changed) push(session, v, { type: 'field_change', carrier: 'geico', page: 'quote', step: 'Business', q, key, label, kind: 'select', by: 'agent', autofilled: true, vsAutofill: 'different', from: 'Yes', to: 'No' });
+    }
+    push(session, v, { type: 'fill_run', carrier: 'geico', page: 'quote', step: 'Business', run, rules, carrierRules, filled: 3, failed: 0, blockers: 0, blockerList: [] });
+  };
+  const id = (/** @type {string} */ p, /** @type {number} */ i) => `${p}-${i.toString(16).padStart(2, '0')}`;
+  // Earlier rules (hash aaaaaaaaaaaa): Medical Payments 5/10, Tax Exemption 8/10, Radius 3/4.
+  for (let i = 0; i < 10; i++) addQuote(id('old', i), '0.9.9', `r-old-${i}`, 'aaaaaaaaaaaa', { med: i < 5, tax: i < 8, ...(i < 4 ? { radius: i < 3 } : {}) });
+  // Current GEICO rules (bbbbbbbbbbbb): Medical Payments still 5/10, Tax Exemption 0/10, Radius 0/10. The whole-file
+  // fingerprint (rules) differs on every quote, as when another carrier's rules changed between them: GEICO's own doesn't.
+  for (let i = 0; i < 10; i++) addQuote(id('new', i), '0.9.10', `r-new-${i}`, 'bbbbbbbbbbbb', { med: i < 5, tax: false, radius: false });
+  // One stray quote on a newer build: not enough to make its rules "current".
+  addQuote('stray-01', '0.9.11', 'r-stray', 'cccccccccccc', { med: false, tax: false });
+
+  fs.mkdirSync(path.join(dir, 'events'));
+  fs.writeFileSync(path.join(dir, 'events', '2026-11-01.jsonl'), events.map((x) => JSON.stringify(x)).join('\n') + '\n');
+  const stored = readEvents([dir]);
+  const rows = /** @type {any} */ (warehouseRows(loadEvents([dir], stored), { testIntakes: [], testAgents: [] }));
+  const file = path.join(dir, 'warehouse.duckdb');
+  await writeWarehouse(file, { events: eventRows(stored), ...rows, build_info: [{ built_at: new Date().toISOString(), commit: 'test', dirty: false, sources: [dir], events: stored.length, quotes: rows.quotes.length, test_quotes: 0, test_list: 'test', first_event: null, last_event: null, bitrix_pulled_at: null, bitrix_since: null }] });
+  const r = await runAnalytics(file, { names: ['topCorrected'] });
+  assert.equal(r.results.topCorrected.error, undefined);
+  const by = Object.fromEntries(r.results.topCorrected.rows.map((/** @type {any} */ x) => [x.label, x]));
+  assert.equal(by['Medical Payments'].current_version, '0.9.10', 'one quote on a newer build is not the current rules');
+  assert.deepEqual([by['Medical Payments'].now_corrected, by['Medical Payments'].now_autofilled, by['Medical Payments'].status], [5, 10, 'active']);
+  assert.equal(by['Tax Exemption'].status, 'fixed', 'rules.js differing per quote does not split GEICO\'s rules');
+  assert.equal(by['Tax Exemption'].now_autofilled, 10);
+  assert.equal(by.Radius.status, '0 so far', 'changed on 3 of 4 earlier quotes is too thin to call fixed');
+  const out = findings({ analytics: r, ops: { lastReceived: new Date().toISOString(), alerts: [], fills: [] } });
+  const watches = out.filter((x) => x.level === 'watch' && x.area === 'rules').map((x) => x.text).join('\n');
+  assert.match(watches, /Medical Payments/);
+  assert.doesNotMatch(watches, /Tax Exemption/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('the usage numbers leave out the maintainer\'s quotes by their agent: initials', () => {
   const events = history();
   const now = Date.parse('2026-11-04T00:00:00Z');

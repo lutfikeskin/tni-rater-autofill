@@ -46,7 +46,8 @@ export function findings({ live, liveFacts, ops, analytics, now = Date.now() }) 
   if (worstFill && worstFill.failedPer100 >= 3) out.push({ level: 'watch', area: 'usage', text: `${carrierName(worstFill.carrier)} fails ${worstFill.failedPer100} fields per 100 filled this week (${worstFill.failed} of ${worstFill.filled}).` });
 
   // The warehouse.
-  const RESOLVED = new Set(['fixed', 'improved', '0 so far', 'not seen now', 'thin']);
+  // '0 so far' and 'thin' (too few quotes on current rules) are no evidence of a fix: they stay watched.
+  const RESOLVED = new Set(['fixed', 'improved', 'not seen now']);
   const corrected = rows('topCorrected').filter((/** @type {any} */ r) => {
     if (r.status) {
       if (RESOLVED.has(r.status)) return false;

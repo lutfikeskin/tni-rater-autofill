@@ -133,6 +133,21 @@ test('warehouseRows counts quotes as the reviews do, with the last profile and t
   assert.deepEqual(['value', 'answered_by', 'left_to_agent', 'rules', 'carrier_rules'].map((k) => answers['Agent Code'][k]), [null, null, true, '111111111111', '222222222222']);
 });
 
+test('an answer carries the rules of the run that filled it, both fingerprints from the same run', () => {
+  const e = (/** @type {object} */ x) => ({ id: crypto.randomUUID(), t: '2026-11-03T14:00:00.000Z', receivedAt: '2026-11-03T14:00:01.000Z', session: 'sess-rules', v: '0.9.40', channel: 'store', agent: 'AB', install: 'i1', intakeId: '1'.repeat(32), ...x });
+  const field = { type: 'fill_field', carrier: 'progressive', page: 'BusinessOwnerInfo', q: '1B', key: 'ref:Policy.Radius', label: 'Radius' };
+  const events = [
+    e({ type: 'intake_loaded', state: 'TX', businessClass: 'General freight', vehicleTypes: ['Semi Truck'], counts: { drivers: 1, vehicles: 1, trailers: 0 }, coverages: ['autoLiability'] }),
+    e({ ...field, run: 'r1', controlKind: 'select', result: 'filled', shown: '500 miles', source: 'intake' }),
+    e({ type: 'fill_run', carrier: 'progressive', page: 'BusinessOwnerInfo', run: 'r1', rules: '111111111111', carrierRules: '222222222222', blockers: 0, blockerList: [] }),
+    // A later run on newer rules only kept what the first run filled: the answer is still the first run's.
+    e({ ...field, run: 'r2', controlKind: 'select', result: 'kept' }),
+    e({ type: 'fill_run', carrier: 'progressive', page: 'BusinessOwnerInfo', run: 'r2', rules: '333333333333', carrierRules: '444444444444', blockers: 0, blockerList: [] }),
+  ];
+  const a = /** @type {any} */ (warehouseRows(events, { testIntakes: [], testAgents: [] })).answers.find((/** @type {any} */ x) => x.label === 'Radius');
+  assert.deepEqual([a.rules, a.carrier_rules], ['111111111111', '222222222222']);
+});
+
 test('a malformed value from an unchecked export becomes null instead of stopping the build', () => {
   const events = history();
   const p = events.find((e) => e.type === 'intake_profile');

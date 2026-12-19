@@ -333,7 +333,7 @@ export function warehouseRows(events, { testIntakes = [], testAgents = [] } = {}
         session, carrier: a.carrier, question: a.question, unit: k.slice(a.question.length + 1), page: str(a.page), step: str(a.step),
         label: str(a.label), control_kind: str(a.kind), value: str(a.value), answered_by: str(a.source), rule_source: str(a.ruleSource),
         intake_path: str(a.mappedPath), corrected: !!a.corrected, left_to_agent: !!a.leftToAgent,
-        rules: str(a.rules ?? a.fillRules), carrier_rules: str(a.carrierRules), matches_intake: Array.isArray(a.matches) ? strs(a.matches) : null,
+        rules: str(a.fillRules), carrier_rules: str(a.carrierRules), matches_intake: Array.isArray(a.matches) ? strs(a.matches) : null,
       });
     }
   }

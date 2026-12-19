@@ -98,7 +98,7 @@ export const ANALYTICS = {
   },
   topCorrected: {
     title: 'Questions agents correct most',
-    read: 'Per carrier question (the learner\'s key, which survives renumbering), the quotes where autofill answered it and the agent changed it — split between earlier rules and the carrier\'s current rules (carrier_rules, else rules, else latest version). Fixed: was ≥15% earlier and dropped to 0% over at least 10 quotes on current rules; 0 so far: 0 on fewer than 10 (or low earlier rate); improved/worse: moved at least 15 points over 10+ quotes each; not seen now: autofill did not fill it on current rules. Up to 12 active and 8 resolved rows. Labels are redacted as logged.',
+    read: 'Per carrier question (the learner\'s key, which survives renumbering), the quotes where autofill answered it and the agent changed it — split between earlier rules and the carrier\'s current rules (carrier_rules, else rules, else latest version). Current rules: the carrier\'s newest rules fingerprint with at least 10 quotes (a stray quote on a newer build doesn\'t make them current). Fixed: changed on at least 3 of 10+ quotes earlier (15% or more), then 0% over at least 10 quotes on current rules; 0 so far: 0 on fewer than 10 (or low earlier rate); improved/worse: moved at least 15 points over 10+ quotes each; not seen now: autofill did not fill it on current rules. Up to 12 active and 8 resolved rows. Labels are redacted as logged.',
     sql: `WITH rev_rows AS (
       SELECT a.carrier, a.question, a.session, a.label, a.rule_source,
         a.answered_by, a.corrected, q.version, q.started_at,
@@ -116,7 +116,7 @@ export const ANALYTICS = {
       FROM rev_rows
       WHERE rev IS NOT NULL
       GROUP BY carrier, rev
-      QUALIFY row_number() OVER (PARTITION BY carrier ORDER BY max(semver) DESC NULLS LAST, bool_or(has_fp) DESC, max(started_at) DESC, count(DISTINCT session) DESC) = 1
+      QUALIFY row_number() OVER (PARTITION BY carrier ORDER BY (count(DISTINCT session) >= 10) DESC, max(semver) DESC NULLS LAST, bool_or(has_fp) DESC, max(started_at) DESC, count(DISTINCT session) DESC) = 1
     ),
     agg AS (
       SELECT r.carrier, r.question,
@@ -150,7 +150,7 @@ export const ANALYTICS = {
           WHEN NOT has_current THEN NULL
           WHEN earlier_autofilled = 0 THEN 'active'
           WHEN earlier_corrected > 0 AND now_autofilled = 0 THEN CASE WHEN carrier_quotes >= 10 THEN 'not seen now' ELSE 'thin' END
-          WHEN earlier_corrected > 0 AND now_corrected = 0 AND now_autofilled >= 10 AND earlier_pct >= 15 THEN 'fixed'
+          WHEN earlier_corrected >= 3 AND earlier_autofilled >= 10 AND now_corrected = 0 AND now_autofilled >= 10 AND earlier_pct >= 15 THEN 'fixed'
           WHEN earlier_corrected > 0 AND now_corrected = 0 THEN '0 so far'
           WHEN earlier_autofilled >= 10 AND now_autofilled >= 10 AND now_pct <= earlier_pct - 15 AND now_pct < 25 THEN 'improved'
           WHEN earlier_autofilled >= 10 AND now_autofilled >= 10 AND (now_pct >= earlier_pct + 15 OR (earlier_corrected = 0 AND now_pct >= 10)) THEN 'worse'
@@ -191,7 +191,7 @@ export const ANALYTICS = {
   },
   leftToAgent: {
     title: 'Questions left to the agent',
-    read: 'No rule knew the question, or a required one autofill could not answer — split between earlier rules and the carrier\'s current rules. Fixed: no longer left on current rules and autofill answered it on at least 10 quotes; 0 so far: autofilled on fewer than 10 with none left; partial: both autofilled and left on current rules; not seen now: neither left nor autofilled on current rules. Up to 10 active and 8 resolved rows.',
+    read: 'No rule knew the question, or a required one autofill could not answer — split between earlier rules and the carrier\'s current rules. Current rules: the carrier\'s newest rules fingerprint with at least 10 quotes. Fixed: no longer left on current rules and autofill answered it on at least 10 quotes; 0 so far: autofilled on fewer than 10 with none left; partial: both autofilled and left on current rules; not seen now: neither left nor autofilled on current rules. Up to 10 active and 8 resolved rows.',
     sql: `WITH rev_rows AS (
       SELECT a.carrier, a.question, a.session, a.label, a.page,
         a.answered_by, a.corrected, a.left_to_agent, q.version, q.started_at,
@@ -209,7 +209,7 @@ export const ANALYTICS = {
       FROM rev_rows
       WHERE rev IS NOT NULL
       GROUP BY carrier, rev
-      QUALIFY row_number() OVER (PARTITION BY carrier ORDER BY max(semver) DESC NULLS LAST, bool_or(has_fp) DESC, max(started_at) DESC, count(DISTINCT session) DESC) = 1
+      QUALIFY row_number() OVER (PARTITION BY carrier ORDER BY (count(DISTINCT session) >= 10) DESC, max(semver) DESC NULLS LAST, bool_or(has_fp) DESC, max(started_at) DESC, count(DISTINCT session) DESC) = 1
     ),
     agg AS (
       SELECT r.carrier, r.question,
