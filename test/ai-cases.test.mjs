@@ -82,6 +82,30 @@ test('another model is scored on the same cases; test runs and earlier reviews a
   assert.equal(aiCases(events, { since: '2027-01-01' }).cases.length, 0);
 });
 
+test('Luna and Decisions groups are scored apart, and the cross-check by whether its verdicts were right', () => {
+  const { events, e } = log();
+  const picked = (option) => ({ decisions: { f1: decide(option), f2: decide(option) } });
+  const fields = { f1: field('Filings required?'), f2: field('Tax exempt?') };
+  const refs = { f1: { q: '1A', key: null }, f2: { q: '2B', key: null } };
+  // Luna picked No twice; the cross-check agreed with the first (right) and refused the second (wrong).
+  e('a', { ...context(fields, refs, picked('o1')), engine: 'luna', crossCheck: { f1: true, f2: false } });
+  e('a', { ...prog, type: 'field_change', q: '1A', label: 'Filings required?', kind: 'radio', by: 'agent', from: '', to: 'No' });
+  e('a', { ...prog, type: 'field_change', q: '2B', label: 'Tax exempt?', kind: 'radio', by: 'agent', from: '', to: 'Yes' });
+  // Decisions picked Yes on the same questions of another quote, its threshold holding back the second.
+  e('b', { ...context(fields, refs, picked('o0'), { decisions: { f1: { supported: true, gap: '' }, f2: { supported: false, gap: 'lowConfidence' } } }), engine: 'decisions', policy: 'openai-decisions-v1',
+    request: { fields, state: { carrier: 'progressive', rules: [], intake: {} } } });
+  e('b', { ...prog, type: 'field_change', q: '1A', label: 'Filings required?', kind: 'radio', by: 'agent', from: '', to: 'Yes' });
+  e('b', { ...prog, type: 'field_change', q: '2B', label: 'Tax exempt?', kind: 'radio', by: 'agent', from: '', to: 'Yes' });
+
+  const { cases, summary } = aiCases(events);
+  assert.deepEqual(cases.map((c) => c.engine), ['luna', 'decisions']);
+  const { luna, decisions } = summary.engines;
+  assert.deepEqual([luna.groups, luna.picked.right, luna.picked.wrong], [1, 1, 1]);
+  assert.deepEqual([decisions.groups, decisions.picked.right, decisions.picked.wrong, decisions.refusedRight], [1, 1, 0, 1]);
+  assert.deepEqual([summary.picked.right, summary.picked.wrong], [2, 1]);
+  assert.deepEqual([summary.crossCheck.agreed.right, summary.crossCheck.agreed.wrong, summary.crossCheck.refused.right, summary.crossCheck.refused.wrong], [1, 0, 0, 1]);
+});
+
 test('withRules gives the rules a case names by id their text again, and lists those the rulebook lost', () => {
   const [rule] = rulebookFor('progressive');
   const request = { fields: {}, sources: { [rule.id]: { basis: 'tni_rule' }, gone: { basis: 'tni_rule' }, edited: { basis: 'tni_rule', rule: 'Agent default' }, p1: { basis: 'intake', path: 'x', value: 1 } } };
@@ -91,6 +115,13 @@ test('withRules gives the rules a case names by id their text again, and lists t
   assert.deepEqual(out.request.sources.p1, request.sources.p1);
   assert.deepEqual(out.missing, ['gone']);
   assert.equal(request.sources[rule.id].rule, undefined);
+  // A Decisions request's rules are a list.
+  const state = { carrier: 'progressive', rules: [{ id: rule.id }, { id: 'gone' }, { id: 'kept', kind: 'agent', text: 'Agent default' }] };
+  const dec = withRules({ request: { fields: {}, state }, carrier: 'progressive' });
+  assert.deepEqual(dec.request.state.rules[0], { id: rule.id, kind: rule.kind, text: rule.text });
+  assert.deepEqual(dec.request.state.rules.slice(1), state.rules.slice(1));
+  assert.deepEqual(dec.missing, ['gone']);
+  assert.equal(dec.request.sources, undefined);
 });
 
 test('npm run ai:cases writes the cases where git ignores them, and --json prints the scores alone', () => {

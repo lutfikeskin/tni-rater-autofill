@@ -75,7 +75,26 @@ export function guardEdits(onEdit) {
   let gestureTarget = null;
   let gestureControl = null;
 
+  // A select2 option's <select> (the pick sends only select2's own jQuery events). select2 draws the
+  // open list at the end of the page as select2-<id>-results (an option in an optgroup is in a nested
+  // list without an id) and its box right after the <select>. The box holds no input, and from 4.0.9
+  // the list's search box names the list too (aria-controls): the owner lookup below gives that box.
+  // It is #<id>, or, where select2 changed the id (it drops `: . [ ] ,` and makes one up for a
+  // <select> without), the <select> before the box that owns the open list (aria-owns).
+  const select2Select = (target) => {
+    const list = target?.closest?.('.select2-results__option')?.closest?.('.select2-results__options[id]');
+    const id = /^select2-(.+)-results$/.exec(list?.id ?? '')?.[1];
+    if (!id) return null;
+    const own = (el) => (el?.tagName === 'SELECT' && el.classList?.contains('select2-hidden-accessible') ? el : null);
+    const named = own(document.getElementById(id));
+    if (named) return named;
+    const box = deepQueryAll(document, '.select2-selection[aria-owns]').find((b) => (b.getAttribute('aria-owns') ?? '').split(/\s+/).includes(list.id));
+    return own(box?.closest('.select2-container')?.previousElementSibling);
+  };
+
   const popupControl = (target) => {
+    const drawn = select2Select(target);
+    if (drawn) return drawn;
     const option = target?.closest?.(withAdapter('[role=option]', 'options'));
     const popup = option?.closest?.(withAdapter('[role=listbox]', 'lists'));
     if (!popup) return null;

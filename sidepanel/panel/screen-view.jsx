@@ -8,7 +8,7 @@
 /** @import { DockSnapshot, PanelScreen, PanelState } from '../../types.js' */
 
 import { useEffect, useMemo, useRef } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';

@@ -8,22 +8,29 @@ describe('assistPageWithDecisions (fast Decisions verification & fallback)', () 
   const sampleItem = { id: 'q0', key: 'k1', label: 'Hazmat placards', controlKind: 'radio', options: ['Yes', 'No'] };
   const sampleContext = { carrier: 'progressive', page: 'Operations', record: { operations: { hazmat: false } } };
 
-  test('the ai_context capture goes to the Luna calls only, never to a Decisions call', async () => {
+  test('the ai_context capture goes to the Luna and Decisions page calls, never to the cross-check', async () => {
     const capture = vi.fn();
     const suggest = vi.fn(async (..._args) => ({ suggestions: [{ id: 'q0', choice: 'No', leave: false, autoOk: false }] }));
     const suggestWithDecisions = vi.fn(async (..._args) => { throw Object.assign(new Error('Decisions unavailable'), { status: 501 }); });
-    const verifyWithDecisions = vi.fn();
+    const verifyWithDecisions = vi.fn(async (...args) => ({ suggestions: args[0] }));
     const deps = { suggest, suggestWithDecisions, verifyWithDecisions };
 
     await assistPageWithDecisions([sampleItem], sampleContext, { ready: true }, deps, { capture });
     expect(suggest.mock.calls[0][3].capture).toBe(capture);
 
     await assistPageWithDecisions([sampleItem], sampleContext, { ready: true, decisionsReady: true }, deps, { capture, preferDecisions: true });
-    expect(suggestWithDecisions.mock.calls[0][3].capture).toBeUndefined();
+    expect(suggestWithDecisions.mock.calls[0][3].capture).toBe(capture);
     expect(suggest.mock.calls[1][3].capture).toBe(capture);
 
-    await assistPageWithDecisions([sampleItem], sampleContext, { decisionsReady: true }, { ...deps, suggestWithDecisions: vi.fn(async () => ({ suggestions: [] })) }, { capture });
+    const alone = vi.fn(async (..._args) => ({ suggestions: [] }));
+    await assistPageWithDecisions([sampleItem], sampleContext, { decisionsReady: true }, { ...deps, suggestWithDecisions: alone }, { capture });
+    expect(alone.mock.calls[0][3].capture).toBe(capture);
     expect(suggest).toHaveBeenCalledTimes(2);
+
+    // The cross-check's verdicts are logged from the result (assistant.js), not by a capture.
+    suggest.mockResolvedValueOnce({ suggestions: [{ id: 'q0', choice: 'No', leave: false, autoOk: true }] });
+    await assistPageWithDecisions([sampleItem], sampleContext, { ready: true, decisionsReady: true }, deps, { capture });
+    expect(verifyWithDecisions.mock.calls[0][3].capture).toBeUndefined();
   });
 
   test('verification agreement preserves autoOk and sums usage counters', async () => {

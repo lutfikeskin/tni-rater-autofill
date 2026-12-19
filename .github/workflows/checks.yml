@@ -1,5 +1,6 @@
-# The pull-request checks on Ubuntu, split into parallel jobs: lint, type, unit and package checks,
-# then the browser checks with Playwright Chromium. The repository is public, so these runs
+# The checks on Ubuntu for every pull request and every push to main (so the merged result is
+# tested too), split into parallel jobs: lint, type, unit and package checks, then the browser
+# checks with Playwright Chromium. The repository is public, so these runs
 # cost nothing. The same browser checks on Windows are windows-smoke.yml, nightly and by hand.
 # No secrets: a pull request from a fork runs this code, and nothing here needs a credential.
 # A mock or replay job that fails keeps what its run left (the Luna mock's screenshots and
@@ -9,13 +10,16 @@ name: Checks
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its older run; every push to main runs to the end.
 concurrency:
-  group: checks-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -40,7 +44,9 @@ jobs:
   # Skills whose named code this PR changed while they didn't, and dated TNI or maintainer notes it
   # deleted (scripts/skill-drift.mjs). A commit line `Skill-unaffected: <skill>` or
   # `TNI-note-removed: <file>` clears a flag that still holds.
+  # It compares with the pull request's base, so a push to main has nothing to compare.
   skill-drift:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -109,6 +115,10 @@ jobs:
             run: npm run mock:amwins -- --reversed
           - name: GEICO mock
             run: npm run mock:geico
+          - name: GEICO personal auto mock
+            run: npm run mock:geico-pa
+          - name: Progressive personal auto mock
+            run: npm run mock:progressive-pa
           - name: Progressive fixtures
             run: npm run e2e -- --fixtures
           - name: Progressive fixtures, renumbered

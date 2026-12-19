@@ -1,8 +1,11 @@
-// Live eval cases from what Luna saw: each page-review group the panel logged (ai_context: the
-// request Luna got, its answer and its evidence check), with the option each question's quote
-// ended on as the expected answer. A case can be sent again to another model, prompt or policy and
-// scored on the same questions; scoring Luna's own logged answers here gives the baseline, including
-// the suggestions no decision event scores (scripts/lib/ai-score.mjs counts them as undecided).
+// Live eval cases from what the AI saw: each page-review group the panel logged (ai_context: the
+// request a model got, its answer and the check that let picks through), with the option each
+// question's quote ended on as the expected answer. A group is Luna's or OpenAI Decisions' (`engine`),
+// both logged in one shape (each question's pick as a request option), so they are scored alike and
+// side by side; a Luna group also says which picks the Decisions cross-check agreed with. A case can
+// be sent again to another model, prompt or policy and scored on the same questions; scoring the
+// logged answers here gives the baseline, including the suggestions no decision event scores
+// (scripts/lib/ai-score.mjs counts them as undecided).
 //
 // The expected option follows the scorecard's rules (ai-score.mjs): Luna's choice put in and not
 // changed by the agent afterwards stands; else the last change to the question after the review, by
@@ -12,7 +15,8 @@
 // its value and no option.
 //
 // The logged request names TNI's rulebook rules by id only when they are the rulebook's own text
-// (src/ai/luna.js safeCapture); withRules puts that text back from the rulebook at hand.
+// (src/ai/luna.js safeCapture, src/ai/decisions.js decisionsCapture); withRules puts that text back
+// from the rulebook at hand.
 
 import { createHash } from 'node:crypto';
 import { rulebookFor } from '../../src/ai/tni-rules.js';
@@ -78,12 +82,47 @@ export function aiCases(all, { since = null, excludeSessions = null } = {}) {
     cases.push({
       id: createHash('sha256').update(`${e.session}|${e.t}|${Object.keys(e.request.fields).join(',')}`).digest('hex').slice(0, 12),
       t: e.t, session: e.session, intakeId: e.intakeId ?? null, carrier: e.carrier, page: e.page ?? null, view: e.view ?? null,
-      v: e.v ?? null, model: e.model ?? null, policy: e.policy ?? null, promptHash: e.promptHash ?? null,
-      request: e.request, refs: e.refs ?? {}, answer: e.answer ?? null, check: e.check ?? null, error: e.error ?? null,
+      v: e.v ?? null, engine: e.engine === 'decisions' ? 'decisions' : 'luna', model: e.model ?? null, policy: e.policy ?? null, promptHash: e.promptHash ?? null,
+      request: e.request, refs: e.refs ?? {}, answer: e.answer ?? null, check: e.check ?? null, crossCheck: e.crossCheck ?? null, error: e.error ?? null,
       questions, expected,
     });
   }
-  return { cases, truncated, summary: scoreCases(cases, (c) => c.answer, (c) => c.check) };
+  const score = (list) => scoreCases(list, (c) => c.answer, (c) => c.check);
+  return {
+    cases, truncated,
+    summary: {
+      ...score(cases),
+      engines: Object.fromEntries(ENGINES.map((engine) => [engine, score(cases.filter((c) => c.engine === engine))])),
+      crossCheck: crossCheckScore(cases),
+    },
+  };
+}
+
+/** The engines a page review's group may be from (ai_context `engine`). */
+export const ENGINES = ['luna', 'decisions'];
+
+/**
+ * The Decisions cross-check of Luna's picks against the quotes' answers: of the picks it agreed
+ * with and those it refused, how many were right (Luna's option the expected one). A refusal that
+ * was right cost a good automatic pick; an agreement that was wrong let a bad one through.
+ * @param {any[]} cases
+ */
+export function crossCheckScore(cases) {
+  const agreed = { right: 0, wrong: 0 };
+  const refused = { right: 0, wrong: 0 };
+  for (const c of cases) {
+    if (c.engine !== 'luna' || !c.crossCheck) continue;
+    for (const [id, ok] of Object.entries(c.crossCheck)) {
+      const want = c.expected[id]?.option;
+      const option = c.answer?.decisions?.[id]?.option;
+      if (want == null || !option || option === LEAVE) continue;
+      (ok ? agreed : refused)[option === want ? 'right' : 'wrong']++;
+    }
+  }
+  return {
+    agreed: { ...agreed, accuracy: wilson(agreed.right, agreed.right + agreed.wrong) },
+    refused: { ...refused, accuracy: wilson(refused.right, refused.right + refused.wrong) },
+  };
 }
 
 /**
@@ -145,14 +184,25 @@ export function scoreCases(cases, answerOf, checkOf = () => null) {
  * @param {{request: any, carrier: string}} c
  */
 export function withRules({ request, carrier }) {
-  const text = new Map(rulebookFor(carrier).map((rule) => [rule.id, rule.text]));
-  const sources = {};
+  const rules = new Map(rulebookFor(carrier).map((rule) => [rule.id, rule]));
   const missing = [];
+  // Luna's: sources by id, a rule's text as `rule`.
+  const sources = {};
   for (const [id, source] of Object.entries(request.sources ?? {})) {
     if (source?.basis === 'tni_rule' && source.rule == null) {
-      if (text.has(id)) sources[id] = { ...source, rule: text.get(id) };
+      if (rules.has(id)) sources[id] = { ...source, rule: rules.get(id).text };
       else { sources[id] = source; missing.push(id); }
     } else sources[id] = source;
   }
-  return { request: { ...request, sources }, missing };
+  // Decisions': the input's rules as a list, each with its id, kind and text.
+  const state = request.state && Array.isArray(request.state.rules) ? {
+    ...request.state,
+    rules: request.state.rules.map((r) => {
+      if (r?.text != null) return r;
+      if (!rules.has(r?.id)) { missing.push(r?.id); return r; }
+      const { id, kind, text } = rules.get(r.id);
+      return { id, kind, text };
+    }),
+  } : request.state;
+  return { request: { ...request, ...(request.sources ? { sources } : {}), ...(state ? { state } : {}) }, missing };
 }

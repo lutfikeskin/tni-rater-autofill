@@ -22,7 +22,7 @@ beforeEach(() => {
     checks: null, checksAll: false, pickers: [], intake: null, detailsOpen: false,
     view: 'check', settingsOpen: false, pdf: null, summary: null, dock: null, fillingFor: null,
     tab: null, reports: new Map(), aiDocks: new Map(), tabSteps: new Map(), stopScreens: new Map(),
-    quoteStates: new Map(), quoteOwners: new Map(), detailsClosed: new Set(), showEmpty: false, unitForms: {}, active: { vehicles: 0, drivers: 0, trailers: 0 },
+    quoteStates: new Map(), quoteOwners: new Map(), detailsClosed: new Set(), showEmpty: false, unitForms: { vehicles: {}, drivers: {}, trailers: {} }, active: { vehicles: 0, drivers: 0, trailers: 0 },
   });
 });
 afterEach(() => {
@@ -288,7 +288,7 @@ test('Decide later and fill switches to the page view without starting a fill an
     url: 'https://gateway.geico.com/Commercial/BusinessInfo',
     carrier: { id: 'geico', name: 'GEICO', steps: ['BusinessInfo'], pageOf: () => 'BusinessInfo', labelOf: () => 'Business Info' },
   };
-  coreState.quoteOwners = new Map([[7, { intakeId: 'intake-later' }]]);
+  coreState.quoteOwners = new Map([[7, 'intake-later']]);
 
   // 1. Focus inside the panel on #check-later ("Decide later and fill"): switches to page view, does NOT fill, and focuses #fill instead of #screen-title.
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);

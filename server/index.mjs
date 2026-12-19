@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // Usage-log collection server for the rater autofill extension.
 //
 //   node server/index.mjs                  # http://127.0.0.1:8787, data in ./server-data
@@ -8,7 +7,8 @@
 // POST /v1/events   { agent, version, events: [...] }  -> { accepted, duplicates }
 // GET  /v1/health                                       -> { ok, server } (+ events with the admin token)
 // GET  /v1/days      (admin token)                      -> { days: [{ day, bytes }] }
-// GET  /v1/export?since=YYYY-MM-DD[&until=YYYY-MM-DD] (admin token) -> the days' JSONL, in order
+// GET  /v1/export?since=YYYY-MM-DD[&until=YYYY-MM-DD] (admin token) -> the days' JSONL, in order,
+//      streamed (gzipped on Accept-Encoding: gzip), its uncompressed size in x-export-bytes
 // POST /v1/luna     (upload token) a Luna request (src/ai/luna.js)  -> OpenAI's response
 // POST /v1/decisions (upload token) a Decisions request (src/ai/decisions.js) -> OpenAI Decisions response
 // GET  /dashboard   (dashboard token, HTTP Basic) the maintainer's live usage page (server/dashboard.mjs)
@@ -55,6 +55,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import { Readable, pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { MIN_DASHBOARD_TOKEN, WINDOWS, eventReader, renderDashboard, summarize, testIntakesFrom } from './dashboard.mjs';
 import { MAX_SALES_BYTES, readSales, renderSales, salesPushFrom, storeSales, summarizeSales } from './sales.mjs';
@@ -71,7 +73,7 @@ const MAX_EVENT_BYTES = 32 * 1024;
 const MAX_LAYOUT_BYTES = 128 * 1024;
 // A quote summary lists every answer of a quote (quote_summary): several carriers' pages.
 const MAX_SUMMARY_BYTES = 512 * 1024;
-// What one group of a Luna page review saw and answered (ai_context), in the bytes it is stored as
+// What one group of a page review saw and answered (ai_context), in the bytes it is stored as
 // (UTF-8): the questions, the intake as Luna may see it and the page's other answers, without the
 // rules' text. The panel leaves a larger request out (`truncated`; sidepanel/panel/assistant.js).
 export const MAX_CONTEXT_BYTES = 96 * 1024;
@@ -343,6 +345,11 @@ export const fillWaits = (v) => !!v && typeof v === 'object' && !Array.isArray(v
     && Object.keys(w).length === WAIT_COUNTS.length && WAIT_COUNTS.every((k) => Number.isSafeInteger(w[k]) && w[k] >= 0 && w[k] <= 86_400_000)
     && w.n > 0 && w.limit <= w.n && w.slack <= w.ms);
 
+// A fill's ambiguous Continue (AmbiguousContinue in types.js; src/usage.js ambiguousContinue): counts and one flag.
+export const ambiguousContinue = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+  && Object.keys(v).length === 5 && ['n', 'dialog', 'form', 'pair'].every((k) => Number.isSafeInteger(v[k]) && v[k] >= 0 && v[k] <= 50)
+  && v.n >= 2 && typeof v.clickedDialog === 'boolean';
+
 export const RUN_FIELDS = {
   run: (v) => typeof v === 'string' && /^[\w-]{8,64}$/.test(v),
   rules: (v) => typeof v === 'string' && /^[0-9a-f]{6,16}$/.test(v),
@@ -488,6 +495,36 @@ const freeSpaceOf = (dir) => () => {
   return s.bavail * s.bsize;
 };
 
+/**
+ * @param {{
+ *   dataDir?: string,
+ *   token?: string,
+ *   adminToken?: string,
+ *   openaiKey?: string,
+ *   openaiUrl?: string,
+ *   lunaDailyLimit?: number,
+ *   lunaDailyTokens?: number,
+ *   lunaTimeoutMs?: number,
+ *   decisionsUrl?: string,
+ *   decisionsDailyLimit?: number,
+ *   decisionsDailyTokens?: number,
+ *   decisionsTimeoutMs?: number,
+ *   googleAddressKey?: string,
+ *   googleAddressUrl?: string,
+ *   addressDailyLimit?: number,
+ *   addressTimeoutMs?: number,
+ *   fetchImpl?: typeof globalThis.fetch,
+ *   dashboardToken?: string,
+ *   testIntakes?: string[],
+ *   dashboardCacheMs?: number,
+ *   clock?: () => number,
+ *   uploadLimits?: typeof UPLOAD_LIMITS,
+ *   clientIpHeader?: string,
+ *   minFreeBytes?: number,
+ *   freeSpace?: () => number,
+ *   extensionIds?: string[] | null,
+ * }} [opts]
+ */
 export function createServer({ dataDir, token = '', adminToken = '', openaiKey = '', openaiUrl = 'https://api.openai.com/v1/responses',
   lunaDailyLimit = LUNA_DAILY_LIMIT, lunaDailyTokens = LUNA_DAILY_TOKENS, lunaTimeoutMs = LUNA_TIMEOUT_MS,
   decisionsUrl = DECISIONS_URL, decisionsDailyLimit = DECISIONS_DAILY_LIMIT, decisionsDailyTokens = DECISIONS_DAILY_TOKENS, decisionsTimeoutMs = DECISIONS_TIMEOUT_MS,
@@ -621,8 +658,10 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (out.type === 'ai_decision' && out.ruleIds !== undefined && !(Array.isArray(out.ruleIds) && out.ruleIds.length <= 12
       && out.ruleIds.every((id) => typeof id === 'string' && id.length <= 80 && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(id)))) drop('ruleIds');
     if (out.type === 'ai_leave' && out.leaveWhy !== undefined && !AI_LEAVE_WHY.includes(out.leaveWhy)) drop('leaveWhy');
+    // Which model answered a page review, a group of it or a pick (none before schema 13: Luna).
+    if ((out.type === 'ai_suggest' || out.type === 'ai_context' || out.type === 'ai_decision') && out.engine !== undefined && out.engine !== 'luna' && out.engine !== 'decisions') drop('engine');
     if (out.type === 'ai_context') {
-      // What Luna saw and answered: objects (or null for a call not made or not read), never text in
+      // What the model saw and answered: objects (or null for a call not made or not read), never text in
       // their place; each question's code and key by its id in the request (f1, f2, …).
       const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
       for (const k of ['request', 'answer', 'check']) if (out[k] !== undefined && !(out[k] === null || plain(out[k]))) drop(k);
@@ -631,6 +670,8 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       if (out.refs !== undefined && !(plain(out.refs) && Object.keys(out.refs).length <= 50 && Object.entries(out.refs).every(([id, r]) => /^f\d{1,3}$/.test(id) && ref(r)))) drop('refs');
       if (out.error !== undefined && !(out.error === null || (typeof out.error === 'string' && out.error.length <= 200))) drop('error');
       if (out.truncated !== undefined && out.truncated !== true) drop('truncated');
+      if (out.crossCheck !== undefined && !(plain(out.crossCheck) && Object.keys(out.crossCheck).length <= 50
+        && Object.entries(out.crossCheck).every(([id, v]) => /^f\d{1,3}$/.test(id) && typeof v === 'boolean'))) drop('crossCheck');
       if (out.promptHash !== undefined && !(typeof out.promptHash === 'string' && /^[0-9a-f]{12}$/.test(out.promptHash))) drop('promptHash');
     }
     if (out.type === 'ai_audit') {
@@ -665,6 +706,7 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     if (out.hiddenMs !== undefined && !(Number.isSafeInteger(out.hiddenMs) && out.hiddenMs > 0 && out.hiddenMs <= 86_400_000)) drop('hiddenMs');
     if (out.waits !== undefined && !fillWaits(out.waits)) drop('waits');
     if (out.retried !== undefined && out.retried !== true) drop('retried');
+    if (out.ambiguousContinue !== undefined && !ambiguousContinue(out.ambiguousContinue)) drop('ambiguousContinue');
     if (out.type === 'check_dismissed' && out.mark !== undefined && !(out.mark === null || (typeof out.mark === 'string' && /^[a-z-]{1,20}$/.test(out.mark)))) drop('mark');
     if (out.install !== undefined && !(typeof out.install === 'string' && /^[0-9a-f-]{36}$/.test(out.install))) drop('install');
     if (out.platform !== undefined && !(out.platform && typeof out.platform === 'object' && !Array.isArray(out.platform) && Object.keys(out.platform).every((k) => ['os', 'chrome'].includes(k))
@@ -695,7 +737,9 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       if (!(typeof out.total === 'number' && Number.isFinite(out.total) && out.total > 0 && out.total < 100_000_000)) return { error: 'quote_premium needs a total' };
       const amount = (x) => x === null || (typeof x === 'number' && Number.isFinite(x) && x > 0 && x < 100_000_000);
       const count = (max) => (x) => x === null || (Number.isSafeInteger(x) && x > 0 && x <= max);
-      for (const [k, ok] of [['total', amount], ['dueToday', amount], ['payment', amount], ['termMonths', count(36)], ['payments', count(60)]]) if (out[k] !== undefined && !ok(out[k])) drop(k);
+      /** @type {[string, (x: any) => boolean][]} */
+      const checks = [['total', amount], ['dueToday', amount], ['payment', amount], ['termMonths', count(36)], ['payments', count(60)]];
+      for (const [k, ok] of checks) if (out[k] !== undefined && !ok(out[k])) drop(k);
     }
     if (out.type === 'intake_profile') {
       for (const group of Object.keys(PROFILE)) {
@@ -1127,11 +1171,29 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       const since = url.searchParams.get('since') ?? '0000-00-00';
       const until = url.searchParams.get('until') ?? '9999-99-99';
       if (![since, until].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))) return done(400, { error: 'since/until must be YYYY-MM-DD' });
-      const files = dayFiles().filter((f) => f.slice(0, 10) >= since && f.slice(0, 10) <= until);
-      res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
-      for (const f of files) res.write(fs.readFileSync(path.join(eventsDir, f)));
-      res.end();
-      logged(200, { since, until, days: files.length });
+      // Streamed one day file after another, never the whole history in memory (it reached 236 MB by
+      // 2026-12, and a client reading it as one string fails near 512 MB: scout review 2026-12-11),
+      // and gzipped for a client that accepts it. Each day is sent as it was when the export began
+      // (today's file grows meanwhile), and x-export-bytes says how much that is, so a client can
+      // tell an export cut off at a line's end from a whole one.
+      const days = dayFiles().filter((f) => f.slice(0, 10) >= since && f.slice(0, 10) <= until)
+        .map((f) => ({ file: path.join(eventsDir, f), bytes: fs.statSync(path.join(eventsDir, f)).size }));
+      const bytes = days.reduce((n, d) => n + d.bytes, 0);
+      const gzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+      res.writeHead(200, {
+        'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-export-bytes': String(bytes), 'x-export-days': String(days.length),
+        ...(gzip ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : { 'content-length': String(bytes) }),
+      });
+      const body = Readable.from((async function* exportDays() {
+        for (const d of days) if (d.bytes > 0) yield* fs.createReadStream(d.file, { start: 0, end: d.bytes - 1 });
+      })());
+      /** @param {NodeJS.ErrnoException | null} err */
+      const sent = (err) => {
+        if (err) logLine({ method: req.method, route, status: 200, ms: Date.now() - started, since, until, error: err.code ?? err.name ?? 'error' }, 'error');
+        else logged(200, { since, until, days: days.length, bytes, gzip });
+      };
+      if (gzip) pipeline(body, zlib.createGzip(), res, sent);
+      else pipeline(body, res, sent);
       return;
     }
     if (url.pathname !== '/v1/events' && url.pathname !== '/v1/luna' && url.pathname !== '/v1/decisions' && url.pathname !== '/v1/address') return done(404, { error: 'not found' });
@@ -1246,7 +1308,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     clientIpHeader: process.env.RATER_CLIENT_IP_HEADER || '', minFreeBytes: minFreeBytesFrom(process.env.RATER_MIN_FREE_MB),
     extensionIds });
   server.listen(port, host, () => {
-    logLine({ msg: `rater usage server on http://${host}:${server.address().port}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)  (Decisions on, ${decisionsDailyLimit} requests and ${decisionsDailyTokens} tokens a day)` : ''}${googleAddressKey ? `  (Address on, ${addressDailyLimit} requests a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`, port: server.address().port });
+    const addr = server.address();
+    const boundPort = typeof addr === 'object' && addr ? addr.port : port;
+    logLine({ msg: `rater usage server on http://${host}:${boundPort}  data: ${dataDir}${token ? '  (token required)' : '  (no token: loopback only)'}${process.env.RATER_ADMIN_TOKEN ? '  (export on)' : ''}${process.env.OPENAI_API_KEY ? `  (Luna on, ${lunaDailyLimit} requests and ${lunaDailyTokens} tokens a day)  (Decisions on, ${decisionsDailyLimit} requests and ${decisionsDailyTokens} tokens a day)` : ''}${googleAddressKey ? `  (Address on, ${addressDailyLimit} requests a day)` : ''}${dashboardToken.length >= MIN_DASHBOARD_TOKEN ? '  (dashboard on: /dashboard)' : ''}`, port: boundPort });
   });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
   // Anything outside a request's guard still stops the server, visibly: a timestamped log line and a

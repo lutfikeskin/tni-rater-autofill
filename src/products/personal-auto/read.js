@@ -10,7 +10,7 @@
 // a driver's relation, occupation and discounts, a vehicle's use, mileage and lienholder).
 
 import { parseAddress, readGaraging } from '../../shared/address.js';
-import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, vinProblem, yesNo } from '../../shared/parse.js';
+import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, toYear, vinProblem, yesNo } from '../../shared/parse.js';
 import { STATES } from '../../states.js';
 import { isValidLicenseNumber } from './answers.js';
 import { DRIVER_ROWS, LIENHOLDER_ROWS, OLD_FIELDS, VEHICLE_ROWS, fieldsOf } from './form.js';
@@ -154,7 +154,9 @@ export function readPersonalAuto(raw, { today = new Date() } = {}) {
       relation: txt(`drv_relation_${n}`),
       licenseNumber: license.number,
       licenseState: license.state,
-      yearLicensed: toInt(fields[`drv_year_licensed_${n}`]),
+      // One four-digit year (toYear), as commercial auto reads the CDL year; other text with a digit
+      // ("10 yrs", "2015/2016") stays as written, the agent's, with the check below.
+      yearLicensed: toYear(txt(`drv_year_licensed_${n}`)) ?? (/\d/.test(txt(`drv_year_licensed_${n}`) ?? '') ? txt(`drv_year_licensed_${n}`) : null),
       occupation: txt(`drv_occupation_${n}`),
       education: txt(`drv_education_${n}`),
       // A ticked box is Yes; an unticked one is unanswered, not No.
@@ -176,7 +178,8 @@ export function readPersonalAuto(raw, { today = new Date() } = {}) {
       info('license.cleaned', p('licenseNumber'), `${who}: license number written as "${cleanedLicenseFrom}", entered as ${d.licenseNumber} (letters and digits only).`);
     }
     if (!d.licenseState) check('license-state.missing', p('licenseState'), `${who}: no license state.`);
-    if (d.yearLicensed != null && (d.yearLicensed < 1930 || d.yearLicensed > year)) check('year-licensed.invalid', p('yearLicensed'), `${who}: licensed in ${d.yearLicensed}?`);
+    if (typeof d.yearLicensed === 'string') check('year-licensed.invalid', p('yearLicensed'), `${who}: year licensed "${d.yearLicensed}" isn't a year.`);
+    else if (d.yearLicensed != null && (d.yearLicensed < 1930 || d.yearLicensed > year)) check('year-licensed.invalid', p('yearLicensed'), `${who}: licensed in ${d.yearLicensed}?`);
     // The first version's one boxes: split here, so the agent confirms the split.
     if (splitFromOne) {
       check('driver.name-dob-one-box', p('first'), `${who}: "${splitFromOne}" was one box, read as first name "${name.first ?? ''}", last name "${name.last ?? ''}", date of birth ${d.dob ?? 'none'}. Confirm.`);
@@ -220,7 +223,9 @@ export function readPersonalAuto(raw, { today = new Date() } = {}) {
     const what = [at('year'), at('make'), at('model')].filter(Boolean).join(' ') || `Vehicle ${n}`;
     const vin = at('vin')?.replace(/[\s-]/g, '').toUpperCase() ?? null;
     const v = {
-      year: toInt(at('year')),
+      // One four-digit year, as commercial auto reads it (toYear): "2019/2020" isn't 2019, it is
+      // the agent's with the check below.
+      year: toYear(at('year')),
       make: at('make'),
       model: at('model'),
       vin,

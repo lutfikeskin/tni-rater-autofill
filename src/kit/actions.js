@@ -76,14 +76,34 @@ export const insideOf = (el, selector) => {
 };
 
 /**
- * Finds the best Continue / Next advance button matching pattern.
+ * Whether one element is drawn inside the other, either way, through shadow roots too (a host and
+ * the button in its shadow root are one button; contains() stops at the root).
+ * @param {Element} a
+ * @param {Element} b
+ * @returns {boolean}
+ */
+const nested = (a, b) => {
+  const within = (node, outer) => {
+    for (let n = node; n; n = drawnParent(n)) if (n === outer) return true;
+    return false;
+  };
+  return within(a, b) || within(b, a);
+};
+
+/**
+ * Every visible, enabled Continue / Next button matching pattern: `best` is the one the fill presses
+ * (the first in document order, the inner button of a pair nested in the page in its place; a shadow
+ * host stays, as contains() stops at its root), `separate` the distinct ones, a nested pair (a shadow
+ * host and its button too) counted once.
  * @param {string} pattern
  * @param {{ notWithin?: string | null }} [options]
- * @returns {Element | null}
+ * @returns {{ best: Element | null, separate: Element[] }}
  */
-export function findAdvanceButton(pattern, { notWithin = null } = {}) {
+function advanceCandidates(pattern, { notWithin = null } = {}) {
   const re = new RegExp(pattern, 'i');
   let best = null;
+  /** @type {Element[]} */
+  const separate = [];
   for (const el of deepQueryAll(document, withAdapter('a, button, [role=button], input[type=button], input[type=submit]', 'buttons'))) {
     if (!el.getClientRects().length || /** @type {HTMLButtonElement} */ (el).disabled || el.getAttribute('aria-disabled') === 'true' || el.closest(withAdapter('[aria-disabled="true"]', 'disabled')) || hostDisabled(el) || closestOwn(el, 'stepLinks')) continue;
     if (notWithin && insideOf(el, notWithin)) continue;
@@ -94,8 +114,60 @@ export function findAdvanceButton(pattern, { notWithin = null } = {}) {
     const committing = NEVER_ADVANCE.test(namesOf(el, text, (s) => cleanAdvanceLabel(s).replace(/^save\s*(?:&|and)\s*continue$/i, 'continue')));
     if (text.length > 40 || committing || !re.test(text)) continue;
     if (!best || best.contains(el)) best = el;
+    if (!separate.some((s) => nested(s, el))) separate.push(el);
   }
-  return best;
+  return { best, separate };
+}
+
+/**
+ * Finds the best Continue / Next advance button matching pattern.
+ * @param {string} pattern
+ * @param {{ notWithin?: string | null }} [options]
+ * @returns {Element | null}
+ */
+export function findAdvanceButton(pattern, options = {}) {
+  return advanceCandidates(pattern, options).best;
+}
+
+// A dialog or modal: the native element, the roles and aria-modal.
+const DIALOG = 'dialog, [role=dialog], [role=alertdialog], [aria-modal="true"]';
+
+/**
+ * What else on the page reads as the Continue the fill is about to press, when it is more than one
+ * separate button: a confirmation dialog's Continue, another form's, a top and bottom bar's pair.
+ * Log only: which button is pressed is findAdvanceButton's, unchanged. Counts and flags, never a
+ * button's words. Null for a single button.
+ * @param {string} pattern
+ * @param {{ notWithin?: string | null }} [options]
+ * @returns {{ n: number, dialog: number, form: number, pair: number, clickedDialog: boolean } | null}
+ */
+export function advanceAmbiguity(pattern, options = {}) {
+  const { best, separate } = advanceCandidates(pattern, options);
+  if (!best) return null;
+  // The pressed button stands for its nested pair: the others are the separate buttons around it.
+  const others = separate.filter((s) => !nested(s, best));
+  if (!others.length) return null;
+  /** @type {(el: Element) => Element | null} */
+  const formOf = (el) => {
+    for (let n = el; n; n = drawnParent(n)) if (n.localName === 'form') return n;
+    return null;
+  };
+  const wordsOf = (el) => cleanAdvanceLabel(buttonText(el)).toLowerCase().replace(/\s+/g, ' ').trim();
+  const form = formOf(best);
+  const words = wordsOf(best);
+  // dialog: the buttons in a dialog or modal, the pressed one too; form: others in a different form
+  // (or outside one); pair: others in the same form (or all outside one) with the same words (a top and
+  // bottom bar). Others in the same form with other words are in n only.
+  // The log keeps counts up to 50 (src/usage.js), so a long pager of Next links is clamped, not
+  // dropped: n at 50, dialog at n, form and pair (others only) each at n - 1.
+  const n = Math.min(50, others.length + 1);
+  const tally = { n, dialog: Math.min(n, separate.filter((s) => insideOf(s, DIALOG)).length), form: 0, pair: 0, clickedDialog: insideOf(best, DIALOG) };
+  for (const o of others) {
+    if (tally.clickedDialog || insideOf(o, DIALOG)) continue; // across a dialog, the form and the words say nothing
+    if (formOf(o) !== form) tally.form = Math.min(n - 1, tally.form + 1);
+    else if (wordsOf(o) === words) tally.pair = Math.min(n - 1, tally.pair + 1);
+  }
+  return tally;
 }
 
 /**

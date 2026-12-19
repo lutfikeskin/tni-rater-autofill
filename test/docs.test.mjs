@@ -10,7 +10,7 @@ const LEARNING = fs.readFileSync(new URL('../docs/learning.md', import.meta.url)
 const names = (text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 
 test('learning.md names the rule fingerprint\'s files as RULE_FILES does, in its order', () => {
-  const list = LEARNING.match(/the first 12 hex of SHA-256 over the text of (.*?), in that order/)?.[1];
+  const list = LEARNING.match(/the first 12 hex of SHA-256 over the code, not the text, of (.*?), in that order/)?.[1];
   assert.ok(list, 'the fingerprint\'s file list');
   assert.deepEqual(names(list), RULE_FILES);
 });

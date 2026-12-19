@@ -5,7 +5,7 @@
 // renderWarnings says (state.checks) plus state.checksAll (toggled through act.showAll / act.showOne).
 // Also the unit pickers above the page's answers, from what renderPickers says (state.pickers).
 // One part of the panel; sidepanel.js mounts it (mountChecks, mountPickers).
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';

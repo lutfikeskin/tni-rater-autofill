@@ -231,7 +231,7 @@ const HELPERS_END = SIDEPANEL.indexOf('\n\n// Watch the rater tab', HELPERS_STAR
 const PAGE_HELPERS = SIDEPANEL.slice(HELPERS_START, HELPERS_END);
 // The recorder's wait on a loading tab (tab.js): its constants and its poll's two module-level variables.
 const LOADING_POLL_CONSTANTS = [...SIDEPANEL.matchAll(/^const (LOADING_POLL_MS|LOADING_POLL_LIMIT|LOADING_READ_MS) = \d+;$/gm)].map((m) => m[0]).join('\n');
-const FUNCTIONS = `${LOADING_POLL_CONSTANTS}\n` + ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'checkTopFrame', 'showHeldNote', 'quoteHere', 'backToQuote', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
+const FUNCTIONS = `${LOADING_POLL_CONSTANTS}\n` + ['rememberFill', 'retireStaleFills', 'showStaleNote', 'scheduleAutoFill', 'tabInView', 'quoteUnderWay', 'refreshTab', 'cancelLoadingPoll', 'injectRecorder', 'checkTopFrame', 'showHeldNote', 'quoteHere', 'backToQuote', 'focusTab', 'issueSaid', 'quoteFinished'].map(extractFunction).join('\n') + LAYOUT_STUB;
 
 function harness() {
   const state = {
@@ -3718,6 +3718,15 @@ test('each question Luna left is logged with its code and why, and a decision li
   assert.deepEqual(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', ruleIds: ['general.hazmat-blank'] }, ctx, 'accepted').ruleIds, ['general.hazmat-blank']);
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', ruleIds: [] }, ctx, 'accepted').ruleIds, undefined);
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No' }, ctx, 'accepted').view, 't2:v1', 'its view, as its field changes have (CodeRabbit on PR #413)');
+  // Which model picked it: kept on the cached pick, whose policy is the provider's whichever answered.
+  assert.deepEqual([...t.context.state.aiCache.values()].map((x) => x.engine), ['luna', 'luna', 'luna']);
+  const dec = assistHarness({ cfg: { ready: false, decisionsReady: true }, extra: { runGuardian: async () => null,
+    suggestWithDecisions: async () => ({ suggestions: [{ key: 'k2', q: '7Y', label: 'Hazmat', controlKind: 'radio', leave: false, choice: 'No', provider: 'decisions', policy: 'openai-decisions-v1' }], tokensIn: 1, tokensOut: 1, modelCalls: 1, engine: 'decisions' }) } });
+  await dec.context.runAssist([{}], dec.ctx);
+  const [pick] = dec.context.state.aiCache.values();
+  assert.equal(pick.engine, 'decisions');
+  assert.equal(context.aiDecisionEvent(pick, ctx, 'accepted').engine, 'decisions');
+  assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', engine: 'other' }, ctx, 'accepted').engine, undefined);
 });
 
 // What each group of a page review saw and answered goes to the log (ai_context), redacted as the
@@ -3737,6 +3746,28 @@ test('each group Luna reviewed is logged with what it saw and answered, redacted
   assert.deepEqual({ ...e.refs.f1 }, { q: '7Z', key: 'ref:Years' });
   assert.equal(e.answer.decisions.f1.option, 'o1');
   assert.equal(e.truncated, undefined);
+  assert.equal(e.engine, 'luna');
+  assert.equal(e.crossCheck, undefined);
+  assert.equal(t.logged[0].engine, 'luna', 'the page review says which model answered');
+
+  // OpenAI Decisions alone: its review and its groups say so.
+  const alone = assistHarness({ cfg: { ready: false, decisionsReady: true }, extra: { runGuardian: async () => null,
+    suggestWithDecisions: async (items, context, cfg, opts) => { opts.capture({ ...seen, engine: 'decisions', policy: 'openai-decisions-v1' }); return { ...answered, engine: 'decisions' }; } } });
+  await alone.context.runAssist([{}], alone.ctx);
+  assert.deepEqual(alone.logged.filter((x) => x.type !== 'ai_leave').map((x) => [x.type, x.engine]), [['ai_suggest', 'decisions'], ['ai_context', 'decisions']]);
+
+  // A Decisions group says so, with its own policy, model and prompt; a Luna group carries the
+  // cross-check's verdicts on its picks, never a pick demoted because the check failed to run.
+  const decisionsGroup = { ...seen, engine: 'decisions', policy: 'openai-decisions-v1', model: 'gpt-6-luna-decisions', promptHash: 'fedcba987654' };
+  const lunaGroup = { ...seen, refs: { f1: seen.refs.f1, f2: { q: '8A', key: null }, f3: { q: '9B', key: null } } };
+  const judged = { ...answered, suggestions: [{ ...answered.suggestions[0], id: 'f1', crossModelVerified: true },
+    { id: 'f2', key: 'k2', label: 'Team drivers?', controlKind: 'radio', choice: 'No', crossModelVerified: false, crossModelNote: 'Verification could not confirm support for this pick.' },
+    { id: 'f3', key: 'k3', label: 'Hazmat?', controlKind: 'radio', choice: 'No', crossModelVerified: false }] };
+  const d = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture(decisionsGroup); opts.capture(lunaGroup); return judged; } });
+  await d.context.runAssist([{}], d.ctx);
+  const [dec, luna] = d.logged.filter((x) => x.type === 'ai_context');
+  assert.deepEqual([dec.engine, dec.policy, dec.model, dec.promptHash, dec.crossCheck], ['decisions', 'openai-decisions-v1', 'gpt-6-luna-decisions', 'fedcba987654', undefined]);
+  assert.deepEqual([luna.engine, { ...luna.crossCheck }], ['luna', { f1: true, f2: false }]);
 
   // A failed review logs what its groups saw, with its ai_suggest.
   const f = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture({ ...seen, answer: null, error: 'timed out' }); throw Object.assign(new f.context.AssistError('The AI assistant timed out.'), { promptHash: 'abcdefabcdef' }); } });
@@ -5043,7 +5074,12 @@ test('the page\'s list says what it shows: this page\'s report, an earlier one r
   assert.equal(state.feed.shown, false);
   // Off a rater: which to open, or why the page can't be read.
   assert.equal(state.cards.waiting, 'Open the client’s quote on one of these raters.');
+  // A tab with no address is unreadable only while a rater site's access is withheld (tab.js
+  // refreshTab); otherwise it is the agent's email or agency system, not a rater.
   state.tab.url = '';
+  context.renderSteps();
+  assert.equal(state.cards.waiting, 'Open the client’s quote on one of these raters.');
+  state.tab.unreadable = true;
   context.renderSteps();
   assert.equal(state.cards.waiting, 'The extension can’t read this page. Allow it on this site (toolbar icon or site access), then reload.');
   // Wired: the filters, the page menu and the way back, the key and Clear the marks (feed-view.jsx asks).
@@ -6057,6 +6093,23 @@ test('a page whose only report says its fill was dropped gets an opening fill ne
   t.context.runKit = async () => [];
   await t.context.autoFill('/quote-A');
   assert.equal(opening, 0);
+});
+
+// A follow-up that answered nothing and pressed Continue while another separate button read as
+// Continue (pagekit advanceAmbiguity, log only) logs its fill run, so the weekly review counts it, as
+// one that held Continue or found none does; one that pressed a lone Continue logs none, as before.
+test('a follow-up that answered nothing logs its fill run when its Continue had another on the page', async () => {
+  const seen = { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true };
+  const pressed = (extra) => ({ fields: 1, filled: [], kept: [], failed: [], noData: [], leftRequired: [], unknown: [], actions: [], blockers: [],
+    invalidatedActions: [], protectedKeys: [], labels: [], choices: [], halted: false, advanced: 'Continue', ...extra });
+  const runs = [];
+  for (const report of [pressed({}), pressed({ ambiguousContinue: seen })]) {
+    const t = fillHarness();
+    t.context.runKit = async () => [{ frameId: 0, result: report }];
+    await t.context.autoFill('/quote-A');
+    runs.push(t.seen.logged.filter((e) => e.type === 'fill_run').map((e) => [e.advanced, e.ambiguousContinue ?? null]));
+  }
+  assert.deepEqual(runs, [[], [['Continue', seen]]]);
 });
 
 // Codex reproduction (stale-fill-reproduction.mjs): a fill's results came back after the agent had
@@ -7172,7 +7225,7 @@ test('answerSource quotes the real intake fields for edited derived rows instead
   vm.runInNewContext(extractFunction('answerSource'), context);
 
   const editedDerived = context.answerSource({ kind: 'edited', path: 'amwins.q15', from: ['drivers[0].dob'], value: '04/29/1971' });
-  assert.equal(editedDerived.title, MESSAGES.SOURCE.open.edited);
+  assert.equal(editedDerived.title, null, 'the row\'s Your edit tag says it: the open row doesn\'t again');
   assert.equal(editedDerived.quote, `${fieldInfo('drivers[0].dob').label}: 04/29/1971`);
   assert.doesNotMatch(editedDerived.quote, /amwins\.q15|not on the intake/);
 
@@ -11630,7 +11683,7 @@ test('the quote is done where TNI stops on the rater: the finishing action click
   d.state.doneActions = done;
   const word = d.dock();
   assert.deepEqual([word.phase, word.eyebrow, word.title, word.button ?? null, word.label, word.alt], ['finished', 'Quote done', 'The quote proposal is printed', 'dock-summary', 'Quote summary', 'fill-again']);
-  assert.equal(word.sub, 'This is where TNI stops on GEICO. Nothing is submitted or bound.');
+  assert.equal(word.sub, 'This is where TNI stops on GEICO.');
   // (quoteFinished reads the done actions of the state it was extracted with: the same Set.)
   done.delete('printProposal');
   assert.equal(d.dock().phase, 'yours', 'not printed: moving on is the agent\'s, as before');
@@ -12179,7 +12232,7 @@ test('Progressive\'s quote is done at Print, Email, Fax, and the dock says so in
   const prog = { name: 'Progressive', finishedBy: 'print', finishedSaid: 'Print, Email, Fax was clicked', actions: [{ id: 'print', page: 'CoveragesRates' }] };
   const d = dockHarness({ carrier: prog, url: 'CoveragesRates', extra: { showReport: () => report, quoteFinished: () => true } });
   const word = d.dock();
-  assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub], ['finished', 'Quote done', 'Print, Email, Fax was clicked', 'This is where TNI stops on Progressive. Nothing is submitted or bound.']);
+  assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub], ['finished', 'Quote done', 'Print, Email, Fax was clicked', 'This is where TNI stops on Progressive.']);
   const g = dockHarness({ carrier: { name: 'GEICO', finishedBy: 'printProposal', actions: [] }, extra: { showReport: () => report, quoteFinished: () => true } });
   assert.equal(g.dock().title, 'The quote proposal is printed', 'GEICO as before');
 });
@@ -12276,7 +12329,7 @@ const DECLARATION = { name: 'Declaration', key: 'accept', label: 'I declare that
 test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else left', () => {
   assert.equal(amwins.finishedBy, undefined, 'no button ends it');
   assert.deepEqual(JSON.parse(JSON.stringify(amwins.finishedAt)), { id: 'declaration', steps: ['Underwriting'], left: ['Declaration'],
-    said: 'Tick the declaration, then click Submit', sub: 'Both are yours on AmWINS. Nothing is ticked, submitted or bound for you.' });
+    said: 'Tick the declaration, then click Submit', sub: '' });
   assert.ok(amwins.rules.some((r) => r.selector === '#accept' && r.name === 'Declaration' && r.source === 'attestation' && !('value' in r)), 'the declaration is still never filled');
   const context = { state: { tab: { id: 7, url: 'app' }, doneActions: new Set(), tabSteps: new Map([[7, 'Underwriting']]) }, pageOf: (u) => u };
   vm.runInNewContext(extractFunction('quoteFinished'), context);
@@ -12292,7 +12345,7 @@ test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else
   const d = dockHarness({ carrier: amwins, step: 'Underwriting', extra: { showReport: () => report, quoteFinished: context.quoteFinished } });
   const word = d.dock();
   assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub, word.button ?? null, word.alt],
-    ['finished', 'Quote done', 'Tick the declaration, then click Submit', 'Both are yours on AmWINS. Nothing is ticked, submitted or bound for you.', 'dock-summary', 'fill-again']);
+    ['finished', 'Quote done', 'Tick the declaration, then click Submit', '', 'dock-summary', 'fill-again']);
 });
 
 test('the AmWINS fill that reaches the declaration chimes once; one that leaves more doesn\'t', () => {
@@ -12698,7 +12751,8 @@ test('a recording\'s fill marker says what went in, and AI applies and picks fro
   assert.match(ai, /\[\[a\], expected, guardToken, \{ stopSteps: Object\.keys\(ctx\.carrier\.stopSteps \?\? \{\}\), \.\.\.\(traced\(ctx\.tabId\) \? \{ trace: true \} : \{\}\) \}\]/);
   const agent = extractFunction('agentAnswer');
   assert.match(agent, /state\.fillingKind = 'pick';\s+state\.filling = true;/);
-  assert.match(agent, /by: 'agent', \.\.\.\(traced\(tabId\) \? \{ trace: true \} : \{\}\) \}\]/);
+  // (`by` carries a type-only cast to 'agent', for RaterKit's answer.)
+  assert.match(agent, /by: \/\*\* @type \{'agent'\} \*\/ \('agent'\), \.\.\.\(traced\(tabId\) \? \{ trace: true \} : \{\}\) \}\]/);
   // The traced tab: only the recording's own, while it runs.
   const at = SIDEPANEL.indexOf('const traced = ');
   const context = { state: { recording: { tabId: 4, stopping: false } } };
@@ -13698,6 +13752,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
       runtime: { onMessage: { addListener: noop } },
       tabs: { onActivated: { addListener: noop }, onCreated: { addListener: noop }, onUpdated: { addListener: noop }, onRemoved: { addListener: (fn) => { removedListener = fn; } }, onAttached: { addListener: noop }, onDetached: { addListener: noop } },
       windows: { onFocusChanged: { addListener: noop } },
+      permissions: { onAdded: { addListener: noop }, onRemoved: { addListener: noop } },
     },
     flushPendingTextChanges: (tabId) => { flushes.push(tabId === undefined ? 'all' : tabId); },
     forgetJournals: noop, forgetQuoteTab: noop, dropReports: noop, inheritQuoteState: noop, noteNewTab: noop,
@@ -13709,7 +13764,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
     clientNote: noop, workSaid: noop, mountClient: noop, closeDetails: noop, openDetails: noop, openPdf: noop,
     closeSummary: noop, openSummary: noop, render: noop, clearClient: noop, storageSaid: noop, newQuote: noop,
     mountChecks: noop, mountDetails: noop, showEmpty: noop, mountSummary: noop, saveSummary: noop, mountCards: noop,
-    openPortal: noop, mountPickers: noop, pickUnit: noop, mountFeed: noop, setFilter: noop, showPast: noop,
+    openPortal: noop, mountBoard: noop, whenQuoteTabsChange: noop, renderBoard: noop, panelStore: { subscribe: noop }, mountPickers: noop, pickUnit: noop, mountFeed: noop, setFilter: noop, showPast: noop,
     clearMarks: noop, mountPdf: noop, closePdf: noop, openPdfInTab: noop, pdfZoom: noop, PDF_FOCUS_ZOOM: 2,
     pdfPage: noop, PDF_ZOOMS: [1, 2], pdfPan: noop, drawPdf: noop, overlayKey: noop, mountDock: noop,
     fillPage: noop, stopFill: noop, showNextNeed: noop, lookRight: noop, pageOf: noop, dismissState: noop,

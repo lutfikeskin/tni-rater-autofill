@@ -13,7 +13,7 @@ What each source usually means, what to check before concluding, and which layer
 | `leftRequired` | Often a fact or attestation that must stay the agent's | The rule's `source` | Drop if intended; else rule |
 | `noData` | The intake doesn't hold the answer | A client fact (stays the agent's) or an intake read gap (the PDF had it)? | Intake reading, or an intake form change for the maintainer |
 | Blocker `button: X (waiting for Y)` | A helper's prerequisite never came, so the flow stalls | Did the agent click it by hand? Which page came before? | Browser execution (helpers) |
-| `pageChanged`, `reworded`, `renamed`; new questions, answers or follow-ups | The carrier changed the page or added a branch | A capture now; the layouts before and after; its options and when it shows | Capture, then rule locator and fixtures; Decide for its answer |
+| `pageChanged`, `reworded`, `renamed`; new questions, answers or follow-ups | The carrier changed the page or added a branch | A capture now; the layouts before and after; its options and when it shows. For `renamed`, the signals' "Renames to review" gives the rule's line and a proposed `fieldAliases` line (or the new id's masked shape): check that the new control is the same question before adding it | Capture, then rule locator and fixtures; Decide for its answer |
 | AI errors by build | A request or context problem in that build | Do newer builds still show it? | AI · `src/ai/` |
 | AI dismissed or rejected | A wrong suggestion, or a question that needs a rule | The evidence it cited; the question's `source` | AI rulebook or prompt, or a rule after a Decide |
 | AI accepted often | A candidate for a plain rule | Only with a TNI standard behind it: acceptance is not correctness | Decide |

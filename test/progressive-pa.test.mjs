@@ -216,6 +216,16 @@ test('Household Members maps drivers, spouse second named insured, non-employed 
   assert.deepEqual([bySel(ep, '#People_Drivers_List_0_ProductSpecificInformation_List_0_Embedded_Questions_List_DriverYearsLicensed').value, bySel(ep, '#People_Drivers_List_0_ProductSpecificInformation_List_0_Embedded_Questions_List_DriverYearsLicensed').source], [null, 'fact']);
   assert.deepEqual([bySel(ep, 'input[id^="People_Drivers_List_0_Embedded_Questions_List_StateFiling_"]').value, bySel(ep, 'input[id^="People_Drivers_List_0_Embedded_Questions_List_StateFiling_"]').source], [null, 'fact']);
 
+  // Review of #664: year licensed written as text ("10 yrs") is not blank; the note quotes it.
+  const yl = '#People_Drivers_List_0_ProductSpecificInformation_List_0_Embedded_Questions_List_DriverYearsLicensed';
+  assert.match(bySel(ep, yl).note, /^Driver 1: year licensed is blank on the intake/);
+  const textYear = baseRecord();
+  // The intake reader keeps text it couldn't take for a year (personal-auto/read.js).
+  /** @type {any} */ (textYear.drivers[0]).yearLicensed = '10 yrs';
+  const tp = bySel(buildPlan(textYear, progressivePa, {}), yl);
+  assert.deepEqual([tp.value, tp.source], [null, 'fact']);
+  assert.equal(tp.note, 'Driver 1: year licensed on the intake is "10 yrs", not a year — confirm years licensed.');
+
   // driverLooksExcluded scopes to the named driver when notes name one, and holds all drivers when unnamed.
   const namedExcl = baseRecord();
   namedExcl.notes.text = 'Exclude Casey from policy';

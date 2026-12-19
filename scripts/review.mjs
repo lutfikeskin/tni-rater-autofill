@@ -25,6 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadEvents, quoteSessions } from './lib/events.mjs';
 import { loadLayouts, report as coverageReport } from './coverage.mjs';
+import { driftAlerts } from './lib/drift.mjs';
 import { alerts, receivedAt, uncoveredQuestions, lastReceipts } from './lib/daily.mjs';
 import { questionOf } from './lib/learn.mjs';
 import { readTestList, signals, testSessionsOf } from './lib/signals.mjs';
@@ -184,7 +185,9 @@ else {
   if (Object.keys(errors).length) p('Errors:', ...Object.entries(errors).map(([m, n]) => `- ${n}× ${m}`), '');
   const tokensIn = sum(asks, 'tokensIn');
   const tokensOut = sum(asks, 'tokensOut');
-  if (tokensIn || tokensOut) p(`Tokens: ${tokensIn.toLocaleString()} in (${sum(asks, 'cached').toLocaleString()} cached), ${tokensOut.toLocaleString()} out.`, '');
+  // The panel logs `cachedTokens`; the first AI events (October 2026) named it `cached`.
+  const cached = sum(asks, 'cachedTokens') + sum(asks, 'cached');
+  if (tokensIn || tokensOut) p(`Tokens: ${tokensIn.toLocaleString()} in (${cached.toLocaleString()} cached), ${tokensOut.toLocaleString()} out.`, '');
   if (aiRows.length) {
     p('Per question: agreed = accepted + approved, disagreed = dismissed + rejected. A question the AI keeps getting right is a candidate for a plain TNI rule; one it keeps getting wrong needs a rule or a better prompt.', '');
     p('| Question | Agreed | Disagreed | Auto | Failed | AI chose |', '| --- | --- | --- | --- | --- | --- |');
@@ -257,7 +260,8 @@ if (opt('summary')) {
     newQuestions: uncovered.new,
     uncoveredTotal: uncovered.total,
     // What needs the maintainer before the weekly review, from the agents' events of the period.
-    alerts: alerts(live),
+    // And the drift canary (drift.mjs): the whole log's store channel, not the period's, is its history.
+    alerts: [...alerts(live), ...driftAlerts(all, { tests, since: from })],
     // The newest receipt in the whole log, test runs left out, and each install's: the daily heartbeat.
     ...lastReceipts(all, tests),
   }, null, 1));

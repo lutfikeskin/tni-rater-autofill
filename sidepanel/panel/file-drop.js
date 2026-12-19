@@ -39,7 +39,7 @@ function fileReplacer(panel) {
       const work = state.intake ? panel.work(state.intake.agentEdited?.length ?? 0, state.intake.done?.length ?? 0) : '';
       if (!work) { if (file) panel.load(file); else panel.pick(); return; }
       kept = file;
-      panel.ask(`You ${work}. A different file starts over; the same file keeps it.`, file ? 'Use this file' : 'Choose a file');
+      panel.ask(`You ${work}. A different file starts over.`, file ? 'Use this file' : 'Choose a file');
     },
     // Change file's question answered: Yes loads the PDF dropped (still refused while answers go
     // in), else opens the file picker; Cancel forgets the PDF dropped.

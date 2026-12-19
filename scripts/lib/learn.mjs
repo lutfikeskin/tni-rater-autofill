@@ -91,8 +91,9 @@ export function questionOf(events) {
 // session -> answer key (question, then unit) -> { value, source, corrected, matches, label, page, q, kind }
 export function finalAnswers(events, ids = fieldIdentities(events)) {
   const out = new Map();
-  // Which rules ran on an answer: its fill run's fingerprint of the rule files (`rules`,
-  // `carrierRules` in src/usage.js), shared with its fill_field events by `run`.
+  // Which rules ran on an answer: its fill run's fingerprint of the rule files (`rules`, and
+  // `carrierRules` for the carrier's own, both from scripts/lib/rules-fingerprint.mjs), shared with its
+  // fill_field events by `run`.
   const rulesOf = new Map(events.filter((e) => e.type === 'fill_run' && e.run && e.rules).map((e) => [e.run, e.rules]));
   const carrierRulesOf = new Map(events.filter((e) => e.type === 'fill_run' && e.run && e.carrierRules).map((e) => [e.run, e.carrierRules]));
   const get = (e) => {

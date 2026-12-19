@@ -5,12 +5,12 @@
 import * as usage from './usage-log.js';
 import { canRecord } from '../src/recording.js';
 import { inExtension, popped } from './panel/env.js';
-import { $, FILLS_HELD_NOTE, fillsHeld, migrateStoredData, restoreAiPending, state, storageSaid, store, forgetKeptWork, keptWorkCleared, forgetJournals, whenFrameLate } from './panel/core.js';
+import { $, FILLS_HELD_NOTE, fillsHeld, logCrash, migrateStoredData, restoreAiPending, state, storageSaid, store, forgetKeptWork, keptWorkCleared, forgetJournals, whenFrameLate } from './panel/core.js';
 import { loadFile, logProfile, logSettings, markTestRun, save } from './panel/intake.js';
 import { closeSettings, firstView, jumpTo, openSettings, pickUnit, render, setAllAnswers, setChecksAll, setFilter, setView, showEmpty } from './panel/record.js';
-import { onTabUpdated, refreshTab } from './panel/tab.js';
+import { learnTabUrls, onTabUpdated, refreshTab, showTab } from './panel/tab.js';
 import { ensureRecorder, flushPendingTextChanges, onRecorderMessage, pageOf } from './panel/usage.js';
-import { dismissState, dropReports, holdLayouts, inheritQuoteState, renderSteps, scrollBehavior, showPast, stopFill } from './panel/coordinator.js';
+import { dismissState, dropReports, holdLayouts, inheritQuoteState, renderBoard, renderSteps, scrollBehavior, showPast, stopFill } from './panel/coordinator.js';
 import { captureFromShortcut, capturePage, checkItems, clearMarks, fillPage, lookRight, noteLiveItems, refreshAnswers, resumeHeldFill, rowActs, showNextNeed, toggleRow } from './panel/fill.js';
 import { discardUnfinished, noteCaptured, noteRecording, onTraceMessage, recordedTabRemoved, recordedTabUpdated, recoverRecording, renderUnfinished, startRecording, stopRecording, toggleRecording } from './panel/dev-recording.js';
 import { aiActs, renderAiSettings, reviewIntake } from './panel/assistant.js';
@@ -18,6 +18,7 @@ import { renderUsage, settingsActs, uploadNow, wireUsage } from './panel/usage-p
 import { PDF_FOCUS_ZOOM, PDF_ZOOMS, askFile, clearClient, clientNote, closeDetails, closePdf, drawPdf, newQuote, noteStep, openDetails, openPdf, openPdfInTab, pdfPage, pdfPan, pdfZoom, workSaid } from './panel/pdf-view.js';
 import { announceCopy, dock, keepPlace, onPanelMessage, popOut } from './panel/window.js';
 import { mountLive } from './panel/live-view.jsx';
+import { onViewCrash } from './panel/panel-root.jsx';
 import { mountDock, mountSteps } from './panel/steps-view.jsx';
 import { mountScreen } from './panel/screen-view.jsx';
 import { mountFeed } from './panel/feed-view.jsx';
@@ -36,12 +37,25 @@ import { mountSiteRule } from './panel/rule-view.jsx';
 import { mountSetup } from './panel/home-view.jsx';
 import { mountRecordingLine, mountSettings } from './panel/settings-view.jsx';
 import { answerDefaults, defaultsActs, loadDefaults, onDefaultsAnswer, setDefaultsShown } from './panel/agent-defaults/store.js';
-import { forgetQuoteTab, noteNewTab, openPortal, restoreQuoteOwners } from './panel/quote-owner.js';
+import { forgetQuoteTab, noteNewTab, openAllRaters, openPortal, restoreQuoteOwners, whenQuoteTabsChange } from './panel/quote-owner.js';
+import { mountBoard } from './panel/board-view.jsx';
+import { panelStore } from './panel/state-store.js';
+import { ratersFor } from '../src/carriers.js';
+import { productOf } from '../src/products.js';
 import { fileReplacer } from './panel/file-drop.js';
 import { showWhatsNew } from './panel/whats-new.js';
 import { showUpdateReady } from './panel/update-ready.js';
 import { overlayKey } from './panel/overlay-keys.js';
 import { flushSync } from 'react-dom';
+
+// A part of the panel that throws while drawing shows its own card (panel-root.jsx); the crash is
+// logged like any other the panel didn't catch, named by the part.
+onViewCrash((error, part) => {
+  const err = error instanceof Error ? error : new Error(String(error));
+  const named = new Error(`view ${part}: ${err.message}`);
+  if (err.stack) named.stack = err.stack;
+  logCrash(named);
+});
 
 // ---------------------------------------------------------------------------------------------
 // Wiring
@@ -104,11 +118,10 @@ function wire() {
     replace: () => replacing.replace(),
     newQuote: () => {
       if (state.filling) return;
-      askFile('new-quote', 'Start another quote with this intake? This quote\u2019s fills, marks and clicks are forgotten; the intake, your corrections and checks stay. The carrier\u2019s site isn\u2019t changed.', 'New quote');
+      askFile('new-quote', 'Fills and marks are forgotten. The intake and your edits stay.', 'New quote');
     },
     clear: () => {
-      const name = state.intake?.record.applicant.name || state.intake?.record.applicant.owner1 || 'this client';
-      askFile('clear', `Clear ${name}? Your corrections, checks and reports go. The carrier's site isn't changed.`, 'Clear this client');
+      askFile('clear', 'Your edits, checks and reports go.', 'Clear this client');
     },
     cancel: cancelAskFile,
     yes: () => {
@@ -135,6 +148,18 @@ function wire() {
   // A rater's logo on the "open a rater" card opens its agent site in a new tab, where nothing fills
   // by itself (quote-owner.js openPortal).
   mountCards($('cards-root'), { portal: (url) => { if (inExtension) openPortal(url); } });
+  // The client's raters: a row brings that tab to the front (as the agent's own tab switch); Open all
+  // raters opens the agent site of each rater with no tab for this client yet, behind this one, held
+  // as a logo's is (quote-owner.js openAllRaters): never a click, a sign-in or a quote started.
+  mountBoard($('board-root'), {
+    show: (tabId) => { if (inExtension) showTab(tabId); },
+    openAll: () => {
+      const toOpen = new Set(state.board?.toOpen ?? []);
+      if (inExtension && toOpen.size) openAllRaters(ratersFor(productOf(state.intake?.record)).filter((r) => toOpen.has(r.id)));
+    },
+  });
+  whenQuoteTabsChange(renderBoard);
+  panelStore.subscribe((now, was) => { if (now.steps !== was.steps || now.dock !== was.dock || now.intake !== was.intake) renderBoard(); });
   mountPickers($('pickers'), { pick: (list, i) => pickUnit(list, i) });
   setJumpToPath((path) => jumpTo(path));
   mountReview($('review-root'), {
@@ -266,6 +291,9 @@ function wire() {
     // A tab dragged into another window, or back: which tab this copy holds depends on its window.
     chrome.tabs.onAttached.addListener(refreshTab);
     chrome.tabs.onDetached.addListener(refreshTab);
+    // Site access given or withdrawn: whether a tab with no address is a rater the panel can't read.
+    chrome.permissions.onAdded.addListener(refreshTab);
+    chrome.permissions.onRemoved.addListener(refreshTab);
   }
   window.addEventListener('pagehide', () => flushPendingTextChanges());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPendingTextChanges(); });
@@ -323,6 +351,8 @@ async function init() {
   showWhatsNew();
   showUpdateReady();
   await refreshTab();
+  // Where the tabs the board of the client's raters may list are now (a panel opened again with them open).
+  await learnTabUrls().catch(() => {});
 }
 
 // The panel opened again: an intake whose New quote failed still holds its fills (fillsHeld, also

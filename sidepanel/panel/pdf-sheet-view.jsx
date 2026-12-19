@@ -4,7 +4,7 @@
 // #pdf-canvas, which this draws once and leaves alone (no size, style or children of React's), so a
 // redraw never wipes it; the left-click pan and scroll-wheel zoom on #pdf-scroll are pdfPan's, wired once
 // it is drawn. One part of the panel; sidepanel.js mounts it (mountPdf).
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';

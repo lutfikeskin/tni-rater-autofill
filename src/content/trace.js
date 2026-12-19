@@ -13,6 +13,8 @@
 // drew or took away, its own requests) and what the extension's fill said it did (pagekit.js
 // `kitTrace`: its waits, answers and presses), so a recording shows where a quote's time went.
 
+/** @import { PanelMessage, PageMessage } from '../../types.js' */
+
 (() => {
   const VERSION = 2;
   const previous = globalThis.__raterTrace;
@@ -62,7 +64,7 @@
     dropped = 0;
     // The panel answers a batch it took; none (no panel, or one not recording this tab) keeps it.
     // `v`, `recorder`: which trace and recorder wrote them, for the recording's manifest.
-    chrome.runtime.sendMessage({ ra: 'trace', events, dropped: lost, v: VERSION, recorder: globalThis.__raterRecorder?.version ?? null }).then((reply) => {
+    chrome.runtime.sendMessage(/** @type {PanelMessage} */ ({ ra: 'trace', events, dropped: lost, v: VERSION, recorder: globalThis.__raterRecorder?.version ?? null })).then((reply) => {
       if (!reply?.ok) throw new Error('not taken');
       failingSince = 0;
     }).catch(() => {
@@ -494,7 +496,7 @@
 
   // Stop: what is buffered goes, then nothing more. Requests the browser finished but hasn't
   // handed the observer yet are taken first: disconnecting drops them (review of PR #257).
-  const onMessage = (msg) => {
+  const onMessage = (/** @type {PageMessage} */ msg) => {
     if (msg?.ra !== 'trace' || msg.cmd !== 'stop') return;
     endBurst();
     try { recordRequests(requests?.takeRecords?.() ?? []); } catch { /* none to take */ }

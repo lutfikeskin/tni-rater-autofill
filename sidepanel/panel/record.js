@@ -1,4 +1,3 @@
-// @ts-nocheck -- not type-checked yet (audit 2026-11-07, QA-08): fix its errors and take this line out
 // The side panel: rendering the client record.
 // One part of the panel; sidepanel.js wires the parts together.
 import { sourcePlace } from '../../src/intake-source.js';
@@ -199,7 +198,7 @@ function renderWarnings() {
     const pdf = pdfLink(w, label);
     return { ...card, alert: !!w.alert,
       // The field to fix, named by the card above it; an edit there is the agent's, as in client details.
-      field: info ? { ...fieldSaid(w.path, info.kind), path: w.path, label: info.label, rev: state.fieldRevs?.get(w.path) ?? 0, edit: (value) => { agentEdit(w.path, parseEdit(info.kind, value), info.kind); renderSections(); } } : null,
+      field: info ? { ...fieldSaid(w.path, info.kind), path: w.path, label: info.label, rev: state.fieldRevs?.get(w.path) ?? 0, edit: (value) => { agentEdit(w.path, parseEdit(info.kind, value, w.path), info.kind); renderSections(); } } : null,
       lookRight: () => toggleDone(i, true),
       pdf, details: !pdf && w.path && !info ? () => jumpTo(w.path) : null };
   });
@@ -340,7 +339,7 @@ function fieldRow(path, label, kind, flagged, shown = false) {
   const said = fieldSaid(path, kind);
   const edited = !!state.intake.agentEdited?.includes(path);
   const empty = said.blank && !edited && !shown;
-  const row = { ...said, path, label, flagged, empty, edited, rev: state.fieldRevs?.get(path) ?? 0, edit: (value) => agentEdit(path, parseEdit(kind, value), kind) };
+  const row = { ...said, path, label, flagged, empty, edited, rev: state.fieldRevs?.get(path) ?? 0, edit: (value) => agentEdit(path, parseEdit(kind, value, path), kind) };
   const read = state.intake.intakeRecord;
   if (!edited || !read) return row;
   const was = get(read, path) ?? null;
@@ -508,11 +507,14 @@ function renderPickers() {
   if (!state.intake) return;
   const { record } = state.intake;
   const here = unitListsHere();
-  const pickers = [
+  /** @type {['drivers' | 'vehicles' | 'trailers', string, (it: any) => string][]} */
+  const specs = [
     ['drivers', 'Driver', (d) => [d.first, d.last].filter(Boolean).join(' ')],
     ['vehicles', 'Vehicle', (v) => [v.year, v.make, v.model].filter(Boolean).join(' ')],
     ['trailers', 'Trailer', (t) => [t.year, t.make, t.type].filter(Boolean).join(' ')],
-  ].filter(([list]) => here.includes(list) && (record[list] ?? []).length > 1)
+  ];
+  const pickers = specs
+    .filter(([list]) => here.includes(list) && (record[list] ?? []).length > 1)
     .map(([list, what, describe]) => ({ list, what, names: record[list].map((it, i) => `${i + 1}. ${describe(it) || what}`), active: state.active[list] ?? null }));
   // Said again only when what it shows changes.
   if (JSON.stringify(pickers) !== JSON.stringify(state.pickers ?? [])) state.pickers = pickers;

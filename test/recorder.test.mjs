@@ -158,6 +158,8 @@ class Document {
     if (/gds-progress-bar/.test(selector ?? '')) return [...this.body.controls, ...(this.bars ?? [])];
     // Error and validation messages (the recorder's MESSAGES selector).
     if (/role=alert/.test(selector ?? '')) return [...(this.messages ?? [])];
+    // select2's boxes (select2Page).
+    if (/select2-selection/.test(selector ?? '')) return [...(this.select2Boxes ?? [])];
     return [...this.body.controls];
   }
   getElementById(id) { return [...this.body.controls, ...(this.captions ?? [])].find((c) => c.id === id) ?? null; }
@@ -442,6 +444,82 @@ test('an ExtJS option click resolves its related combo, not an unrelated field',
 
   assert.equal(changes(h).find((change) => change.key === 'field:combo')?.agent, true);
   assert.equal(changes(h).find((change) => change.key === 'field:unrelated')?.agent, false);
+});
+
+// select2's markup by release, from its sources (pagekit.test.mjs's select2Page says what each
+// draws): the hidden <select>, the box after it that owns the open list (aria-owns), the list drawn at
+// the end of the page (select2-<id>-results) and its search box, focused, which names the list too
+// from 4.0.9 (aria-controls), so the recorder took that box for the option's control. The pick sends
+// only select2's own jQuery events. Each node's closest() climbs its parents, as a browser's does.
+const SELECT2_PAGES = {
+  '4.0.5': { tree: true },
+  '4.0.13': {},
+  '4.1.0': { controls: true },
+  '4.0.13, an option in an optgroup': { grouped: true },
+  '4.0.13, an id select2 changed': { id: 'model.year' },
+};
+function select2Page(h, { tree = false, controls = false, grouped = false, id = 'year' } = {}) {
+  const listId = `select2-${id.replace(/[:.[\],]/g, '')}-results`;
+  const climb = function (selector) {
+    for (let n = this; n; n = n.parentElement) if (matches(n, selector)) return n;
+    return null;
+  };
+  const node = (tag, attrs, children = []) => Object.assign(new Element(tag, { attrs, children }), { closest: climb });
+  const year = select({ id, className: 'select2-hidden-accessible' });
+  const combo = node('span', { class: 'select2-selection select2-selection--single', role: 'combobox', 'aria-owns': listId,
+    ...(controls ? { 'aria-controls': listId.replace(/-results$/, '-container') } : {}) });
+  const box = node('span', { class: 'select2 select2-container select2-container--open' }, [combo]);
+  box.previousElementSibling = year;
+  const option = node('li', { class: 'select2-results__option', role: tree ? 'treeitem' : 'option' });
+  const entry = grouped ? node('li', { class: 'select2-results__option', role: 'group' },
+    [node('ul', { class: 'select2-results__options select2-results__options--nested' }, [option])]) : option;
+  node('ul', { id: listId, class: 'select2-results__options', role: tree ? 'tree' : 'listbox' }, [entry]).id = listId;
+  const search = new Control('input', { type: 'search', className: 'select2-search__field', attrs: tree ? {} : { 'aria-controls': listId } });
+  const unrelated = new Control('input', { id: 'unrelated', value: 'before' });
+  h.append(year, search, unrelated);
+  h.document.select2Boxes = [combo];
+  h.document.activeElement = search;
+  return { year, combo, option, search, unrelated };
+}
+
+for (const [release, markup] of Object.entries(SELECT2_PAGES)) {
+  test(`a select2 option the agent picks (${release}) is theirs, not an unrelated field's change`, () => {
+    const h = harness();
+    const { year, option, unrelated } = select2Page(h, markup);
+    h.context.__raterRecorder.rebaseline();
+    h.emit('pointerdown', option, true);
+    year.value = '3';
+    unrelated.value = 'page value';
+    h.tick();
+    assert.equal(changes(h).find((change) => change.key === `field:${year.id}`)?.agent, true);
+    assert.equal(changes(h).find((change) => change.key === 'field:unrelated')?.agent, false);
+  });
+}
+
+// Opening a list picks nothing: a script's press on an option (the fill's own, untrusted), as the
+// agent presses the list's box, is not the agent's pick.
+test('a select2 option a script presses (untrusted) is not the agent\'s, also as the agent presses the list\'s box', () => {
+  const h = harness();
+  const { year, combo, option } = select2Page(h, SELECT2_PAGES['4.0.13']);
+  h.context.__raterRecorder.rebaseline();
+  h.emit('pointerdown', combo, true);
+  h.emit('pointerdown', option, false);
+  h.emit('mousedown', option, false);
+  year.value = '3';
+  h.tick();
+  assert.equal(changes(h).find((change) => change.key === 'field:year')?.agent, false);
+});
+
+test('typing in a select2 search box before the pick does not make the pick the page\'s', () => {
+  const h = harness();
+  const { year, option, search } = select2Page(h, SELECT2_PAGES['4.0.13']);
+  h.context.__raterRecorder.rebaseline();
+  search.value = '3';
+  h.emit('input', search, true);
+  h.emit('pointerdown', option, true);
+  year.value = '3';
+  h.tick();
+  assert.equal(changes(h).find((change) => change.key === 'field:year')?.agent, true);
 });
 
 test('a trusted event followed by a script overwrite does not authorize the final value', () => {

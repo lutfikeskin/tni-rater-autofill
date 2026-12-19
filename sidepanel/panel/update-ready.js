@@ -7,6 +7,7 @@
 // dropped once the new version is installed (background.js onInstalled). Storage that can't be read
 // says nothing.
 // One part of the panel; sidepanel.js calls showUpdateReady as the panel opens.
+/** @import { StoredLocal } from '../../types.js' */
 import { compareVersions } from '../../src/whats-new.js';
 import { inExtension } from './env.js';
 import { state } from './core.js';
@@ -57,7 +58,7 @@ function say(version) {
 async function showUpdateReady() {
   if (!inExtension) return;
   try {
-    say((await chrome.storage.local.get(KEY))[KEY]);
+    say((/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(KEY)))[KEY]);
     chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && KEY in changes) say(changes[KEY].newValue); });
   } catch (e) {
     console.warn('update ready not shown:', e?.message ?? e);

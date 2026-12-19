@@ -36,14 +36,14 @@ import * as usage from '../../usage-log.js';
 import { inExtension } from '../env.js';
 import { logCrash, state } from '../core.js';
 
-/** @import { DefaultChoice, DefaultsProfile } from '../../../types.js' */
+/** @import { DefaultChoice, DefaultsProfile, StoredLocal } from '../../../types.js' */
 
 const KEY = 'agentDefaults';
 const QUOTE_KEY = 'agentDefaultsQuote';
 const HIDDEN_KEY = 'agentDefaultsHidden';
 const memory = {};
 const hiddenStore = inExtension
-  ? { get: async () => (await chrome.storage.local.get(HIDDEN_KEY))[HIDDEN_KEY], set: (v) => chrome.storage.local.set({ [HIDDEN_KEY]: v }) }
+  ? { get: async () => (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(HIDDEN_KEY)))[HIDDEN_KEY], set: (v) => chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [HIDDEN_KEY]: v })) }
   : { get: async () => memory[HIDDEN_KEY], set: async (v) => { memory[HIDDEN_KEY] = v; } };
 
 /**
@@ -61,7 +61,7 @@ function show(on) {
   state.defaultsOn = on;
 }
 const local = inExtension
-  ? { get: async () => (await chrome.storage.local.get(KEY))[KEY], set: (v) => chrome.storage.local.set({ [KEY]: v }) }
+  ? { get: async () => (/** @type {Partial<StoredLocal>} */ (await chrome.storage.local.get(KEY)))[KEY], set: (v) => chrome.storage.local.set(/** @type {Partial<StoredLocal>} */ ({ [KEY]: v })) }
   : { get: async () => memory[KEY], set: async (v) => { memory[KEY] = v; } };
 const session = inExtension
   ? { get: async () => (await chrome.storage.session.get(QUOTE_KEY))[QUOTE_KEY], set: (v) => chrome.storage.session.set({ [QUOTE_KEY]: v }), clear: () => chrome.storage.session.remove(QUOTE_KEY) }
@@ -71,6 +71,7 @@ const session = inExtension
 /** @returns {{ v: 1, active: string | null, activeFor: string | null, profiles: Record<string, DefaultsProfile> }} */
 const empty = () => ({ v: 1, active: null, activeFor: null, profiles: {} });
 // A profile picked under other initials (or none recorded) isn't active under these.
+/** @returns {ReturnType<typeof empty>} */
 function cleanStored(x, initials) {
   if (!x || typeof x !== 'object' || x.v !== 1 || typeof x.profiles !== 'object' || !x.profiles) return empty();
   const active = typeof x.active === 'string' && x.profiles[x.active] && initials && x.activeFor === initials ? x.active : null;

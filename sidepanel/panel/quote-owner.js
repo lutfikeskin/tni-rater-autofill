@@ -52,9 +52,16 @@ function currentIntake() {
   return state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
 }
 
+// Who is told when the tabs' owners, entries or holds change (the board of the client's raters,
+// renderBoard): Maps changed in place tell no view.
+let onChange = () => {};
+/** @param {() => void} f */
+function whenQuoteTabsChange(f) { onChange = f; }
+
 function persist() {
-  const saved = { owners: Object.fromEntries(state.quoteOwners), entries: [...state.quoteEntries] };
+  const saved = { owners: Object.fromEntries(state.quoteOwners), entries: [...state.quoteEntries], portals: Object.fromEntries(state.portalTabs) };
   Promise.resolve(store.set(KEY, saved)).catch(() => {});
+  onChange();
 }
 
 // What an earlier panel kept (a panel opened again or popped out): read before the panel follows any
@@ -67,6 +74,13 @@ async function restoreQuoteOwners() {
   }
   for (const id of saved?.entries ?? []) {
     if (Number.isInteger(id) && !state.quoteOwners.has(id)) state.quoteEntries.add(id);
+  }
+  // The tabs a rater's logo or Open all raters opened stay held for the browser session (the maintainer,
+  // 2026-12-10: a panel reloaded or popped out forgot the hold, and AmWINS' Commercial Lines is where
+  // a fill opens an application). portalHold lets one go as before, once it reaches another page.
+  for (const [tabId, place] of Object.entries(saved?.portals ?? {})) {
+    const id = Number(tabId);
+    if (Number.isInteger(id) && typeof place === 'string' && !state.portalTabs.has(id)) state.portalTabs.set(id, place);
   }
 }
 
@@ -144,10 +158,20 @@ function claimStart(tabId) {
   if (click.intakeId) state.quoteStarts.set(tabId, click.intakeId);
 }
 
+// Where a tab is, for the board of the client's raters (`state.tabUrls`): kept for every tab, as one
+// may become this client's later; the board drawn again when it lists the tab.
+/** @param {number | undefined} tabId @param {string | undefined} url */
+function noteTabUrl(tabId, url) {
+  if (!Number.isInteger(tabId) || !url || state.tabUrls.get(tabId) === url) return;
+  state.tabUrls.set(tabId, url);
+  if (state.quoteOwners.has(tabId) || state.portalTabs.has(tabId) || state.quoteEntries.has(tabId)) onChange();
+}
+
 // A tab's address, as Chrome says it (tabs.onUpdated) or as the panel finds the tab (refreshTab).
 /** @param {number | undefined} tabId @param {string | undefined} url */
 function noteQuoteTab(tabId, url) {
   if (!Number.isInteger(tabId) || !url) return;
+  noteTabUrl(tabId, url);
   claimStart(tabId);
   const quote = quotePage(url);
   if (quote == null) return;
@@ -179,6 +203,7 @@ function noteQuoteTab(tabId, url) {
 /** @param {{ id?: number, openerTabId?: number, url?: string, pendingUrl?: string } | undefined} tab */
 function noteNewTab(tab) {
   const id = tab?.id;
+  noteTabUrl(id, tab?.pendingUrl || tab?.url);
   if (!Number.isInteger(id) || state.quoteOwners.has(id) || state.quoteEntries.has(id)) return;
   const opener = tab.openerTabId;
   // Whether the agent's click on the start button opened it is told when its first address comes
@@ -222,15 +247,16 @@ function bindQuoteTab(tabId, intakeId = currentIntake()) {
 
 /** @param {number} tabId */
 function forgetQuoteTab(tabId) {
-  state.portalTabs.delete(tabId);
   state.quoteClicks.delete(tabId);
   state.quoteOpeners.delete(tabId);
   state.quoteStarts.delete(tabId);
   state.quoteArrivals.delete(tabId);
   state.quoteTabs.delete(tabId);
+  state.tabUrls.delete(tabId);
+  const held = state.portalTabs.delete(tabId);
   const owned = state.quoteOwners.delete(tabId);
   const entering = state.quoteEntries.delete(tabId);
-  if (owned || entering) persist();
+  if (owned || entering || held) persist();
 }
 
 // The tab's quote wasn't started with the intake loaded: { owner (null: no one's), intakeId }, or
@@ -249,16 +275,28 @@ function quoteOwnerIssue(tabId = state.tab?.id) {
 // a fill picks the risk state and opens a new application, so nothing fills on that tab by itself
 // (automatic fills: fillPage's `auto`, autoFill, scheduleAutoFill) until it reaches a quote page
 // other than the one opened (the agent opened the application themselves), or the agent fills it
-// (fillPage, not automatic). A sign-in on the way there keeps it held. Kept while the panel is open.
+// (fillPage, not automatic). A sign-in on the way there keeps it held. Kept for the browser session
+// (persist). `active`: the tab comes to the front (a logo), or opens behind (Open all raters).
 /** @param {string} url */
 const placeOf = (url) => {
   try { const u = new URL(url); return `${u.host}${u.pathname}`.toLowerCase().replace(/\/$/, ''); } catch { return null; }
 };
 /** @param {string} url */
-async function openPortal(url) {
+async function openPortal(url, { active = true } = {}) {
   if (!url) return;
-  const tab = await chrome.tabs.create({ url });
-  if (Number.isInteger(tab?.id)) state.portalTabs.set(tab.id, placeOf(url));
+  const tab = await chrome.tabs.create({ url, active });
+  const place = placeOf(url);
+  if (Number.isInteger(tab?.id) && place) { state.portalTabs.set(tab.id, place); persist(); }
+}
+
+// Open all raters: each rater of the intake's product with no tab for this client yet (the board's
+// `toOpen`) gets its agent home page in a tab behind this one, held as a logo's is. Only the pages
+// the agent would open themselves: no click, no sign-in, no quote started. A tab binds to the
+// client only by the ownership rules above, once the agent starts its quote. One at a time, so the
+// tabs keep the raters' order.
+/** @param {readonly { display?: { portalUrl?: string } }[]} raters */
+async function openAllRaters(raters) {
+  for (const r of raters) if (r.display?.portalUrl) await openPortal(r.display.portalUrl, { active: false });
 }
 // Whether automatic fills wait on the tab (the tab in front's address; another tab's stays held).
 /** @param {number | undefined} [tabId] */
@@ -266,11 +304,11 @@ function portalHold(tabId = state.tab?.id) {
   const opened = state.portalTabs.get(tabId);
   if (opened === undefined) return false;
   const url = tabId === state.tab?.id ? state.tab?.url : null;
-  if (url && quotePage(url) && placeOf(url) !== opened) { state.portalTabs.delete(tabId); return false; }
+  if (url && quotePage(url) && placeOf(url) !== opened) { state.portalTabs.delete(tabId); persist(); return false; }
   return true;
 }
 // The agent's own fill on the tab: it is theirs to fill from then on.
 /** @param {number | undefined} tabId */
-function releasePortal(tabId) { state.portalTabs.delete(tabId); }
+function releasePortal(tabId) { if (state.portalTabs.delete(tabId)) persist(); }
 
-export { bindQuoteTab, forgetQuoteTab, noteNewTab, noteQuoteClick, noteQuoteTab, openPortal, portalHold, quoteOwnerIssue, releasePortal, restoreQuoteOwners, settleQuoteEntries };
+export { bindQuoteTab, forgetQuoteTab, noteNewTab, noteQuoteClick, noteQuoteTab, noteTabUrl, openAllRaters, openPortal, portalHold, quoteOwnerIssue, releasePortal, restoreQuoteOwners, settleQuoteEntries, whenQuoteTabsChange };

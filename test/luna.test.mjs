@@ -282,6 +282,7 @@ test('with a capture, each group says what Luna saw and answered, its rules by i
   const result = await suggest(items, context, { apiKey: 'synthetic' }, { call, capture: (x) => seen.push(x) });
   assert.equal(result.suggestions[0].choice, 'No');
   assert.equal(seen.length, 1, 'one group: one capture for both its calls');
+  assert.deepEqual([seen[0].engine, seen[0].policy, seen[0].promptHash], ['luna', POLICY_VERSION, result.promptHash]);
   const [x] = seen;
   assert.equal(x.request.fields.f1.label, 'Hazardous materials requiring placards?');
   assert.deepEqual({ ...x.refs.f1 }, { q: items[0].q ?? null, key: 'haz' });
@@ -921,6 +922,13 @@ test('claims-box review: a stated time in business the intake lacks or contradic
     assert.match(msg, /"in Biz for 3\+ years" \(3 years\).*not as one number, so it is left to you/, JSON.stringify(applicant));
     assert.doesNotMatch(msg, /New Venture|the intake gives|range/, JSON.stringify(applicant));
   }
+  // Review of #664: years under own authority kept as written ("6 months") is neither a number of
+  // years to compare nor blank: the card quotes it and leaves it to the agent.
+  const text = buildNotesReview(record({ yearsInBusiness: null, yearsExperience: '6 months' }), { today });
+  assert.equal(text.intakeYears, null);
+  const textMsg = notesWarnings(parseNotesReview(answer({ businessYears: 3 }), text), text)[0].msg;
+  assert.match(textMsg, /"in Biz for 3\+ years" \(3 years\)\. The intake's years under own authority read "6 months", not one number, so it is left to you/);
+  assert.doesNotMatch(textMsg, /New Venture|the intake gives|blank/);
   // Out-of-range answers fail the review.
   for (const bad of [{ businessYears: -1 }, { businessYears: 2.5 }, { businessYears: 101 }, { businessSince: 2027 }, { businessSince: 1900 }, { businessYears: '3' }]) {
     assert.throws(() => parseNotesReview(answer(bad), blank), AssistError, JSON.stringify(bad));

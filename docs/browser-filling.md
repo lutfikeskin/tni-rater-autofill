@@ -73,7 +73,7 @@ The kit acts on a carrier page the way a script can: it writes through the contr
 - **Google's address suggestions:** a `keyCode` set on the key events ([address.js](../src/kit/drivers/address.js)).
 - **GEICO's Print Quote Proposal:** clicked by the kit (`kitClick` in [geico.js](../src/carriers/geico.js)), because the page-world press never opened the proposal. Why is not known.
 - **Not covered:** a field that rejects one-write input (an input mask, a read-only date picker). That field is left for the agent.
-- **Not seen as the agent's:** a select2 pick sends only select2's jQuery events, so neither the edit guard nor the recorder sees the agent's pick there as theirs.
+- **The agent's select2 pick:** it sends only select2's jQuery events, so the edit guard and the recorder read the pointer on the option instead. The `<select>` sits before select2's box, which holds no input: they name it from the open list's id (`select2-<id>-results` for `#<id>`), or, where select2 changed the id, as the `<select>` before the box that owns the list. Only the pointer is read: a pick made with the keyboard alone (Enter on a result) is still not seen as the agent's. The fill's own picks are untrusted events and count only when the fill picks in the same list within 2 s of the agent pressing one of its options without changing it (the guard watches its `<select>` that long, as an ExtJS combo after a pick).
 
 **When to look again.** Look again only when every agent's Chrome installs the extension by policy (a managed build, so no agent has to accept the warning), or when a carrier needs trusted input that page events can't give. Until then, a new gap gets a fix in the carrier's page adapter or a driver.
 

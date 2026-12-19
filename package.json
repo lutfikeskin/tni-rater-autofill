@@ -1,6 +1,6 @@
 {
   "name": "tni-rater-autofill",
-  "version": "0.9.48",
+  "version": "0.9.50",
   "private": true,
   "type": "module",
   "engines": {
@@ -75,7 +75,7 @@
     "rolldown": "1.2.16",
     "tui": "0.4.0",
     "typescript": "7.0.2",
-    "vite": "8.3.5",
+    "vite": "8.4.4",
     "vitest": "5.0.5"
   },
   "dependencies": {

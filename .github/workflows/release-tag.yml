@@ -61,6 +61,31 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$TARGET" --title "$VERSION" --notes-file notes.md
           fi
 
+  # The extension never ships ahead of the usage server (scout review 2026-12-11): a server on an
+  # older log schema than the tagged commit's src/usage-schema.js refuses its events, which then wait
+  # on agents' computers (docs/hosting.md). This reads the server's public /v1/health (no token,
+  # read-only) and waits up to 20 minutes for a deploy of the same push (deploy-server.yml) to finish.
+  # Still behind, it fails and the zip isn't attached: deploy the server, then re-run all jobs (the
+  # packaged zips are kept a day only, so re-running the failed jobs alone later finds none; the tag and
+  # attach jobs leave what exists as it is).
+  schema:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.tag.outputs.target }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The usage server is on this version's log schema
+        run: node scripts/schema-gate.mjs --wait 1200
+
   # The tagged commit, packaged as `npm run package` packages it, with only read access: the
   # packaging runs the project's dependencies, so it never holds the token that can write the
   # release (the review of #469). The zips go to the next job as an artifact.
@@ -108,7 +133,7 @@ jobs:
   # release has already is left as it is (a run again doesn't replace a zip that may have been
   # uploaded to the store).
   attach:
-    needs: [tag, package]
+    needs: [tag, package, schema]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

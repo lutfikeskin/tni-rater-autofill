@@ -21,6 +21,7 @@ import { checkShown, renderPickers, renderWarnings, showScreen } from './record.
 import { pageOf, tellRecorder } from './usage.js';
 import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pickListItem, renderReport, resumeHeldFill, runKit, worldFor } from './fill.js';
 import { pendingAi } from './assistant.js';
+import { boardRows } from './rater-board.js';
 import { openPdf, pdfAvailable, pdfPageSaid } from './pdf-view.js';
 import { editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep, unitNameFor, unitScope } from './scope.js';
 import { fillCurrent, fillErrorMessage, fillErrorText, layoutErrorKind, sameLayoutScope, staleFill, stepOfResults, superseded } from './fill-checks.js';
@@ -152,9 +153,10 @@ function givenEarlier(tabId) {
   return kept && kept.scope === usage.currentSession()?.intakeId ? Object.fromEntries(kept.given) : {};
 }
 
-// Which rules this copy fills with, on every fill_run: the rule files' fingerprint (src/usage.js
-// rulesHash), stamped here by the panel's build from the files it bundles (scripts/lib/package.mjs
-// rulesPlugin). Null where the panel runs unbuilt (the tests, the preview); then the run carries none.
+// Which rules this copy fills with, on every fill_run: the rule files' fingerprint (rulesHash in
+// scripts/lib/rules-fingerprint.mjs), stamped here by the panel's build from the files it bundles
+// (scripts/lib/package.mjs rulesPlugin). Null where the panel runs unbuilt (the tests, the
+// preview); then the run carries none.
 const RULES_VERSION = null;
 const rulesVersion = RULES_VERSION;
 // Each carrier's own fingerprint, { carrier id: fingerprint } (src/usage.js carrierRuleFiles;
@@ -555,7 +557,9 @@ async function autoFill(page) {
         announce(`Filled ${n} follow-up question${n === 1 ? '' : 's'} automatically.`);
       }
       if (current) recordLayout(page);
-    } else if (ctx.listNote || frames.some((f) => f.advanceDue || f.held || f.unlisted)) logFill(ctx, frames, results, started, plan);
+    // A follow-up that answered nothing is logged when it says something of Continue: held, none,
+    // not listed, or pressed with another Continue on the page (`ambiguousContinue`, weekly review).
+    } else if (ctx.listNote || frames.some((f) => f.advanceDue || f.held || f.unlisted || f.ambiguousContinue)) logFill(ctx, frames, results, started, plan);
     else noteFillPremium(ctx, frames, results);
   } catch (e) {
     if (staleFill(ctx)) { noteStaleFill(ctx); return; }
@@ -1085,8 +1089,9 @@ function renderSite() {
   const logo = /** @type {HTMLImageElement} */ ($('site-logo'));
   const caption = $('site-caption');
   const carrier = state.tab?.carrier;
-  // No URL means the browser isn't letting the extension see this site (site access / permissions).
-  const noAccess = inExtension && state.tab && !state.tab.url;
+  // A rater site the agent withheld access to (tab.js refreshTab): another site with no address is
+  // just not a rater.
+  const noAccess = inExtension && !!state.tab?.unreadable;
   // Retain the carrier text as an image-error fallback and for the panel harness.
   site.textContent = !inExtension ? 'Preview only' : carrier ? carrier.name : noAccess ? 'No access to this page' : 'Not a rater page';
   // On a rater page, its logo, page and place in the quote; elsewhere the panel's own name (the
@@ -1271,6 +1276,31 @@ function pageTabSaid({ onRater, filling, fillingIn = 0, error, stopped, filled, 
   return { tone: 'done', note: `${report.filled} filled${report.auto ? ' automatically' : ''}` };
 }
 
+// The board of the client's raters (rater-board.js): each rater of the intake's product, its tabs for
+// this client, and what the panel holds of each. Drawn again whenever the steps or the dock are
+// (after every fill, recount, AI pick and tab switch: sidepanel.js) and when a tab's address or owner
+// changes (quote-owner.js whenQuoteTabsChange). Read from the panel's own state
+// only: nothing is asked of a page or said aloud.
+function renderBoard() {
+  if (!state.intake) { state.board = null; return; }
+  const intakeId = state.intake.intakeId ?? usage.currentSession()?.intakeId ?? null;
+  const doneOf = (tabId) => (tabId === state.tab?.id ? state.doneActions : state.tabSessions.get(tabId)?.doneActions ?? new Set());
+  state.board = boardRows({
+    intakeId,
+    product: productOf(state.intake.record),
+    owners: state.quoteOwners,
+    portals: state.portalTabs,
+    entries: state.quoteEntries,
+    urls: state.tabUrls,
+    reports: state.reports.values(),
+    tabSteps: state.tabSteps,
+    front: state.tab?.id,
+    pageOf,
+    aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
+    finished: (carrier, report, page, step, tabId) => quoteFinished(carrier, report, page, step, doneOf(tabId)),
+  });
+}
+
 function renderSteps() {
   // Pop out or Dock: never while a fill runs.
   $('pop-out').hidden = !inExtension || popped;
@@ -1318,7 +1348,7 @@ function renderSteps() {
   state.cards = {
     ...state.cards,
     waiting: onRater ? null : !inExtension ? 'Filling works only in the Chrome extension.'
-      : state.tab && !state.tab.url ? 'The extension can’t read this page. Allow it on this site (toolbar icon or site access), then reload.'
+      : state.tab?.unreadable ? 'The extension can’t read this page. Allow it on this site (toolbar icon or site access), then reload.'
         : 'Open the client’s quote on one of these raters.',
     fill: error ? issueSaid({ title: 'Filling didn’t finish', text: error, role: 'alert' }) : notice ? issueSaid({ tone: 'quiet', title: notice }) : null,
   };
@@ -1602,7 +1632,7 @@ function dockFor() {
   const f = state.fillingFor;
   if (state.filling && fillShown(f)) return fillingSaid(f);
   if (!carrier) {
-    return state.tab && !state.tab.url
+    return state.tab?.unreadable
       ? { phase: 'off', ...DOCK.unreadable }
       : { phase: 'off', ...DOCK.openRater, sub: checksSaid ?? ratersSaid(ratersFor(state.intake ? productOf(state.intake.record) : null)) };
   }
@@ -1934,9 +1964,9 @@ function showOwnerNote() {
   const issue = state.intake ? quoteOwnerIssue() : null;
   if (!issue) { state.cards = { ...state.cards, owner: null }; return; }
   const name = state.tab.carrier?.name ?? 'rater';
-  const began = issue.owner ? 'This tab’s quote was started with another intake.' : 'This tab’s quote was open before this intake was loaded.';
+  const began = issue.owner ? 'Started with another intake.' : 'Open before this intake was loaded.';
   state.cards = { ...state.cards, owner: issueSaid({ tone: 'warn', title: `Is this ${name} quote this client’s?`,
-    text: `${began} It may be another client’s quote. Nothing fills here by itself: not pages as they open, follow-ups or Continue. Start this client’s quote from ${name}’s own start page, or, if this quote is theirs, say so or use Fill this page.`,
+    text: `${began} Nothing fills here until you confirm.`,
     actions: [{ label: 'It’s this client’s quote', className: 'tinted', onClick: claimQuote }] }) };
 }
 
@@ -1954,4 +1984,4 @@ function stopPageIsOurs() {
   return !state.layoutHold || state.layoutReadyTabs.has(state.tab?.id);
 }
 
-export { announce, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };
+export { announce, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderBoard, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };

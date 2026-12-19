@@ -41,7 +41,7 @@ test('a panel that goes while its fill runs: the worker stops that run in every 
   assert.equal(call.injectImmediately, true);
   // What it runs in the page: the kit's stopRun with that run, nothing broader.
   let asked = null;
-  globalThis.__raterKit = { stopRun: (run) => { asked = run; return true; }, stop: () => { throw new Error('stop() halts any run'); } };
+  globalThis.__raterKit = /** @type {any} */ ({ stopRun: (run) => { asked = run; return true; }, stop: () => { throw new Error('stop() halts any run'); } });
   try { assert.equal(call.func('run-1'), true); } finally { delete globalThis.__raterKit; }
   assert.equal(asked, 'run-1');
 });

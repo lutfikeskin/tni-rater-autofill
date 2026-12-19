@@ -182,6 +182,25 @@ test('signals counts each Continue clicked again after it didn’t take', () => 
   assert.deepEqual([named.restricted, named.kpis?.restrictedActions ?? 0], [[], 0]);
 });
 
+// A Continue pressed while another separate button read as Continue (`ambiguousContinue`, log only),
+// by carrier, page and step: a one-address carrier's steps share a page.
+test('signals counts the Continues pressed with another Continue on the page, by step and what the others are', () => {
+  const events = week();
+  const run = (id, extra) => ({ id, t: '2026-10-06T13:00:00Z', receivedAt: '2026-10-06T13:00:00Z', session: 'new', v: '0.9.9', carrier: 'progressive', type: 'fill_run', page: 'Rates', auto: 'page', advanced: 'Continue', clicked: [], ...extra });
+  events.push(run('a1', { ambiguousContinue: { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true } }));
+  events.push(run('a2', { ambiguousContinue: { n: 2, dialog: 1, form: 0, pair: 0, clickedDialog: true } }));
+  events.push(run('a3', { ambiguousContinue: { n: 2, dialog: 0, form: 0, pair: 1, clickedDialog: false } }));
+  events.push(run('a4', {}));
+  const step = (id, name) => run(id, { carrier: 'geico', page: 'quote', step: name, advanced: 'Next', ambiguousContinue: { n: 2, dialog: 0, form: 1, pair: 0, clickedDialog: false } });
+  events.push(step('g1', 'Vehicles'), step('g2', 'Drivers & Incidents'));
+  const s = signals(events, { since: '2026-10-06' });
+  assert.deepEqual(s.ambiguousContinues, [['progressive Rates: 2 buttons, 1 in a dialog (the pressed one too)', 2], ['progressive Rates: 2 buttons, 1 same-words pair', 1],
+    ['geico quote › Vehicles: 2 buttons, 1 in another form', 1], ['geico quote › Drivers & Incidents: 2 buttons, 1 in another form', 1]]);
+  assert.match(markdown(s), /2 runs · progressive Rates: 2 buttons, 1 in a dialog \(the pressed one too\)/);
+  assert.deepEqual(s.restricted, []);
+  assert.deepEqual(signals(week(), { since: '2026-10-06' }).ambiguousContinues, []);
+});
+
 test('mask merges values that only differ in numbers or quoted text', () => {
   assert.equal(mask('unfamiliar: 2021 RAM PROMASTER 2500'), mask('unfamiliar: 2019 RAM PROMASTER 3500'));
   assert.equal(mask('no option matches "$1M CSL"'), 'no option matches "…"');
@@ -689,4 +708,59 @@ test('signals, learnerTestRuns and weekly-signals honor agent: lines, including 
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.deepEqual([out.quotes, out.kpis.testRunsLeftOut], [2, 2]);
+});
+
+// Renames to review: each (carrier, page, field -> now) with runs, installs, days and the rule's line;
+// a parsed new name gets its fieldAliases line (added to a rule's own aliases), an unread one its shape.
+test('signals proposes fieldAliases lines for renamed questions, and never edits a rule', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'renames-'));
+  fs.mkdirSync(path.join(root, 'src', 'carriers'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), [
+    '// rules', "  { q: '1', field: 'Home.Address', ask: 'Home' },", "  { q: '2', field: 'Cdl.Year', fieldAliases: ['Cdl.Old'],", "    ask: 'Year' },",
+  ].join('\n'));
+  const run = (day, install, renamed, page = 'BusinessOwnerInfo', carrier = 'progressive') => ({ id: crypto.randomUUID(), t: `${day}T10:00:00Z`, receivedAt: `${day}T10:00:00Z`, session: `s-${day}-${install}`, install, carrier, page, type: 'fill_run', renamed });
+  const home = { name: 'Home', field: 'Home.Address', now: 'Home.AddressOptions' };
+  const events = [
+    run('2026-12-01', 'a', [home, home]), run('2026-12-03', 'b', [home]), run('2026-12-02', 'a', [{ name: 'Year', field: 'Cdl.Year', now: 'Cdl.New' }]),
+    // Uploaded text that isn't a data-model name (a quote, a bracket) gets no line to paste into a rule.
+    run('2026-12-02', 'a', [{ name: 'Odd', field: 'Odd.Field', now: "Odd.It's']; evil()" }]),
+    run('2026-12-02', 'a', [{ name: 'First', field: 'GiveFirstName', now: 'id:Id_GiveFirstName_Applicant_#' }, { name: 'Gone', field: 'Nope', now: null }], 'Owner', 'geico'),
+  ];
+  const s = signals(events, { since: '2026-12-01', root });
+  const by = Object.fromEntries(s.renames.map((r) => [r.field, r]));
+  assert.deepEqual([by['Home.Address'].runs, by['Home.Address'].installs, by['Home.Address'].first, by['Home.Address'].last], [2, 2, '2026-12-01', '2026-12-03']);
+  assert.equal(by['Home.Address'].rule, 'src/carriers/progressive.js:2');
+  assert.equal(by['Home.Address'].alias, "fieldAliases: ['Home.AddressOptions']");
+  assert.equal(by['Cdl.Year'].alias, "fieldAliases: ['Cdl.Old', 'Cdl.New']", 'added to the rule\'s own aliases');
+  assert.equal(by['Odd.Field'].alias, null, 'no line for a name that isn\'t a data-model name');
+  assert.equal(by.GiveFirstName.alias, null);
+  assert.equal(by.GiveFirstName.shape, true);
+  assert.equal(by.Nope.now, null);
+  assert.equal(by.Nope.rule, null);
+  // Already aliased, a comment is no rule, another rule's field is a different question, shapes of a field count once.
+  fs.appendFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), "\n// field: 'Cmt.Field'\n  { q: '3', field: 'Dba.Old', ask: 'Dba' },\n  { q: '4', field: 'Dba.New', ask: 'Dba prefill' },\n  { q: '5', field: 'Al.Field', fieldAliases: ['Al.New'], ask: 'A' },\n");
+  const before2 = fs.readFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), 'utf8');
+  const more = signals([
+    run('2026-12-01', 'a', [{ name: 'D', field: 'Dba.Old', now: 'Dba.New' }, { name: 'C', field: 'Cmt.Field', now: 'Cmt.New' }, { name: 'A', field: 'Al.Field', now: 'Al.New' }]),
+    run('2026-12-01', 'b', [{ name: 'F', field: 'GiveFirstName', now: 'id:Box_a#b' }], 'Owner', 'geico'), run('2026-12-02', 'b', [{ name: 'F', field: 'GiveFirstName', now: 'id:Box_c#d' }], 'Owner', 'geico'),
+  ], { since: '2026-12-01', root });
+  const by2 = Object.fromEntries(more.renames.map((r) => [r.field, r]));
+  assert.deepEqual([by2['Dba.Old'].alias, by2['Dba.Old'].otherRule], [null, 'src/carriers/progressive.js:7']);
+  assert.deepEqual([by2['Cmt.Field'].rule, by2['Al.Field'].aliased, by2['Al.Field'].alias], [null, true, null]);
+  assert.deepEqual([by2.GiveFirstName.runs, by2.GiveFirstName.shapes], [2, 2]);
+  const text = markdown(s);
+  assert.match(text, /## Renames to review/);
+  assert.match(text, /add to the rule: `fieldAliases: \['Home\.AddressOptions'\]`/);
+  assert.match(text, /\(masked shape, not a parsed name\)/);
+  assert.match(text, /new name not logged/);
+  assert.match(text, /not a data-model name: no line proposed/);
+  // A one-address carrier's step is its page: the owner's step and the drivers' are two rows.
+  const owner = { name: 'First', field: 'GiveFirstName', now: 'GiveFirstName2' };
+  const stepped = signals([
+    { ...run('2026-12-01', 'a', [owner], '/quote', 'geico'), step: 'Business & Owner Info' },
+    { ...run('2026-12-01', 'a', [owner], '/quote', 'geico'), step: 'Drivers' },
+  ], { since: '2026-12-01', root });
+  assert.deepEqual(stepped.renames.map((r) => r.page).sort(), ['/quote › Business & Owner Info', '/quote › Drivers']);
+  assert.equal(fs.readFileSync(path.join(root, 'src', 'carriers', 'progressive.js'), 'utf8'), before2);
+  assert.deepEqual(signals([], { root }).renames, []);
 });

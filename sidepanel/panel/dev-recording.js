@@ -1,5 +1,6 @@
 // The side panel: the developer recording (docs/developer-recording.md).
 // One part of the panel; sidepanel.js wires the parts together.
+/** @import { PanelMessage, PageMessage, MessageSource } from '../../types.js' */
 import { redactionTerms } from '../../src/plan.js';
 import { redactor, knownStep } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
@@ -150,7 +151,7 @@ async function startRecording() {
   const { id: tabId, carrier } = state.tab;
   // A trace a closed panel left in the tab (alive for up to a minute) would be taken up as this
   // recording's, without its opening page and with events from before it: stopped first.
-  await chrome.tabs.sendMessage(tabId, { ra: 'trace', cmd: 'stop' }).catch(() => {});
+  await chrome.tabs.sendMessage(tabId, /** @type {PageMessage} */ ({ ra: 'trace', cmd: 'stop' })).catch(() => {});
   const redact = redactor(redactionTerms(state.intake.record));
   const scenario = redact($('capture-scenario').value.trim()).slice(0, 60) || 'unnamed';
   const started = new Date();
@@ -177,6 +178,7 @@ async function startRecording() {
 }
 
 // Answered, so the trace knows the batch was taken: one it can't deliver it keeps and sends again.
+/** @param {PanelMessage} msg @param {MessageSource} sender @param {(response?: any) => void} [sendResponse] */
 function onTraceMessage(msg, sender, sendResponse) {
   const rec = state.recording;
   if (msg?.ra !== 'trace' || !rec || sender.tab?.id !== rec.tabId) return;
@@ -260,7 +262,7 @@ async function stopRecording(why = '') {
   state.devrec = { ...state.devrec, pill: null };
   devrecSaid('Saving the recording…');
   // The trace sends what it holds, then stops; its last batch is taken before the store closes.
-  await chrome.tabs.sendMessage(rec.tabId, { ra: 'trace', cmd: 'stop' }).catch(() => {});
+  await chrome.tabs.sendMessage(rec.tabId, /** @type {PageMessage} */ ({ ra: 'trace', cmd: 'stop' })).catch(() => {});
   await new Promise((resolve) => setTimeout(resolve, 600));
   state.recording = null;
   renderDevrec();

@@ -219,6 +219,23 @@ const UNREADABLE = {
   money: (v) => (Number.isFinite(v) || toMoney(v) != null ? null : 'a dollar amount'),
   phone: (v) => (toPhone(v) ? null : 'a 10-digit US phone number'),
 };
+// The year boxes (year established, CDL year) hold one four-digit year as a number. Text there is
+// what normalizeIntake (or parseEdit) didn't read as one, kept as written, also a digit string such
+// as "10" or "1850" (outside 1900 to this year) that would pass as a whole number. A number from
+// an agent's edit is held outside the year established's bounds, as its check is.
+const YEAR_BOX = /^(applicant\.yearEstablished|drivers\[\d+\]\.cdlYear)$/;
+const yearUnreadable = (path, v) => {
+  const established = path === 'applicant.yearEstablished';
+  const year = Number.isInteger(v) && (established ? v >= 1900 && v <= new Date().getFullYear() : v >= 1000 && v <= 9999);
+  return year ? null : established ? 'a valid year' : 'a four-digit year';
+};
+// A derived answer, or a standard for a blank box, that reads one of the number boxes (AmWINS'
+// authority age, years in business and year established) is held when the text there isn't a
+// number: the same hold as an intake answer. Years in business that normalizeIntake didn't take
+// from the year established box (null, with the box's text kept) reads that box: neither the years
+// under own authority nor the blank standard stands in for it.
+const HELD_READS = /^(applicant\.(yearsExperience|yearEstablished)|drivers\[\d+\]\.cdlYear)$/;
+const heldBox = (record, read) => (read === 'applicant.yearsInBusiness' && get(record, read) == null ? 'applicant.yearEstablished' : read);
 // A VIN, a text field, held the same way when it isn't one (W48-02: an 18-character VIN was typed
 // into Progressive's 17-character box and refused): the intake's vin.invalid check, its reason
 // quoted. Read as normalizeIntake reads it, so a valid VIN written with spaces or dashes fills.
@@ -232,6 +249,7 @@ function unreadable(kind, value, path) {
   if (value === null || value === undefined || value === '') return null;
   if (isVin(path)) return vinUnreadable(value);
   if (isOtherAutoLimit(path, value)) return 'a liability limit';
+  if (YEAR_BOX.test(path ?? '')) return yearUnreadable(path, value);
   return UNREADABLE[kind]?.(value) ?? null;
 }
 
@@ -315,13 +333,13 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
     // A rule with a path and no computed value reads the intake; the rest declare their source.
     // A rule's source may depend on the record (a TNI standard when the intake is silent, derived
     // when it answers).
-    const source = (typeof rule.source === 'function' ? rule.source(record, active) : rule.source) ?? (rule.path && rule.value === undefined ? 'intake' : null);
+    let source = (typeof rule.source === 'function' ? rule.source(record, active) : rule.source) ?? (rule.path && rule.value === undefined ? 'intake' : null);
     // A fact or attestation the intake doesn't supply is the agent's: never filled, whatever the
     // rule's value says, with the rule's note or a plain one.
     const agents = AGENT_SOURCES.includes(source);
     const ruleNote = typeof rule.note === 'function' ? rule.note(record, active) : rule.note ?? null;
     const note = agents ? ruleNote ?? `${name} isn't on the intake: answer it yourself.` : ruleNote;
-    const standard = source === 'standard';
+    let standard = source === 'standard';
     const ruleWarn = typeof rule.warn === 'function' ? rule.warn(record, active) : rule.warn ?? null;
     let value = note ? null : rule.value ? rule.value(record, active) : get(record, path);
     const ignore = typeof rule.ignore === 'function' ? !!rule.ignore(record, active) : !!rule.ignore;
@@ -338,8 +356,23 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
       || ((source === 'intake' || source === 'derived') && (kind === 'date' || isOtherAutoLimit(rulePath, value)))
     );
     const unreadableKind = kind === 'date' ? 'date' : info.kind;
-    const unreadableAs = checkUnreadable ? unreadable(unreadableKind, value, rulePath) : null;
-    const unreadableNote = !unreadableAs ? null : isVin(rulePath)
+    let unreadableAs = checkUnreadable ? unreadable(unreadableKind, value, rulePath) : null;
+    // The intake text a derived answer (or a standard) read from a number box that isn't a number
+    // (HELD_READS): quoted, not the answer. Every path the rule read counts, a blank one too.
+    let heldText = null;
+    if (!unreadableAs && (source === 'derived' || standard) && rule.value && !note && !ignore && !verifyOnly) {
+      for (const read of readsOf(rule.value, record, active, value, true)) {
+        const box = heldBox(record, read);
+        const v = get(record, box);
+        const as = HELD_READS.test(box) && typeof v === 'string' ? unreadable(fieldInfo(box).kind, v, box) : null;
+        if (as) { unreadableAs = as; heldText = v; break; }
+      }
+    }
+    // A standard for a blank box isn't the answer when the box holds text: the answer would be derived from it.
+    if (heldText != null && standard) { source = 'derived'; standard = false; }
+    const unreadableNote = !unreadableAs ? null : heldText != null
+      ? `${name}: the intake says "${heldText}", which isn't ${unreadableAs}. Answer it yourself.`
+      : isVin(rulePath)
       ? `${name}: the intake's VIN "${value}" ${unreadableAs}, so it isn't typed. Correct it in client details, or type the right VIN yourself.`
       : isOtherAutoLimit(rulePath, value)
         ? `${name}: the intake says "${value}", with no amount. Answer it yourself.`
@@ -519,12 +552,13 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
 }
 
 // The record paths a rule's value function reads (`drivers[0].dob`, `applicant.dot`): it runs once
-// more on a view of the record that notes every value looked up. Only for the evidence; the answer
+// more on a view of the record that notes every value looked up. For the evidence, and for the
+// number boxes whose text holds an answer (HELD_READS, with `all`: every path it read); the answer
 // is the one computed from the record itself, so a rule that throws here changes nothing. Blank
 // answers it looked at (a unit number, the notes) are left out, unless they're all it read: an
 // answer worked out from what the intake left blank points at those blanks. A list the rule
 // searched (every driver, for the owner's row) keeps only the items whose answers are in `value`.
-function readsOf(fn, record, active, value) {
+function readsOf(fn, record, active, value, all = false) {
   const read = new Map();
   const view = (obj, at) => new Proxy(obj, {
     get(target, key, receiver) {
@@ -540,7 +574,7 @@ function readsOf(fn, record, active, value) {
   });
   try { fn(view(record, ''), active); } catch { /* evidence only */ }
   const filled = [...read].filter(([, v]) => v != null && v !== '');
-  if (!filled.length) return [...read.keys()];
+  if (all || !filled.length) return [...read.keys()];
   // Words and digits only: "(555) 010-0100" is in "5550100100".
   const bare = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
   const answer = typeof value === 'string' || typeof value === 'number' ? bare(value) : '';

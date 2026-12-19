@@ -13,6 +13,8 @@
 // reads through them, and every event is taken at the element it happened on (composedPath), not
 // at the shadow host it reaches the window as.
 
+/** @import { PanelMessage, PageMessage, RecorderEvent } from '../../types.js' */
+
 (() => {
   const VERSION = 16;
   const previous = globalThis.__raterRecorder;
@@ -133,6 +135,7 @@
   // stack, never the page's values. At most five messages, each told again on the later polls until
   // the panel says it took it (`logged` in its reply: a closed panel, or one with no intake, doesn't),
   // and at most 40 times (a minute) (CodeRabbit on PR #403).
+  /** @type {Map<string, { msg: RecorderEvent, tries: number, logged: boolean, sending: boolean }>} */
   const errors = new Map();
   const tellErrors = () => {
     if (!isCurrent() || !chrome.runtime?.id) return;
@@ -140,7 +143,7 @@
       if (told.logged || told.sending || told.tries >= 40) continue;
       told.tries++;
       told.sending = true;
-      Promise.resolve(chrome.runtime.sendMessage({ ra: 'usage', ...told.msg }))
+      Promise.resolve(chrome.runtime.sendMessage(/** @type {PanelMessage} */ ({ ra: 'usage', ...told.msg })))
         .then((reply) => { if (reply?.logged) told.logged = true; }, () => {})
         .finally(() => { told.sending = false; });
     }
@@ -180,6 +183,22 @@
     const wrapper = closestOwn(target, 'fieldWrap');
     const nested = wrapper?.querySelector?.('input, select, textarea');
     if (isControl(nested)) return nested;
+    // A select2 option (the pick sends only select2's own jQuery events): its list, drawn at the end
+    // of the page, is select2-<id>-results, and its <select> sits before the box, which holds no
+    // input; the owner lookup below gives the list's search box (from 4.0.9 it names the list too).
+    // #<id>, else the <select> before the box that owns the open list (aria-owns), as pagekit's
+    // guardEdits reads it.
+    const drawn = target?.closest?.('.select2-results__option')?.closest?.('.select2-results__options[id]');
+    const drawnId = /^select2-(.+)-results$/.exec(drawn?.id ?? '')?.[1];
+    if (drawnId) {
+      const own = (el) => (el?.tagName?.toUpperCase() === 'SELECT' && /\bselect2-hidden-accessible\b/.test(String(el.className ?? '')) ? el : null);
+      const named = own(document.getElementById?.(drawnId));
+      if (named) return named;
+      const box = [...(document.querySelectorAll?.('.select2-selection[aria-owns]') ?? [])]
+        .find((b) => String(b.getAttribute?.('aria-owns') ?? '').split(/\s+/).includes(drawn.id));
+      const boxed = own(box?.closest?.('.select2-container')?.previousElementSibling);
+      if (boxed) return boxed;
+    }
     const listOption = target?.closest?.(withOwn('[role=option]', 'options'));
     const popup = listOption?.closest?.(withOwn('[role=listbox]', 'lists'));
     if (popup) {
@@ -277,6 +296,9 @@
   const trustedValue = (e) => {
     const el = eventTarget(e);
     if (!isCurrent() || !e.isTrusted || !isControl(el)) return;
+    // A select2 list's search box is no question: typing in it must not make the pick that follows
+    // (before the next poll) look like the page's, as pending trusted input does.
+    if (/\bselect2-search__field\b/.test(String(el.className ?? ''))) return;
     // While the kit puts answers in, a value event counts as the agent's only within 2 s of a
     // trusted gesture on that control (the rule of pagekit's guardEdits); otherwise it is the
     // fill's own click.
@@ -481,10 +503,11 @@
   // no question appears with it (a step whose questions are still loading or in a closed section).
   let shownStep = isTop ? stepKey() : undefined;
 
+  /** @param {RecorderEvent} msg */
   function send(msg) {
     if (!isCurrent()) return;
     if (!chrome.runtime?.id) { clearInterval(timer); return; } // extension was reloaded
-    const sent = chrome.runtime.sendMessage({ ra: 'usage', ...msg });
+    const sent = chrome.runtime.sendMessage(/** @type {PanelMessage} */ ({ ra: 'usage', ...msg }));
     // The agent's own edits must reach a panel, or no fill knows they are theirs: the panel answers
     // the changes it took ({ ok: true }); none answers while it is closed, follows another tab or
     // window, or has no intake. Those edits are kept (`unheard`) and sent again when a panel attaches
@@ -710,7 +733,7 @@
     }
   };
 
-  const onMessage = guarded((msg, _sender, sendResponse) => {
+  const onMessage = guarded(/** @param {PageMessage} msg */ (msg, _sender, sendResponse) => {
     if (!isCurrent() || msg?.ra !== 'recorder') return;
     // The agent's edits no panel took go first, so the fill about to begin leaves them alone.
     if (msg.cmd === 'pause') { cancelResume(); sendUnheard(); paused = true; sendResponse?.({ ok: true }); }

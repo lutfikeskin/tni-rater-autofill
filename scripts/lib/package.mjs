@@ -3,7 +3,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { RULE_CARRIERS, RULE_FILES, carrierRuleFiles, rulesHash } from '../../src/usage.js';
+import { RULE_CARRIERS, RULE_FILES, carrierRuleFiles } from '../../src/usage.js';
+import { rulesHash } from './rules-fingerprint.mjs';
 import { execFileSync } from 'node:child_process';
 
 // The scripts injected into the carrier page's own JavaScript world stay there across an extension
@@ -147,12 +148,14 @@ export function provenancePlugin(stamp) {
   };
 }
 
-// Which rules a copy fills with (fill_run's `rules`): the fingerprint of the rule files (src/usage.js
-// rulesHash over RULE_FILES), worked out by the panel's build from the files it bundles and stamped
+// Which rules a copy fills with (fill_run's `rules`): the fingerprint of the rule files
+// (rulesHash in scripts/lib/rules-fingerprint.mjs over src/usage.js RULE_FILES: their code, without
+// comments or formatting), worked out by the panel's build from the files it bundles and stamped
 // into coordinator.js (audit 2026-11-07, QA-09). The panel used to fetch the files from its own
 // package as it started, and a failure left the fingerprint out without a word. Read as the
-// repository holds them, as the package copied and the panel fetched them, so the fingerprint is
-// the one it was. A build that never read coordinator.js fails, as for the provenance.
+// repository holds them, as the package copied and the panel fetched them, so moving it into the
+// build left the fingerprint as it was. A build that never read coordinator.js fails, as for the
+// provenance.
 export const RULES_FILE = 'sidepanel/panel/coordinator.js';
 const RULES_PLACEHOLDER = 'const RULES_VERSION = null;';
 export function stampRules(text, hash) {
@@ -160,7 +163,7 @@ export function stampRules(text, hash) {
   if (!/^[0-9a-f]{12}$/.test(hash)) throw new Error(`not a rules fingerprint: ${hash}`);
   return text.replace(RULES_PLACEHOLDER, `const RULES_VERSION = '${hash}';`);
 }
-export const rulesOf = (root) => rulesHash(RULE_FILES.map((f) => fs.readFileSync(path.join(root, f), 'utf8')));
+export const rulesOf = (root) => rulesHash(RULE_FILES.map((f) => fs.readFileSync(path.join(root, f), 'utf8')), RULE_FILES);
 // Each carrier's own fingerprint (src/usage.js carrierRuleFiles; audit 2026-11-07, CARR-14), stamped
 // beside RULES_VERSION as { carrier id: fingerprint }.
 const CARRIER_RULES_PLACEHOLDER = 'const CARRIER_RULES = null;';
@@ -175,7 +178,8 @@ export function stampCarrierRules(text, hashes) {
 /** @param {string} root @param {(string | { id: string, pageAdapter?: string })[]} [carriers] */
 export const carrierRulesOf = async (root, carriers = RULE_CARRIERS) => Object.fromEntries(await Promise.all(carriers.map(async (carrier) => {
   const id = typeof carrier === 'string' ? carrier : carrier.id;
-  return [id, await rulesHash(carrierRuleFiles(carrier).map((f) => fs.readFileSync(path.join(root, f), 'utf8')))];
+  const files = carrierRuleFiles(carrier);
+  return [id, await rulesHash(files.map((f) => fs.readFileSync(path.join(root, f), 'utf8')), files)];
 })));
 export function rulesPlugin(root) {
   let stamped = false;

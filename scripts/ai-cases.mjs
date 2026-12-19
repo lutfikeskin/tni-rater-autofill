@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Live eval cases from the page reviews Luna logged (ai_context): what each group of questions got,
-// what Luna answered and checked, and the option the quote ended on. Scores Luna's logged answers
-// against them, the baseline another model or prompt is compared with on the same requests. See
-// scripts/lib/ai-cases.mjs.
+// Live eval cases from the page reviews the AI logged (ai_context): what each group of questions got,
+// what Luna or OpenAI Decisions answered and checked, and the option the quote ended on. Scores the
+// logged answers against them, each engine apart, and the Decisions cross-check of Luna's picks: the
+// baseline another model or prompt is compared with on the same requests. See scripts/lib/ai-cases.mjs.
 //
 //   npm run ai:cases                         # server-data, every period
 //   node scripts/ai-cases.mjs server-data [more logs...] [--since 2026-12-01] [--tests reviews/test-intakes.txt]
@@ -54,8 +54,14 @@ if (args.includes('--json')) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify({ kind: 'ai-live-cases', version: 1, builtAt: new Date().toISOString(), commit, since, truncated, summary, cases }));
   const pct = (x) => (x == null ? '–' : `${(x * 100).toFixed(1)}%`);
-  const p = summary.picked;
-  console.log(`${out}  (${cases.length} groups, ${summary.fields} questions, ${summary.expected} with the quote's answer; `
-    + `Luna's picks ${pct(p.accuracy.rate)} right on ${p.right + p.wrong}, ${summary.leftAnswered} left that the quote answered`
+  console.log(`${out}  (${cases.length} groups, ${summary.fields} questions, ${summary.expected} with the quote's answer`
     + `${truncated ? `; ${truncated} groups logged without their request` : ''})`);
+  for (const [engine, s] of Object.entries(summary.engines)) {
+    if (!s.groups) continue;
+    console.log(`  ${engine}: ${s.groups} groups, picks ${pct(s.picked.accuracy.rate)} right on ${s.picked.right + s.picked.wrong}, ${s.leftAnswered} left that the quote answered`);
+  }
+  const x = summary.crossCheck;
+  if (x.agreed.right + x.agreed.wrong + x.refused.right + x.refused.wrong) {
+    console.log(`  cross-check of Luna's picks: agreed ${x.agreed.right + x.agreed.wrong} (${pct(x.agreed.accuracy.rate)} right), refused ${x.refused.right + x.refused.wrong} (${pct(x.refused.accuracy.rate)} of them right)`);
+  }
 }

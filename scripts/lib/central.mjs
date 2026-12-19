@@ -29,3 +29,25 @@ export async function checkServer(base, local, fetchImpl = fetch) {
   const deployed = typeof body?.server === 'string' ? body.server : null;
   return { status: deployed === local ? 'same' : 'different', deployed, local };
 }
+
+// Is the server at `base` on a log schema at least `local` (the extension's SCHEMA_VERSION)? From
+// its public /v1/health `schema`. ok | behind | unreadable (no answer, or no schema in it).
+/**
+ * @param {string} base
+ * @param {number} local
+ * @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<{ status: 'ok' | 'behind', server: number } | { status: 'unreadable', detail: string }>}
+ */
+export async function schemaGate(base, local, fetchImpl = fetch) {
+  let body;
+  try {
+    const res = await fetchImpl(new URL('/v1/health', base), { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) return { status: 'unreadable', detail: `answered ${res.status}` };
+    body = await res.json();
+  } catch (e) {
+    return { status: 'unreadable', detail: String(/** @type {any} */ (e)?.message ?? e).slice(0, 120) };
+  }
+  const server = body?.schema;
+  if (!Number.isInteger(server)) return { status: 'unreadable', detail: 'its health names no schema' };
+  return { status: server >= local ? 'ok' : 'behind', server };
+}

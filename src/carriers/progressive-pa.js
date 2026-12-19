@@ -102,9 +102,9 @@ function annualMileageBand(miles) {
   return '30,000 - 99,999';
 }
 
-/** Map intake yearLicensed to Progressive PA's 4 buckets (D12: blank stays agent's). @param {number | null | undefined} yr */
+/** Map intake yearLicensed to Progressive PA's 4 buckets (D12: blank stays agent's). @param {number | string | null | undefined} yr */
 function yearsLicensedBand(yr) {
-  if (yr == null || !Number.isFinite(yr)) return null;
+  if (typeof yr !== 'number' || !Number.isFinite(yr)) return null;
   const diff = new Date().getFullYear() - yr;
   if (diff >= 3) return '3 years or more';
   if (diff === 2) return 'At least 2 years, but less than 3 years';
@@ -529,7 +529,14 @@ function driverRowRules(i) {
       concept: 'driver.year-licensed', steps: ['Household Members'], selector: `${psi}DriverYearsLicensed`, name: `Driver ${i + 1}: years licensed`, kind: 'choice', ignore: missing,
       source: (r) => (yearsLicensedBand(driverAt(r, i)?.yearLicensed) ? 'derived' : 'fact'),
       value: (r) => yearsLicensedBand(driverAt(r, i)?.yearLicensed),
-      note: (r) => (yearsLicensedBand(driverAt(r, i)?.yearLicensed) ? null : `Driver ${i + 1}: year licensed is blank on the intake — confirm years licensed.`),
+      note: (r) => {
+        const yr = driverAt(r, i)?.yearLicensed;
+        if (yearsLicensedBand(yr)) return null;
+        // Text the intake reader couldn't take for a year ("10 yrs") is not blank.
+        return typeof yr === 'string'
+          ? `Driver ${i + 1}: year licensed on the intake is "${yr}", not a year — confirm years licensed.`
+          : `Driver ${i + 1}: year licensed is blank on the intake — confirm years licensed.`;
+      },
     },
     {
       concept: 'driver.defensive-course', steps: ['Household Members'], selector: `select${psi}SeniorDriver`, name: `Driver ${i + 1}: mature driver course`, kind: 'choice',

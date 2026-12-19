@@ -1,6 +1,6 @@
 // The side panel: the current tab.
 // One part of the panel; sidepanel.js wires the parts together.
-import { carrierForUrl } from '../../src/carriers.js';
+import { carrierForUrl, raterOrigins } from '../../src/carriers.js';
 import { productOf } from '../../src/products.js';
 import { inExtension, popped } from './env.js';
 import { restoreAgentKeys, restoreDoneActions, restoreJournal, restoreReports, retireAiOrigins, state } from './core.js';
@@ -8,7 +8,7 @@ import { firstUnits } from './intake.js';
 import { renderPickers } from './record.js';
 import { ensureRecorder, flushPendingTextChanges, pageOf } from './usage.js';
 import { issueSaid, renderSite, scheduleLayout, seedQuoteState } from './coordinator.js';
-import { noteQuoteTab } from './quote-owner.js';
+import { noteQuoteTab, noteTabUrl } from './quote-owner.js';
 import { noteFollowed } from './dev-recording.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -31,6 +31,12 @@ async function tabInView() {
   return win ? (await chrome.tabs.query({ active: true, windowId: win.id }))[0] : undefined;
 }
 
+// Whether the agent left the extension access to every rater site. A failed check counts as no.
+async function raterSitesAllowed() {
+  const origins = raterOrigins(chrome.runtime.getManifest().host_permissions ?? []);
+  return chrome.permissions.contains({ origins }).catch(() => false);
+}
+
 // The panel has worked the tab it is on with this intake: a fill runs there, or one filled a page
 // or clicked a button there. Its quote is under way.
 function quoteUnderWay() {
@@ -49,6 +55,11 @@ async function refreshTab() {
   const overtaken = () => call !== tabRefreshes;
   if (!inExtension) { state.tab = null; return renderSite(); }
   const tab = await tabInView();
+  if (overtaken()) return;
+  // Chrome hides the address of every site the extension has no access to: the agent's email or
+  // agency system as much as a rater site whose access the agent withheld. Only the second is a page
+  // the panel can't read; the first is just not a rater (scout review 2026-12-11).
+  const unreadable = !!tab && !tab.url && !(await raterSitesAllowed());
   if (overtaken()) return;
   if (Number.isInteger(tab?.windowId)) state.browserWindow = tab.windowId;
   // The tab the agent asked to quote on (quoteHere): followed this once.
@@ -105,7 +116,7 @@ async function refreshTab() {
     state.autoDrawn = null;
     state.autoPending = false;
   }
-  state.tab = tab ? { id: tab.id, url: tab.url, carrier: tab.url ? carrierForUrl(tab.url, { product }) : null, background: false, windowId: tab.windowId } : null;
+  state.tab = tab ? { id: tab.id, url: tab.url, carrier: tab.url ? carrierForUrl(tab.url, { product }) : null, background: false, windowId: tab.windowId, unreadable } : null;
   // A recording on another tab says the panel moved (REC-04), as it moves.
   noteFollowed();
   // Whose quote the tab is, as the panel finds it (one it saw go into a quote, or out of one).
@@ -215,12 +226,37 @@ function quoteHere() {
   return refreshTab();
 }
 
-// "Back to <carrier>": the quote tab in front again, in its own window.
-function backToQuote() {
-  const { id, windowId } = state.tab ?? {};
+// A tab in front again, in its own window (focused when it isn't the one the agent is in). Only the
+// browser's tab switch: the panel then follows it as any switch of the agent's (refreshTab), with
+// the same holds on what fills by itself.
+/** @param {number | undefined} id @param {number | undefined} [windowId] */
+function focusTab(id, windowId) {
   if (!Number.isInteger(id)) return;
   chrome.tabs.update(id, { active: true }).catch(() => {});
   if (Number.isInteger(windowId) && windowId !== state.lookingAt?.windowId) chrome.windows.update(windowId, { focused: true }).catch(() => {});
 }
 
-export { onTabUpdated, quoteHere, refreshTab };
+// "Back to <carrier>": the quote tab in front again, in its own window.
+function backToQuote() {
+  focusTab(state.tab?.id, state.tab?.windowId);
+}
+
+// A row of the board of the client's raters: that tab in front, in its own window.
+/** @param {number} id */
+async function showTab(id) {
+  const tab = await chrome.tabs.get(id).catch(() => null);
+  if (tab) focusTab(id, tab.windowId);
+}
+
+// Where each tab the board may list is, for a panel opened with tabs already open (restoreQuoteOwners):
+// Chrome tells only what changes from now on.
+async function learnTabUrls() {
+  if (!inExtension) return;
+  const ids = new Set([...state.quoteOwners.keys(), ...state.portalTabs.keys(), ...state.quoteEntries]);
+  for (const id of ids) {
+    const tab = await chrome.tabs.get(id).catch(() => null);
+    noteTabUrl(id, tab?.url || tab?.pendingUrl);
+  }
+}
+
+export { learnTabUrls, onTabUpdated, quoteHere, refreshTab, showTab };

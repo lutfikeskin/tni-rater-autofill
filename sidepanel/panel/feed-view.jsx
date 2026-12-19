@@ -8,7 +8,7 @@
 /** @import { PanelState } from '../../types.js' */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';
@@ -274,7 +274,7 @@ function Feed({ act }) {
  *   clearMarks: () => void,
  * }} act
  */
-/** @type {{ root: import('react-dom/client').Root, host: HTMLElement } | null} */
+/** @type {{ root: ReturnType<typeof createRoot>, host: HTMLElement } | null} */
 let mountedFeed = null;
 function mountFeed(host, act) {
   if (mountedFeed && (!mountedFeed.host.isConnected || mountedFeed.host === host)) {
