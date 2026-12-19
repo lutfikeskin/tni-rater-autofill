@@ -78,6 +78,8 @@ Choose them from the table in [Testing](../../../docs/testing.md) ("Choose check
 
 Start with `npm run lint -- <changed .js and .mjs files>` and the focused test files, then `npm test` for any code change, then the harnesses the matched rows name (`npm run e2e:extension` needs `npm run replay` on port 8792 in a bb terminal). The PR's GitHub Checks run the rest on its head (`gh pr checks <n>`); no local CI run is needed.
 
+For GEICO fill options, `test/geico-mock-options.test.mjs` compares option names. The quote-switch tests in `tests/regression/follow-up.test.js` and `tests/regression/kit-life.test.js` also exercise the address check when two quotes have the same page name.
+
 When checking the extension harness, review the offline browser arguments and request allowlist in `scripts/extension-e2e.mjs`. Verify that saved event counts and channel checks still read the same local log. The store ZIP and unpacked builds use different mock addresses.
 
 Record each command, its result and its time. A check that can't run here is reported as not run, with the reason, never as passed. GitHub's check status is evidence only for a run that actually happened.

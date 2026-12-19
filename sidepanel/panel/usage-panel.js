@@ -27,6 +27,11 @@ async function uploadNow() {
 function settingsActs() {
   /** @param {'autoAdvance' | 'autoFollowUps' | 'autoPages'} name @param {boolean} on */
   async function saveAutomatic(name, on) {
+    if (name === 'autoFollowUps' && !on) {
+      clearTimeout(state.autoTimer);
+      state.autoPending = false;
+      state.autoDrawn = null;
+    }
     const saving = usage.saveSettings({ [name]: on });
     if (name === 'autoAdvance') renderSite();
     await saving;

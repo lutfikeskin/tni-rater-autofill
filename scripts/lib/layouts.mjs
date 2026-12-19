@@ -9,6 +9,7 @@ import { CARRIERS } from '../../src/carriers.js';
 import { knownStep } from '../../src/usage.js';
 import { isPageLayout } from './events.mjs';
 import { reportsOf } from './carrier-reports.mjs';
+import { scrubReview } from './review-privacy.mjs';
 
 // Carriers whose steps share one address (AmWINS): their layouts from before 0.9.6 name no step,
 // so every step looks like one page whose questions come and go. Those are kept in the page's
@@ -290,7 +291,7 @@ export function buildLayouts(events, { stepped = STEPPED, entityPages = ENTITY_P
     layouts.set(key, layout);
   }
 
-  return [...layouts].map(([key, l]) => ({
+  return [...layouts].map(([key, l]) => scrubReview({
     key,
     layout: {
       carrier: l.carrier,
@@ -312,7 +313,7 @@ export function buildLayouts(events, { stepped = STEPPED, entityPages = ENTITY_P
         for (const s of p.snapshots.filter((x) => !x.noInference)) groups.set(s.coverages, [...(groups.get(s.coverages) ?? []), s]);
         const conditions = inferShowWhenByGroup([...groups.values()]);
         const captionOf = (cid) => [...p.fields.values()].find((f) => f.cid === cid);
-        return [name, {
+        return [scrubReview(name), {
           fields: [...p.fields.values()].map((f) => {
             const cond = f.seen < p.snapshots.length;
             const when = conditions.get(f.cid);

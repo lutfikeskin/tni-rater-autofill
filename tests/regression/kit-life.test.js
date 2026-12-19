@@ -1,6 +1,7 @@
 // @ts-check
 import vm from 'node:vm';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { fillAddressKey } from '../../src/shared/fill-address.js';
 import { kitCode } from '../../scripts/lib/kit.mjs';
 import '../../src/content/field-key.js';
 import { findButton } from '../../src/kit/actions.js';
@@ -63,6 +64,41 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+test('leaving the AmWINS dashboard releases the fill before timers freeze and Back cannot revive it', async () => {
+  const kit = inject();
+  const done = vi.fn();
+  const pending = kit.fill(hiddenPlan, { run: 'dashboard' }).then(done);
+  await vi.advanceTimersByTimeAsync(1);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(done).not.toHaveBeenCalled();
+  window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(done).toHaveBeenCalledWith(expect.objectContaining({ halted: true, pageMoved: location.pathname }));
+  await pending;
+  window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  await vi.advanceTimersByTimeAsync(16000);
+  expect(document.querySelector('input')?.value).toBe('');
+  expect(listeners.size).toBe(0);
+  expect((await complete(kit.fill(hiddenPlan, { run: 'return' }))).halted).toBe(false);
+  expect(document.querySelector('input')?.value).toBe('demo');
+});
+
+test('a fill waiting to take over cannot start after a cached page returns', async () => {
+  const kit = inject();
+  const done = vi.fn();
+  const active = kit.fill(hiddenPlan, { run: 'active' });
+  const queued = kit.fill(hiddenPlan, { run: 'queued' });
+  const both = Promise.all([active, queued]).then(done);
+  window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(done).toHaveBeenCalledWith([expect.objectContaining({ halted: true }), expect.objectContaining({ halted: true })]);
+  await complete(active);
+  await both;
+  expect(document.querySelector('input')?.value).toBe('');
+  expect(kit.progress()).toBeNull();
 });
 
 test('a takeover owns its own trace, timeline and tally, including the first wait', async () => {
@@ -449,4 +485,130 @@ test('a normal bridge press leaves no late-press listener after a build change',
   inject();
   await complete(pending);
   expect(removed.mock.calls.some(([name, fn]) => name === late[0] && fn === late[1])).toBe(true);
+});
+
+test('replacing the kit during verification reports that the answer may already be on the page', async () => {
+  document.body.innerHTML = '<select id="sample" aria-label="Example"><option>Blue</option><option>Green</option></select>';
+  const box = document.querySelector('select');
+  show(box);
+  const kit = inject();
+  const snapshot = kit.decisionSnapshot();
+  const { key, label } = JSON.parse(snapshot)[1][0];
+  kit.answerEdits('begin', 'token');
+  const work = kit.answer([{ key, label, value: 'Green' }], [snapshot], 'token');
+  await vi.advanceTimersByTimeAsync(10);
+  expect(box.value).toBe('Green');
+  kit.build = 'previous';
+  inject();
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(await work).toMatchObject([{ key, ok: false, code: 'answer.unconfirmed' }]);
+  expect(box.value).toBe('Green');
+});
+
+test.each(['before dispatch', 'during settle'])('no fill on another quote with the same route %s', async when => {
+  const original = location.href;
+  try {
+    history.replaceState(null, '', '/quote/111');
+    const kit = inject();
+    const options = { expectPage: '/quote/:id', expectAddress: fillAddressKey(location.href) };
+    if (when === 'before dispatch') history.replaceState(null, '', '/quote/222');
+    const work = kit.fill(hiddenPlan, options);
+    if (when === 'during settle') {
+      await vi.advanceTimersByTimeAsync(10);
+      history.replaceState(null, '', '/quote/222');
+    }
+    expect(await complete(work)).toMatchObject({ pageMoved: '/quote/:id', filled: [] });
+    expect(document.querySelector('input').value).toBe('');
+  } finally {
+    history.replaceState(null, '', original);
+  }
+});
+
+test('a page script shadowing BigInt cannot break the MAIN-world address check', async () => {
+  const expectAddress = fillAddressKey(location.href);
+  vi.stubGlobal('BigInt', () => ({}));
+  const report = await complete(inject().fill(hiddenPlan, { expectAddress }));
+  expect(report.filled).toHaveLength(1);
+  expect(document.querySelector('input').value).toBe('demo');
+});
+
+test('FAO redraws preserve the page and explicit quote identifiers across requests', () => {
+  const base = 'https://clpolicy.foragentsonly.com/Express/Default.aspx';
+  const url = base + '?pageName=BusinessOwnerInfo&quote=111&policy_id=abc&renderToken=100';
+  const key = fillAddressKey(url);
+  const redraw = base + '?_dc=123&policy_id=abc&quote=111&pageName=BusinessOwnerInfo-Reload&renderToken=101#fields-2';
+  expect(fillAddressKey(redraw)).toBe(key);
+  expect(fillAddressKey(redraw.replace('fields-2', 'focus=field-3'))).toBe(key);
+  for (const other of [
+    redraw.replace('111', '222'), redraw.replace('abc', 'def'), redraw.replace('fields-2', '/quote/222'),
+    redraw.replace('fields-2', 'quoteId=222'), redraw.replace('BusinessOwnerInfo', 'AddDriver'),
+    redraw.replace('clpolicy', 'other'), redraw.replace('quote=111&', ''),
+  ]) expect(fillAddressKey(other)).not.toBe(key);
+  const elsewhere = url.replace('foragentsonly.com', 'example.org');
+  expect(fillAddressKey(elsewhere + '&_dc=123')).not.toBe(fillAddressKey(elsewhere));
+});
+
+test.each([
+  'https://quoting.foragentsonly.com/Quote/Index',
+  'https://sales.geico.com/quote',
+  'https://gateway2.geico.com/search-results',
+  'https://myagency.amwinsadmittedplacement.com/application/businessauto/114',
+])('same form redraws keep the target on %s without losing a quote or route change', base => {
+  const address = base + '?quoteId=111&view=info';
+  const key = fillAddressKey(address);
+  expect(fillAddressKey(address + '#contact-section')).toBe(key);
+  expect(fillAddressKey(address + '&renderToken=new')).toBe(key);
+  expect(fillAddressKey(base + '?_dc=123&view=info&quoteId=111#contact-section')).toBe(key);
+  for (const changed of [
+    address.replace('111', '222'), address.replace('quoteId=111&', ''), address.replace('info', 'drivers'),
+    address + '&ref=222', address + '#/quote/222', address + '#quoteId=222', address + '#222',
+    address + '#quote-222', address + '&quoteId=222', address.replace(base, base + '/222'),
+  ]) expect(fillAddressKey(changed)).not.toBe(key);
+});
+
+test('a non-carrier address keeps the full query and fragment', () => {
+  const url = 'https://sales.geico.com.example.org/quote';
+  expect(fillAddressKey(url + '?renderToken=new')).not.toBe(fillAddressKey(url));
+  expect(fillAddressKey(url + '#contact-section')).not.toBe(fillAddressKey(url));
+});
+
+test('a Progressive page reload keeps the same fill target for the same quote', () => {
+  const quote = 'https://rater.test/Default.aspx?pageName=Drivers&quote=111';
+  expect(fillAddressKey(quote.replace('Drivers', 'Drivers-Reload'))).toBe(fillAddressKey(quote));
+  expect(fillAddressKey(quote.replace('111', '222'))).not.toBe(fillAddressKey(quote));
+});
+
+test('a delayed reset leaves later highlights and AI banner intact', () => {
+  show(document.querySelector('input'));
+  const kit = inject();
+  const before = Date.now() - 1;
+  kit.markKey('sample', 'Example', 'ai', 'Check this');
+  kit.aiBanner(['Example']);
+  expect(kit.clear(before)).toBe(0);
+  expect(document.querySelector('input').getAttribute('data-rater-autofill')).toBe('ai');
+  expect(document.getElementById('rater-autofill-ai-banner')).toBeTruthy();
+  expect(kit.clear()).toBe(1);
+  expect(document.getElementById('rater-autofill-ai-banner')).toBeNull();
+});
+
+test('a quote switch caused by an answer stops the rest of the plan', async () => {
+  const original = location.href;
+  try {
+    history.replaceState(null, '', '/quote/111');
+    document.body.innerHTML += '<input id="second" aria-label="Second">';
+    const first = document.querySelector('input');
+    const second = /** @type {HTMLInputElement} */ (document.querySelector('#second'));
+    show(first);
+    show(second);
+    first.addEventListener('input', () => history.replaceState(null, '', '/quote/222'), { once: true });
+    const report = await complete(inject().fill([
+      field, { ...field, id: 'second', path: 'demo.second', selector: '#second' },
+    ], { expectPage: '/quote/:id', expectAddress: fillAddressKey(location.href), batch: true }));
+    expect(first.value).toBe('demo');
+    expect(location.pathname).toBe('/quote/222');
+    expect(second.value).toBe('');
+    expect(report.pageMoved).toBe('/quote/:id');
+  } finally {
+    history.replaceState(null, '', original);
+  }
 });

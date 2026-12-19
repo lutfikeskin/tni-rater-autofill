@@ -2004,7 +2004,11 @@ test("a fill whose page moved on before it began fills nothing, and only the age
   }
   // The kit found another page as it began (pagekit `pageMoved`), or the page has no kit: nothing is remembered from it.
   for (const auto of [false, true])
-    for (const answer of [filledReport({ pageMoved: '/quote-B' }), null]) {
+    for (const [answer, notice] of [
+      [reportOf({ pageMoved: '/quote-B' }), MOVED],
+      [filledReport({ pageMoved: '/quote-B', halted: true }), 'The page changed during filling. Check the quote and any answers already entered before filling again.'],
+      [null, 'The page did not report the fill result. Check the answers on the page before trying again.'],
+    ]) {
       const t = await fillPanel();
       const run = await startFill(t, auto);
       const before = t.state.reports.size;
@@ -2020,7 +2024,7 @@ test("a fill whose page moved on before it began fills nothing, and only the age
         t.state.layoutReadyTabs.size,
         t.page.captures,
       ]).toEqual([0, 0, 0, 0]);
-      expect(t.said().map((p) => p.text)).toEqual(auto ? [] : [MOVED]);
+      expect(t.said().map((p) => p.text)).toEqual(auto ? [] : [notice]);
       expect(t.state.reports.size).toBe(auto ? before : 1);
       expect(eventsOf(t.logged, 'fill_run')).toEqual([]);
     }

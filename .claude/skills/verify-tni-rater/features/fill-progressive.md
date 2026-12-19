@@ -4,9 +4,10 @@ Committed Progressive commercial layouts are replayed in a real browser with the
 
 ## Sub-features
 
-- `progressive-fixtures`: fills the committed layouts in `test/fixtures/progressive/` and `test/bakeoff/course-*.json`.
+- `progressive-fixtures` fills the committed layouts in `test/fixtures/progressive/` and `test/bakeoff/course-*.json` with the panel's page and address checks enabled. The replay calls the kit directly. For a change to FAO navigation, also check the panel dispatch and MAIN-world regressions in `tests/regression/follow-up.test.js` and `tests/regression/kit-life.test.js`.
 - `progressive-baseline`: fails when an answer or rule changes, even with the counts unchanged, when blockers increase, or when a Continue it clicked is no longer clicked.
 - `progressive-renumber`: the question ids are shifted, as Progressive did on 2026-10-07, and the outcomes must still match.
+- `progressive-matching` checks the home address radio, policy UMPD with a bodily injury caption, and the business type list in `test/pagekit.test.mjs`. Run `node --test --test-name-pattern='FAO (home address|policy UMPD|business type list)' test/pagekit.test.mjs`. A missing exact business type must leave the choice with the agent, including when Auto Hauler mentions For Hire Trucking.
 
 ## How to get to it (user POV)
 

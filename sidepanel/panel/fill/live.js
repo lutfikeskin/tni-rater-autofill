@@ -1,6 +1,7 @@
 // Reconcile the visible report with live fields and direct edits on the page.
 import { state } from '../core/state.js';
 import { runKit } from './kit.js';
+import { fillAddress } from '../../../src/shared/fill-address.js';
 import { pageOf } from '../usage/watch.js';
 import { announce } from '../announce.js';
 import { liveOf } from '../live.js';
@@ -178,8 +179,11 @@ export function liveReview({ recount, toggleRow, settleNeed, fillPage }) {
   // in front, and never while a fill runs.
   async function lookRight(tabId, page, carrier, button = null) {
     const intake = state.intake;
+    const revision = state.intakeRevision;
+    const address = fillAddress(state.tab?.url);
     const current = () =>
-      !state.filling && intake === state.intake && state.tab?.carrier && state.tab.id === tabId &&
+      !state.filling && intake === state.intake && revision === state.intakeRevision &&
+      address === fillAddress(state.tab?.url) && state.tab?.carrier && state.tab.id === tabId &&
       state.tab.carrier.id === carrier?.id && pageOf(state.tab.url) === page;
     try {
       if (!current()) return;

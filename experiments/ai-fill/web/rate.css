@@ -1,0 +1,37 @@
+.pilotRate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pilotRate button,
+.pilotRate select {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 29px;
+  height: auto;
+  width: auto;
+  padding: 4px 8px;
+  cursor: pointer;
+  max-width: 100%;
+}
+.pilotRate button:hover,
+.pilotRate button[aria-pressed='true'] {
+  color: var(--brand-dark);
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.pilotRate .rate-wrong[aria-pressed='true'],
+.pilotRate [role='alert'] {
+  color: #91291b;
+  background: #fff0ed;
+  border-color: #be3e2d;
+}
+.pilotRate small {
+  flex-basis: 100%;
+  color: #91291b;
+}

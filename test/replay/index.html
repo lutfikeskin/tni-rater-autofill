@@ -243,6 +243,7 @@
     import { normalizeIntake } from '/src/normalize.js';
     import { buildPlan } from '/src/plan.js';
     import { CARRIERS } from '/src/carriers.js';
+    import { fillAddressKey } from '/src/shared/fill-address.js';
 
     pdfjs.GlobalWorkerOptions.workerSrc = '/lib/pdf.worker.min.mjs';
     const $ = (id) => document.getElementById(id);
@@ -347,6 +348,8 @@
       const plan = buildPlan(record, carrier, {});
       const before = window.__raterKit.capture(plan, []).controls;
       const r = await window.__raterKit.fill(plan, {
+        expectPage: window.replay.page,
+        expectAddress: fillAddressKey(location.href),
         replaceChoices: !!carrier?.replaceChoices,
         doneActions: [...done.actions], visitedPages: [...done.pages],
         advance: carrier?.advance ?? null,

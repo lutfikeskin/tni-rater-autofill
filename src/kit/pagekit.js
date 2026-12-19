@@ -122,7 +122,11 @@ import { timeline } from './fill-trace.js';
         if (result.ok) {
           const settled = await settle(serverBacked ? { why: 'answer' } : { quietMs: 250, maxMs: 3000, why: 'answer' });
           settleMs = Date.now() - tApplied;
-          if (isRetired()) { results.push(retiredAnswer(a)); continue; }
+          if (isRetired()) {
+            results.push({ key: a.key, label: a.label, ok: false, code: 'answer.unconfirmed',
+              reason: 'the page kit changed after writing the answer; check the page' });
+            continue;
+          }
           const fresh = find(a.key, a.label);
           if (edited(a.key)) result = { ok: false, code: 'answer.agent-edited', reason: 'you changed this question yourself while the answer went in; your answer stays' };
           else if (!settled) result = { ok: false, code: 'page.unsettled', reason: 'the page did not settle after the answer' };

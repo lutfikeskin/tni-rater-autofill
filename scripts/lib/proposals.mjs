@@ -18,6 +18,7 @@ import { callModel } from '../../src/ai/luna.js';
 import { DECISIONS_MODEL, callDecisions } from '../../src/ai/decisions.js';
 import { rulebookFor } from '../../src/ai/tni-rules.js';
 import { CONCEPTS } from '../../src/concepts.js';
+import { scrubReview } from './review-privacy.mjs';
 import { intakeFields } from './proposals/inputs.mjs';
 import { proposalRequest, parseProposal } from './proposals/luna.mjs';
 import { decisionsProposalRequest, parseDecisionsProposal } from './proposals/decisions.mjs';
@@ -98,7 +99,12 @@ function recordUsage(usage, json, provider) {
 async function draft(candidates, { apiKey, call, max }, request, parse, provider) {
   const results = [];
   const usage = { modelCalls: 0, tokensIn: 0, tokensOut: 0 };
-  for (const c of candidates.slice(0, max)) {
+  for (const candidate of candidates.slice(0, max)) {
+    const c = scrubReview(candidate);
+    if (c.label.includes('[client]') && !/[a-z0-9]/i.test(c.label.replaceAll('[client]', ''))) {
+      results.push({ candidate: c, error: 'No question text remains after redaction.' });
+      continue;
+    }
     const req = request(c);
     if (req.tooLarge) {
       results.push({ candidate: c, error: 'Too much context for one request.' });

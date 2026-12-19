@@ -24,12 +24,20 @@ export function fillEvidence({ rulesVersion, carrierRulesOf, fillProblem }) {
       ? 'You corrected the intake during the fill: this page may hold answers from before the correction. Check it, then fill again.'
       : 'The intake changed during the fill: the page may hold earlier answers. Check it, then fill again.');
   }
-  // A fill whose page moved on before it began: nothing was filled or clicked. The page in front now is
-  // filled as a new page when the agent fills each new page (runPendingPage, once the fill is over); a
-  // fill the agent asked for says so and is logged. An automatic one isn't: a follow-up for the page
-  // a Continue just left is routine.
-  function notePageMoved(ctx) {
+  // Chrome also returns null for an exception in the page. Only promise that
+  // nothing was filled when the page check rejected the plan before it ran.
+  function notePageMoved(ctx, results = []) {
     if (ctx.auto) return;
+    if (results.some((r) => r.frameId === 0 && r.result == null)) {
+      logFillError(ctx, 'no fill result from the main frame');
+      fillProblem(ctx, 'The page did not report the fill result. Check the answers on the page before trying again.', 'notice');
+      return;
+    }
+    if (results.some(({ result }) => result?.halted || result?.filled?.length || result?.actions?.length || result?.advanced)) {
+      logFillError(ctx, 'page changed during the fill');
+      fillProblem(ctx, 'The page changed during filling. Check the quote and any answers already entered before filling again.', 'notice');
+      return;
+    }
     logFillError(ctx, 'page moved before the fill began');
     fillProblem(ctx, 'The page changed before the fill began. Nothing was filled or clicked; fill the page in front.', 'notice');
   }

@@ -1,4 +1,5 @@
 // Capture the fill's scope and resolve options for that exact quote.
+import { fillAddress, fillAddressKey } from '../../../src/shared/fill-address.js';
 import { advanceFor } from '../../../src/units.js';
 import { knownStep } from '../../../src/usage.js';
 import * as usage from '../../usage-log.js';
@@ -30,6 +31,7 @@ const fillOptions = (carrier, extra = {}, autoAdvance = switchOn('autoAdvance', 
   fill = { tabId: state.tab?.id, tabUrl: state.tab?.url, intake: state.intake }) => fillOptionsFor(carrier, extra, autoAdvance, active, unitsListed, fill, tabMaps(fill.tabId), pageOf(fill.tabUrl));
 /** @type {(carrier: CarrierConfig, extra: FillOptions, autoAdvance: boolean, active: object, unitsListed: boolean, fill: { tabId?: number, tabUrl?: string, intake?: any }, maps: any, page: string) => FillOptions} */
 const fillOptionsFor = (carrier, extra, autoAdvance, active, unitsListed, fill, maps, page) => ({
+  expectAddress: fillAddressKey(fill.tabUrl),
   replaceChoices: !!carrier.replaceChoices,
   // Where the page takes an answer back (GEICO's Quote & Coverages: keepTakenBack), the field keys
   // this tab's fills answered, so a later fill keeps what the page shows there now. Keys only. The
@@ -132,7 +134,7 @@ async function pageMoved(ctx) {
   let url;
   try { ({ url } = await chrome.tabs.get(ctx.tabId)); } catch { return false; }
   const now = pageOf(url);
-  return now != null && now !== ctx.page;
+  return now != null && (now !== ctx.page || fillAddress(url) !== fillAddress(ctx.tabUrl));
 }
 
 export { onQuotePage, fillOptions, fillContext, pageMoved };

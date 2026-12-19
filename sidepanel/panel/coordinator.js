@@ -1,5 +1,6 @@
 // @ts-check
 // Run automatic fills and stop an in-progress fill before the intake changes.
+import { fillAddress } from '../../src/shared/fill-address.js';
 import { planFor } from './plan-for.js';
 import { quotedCarrierPolicy } from '../../src/util.js';
 import { knownStep } from '../../src/usage.js';
@@ -154,7 +155,7 @@ async function autoFill(page) {
   // The tab, its quote owner and the user's holds can change while the list is read.
   const blocked = () =>
     state.autoPaused || state.closing || state.resetting || state.newQuoteFailed || !state.intake ||
-    !state.tab?.carrier || pageOf(state.tab.url) !== page ||
+    !switchOn('autoFollowUps', 'auto-followups') || !state.tab?.carrier || pageOf(state.tab.url) !== page ||
     stopNoteFor(state.tab.carrier, page) || stateIssue() || defaultsHold() || quoteOwnerIssue() || portalHold();
   if (state.filling || blocked()) return;
   const { id: tabId, carrier } = state.tab;
@@ -171,7 +172,7 @@ async function autoFill(page) {
   const ctx = fillContext({ tabId, carrier, page, tabUrl: state.tab.url, auto: true });
   const stillEligible = () =>
     fillCurrent(ctx) && !blocked() && state.tab.carrier.id === carrier.id &&
-    state.tabSteps?.get(tabId) === stepBefore;
+    fillAddress(state.tab.url) === fillAddress(ctx.tabUrl) && state.tabSteps?.get(tabId) === stepBefore;
   await pickListItem(carrier, page, ctx);
   if (!stillEligible()) return;
   // A fill the agent started while the list was read (Fill this page, Looks right) goes first;
@@ -214,7 +215,7 @@ async function autoFill(page) {
     // Its answers listed as they go in, as a fill the agent asked for, from the first one in (`auto`:
     // a follow-up that answers nothing never replaces the report; W43-42, 2026-10-22: a 29-second
     // automatic fill showed nothing until it ended).
-    state.fillingFor = { run: ctx.run, tabId, carrier, key: reportKey(tabId, page, carrier, ctx.active), filled: 0, rows: [], stopping: false, how: 'follow-up', page, auto: true, started: Date.now() };
+    state.fillingFor = { run: ctx.run, tabId, carrier, key: reportKey(tabId, page, carrier, ctx.active), filled: 0, rows: [], canDispatch: stillEligible, stopping: false, how: 'follow-up', page, auto: true, started: Date.now() };
     unwatch = watchFill(ctx);
     const results = await runKit(tabId, carrier, (p, o) => globalThis.__raterKit?.fill(p, o), [plan, options]);
     if (staleFill(ctx)) { noteStaleFill(ctx); return; }
@@ -222,7 +223,7 @@ async function autoFill(page) {
     // Filled with this intake: the tab's quote is this client's, so its layouts may be taken.
     // Only once the fill went through; a fill that failed proves nothing about the page.
     state.layoutReadyTabs.add(tabId);
-    bindQuoteTab(tabId, ctx.intake.intakeId);
+    bindQuoteTab(tabId, ctx.intake.intakeId, ctx.tabUrl);
     noteMissingUnit(results, ctx);
     const frames = results.map((r) => r.result).filter(Boolean);
     const retrying = rememberFill(frames, ctx);
@@ -270,6 +271,7 @@ async function autoFill(page) {
     } else if (ctx.listNote || frames.some((f) => f.advanceDue || f.held || f.unlisted || f.ambiguousContinue)) logFill(ctx, frames, results, started, plan);
     else noteFillPremium(ctx, frames, results);
   } catch (e) {
+    if (e?.kitCancelled) return;
     if (staleFill(ctx)) { noteStaleFill(ctx); return; }
     tabMaps(tabId).autoPaused = true;
     // The message may quote the page, so it's redacted with the origin intake. A Stop the page

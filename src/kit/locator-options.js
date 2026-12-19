@@ -156,6 +156,14 @@ export function optionMatching({ squash, STATE_NAMES, isPlaceholderOption, optio
         ? null
         : got(usable[0], 'first-option');
     const cands = candidates(step);
+    if (step.matchExact) {
+      for (const candidate of cands.filter(Boolean)) {
+        // Equal labels can represent distinct business codes. Check before label deduplication.
+        const hits = options.filter((o) => !standIn(o) && !isPlaceholderOption(o.text) && squash(o.text) === candidate);
+        if (hits.length) return hits.length === 1 ? got(hits[0], 'exact') : null;
+      }
+      return null;
+    }
     // `matchName`: only the one option naming the same company (`companyKey`), never a near one or
     // a fallback ("Garmin" is not "Garmin International"; Progressive's ELD vendors, W48-10).
     if (step.matchName) {

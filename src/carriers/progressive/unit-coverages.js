@@ -87,6 +87,8 @@ export const physicalDamageRules = [
     tni: 'progressive.umpd',
     source: 'standard',
     field: 'LineInput.UMPDAddedOnReducedLimit',
+    // TX also captions this property damage field "Uninsured Motorist Bodily Injury".
+    fieldAliases: ['LineInput.UMPDLimit'],
     ask: 'Uninsured Motorist Property Damage',
     name: 'UMPD limit (standard: Not selected when offered)',
     kind: 'choice',

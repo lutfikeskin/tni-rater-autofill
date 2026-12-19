@@ -1,4 +1,5 @@
 import { decision } from '../learn.mjs';
+import { scrubReview } from '../review-privacy.mjs';
 
 const pct = (x) => `${Math.round(x * 100)}%`;
 const where = (s) =>
@@ -25,7 +26,6 @@ export function proposalsMarkdown(
     testRunsLeftOut = 0,
   } = {},
 ) {
-  const byCandidate = new Map((drafted?.results ?? []).map((r) => [r.candidate, r]));
   const scored = (drafted?.results ?? []).filter((r) => r.score?.agreement != null);
   const agreed = scored.reduce((n, r) => n + r.score.agreed, 0),
     of = scored.reduce((n, r) => n + r.score.of, 0);
@@ -44,11 +44,14 @@ export function proposalsMarkdown(
       '',
     );
   }
-  for (const c of candidates) {
+  // Both providers return one result per candidate in order, including errors,
+  // up to --max. Redacted copies do not share the originals' object identity.
+  for (const [index, candidate] of candidates.entries()) {
+    const c = scrubReview(candidate);
     lines.push(
       `- **${where(c)}** "${c.label}": left to the agent in ${c.left} answer${c.left === 1 ? '' : 's'} (${c.quotes} quotes, ${c.intakes} PDFs).${c.answers ? ` Agents answered ${counted(c.agentAnswers)}.` : ''}${c.typed ? ` Typed answers matched ${counted(c.typedMatches)}.` : ''}${c.options.length ? ` Options: ${c.options.map((o) => `"${o}"`).join(', ')}.` : ''}`,
     );
-    const r = byCandidate.get(c);
+    const r = scrubReview(drafted?.results[index]);
     if (!drafted) continue;
     if (!r) {
       lines.push('  Not drafted (--max).');

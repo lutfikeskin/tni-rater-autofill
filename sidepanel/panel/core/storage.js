@@ -1,4 +1,5 @@
 // Persist intake and tab records, their opaque identifiers and write queues.
+import { fingerprint as aiFingerprint } from '../../../src/shared/fingerprint.js';
 import { state } from './state.js';
 import * as usage from '../../usage-log.js';
 import { persistFailed } from './recovery.js';
@@ -198,19 +199,6 @@ const intakesSeenStore = localArea
 // Records of intakes other than the loaded one are kept for this many intakes, and this long.
 const KEEP_INTAKES = 20;
 const KEEP_INTAKE_DAYS = 30;
-
-const FNV_OFFSET = 1469598103934665603n;
-const FNV_PRIME = 1099511628211n;
-const FNV_MASK = (1n << 64n) - 1n;
-const aiFingerprint = (value) => {
-  const text = typeof value === 'string' ? value : JSON.stringify(value) ?? '';
-  let hash = FNV_OFFSET;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= BigInt(text.charCodeAt(i));
-    hash = (hash * FNV_PRIME) & FNV_MASK;
-  }
-  return hash.toString(16);
-};
 
 // `tabId`, `agentKeys`: a fill's own tab and its maps, when its results come back after the
 // agent moved to another tab (rememberFill); by default the tab in front.

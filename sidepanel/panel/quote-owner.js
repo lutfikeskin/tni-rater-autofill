@@ -41,6 +41,7 @@ import { carrierForUrl } from '../../src/carriers.js';
 import { productOf } from '../../src/products.js';
 import * as usage from '../usage-log.js';
 import { state } from './core/state.js';
+import { pageOf } from './usage/watch.js';
 import { store } from './core/storage.js';
 
 const KEY = 'quoteOwners';
@@ -168,10 +169,25 @@ function noteTabUrl(tabId, url) {
   if (state.quoteOwners.has(tabId) || state.portalTabs.has(tabId) || state.quoteEntries.has(tabId)) onChange();
 }
 
+// A direct switch between application IDs never visits the carrier portal.
+// The page name used for reports folds these IDs into the same route.
+/** @param {string | undefined} previous @param {string | undefined} url */
+function changedApplication(previous, url) {
+  if (!previous || !url || previous === url) return false;
+  const page = pageOf(url);
+  if (!page?.includes('/:id') || pageOf(previous) !== page) return false;
+  const route = (address) => {
+    const u = new URL(address);
+    return u.origin + u.pathname + (u.hash.startsWith('#/') ? u.hash.split('?')[0] : '');
+  };
+  return route(previous) !== route(url);
+}
+
 // A tab's address, as Chrome says it (tabs.onUpdated) or as the panel finds the tab (refreshTab).
 /** @param {number | undefined} tabId @param {string | undefined} url */
 function noteQuoteTab(tabId, url) {
   if (!Number.isInteger(tabId) || !url) return;
+  const previous = state.tabUrls.get(tabId);
   noteTabUrl(tabId, url);
   claimStart(tabId);
   const quote = quotePage(url);
@@ -184,6 +200,11 @@ function noteQuoteTab(tabId, url) {
     state.quoteEntries.add(tabId);
     persist();
     return;
+  }
+  if (state.quoteOwners.has(tabId) && changedApplication(previous, url)) {
+    state.quoteOwners.delete(tabId);
+    state.quoteArrivals.delete(tabId);
+    persist();
   }
   state.quoteTabs.add(tabId);
   // Not entering a quote: what a start click showed of the tab is no one's evidence any more, and is
@@ -237,10 +258,11 @@ async function settleQuoteEntries(urlOf) {
 // already this intake's), or the agent said the tab's quote is this client's. A fill on a start page
 // outside a quote (GEICO's gateway, which fills as it draws) binds nothing: the tab stays waiting for
 // the next quote, and what it opens or goes into is judged when it gets there.
-/** @param {number} tabId @param {string | null} [intakeId] */
-function bindQuoteTab(tabId, intakeId = currentIntake()) {
+/** @param {number} tabId @param {string | null} [intakeId] @param {string} [fillUrl] */
+function bindQuoteTab(tabId, intakeId = currentIntake(), fillUrl) {
   if (!Number.isInteger(tabId) || !intakeId || state.quoteOwners.get(tabId) === intakeId) return;
   if (tabId === state.tab?.id && quotePage(state.tab?.url) === false) return;
+  if (changedApplication(fillUrl, state.tabUrls.get(tabId))) return;
   state.quoteOwners.set(tabId, intakeId);
   state.quoteEntries.delete(tabId);
   persist();

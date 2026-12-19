@@ -1,4 +1,5 @@
 // Schedule follow-up fills and resume a page that opened during another fill.
+import { fillAddress } from '../../../src/shared/fill-address.js';
 import { switchOn } from '../core/controls.js';
 import { state } from '../core/state.js';
 import { pageOf } from '../usage/watch.js';
@@ -31,7 +32,10 @@ export function fillQueue({ fillPage, autoFill }) {
     if (drawn) state.autoDrawn = page;
     if (state.filling) { state.autoPending = true; return; }
     clearTimeout(state.autoTimer);
-    state.autoTimer = setTimeout(() => { if (fillCurrent(ctx)) autoFill(page); }, 600);
+    const address = fillAddress(state.tab?.url);
+    state.autoTimer = setTimeout(() => {
+      if (fillCurrent(ctx) && address === fillAddress(state.tab?.url)) autoFill(page);
+    }, 600);
   }
 
   // A page that opened while a fill ran (`pagePending`, { tabId, page }: fillPage, watchNextStep), filled
@@ -42,7 +46,9 @@ export function fillQueue({ fillPage, autoFill }) {
   function runPendingPage(ctx) {
     const pending = state.pagePending;
     state.pagePending = null;
-    const here = () => !staleFill(ctx) && !!pending && pending.tabId === state.tab?.id && pending.page === pageOf(state.tab?.url);
+    const address = fillAddress(state.tab?.url);
+    const here = () => !staleFill(ctx) && !!pending && pending.tabId === state.tab?.id
+      && pending.page === pageOf(state.tab?.url) && fillAddress(state.tab?.url) === address;
     if (here()) setTimeout(() => { if (here()) fillPage({ auto: 'page' }); }, 300);
   }
 

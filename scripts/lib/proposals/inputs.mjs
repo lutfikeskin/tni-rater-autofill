@@ -1,4 +1,5 @@
 import { SECTIONS } from '../../../src/schema.js';
+import { scrubReview } from '../review-privacy.mjs';
 
 /** @typedef {{ value: string, count: number, share: number }} Share */
 /**
@@ -30,17 +31,21 @@ export function intakeFields() {
 /** @param {Candidate} c */
 export function observedAnswers(c) {
   const values = [...(c.options ?? []), ...(c.agentAnswers ?? []).map((a) => a.value)];
-  return [...new Set(values.map(String).filter((value) => value !== '' && value !== NONE))];
+  // A masked choice is evidence only. It must never become an allowed answer.
+  return [...new Set(values.map((v) => scrubReview(String(v))).filter((value) =>
+    value !== '' && value !== NONE && !value.includes('[client]'),
+  ))];
 }
 
 // The two providers receive the same redacted evidence. Only Luna needs
 // the full field schema. Decisions lists its allowed paths in the choices.
 /**
- * @param {Candidate} c
+ * @param {Candidate} candidate
  * @param {{id:string,kind:string,text:string}[]} rules
  * @param {IntakeField[]} [fields]
  */
-export function evidence(c, rules, fields) {
+export function evidence(candidate, rules, fields) {
+  const c = scrubReview(candidate);
   return {
     question: {
       carrier: c.carrier,

@@ -7,6 +7,7 @@ import { panelStyles } from './panel-styles.mjs';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { buildPlan } from '../src/plan.js';
+import { fillAddressKey } from '../src/shared/fill-address.js';
 import { collectItems, evidenceFor } from '../src/ai/common.js';
 import { progressive } from '../src/carriers/progressive.js';
 import { amwins } from '../src/carriers/amwins.js';
@@ -2875,6 +2876,104 @@ test('blank optional address detail and blank DOT do not stop standard business-
     assert.equal(name.value, 'Example LLC');
     assert.equal(dotNumber.value, '');
   }
+});
+
+function faoPlan(businessClass = 'Expediter') {
+  return buildPlan({
+    applicant: {}, garaging: { street: '10 Test Road' }, operations: { businessClass },
+    drivers: [], vehicles: [], trailers: [], priorInsurance: [], coverage: {}, claims: {},
+  }, progressive);
+}
+
+function faoList(h, q, caption, ref, options) {
+  const { input, cmp } = addExtText(h, 'c', q, { caption, ref, required: true });
+  Object.assign(cmp, {
+    displayField: 'label', valueField: 'label',
+    store: { getRange: () => options.map(text => ({ get: () => text })), isLoading: () => false },
+  });
+  return input;
+}
+
+for (const [businessClass, options, expected] of [
+  ['Expediter', ['Accountant', 'Auto Hauler (For Hire Trucking)'], null],
+  ['Expediter', ['For Hire Trucking (Local)', 'Auto Hauler (For Hire Trucking)'], null],
+  ['Expediter', ['For Hire Trucking', 'FOR HIRE TRUCKING'], null],
+  ['Expediter', ['Auto Hauler (For Hire Trucking)', 'For Hire Trucking'], 'For Hire Trucking'],
+  ['General Freight Hauler', ['Auto Hauler (For Hire Trucking)', 'General Freight Trucking'], 'General Freight Trucking'],
+  ['Auto Hauler', ['Auto Hauler (For Hire Trucking)', 'Auto Hauler'], 'Auto Hauler'],
+]) {
+  test(`FAO business type list for ${businessClass} with ${options.join(' / ')}`, async () => {
+    const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+    const list = faoList(h, '270', 'Business type list', 'AccountInputNonShredded.BusinessDescriptionSearch', options);
+    const report = await h.kit.fill(faoPlan(businessClass), { replaceChoices: true });
+    assert.equal(list.value, expected ?? '');
+    assert.equal(report.failed.length, 0);
+    assert.equal(report.filled.length, expected ? 1 : 0);
+    if (!expected) {
+      assert.ok(report.noData.some(x => x.path === 'progressive.q239' && x.manualOnly));
+      assert.ok(report.blockers.length);
+    }
+  });
+}
+
+for (const ref of ['BusinessOwnerHomeAddressInputNonShredded.AddressOptions', null, 'Other.AddressOptions']) {
+  test(`FAO home address radio with ${ref ?? 'no field reference'}`, async () => {
+    const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
+    const attrs = ref ? { fieldref: ref } : {};
+    const offered = makeInput({ name: 'home_2F5', type: 'radio', value: '20 Registered Rd (USDOT Address)', attrs });
+    const manual = makeInput({ name: 'home_2F5', type: 'radio', value: 'Enter a different address', attrs });
+    h.document.body.append(radioGroup('Home Address', offered, manual));
+    const report = await h.kit.fill(faoPlan(), { replaceChoices: true });
+    const expected = ref !== 'Other.AddressOptions';
+    assert.equal(!!offered.checked, expected);
+    assert.equal(!!manual.checked, false);
+    assert.equal(report.failed.length, 0);
+    assert.equal(report.filled.some(x => x.path === 'progressive.q2A5' && x.standard), expected);
+    assert.equal(report.filled.some(x => x.path === 'garaging.street'), false);
+  });
+}
+
+test('FAO home address selects the named radio before a second unnamed group', async () => {
+  const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
+  const other = makeInput({ name: 'other', type: 'radio', value: '10 Test Road' });
+  const home = makeInput({ name: 'home', type: 'radio', value: '20 Registered Rd',
+    attrs: { fieldref: 'BusinessOwnerHomeAddressInputNonShredded.AddressOptions' } });
+  h.document.body.append(radioGroup('Home Address', other), radioGroup('Home Address', home));
+  const report = await h.kit.fill(faoPlan());
+  assert.equal(!!other.checked, false);
+  assert.equal(home.checked, true);
+  assert.equal(report.filled.length, 1);
+});
+
+for (const offered of [true, false]) {
+  test(`FAO policy UMPD with a bodily injury caption and Not selected ${offered ? 'available' : 'absent'}`, async () => {
+    const h = harness({ ext: true, search: '?pageName=CoveragesRates' });
+    const caption = 'Uninsured Motorist Bodily Injury';
+    const bi = faoList(h, '1E60', caption, 'LineInputNonShredded.UMBILimit', ['Not selected', '$100k CSL']);
+    const pd = faoList(h, '1E61', caption, 'LineInput.UMPDLimit', offered
+      ? ['Not selected', '$100k CSL'] : ['Included in UM/UIM BI CSL limit w/ $250 Deductible']);
+    const report = await h.kit.fill(faoPlan(), { replaceChoices: true });
+    assert.equal(bi.value, '$100k CSL');
+    assert.equal(pd.value, offered ? 'Not selected' : '');
+    assert.equal(report.failed.length, 0);
+    assert.ok(report.filled.some(x => x.path === 'progressive.q1DCA' && x.key === 'ref:LineInputNonShredded.UMBILimit'));
+    const result = (offered ? report.filled : report.noData).find(x => x.key === 'ref:LineInput.UMPDLimit');
+    assert.ok(result?.standard);
+    if (!offered) assert.ok(result.manualOnly && /Not selected/.test(result.note));
+  });
+}
+
+test('FAO policy UMPD cannot take the bodily injury amount when UM/UIM is combined', async () => {
+  const h = harness({ ext: true, search: '?pageName=CoveragesRates' });
+  const combined = faoList(h, '1E7C', 'Uninsured/Underinsured Motorist Bodily Injury',
+    'LineInput.UMUIMBILimit', ['$100k CSL', '$1 million CSL']);
+  const pd = faoList(h, '1E61', 'Uninsured Motorist Bodily Injury',
+    'LineInput.UMPDLimit', ['Included in UM/UIM BI CSL limit w/ $250 Deductible']);
+  const report = await h.kit.fill(faoPlan(), { replaceChoices: true });
+  assert.equal(combined.value, '$100k CSL');
+  assert.equal(pd.value, '');
+  assert.equal(report.failed.length, 0);
+  assert.ok(report.noData.some(x => x.key === 'ref:LineInput.UMPDLimit' && x.manualOnly));
 });
 
 test('For Hire Trucking collapses to a verified summary and the revealed trucker dropdown fills', async () => {
@@ -5797,6 +5896,74 @@ test('verify { appears }: more matching elements than before the click, or any w
   assert.equal(report.noData.length, 1);
 });
 
+
+for (const changeQuote of [false, true]) {
+  test(`a GEICO redraw during an answer ${changeQuote ? 'stops at a new quote' : 'allows the next answer'}`, async () => {
+    const location = new URL('https://sales.geico.com/quote?quoteId=111');
+    const h = harness({ globals: { location } });
+    const first = makeInput({ id: 'first', ariaLabel: 'First' });
+    const second = makeInput({ id: 'second', ariaLabel: 'Second' });
+    h.document.body.append(first, second);
+    first.addEventListener('input', () => {
+      location.hash = 'contact-section';
+      location.searchParams.set('renderToken', 'new');
+      if (changeQuote) location.searchParams.set('quoteId', '222');
+    });
+    const report = await h.kit.fill([
+      { id: 'first', selector: '#first', path: 'first', kind: 'text', value: 'one' },
+      { id: 'second', selector: '#second', path: 'second', kind: 'text', value: 'two' },
+    ], { expectPage: '/quote', expectAddress: fillAddressKey(location.href), batch: true });
+    assert.equal(first.value, 'one');
+    assert.equal(location.hash, '#contact-section');
+    assert.equal(second.value, changeQuote ? '' : 'two');
+    assert.equal(!!report.pageMoved, changeQuote);
+  });
+}
+
+for (const changeQuote of [false, true]) {
+  test(`FAO USDOT postbacks ${changeQuote ? 'stop at a different quote' : 'finish the lookup once and continue the first page'}`, async () => {
+    const page = 'BusinessOwnerInfo';
+    const location = new URL(`https://clpolicy.foragentsonly.com/Express/Default.aspx?pageName=${page}&quoteId=111`);
+    const h = harness({ ext: true, globals: { location } });
+    const options = { expectPage: page, expectAddress: fillAddressKey(location.href) };
+    let render = 0;
+    function redraw() {
+      location.searchParams.set('pageName', page + '-Reload');
+      location.searchParams.set('renderToken', String(++render));
+      location.hash = 'dct-' + render;
+    }
+    const dot = addExtText(h, 'c', '245', {
+      ref: 'USDOTInput.NumberCollection', caption: "USDOT Number associated with the customer's business:", onSet: redraw,
+    });
+    const owner = addExtText(h, 'c', '2E9', { ref: 'AccountInput.BusinessOwnerLastName', caption: 'Last Name' });
+    let clicks = 0;
+    const verify = addButton(h, 'Verify USDOT');
+    verify.onclick = () => {
+      clicks++;
+      redraw();
+      if (changeQuote) location.searchParams.set('quoteId', '222');
+      const yes = makeInput({ name: 'belongs', type: 'radio', value: 'Yes' });
+      const no = makeInput({ name: 'belongs', type: 'radio', value: 'No' });
+      yes.addEventListener('change', redraw);
+      h.document.body.append(radioGroup(BELONGS, yes, no));
+    };
+    const record = { applicant: { dot: '1234567', name: 'Example Freight', owner1: 'Jordan Sample' }, garaging: {}, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
+    const plan = buildPlan(record, progressive).filter(s => s.path === 'applicant.dot' || s.q === '20F' || s.q === '297' || s.action === 'verifyDot');
+    assert.equal(plan.length, 4);
+    const report = await h.kit.fill(plan, options);
+    assert.equal(dot.input.value, record.applicant.dot);
+    assert.equal(clicks, 1);
+    if (changeQuote) {
+      assert.equal(report.pageMoved, page);
+      assert.equal(owner.input.value, '');
+    } else {
+      assert.equal(report.halted, false);
+      assert.equal(report.failed.length, 0);
+      assert.equal(owner.input.value, 'Sample');
+      assert.equal(report.filled.length, 3);
+    }
+  });
+}
 
 test('the real USDOT plan recognizes an already shown no-record result', async () => {
   const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });

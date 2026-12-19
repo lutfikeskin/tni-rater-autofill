@@ -506,7 +506,7 @@ test('a fill retries a failed retirement even when the old hold has left memory'
 });
 
 for (const method of ['manual', 'approval']) {
-  test(`${method} still accepts the original callbacks and reports a failed recorder resume`, async () => {
+  test.each(['throw', 'reject'])(`${method} accepts the original callbacks and logs a recorder resume failure (%s)`, async (mode) => {
     const h = await quote();
     const { guardedApproval } = await import('../../sidepanel/panel/assistant/approval.js');
     const { manualChoice } = await import('../../sidepanel/panel/fill/answer.js');
@@ -516,7 +516,11 @@ for (const method of ['manual', 'approval']) {
     const apply = guardedApproval(actions);
     const send = h.chrome.api.tabs.sendMessage;
     vi.spyOn(h.chrome.api.tabs, 'sendMessage').mockImplementation((tabId, message) => {
-      if (/** @type {{cmd?: string}} */ (message).cmd === 'resume') throw new Error('lost recorder');
+      if (/** @type {{cmd?: string}} */ (message).cmd === 'resume') {
+        const error = new Error('lost recorder');
+        if (mode === 'reject') return Promise.reject(error);
+        throw error;
+      }
       return send(tabId, message);
     });
     h.state.pagePending = { tabId: 7, page };
@@ -527,3 +531,67 @@ for (const method of ['manual', 'approval']) {
     expect(h.logged.some(e => e.type === 'client_error')).toBe(true);
   });
 }
+
+test.each(['approve', 'confirm'])('an intake correction during %s invalidates the read but allows a fresh review', async method => {
+  const h = await quote();
+  Object.assign(h.pick, { done: 'auto', unconfirmed: method === 'confirm' });
+  h.show();
+  const pending = gate();
+  h.kit.decisionSnapshot.mockImplementationOnce(async () => {
+    await pending.promise;
+    return frame.result;
+  });
+  const work = h.row.aiCard[method]();
+  await settle();
+  expect(h.kit.decisionSnapshot).toHaveBeenCalledOnce();
+  h.state.intake.record.applicant = { name: 'Changed' };
+  h.coordinator.intakeEdited();
+  pending.open();
+  await work;
+  expect(h.core.aiDecisionBlocks(h.pick)).toBe(true);
+  expect(h.decisions()).toEqual([]);
+  expect(h.fillPage).not.toHaveBeenCalled();
+  await h.dock().go();
+  expect(h.core.aiDecisionBlocks(h.pick)).toBe(false);
+});
+
+test('turning off suggestions still gives the new report its own working review controls', async () => {
+  const h = await quote();
+  await h.usageLog.saveSettings({ aiOn: true });
+  h.pick.done = 'auto';
+  h.show();
+  const old = h.dock();
+  const report = h.state.reportFor;
+  Object.assign(h.kit, { fill: () => ({
+    fields: 1, filled: [], kept: [], failed: [], leftRequired: [], noData: [],
+    unknown: [{ ...field, controlKind: 'radio' }], actions: [], protectedKeys: [], halted: false,
+  }) });
+  await h.usageLog.saveSettings({ aiOn: false });
+  await h.fill.fillPage();
+  await settle(40);
+  expect(h.state.reportFor).not.toBe(report);
+  expect(h.state.dock.button).toBe('ai-approve');
+  await old.go();
+  expect(h.pick.approved).toBeFalsy();
+  await h.dock().go();
+  expect(h.pick.approved).toBe(true);
+  expect(h.decisions()).toMatchObject([{ decision: 'approved' }]);
+});
+
+test('an answer interrupted after writing stays held on disk until explicitly confirmed', async () => {
+  const h = await quote();
+  h.pick.choice = 'Green';
+  h.kit.decisionSnapshot.mockResolvedValueOnce(frame.result)
+    .mockResolvedValue(JSON.stringify(['Details', [{ ...field, current: 'Green' }]]));
+  const interrupted = { key: field.key, label: field.label, ok: false, shown: null, code: 'answer.unconfirmed' };
+  h.kit.answer.mockReturnValueOnce([interrupted]);
+  await h.apply();
+  expect(h.core.aiDecisionBlocks(h.pick)).toBe(true);
+  expect(h.chrome.api.storage.local.data.get('aiPendingDecisions')).toMatchObject([
+    { key: field.key, done: 'auto', unconfirmed: true },
+  ]);
+  h.show();
+  expect(h.row.aiCard.kind).toBe('unconfirmed');
+  await h.row.aiCard.confirm();
+  expect(h.core.aiDecisionBlocks(h.pick)).toBe(false);
+});

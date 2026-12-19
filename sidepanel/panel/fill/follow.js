@@ -1,4 +1,5 @@
 // Handle page transitions and schedule work revealed by a fill.
+import { fillAddress } from '../../../src/shared/fill-address.js';
 import * as usage from '../../usage-log.js';
 import { switchOn } from '../core/controls.js';
 import { keepJournal } from '../core/journal.js';
@@ -24,7 +25,7 @@ export function followUps({ scheduleAutoFill, runAssist, fillProblem, fillPage }
   // Returns whether that follow-up fill is coming.
   /** @param {FillReport[]} frames */
   function afterFill(frames, { tabId = state.tab?.id, carrier, page, tabUrl = state.tab?.url, run = null, intake = state.intake, revision = state.intakeRevision, active = state.active }) {
-    const ctx = { tabId, carrier, page, run, intake, revision };
+    const ctx = { tabId, carrier, page, run, intake, revision, tabUrl };
     if (typeof openFillDocument === 'function') openFillDocument(frames, { carrier, tabUrl });
     const maps = tabMaps(tabId);
     // A helper found already done on the page (alreadyShown) clicked nothing: no follow-up for it.
@@ -38,7 +39,7 @@ export function followUps({ scheduleAutoFill, runAssist, fillProblem, fillPage }
     // Keep the origin's bookkeeping, but never start helpers or Continue work in another tab.
     if (!fillCurrent(ctx)) return false;
     if (clicked && !moved) setTimeout(() => {
-      if (fillCurrent(ctx) && pageOf(state.tab?.url) === page) scheduleAutoFill(page);
+      if (fillCurrent(ctx) && fillAddress(state.tab?.url) === fillAddress(tabUrl) && pageOf(state.tab?.url) === page) scheduleAutoFill(page);
     }, 900);
     if (advanced) watchNextStep(carrier, page, advanced.signatureBefore, doneKey, run, ctx);
     return clicked && !moved && !state.autoPaused && switchOn('autoFollowUps', 'auto-followups');
@@ -77,9 +78,12 @@ export function followUps({ scheduleAutoFill, runAssist, fillProblem, fillPage }
   // which made the new step wait 0.6 s at least (0.63 s on GEICO's 114 fills after a Continue since
   // 2026-10-15). The patience is counted in reads as before: about 6 s (18 s without the retry) of a
   // page unchanged since the Continue, 30 s (60 s) in all.
-  async function watchNextStep(carrier, page, before, doneKey = null, run = null, ctx = { tabId: state.tab?.id, intake: state.intake, revision: state.intakeRevision }) {
+  async function watchNextStep(carrier, page, before, doneKey = null, run = null, ctx = { tabId: state.tab?.id, intake: state.intake, revision: state.intakeRevision, tabUrl: state.tab?.url }) {
     const tabId = ctx.tabId;
-    if (!switchOn('autoFollowUps', 'auto-followups') && !switchOn('autoPages', 'auto-pages')) return;
+    const watching = () => fillCurrent(ctx) && pageOf(state.tab?.url) === page &&
+      fillAddress(state.tab?.url) === fillAddress(ctx.tabUrl) &&
+      (switchOn('autoFollowUps', 'auto-followups') || switchOn('autoPages', 'auto-pages'));
+    if (!watching()) return;
     let last = null;
     let same = 0;
     let unchanged = 0;
@@ -87,7 +91,7 @@ export function followUps({ scheduleAutoFill, runAssist, fillProblem, fillPage }
     const patience = retries ? 40 : 120;
     for (let i = 0; i < (retries ? 200 : 400); i++) {
       await new Promise((r) => setTimeout(r, 150));
-      if (!fillCurrent(ctx) || pageOf(state.tab?.url) !== page || !state.intake) return;
+      if (!watching() || !state.intake) return;
       let now = null;
       try {
         // While the page saves / reloads (its loading overlay) the step isn't ready yet. A frame without
@@ -96,7 +100,7 @@ export function followUps({ scheduleAutoFill, runAssist, fillProblem, fillPage }
         const results = await runKit(tabId, carrier, () => { const kit = globalThis.__raterKit; return !kit || kit.busy() ? null : kit.signature(); }, [], [0]);
         now = results.find((r) => r.frameId === 0)?.result ?? null;
       } catch { return; }
-      if (!fillCurrent(ctx) || pageOf(state.tab?.url) !== page) return;
+      if (!watching()) return;
       same = now === last ? same + 1 : 0;
       last = now;
       if (now != null && now !== before && same >= 2) {

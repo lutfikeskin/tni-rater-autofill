@@ -1,7 +1,6 @@
 // Guard a manual choice against edits, page changes and stale snapshots.
 import { redactionTerms } from '../../../src/plan.js';
 import { fieldChangeEvent, redactor, knownStep } from '../../../src/usage.js';
-import { logCrash } from '../core/recovery.js';
 import * as usage from '../../usage-log.js';
 import { keepJournal } from '../core/journal.js';
 import { settleRejectedAi } from '../core/origins.js';
@@ -172,12 +171,7 @@ export function manualChoice({ renderSteps, runPendingPage, scheduleAutoFill, sc
       }
     } finally {
       // Release only our own lock. An intake change may have abandoned this pick already.
-      try {
-        if (held() || !state.filling) await tellRecorder('resume', tabId);
-      } catch (error) {
-        // A lost recorder must not strand the dock or a queued page.
-        logCrash(error);
-      }
+      if (held() || !state.filling) await tellRecorder('resume', tabId);
       const owner = held();
       const follow = current() && (accepted() || state.autoPending);
       if (held()) { state.fillingLock = null; state.filling = false; }

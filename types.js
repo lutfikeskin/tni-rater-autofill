@@ -196,6 +196,7 @@
  * @property {string} [q]  the carrier's question id (Duck Creek)
  * @property {string} [field]  the field's data-model name
  * @property {string[]} [fieldAliases]  alternate data-model names for the same field (e.g. a server swap after fill)
+ * @property {boolean} [allowMissingRef]  when no named field matches, accept an unnamed control by exact caption, kind and page
  * @property {string | number} [row]  1-based entity row/column key (`adapter().row`) when a `field` or `ask`/`label` repeats across entities (e.g. GEICO PA `.ssp-grid`, License History, Quote Summary per-vehicle coverages)
  * @property {string | string[]} [ask]  the question's exact text(s)
  * @property {string} [askAfter]  the first such question after this one, when its text repeats
@@ -256,6 +257,7 @@
  * @property {StandardMeta} [std]  how this standard rule writes a shared TNI amount (src/standards.js
  *   STANDARD_IDS), for a hook that may replace the amount; nothing at fill
  *   time reads it without one. test/std-metadata.test.mjs holds it to the rule
+ * @property {boolean} [matchExact]  only a unique option labelled with the answer or an alias
  * @property {boolean} [matchStart]  a choice is an option reading as the answer or an alias, or beginning with
  *   it, never one that only mentions it further on (Progressive's business type lists: "<name> <description>",
  *   and "Auto Hauler (For Hire Trucking)" is not For Hire Trucking)
@@ -485,6 +487,7 @@
  *   the report only, never a note (a step with a note is left to the agent)
  * @property {string | null} field
  * @property {string[] | null} [fieldAliases]
+ * @property {boolean} [allowMissingRef]
  * @property {string | null} row
  * @property {string[] | null} ask
  * @property {string[] | null} pages
@@ -524,6 +527,7 @@
  * @property {string | null} summaryAfter
  * @property {string[]} choiceAliases
  * @property {boolean} matchStart
+ * @property {boolean} [matchExact]
  * @property {boolean} matchName
  * @property {string | null} scope
  * @property {number | null | undefined} scopeIndex
@@ -723,6 +727,7 @@
  * @property {number} [loadResultMs]
  * @property {number} [budgetMs]  how long the fill may run in all (FILL_BUDGET_MS, 5 minutes), then it stops as on Stop
  * @property {string[]} [filledBefore]
+ * @property {string | null} [expectAddress]  local fingerprint of the original top-frame URL
  * @property {string | null} [expectPage]
  * @property {{ list: UnitList, text: string, names: string[][], active: number, label: string } | null} [formUnit]
  *   a form that names its unit (carrier `unitNames`): each intake unit's name words, and the plan's unit
@@ -755,6 +760,7 @@
  * drivers/, the carriers' page code); a test checks every failure there carries one.
  * - `option.no-match`: the list has no option for the answer; `option.ambiguous`: a searched list
  *   showed several or no confident match
+ * - `answer.unconfirmed` means the kit changed after a write and could not verify its result.
  * - `answer.not-kept`: the page took it and then didn't keep it (tried again once); `answer.refused`:
  *   a widget didn't take the choice (Progressive's lists); `answer.cleared`: the page emptied
  *   it (format); `answer.too-long`; `answer.invalid`: the page marks it invalid, or a yes/no field got
@@ -772,7 +778,7 @@
  * - `kit.exception`: the kit threw (its message is the reason): a defect, not a refusal;
  *   `kit.uncoded`: a failure that came back without a code (a write path that names none: the
  *   source test should have caught it)
- * @typedef {'option.no-match' | 'option.ambiguous' | 'answer.not-kept' | 'answer.refused' | 'answer.cleared' | 'answer.too-long' | 'answer.invalid' | 'answer.changed' | 'answer.agent-edited' | 'field.read-only' | 'field.vanished' | 'field.missing' | 'field.changed' | 'page.unsettled' | 'page.changed' | 'page.stop-step' | 'fill.interrupted' | 'lookup.differs' | 'action.unverified' | 'address.no-suggestion' | 'widget.unavailable' | 'widget.unsupported' | 'kit.exception' | 'kit.uncoded'} FailCode
+ * @typedef {'option.no-match' | 'option.ambiguous' | 'answer.not-kept' | 'answer.unconfirmed' | 'answer.refused' | 'answer.cleared' | 'answer.too-long' | 'answer.invalid' | 'answer.changed' | 'answer.agent-edited' | 'field.read-only' | 'field.vanished' | 'field.missing' | 'field.changed' | 'page.unsettled' | 'page.changed' | 'page.stop-step' | 'fill.interrupted' | 'lookup.differs' | 'action.unverified' | 'address.no-suggestion' | 'widget.unavailable' | 'widget.unsupported' | 'kit.exception' | 'kit.uncoded'} FailCode
  */
 
 /**

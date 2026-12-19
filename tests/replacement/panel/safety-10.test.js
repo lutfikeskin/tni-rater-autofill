@@ -1696,6 +1696,25 @@ test('the fill injects the recorder whatever the tab is doing, and only the logg
   expect(state.frameTimeouts.has(1)).toBe(false);
 });
 
+test('GEICO recorder starts even when a new frame is loading after the readiness probe', async () => {
+  fakeClock();
+  const { chrome, core, usage } = await panelWithViews();
+  put(core.state, {
+    tab: { id: 4, url: GEICO_QUOTE, carrier: geico },
+    filling: true,
+    recording: null,
+  });
+  chrome.answer.executeScript = (/** @type {Injection} */ i) =>
+    i.files && i.target.allFrames && !i.injectImmediately
+      ? new Promise(() => {})
+      : [{ frameId: 0, documentId: 'doc-0', result: undefined }];
+  const going = usage.ensureRecorder();
+  await vi.advanceTimersByTimeAsync(2500);
+  await going;
+  expect(core.state.frameTimeouts.has(4)).toBe(false);
+  expect(injections(chrome).map((i) => i.target)).toEqual([{ tabId: 4, allFrames: true }]);
+});
+
 test('a recorder injection that hangs on a loaded tab is still noted', async () => {
   fakeClock();
   const { chrome, core, usage } = await panelWithViews();

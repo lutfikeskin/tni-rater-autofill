@@ -21,6 +21,7 @@ import { quotePage, sessionContexts } from './events.mjs';
 import { fieldIdentities, layoutStep } from './layouts.mjs';
 import { fieldStatus } from './coverage.mjs';
 import { isOwnDefault } from './agent-defaults.mjs';
+import { scrubReview } from './review-privacy.mjs';
 
 import { isChoice, textOf, finalAnswers } from './final-answers.mjs';
 import { tally } from './signals/keys.mjs';
@@ -174,6 +175,8 @@ export function learn(
       ...(obs.find((o) => o.label) ?? obs[0]),
       ...(caption ? { label: caption } : {}),
     };
+    // Rule examples can truncate this text mid-identifier.
+    first.label = scrubReview(first.label);
     const named = obs.find((o) => o.ref ?? o.layout?.ref);
     const field = named ? (named.ref ?? named.layout.ref) : null;
     // A question without an id (AmWINS) is known by its text alone: one with none, or one that is
@@ -374,8 +377,8 @@ export function learn(
     questions: byQuestion.size,
     rules,
     testRunsLeftOut,
-    suggestions,
-    undecided,
+    suggestions: scrubReview(suggestions),
+    undecided: scrubReview(undecided),
   };
 }
 

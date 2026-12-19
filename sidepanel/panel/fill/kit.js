@@ -46,6 +46,7 @@ const kitBuild = { now: /** @type {string | null} */ (null) };
  * @param {(...args: A) => R} func  run in each frame, once the kit is in it
  * @param {[...A]} [args]
  * @param {number[]} [frameIds]
+ * @param {() => boolean} [canDispatch]  checked after frame waits and before each retry
  * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean }>}
  */
 // The kit is injected by one executeScript and called by a second, so a tab that navigated between
@@ -53,7 +54,7 @@ const kitBuild = { now: /** @type {string | null} */ (null) };
 // frame without the kit answers null rather than throwing on the carrier's page (audit 2026-11-07,
 // QA-03; sidepanel-safety holds every call to it). A fill whose top frame had no kit is a page that
 // moved on (fillPage, autoFill).
-async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @type {unknown} */ ([])), frameIds) {
+async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @type {unknown} */ ([])), frameIds, canDispatch) {
   const world = worldFor(carrier);
   const timed = (p, ms) => (typeof setTimeout !== 'function' ? p : new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('kit timeout')), ms);
@@ -64,7 +65,11 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
   const runId = options?.run;
   const active = runId && typeof state !== 'undefined' && state.fillingFor?.run === runId ? state.fillingFor : null;
   let stopped = false;
+  const currentOperation = canDispatch ?? active?.canDispatch;
   function checkStop() {
+    if (currentOperation && !currentOperation()) {
+      throw Object.assign(new Error('page operation cancelled'), { kitCancelled: true });
+    }
     if (!active) return;
     const current = state.fillingFor;
     if (stopped || current?.stopping || current?.run !== runId) {

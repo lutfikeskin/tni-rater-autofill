@@ -65,7 +65,8 @@ export function suggestionCards({ applyAi, tabMaps, fillPage, drawRow, recount, 
      * @param {'approved' | 'rejected' | 'confirm'} decision
      */
     const decide = async (list, decision) => {
-      const active = () => !state.filling && !state.closing && !state.resetting && !state.newQuoteFailed
+      const revision = state.intakeRevision;
+      const active = () => revision === state.intakeRevision && !state.filling && !state.closing && !state.resetting && !state.newQuoteFailed
         && here() && state.aiDocks.get(dockKey)?.refresh === rerender && aiActionCurrent(ctx, list);
       const available = () => {
         const waiting = pendingAi(ctx.tabId, ctx.page);

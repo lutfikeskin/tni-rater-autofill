@@ -47,7 +47,20 @@ export function pageAssistance({ applyAi, openSettings, recount, renderSteps, fi
     // and the carrier's rules with the agent's own defaults. Compared again before any answer is used.
     ctx = { ...ctx, intake: state.intake, tabUrl: state.tab?.url, contextKey: assistContextKey(record, active, ctx.carrier?.id) };
     const cfg = await aiSettings();
-    if (!cfg.on || !record || !aiActionCurrent(ctx, []) || ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id)) return;
+    if (!record || !aiActionCurrent(ctx, []) || ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id)) return;
+    // Messages, the approval card and suggestions without a list item go above "Needs you", in the
+    // report's holder (aiHolder in ai-view.jsx), which draws what it is told (`say`).
+    const head = $('report').querySelector('.needs-head');
+    const placed = () => {
+      const made = aiHolder();
+      if (head) head.before(made.node); else $('report').append(made.node);
+      return made;
+    };
+    // Reviewing answers already on the page is independent of requesting new suggestions.
+    const pending = pendingAi(ctx.tabId, ctx.page);
+    const review = pending.length ? placed() : null;
+    if (review) renderAi(review, pending, ctx);
+    if (!cfg.on) return;
     if (cfg.decisionsReady) runGuardian(frames, ctx, cfg, origin).catch(() => {});
     const provider = PROVIDERS[cfg.provider];
     // Questions the agent (or an applied AI answer) already settled on this page are not asked again.
@@ -58,21 +71,7 @@ export function pageAssistance({ applyAi, openSettings, recount, renderSteps, fi
     const named = pseudonymizeChoices(collected.items, record);
     const items = collected.items.filter(x => !named.held.includes(x) && !agentEdited(ctx.page, x.key) && !aiSettledOnPage(ctx.tabId, ctx.page, x));
     const blocked = [...collected.blocked, ...named.held];
-    // Messages, the approval card and suggestions without a list item go above "Needs you", in the
-    // report's holder (aiHolder in ai-view.jsx), which draws what it is told (`say`).
-    const head = $('report').querySelector('.needs-head');
-    const placed = () => {
-      const made = aiHolder();
-      if (head) head.before(made.node); else $('report').append(made.node);
-      return made;
-    };
-    if (!items.length) {
-      // Nothing new to ask, but AI picks still waiting for approval keep their card.
-      // They are what it draws (and draws again once decided), so an approved one says it went in.
-      const pending = pendingAi(ctx.tabId, ctx.page);
-      if (pending.length) renderAi(placed(), pending, ctx);
-      return;
-    }
+    if (!items.length) return;
     const holder = placed();
     if (!cfg.ready && !cfg.decisionsReady) {
       holder.say({ needsKey: { text: `The AI assistant needs an ${provider.keyLabel}. `, add: () => openSettings('ai-openai-key') } });
@@ -183,8 +182,10 @@ export function pageAssistance({ applyAi, openSettings, recount, renderSteps, fi
       // Anything sent to the page counts, also an answer that couldn't be confirmed.
       if (picks.length) { await applyAi(picks, ctx, 'auto'); applied = picks.some((x) => x.done); }
     }
-    if (!stale()) renderAi(holder, suggestions, ctx);
-    else if (applied) dropped(`${staleWhy()} after its selections were put in`, 'Click Fill this page to review them before continuing.');
+    if (!stale()) {
+      review?.remove();
+      renderAi(holder, suggestions, ctx);
+    } else if (applied) dropped(`${staleWhy()} after its selections were put in`, 'Click Fill this page to review them before continuing.');
     else dropped(`${staleWhy()} before its answers were shown, so nothing was applied`);
     syncAiBanner(ctx);
   }

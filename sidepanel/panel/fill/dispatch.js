@@ -12,6 +12,7 @@ import { fillContext, fillOptions, onQuotePage, pageMoved } from '../coordinator
 import { tabMaps } from '../coordinator/sessions.js';
 import { showStopPage } from '../coordinator/stop.js';
 import { stateIssue } from '../coordinator/state.js';
+import { fillAddress } from '../../../src/shared/fill-address.js';
 import { remarkAi } from '../assistant/pending.js';
 import { fillSkip, fillSkipBy, hasAgentPageEdit, tabStep } from '../scope.js';
 import { fillCurrent, fillErrorMessage, fillErrorText, staleFill } from '../fill-checks.js';
@@ -206,10 +207,10 @@ export function manualFill({ openPdf, showScreen, fillProblem, fillTimeline, log
       await pickListItem(carrier, page, ctx);
       // The agent moved to another tab while the list was read: that tab's page waiting is filled now.
       // A fill the tab switch dropped says so on its page (noteTabLeft), as one dropped later does.
-      if (staleFill(ctx) || state.tab?.id !== tabId) {
+      if (state.closing || staleFill(ctx) || state.tab?.id !== tabId) {
         if (state.fillingLock === ctx.run) { state.fillingLock = null; state.filling = false; }
         renderSite();
-        if (!staleFill(ctx)) noteTabLeft(ctx);
+        if (!state.closing && !staleFill(ctx)) noteTabLeft(ctx);
         runPendingPage(ctx);
         resumeHeldFill();
         return;
@@ -235,7 +236,9 @@ export function manualFill({ openPdf, showScreen, fillProblem, fillTimeline, log
     }
     // The page view lists the answers as they go in and the dock has Stop; the new report replaces
     // the last one when it comes (kept until then, in case this fill stops before it gets anywhere).
-    state.fillingFor = { run: ctx.run, tabId, carrier, key: reportKey(tabId, page, carrier, ctx.active), filled: 0, rows: [], stopping: false,
+    const canDispatch = () => !state.closing && !state.resetting && fillCurrent(ctx)
+      && fillAddress(state.tab.url) === fillAddress(ctx.tabUrl);
+    state.fillingFor = { run: ctx.run, tabId, carrier, canDispatch, key: reportKey(tabId, page, carrier, ctx.active), filled: 0, rows: [], stopping: false,
       // How it was asked and its page, for the developer recording's fill marker (core.js, REC-01).
       how: auto ? String(auto) : confirmed ? 'looks-right' : continuing ? 'continue' : 'agent', page };
     const unwatch = watchFill(ctx);
@@ -276,16 +279,18 @@ export function manualFill({ openPdf, showScreen, fillProblem, fillTimeline, log
       // another tab: nothing is filled, and each is said as what it is.
       if (staleFill(ctx)) { noteStaleFill(ctx); return; }
       if (!fillCurrent(ctx)) { noteTabLeft(ctx); return; }
+      if (state.closing || state.resetting) return;
+      if (!canDispatch()) { notePageMoved(ctx); return; }
       const editedOnPage = !!auto && hasAgentPageEdit(tabMaps(tabId), ctx.page, carrier, tabStep(carrier, tabId), { active: ctx.active });
       const options = fillOptions(carrier, { overwrite, skip: fillSkip(tabMaps(tabId).agentKeys, ctx.scope, ctx.page, carrier), ...(skipBy ? { skipBy } : {}), ...(confirmed ? { confirmed } : {}), run: ctx.run, expectPage: ctx.page }, ctx.settings.autoAdvance && !editedOnPage, ctx.active, ctx.unitsListed, ctx);
       const results = await runKit(tabId, carrier, (p, o) => globalThis.__raterKit?.fill(p, o), [plan, options]);
       // The intake changed meanwhile: the page holds the earlier one's answers (fillContext).
       if (staleFill(ctx)) { noteStaleFill(ctx); return; }
-      if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { notePageMoved(ctx); return; }
+      if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { notePageMoved(ctx, results); return; }
       // Filled with this intake (and the fill went through): this tab's layouts may be taken.
       state.layoutReadyTabs.add(tabId);
       // And its quote is this intake's (the agent's Fill this page on another intake's quote too).
-      bindQuoteTab(tabId, ctx.intake.intakeId);
+      bindQuoteTab(tabId, ctx.intake.intakeId, ctx.tabUrl);
       noteMissingUnit(results, ctx);
       const frames = results.map((r) => r.result).filter(Boolean);
       const retrying = rememberFill(frames, ctx);
@@ -302,6 +307,7 @@ export function manualFill({ openPdf, showScreen, fillProblem, fillTimeline, log
       recordLayout(page);
       assistFrames = frames;
     } catch (e) {
+      if (e?.kitCancelled) return;
       if (staleFill(ctx)) { noteStaleFill(ctx); return; }
       tabMaps(tabId).autoPaused = true;
       // The message may quote the page, so it's redacted with the origin intake.

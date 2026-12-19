@@ -228,3 +228,56 @@ test('rule-proposals honors agent: lines in --tests, including earlier quotes on
     { encoding: 'utf8', env: { ...process.env, OPENAI_API_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] }));
   assert.deepEqual([out.quotes, out.testRunsLeftOut], [3, 2]);
 });
+
+test('W51-13: historical labels are scrubbed in learner results and both CLI formats, without changing quote counts', () => {
+  const vin = '1FTBR3X87MKA12345';
+  const events = week();
+  for (const e of events) if (e.label) e.label += ' ' + vin;
+  const data = learn(events, { carriers: noRules });
+  assert.ok(!JSON.stringify(data).includes(vin));
+  const team = data.undecided.find((c) => c.q === '9B01');
+  assert.equal(team.label, 'Any team drivers? [client]');
+  assert.equal(team.quotes, 5);
+  assert.ok(events.find((e) => e.label).label.includes(vin));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proposal-privacy-'));
+  try {
+    const log = path.join(dir, 'week.jsonl');
+    const tests = path.join(dir, 'tests.txt');
+    fs.writeFileSync(log, events.map((e) => JSON.stringify(e)).join('\n'));
+    fs.writeFileSync(tests, '');
+    for (const args of [[], ['--json']]) {
+      const out = execFileSync(process.execPath, [path.join(ROOT, 'scripts/rule-proposals.mjs'), log, '--tests', tests, ...args], { encoding: 'utf8' });
+      assert.ok(!out.includes(vin));
+      assert.match(out, /Any team drivers\? \[client\]/);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('W51-13: both providers and the report protect direct legacy candidates including enumerated answer choices', async () => {
+  const { decisionsProposalRequest } = await import('../scripts/lib/proposals.mjs');
+  const vin = '1ftbr3x87mka12345';
+  const candidate = {
+    ...learn(week(), { carriers: noRules }).undecided.find(c => c.q === '9B01'),
+    label: 'Vehicle ' + vin, options: [vin, '$25,000/$50,000', 'No'],
+    agentAnswers: [{ value: 'Vehicle ' + vin, count: 3, share: .6 }, { value: 'No', count: 2, share: .4 }],
+  };
+  for (const request of [proposalRequest(candidate), decisionsProposalRequest(candidate)]) {
+    assert.ok(!JSON.stringify(request).includes(vin));
+    assert.deepEqual(request.answers, ['$25,000/$50,000', 'No']);
+    assert.ok(JSON.stringify(request.body).includes('Vehicle [client]'));
+  }
+  assert.ok(!proposalsMarkdown([candidate], null).includes(vin));
+  assert.equal(candidate.options[0], vin);
+});
+
+test('W51-13: a vehicle identifier alone is not a question to send for drafting', async () => {
+  const vin = '1FTBR3X87MKA12345';
+  const candidate = { ...learn(week(), { carriers: noRules }).undecided[0], label: vin };
+  let calls = 0;
+  const drafts = await proposeRules([candidate], {
+    apiKey: 'test-key', call: async () => { calls++; },
+  });
+  assert.equal(calls, 0);
+  assert.ok(!JSON.stringify(drafts).includes(vin));
+  assert.match(proposalsMarkdown([candidate], drafts), /No question text remains after redaction/);
+});

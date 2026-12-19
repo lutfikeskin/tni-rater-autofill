@@ -83,6 +83,7 @@ export const SAFE_LABEL_RULES = [
   {
     concept: 'business.address',
     path: 'garaging.street',
+    control: 'text',
     label: '(street|garaging|mailing|physical|business)? ?address( line)?( 1)?$|^street',
     not: 'e ?mail|web|\\bip\\b|2|city|state|zip',
   },

@@ -128,3 +128,33 @@ test('Clear waits for an already committed reload to finish its session writes',
   expect(await store.get('session')).toBeUndefined();
   expect(await store.get('intakePdf')).toBeUndefined();
 });
+
+test('delayed mark cleanup cannot clear the new intake', async () => {
+  const clearing = gate();
+  const clear = vi.fn(() => 1);
+  const t = await quotePanel({ kit: { clear } });
+  await browserBoundaries();
+  const file = pdfFile('personal-auto/intake-current.pdf');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const scope = await sha256Hex(bytes);
+  t.usageLog.startSession(scope);
+  Object.assign(t.state.intake, { intakeId: scope, fileName: file.name, ntlAdded: true });
+  await t.pdfView.keepPdf(bytes);
+  const original = t.chrome.answer.executeScript;
+  let waiting = false;
+  t.chrome.answer.executeScript = async request => {
+    if (!waiting && 'injectImmediately' in request && request.injectImmediately) { waiting = true; await clearing.promise; }
+    return original(request);
+  };
+  const restart = t.pdfView.newQuote();
+  await flush();
+  expect(waiting).toBe(true);
+  await t.intake.loadFile(pdfFile('personal-auto/intake-first.pdf'));
+  const name = t.state.intake.fileName;
+  expect(t.state.resetting).toBe(false);
+  expect(name).not.toBe(file.name);
+  clearing.release();
+  await restart;
+  await flush(50);
+  expect(clear).not.toHaveBeenCalled();
+});

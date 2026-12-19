@@ -87,8 +87,13 @@ async function newQuote() {
       // Marks are best effort. A blocked frame must neither hold this intake
       // forever nor clear a later quote's marks when its script finally runs.
       const wait = 4000;
-      const clear = runKit(state.tab.id, state.tab.carrier,
-        (/** @type {number} */ until) => Date.now() < until ? globalThis.__raterKit?.clear?.() : 0, [Date.now() + wait]).catch(() => {});
+      const { id, carrier, url } = state.tab;
+      const started = Date.now();
+      const canClear = () => current() && state.tab?.id === id && state.tab.url === url && Date.now() < started + wait;
+      const clear = runKit(id, carrier,
+        (/** @type {number} */ before, /** @type {number} */ until) =>
+          Date.now() < until ? globalThis.__raterKit?.clear?.(before) : 0,
+        [started, started + wait], undefined, canClear).catch(() => {});
       const timer = typeof setTimeout === 'function' ? setTimeout(interrupt, wait) : null;
       try { await Promise.race([clear, interrupted]); }
       finally { if (timer != null) clearTimeout(timer); }

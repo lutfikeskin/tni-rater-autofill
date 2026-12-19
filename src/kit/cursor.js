@@ -18,6 +18,7 @@ import { kitTrace } from './trace.js';
 import { LOAD_MS, LOAD_RESULT_MS, FILL_BUDGET_MS, BUDGET_HALT } from './apply.js';
 import { itemResolution, LIST_STATUS } from '../resolution.js';
 import { cleanAdvanceLabel } from '../restricted.js';
+import { fillAddressKey } from '../shared/fill-address.js';
 import { emptyReport, prepareRun } from './cursor-run.js';
 import { tracedFill } from './fill-trace.js';
 import { watchPage } from './cursor-page.js';
@@ -240,11 +241,40 @@ export function resolveItems(report, plan) {
  * @returns {Promise<FillReport>}
  */
 export async function fill(plan, options = {}) {
+  // Opening an AmWINS application can put the dashboard in the back/forward cache.
+  // Reply to executeScript before Chrome freezes its timers. The halted cursor keeps
+  // its lock until it unwinds on Back, and no queued fill may start then either.
+  let cached = false;
+  return new Promise((resolve, reject) => {
+    /** @param {PageTransitionEvent} event */
+    const leaving = (event) => {
+      if (!event.persisted) return;
+      cached = true;
+      stop();
+      const report = emptyReport();
+      report.halted = true;
+      if (window === window.top) report.pageMoved = topPageNow();
+      resolve(report);
+    };
+    window.addEventListener?.('pagehide', leaving);
+    fillDocument(plan, options, () => cached)
+      .finally(() => window.removeEventListener?.('pagehide', leaving))
+      .then(resolve, reject);
+  });
+}
+
+/**
+ * @param {PlanStep[]} plan
+ * @param {FillOptions} options
+ * @param {() => boolean} cached
+ * @returns {Promise<FillReport>}
+ */
+async function fillDocument(plan, options, cached) {
   // A panel that went away may have left a fill running. Stop it and wait until it
   // has released everything, including the trace. Recheck after each wake because
   // another waiting fill may have begun first (audit 2026-11-07, UX-03, #478).
   for (const end = Date.now() + TAKEOVER_MS; ; ) {
-    if (isRetired()) {
+    if (cached() || isRetired()) {
       const report = emptyReport();
       report.halted = true;
       report.reason = STOP_HALT;
@@ -295,6 +325,7 @@ async function fillFrame(givenPlan, frameOptions) {
     deadline = null,
     filledBefore = [],
     expectPage = null,
+    expectAddress = null,
     formUnit = null,
     givenBefore = {},
     pager = null,
@@ -306,6 +337,19 @@ async function fillFrame(givenPlan, frameOptions) {
   const left = settledAt;
   settledAt = null;
 
+  // The route used for reports can represent more than one quote.
+  let checkedUrl;
+  const addressChanged = () => {
+    if (!expectAddress) return false;
+    let url;
+    try { url = window.top.location.href; }
+    catch { return false; } // Cross-origin frames rely on the panel's tab check.
+    if (url === checkedUrl) return false;
+    if (fillAddressKey(url) !== expectAddress) return true;
+    checkedUrl = url;
+    return false;
+  };
+  if (addressChanged()) return { ...emptyReport(), pageMoved: topPageNow() };
   const fillRun = prepareRun(givenPlan, {
     skip,
     skipBy,
@@ -354,6 +398,12 @@ async function fillFrame(givenPlan, frameOptions) {
   };
   thisFill.timeUp = () => {
     if (Date.now() >= ends) outOfTime();
+    // Normal page transitions are handled by the scheduler. An ID change on
+    // the same route must also stop writes between two answers in one batch.
+    if (!state.report.halted && addressChanged() && topPageNow() === state.topPage) {
+      state.report.pageMoved = state.topPage;
+      halt('The quote changed during the fill.');
+    }
     return state.report.halted;
   };
   const budget = setTimeout(outOfTime, Math.max(0, ends - Date.now()));
@@ -398,6 +448,10 @@ async function fillFrame(givenPlan, frameOptions) {
     if (!settled || state.report.halted) {
       if (!settled) stalled('The page is still waiting on its server. Review and retry.');
       state.report.stepKey = stepKey();
+      return state.report;
+    }
+    if (addressChanged()) {
+      state.report.pageMoved = topPageNow();
       return state.report;
     }
     // A frame that turned into the top's page while the fill waited to begin: Arizona's business

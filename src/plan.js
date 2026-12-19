@@ -423,6 +423,7 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
       // the field's data-model name (Duck Creek fieldref), and any swap aliases,
       field: rule.field ?? null,
       fieldAliases: rule.fieldAliases?.length ? [...rule.fieldAliases] : null,
+      allowMissingRef: !!rule.allowMissingRef,
       // 1-based entity row/column key (adapter().row), when the same field or caption repeats across units,
       row: rule.row != null ? String(rule.row) : null,
       // else its question on the page: exact text(s), or `label` (re) on these pages,
@@ -511,6 +512,7 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
       // The option must read as the answer (or an alias) or begin with it; one only mentioning it
       // further on is never picked (Progressive's business type lists: "Auto Hauler (For Hire Trucking)").
       matchStart: !!rule.matchStart,
+      matchExact: !!rule.matchExact,
       // The option must name the same company as the answer, case, punctuation, spacing and a company
       // suffix aside; never a near one or a fallback (Progressive's ELD vendors, W48-10).
       matchName: !!rule.matchName,

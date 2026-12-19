@@ -1,4 +1,5 @@
 // Apply a completed fill to the session of the tab that requested it.
+import { fillAddress } from '../../../src/shared/fill-address.js';
 import { knownStep } from '../../../src/usage.js';
 import { stateCode } from '../../../src/quote-state.js';
 import { isStandard } from '../../../src/resolution.js';
@@ -30,10 +31,12 @@ export function fillResults({ scheduleAutoFill, noteQuoteState }) {
   // `auto`: an automatic fill's), never the tab in front now.
   /**
    * @param {FillReport[]} frames
-   * @param {{ tabId?: number, carrier?: CarrierConfig, page?: string, scope?: string, active?: object, intake?: any, revision?: number, auto?: boolean | string }} [options]
+   * @param {{ tabId?: number, tabUrl?: string, carrier?: CarrierConfig, page?: string, scope?: string, active?: object, intake?: any, revision?: number, auto?: boolean | string }} [options]
    */
   function rememberFill(frames, { tabId = state.tab?.id, carrier = state.tab?.carrier, page = pageOf(state.tab?.url), scope = editScope(page, carrier), active = state.active,
-    intake = state.intake, revision = state.intakeRevision, auto = false } = {}) {
+    intake = state.intake, revision = state.intakeRevision, auto = false, tabUrl = state.tab?.url } = {}) {
+    const retryHere = () => fillCurrent({ tabId, intake, revision }) && pageOf(state.tab?.url) === page
+      && fillAddress(state.tab?.url) === fillAddress(tabUrl);
     const maps = tabMaps(tabId);
     if (state.intake && !state.intake.ntlAdded && frames.some((f) => (f.actions ?? []).some((a) => a.id === 'addNtl'))) {
       state.intake.ntlAdded = true;
@@ -101,7 +104,7 @@ export function fillResults({ scheduleAutoFill, noteQuoteState }) {
     else if (auto && !maps.unreadRetried && frames.some((f) => f.halted && f.stepUnread)) {
       maps.unreadRetried = true;
       setTimeout(() => {
-        if (fillCurrent({ tabId, intake, revision }) && pageOf(state.tab?.url) === page && state.unreadRetried) scheduleAutoFill(page);
+        if (retryHere() && state.unreadRetried) scheduleAutoFill(page);
       }, 1500);
     }
     // A page the fill found still drawing (pagekit notDrawn: no question yet where the plan has
@@ -118,7 +121,7 @@ export function fillResults({ scheduleAutoFill, noteQuoteState }) {
       maps.triedAgain = where;
       retrying = true;
       setTimeout(() => {
-        if (fillCurrent({ tabId, intake, revision }) && pageOf(state.tab?.url) === page) scheduleAutoFill(page);
+        if (retryHere()) scheduleAutoFill(page);
       }, 1500);
     } else if (!due) maps.triedAgain = null;
     const finish = carrier?.finishedBy;

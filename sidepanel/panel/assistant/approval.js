@@ -1,5 +1,4 @@
 // Apply approved choices with the page snapshot and guarded edit checks.
-import { logCrash } from '../core/recovery.js';
 import * as usage from '../../usage-log.js';
 import { assistContextKey } from '../../../src/ai/common.js';
 import { keepJournal } from '../core/journal.js';
@@ -45,6 +44,11 @@ export function guardedApproval({ renderSteps, runPendingPage, scheduleAutoFill,
     const entries = [...state.aiCache].filter(([, x]) => list.includes(x));
     const editOrigin = { scope: usage.currentSession()?.intakeId, tabId: ctx.tabId,
       page: editScope(ctx.page, ctx.carrier), keys: state.agentKeys, epoch: state.agentKeysEpochs?.get(usage.currentSession()?.intakeId) ?? 0 };
+    const unconfirmed = (x) => {
+      x.done = 'auto';
+      x.unconfirmed = true;
+      x.error = 'the answer was sent but could not be confirmed; review the page before continuing';
+    };
     let dispatched = false, prepared = false, guarding = false;
     state.fillingKind = 'ai';
     state.filling = true;
@@ -163,6 +167,9 @@ export function guardedApproval({ renderSteps, runPendingPage, scheduleAutoFill,
             x.editScope = editScope(ctx.page);
             state.filled.set(x.key, { path: null, shown: ok.shown });
           }
+        } else if (problem?.code === 'answer.unconfirmed') {
+          unconfirmed(x);
+          continue;
         } else {
           x.done = null;
           x.error = problem?.reason ?? 'the question is no longer on this page';
@@ -195,9 +202,7 @@ export function guardedApproval({ renderSteps, runPendingPage, scheduleAutoFill,
       for (const x of list) {
         if (dispatched) {
           if (!x.done) continue;
-          x.done = 'auto';
-          x.unconfirmed = true;
-          x.error = 'the answer was sent but could not be confirmed; review the page before continuing';
+          unconfirmed(x);
         } else {
           x.error = `couldn't reach the page (${String(e?.message ?? e).slice(0, 80)})`;
         }
@@ -234,12 +239,7 @@ export function guardedApproval({ renderSteps, runPendingPage, scheduleAutoFill,
       }
       // Only while `filling` is still this apply's (as a fill's `finally`: an intake change may have
       // let go of it, stopFillFirst).
-      try {
-        if (held() || !state.filling) await tellRecorder('resume', ctx.tabId);
-      } catch (error) {
-        // A lost recorder must not strand the dock or a queued page.
-        logCrash(error);
-      }
+      if (held() || !state.filling) await tellRecorder('resume', ctx.tabId);
       const owner = held();
       const follow = state.autoPending && isCurrent();
       if (held()) { state.fillingLock = null; state.filling = false; }

@@ -1499,8 +1499,8 @@ test('runKit and ensureRecorder fall back to the top frame when allFrames hangs,
   // Every frame read as loaded (the at-once read; framesReady has its own test, below): one stops answering after.
   // 1. ensureRecorder falls back to frameIds: [0] when allFrames: true times out.
   const rec = await framesPanel({
-    before: ({ target, injectImmediately }) =>
-      target.allFrames && !injectImmediately ? hangs() : undefined,
+    before: ({ target, files }) =>
+      target.allFrames && files ? hangs() : undefined,
   });
   put(rec.state, { tab: { id: 4, carrier: { id: 'amwins' } }, filling: true });
   const timeouts = () => [...rec.state.frameTimeouts].map(([tabId, what]) => [tabId, [...what]]);
@@ -1747,7 +1747,7 @@ test('the frames a call is made in leave out one whose document never loads, unt
       before: (injection) => {
         const own = loading.before(injection);
         if (own !== undefined) return own;
-        if (injection.injectImmediately) return undefined;
+        if (injection.injectImmediately && !injection.files) return undefined;
         const { target, func, files } = injection;
         const what = files ? 'files' : func === kitValue ? 'call' : 'check';
         calls.push([what, target.frameIds ?? 'all']);

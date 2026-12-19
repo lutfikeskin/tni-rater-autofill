@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "TNI · Luna Preview (read only)",
+  "description": "Preview commercial auto answers from a local PDF on the quote tab you select. Never fills or submits a form.",
+  "version": "0.3.0",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwOaej7MiET8RG4oT/x6YW80CNxM1EkVTBPix0J2td1sBDg7YFKGaIB6YfhtxkL2DmxGP7IoYE2juWttL03gHv4FNcTxMwPNQn1hFiEEwUBXKu+B2PmuBIOXy4Wf1X5mT3eqllyowjry8dTPMhOugiMlhFrbrPdJV6oCLksd/f3KO4G1zphS9wWdzx0Rl5cIIVrSNAU4z+TAgcN6HLQPgNUXv9LJoQv15k1mcNJTF9bgupQAbEhXdKupL2k6Qx+4rZ88jPwV5RntwL9SNjOGCpYI1zUOkJrFjw+aT7KOC2XeBr9Dgm9ayRsyDehWw0fcMM+fEujeEnpHeoFXRjres2QIDAQAB",
+  "permissions": ["activeTab", "scripting", "sidePanel"],
+  "side_panel": { "default_path": "index.html" },
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "TNI · Open quote comparison", "default_icon": "logo.png" },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:8796; frame-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

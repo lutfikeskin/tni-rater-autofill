@@ -138,6 +138,8 @@ export const operationsRules = [
     kind: 'choice',
     value: businessType,
     choiceAliases: businessAliases,
+    matchExact: true,
+    unofferedNote: 'No unique business type matches the intake. Choose the business type yourself.',
     summaryAfter: (r) =>
       isExpediter(r) ? 'Type of Trucker' : "How is the customer's business structured?",
   },

@@ -177,6 +177,10 @@ test('proposeRulesWithDecisions and proposeRulesHybrid screen with Decisions and
   assert.equal(decOnly.results.filter((r) => r.proposal?.kind === 'intake-path').length, 1);
 
   decCalls.length = 0;
+  const vin = '1FTBR3X87MKA12345';
+  const dob = undecided.find((c) => c.q === '9B03');
+  dob.label += ' ' + vin;
+  dob.options = [vin, 'Other'];
   const hybrid = await proposeRulesHybrid(undecided, {
     apiKey: 'oa-test',
     decisionsCall,
@@ -184,6 +188,11 @@ test('proposeRulesWithDecisions and proposeRulesHybrid screen with Decisions and
   });
   assert.equal(hybrid.usage.decisionsCalls, 3);
   assert.equal(hybrid.usage.lunaCalls, 1, 'Luna only drafted prose for the 1 non-agents candidate');
+  for (const output of [decCalls, lunaCalls, hybrid]) {
+    assert.ok(!JSON.stringify(output).includes(vin));
+    assert.match(JSON.stringify(output), /birth date \[client\]/);
+  }
+  assert.equal(dob.options[0], vin);
   const dobResult = hybrid.results.find((r) => r.candidate.q === '9B03');
   assert.equal(dobResult?.proposal?.explanation, 'Maps directly to the driver date of birth field.');
   assert.equal(dobResult?.proposal?.concept, 'driver.dob');

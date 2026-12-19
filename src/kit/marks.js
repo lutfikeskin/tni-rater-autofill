@@ -42,6 +42,7 @@ export function mark(c, status, note) {
       el.dataset.raPrevOffset = el.style.outlineOffset;
       el.dataset.raPrevTitle = el.getAttribute('title') ?? '';
     }
+    el.dataset.raMarkedAt = String(Date.now());
     el.setAttribute(MARK, status);
     el.style.outline = `2px ${SOLID_MARKS.has(status) ? 'solid' : 'dashed'} ${COLORS[status] ?? '#2563eb'}`;
     el.style.outlineOffset = '1px';
@@ -51,13 +52,17 @@ export function mark(c, status, note) {
 
 /**
  * Clears all autofill outlines and removes the AI banner.
+ * @param {number} [before] A delayed reset owns only marks made before it started.
  * @returns {number} count of cleared elements
  */
-export function clear() {
-  aiBanner([]);
+export function clear(before = Infinity) {
+  const banner = document.getElementById(BANNER_ID);
+  if (Number(banner?.dataset.raMarkedAt ?? 0) < before) aiBanner([]);
   let n = 0;
   for (const el of deepQueryAll(document, `[${MARK}]`)) {
     const hEl = /** @type {HTMLElement} */ (el);
+    if (Number(hEl.dataset.raMarkedAt) >= before) continue;
+    delete hEl.dataset.raMarkedAt;
     hEl.style.outline = hEl.dataset.raPrevOutline ?? '';
     hEl.style.outlineOffset = hEl.dataset.raPrevOffset ?? '';
     if (hEl.dataset.raPrevTitle) hEl.setAttribute('title', hEl.dataset.raPrevTitle); else hEl.removeAttribute('title');
@@ -123,6 +128,7 @@ export function aiBanner(lines) {
   if (!lines?.length) return;
   const box = document.createElement('div');
   box.id = BANNER_ID;
+  box.dataset.raMarkedAt = String(Date.now());
   box.setAttribute('role', 'status');
   box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;max-width:360px;padding:10px 12px;'
     + 'background:#f5f1ff;border:2px solid #7c3aed;border-radius:8px;color:#2e1065;font:13px/1.4 system-ui,sans-serif;'

@@ -2566,13 +2566,13 @@ test('every kit call the panel makes is guarded: a frame without the kit answers
   expect(threw).toEqual([]);
   expect(chrome.callsTo('scripting.executeScript').length).toBeGreaterThan(8);
 
-  // A fill on a page whose top frame lost the kit: a page that moved on, said so, nothing filled.
+  // A missing top-frame result does not establish that the page moved.
   state.reportFor = null;
   state.reports.clear();
   await fills();
   expect(runs).toEqual([]);
-  expect(errors.map((e) => e.error)).toEqual(['page moved before the fill began']);
-  expect(state.reportFor?.notice).toMatch(/^The page changed before the fill began\./);
+  expect(errors.map((e) => e.error)).toEqual(['no fill result from the main frame']);
+  expect(state.reportFor?.notice).toMatch(/^The page did not report the fill result\./);
   // The top frame has the kit: filled.
   frames = [withKit];
   await fills();

@@ -117,7 +117,7 @@ export function createLocator(kit) {
       donePaths.add(s.path);
       pairs.push({ step: s, control: c, how, reworded });
     };
-    const fits = (s, c) => !(c.kind === 'checkbox' && s.kind !== 'bool');
+    const fits = (s, c) => (!s.control || c.kind === s.control) && !(c.kind === 'checkbox' && s.kind !== 'bool');
     // A label pattern kept to pages or steps is a known question there, as a data-model name is.
     const known = (s) =>
       !!(s.field || s.ask?.length || (s.reC && (s.pages?.length || s.steps?.length)));
@@ -163,6 +163,11 @@ export function createLocator(kit) {
           (!s.control || x.kind === s.control) &&
           (s.row == null || String(x.row ?? '') === String(s.row)),
       );
+      if (!same.length && s.allowMissingRef && s.control && onPage(s)) {
+        same = controls.filter(
+          (x) => !x.ref && x.kind === s.control && s.ask?.some((a) => squash(a) === x.text),
+        );
+      }
       if (same.length > 1 && same.some((x) => kindFits(s, x)))
         same = same.filter((x) => kindFits(s, x));
       // The anchor tells repeated texts apart; a data-model name is already the one field.
@@ -257,6 +262,7 @@ export function createLocator(kit) {
       // Reworded: found by its data-model name, its wording isn't the rule's. A field with no wording
       // of its own (nameOnly) can't say so: it was taken for reworded, a check that held Progressive's
       // Rates helpers on TX's caption-less PIP limit (live recording, 2026-10-23).
+      if (c && s.field && !c.ref) how = 'text';
       if (c) take(s, c, how, !!s.field && worded(s) && !c.nameOnly && !textIs(s, c));
     }
     // A held form's fields (its steps' and its marker question) that no live step took: nobody

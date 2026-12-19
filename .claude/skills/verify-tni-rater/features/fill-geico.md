@@ -33,6 +33,7 @@ Steps:
 
 ## Gotchas
 
+- Each mock fill supplies both the page name and the address fingerprint used by the panel. The change-of-quote cases run separately in `tests/regression/follow-up.test.js` and `tests/regression/kit-life.test.js`.
 - **Mac and Linux differ.** On macOS a closed list ignores the arrow keys, so there the mock's agent picks a list by typing the option's text (2026-12-09). If a pick fails only on a Mac, look at `choose()` in `scripts/geico-mock.mjs` before the extension.
 - **Slow select2 runs alone.** The `## Slow select2` lines come from their own pages (`?select2=drop`, `?select2=late`), filling only the business description in one round. A later round would press the list again and hide a broken retry. A list that never opens is proved only by `node --test --test-name-pattern="slow select2" test/pagekit.test.mjs` (`fail 0`).
 - **The agent's select2 pick runs alone.** The `## Agent's select2 pick` lines come from their own page. The guard there is an AI answer's (`answerEdits`), not a running fill's, and the agent only clicks: a pick made with Enter on a result is still not the agent's. Each select2 release's markup is proved by `node --test --test-name-pattern="select2" test/pagekit.test.mjs test/recorder.test.mjs` (`fail 0`).

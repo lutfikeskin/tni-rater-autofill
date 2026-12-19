@@ -1,6 +1,7 @@
 // Identify the active quote page and manage its recorder.
 /** @import { PageMessage } from '../../../types.js' */
 import { inExtension } from '../env.js';
+import { logCrash } from '../core/recovery.js';
 import { state } from '../core/state.js';
 import { framesReady, noteFrameTimeout } from '../core/frames.js';
 
@@ -31,7 +32,9 @@ async function ensureRecorder() {
   const adapter = state.tab.carrier.pageAdapter ? [state.tab.carrier.pageAdapter] : [];
   const files = [...adapter, 'src/content/field-key.js', 'src/content/recorder.js', ...trace];
   const inject = (target) => {
-    const p = chrome.scripting.executeScript({ target, files });
+    // A new GEICO frame can start loading after framesReady. Install the document
+    // listeners now so its document_idle doesn't hold up every other frame.
+    const p = chrome.scripting.executeScript({ target, files, injectImmediately: true });
     if (typeof setTimeout !== 'function') return p;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('recorder timeout')), 2500);
@@ -60,14 +63,23 @@ async function ensureRecorder() {
 }
 
 /** @param {'pause' | 'resume'} cmd @param {number} [tabId] */
-function tellRecorder(cmd, tabId = state.tab?.id) {
-  if (!Number.isInteger(tabId)) return Promise.resolve();
-  const p = chrome.tabs.sendMessage(tabId, /** @type {PageMessage} */ ({ ra: 'recorder', cmd })).catch(() => {});
-  if (typeof setTimeout !== 'function') return p;
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => { noteFrameTimeout(tabId, `recorder ${cmd}`); resolve(undefined); }, 3000);
-    p.finally(() => { clearTimeout(timer); resolve(undefined); });
-  });
+async function tellRecorder(cmd, tabId = state.tab?.id) {
+  if (!Number.isInteger(tabId)) return;
+  let timer;
+  try {
+    const message = chrome.tabs.sendMessage(tabId, /** @type {PageMessage} */ ({ ra: 'recorder', cmd }));
+    // A newly opened page may have no recorder to pause yet.
+    const sent = cmd === 'pause' ? message.catch(() => {}) : message;
+    if (typeof setTimeout !== 'function') { await sent; return; }
+    await Promise.race([sent, new Promise(resolve => {
+      timer = setTimeout(() => { noteFrameTimeout(tabId, `recorder ${cmd}`); resolve(undefined); }, 3000);
+    })]);
+  } catch (error) {
+    if (cmd === 'pause') throw error;
+    logCrash(error, 'recorder');
+  } finally {
+    if (timer != null) clearTimeout(timer);
+  }
 }
 
 export { ensureRecorder, pageOf, samePage, tellRecorder };

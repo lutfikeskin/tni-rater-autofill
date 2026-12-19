@@ -41,6 +41,23 @@ function week(n, { state = (i) => (i % 2 ? 'MD' : 'VA') } = {}) {
   return events;
 }
 
+test('W51-13: exporting historical layouts masks vehicle identifiers after grouping, including options and buttons', () => {
+  const vin = '1FTBR3X87MKA12345';
+  const event = {
+    type: 'page_layout', carrier: 'geico', page: '/quote', step: 'Vehicles', session: 's',
+    context: { state: 'FL' }, t: '2026-10-06T10:00:00Z',
+    fields: [{ kind: 'select', label: 'Prefill ' + vin, options: [vin, 'Other'] }],
+    buttons: ['Add ' + vin],
+  };
+  const [{ layout }] = buildLayouts([event]);
+  const page = Object.values(layout.pages)[0];
+  assert.equal(page.fields[0].caption, 'Prefill [client]');
+  assert.deepEqual(page.fields[0].opts, ['[client]', 'Other']);
+  assert.deepEqual(page.seenButtons, ['Add [client]']);
+  assert.ok(!JSON.stringify(layout).includes(vin));
+  assert.equal(event.fields[0].options[0], vin);
+});
+
 // A quote's answer to the question with this id (keys are names and texts, not ids).
 const byQ = (perSession, q) => [...perSession.values()].find((a) => a.q === q);
 

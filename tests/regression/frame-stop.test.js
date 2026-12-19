@@ -83,3 +83,17 @@ test.each(['before', 'during', 'after'])('Stop %s reinjection protects a replace
   expect(injections).toBe(when === 'before' ? 0 : 1);
   expect(outcome).toHaveBeenCalledWith(expect.objectContaining({ stopUnanswered: true }));
 });
+
+test('a follow-up cancelled during reinjection cannot retry on the new document', async () => {
+  let enabled = true;
+  let calls = 0;
+  install(({ files, func }) => {
+    if (files && calls) enabled = false;
+    if (func !== fill) return [main];
+    calls++;
+    return [frame(0, 'new', null)];
+  });
+  put(state, { fillingFor: { run: 'pending', stopping: false, canDispatch: () => enabled } });
+  await expect(execute()).rejects.toMatchObject({ kitCancelled: true });
+  expect(calls).toBe(1);
+});

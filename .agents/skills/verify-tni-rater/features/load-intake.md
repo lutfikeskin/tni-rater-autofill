@@ -1,0 +1,33 @@
+# Load intake
+
+An agent drops a TNI quote application PDF into the side panel, sees which client it is, and opens every parsed field in All client details to fix a blank or a wrong value.
+
+## Sub-features
+
+- `intake-drop`: loads the PDF from the panel's file control (`#file`, or **Choose a PDF**).
+- `intake-named`: the client strip names the client and `#site` names the carrier tab in front.
+- `intake-details`: All client details (`#details-row`) opens `#details-view`, where a fact can be cleared or edited.
+- `intake-checks`: the intake checks list what the PDF leaves open (a failed VIN, for instance) before any fill.
+
+## How to get to it (user POV)
+
+- Drop the PDF onto the side panel, or choose **Choose a PDF**.
+- Choose **All client details**: the row under the intake checks, or the client's name at the top.
+
+## Driving it with the panel lane
+
+Preconditions:
+- `doctor.mjs panel` reports `READY panel`.
+- The evidence folder exists.
+
+Steps:
+- **Run.** `npm run e2e:extension -- <evidence-dir>`. This opens `chrome-extension://<id>/sidepanel/sidepanel.html` as a page, with the quote tab on `http://localhost:8792/test/fixtures/amwins/application.html`.
+- **Drop.** The script sets `#file` to `test/fixtures/sample-intake.pdf`. Stdout prints `site:` followed by `AmWINS`.
+- **Details.** The script clicks `#details-row`, clears one fact, corrects the second vehicle's VIN, and writes `client-details.png` and `client-details-narrow.png`.
+- **Proof.** Both screenshots show All client details, and stdout has the `site:` line. The full run exits 0 only when the later fill steps pass too. If it fails after the intake, keep the screenshots and say which later step failed.
+
+## Gotchas
+
+- **The sample PDF.** It answers every AmWINS client fact, but its second vehicle's VIN fails the check digit, so that VIN is held until it is corrected in All client details. Any other hold appears only once a fact is cleared there (see Fill AmWINS).
+- **The tab in front.** The panel follows the tab in front. If `#site` doesn't say AmWINS, the wrong tab was focused.
+- **Client data.** A real client PDF is never a seed.
