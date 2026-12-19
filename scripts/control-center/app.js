@@ -150,6 +150,65 @@ function funnelBody() {
     ['logins_mid_quote', 'Logins mid-quote', 'n']])}`;
 }
 
+const STATUS_TONE = /** @type {Record<string, string>} */ ({ fixed: 'good', improved: 'good', '0 so far': 'blue', worse: 'bad', active: 'warn', partial: 'warn' });
+const statusTag = (/** @type {string|null|undefined} */ s, /** @type {string|null|undefined} */ ver = null) => (s
+  ? `<span class="tag ${STATUS_TONE[s] ?? ''}"${ver ? ` title="Compared against current rules (${esc(ver)})"` : ''}>${esc(s)}</span>`
+  : '<span class="fine">–</span>');
+const ratePair = (/** @type {number|null|undefined} */ share, /** @type {number|null|undefined} */ num, /** @type {number|null|undefined} */ den, /** @type {string|null|undefined} */ ver = null) => {
+  if (!den) return `<td class="n fine"${ver ? ` title="0 quotes on ${esc(ver)}"` : ''}>–</td>`;
+  const thin = den < MIN_N;
+  const title = `${n0(num)} of ${n0(den)} quotes${ver ? ` on ${ver}` : ''}${thin ? ` (fewer than ${MIN_N}: a hint)` : ''}`;
+  return `<td class="n rate${thin ? ' thin' : ''}" title="${esc(title)}">${pct(share)} <span class="sub-n">${n0(num)}/${n0(den)}</span></td>`;
+};
+function ruleAside(/** @type {any[]} */ rows) {
+  const counts = new Map();
+  const versions = new Set();
+  for (const r of rows) {
+    if (r.status) counts.set(r.status, (counts.get(r.status) ?? 0) + 1);
+    if (r.current_version) versions.add(r.current_version);
+  }
+  const parts = ['worse', 'active', 'partial', 'fixed', 'improved', '0 so far', 'not seen now']
+    .filter((k) => counts.get(k))
+    .map((k) => `${counts.get(k)} ${k}`);
+  const ver = versions.size === 1 ? `current ${[...versions][0]}` : versions.size > 1 ? 'per-carrier current rules' : '';
+  return parts.length || ver ? `<span class="fine">${esc([ver, parts.join(' · ')].filter(Boolean).join(' · '))}</span>` : '';
+}
+
+function topCorrectedBody() {
+  const rows = rowsOf('topCorrected');
+  return table(rows, [
+    ['carrier', 'Carrier', 'carrier'],
+    ['label', 'Question'],
+    ['rule_source', 'Rule'],
+    ['earlier_pct', 'Earlier', (/** @type {number} */ v, /** @type {any} */ r) => ratePair(v, r.earlier_corrected, r.earlier_autofilled)],
+    ['now_pct', 'Now', (/** @type {number} */ v, /** @type {any} */ r) => ratePair(v, r.now_corrected, r.now_autofilled, r.current_version)],
+    ['status', 'Status', (/** @type {string} */ v, /** @type {any} */ r) => `<td>${statusTag(v, r.current_version)}</td>`],
+    ['now_pct', '', (/** @type {number} */ _v, /** @type {any} */ r) => {
+      const shown = r.now_autofilled > 0 ? r.now_pct : r.corrected_pct;
+      const tone = r.status === 'fixed' || r.status === 'improved' || r.status === '0 so far' ? 'good'
+        : r.status === 'not seen now' || r.status === 'thin' ? 'muted'
+          : r.status === 'worse' || (shown ?? 0) >= 25 ? 'bad' : 'warn';
+      const title = r.now_autofilled > 0
+        ? `Now: ${pct(r.now_pct)} (${n0(r.now_corrected)}/${n0(r.now_autofilled)})${r.earlier_autofilled ? ` · Earlier: ${pct(r.earlier_pct)} (${n0(r.earlier_corrected)}/${n0(r.earlier_autofilled)})` : ''}`
+        : `All-time: ${pct(r.corrected_pct)} (${n0(r.corrected_quotes)}/${n0(r.autofilled_quotes)})`;
+      return barTd(meter((shown ?? 0) / 100, { tone, title }));
+    }],
+  ], { nKey: '_' });
+}
+
+function leftToAgentBody() {
+  const rows = rowsOf('leftToAgent');
+  return table(rows, [
+    ['carrier', 'Carrier', 'carrier'],
+    ['label', 'Question'],
+    ['page', 'Page'],
+    ['earlier_left', 'Earlier left', 'n'],
+    ['now_left', 'Now left', 'n'],
+    ['now_autofilled', 'Now autofilled', 'n'],
+    ['status', 'Status', (/** @type {string} */ v, /** @type {any} */ r) => `<td>${statusTag(v, r.current_version)}</td>`],
+  ], { nKey: '_' });
+}
+
 function analytics() {
   if (!snap.analytics?.ok) return `<div class="grid">${card({ span: 12, title: 'No warehouse', tone: 'warn', body: `<p class="read">${esc(snap.analytics?.error ?? 'Not read yet.')}</p><p class="fine">Actions → Refresh everything pulls the log and Bitrix and builds it.</p>` })}</div>`;
   const prem = rowsOf('premiums');
@@ -157,7 +216,7 @@ function analytics() {
   const qt = rowsOf('quoteTime');
   const qtMax = Math.max(1, ...qt.map((/** @type {any} */ r) => r.p75_min ?? 0));
   const h = rowsOf('headToHead')[0];
-  const ver = [...rowsOf('versions')].reverse();
+  const ver = [...rowsOf('versions')].filter((/** @type {any} */ r) => r.n >= MIN_N).reverse();
   return `<div class="grid">
     ${analyticCard('weekly', `${scaleNote(Math.max(0, ...rowsOf('weekly').map((/** @type {any} */ r) => r.quotes ?? 0)), 'quotes in the busiest week')}${stackedColumns(rowsOf('weekly').map((/** @type {any} */ r) => ({ label: `Week of ${r.week}`, parts: [
       { name: 'done on a carrier', value: r.done_somewhere, tone: 'good' },
@@ -176,9 +235,8 @@ function analytics() {
         ['autofill_pct', 'Autofill', 'rate'], ['corrected', 'Changed', 'n'], ['corrected_pct', 'Changed %', 'rate']])}`, 7)}
     ${analyticCard('ruleSources', table(rowsOf('ruleSources'), [['rule_source', 'Rule'], ['n', 'Autofilled', 'n'], ['corrected', 'Changed', 'n'], ['corrected_pct', 'Changed %', 'rate'],
       ['corrected_pct', '', (/** @type {number} */ v) => barTd(meter(v / Math.max(...rowsOf('ruleSources').map((/** @type {any} */ r) => r.corrected_pct || 0), 1), { tone: 'warn', title: pct(v) }))], ['quotes', 'Quotes', 'n']]), 5)}
-    ${analyticCard('topCorrected', table(rowsOf('topCorrected'), [['carrier', 'Carrier', 'carrier'], ['label', 'Question'], ['rule_source', 'Rule'], ['corrected_quotes', 'Changed on', 'n'], ['autofilled_quotes', 'Autofilled on', 'n'],
-      ['corrected_pct', 'Share', 'rate'], ['corrected_pct', '', (/** @type {number} */ v) => barTd(meter(v / 100, { tone: v >= 25 ? 'bad' : 'warn', title: pct(v) }))]], { nKey: 'autofilled_quotes' }), 7)}
-    ${analyticCard('leftToAgent', table(rowsOf('leftToAgent'), [['carrier', 'Carrier', 'carrier'], ['label', 'Question'], ['quotes', 'Quotes', 'n'], ['agent_answered', 'By agent', 'n']], { nKey: 'quotes' }), 5)}
+    ${analyticCard('topCorrected', topCorrectedBody(), 12, ruleAside(rowsOf('topCorrected')))}
+    ${analyticCard('leftToAgent', leftToAgentBody(), 12, ruleAside(rowsOf('leftToAgent')))}
     ${analyticCard('premiums', `${table(prem, [['carrier', 'Carrier', 'carrier'], ['n', 'Quotes', 'n'], ['median', 'Median', 'money'],
       ['median', `Middle half (to ${money(premMax)})`, (/** @type {any} */ _v, /** @type {any} */ r) => barTd(range(r, premMax, { unit: money }))], ['median_per_unit', 'Per unit', 'money']])}`, 6)}
     ${analyticCard('quoteTime', table(qt, [['carrier', 'Carrier', 'carrier'], ['n', 'Done', 'n'], ['median_min', 'Median min', 'n'],
