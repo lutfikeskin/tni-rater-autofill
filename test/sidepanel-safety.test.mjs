@@ -11116,7 +11116,8 @@ test('runKit ends a fill whose top document was replaced, never one whose docume
   const p = gone.context.runKit(4, { id: 'amwins' }, () => 1, [[], { run: 'r1' }]);
   await new Promise((r) => setTimeout(r, 40));
   url = '/application/businessauto';
-  const results = await p;
+  // (On the old code this call never settles: fail with that, not by hanging.)
+  const results = await Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('runKit never ended a fill whose page was replaced')), 3000))]);
   assert.deepEqual(JSON.parse(JSON.stringify(results)), [{ frameId: 0, result: null }]);
   assert.equal(results.pageGone, true);
   // The same document at another address (a page that routes itself): the fill is not cut short.
