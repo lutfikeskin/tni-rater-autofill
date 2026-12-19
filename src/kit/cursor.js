@@ -107,6 +107,16 @@ export function stopRun(run) {
   return true;
 }
 
+// Fills this frame (fillDocument, below). A page left while its fill runs can be kept frozen (Chrome's
+// back/forward cache) and come back as it was on Back, its fill with it: it would go on writing, and
+// on AmWINS' start page open a second application (W53-01, reproduced in scripts/amwins-start-e2e.mjs).
+// So the fill stops as its page is put away, one still waiting its turn too.
+export async function fill(plan, options = {}) {
+  const putAway = (e) => { if (e.persisted) stop(options.run ?? null); };
+  window.addEventListener?.('pagehide', putAway);
+  try { return await fillDocument(plan, options); } finally { window.removeEventListener?.('pagehide', putAway); }
+}
+
 // Each report item's resolution, as the fill returns: the answer, how it was decided, why, and
 // what it needs, from its list and its own fields (src/resolution.js itemResolution). The panel
 // and the AI read it.
@@ -253,7 +263,7 @@ export function resolveItems(report, plan) {
  * @param {FillOptions} [options]
  * @returns {Promise<FillReport>}
  */
-export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [], keepMarks = false, doneActions = [], replaceChoices = false, visitedPages = [], advance = null, batch = false, doneSteps = [], stopPages = [], stopSteps = [], premiumPages = null, units = null, skipBy = null, takenBack = null, hold = false, confirmed = null, run = null, loadResultMs = LOAD_RESULT_MS, budgetMs = FILL_BUDGET_MS, deadline = null, filledBefore = [], expectPage = null, formUnit = null, givenBefore = {}, pager = null, restarted = false, openDownloadInPanel = false } = {}) {
+async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = [], keepMarks = false, doneActions = [], replaceChoices = false, visitedPages = [], advance = null, batch = false, doneSteps = [], stopPages = [], stopSteps = [], premiumPages = null, units = null, skipBy = null, takenBack = null, hold = false, confirmed = null, run = null, loadResultMs = LOAD_RESULT_MS, budgetMs = FILL_BUDGET_MS, deadline = null, filledBefore = [], expectPage = null, formUnit = null, givenBefore = {}, pager = null, restarted = false, openDownloadInPanel = false } = {}) {
   // A fill still running here as this one begins was left by a panel that went away (closed while it
   // ran, or reloaded): it stops as on Stop, and this one begins only once it has ended, so two fills
   // never run in one frame: its waits, drivers and cleanup (the hidden selectors, the fill's units)
@@ -1340,6 +1350,11 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
           // cursor stays here, and the choice is tried again once the cursor is below it.
           cursor();
           thisRound.retry = true;
+        } else if (step.belowMinimum && result.code === 'option.no-match' && takeLowestLimit(step, result.options ?? [])) {
+          // A split limit below every limit the list offers (the state's list starts higher): the
+          // list's lowest is TNI's standard in its place (2026-12-19, W53-11), tried next round.
+          cursor();
+          thisRound.retry = true;
         } else if (step.unofferedNote && result.code === 'option.no-match') {
           // A list without the answer, which no helper shows later (GEICO's Basic PIP without
           // $2,500): the agent's alone at once, so a `whenClear` helper (Print) waits for it.
@@ -1956,6 +1971,28 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
       any = true;
     }
     return any;
+  }
+
+  // A split liability limit (25/50/25) below every limit its list offers (`belowMinimum`; MI, TX and
+  // GA start higher, W53-11): the list's lowest limit becomes the step's answer, a TNI standard
+  // replacing the intake's limit and named in the report. Only a limit whose every figure is at most
+  // the offered one's, and below it in one, for every offered limit of the same shape: one missing
+  // from the middle or above the top, None, and a CSL when a split was asked, never qualify. Once a step.
+  function takeLowestLimit(step, texts) {
+    const planStep = plan.find((s) => s.id === step.id);
+    if (!planStep || state.substituted.has(planStep.id)) return false;
+    const figures = (text) => (String(text).match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => parseFloat(n.replace(/,/g, '')));
+    const want = figures(planStep.value);
+    if (want.length < 1) return false;
+    const offered = texts.map((t) => ({ text: oneLine(t), n: figures(t) })).filter((o) => o.n.length === want.length);
+    if (!offered.length || !offered.every((o) => want.every((w, i) => w <= o.n[i]) && want.some((w, i) => w < o.n[i]))) return false;
+    const sum = (n) => n.reduce((a, b) => a + b, 0);
+    const lowest = offered.reduce((a, b) => (sum(b.n) < sum(a.n) ? b : a));
+    const said = `The state's list doesn't offer the intake's limit "${planStep.value}" and starts higher, below every limit it has: TNI standard (2026-12-19) takes the state's minimum, "${lowest.text}".`;
+    state.substituted.set(planStep.id, said);
+    // `warn`: a check item for the agent naming the change, and the intake's limit it replaces.
+    Object.assign(planStep, { value: lowest.text, standard: true, source: 'standard', warn: [planStep.warn, said].filter(Boolean).join(' ') });
+    return true;
   }
 
   // A helper's own pages, and its own steps of a one-address application (`steps`: GEICO's

@@ -284,6 +284,13 @@ test('Current Insurance maps status, provider aliases + Not Listed standard (D8)
   const prevProv = byField(up, 'Current Insurance', 'GivePreviousAutoInsuranceProvider');
   assert.deepEqual([prevProv.value, prevProv.source, prevProv.tni], ['Not Listed', 'standard', 'geico-pa.prior-provider']);
 
+  // W53-04: GEICO offers only "No, <reason>" in some runs: with no plain "No" the answer is the agent's alone,
+  // with a note, and the fill never picks a reason. Insured clients carry no such note.
+  const noStep = byField(up, 'Current Insurance', 'GiveCurrentAutoInsuranceStatus');
+  assert.match(noStep.unofferedNote, /no plain "No".*pick the reason/);
+  assert.equal(noStep.exactOnly, true, 'never the one "No, <reason>" a list holds');
+  assert.equal(byField(buildPlan(baseRecord(), geicoPa, {}), 'Current Insurance', 'GiveCurrentAutoInsuranceStatus').unofferedNote, null);
+
   const deployed = baseRecord();
   deployed.priorInsurance[0].currentlyInsured = false;
   deployed.notes.text = 'Client was deployed overseas with military';
@@ -292,6 +299,30 @@ test('Current Insurance maps status, provider aliases + Not Listed standard (D8)
   assert.equal(hadInsuranceLast30Days('11/10/2026', new Date('2026-11-24')).value, 'Yes');
   assert.equal(hadInsuranceLast30Days('09/01/2026', new Date('2026-11-24')).value, 'No');
   assert.equal(hadInsuranceLast30Days(null, new Date('2026-11-24')).source, 'fact');
+});
+
+// W53-11 (TNI, 2026-12-19): BI and PD of a split limit the state's list may start above take the list's
+// lowest (the engine's `belowMinimum`, tested in pagekit.test.mjs); no other limit, and no other coverage.
+test('GEICO PA liability: only a split limit asks for the state\'s minimum when below every offered one (W53-11)', () => {
+  const ask = (limit) => {
+    const rec = baseRecord();
+    rec.coverage.liabilityLimit = limit;
+    const p = buildPlan(rec, geicoPa, {});
+    return Object.fromEntries(['^Bodily Injury Liability\\b', '^Property Damage Liability\\b', '^Uninsured Motorist Bodily Injury\\b', '^Uninsured Motorist Property Damage\\b', '^Medical Payments\\b', '^Comprehensive\\b']
+      .map((re) => [re, !!byLabel(p, 'Quote Summary', re, 1)?.belowMinimum || !!byLabel(p, 'Quote Summary', re)?.belowMinimum]));
+  };
+  const split = ask('25/50/25');
+  assert.deepEqual([split['^Bodily Injury Liability\\b'], split['^Property Damage Liability\\b']], [true, true]);
+  assert.ok(Object.entries(split).filter(([re]) => !/^\^(Bodily Injury|Property Damage) Liability/.test(re)).every(([, on]) => !on), 'not UM/UIM, medical payments or deductibles');
+  // Counterexamples: a CSL, State Minimum (already the lowest), None, an unreadable limit and a blank.
+  for (const limit of ['300 CSL', 'State Minimum or less', 'None', 'Other', null]) {
+    const got = ask(limit);
+    assert.deepEqual([got['^Bodily Injury Liability\\b'], got['^Property Damage Liability\\b']], [false, false], String(limit));
+  }
+  const rec = baseRecord();
+  rec.coverage.liabilityLimit = '25/50/25';
+  const bi = byLabel(buildPlan(rec, geicoPa, {}), 'Quote Summary', '^Bodily Injury Liability\\b');
+  assert.deepEqual([bi.value, bi.source, bi.tni], ['$25,000/$50,000', 'derived', 'general-pa.liability-below-minimum']);
 });
 
 // W50-05 (approved 2026-12-03; the agent's report of 2026-12-01): "When does your auto policy

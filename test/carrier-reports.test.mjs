@@ -46,7 +46,7 @@ test("a carrier's refusal is its stop page or its stopped screen, never the agen
     for (const [name, s] of Object.entries(c.stopButtons ?? {})) assert.equal(carrierRefusal(c.id, `stop: ${name}`), s.stopped === true, `${c.id} ${name}`);
   }
   assert.ok(carrierRefusal('progressive', 'stop: DeclinationNotice'));
-  for (const page of ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary']) {
+  for (const page of ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary', 'ContactInfo', 'HowToPay', 'OrderIDCard', 'OrderIDCardConfirm', 'QuoteSoldConfirm']) {
     assert.equal(carrierRefusal('progressive', `stop: ${page}`), false, `${page} is agent-owned, not a refusal`);
   }
   assert.ok(carrierRefusal('geico', 'stop: GEICO referral'));

@@ -614,6 +614,25 @@ export function fillEvents(frames, { carrier, page, view, overwrite, auto = fals
   return events;
 }
 
+// What a fill wrote on a page after an intake edit made it stale (W53-09), for the weekly review:
+// the fill's own events, under types of their own (fill_stale_run, fill_stale_field), so no report
+// that counts fills (fill_run, fill_field: signals, the ledger, the warehouse, the learner) counts
+// it. Only what the fill put on the page and what it failed to put there: not the answers it found
+// already in place, and no layout trace. The run is the one its fill_error names.
+/**
+ * @param {Partial<FillReport>[]} frames
+ * @param {Parameters<typeof fillEvents>[1]} ctx  as for fillEvents (without `keptLogged`)
+ * @returns {UsageEvent[]}
+ */
+export function staleFillEvents(frames, ctx) {
+  const stale = [];
+  for (const e of fillEvents(frames, { ...ctx, keptLogged: undefined })) {
+    if (e.type === 'fill_run') stale.push({ ...e, type: 'fill_stale_run' });
+    else if (e.type === 'fill_field' && (e.result === 'filled' || e.result === 'failed')) stale.push({ ...e, type: 'fill_stale_field' });
+  }
+  return stale;
+}
+
 /**
  * Value-free usage event for a whole-quote Semantic Guardian audit (`ai_audit`).
  * Keeps only counts, risk score/confidence, finding codes, token counters, and redacted error text.

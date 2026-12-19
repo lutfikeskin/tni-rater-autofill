@@ -43,7 +43,7 @@ Four rules shape it.
 Every table and column is defined once, in `TABLES` in [warehouse.mjs](../scripts/lib/warehouse.mjs), with a note the file keeps as its comment: `DESCRIBE quotes` lists a table's columns, and `SELECT column_name, comment FROM duckdb_columns() WHERE table_name = 'quotes'` gives the notes. Start from `v_quotes`, the quotes that aren't test runs. What the notes can't say:
 
 - **`quotes`** takes state, business class, vehicle types and counts from the profile when there is one, else from the summary logged on load, so a quote from before the profile still has them. A yes/no column is null when the intake left it unanswered, and a group the server dropped (`profile_dropped`) leaves its columns null: missing, not No.
-- **`answers.rule_source`** stays when the agent then changed the answer (`corrected`), so "TNI standards agents correct" is one query. **`answers.value`** is null for typed text, which is never logged; `matches_intake` names the intake fields a typed value matched. `question` is the learner's key, which survives Progressive renumbering its questions.
+- **`answers.rule_source`** stays when the agent then changed the answer (`corrected`), so "TNI standards agents correct" is one query. **`answers.rules`** and **`answers.carrier_rules`** hold the fill run's rule fingerprints (`fill_run.rules` / `fill_run.carrierRules`), so the control center can tell a rule fixed on current rules from one still broken. **`answers.value`** is null for typed text, which is never logged; `matches_intake` names the intake fields a typed value matched. `question` is the learner's key, which survives Progressive renumbering its questions.
 
 ### Coverage questions (not built)
 

@@ -745,14 +745,14 @@ function yearsInBusinessReading(a, claimsText, notesText, year) {
     }
   }
   // TNI's standard for a blank (2026-10-09): 0 years, established this year (AmWINS' rules fill
-  // it, GEICO's leave it to the agent; the record stays blank, so a later answer here replaces it).
+  // it, GEICO's answers "Less than 1" (2026-12-19); the record stays blank, so a later answer here replaces it).
   // Not for a range in the notes (V7) or a statement of years in business they don't settle
   // (round-6 answer 4), which are the agent's: only for notes that say nothing of the business's time.
   // A year established box whose text isn't a year (year-established.invalid, kept as written) isn't
   // blank either: years in business is then the agent's (plan.js, HELD_READS).
   if ((values.yearsInBusiness ?? a.yearsInBusiness) == null && a.yearsExperience == null && !values.yearsInBusinessRange && !values.yearsInBusinessUnread
     && typeof a.yearEstablished !== 'string') {
-    check('years-in-business.default', 'applicant.yearsInBusiness', `Blank. AmWINS gets 0 years (New Venture), established ${year}; GEICO's question is yours.`);
+    check('years-in-business.default', 'applicant.yearsInBusiness', `Blank. AmWINS gets 0 years (New Venture), established ${year}; GEICO gets "Less than 1" (TNI's standards).`);
   }
   return { values, readFrom, warnings };
 }

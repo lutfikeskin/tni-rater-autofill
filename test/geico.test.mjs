@@ -266,7 +266,12 @@ const OWNER_DRIVES_OWNER = 'Owner is a driver (owner\'s form; TNI: Yes when the 
 const OWNER_DRIVES_ADD = 'Owner is a driver (Add Driver; TNI: Yes when the intake leaves it blank, unless excluded)';
 // TNI, 2026-10-27: Yes when the owner drives, No otherwise; with the owner-drives box blank, TNI's.
 const OWNER_DAILY = 'Owner involved in daily operations (Yes when the owner drives)';
-STANDARDS.push(OWNER_DRIVES, OWNER_DRIVES_OWNER, OWNER_DRIVES_ADD, OWNER_DAILY);
+// W53-08: the same question again on Drivers & Incidents' owner row and on Vehicles.
+const OWNER_DAILY_ROW = 'Owner involved in daily operations (owner\'s form; Yes when the owner drives)';
+const OWNER_DAILY_VEH = 'Owner involved in daily operations (Vehicles; Yes when the owner drives)';
+// W53-12 (TNI, 2026-12-19): a blank years in business is "Less than 1".
+const YEARS = 'Years in business';
+STANDARDS.push(OWNER_DRIVES, OWNER_DRIVES_OWNER, OWNER_DRIVES_ADD, OWNER_DAILY, OWNER_DAILY_ROW, OWNER_DAILY_VEH, YEARS);
 
 test('TNI\'s GEICO standards are the recorded ones, and only GEICO\'s own rules answer', () => {
   const seen = new Set();
@@ -370,9 +375,9 @@ test('a vehicle\'s form and a trailer\'s never answer each other\'s questions', 
   assert.ok(label.test(trailerType.ask) && !label.test(vehicleType.ask));
   assert.equal(vehicleType.whenShown.field, 'YesNoPreQuoteHaveFullVinActivity');
   assert.ok(!geico.rules.some((x) => x.whenShown?.unit === 'trailers' && x.field === 'YesNoPreQuoteHaveFullVinActivity'), 'the vehicle form\'s question isn\'t on the trailer form');
-  // Every question on Vehicles is one form's, but the chooser, the stated amount and the SSN.
+  // Every question on Vehicles is one form's, but the chooser, the stated amount, the SSN and the owner's daily operations (W53-08).
   for (const s of p.filter((x) => x.steps?.includes(VEH) && !x.whenShown)) {
-    assert.ok(['GiveVehicleOrTrailer', 'GiveStatedAmount', 'GiveSocialSecurityNumber'].includes(s.field), s.field);
+    assert.ok(['GiveVehicleOrTrailer', 'GiveStatedAmount', 'GiveSocialSecurityNumber', 'GiveOwnerInvolvedInDailyOperationsYesNo'].includes(s.field), s.field);
   }
   // Each form reads its own unit: the active vehicle (the second), the active trailer (the first).
   for (const s of p.filter((x) => x.whenShown?.unit === 'vehicles')) assert.ok(!/^trailers/.test(s.path), s.name);
@@ -815,6 +820,29 @@ test('owner daily operations: Yes when the owner drives; No otherwise', () => {
   // The intake says the owner drives but excludes them: No, with the warning to confirm it.
   assert.match(daily(with_({ 'applicant.ownerDrives': true, 'drivers.0.excluded': true })).warn ?? '', /marks their driver row excluded/);
   assert.equal(daily(intake()).warn ?? null, null);
+});
+
+// W53-08: GEICO asks "owner involved in daily operations" again on Drivers & Incidents (the owner's
+// row) and on Vehicles; the same TNI standard (general.owner-daily-ops) answers it there.
+test('owner daily operations asked again (W53-08): the owner\'s row of Drivers & Incidents and Vehicles', () => {
+  const ownerRow = (r) => one(plan(r, { drivers: 0 }), OWNER_DAILY_ROW, DRV);
+  const veh = (r) => one(plan(r, { vehicles: 0 }), OWNER_DAILY_VEH, VEH);
+  const said = (s) => [s.value, s.source, s.manualOnly, s.note];
+  for (const get of [ownerRow, veh]) {
+    const y = get(intake());
+    assert.deepEqual([y.concept, y.tni, y.field, y.kind], ['owner.daily-ops', 'general.owner-daily-ops', 'GiveOwnerInvolvedInDailyOperationsYesNo', 'bool']);
+    assert.deepEqual(said(y), [true, 'derived', false, null]);
+    assert.deepEqual(said(get(with_({ 'applicant.ownerDrives': null }))), [true, 'standard', false, null]);
+    assert.deepEqual(said(get(with_({ 'applicant.ownerDrives': false, 'applicant.ownerDrivesAnswered': true }))), [false, 'derived', false, null]);
+    assert.deepEqual(said(get(with_({ 'applicant.ownerDrives': null, 'drivers.0.excluded': true }))), [false, 'derived', false, null]);
+  }
+  // Where each is shown: the owner's row has no relationship question; Add Driver's form does.
+  const row = ownerRow(intake());
+  assert.deepEqual([row.steps, row.unlessShown?.field, row.whenShown], [[DRV], 'GiveDriverRelationshipToBusiness', null]);
+  assert.deepEqual(veh(intake()).steps, [VEH]);
+  // Counterexample: Add Driver's form (a non-owner driver) gets no daily-operations rule.
+  const addForm = plan(with_({ drivers: [intake().drivers[0], CASEY] }), { drivers: 1 }).filter((s) => s.field === 'GiveOwnerInvolvedInDailyOperationsYesNo' && s.steps?.includes(DRV));
+  assert.ok(addForm.every((s) => s.unlessShown?.field === 'GiveDriverRelationshipToBusiness' && !s.whenShown), 'only the owner\'s row: ' + addForm.map((s) => s.name));
 });
 
 // TNI, 2026-10-26 (answer to PR question): the owner's name matched two driver rows (a Sr and a Jr)
@@ -1489,6 +1517,7 @@ test('SR-22: No for everyone; Yes only when GEICO lists one driver', () => {
 test('years in business, current insurance and its limits', () => {
   const years = (n) => one(plan(with_({ 'applicant.yearsInBusiness': n })), 'Years in business');
   assert.deepEqual([0, 1, 2, 3, 6, 7, 30].map((n) => years(n).value), ['Less than 1', '1', '2', '3-6', '3-6', '7+', '7+']);
+  // No years in business, with the intake's years under own authority: still the agent's (W53-12 only answers a really blank intake).
   agents(years(null));
   const auto = (changes) => one(plan(with_(changes)), 'Currently has auto insurance');
   assert.equal(auto({}).value, 'Yes');
@@ -1507,6 +1536,28 @@ test('years in business, current insurance and its limits', () => {
   assert.equal(bi({ 'priorInsurance.0.limit': '$100K/$300K' }).value, '$100,000/$300,000');
   for (const changes of [{ 'priorInsurance.0.limit': '$500K/$1M' }, { 'priorInsurance.0.limit': 'Other' }, { 'priorInsurance.0.expiration': '01/31/2026' }]) agents(bi(changes));
   agents(one(plan(intake()), 'Insured before being deployed'));
+});
+
+// W53-12 (TNI, 2026-12-19): with no years in business on the intake, "How many years has this business
+// been operating?" is "Less than 1" (TNI standard geico.years, as AmWINS' New Venture). Only for a
+// really blank intake: a range or unreadable statement in the notes, an unreadable year established
+// and years under own authority alone stay the agent's.
+test('GEICO years in business: blank is TNI\'s "Less than 1" (W53-12); anything else stays as it was', () => {
+  const years = (changes) => one(plan(with_(changes)), YEARS);
+  const blank = { 'applicant.yearsInBusiness': null, 'applicant.yearEstablished': null, 'applicant.yearsExperience': null };
+  const std = years(blank);
+  assert.deepEqual([std.value, std.source, std.standard, std.tni, std.note ?? null], ['Less than 1', 'standard', true, 'geico.years', null]);
+  // Counterexamples.
+  const range = years({ ...blank, 'applicant.yearsInBusinessRange': true });
+  agents(range); assert.match(range.note, /range/);
+  const unread = years({ ...blank, 'applicant.yearsInBusinessUnread': true });
+  agents(unread);
+  const badYear = years({ ...blank, 'applicant.yearEstablished': 'sometime' });
+  agents(badYear); assert.match(badYear.note, /sometime/);
+  agents(years({ ...blank, 'applicant.yearsExperience': 4 }));
+  // The intake's own years still map as before, a zero included.
+  assert.deepEqual([0, 1, 5].map((n) => years({ ...blank, 'applicant.yearsInBusiness': n }).value), ['Less than 1', '1', '3-6']);
+  assert.equal(years({ ...blank, 'applicant.yearsInBusiness': 0 }).source, 'derived');
 });
 
 test('employees, years with the insurer, additional insureds: TNI\'s answers', () => {

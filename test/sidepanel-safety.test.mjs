@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { assistContextKey, pseudonymizeChoices, stableJson, neverReason, pageAnswers } from '../src/ai/common.js';
 import { DEFAULT_MODEL, POLICY_VERSION } from '../src/ai/luna.js';
 import { RELEASED_TO_AGENTS, setAgentDefaultsOn, setActiveDefaults } from '../src/agent-defaults/index.js';
-import { fieldChangeEvent, fillEvents, loggedTimeline, redactor, sha256Hex, knownStep } from '../src/usage.js';
+import { fieldChangeEvent, fillEvents, staleFillEvents, loggedTimeline, redactor, sha256Hex, knownStep } from '../src/usage.js';
 import { notePremium, premiumHere, readPremium, PREMIUM_EVENT } from '../src/premium.js';
 import { unitToAdd, unitListSpecs, unitMissing, unitMissingItem, unitExtraRowsItem, advanceFor } from '../src/units.js';
 import { isStandard, resolutionOf } from '../src/resolution.js';
@@ -191,7 +191,7 @@ function extractFunction(name) {
         // an edit is filed under (changeScopes, unitScope: GEICO's by the forms on screen). The
         // panel's cards come along as data (issueSaid), an intake field's box as data (fieldSaid), and the report's rows as data (report-rows.js,
         // answerOf); drawRow only counts a draw (report-view.jsx draws them, test/panel).
-        for (const helper of ['finishLeftOk', 'itemsLeft', 'tabMaps', 'fillContext', 'staleFill', 'fillCurrent', 'noteStaleFill', 'logFill', 'fillErrorText', 'fillErrorMessage', 'logFillError', 'fillTimeline', 'stepOfResults', 'tabStep', 'stopNoteFor', 'stopPageRefusal', 'fillSkip', 'fillSkipBy', 'formScoped', 'changeScopes', 'pageEditScope', 'pageEditScopes', 'hasAgentPageEdit', 'unitScope', 'issueSaid', 'fieldSaid', 'answerRecord', 'needRecord', 'needId', 'rowHead', 'rowClass', 'setHead', 'settleRow', 'reopenRow', 'showLive', 'leftOf', 'worthRank', 'listCounts', 'defaultFilter', 'drawRow', 'drawList', 'drawRowNow', 'answerOf', 'answerSource', 'nowSaid', 'optionsSaid', 'needSay', 'stepOf', 'answerSources', 'groupRows', 'choicesOf', 'pdfAvailable', 'scrollBehavior', 'pageMoved', 'notePageMoved', 'noteTabLeft', 'filledReport', 'firstUnits', 'finishingAction', 'fillShown', 'fillingSaid', 'fillShare', 'continuedKey', 'logFieldChanges', 'isCoalescedText', 'formsKeyOf', 'samePendingText', 'shouldFlushBefore']) {
+        for (const helper of ['finishLeftOk', 'itemsLeft', 'tabMaps', 'fillContext', 'staleFill', 'fillCurrent', 'noteStaleFill', 'logFill', 'logStaleFill', 'fillErrorText', 'fillErrorMessage', 'logFillError', 'fillTimeline', 'stepOfResults', 'tabStep', 'sharedPage', 'ownScope', 'stopNoteFor', 'stopPageRefusal', 'fillSkip', 'fillSkipBy', 'formScoped', 'changeScopes', 'pageEditScope', 'pageEditScopes', 'hasAgentPageEdit', 'unitScope', 'issueSaid', 'fieldSaid', 'answerRecord', 'needRecord', 'needId', 'rowHead', 'rowClass', 'setHead', 'settleRow', 'reopenRow', 'showLive', 'leftOf', 'worthRank', 'listCounts', 'defaultFilter', 'drawRow', 'drawList', 'drawRowNow', 'answerOf', 'answerSource', 'nowSaid', 'optionsSaid', 'needSay', 'stepOf', 'answerSources', 'groupRows', 'choicesOf', 'pdfAvailable', 'scrollBehavior', 'pageMoved', 'notePageMoved', 'noteTabLeft', 'filledReport', 'firstUnits', 'finishingAction', 'fillShown', 'fillingSaid', 'fillShare', 'continuedKey', 'logFieldChanges', 'isCoalescedText', 'formsKeyOf', 'samePendingText', 'shouldFlushBefore']) {
           if (name !== helper && new RegExp(`\\b${helper}\\(`).test(source) && !new RegExp(`function ${helper}\\(`).test(source)) source += `\n${extractFunction(helper)}`;
         }
         // Free-text field_change coalescer state (sidepanel/panel/usage.js, #587).
@@ -4775,7 +4775,7 @@ test('after an intake is loaded, a tab gives layouts only once it shows a new pa
   // Fills ready their tab once they went through (tested with autoFill below; fillPage the same).
   // (After the stale check: a fill whose intake changed meanwhile proves nothing for the new one;
   // nor does one whose page had moved on, which filled nothing.)
-  assert.equal((extractFunction('fillPage').match(/__raterKit\?\.fill\(p, o\), \[plan, options\]\);\s+\/\/[^\n]*\n\s+if \(staleFill\(ctx\)\) \{ noteStaleFill\(ctx\); return; \}\s+if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ notePageMoved\(ctx\); return; \}\s+\/\/[^\n]*\n\s+state\.layoutReadyTabs\.add\(tabId\);/g) ?? []).length, 1);
+  assert.equal((extractFunction('fillPage').match(/__raterKit\?\.fill\(p, o\), \[plan, options\]\);\s+(?:\/\/[^\n]*\n\s+)+if \(staleFill\(ctx\)\) \{ noteStaleFill\(ctx, \{ results, started, plan \}\); return; \}\s+if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ notePageMoved\(ctx, !!results\.pageGone\); return; \}\s+\/\/[^\n]*\n\s+state\.layoutReadyTabs\.add\(tabId\);/g) ?? []).length, 1);
 });
 
 test('a queued capture is dropped for a later change on its page, which gets its reasons', async () => {
@@ -5486,7 +5486,7 @@ test('a stop page the tab showed before this client was loaded is not said of th
 });
 
 test('Progressive payment stopPages refuse fills, show a quiet yours card, and never capture page_layout (W51-03)', async () => {
-  const paymentPages = ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary'];
+  const paymentPages = ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary', 'ContactInfo', 'HowToPay', 'OrderIDCard', 'OrderIDCardConfirm', 'QuoteSoldConfirm'];
   for (const page of paymentPages) {
     const t = stopHarness(page);
     t.state.tab.carrier = progressive;
@@ -5957,7 +5957,7 @@ function fillHarness({ carrier = { id: 'amwins', practice: false, layoutSteps: a
     planFor: (record, c, active) => { seen.plan = { client: record.client, active: { ...active } }; return []; },
     fillOptions: () => ({}), pendingAi: () => [], ensureRecorder: async () => {}, tellRecorder: async () => {}, retireAiOrigins: async () => {},
     runKit: async (tabId, carrier, func, args) => { seen.options = args[1]; markStarted(); return pending; }, afterFill: (frames, ctx) => { seen.afterFill.push(ctx); return false; }, recordLayout: () => { seen.layouts++; },
-    fillEvents, loggedTimeline, isStandard, resolutionOf, knownStep, advanceFor, redactionTerms: () => ['A value'], redactor: (terms) => (text) => terms.reduce((acc, t) => acc.split(t).join('[client]'), String(text)),
+    fillEvents, staleFillEvents, loggedTimeline, isStandard, resolutionOf, knownStep, advanceFor, redactionTerms: () => ['A value'], redactor: (terms) => (text) => terms.reduce((acc, t) => acc.split(t).join('[client]'), String(text)),
     renderReport: (frames, ctx) => { seen.rendered++; seen.reportTabs.push(ctx?.tabId); }, renderSite() {}, renderSteps() {}, runPendingPage() {}, remarkAi: async () => {}, assistAfterFill() {},
     reportKey: (tabId) => `${tabId}|report`, watchFill: () => () => {}, showFinish() {}, reportShown: () => true,
     fillProblem: (ctx, text) => { seen.problems.push({ tabId: ctx.tabId, text, active: ctx.active }); },
@@ -6132,13 +6132,50 @@ test('a fill whose intake changed while the carrier worked is dropped: the new i
   assert.equal(t.state.tabSessions.size, 0, 'nor is tab 7 given the earlier intake\'s results');
   assert.equal(t.state.layoutReadyTabs.has(7), false, 'tab 7 holds intake A\'s answers: no layouts for B from it');
   assert.deepEqual([t.seen.rendered, t.seen.layouts, t.seen.persistedKeys.length, t.seen.persistedActions.length, t.seen.afterFill.length], [0, 0, 0, 0, 0]);
-  assert.deepEqual(t.seen.logged.map((e) => [e.type, e.carrier, e.page, e.auto, e.error]), [['fill_error', 'amwins', '/quote-A', false, 'stale: intake changed during the fill']]);
+  // What the fill wrote is logged as a stale fill's (W53-09): never as a fill_run or fill_field.
+  assert.deepEqual(t.seen.logged.map((e) => [e.type, e.carrier, e.page]), [['fill_error', 'amwins', '/quote-A'], ['fill_stale_run', 'amwins', '/quote-A'], ['fill_stale_field', 'amwins', '/quote-A']]);
+  assert.equal(t.seen.logged[0].error, 'stale: intake changed during the fill');
+  assert.equal(t.seen.logged[0].auto, false);
+  assert.deepEqual(new Set(t.seen.logged.map((e) => e.run)).size, 1, 'one run id: the error and what it wrote belong together');
   assert.match(t.seen.logged[0].run, /^[\w-]{8,64}$/);
   // Codex on PR #65 (f8d6215): logged after B was loaded, the event is still A's quote and intake.
   assert.deepEqual([t.seen.logged[0].session, t.seen.logged[0].intakeId], ['session-intake-A', 'intake-A']);
   assert.deepEqual(t.seen.problems.map((p) => p.tabId), [7], 'said in the report of the page it filled');
   assert.match(t.seen.problems[0].text, /intake changed during the fill/);
-  assert.doesNotMatch(JSON.stringify(t.seen.logged), /A value|clientA/, 'no client data in the error');
+  assert.doesNotMatch(JSON.stringify(t.seen.logged), /A value/, 'no client data in the events');
+  assert.doesNotMatch(JSON.stringify(t.seen.logged[0]), /clientA/, 'nor in the error');
+});
+
+// W53-09: an intake edit during a fill that had already written the page logs what it wrote, as a
+// stale fill (its own types, the error's run), never as a fill_run or fill_field; an edit before
+// the kit began wrote nothing and logs the error alone; a fill that stays current logs as before.
+test('a fill made stale after it wrote the page logs what it wrote as a stale fill, not as a fill (W53-09)', async () => {
+  const frame = (t) => ({ ...t.results[0].result,
+    kept: [{ key: 'kept-field', label: 'Kept field', controlKind: 'select', shown: 'B' }],
+    failed: [{ key: 'bad-field', label: 'Bad field', controlKind: 'text', reason: 'not found' }], noData: [], leftRequired: [], unknown: [] });
+  const t = fillHarness();
+  const run = t.context.fillPage();
+  await t.started;
+  t.state.intakeRevision++;
+  t.release([{ frameId: 0, result: frame(t) }]);
+  await run;
+  assert.deepEqual(t.seen.logged.map((e) => e.type), ['fill_error', 'fill_stale_run', 'fill_stale_field', 'fill_stale_field']);
+  const [error, staleRun, ...fields] = t.seen.logged;
+  assert.equal(new Set(t.seen.logged.map((e) => e.run)).size, 1, 'one run: the error and what it wrote');
+  assert.deepEqual([staleRun.filled, staleRun.failed, staleRun.kept, staleRun.auto], [1, 1, 1, false]);
+  assert.deepEqual(fields.map((e) => [e.result, e.key]), [['filled', 'old-field'], ['failed', 'bad-field']], 'what it wrote or failed to write, not what it found in place');
+  assert.equal(error.error, 'stale: intake changed during the fill');
+  assert.equal(t.seen.logged.some((e) => e.type === 'fill_run' || e.type === 'fill_field'), false);
+  assert.equal(t.state.keptLogged, undefined, 'the kept answers it saw are not marked as logged for the next fill');
+  assert.equal(t.seen.rendered, 0, 'and nothing is remembered or reported as a fill');
+  // The same fill, not stale: logged as a fill, with no stale event.
+  const current = fillHarness();
+  const normal = current.context.fillPage();
+  await current.started;
+  current.release([{ frameId: 0, result: frame(current) }]);
+  await normal;
+  assert.ok(current.seen.logged.some((e) => e.type === 'fill_run') && current.seen.logged.some((e) => e.type === 'fill_field'));
+  assert.equal(current.seen.logged.some((e) => /^fill_stale/.test(e.type)), false);
 });
 
 // The maintainer, 2026-11-07 (LEARN-07), in place of 2026-10-21's "give back, then Recalculate": an
@@ -6180,7 +6217,10 @@ test('an intake correction during a fill makes its results stale too, for automa
   t.release(t.results);
   await run;
   assert.deepEqual([t.state.filled.size, t.state.doneActions.size, t.seen.afterFill.length, t.state.layoutReadyTabs.size], [0, 0, 0, 0]);
-  assert.deepEqual(t.seen.logged.map((e) => [e.type, e.auto, e.error]), [['fill_error', true, 'stale: intake changed during the fill']]);
+  // What the automatic fill wrote is logged as a stale fill's, as the agent's fill is (W53-09).
+  assert.deepEqual(t.seen.logged.map((e) => [e.type, e.auto]), [['fill_error', true], ['fill_stale_run', true], ['fill_stale_field', undefined]]);
+  assert.equal(t.seen.logged[0].error, 'stale: intake changed during the fill');
+  assert.equal(t.seen.logged.some((e) => e.type === 'fill_run' || e.type === 'fill_field'), false);
   assert.equal(t.state.filling, false);
 });
 
@@ -7188,7 +7228,7 @@ test('a fill whose page moved on before it began fills nothing, and only the age
   u.release([{ frameId: 0, result: { ...u.results[0].result, pageMoved: '/quote-B' } }]);
   await run;
   assert.deepEqual([u.seen.rendered, u.state.layoutReadyTabs.size, u.seen.problems.length], [0, 0, 1]);
-  assert.match(extractFunction('autoFill'), /if \(await pageMoved\(ctx\)\) \{ moved = true; notePageMoved\(ctx\); return; \}[\s\S]{0,700}expectPage: ctx\.page[\s\S]{0,800}if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ moved = true; notePageMoved\(ctx\); return; \}/);
+  assert.match(extractFunction('autoFill'), /if \(await pageMoved\(ctx\)\) \{ moved = true; notePageMoved\(ctx\); return; \}[\s\S]{0,700}expectPage: ctx\.page[\s\S]{0,800}if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ moved = true; notePageMoved\(ctx, !!results\.pageGone\); return; \}/);
   // autoFill too: once it is over, the page in front gets its stop card or its own fill.
   // (runPendingPage then runs from every end of a fill, whichever tab is in front: FLOW-07.)
   assert.match(extractFunction('autoFill'), /finally \{[\s\S]{0,1300}if \(moved && fillCurrent\(ctx\) && stopNoteFor\([^\n]*\) showStopPage\(\);\s+runPendingPage\(ctx\);\n[^\n]*\n\s+resumeHeldFill\(\);\n\s+\}/);
@@ -11086,6 +11126,52 @@ test('runKit and ensureRecorder fall back to the top frame when allFrames hangs,
   assert.deepEqual(noted, [[4, 'kit check'], [4, 'stop']]);
   assert.ok(kitTargets.some((x) => x.target.allFrames === true) && kitTargets.some((x) => Array.isArray(x.target.frameIds) && x.target.frameIds[0] === 0));
   assert.equal(stopBtn.disabled, true);
+});
+
+// W53-01 (2026-12-19): on AmWINS the agent clicked Open New Application while the start page's fill ran.
+// Chrome keeps the page it left frozen (back/forward cache), so the fill's call never returned: the
+// fill held the panel until the intake was closed, and the application was never filled. A call whose
+// top document was replaced ends as one whose page left; one whose page only changed its address
+// (the kit ends that fill itself) is left to come back.
+test('runKit ends a fill whose top document was replaced, never one whose document stayed', async () => {
+  const build = (docNow, urlNow) => {
+    const calls = [];
+    const answer = {};
+    const context = { state: { fillingFor: { run: 'r1', stopping: false } }, worldFor: () => 'ISOLATED', kitIn: () => 'k', kitBuild: { now: 'k' },
+      injectKit: async () => [], framesReady: async () => null, noteFrameTimeout() {}, Promise, Symbol, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 20)), clearTimeout,
+      chrome: {
+        scripting: { executeScript: ({ func, args }) => {
+          calls.push(args ? 'fill' : func === context.kitIn ? 'kit' : 'probe');
+          if (func === context.kitIn) return Promise.resolve([{ frameId: 0, documentId: 'old', result: 'k' }]);
+          if (args) return new Promise((resolve) => { answer.now = () => resolve([{ frameId: 0, documentId: 'old', result: { filled: [] } }]); }); // a frozen page's fill never answers
+          return Promise.resolve([{ frameId: 0, documentId: docNow() }]);
+        } },
+      } };
+    vm.runInNewContext(extractFunction('runKit'), context);
+    return { context, calls, answer };
+  };
+  // The agent's click opened the application: another document, another address.
+  let url = '/commerciallines';
+  const gone = build(() => 'new', () => url);
+  const p = gone.context.runKit(4, { id: 'amwins' }, () => 1, [[], { run: 'r1' }]);
+  await new Promise((r) => setTimeout(r, 40));
+  url = '/application/businessauto';
+  // (On the old code this call never settles: fail with that, not by hanging.)
+  const results = await Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('runKit never ended a fill whose page was replaced')), 3000))]);
+  assert.deepEqual(JSON.parse(JSON.stringify(results)), [{ frameId: 0, result: null }]);
+  assert.equal(results.pageGone, true);
+  // The same document at another address (a page that routes itself): the fill is not cut short.
+  let url2 = '/a';
+  const stays = build(() => 'old', () => url2);
+  let settled = false;
+  const stayed = stays.context.runKit(4, { id: 'amwins' }, () => 1, [[], { run: 'r1' }]).then((r) => { settled = true; return r; });
+  await new Promise((r) => setTimeout(r, 40));
+  url2 = '/b';
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(settled, false, 'a call whose document stayed is waited for');
+  assert.ok(stays.calls.includes('probe'), 'the tab was asked which document it holds');
+  stays.answer.now();
+  assert.deepEqual(JSON.parse(JSON.stringify(await stayed)), [{ frameId: 0, documentId: 'old', result: { filled: [] } }]);
 });
 
 // Review of #596: what runKit returns says when a frame was left out of the call, for the report.
