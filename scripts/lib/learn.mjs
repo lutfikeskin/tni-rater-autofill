@@ -91,9 +91,11 @@ export function questionOf(events) {
 // session -> answer key (question, then unit) -> { value, source, corrected, matches, label, page, q, kind }
 export function finalAnswers(events, ids = fieldIdentities(events)) {
   const out = new Map();
-  // Which rules filled an answer: its fill run's fingerprint of the rule files (`rules`, rulesHash
-  // in scripts/lib/rules-fingerprint.mjs), shared with its fill_field events by `run`.
+  // Which rules ran on an answer: its fill run's fingerprint of the rule files (`rules`, and
+  // `carrierRules` for the carrier's own, both from scripts/lib/rules-fingerprint.mjs), shared with its
+  // fill_field events by `run`.
   const rulesOf = new Map(events.filter((e) => e.type === 'fill_run' && e.run && e.rules).map((e) => [e.run, e.rules]));
+  const carrierRulesOf = new Map(events.filter((e) => e.type === 'fill_run' && e.run && e.carrierRules).map((e) => [e.run, e.carrierRules]));
   const get = (e) => {
     if (!e.session || !e.carrier) return null;
     const perSession = out.get(e.session) ?? new Map();
@@ -111,6 +113,13 @@ export function finalAnswers(events, ids = fieldIdentities(events)) {
       if (!a) continue;
       a.kind ??= e.controlKind;
       a.mappedPath = e.path ?? a.mappedPath;
+      // The rules that decided the answer: the run that filled it, else the last run that only
+      // saw it. A later run that merely kept the page's answer doesn't restamp a filled one, and
+      // both fingerprints always come from the same run.
+      if (e.result === 'filled' || a.rules === undefined) {
+        a.fillRules = rulesOf.get(e.run) ?? null;
+        a.carrierRules = carrierRulesOf.get(e.run) ?? null;
+      }
       // Left to the agent: a question no rule knew, or a required one the fill couldn't answer.
       if (e.result === 'unfamiliar' || e.result === 'leftRequired') a.leftToAgent = true;
       // A rule matched it even without filling it: it kept the page's answer, had no intake value,

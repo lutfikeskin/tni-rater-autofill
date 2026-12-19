@@ -282,8 +282,8 @@ export function createScreen(io) {
     weekly: [['week', 'Week', 11, 'text'], ['quotes', 'Quotes', 7, 'n'], ['done_somewhere', 'Done', 6, 'n'], ['declined_somewhere', 'Decl.', 6, 'n'], ['quotes', '', 0, 'bar:quotes'], ['agents', 'Agents', 7, 'n']],
     autofill: [['carrier', 'Carrier', 16, 'carrier'], ['n', 'Answers', 8, 'n'], ['autofill_pct', 'Autofill', 9, 'pct'], ['autofill_pct', '', 0, 'bar:autofill_pct'], ['corrected', 'Changed', 8, 'n'], ['corrected_pct', 'Chg %', 7, 'pct']],
     ruleSources: [['rule_source', 'Rule', 14, 'text'], ['n', 'Autofilled', 11, 'n'], ['corrected', 'Changed', 8, 'n'], ['corrected_pct', 'Chg %', 7, 'pct'], ['corrected_pct', '', 0, 'bar:corrected_pct'], ['quotes', 'Quotes', 7, 'n']],
-    topCorrected: [['carrier', 'Carrier', 12, 'carrier'], ['label', 'Question', 0, 'text'], ['rule_source', 'Rule', 9, 'text'], ['corrected_quotes', 'Chg', 5, 'n'], ['autofilled_quotes', 'of', 5, 'n'], ['corrected_pct', 'Share', 7, 'pct']],
-    leftToAgent: [['carrier', 'Carrier', 12, 'carrier'], ['label', 'Question', 0, 'text'], ['quotes', 'Quotes', 7, 'n'], ['agent_answered', 'Agent', 6, 'n']],
+    topCorrected: [['carrier', 'Carrier', 11, 'carrier'], ['label', 'Question', 0, 'text'], ['earlier_pct', 'Earlier', 7, 'pct'], ['now_pct', 'Now', 7, 'pct'], ['now_autofilled', 'Now n', 5, 'n'], ['status', 'Status', 12, 'status']],
+    leftToAgent: [['carrier', 'Carrier', 11, 'carrier'], ['label', 'Question', 0, 'text'], ['earlier_left', 'Earlier', 7, 'n'], ['now_left', 'Now', 5, 'n'], ['now_autofilled', 'Auto', 5, 'n'], ['status', 'Status', 12, 'status']],
     premiums: [['carrier', 'Carrier', 14, 'carrier'], ['n', 'Quotes', 7, 'n'], ['p25', 'P25', 10, 'money'], ['median', 'Median', 10, 'money'], ['p75', 'P75', 10, 'money'], ['median_per_unit', 'Per unit', 10, 'money']],
     headToHead: [['n', 'Both priced', 12, 'n'], ['geico_lower', 'GEICO lower', 12, 'n'], ['progressive_lower', 'Prog. lower', 12, 'n'], ['median_gap_ratio', 'Gap ×', 7, 'text'], ['median_gap_dollars', 'Gap $', 9, 'money']],
     quoteTime: [['carrier', 'Carrier', 16, 'carrier'], ['n', 'Done', 6, 'n'], ['p25_min', 'P25 min', 8, 'text'], ['median_min', 'Median', 8, 'text'], ['p75_min', 'P75 min', 8, 'text'], ['median_min', '', 0, 'bar:median_min']],
@@ -321,9 +321,14 @@ export function createScreen(io) {
         if (kind.startsWith('bar:')) {
           const bk = kind.slice(4);
           hbar(frame, cx, r.y + 1 + ri, w, (Number(row[bk]) || 0) / (bk.endsWith('pct') && maxes[bk] <= 100 && bk !== 'declined_pct' && bk !== 'corrected_pct' ? 100 : maxes[bk]), bk === 'declined_pct' ? k.bad : bk === 'corrected_pct' ? k.warn : k.brand, r);
+        } else if (kind === 'status') {
+          const s = String(row[key] ?? '');
+          const ink = s === 'fixed' || s === 'improved' ? k.goodBold : s === 'worse' ? k.badBold : s === 'active' || s === 'partial' ? k.warn : s === '0 so far' ? k.brand : k.faint;
+          text(frame, cx, r.y + 1 + ri, pad(s || '–', w), ink, r);
         } else {
           const right = ['n', 'pct', 'money'].includes(kind);
-          text(frame, cx, r.y + 1 + ri, pad(fmtCell(row[key], kind), w, right), thin && kind === 'pct' ? k.faint : i === 0 ? k.strong : k.text, r);
+          const cellThin = key === 'earlier_pct' ? typeof row.earlier_autofilled === 'number' && row.earlier_autofilled < MIN_N : thin;
+          text(frame, cx, r.y + 1 + ri, pad(fmtCell(row[key], kind), w, right), cellThin && kind === 'pct' ? k.faint : i === 0 ? k.strong : k.text, r);
         }
         cx += w + 1;
       });
@@ -365,9 +370,9 @@ export function createScreen(io) {
       ], min: 0, format: (v) => String(Math.round(v)) });
       tableR = rest;
       tableRows = [...a.rows].reverse();
-    } else if (name === 'versions' && a.rows.length > 2 && body.rows > 14) {
+    } else if (name === 'versions' && a.rows.filter((/** @type {any} */ v) => v.n >= MIN_N).length > 2 && body.rows > 14) {
       const [chartR, rest] = split(body, 'rows', [6, -1], 1);
-      charts.versions.draw(frame, chartR, { series: [{ values: [...a.rows].reverse().map((/** @type {any} */ v) => v.corrected_pct), style: { fg: C.warn, bg: C.card } }], min: 0, format: (v) => `${Math.round(v * 10) / 10}%` });
+      charts.versions.draw(frame, chartR, { series: [{ values: [...a.rows].filter((/** @type {any} */ v) => v.n >= MIN_N).reverse().map((/** @type {any} */ v) => v.corrected_pct), style: { fg: C.warn, bg: C.card } }], min: 0, format: (v) => `${Math.round(v * 10) / 10}%` });
       tableR = rest;
     } else if (name === 'headToHead' && a.rows[0]?.n) {
       const h = a.rows[0];
@@ -377,7 +382,7 @@ export function createScreen(io) {
       if (h.n < MIN_N) text(frame, body.x, body.y + 2, `Fewer than ${MIN_N} quotes: a hint, not a finding.`, k.faint, body);
       tableR = { ...body, y: body.y + 4, rows: body.rows - 4 };
     }
-    const nKey = { topCorrected: 'autofilled_quotes', leftToAgent: 'quotes', weekly: 'quotes', sales: 'known_60d', salesStages: 'deals' }[name] ?? 'n';
+    const nKey = { topCorrected: 'now_autofilled', leftToAgent: 'quotes', weekly: 'quotes', sales: 'known_60d', salesStages: 'deals' }[name] ?? 'n';
     table(frame, tableR, tableRows, SPECS[name] ?? Object.keys(a.rows[0] ?? {}).slice(0, 6).map((key) => [key, key, 12, 'text']), nKey);
   }
 
