@@ -4120,6 +4120,29 @@ test('Stop halts a running fill after the answer going in; progress counts what 
   assert.equal(h.kit.progress(), null, 'the fill is over');
 });
 
+// W53-01: Chrome keeps a page the agent left frozen (back/forward cache), its fill with it. Back brought
+// both to life, and the fill went on: on AmWINS' start page it opened a second application.
+test('a fill stops as its page is put away frozen, and goes on when the page is only leaving', async () => {
+  for (const persisted of [true, false]) {
+    const h = harness();
+    /** @type {((e: { persisted: boolean }) => void)[]} */
+    const listeners = [];
+    const win = h.context.window;
+    win.addEventListener = (type, fn) => { if (type === 'pagehide') listeners.push(fn); };
+    win.removeEventListener = (type, fn) => { if (type === 'pagehide') listeners.splice(listeners.indexOf(fn), 1); };
+    const a = makeInput({ id: 'a', ariaLabel: 'First' });
+    const b = makeInput({ id: 'b', ariaLabel: 'Second' });
+    h.document.body.append(a, b);
+    a.addEventListener('change', () => { for (const fn of [...listeners]) fn({ persisted }); });
+    const steps = [['a', 'one'], ['b', 'two']].map(([id, value]) => ({ id, selector: `#${id}`, path: `x.${id}`, kind: 'text', value }));
+    const report = await h.kit.fill(steps, { maxRounds: 3 });
+    assert.equal(a.value, 'one');
+    assert.equal(b.value, persisted ? '' : 'two', persisted ? 'nothing is written after the page was put away' : 'the fill goes on');
+    assert.equal(report.halted, persisted);
+    assert.equal(listeners.length, 0, 'the listener goes with the fill');
+  }
+});
+
 // Audit 2026-11-07 (ENG-02, LIVE-05): after Stop, the kit kept waiting for a quiet page for up to
 // the wait's limit (15 s after an answer, 60 s around a helper), the dock saying it was stopping
 // after the answer going in. Every wait of the kit's ends at its next wake once the fill stops.
@@ -6621,7 +6644,7 @@ for (const scenario of ['future frame', 'finished frame', 'same frame without ed
     const source = PANEL_SOURCE;
     const functions = ['aiActionCurrent', 'canonicalSnapshotMetadata', 'canonicalSnapshotFrame', 'canonicalSnapshots',
       'snapshotsEqual', 'snapshotFingerprint', 'snapshotHashMatches', 'aiSnapshotFields', 'aiSnapshotFieldMatches',
-      'aiQuestionHash', 'aiLiveFieldHash', 'aiOriginRecord', 'aiAnswerOrigin', 'aiCurrentAnswerPresent', 'applyAi', 'persistGuardedEdits', 'agentEdited', 'editScope', 'pageEditScope', 'formScoped', 'stepScope', 'tabStep', 'tabMaps', 'stopNoteFor', 'noteChangedAfterDone', 'finishingAction'];
+      'aiQuestionHash', 'aiLiveFieldHash', 'aiOriginRecord', 'aiAnswerOrigin', 'aiCurrentAnswerPresent', 'applyAi', 'persistGuardedEdits', 'agentEdited', 'editScope', 'sharedPage', 'ownScope', 'pageEditScope', 'formScoped', 'stepScope', 'tabStep', 'tabMaps', 'stopNoteFor', 'noteChangedAfterDone', 'finishingAction'];
     vm.runInNewContext(functions.map(name => {
       const match = source.match(new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`));
       assert.ok(match, name);

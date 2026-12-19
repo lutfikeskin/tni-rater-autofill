@@ -850,3 +850,46 @@ test('a renamed entry logs a parsed name as read and an unread one as a masked, 
     { carrier: 'geico', page: '/quote', view: 't1', overwrite: false, ms: 1, redact: named });
   assert.deepEqual(r2.renamed.map((x) => x.now), ['id:[client]_Box_#', 'AccountInput.Jordan', 'A.'.repeat(100)]);
 });
+
+// W53-06: GEICO PA lists the people it found as "<name> - Age N"; the redactor knows only the intake's
+// people, so the name goes by the label's shape, whatever is left of it, in every event with the label.
+test('GEICO PA GiveAutoDriverPrefill labels lose the name by shape, in field_change and fill_field, and no other label does (W53-06)', () => {
+  const key = 'ref:GiveAutoDriverPrefill';
+  const redact = redactor(redactionTerms(record));
+  for (const label of ['Zaphod Beeblebrox - Age 41', '[client] Beeblebrox - Age 41', 'Zaphod [client] - Age 41', '[client] [client] - Age 41', 'Mary-Ann O\'Neil - Age 41', 'Zaphod Beeblebrox  -  Age 41']) {
+    assert.equal(sanitizeFieldLabel(label, key), '[client] - Age 41', label);
+    assert.equal(sanitizeFieldLabel(label, { name: 'Id_GiveAutoDriverPrefill_96038', ref: 'GiveAutoDriverPrefill' }), '[client] - Age 41', `${label} (control)`);
+    const change = fieldChangeEvent({ key, q: null, label, kind: 'checkbox', before: 'unchecked', after: 'checked', agent: true },
+      { record, filled: new Map(), redact, step: null });
+    assert.equal(change.label, '[client] - Age 41', `field_change: ${label}`);
+    const [, field] = fillEvents([{ filled: [{ key, label, controlKind: 'checkbox', shown: 'checked' }] }],
+      { carrier: 'geico-pa', page: '/quote', view: 't1', overwrite: false, ms: 1, redact });
+    assert.equal(field.label, '[client] - Age 41', `fill_field: ${label}`);
+  }
+  // The same shape on any other control, and the control's own other labels, stay as they are.
+  assert.equal(sanitizeFieldLabel('Vehicle - Age 5', 'ref:GiveVehicleAge'), 'Vehicle - Age 5');
+  assert.equal(sanitizeFieldLabel('Add another driver', key), 'Add another driver');
+  assert.equal(sanitizeFieldLabel('Any drivers - Age', key), 'Any drivers - Age');
+});
+
+// The panel's page name (sidepanel/panel/usage.js pageOf, a module with browser-only imports: its two
+// lines are run here) and the kit's (pageAt) name a /policy/<token> page as the recorder does.
+test('pageOf and the kit pageAt name a GEICO policy page without its token (W53-06)', async () => {
+  const src = fs.readFileSync(new URL('../sidepanel/panel/usage.js', import.meta.url), 'utf8');
+  const code = src.slice(src.indexOf('const samePage ='), src.indexOf('// Watch the rater tab'));
+  const { default: vm } = await import('node:vm');
+  const { pageAt } = await import('../src/kit/adapter.js');
+  const pageOf = vm.runInNewContext(`${code}; pageOf`, { URL });
+  const token = `${'a1B2c3D4e5'.repeat(6)}ab~~`;
+  for (const [url, name] of [
+    [`https://policy.example/policy/${token}/v2/request-id-cards`, '/policy/:id/v2/request-id-cards'],
+    [`https://policy.example/policy/${token}/home-revamp`, '/policy/:id/home-revamp'],
+    ['https://policy.example/policy/home-revamp', '/policy/home-revamp'],
+    [`https://policy.example/quote/${token}/review`, `/quote/${token}/review`],
+    ['https://policy.example/app/policy-hub/123456789/x', '/app/policy-hub/:id/x'],
+  ]) {
+    assert.equal(pageOf(url), name, url);
+    const u = new URL(url);
+    assert.equal(pageAt({ pathname: u.pathname, hash: u.hash, search: u.search }), name, `pageAt ${url}`);
+  }
+});

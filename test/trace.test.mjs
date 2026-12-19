@@ -163,6 +163,26 @@ test('a change is stamped with the page clock, its question named as the recorde
   assert.deepEqual([events[0].page, events[0].title, events[0].top], ['/quote', 'Synthetic quote', true]);
 });
 
+// W53-06: GEICO's policy pages carry a 68-character token after /policy/; the page's name and path
+// keep none of it, and the pages around it are named as before.
+test('a /policy/<token> segment is named :id in the page name and path, and other pages are untouched (W53-06)', async () => {
+  const token = `${'a1B2c3D4e5'.repeat(6)}ab~~`;
+  const h = harness({ pathname: `/policy/${token}/v2/request-id-cards` });
+  await h.advance(400);
+  const page = h.events().find((e) => e.kind === 'page');
+  assert.deepEqual([page.page, page.path], ['/policy/:id/v2/request-id-cards', '/policy/:id/v2/request-id-cards']);
+  // A token that is the last segment too.
+  const last = harness({ pathname: `/policy/${token}` });
+  await last.advance(400);
+  assert.equal(last.events().find((e) => e.kind === 'page').page, '/policy/:id');
+  // Counterexamples: a short word after /policy/, the same shape elsewhere, and /v2/<kebab-page> keep their names.
+  for (const pathname of ['/policy/home-revamp', '/policy/summary/v2/vehicle-details', `/quote/${token}/review`, '/policy-hub/request-id-cards']) {
+    const other = harness({ pathname });
+    await other.advance(400);
+    assert.equal(other.events().find((e) => e.kind === 'page').page, pathname, pathname);
+  }
+});
+
 // Review of PR #166: the page was named without its ids (pageKey), but its path kept them.
 test('a page path keeps no ids, as its name does not', async () => {
   const h = harness({ pathname: '/applications/123456789012/vehicles' });
