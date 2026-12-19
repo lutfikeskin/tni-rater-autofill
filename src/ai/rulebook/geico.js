@@ -33,6 +33,7 @@ export const geico = {
       { id: 'geico.relationship', kind: 'standard', text: 'A driver\'s relationship to the business: Owner for one of the intake\'s owners; any other driver is an Employee (TNI standard).' },
     ] },
     { heading: 'Additional Business Info', rules: [
+      { id: 'geico.years', kind: 'standard', text: 'How many years has this business been operating (the start-date question): the intake\'s years in business as GEICO\'s band; with no years in business on the intake, "Less than 1" (TNI standard, 2026-12-19, W53-12, as AmWINS\' New Venture, amwins.years). Not when the intake has years under own authority and none in business, a range or a statement the intake doesn\'t read as one number in the notes, or a year established that isn\'t a year: then the agent\'s.' },
       { id: 'geico.employees', kind: 'standard', text: 'The number of employees is the intake\'s drivers besides the owner(s), as GEICO\'s band (none, 1, 2-3, …) (TNI standard).' },
       { id: 'geico.current-auto', kind: 'standard', text: 'Currently has auto insurance: Yes when any box of the intake\'s current insurance (policy type, carrier, limit, expiration date) is filled: TNI assumes proof of prior insurance, 1-3 years at least (TNI standard, 2026-10-26). Not when the carrier box says no prior insurance (general.no-prior) or "NO POP" (left to agent, TNI, 2026-11-25), the expiration date has passed, or the policy is General Liability, Cargo or Other. The current bodily injury limits are the intake\'s limit; a blank limit is the agent\'s.' },
       { id: 'geico.current-geico-policy', kind: 'standard', text: 'A current GEICO commercial auto policy: Yes for a commercial auto policy with GEICO (a misspelling too) whose expiration date is blank or not a date (TNI standard); a dated one is Yes while current, and an expired one is the agent\'s. No for no prior insurance or another carrier\'s policy. A GEICO policy with no policy type is the agent\'s.' },
@@ -58,7 +59,7 @@ export const geico = {
     ] },
     { heading: 'The agent\'s', rules: [
       { id: 'geico.stop-steps', kind: 'agent', text: 'TNI stops a GEICO quote at Quote & Coverages and prints the quote proposal there: Final Quote Details, MVR & CLUE (whose reports cost the agency) and Payment Information are the agent\'s steps. The owner\'s Social Security number is never filled.' },
-      { id: 'geico.not-carried-over', kind: 'agent', text: 'Progressive\'s and AmWINS\' other standards don\'t carry over: on GEICO a blank years in business or GL limit is the agent\'s, and so are cost new, property damage liability, uninsured motorist property damage and the hired and non-owned auto questions. UM/UIM type and uninsured motorist deductible follow geico.um.' },
+      { id: 'geico.not-carried-over', kind: 'agent', text: 'Progressive\'s and AmWINS\' other standards don\'t carry over: on GEICO a blank GL limit is the agent\'s (a blank years in business is geico.years), and so are cost new, property damage liability, uninsured motorist property damage and the hired and non-owned auto questions. UM/UIM type and uninsured motorist deductible follow geico.um.' },
     ] },
   ],
 };

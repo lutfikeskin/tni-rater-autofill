@@ -524,6 +524,7 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
       unofferedNote: typeof rule.unofferedNote === 'function' ? rule.unofferedNote(record, active) : rule.unofferedNote ?? null,
       // W53-11: a limit below every one the list offers takes the list's lowest, as TNI's standard.
       belowMinimum: !!(typeof rule.belowMinimum === 'function' ? rule.belowMinimum(record, active) : rule.belowMinimum),
+      exactOnly: !!rule.exactOnly,
       // The rules (`q`) whose answer on the same unit the page needs before it offers this one
       // (GEICO's collision, rental and road service behind comprehensive): pagekit holds it meanwhile.
       needs: rule.needs?.length ? [...rule.needs] : null,

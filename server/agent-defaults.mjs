@@ -16,6 +16,7 @@ export const AGENT_DEFAULT_SOURCE = 'agent-default';
 export const AGENT_DEFAULT_FIELDS = {
   agent_settings: ['defaults'],
   fill_run: ['defaultsHash'],
+  fill_stale_run: ['defaultsHash'],
   fill_error: ['defaultsHash'],
 };
 

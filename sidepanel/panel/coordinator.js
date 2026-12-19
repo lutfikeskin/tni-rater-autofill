@@ -9,7 +9,7 @@ import { advanceFor } from '../../src/units.js';
 import { quoteProgress, ratersFor, ratersSaid, stopScreen } from '../../src/carriers.js';
 import { productOf } from '../../src/products.js';
 import { quotedCarrierPolicy } from '../../src/util.js';
-import { fillEvents, loggedTimeline, redactor, sha256Hex, knownStep } from '../../src/usage.js';
+import { fillEvents, staleFillEvents, loggedTimeline, redactor, sha256Hex, knownStep } from '../../src/usage.js';
 import { stateCode, stateMismatch } from '../../src/quote-state.js';
 import { notePremium, premiumHere } from '../../src/premium.js';
 import { isStandard } from '../../src/resolution.js';
@@ -23,7 +23,7 @@ import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pick
 import { pendingAi } from './assistant.js';
 import { boardRows } from './rater-board.js';
 import { openPdf, pdfAvailable, pdfPageSaid } from './pdf-view.js';
-import { editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep, unitNameFor, unitScope } from './scope.js';
+import { editScope, ownScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep, unitNameFor, unitScope } from './scope.js';
 import { fillCurrent, fillErrorMessage, fillErrorText, layoutErrorKind, sameLayoutScope, staleFill, stepOfResults, superseded } from './fill-checks.js';
 import { DOCK_PHASES, QUIET_MS, fillShown, phaseSaid } from './live.js';
 import { answerSources, currentReportKey, earlierReports, finishLeftOk, finishingAction, groupRows, itemsLeft, quoteFinished, reportKey, reportTitle, stopNoteFor, stopPageRefusal } from './report-model.js';
@@ -192,8 +192,11 @@ function fillContext({ tabId, carrier, page, tabUrl, auto = false, overwrite = f
 }
 // A correction (the same intake, a later revision): the fill went on with the answers it started
 // with, so the page was filled from the intake as it was before the correction.
-function noteStaleFill(ctx) {
+// `wrote`: the kit's reports of a fill that got as far as writing the page (fill.js), logged as what
+// that stale fill wrote (staleFillEvents, W53-09); a fill stale before the kit began wrote nothing.
+function noteStaleFill(ctx, wrote = null) {
   logFillError(ctx, 'stale: intake changed during the fill');
+  if (wrote) logStaleFill(ctx, wrote);
   fillProblem(ctx, state.intake === ctx.intake
     ? 'You corrected the intake during the fill: this page may hold answers from before the correction. Check it, then fill again.'
     : 'The intake changed during the fill: the page may hold earlier answers. Check it, then fill again.');
@@ -212,10 +215,14 @@ async function pageMoved(ctx) {
 // filled as a new page when the agent fills each new page (runPendingPage, once the fill is over); a
 // fill the agent asked for says so and is logged. An automatic one isn't: a follow-up for the page
 // a Continue just left is routine.
-function notePageMoved(ctx) {
+// `during`: the page left while the fill ran (runKit `pageGone`), so the page it left may hold some of
+// its answers.
+function notePageMoved(ctx, during = false) {
   if (ctx.auto) return;
-  logFillError(ctx, 'page moved before the fill began');
-  fillProblem(ctx, 'The page changed before the fill began. Nothing was filled or clicked; fill the page in front.', 'notice');
+  logFillError(ctx, during ? 'page moved during the fill' : 'page moved before the fill began');
+  fillProblem(ctx, during
+    ? 'The page changed during the fill. The page you left may hold some of its answers; fill the page in front.'
+    : 'The page changed before the fill began. Nothing was filled or clicked; fill the page in front.', 'notice');
 }
 
 // While a fill runs: the answers in so far, read from the page every half second (pagekit
@@ -395,6 +402,18 @@ function logFill(ctx, frames, results, started, plan = null) {
   }));
   noteFillPremium(ctx, frames, results);
 }
+// What a stale fill wrote (noteStaleFill): the same events as logFill, under their own types.
+function logStaleFill(ctx, { results, started, plan }) {
+  const frames = results.map((r) => r.result).filter(Boolean);
+  if (ctx.carrier.practice) return;
+  const redact = redactor(redactionTerms(ctx.intake.record));
+  usage.log(...staleFillEvents(frames, {
+    carrier: ctx.carrier.id, page: ctx.page, view: ctx.view, overwrite: ctx.overwrite, auto: ctx.auto, ms: Date.now() - started,
+    redact, keySalt: usage.currentSession()?.keySalt,
+    run: ctx.run, rules: rulesVersion ?? undefined, carrierRules: carrierRulesOf(ctx.carrier.id), settings: ctx.settings, step: stepOfResults(ctx.carrier, results), defaultsHash: ctx.defaultsHash, background: !!ctx.background, retried: !!ctx.retried,
+    plan,
+  }));
+}
 // A rejected fill has no fill_run result to carry its rule version and switches. `timeline`: the
 // kit's last waits, presses and answers, where the page still has them (fillTimeline).
 function logFillError(ctx, error, timeline = null) {
@@ -509,8 +528,8 @@ async function autoFill(page) {
     state.fillingFor = { run: ctx.run, tabId, carrier, key: reportKey(tabId, page, carrier, ctx.active), filled: 0, rows: [], stopping: false, how: 'follow-up', page, auto: true, started: Date.now() };
     unwatch = watchFill(ctx);
     const results = await runKit(tabId, carrier, (p, o) => globalThis.__raterKit?.fill(p, o), [plan, options]);
-    if (staleFill(ctx)) { noteStaleFill(ctx); return; }
-    if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { moved = true; notePageMoved(ctx); return; }
+    if (staleFill(ctx)) { noteStaleFill(ctx, { results, started, plan }); return; }
+    if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { moved = true; notePageMoved(ctx, !!results.pageGone); return; }
     // Filled with this intake: the tab's quote is this client's, so its layouts may be taken.
     // Only once the fill went through; a fill that failed proves nothing about the page.
     state.layoutReadyTabs.add(tabId);
@@ -957,7 +976,7 @@ function rememberFill(frames, { tabId = state.tab?.id, carrier = state.tab?.carr
   if (editedFrames.length) {
     maps.agentPageEdits ??= new Set();
     const fallbackStep = tabStep(carrier, tabId);
-    if (!carrier?.layoutSteps && scope) maps.agentPageEdits.add(scope);
+    if (!carrier?.layoutSteps && scope) maps.agentPageEdits.add(ownScope(scope, page, carrier));
     for (const f of editedFrames) {
       const frameStep = carrier?.layoutSteps ? knownStep(carrier, f.stepKey) : undefined;
       const editAt = pageEditScope(page, carrier, frameStep ?? fallbackStep, { active, shown: maps.unitShown });

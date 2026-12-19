@@ -1636,7 +1636,7 @@ test('DeclinationNotice and payment pages are stop pages, while ChangePaymentPla
   const declText = typeof note === 'string' ? note : note?.note;
   assert.match(declText, /already has a commercial auto policy with Progressive/);
   assert.match(declText, /stops here/);
-  const paymentPages = ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary'];
+  const paymentPages = ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary', 'ContactInfo', 'HowToPay', 'OrderIDCard', 'OrderIDCardConfirm', 'QuoteSoldConfirm'];
   assert.deepEqual(Object.keys(progressive.stopPages), ['DeclinationNotice', ...paymentPages]);
   for (const page of paymentPages) {
     const entry = progressive.stopPages[page];

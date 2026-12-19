@@ -559,6 +559,8 @@ export function createLocator(kit) {
         .sort((a, b) => a.t[0] - b.t[0]);
       if (single.length) return got(single[0].o, 'band');
     }
+    // `exactOnly`: no fallback below (GEICO PA's "No" is never the one "No, <reason>" a list holds: the reason is the agent's).
+    if (step.exactOnly) return null;
     // A requested amount must match exactly; never turn $1,000 into $10,000 by substring.
     if (moneyTokens(step.value).length) return null;
     // Fallbacks, word-wise: the one option beginning with the answer's (or an alias's) words, else

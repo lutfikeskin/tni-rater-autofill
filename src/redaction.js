@@ -42,6 +42,10 @@ const STANDALONE_CITY_STATE_ZIP = new RegExp(String.raw`(?<![A-Za-z0-9$])\b[A-Za
 const PRIVATE_OPTIONS_CONTROL = /(?:^|[:_.#])(?:GiveRegisteredOwner|product-copy)(?=$|[_@#\s])/i;
 const USDOT_VERIFY_CONTROL = /(?:^|[:_.])GiveExtendUsDotVerifyBusinessAddress(?=$|[_@#\s])/i;
 const DRIVER_LICENSE_CONTROL = /(?:^|[:_.])(?:GiveDriverLicenseNumber|People\.Drivers\.LicenseNumber|People_Drivers_List_\d+_Embedded_Questions_List_LicenseNumber)(?=$|[_@#\s])/i;
+// GEICO PA's list of people it found ("<name> - Age 41", W53-06). The intake's redactor knows only
+// the intake's own people, so the name is dropped by the label's shape, partly redacted ones too.
+const AUTO_DRIVER_PREFILL_CONTROL = /(?:^|[:_.#])GiveAutoDriverPrefill(?=$|[_@#\s])/i;
+const PERSON_AGE_LABEL = /^.+\s-\s+Age\s+(\d{1,3})$/i;
 const PRODUCT_COPY_CONTROL = /(?:^|[:#.])product-copy(?=$|[@#\s])/i;
 
 /** @param {string} term */
@@ -113,5 +117,9 @@ export function sanitizeFieldLabel(label, target) {
     return "Driver's License Number";
   }
   if (PRODUCT_COPY_CONTROL.test(tokens)) return 'Product';
+  if (AUTO_DRIVER_PREFILL_CONTROL.test(tokens)) {
+    const age = PERSON_AGE_LABEL.exec(clean)?.[1];
+    if (age) return `[client] - Age ${age}`;
+  }
   return label;
 }

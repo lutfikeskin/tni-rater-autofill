@@ -10,6 +10,7 @@ import { progressive } from '../src/carriers/progressive.js';
 import { amwins } from '../src/carriers/amwins.js';
 import { geico } from '../src/carriers/geico.js';
 import { progressivePa } from '../src/carriers/progressive-pa.js';
+import { geicoPa } from '../src/carriers/geico-pa.js';
 import { advanceFor } from '../src/units.js';
 import { fieldChangeEvent, fillEvents, redactor } from '../src/usage.js';
 import { assistContextKey } from '../src/ai/common.js';
@@ -3890,6 +3891,31 @@ test('a split liability limit below every offered one takes the lowest offered, 
   }
 });
 
+// W53-04: GEICO PA's "Do you currently have auto insurance?" offered only "No, <reason>": No is the agent's
+// alone, with the rule's note and no reason picked; a plain "No" in the list is still picked.
+test('GEICO PA currently insured: No with only "No, <reason>" options is the agent\'s; a plain No is picked', async () => {
+  const rule = geicoPa.rules.find((r) => r.field === 'GiveCurrentAutoInsuranceStatus');
+  const uninsured = { priorInsurance: [{ currentlyInsured: false, carrier: null, limit: null, insuredFor: null, expiration: null }], notes: { text: null } };
+  const note = rule.unofferedNote(uninsured);
+  assert.ok(note);
+  const step = { id: 'ins', selector: '#ins', path: 'priorInsurance[0].currentlyInsured', name: 'Do you currently have auto insurance?', kind: 'choice', value: 'No', unofferedNote: note, exactOnly: rule.exactOnly };
+  const h = harness();
+  const select = choiceSelect(h, 'ins', ['Yes', 'No, I haven\'t needed insurance', 'No, I was deployed (Military/Government)']);
+  const report = await h.kit.fill([step], { maxRounds: 3 });
+  assert.equal(select.value, '', 'no reason is picked');
+  assert.deepEqual([report.failed.length, report.filled.length], [0, 0]);
+  assert.deepEqual(plain(report.noData.map((x) => [x.note, x.manualOnly])), [[note, true]]);
+  // Even a list with a single "No, <reason>" never has its one reason picked for the agent.
+  const single = harness();
+  const one = choiceSelect(single, 'ins', ['Yes', 'No, I haven\'t needed insurance']);
+  const rep1 = await single.kit.fill([step], { maxRounds: 3 });
+  assert.deepEqual([one.value, rep1.filled.length, rep1.failed.length, rep1.noData.length], ['', 0, 0, 1]);
+  const plainNo = harness();
+  const withNo = choiceSelect(plainNo, 'ins', ['Yes', 'No, I haven\'t needed insurance', 'No']);
+  assert.equal((await plainNo.kit.fill([step], { maxRounds: 3 })).filled.length, 1);
+  assert.equal(withNo.value, 'No');
+});
+
 test('a yes/no answer never takes an option only beginning with the word: "No" is not "Not sure", "None" or "Not applicable"', async () => {
   for (const other of ['Not sure', 'None', 'Not applicable']) {
     const h = harness();
@@ -4136,6 +4162,29 @@ test('Stop halts a running fill after the answer going in; progress counts what 
   assert.match(report.reason, /You stopped the fill/);
   assert.ok(!next._clicked, 'Continue is not clicked');
   assert.equal(h.kit.progress(), null, 'the fill is over');
+});
+
+// W53-01: Chrome keeps a page the agent left frozen (back/forward cache), its fill with it. Back brought
+// both to life, and the fill went on: on AmWINS' start page it opened a second application.
+test('a fill stops as its page is put away frozen, and goes on when the page is only leaving', async () => {
+  for (const persisted of [true, false]) {
+    const h = harness();
+    /** @type {((e: { persisted: boolean }) => void)[]} */
+    const listeners = [];
+    const win = h.context.window;
+    win.addEventListener = (type, fn) => { if (type === 'pagehide') listeners.push(fn); };
+    win.removeEventListener = (type, fn) => { if (type === 'pagehide') listeners.splice(listeners.indexOf(fn), 1); };
+    const a = makeInput({ id: 'a', ariaLabel: 'First' });
+    const b = makeInput({ id: 'b', ariaLabel: 'Second' });
+    h.document.body.append(a, b);
+    a.addEventListener('change', () => { for (const fn of [...listeners]) fn({ persisted }); });
+    const steps = [['a', 'one'], ['b', 'two']].map(([id, value]) => ({ id, selector: `#${id}`, path: `x.${id}`, kind: 'text', value }));
+    const report = await h.kit.fill(steps, { maxRounds: 3 });
+    assert.equal(a.value, 'one');
+    assert.equal(b.value, persisted ? '' : 'two', persisted ? 'nothing is written after the page was put away' : 'the fill goes on');
+    assert.equal(report.halted, persisted);
+    assert.equal(listeners.length, 0, 'the listener goes with the fill');
+  }
 });
 
 // Audit 2026-11-07 (ENG-02, LIVE-05): after Stop, the kit kept waiting for a quiet page for up to
@@ -6721,7 +6770,7 @@ for (const scenario of ['future frame', 'finished frame', 'same frame without ed
     const source = PANEL_SOURCE;
     const functions = ['aiActionCurrent', 'canonicalSnapshotMetadata', 'canonicalSnapshotFrame', 'canonicalSnapshots',
       'snapshotsEqual', 'snapshotFingerprint', 'snapshotHashMatches', 'aiSnapshotFields', 'aiSnapshotFieldMatches',
-      'aiQuestionHash', 'aiLiveFieldHash', 'aiOriginRecord', 'aiAnswerOrigin', 'aiCurrentAnswerPresent', 'applyAi', 'persistGuardedEdits', 'agentEdited', 'editScope', 'pageEditScope', 'formScoped', 'stepScope', 'tabStep', 'tabMaps', 'stopNoteFor', 'noteChangedAfterDone', 'finishingAction'];
+      'aiQuestionHash', 'aiLiveFieldHash', 'aiOriginRecord', 'aiAnswerOrigin', 'aiCurrentAnswerPresent', 'applyAi', 'persistGuardedEdits', 'agentEdited', 'editScope', 'sharedPage', 'ownScope', 'pageEditScope', 'formScoped', 'stepScope', 'tabStep', 'tabMaps', 'stopNoteFor', 'noteChangedAfterDone', 'finishingAction'];
     vm.runInNewContext(functions.map(name => {
       const match = source.match(new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`));
       assert.ok(match, name);

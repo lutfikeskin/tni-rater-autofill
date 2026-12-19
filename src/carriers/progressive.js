@@ -576,6 +576,14 @@ const vehicleTypeNote = (r, a) => {
 
 // A page's questions (its pageName): each question is looked for on its own page only, so "City" on
 // Business Owner Info and on NoHit are two questions, and a page's label rules stay on it.
+// Pages that show the same questions: the rules of each are declared once for all of them
+// (onPage below), and an agent's edit of a question on one protects it on the others (carrier
+// `sharedEditPages`; W53-02: the agent set "currently insured with Progressive" to No on Business
+// Owner Info and the business type popup filled Yes 45 s later). NoHit isn't one: its owner
+// boxes are their own questions (NoHitCredit.*).
+const BUSINESS_PAGES = ['BusinessOwnerInfo', 'BECAPopup'];
+const VEHICLE_PAGES = ['AddVehicle', 'MostCommonVehicles'];
+
 /** @param {string | string[]} page @param {CarrierRule[]} rules @returns {CarrierRule[]} */
 const onPage = (page, rules) => rules.map((rule) => ({ page, ...rule }));
 
@@ -781,6 +789,7 @@ export const progressive = {
   finishedSaid: 'Print, Email, Fax was clicked',
   // The pages about one vehicle, repeated for each (their Continue is per vehicle).
   vehiclePages: ['MostCommonVehicles', 'AddVehicle'],
+  sharedEditPages: [BUSINESS_PAGES, VEHICLE_PAGES],
   // Rates draws three units' coverage columns at a time (FL live run, 2026-10-28: four vehicles and
   // a trailer, "1-3" and "4-5" with an arrow; the shown group's button is disabled, in a
   // disabled-action wrapper): the fill presses each other group to answer every vehicle's and
@@ -835,13 +844,20 @@ export const progressive = {
   // DeclinationNotice follows Business Owner Info when the customer already has a Progressive
   // commercial auto policy (2026-10-05; text and buttons only).
   // Payment pages (MakePayment, EnterCardInfo, BillingRBS, BillingPaymentsSummary; W51-03) are
-  // agent-owned (`stopped: false`), never carrier refusals, and never upload page layouts.
+  // agent-owned (`stopped: false`), never carrier refusals, and never upload page layouts. So are
+  // the after-sale pages (ContactInfo, HowToPay, OrderIDCard, OrderIDCardConfirm, QuoteSoldConfirm;
+  // W53-05): a sale went through them and HowToPay's layout was captured. None is filled today.
   stopPages: {
     DeclinationNotice: 'Progressive says this client already has a commercial auto policy with Progressive. The quote stops here: nothing on this page is filled or clicked. Let the client know; what to do next is yours.',
     MakePayment: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
     EnterCardInfo: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
     BillingRBS: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
     BillingPaymentsSummary: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    ContactInfo: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    HowToPay: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    OrderIDCard: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    OrderIDCardConfirm: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    QuoteSoldConfirm: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
   },
   // When a page has nothing left for the agent, its Continue ("Ok, start quote." on page 1) is
   // clicked, only on the pages listed in `pages` (the maintainer, 2026-11-07, audit ENG-01): the
@@ -861,7 +877,7 @@ export const progressive = {
   rules: [
     ...SAFE_LABEL_RULES,
     // --- Named Insured and Business Overview (pageName=BusinessOwnerInfo) ---------------------
-    ...onPage(['BusinessOwnerInfo', 'BECAPopup'], [
+    ...onPage(BUSINESS_PAGES, [
       { concept: 'quote.agency', q: '18F', field: 'AgencyInfo.AgencyCodeAgent', ask: 'Agent Code', name: 'Agent code (preserve prefilled value)', ignore: true },
       { concept: 'quote.effective-date', q: '194', field: 'PolicyInput.EffectiveDate', ask: 'When should this Progressive Commercial Auto policy start?', name: 'Policy start date (preserve prefilled value)', ignore: true },
       { concept: 'prior.same-carrier', tni: 'progressive.insured-with-progressive', q: '198', source: insuredWithProgressiveSource, field: 'AccountInput.PGRInsuredIndicator', ask: 'Is the customer currently insured with Progressive Commercial Auto?', name: 'Currently insured with Progressive Commercial Auto', kind: 'bool', value: insuredWithProgressive, note: insuredWithProgressiveNote },
@@ -1079,7 +1095,7 @@ export const progressive = {
     ]),
 
     // --- Add vehicle (AddVehicle) ----------------------------------------------------------------
-    ...onPage(['AddVehicle', 'MostCommonVehicles'], [
+    ...onPage(VEHICLE_PAGES, [
       { concept: 'quote.unit-entry', q: '2B00', ask: 'Add Vehicle By', name: 'Vehicle entry method (agent chooses VIN)', ignore: true },
       // GVW: the VIN lookup's choice, kept as it is; when the lookup left it empty, the list's first
       // option (TNI, 2026-11-04, FL live recording: a 2023 International box truck's lookup left it

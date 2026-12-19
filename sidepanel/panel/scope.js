@@ -21,6 +21,20 @@ function stepScope(page, carrier = state.tab?.carrier, active = state.active, st
   return `${page}|${entity}|`;
 }
 
+// Pages of one question set (carrier.sharedEditPages: Progressive's Business Owner Info and its
+// business type popup) are one page for the agent's edits: the group's first. Only answers are
+// shared; what an edit does to a page's own Continue stays with that page (pageEditScope).
+function sharedPage(carrier, page) {
+  return carrier?.sharedEditPages?.find((group) => group.includes(page))?.[0] ?? page;
+}
+
+// An edit scope of the page's own, not the group's: the scope a fill filed `page`'s edits under,
+// with the group's page put back (pageEditScope: what suppresses that page's automatic Continue).
+function ownScope(scope, page, carrier) {
+  const shared = sharedPage(carrier, page);
+  return shared !== page && typeof scope === 'string' && scope.startsWith(shared) ? page + scope.slice(shared.length) : scope;
+}
+
 // Agent edits are protected per page, and on a page about one vehicle or driver per that vehicle
 // or driver (the scope of stepScope): correcting the first vehicle's value on Add Vehicle doesn't
 // leave the next vehicle's box alone. `step`: the step the page named, when the caller has it.
@@ -33,6 +47,7 @@ function stepScope(page, carrier = state.tab?.carrier, active = state.active, st
 // known: the page.
 // `active`, `shown`: those of the fill's tab (rememberFill).
 function editScope(page, carrier = state.tab?.carrier, step = tabStep(carrier), { active = state.active, shown = state.unitShown } = {}) {
+  page = sharedPage(carrier, page);
   if (formScoped(carrier)) {
     if (!step) return page;
     const list = carrier.vehicleSteps?.includes(step) ? 'vehicles' : carrier.driverSteps?.includes(step) ? 'drivers' : null;
@@ -129,7 +144,7 @@ function agentEdited(page, key) {
 function pageEditScope(page, carrier = state.tab?.carrier, step = tabStep(carrier), { active = state.active, shown = state.unitShown } = {}) {
   if (formScoped(carrier)) return editScope(page, carrier, step, { active, shown });
   if (carrier?.layoutSteps && step) return `${page}|s:${step}`;
-  return editScope(page, carrier, step, { active, shown });
+  return ownScope(editScope(page, carrier, step, { active, shown }), page, carrier);
 }
 
 // All scopes to record in `agentPageEdits` when the agent edits directly on the rater page.
@@ -175,4 +190,4 @@ function unitNameFor(carrier, page, active, record) {
   return { list: spec.list, text: spec.text, names: units.map(words), active: i, label: [units[i]?.first, units[i]?.last].filter(Boolean).join(' ') || 'the selected driver' };
 }
 
-export { agentEdited, changeScopes, editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, pageEditScopes, stepScope, tabStep, unitNameFor, unitScope };
+export { ownScope, sharedPage, agentEdited, changeScopes, editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, pageEditScopes, stepScope, tabStep, unitNameFor, unitScope };

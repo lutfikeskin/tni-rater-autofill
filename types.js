@@ -247,6 +247,7 @@
  * @property {string} [onlyNote]
  * @property {ClientValue<string | null>} [unofferedNote]  a list without the answer, which no helper shows later (GEICO's Medical Payments without $5,000): the agent's alone at once, with this note, instead of a failure
  * @property {ClientValue<boolean>} [belowMinimum]  a split liability limit below every limit the list offers (the state's list starts higher) takes the list's lowest, as a TNI standard replacing the intake's limit (personal auto, TNI, 2026-12-19); never a limit missing from the middle or above the top
+ * @property {boolean} [exactOnly]  the answer or an alias is an option exactly, else no option: never the one option beginning with or containing its words (GEICO PA's "No" is not the single "No, <reason>")
  * @property {string[]} [needs]  the rules (their `q`) whose answer on the same unit the page needs before it offers this one (GEICO's collision, rental and road service behind comprehensive): while one of them is being given again this waits, and when one doesn't take, the unit gets one needs-you item naming them all instead of a failure each
  * @property {boolean} [checkNumber]
  * @property {{ id: string, part: 'section' | 'limit' | 'question' }} [section]  a question of a coverage section the carrier declares (`sections`): of its open section, its limit (in the section and in the row once Done), which the section's Done (`verify: { closed }`) checks, or another question of that coverage (`question`: Progressive's reefer breakdown, which re-arms cargo's Done but isn't checked)
@@ -435,6 +436,7 @@
  * @property {string[]} [driverSteps]
  * @property {string} [vehicleList]
  * @property {string[]} [vehiclePages]
+ * @property {string[][]} [sharedEditPages]  groups of pages that show the same questions: an agent's edit on one protects the answer on the others, the first of each group is where the panel files it (scope.js editScope)
  * @property {string} [trailerList]
  * @property {string[]} [trailerPages]
  * @property {string} [trailerPage]
@@ -539,6 +541,7 @@
  * @property {string | null} onlyNote
  * @property {string | null} unofferedNote
  * @property {boolean} belowMinimum  the rule's belowMinimum, resolved
+ * @property {boolean} exactOnly  the rule's exactOnly
  * @property {string[] | null} needs  the rule `q`s whose answer on the same unit the page needs first (CarrierRule `needs`)
  * @property {string | null} fallback
  * @property {boolean} checkNumber
