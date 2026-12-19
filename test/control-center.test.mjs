@@ -72,6 +72,9 @@ test('every analytic runs on a warehouse, and its numbers match the rows the war
   const r = await runAnalytics(file, { timeZone: 'America/New_York' });
   assert.equal(r.ok, true);
   for (const name of Object.keys(ANALYTICS)) assert.equal(r.results[name].error, undefined, `${name}: ${r.results[name].error}`);
+  // The page offers each query for the duckdb command line too, whose 2.0 refuses the old `x -> …`
+  // lambda that the bundled library still takes.
+  for (const [name, a] of Object.entries(ANALYTICS)) assert.doesNotMatch(a.sql, /\w\s*->\s*\w/, `${name}: write a list comprehension, not an arrow lambda`);
   const overview = r.results.overview.rows[0];
   assert.equal(overview.quotes, 3, 'the test quote is left out');
   assert.equal(overview.test_runs, 1);

@@ -105,7 +105,7 @@ export const ANALYTICS = {
         (a.carrier_rules IS NOT NULL OR a.rules IS NOT NULL) AS has_fp,
         coalesce(a.carrier_rules, a.rules, q.version) AS rev,
         CASE WHEN q.version IS NOT NULL
-          THEN list_transform(string_split(q.version, '.'), x -> coalesce(try_cast(x AS INTEGER), 0))
+          THEN [coalesce(try_cast(x AS INTEGER), 0) FOR x IN string_split(q.version, '.')]
         END AS semver
       FROM answers a JOIN v_quotes q USING (session)
     ),
@@ -198,7 +198,7 @@ export const ANALYTICS = {
         (a.carrier_rules IS NOT NULL OR a.rules IS NOT NULL) AS has_fp,
         coalesce(a.carrier_rules, a.rules, q.version) AS rev,
         CASE WHEN q.version IS NOT NULL
-          THEN list_transform(string_split(q.version, '.'), x -> coalesce(try_cast(x AS INTEGER), 0))
+          THEN [coalesce(try_cast(x AS INTEGER), 0) FOR x IN string_split(q.version, '.')]
         END AS semver
       FROM answers a JOIN v_quotes q USING (session)
     ),
@@ -386,7 +386,7 @@ export const ANALYTICS = {
     FROM v_quotes q LEFT JOIN c USING (session)
     WHERE q.version IS NOT NULL
     GROUP BY 1
-    ORDER BY list_transform(string_split(q.version, '.'), x -> coalesce(try_cast(x AS INTEGER), 0)) DESC, first_day DESC, n DESC
+    ORDER BY [coalesce(try_cast(x AS INTEGER), 0) FOR x IN string_split(q.version, '.')] DESC, first_day DESC, n DESC
     LIMIT 12`,
   },
   sales: {
