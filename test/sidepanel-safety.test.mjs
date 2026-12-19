@@ -4775,7 +4775,7 @@ test('after an intake is loaded, a tab gives layouts only once it shows a new pa
   // Fills ready their tab once they went through (tested with autoFill below; fillPage the same).
   // (After the stale check: a fill whose intake changed meanwhile proves nothing for the new one;
   // nor does one whose page had moved on, which filled nothing.)
-  assert.equal((extractFunction('fillPage').match(/__raterKit\?\.fill\(p, o\), \[plan, options\]\);\s+\/\/[^\n]*\n\s+if \(staleFill\(ctx\)\) \{ noteStaleFill\(ctx\); return; \}\s+if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ notePageMoved\(ctx\); return; \}\s+\/\/[^\n]*\n\s+state\.layoutReadyTabs\.add\(tabId\);/g) ?? []).length, 1);
+  assert.equal((extractFunction('fillPage').match(/__raterKit\?\.fill\(p, o\), \[plan, options\]\);\s+\/\/[^\n]*\n\s+if \(staleFill\(ctx\)\) \{ noteStaleFill\(ctx\); return; \}\s+if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ notePageMoved\(ctx, !!results\.pageGone\); return; \}\s+\/\/[^\n]*\n\s+state\.layoutReadyTabs\.add\(tabId\);/g) ?? []).length, 1);
 });
 
 test('a queued capture is dropped for a later change on its page, which gets its reasons', async () => {
@@ -7188,7 +7188,7 @@ test('a fill whose page moved on before it began fills nothing, and only the age
   u.release([{ frameId: 0, result: { ...u.results[0].result, pageMoved: '/quote-B' } }]);
   await run;
   assert.deepEqual([u.seen.rendered, u.state.layoutReadyTabs.size, u.seen.problems.length], [0, 0, 1]);
-  assert.match(extractFunction('autoFill'), /if \(await pageMoved\(ctx\)\) \{ moved = true; notePageMoved\(ctx\); return; \}[\s\S]{0,700}expectPage: ctx\.page[\s\S]{0,800}if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ moved = true; notePageMoved\(ctx\); return; \}/);
+  assert.match(extractFunction('autoFill'), /if \(await pageMoved\(ctx\)\) \{ moved = true; notePageMoved\(ctx\); return; \}[\s\S]{0,700}expectPage: ctx\.page[\s\S]{0,800}if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ moved = true; notePageMoved\(ctx, !!results\.pageGone\); return; \}/);
   // autoFill too: once it is over, the page in front gets its stop card or its own fill.
   // (runPendingPage then runs from every end of a fill, whichever tab is in front: FLOW-07.)
   assert.match(extractFunction('autoFill'), /finally \{[\s\S]{0,1300}if \(moved && fillCurrent\(ctx\) && stopNoteFor\([^\n]*\) showStopPage\(\);\s+runPendingPage\(ctx\);\n[^\n]*\n\s+resumeHeldFill\(\);\n\s+\}/);
@@ -11086,6 +11086,52 @@ test('runKit and ensureRecorder fall back to the top frame when allFrames hangs,
   assert.deepEqual(noted, [[4, 'kit check'], [4, 'stop']]);
   assert.ok(kitTargets.some((x) => x.target.allFrames === true) && kitTargets.some((x) => Array.isArray(x.target.frameIds) && x.target.frameIds[0] === 0));
   assert.equal(stopBtn.disabled, true);
+});
+
+// W53-01 (2026-12-19): on AmWINS the agent clicked Open New Application while the start page's fill ran.
+// Chrome keeps the page it left frozen (back/forward cache), so the fill's call never returned: the
+// fill held the panel until the intake was closed, and the application was never filled. A call whose
+// top document was replaced ends as one whose page left; one whose page only changed its address
+// (the kit ends that fill itself) is left to come back.
+test('runKit ends a fill whose top document was replaced, never one whose document stayed', async () => {
+  const build = (docNow, urlNow) => {
+    const calls = [];
+    const answer = {};
+    const context = { state: { fillingFor: { run: 'r1', stopping: false } }, worldFor: () => 'ISOLATED', kitIn: () => 'k', kitBuild: { now: 'k' },
+      injectKit: async () => [], framesReady: async () => null, noteFrameTimeout() {}, Promise, Symbol, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 20)), clearTimeout,
+      chrome: {
+        scripting: { executeScript: ({ func, args }) => {
+          calls.push(args ? 'fill' : func === context.kitIn ? 'kit' : 'probe');
+          if (func === context.kitIn) return Promise.resolve([{ frameId: 0, documentId: 'old', result: 'k' }]);
+          if (args) return new Promise((resolve) => { answer.now = () => resolve([{ frameId: 0, documentId: 'old', result: { filled: [] } }]); }); // a frozen page's fill never answers
+          return Promise.resolve([{ frameId: 0, documentId: docNow() }]);
+        } },
+      } };
+    vm.runInNewContext(extractFunction('runKit'), context);
+    return { context, calls, answer };
+  };
+  // The agent's click opened the application: another document, another address.
+  let url = '/commerciallines';
+  const gone = build(() => 'new', () => url);
+  const p = gone.context.runKit(4, { id: 'amwins' }, () => 1, [[], { run: 'r1' }]);
+  await new Promise((r) => setTimeout(r, 40));
+  url = '/application/businessauto';
+  // (On the old code this call never settles: fail with that, not by hanging.)
+  const results = await Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('runKit never ended a fill whose page was replaced')), 3000))]);
+  assert.deepEqual(JSON.parse(JSON.stringify(results)), [{ frameId: 0, result: null }]);
+  assert.equal(results.pageGone, true);
+  // The same document at another address (a page that routes itself): the fill is not cut short.
+  let url2 = '/a';
+  const stays = build(() => 'old', () => url2);
+  let settled = false;
+  const stayed = stays.context.runKit(4, { id: 'amwins' }, () => 1, [[], { run: 'r1' }]).then((r) => { settled = true; return r; });
+  await new Promise((r) => setTimeout(r, 40));
+  url2 = '/b';
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(settled, false, 'a call whose document stayed is waited for');
+  assert.ok(stays.calls.includes('probe'), 'the tab was asked which document it holds');
+  stays.answer.now();
+  assert.deepEqual(JSON.parse(JSON.stringify(await stayed)), [{ frameId: 0, documentId: 'old', result: { filled: [] } }]);
 });
 
 // Review of #596: what runKit returns says when a frame was left out of the call, for the report.

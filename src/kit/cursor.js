@@ -107,6 +107,16 @@ export function stopRun(run) {
   return true;
 }
 
+// Fills this frame (fillDocument, below). A page left while its fill runs can be kept frozen (Chrome's
+// back/forward cache) and come back as it was on Back, its fill with it: it would go on writing, and
+// on AmWINS' start page open a second application (W53-01, reproduced in scripts/amwins-start-e2e.mjs).
+// So the fill stops as its page is put away, one still waiting its turn too.
+export async function fill(plan, options = {}) {
+  const putAway = (e) => { if (e.persisted) stop(options.run ?? null); };
+  window.addEventListener?.('pagehide', putAway);
+  try { return await fillDocument(plan, options); } finally { window.removeEventListener?.('pagehide', putAway); }
+}
+
 // Each report item's resolution, as the fill returns: the answer, how it was decided, why, and
 // what it needs, from its list and its own fields (src/resolution.js itemResolution). The panel
 // and the AI read it.
@@ -253,7 +263,7 @@ export function resolveItems(report, plan) {
  * @param {FillOptions} [options]
  * @returns {Promise<FillReport>}
  */
-export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [], keepMarks = false, doneActions = [], replaceChoices = false, visitedPages = [], advance = null, batch = false, doneSteps = [], stopPages = [], stopSteps = [], premiumPages = null, units = null, skipBy = null, takenBack = null, hold = false, confirmed = null, run = null, loadResultMs = LOAD_RESULT_MS, budgetMs = FILL_BUDGET_MS, deadline = null, filledBefore = [], expectPage = null, formUnit = null, givenBefore = {}, pager = null, restarted = false, openDownloadInPanel = false } = {}) {
+async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = [], keepMarks = false, doneActions = [], replaceChoices = false, visitedPages = [], advance = null, batch = false, doneSteps = [], stopPages = [], stopSteps = [], premiumPages = null, units = null, skipBy = null, takenBack = null, hold = false, confirmed = null, run = null, loadResultMs = LOAD_RESULT_MS, budgetMs = FILL_BUDGET_MS, deadline = null, filledBefore = [], expectPage = null, formUnit = null, givenBefore = {}, pager = null, restarted = false, openDownloadInPanel = false } = {}) {
   // A fill still running here as this one begins was left by a panel that went away (closed while it
   // ran, or reloaded): it stops as on Stop, and this one begins only once it has ended, so two fills
   // never run in one frame: its waits, drivers and cleanup (the hidden selectors, the fill's units)

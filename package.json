@@ -43,6 +43,7 @@
     "ai:score": "node scripts/ai-score.mjs server-data",
     "ai:cases": "node scripts/ai-cases.mjs server-data",
     "e2e:extension": "node scripts/extension-e2e.mjs",
+    "e2e:amwins-start": "node scripts/amwins-start-e2e.mjs",
     "pull": "node scripts/logs-pull.mjs",
     "daily": "node scripts/daily.mjs",
     "deploy:server": "node scripts/deploy-server.mjs",
