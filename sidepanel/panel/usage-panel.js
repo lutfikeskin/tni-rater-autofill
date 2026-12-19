@@ -102,6 +102,17 @@ async function uploadNow() {
   renderUsage();
 }
 
+// The agent's initials from a box (Settings → You, or the question a chosen PDF asks): upper case,
+// up to 6 characters, none when empty. Returns what was saved.
+async function saveInitials(value) {
+  const initials = value.trim().toUpperCase().slice(0, 6) || null;
+  await usage.saveSettings({ agent: initials });
+  // agent defaults: new initials, no active profile until one is picked again.
+  await initialsChanged(initials);
+  renderUsage();
+  return initials;
+}
+
 // What Settings' switches, boxes and usage buttons do (settings-view.jsx asks for them: sidepanel.js
 // passes these in its `act`). A box's value is its change event's, as before.
 function settingsActs() {
@@ -141,13 +152,7 @@ function settingsActs() {
     },
     serverToken: async (value) => { await usage.saveSettings({ serverToken: value.trim() }); uploadNow(); renderAiSettings(); },
     upload: () => uploadNow(),
-    agent: async (value) => {
-      const initials = value.trim().toUpperCase().slice(0, 6) || null;
-      await usage.saveSettings({ agent: initials });
-      // agent defaults: new initials, no active profile until one is picked again.
-      await initialsChanged(initials);
-      renderUsage();
-    },
+    agent: (value) => saveInitials(value),
     exportLog: async () => {
       const n = await usage.exportLog();
       state.usageNote = `Exported ${n} events to your Downloads.`;
@@ -265,4 +270,4 @@ function wireUsage() {
   setInterval(renderUsage, 5000);
 }
 
-export { problemSaid, renderUsage, settingsActs, setupItems, uploadNow, wireUsage };
+export { problemSaid, renderUsage, saveInitials, settingsActs, setupItems, uploadNow, wireUsage };

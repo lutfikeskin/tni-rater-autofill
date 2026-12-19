@@ -22,7 +22,7 @@ import { cancelLayouts, dropReports, holdLayouts, resetViews, stopFillFirst, vie
 import { stopRecording } from './dev-recording.js';
 import { ntlAnswerEdited, ntlCargoEdited, ntlNotesItem, ntlPrimaryEdited, reviewIntake } from './assistant.js';
 import { uploadNow } from './usage-panel.js';
-import { clientNote, keepPdf, workSaid } from './pdf-view.js';
+import { askInitials, clientNote, keepPdf, workSaid } from './pdf-view.js';
 import { quoteStarting, refreshDefaults, settingsDefaults } from './agent-defaults/store.js';
 import { settleQuoteEntries } from './quote-owner.js';
 
@@ -30,11 +30,15 @@ import { settleQuoteEntries } from './quote-owner.js';
 // Loading the intake PDF
 
 // `reset`: the same intake loaded again for a new quote (newQuote), not a file the agent chose.
-async function loadFile(file, { reset = false } = {}) {
+// `initialsAsked`: the agent has just been asked for their initials (giveInitials), which this load
+// was waiting for. A PDF the agent chose with no initials set (Settings, or the organization's policy)
+// asks for them first and loads once they are given: nothing of the panel changes before that.
+async function loadFile(file, { reset = false, initialsAsked = false } = {}) {
   $('load-error').hidden = true;
   if (!file || !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
     return showLoadError('That is not a PDF.');
   }
+  if (!reset && !initialsAsked && !(await usage.agentInitials())) return askInitials(file);
   let raw;
   let bytes;
   try {

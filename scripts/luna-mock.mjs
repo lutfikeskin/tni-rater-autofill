@@ -131,7 +131,7 @@ try {
   // Configure the synthetic profile before panel init can upload to the default usage server.
   await worker.evaluate(() => chrome.storage.local.set({ settings: { aiOn: true, aiAuto: true, lunaAuto: false,
     jevKey: 'synthetic-typesafe', aiKey: 'synthetic-legacy-openai', jevModel: 'jev-1.13.0',
-    autoFollowUps: false, autoPages: false, autoAdvance: true, checkBeforeContinue: false, serverUrl: '', serverToken: '' } }));
+    agent: 'LUNA', autoFollowUps: false, autoPages: false, autoAdvance: true, checkBeforeContinue: false, serverUrl: '', serverToken: '' } }));
   await panel.goto(`chrome-extension://${id}/sidepanel/sidepanel.html`);
   await panel.reload();
   const waitForPanel = async (fn, arg, { timeout = 30000, polling = 50 } = {}) => {

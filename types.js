@@ -1563,6 +1563,7 @@
  * @property {string | null} [fileConfirm]
  * @property {any} [fileConfirmFrom]
  * @property {any} [fileQuestion]
+ * @property {{ fileName: string, note: string | null } | null} [initialsAsk]  the initials question while a chosen PDF waits for them (askInitials), with a note when they were left empty
  * @property {any} [client]
  * @property {any} [clientNote]
  * @property {boolean} [newQuoteOff]

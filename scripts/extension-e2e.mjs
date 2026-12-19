@@ -144,8 +144,8 @@ console.log('ext id', id);
 // are off: the run presses Fill this page itself and waits for the panel's own Continue.
 await sw.evaluate(async ({ serverUrl, profile }) => {
   const { settings = {} } = await chrome.storage.local.get('settings');
-  // With a defaults run, the agent's initials and TNI defaults profile, as Settings would keep them.
-  await chrome.storage.local.set({ settings: { ...settings, serverUrl, aiOn: false, lunaNames: false, checkBeforeContinue: false, autoPages: false, ...(profile ? { agent: 'E2E' } : {}) }, ...(profile ? { agentDefaults: profile } : {}) });
+  // The agent's initials (the panel asks for them before it loads a PDF), and with a defaults run their TNI defaults profile, as Settings would keep them.
+  await chrome.storage.local.set({ settings: { ...settings, serverUrl, aiOn: false, lunaNames: false, checkBeforeContinue: false, autoPages: false, agent: 'E2E' }, ...(profile ? { agentDefaults: profile } : {}) });
 }, { serverUrl: usageUrl, profile: DEFAULTS ? PROFILE : null });
 console.log('usage server', usageUrl);
 const mock = await ctx.newPage();

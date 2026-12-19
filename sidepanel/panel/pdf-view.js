@@ -8,6 +8,7 @@ import * as usage from '../usage-log.js';
 import { inExtension } from './env.js';
 import { $, clearAgentKeys, FILLS_HELD_NOTE, holdFills, persistAiPending, releaseFills, state, store, clearKeptWork, forgetJournals } from './core.js';
 import { loadFile, logProfile, profileTimer } from './intake.js';
+import { saveInitials } from './usage-panel.js';
 import { render, showScreen } from './record.js';
 import { flushPendingTextChanges, pageOf, samePage } from './usage.js';
 import { cancelLayouts, dropReports, holdLayouts, renderSite, resetViews, stopFillFirst, stopPageIsOurs, viewOf } from './coordinator.js';
@@ -367,6 +368,51 @@ function askFile(what, text, yes, from = what === 'replace' ? 'replace' : what =
   $('file-confirm-no').focus();
 }
 
+// A PDF the agent chose while no initials are set (loadFile): the question asks for them, and the
+// PDF waits here, unread and with nothing of the panel changed, until they are given (giveInitials)
+// or the agent cancels. A newer PDF chosen meanwhile takes the place of the one waiting.
+/** @type {File | null} */
+let waitingFile = null;
+/** @type {Element | null} */
+let initialsReturn = null;
+/** @param {File} file */
+function askInitials(file) {
+  waitingFile = file;
+  if (!state.initialsAsk) initialsReturn = document.activeElement;
+  state.initialsAsk = { fileName: file.name, note: null };
+  flushSync(render);
+  $('initials-box').focus();
+}
+
+// Save and load: the initials are kept as Settings keeps them (saveInitials), then the PDF that
+// waited loads without being chosen again. Left empty, the question stays with a note.
+/** @param {string} value */
+async function giveInitials(value) {
+  if (!waitingFile) return;
+  if (!value.trim()) {
+    state.initialsAsk = { fileName: waitingFile.name, note: 'Type your initials to load your PDF.' };
+    $('initials-box').focus();
+    return;
+  }
+  const file = waitingFile;
+  await saveInitials(value);
+  waitingFile = null;
+  state.initialsAsk = null;
+  flushSync(render);
+  if (initialsReturn instanceof HTMLElement && initialsReturn.isConnected) initialsReturn.focus();
+  initialsReturn = null;
+  await loadFile(file, { initialsAsked: true });
+}
+
+// Cancel, Escape, or a click outside: the PDF is forgotten and focus goes back where it was.
+function cancelInitials() {
+  waitingFile = null;
+  state.initialsAsk = null;
+  flushSync(render);
+  if (initialsReturn instanceof HTMLElement && initialsReturn.isConnected) initialsReturn.focus();
+  initialsReturn = null;
+}
+
 // New quote with this intake (the restart button by the client's name): the agent quotes the same
 // client on another carrier, or again on this one, and this quote's work must not carry over to it
 // (a report "from the fill at 10:12" on a page the new quote reaches in the same tab, a vehicle taken
@@ -496,4 +542,4 @@ async function clearClient() {
   }
 }
 
-export { PDF_FOCUS_ZOOM, PDF_ZOOMS, askFile, clearClient, clientNote, closeDetails, closePdf, drawPdf, keepPdf, newQuote, noteStep, openDetails, openPdf, openPdfInTab, pdfAvailable, pdfPage, pdfPageSaid, pdfPan, pdfZoom, workSaid };
+export { PDF_FOCUS_ZOOM, PDF_ZOOMS, askFile, askInitials, cancelInitials, giveInitials, clearClient, clientNote, closeDetails, closePdf, drawPdf, keepPdf, newQuote, noteStep, openDetails, openPdf, openPdfInTab, pdfAvailable, pdfPage, pdfPageSaid, pdfPan, pdfZoom, workSaid };
