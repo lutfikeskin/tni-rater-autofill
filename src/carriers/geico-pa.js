@@ -1160,6 +1160,8 @@ function quoteSummaryRules() {
     {
       concept: 'coverage.liability', steps: [QUOTE_SUMMARY], label: '^Bodily Injury Liability\\b', control: 'select',
       name: 'Bodily Injury Liability (BI)', replace: true,
+      // W53-11 (TNI, 2026-12-19): a split limit below every one the state's list offers (MI, TX, GA) takes the list's lowest, shown as a standard replacing the intake's limit.
+      tni: 'general-pa.liability-below-minimum', belowMinimum: (r) => parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'split',
       kind: (r) => (parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'state-min' ? 'pick-not' : 'choice'),
       source: (r) => {
         const k = parseSplitLiability(r?.coverage?.liabilityLimit).kind;
@@ -1181,6 +1183,8 @@ function quoteSummaryRules() {
     {
       concept: 'coverage.liability', steps: [QUOTE_SUMMARY], label: '^Property Damage Liability\\b', control: 'select',
       name: 'Property Damage Liability (PD)', replace: true,
+      // W53-11 (TNI, 2026-12-19): a split limit below every one the state's list offers (MI, TX, GA) takes the list's lowest, shown as a standard replacing the intake's limit.
+      tni: 'general-pa.liability-below-minimum', belowMinimum: (r) => parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'split',
       kind: (r) => (parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'state-min' ? 'pick-not' : 'choice'),
       source: (r) => {
         const k = parseSplitLiability(r?.coverage?.liabilityLimit).kind;

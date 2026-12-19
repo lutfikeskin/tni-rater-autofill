@@ -1340,6 +1340,11 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
           // cursor stays here, and the choice is tried again once the cursor is below it.
           cursor();
           thisRound.retry = true;
+        } else if (step.belowMinimum && result.code === 'option.no-match' && takeLowestLimit(step, result.options ?? [])) {
+          // A split limit below every limit the list offers (the state's list starts higher): the
+          // list's lowest is TNI's standard in its place (2026-12-19, W53-11), tried next round.
+          cursor();
+          thisRound.retry = true;
         } else if (step.unofferedNote && result.code === 'option.no-match') {
           // A list without the answer, which no helper shows later (GEICO's Basic PIP without
           // $2,500): the agent's alone at once, so a `whenClear` helper (Print) waits for it.
@@ -1956,6 +1961,26 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
       any = true;
     }
     return any;
+  }
+
+  // A split liability limit (25/50/25) below every limit its list offers (`belowMinimum`; MI, TX and
+  // GA start higher, W53-11): the list's lowest limit becomes the step's answer, a TNI standard
+  // replacing the intake's limit and named in the report. Only a limit whose every figure is at most
+  // the offered one's, and below it in one, for every offered limit of the same shape: one missing
+  // from the middle or above the top, None, and a CSL when a split was asked, never qualify. Once a step.
+  function takeLowestLimit(step, texts) {
+    const planStep = plan.find((s) => s.id === step.id);
+    if (!planStep || state.substituted.has(planStep.id)) return false;
+    const figures = (text) => (String(text).match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => parseFloat(n.replace(/,/g, '')));
+    const want = figures(planStep.value);
+    if (want.length < 1) return false;
+    const offered = texts.map((t) => ({ text: oneLine(t), n: figures(t) })).filter((o) => o.n.length === want.length);
+    if (!offered.length || !offered.every((o) => want.every((w, i) => w <= o.n[i]) && want.some((w, i) => w < o.n[i]))) return false;
+    const sum = (n) => n.reduce((a, b) => a + b, 0);
+    const lowest = offered.reduce((a, b) => (sum(b.n) < sum(a.n) ? b : a));
+    state.substituted.set(planStep.id, `The state's list doesn't offer the intake's limit "${planStep.value}" and starts higher, below every limit it has: TNI standard (2026-12-19) takes the state's minimum, "${lowest.text}".`);
+    Object.assign(planStep, { value: lowest.text, standard: true, source: 'standard' });
+    return true;
   }
 
   // A helper's own pages, and its own steps of a one-address application (`steps`: GEICO's

@@ -702,6 +702,10 @@ function additionalDetailsRules() {
   ];
 }
 
+// TNI, 2026-12-19 (W53-11): only a split limit (25/50/25) can be below the state's minimum; a CSL,
+// None, State Minimum or an unreadable limit never is.
+const belowStateMinimum = (/** @type {ClientRecord} */ r) => parseSplitLiability(r?.coverage?.liabilityLimit).kind === 'split';
+
 /** @param {number} i @returns {CarrierRule[]} */
 function coverageVehicleRules(i) {
   const p = `#CoveragesAA_Vehicles_List_${i}_Embedded_Questions_List_`;
@@ -740,6 +744,9 @@ function coverageVehicleRules(i) {
     {
       concept: 'coverage.liability', steps: ['Coverages'], selector: `select${p}BIPD`, name: `Vehicle ${i + 1}: BI/PD liability limit`,
       kind: (r) => (/^state minimum/i.test(r?.coverage?.liabilityLimit ?? '') ? 'pick-not' : 'choice'),
+      // W53-11 (TNI, 2026-12-19): a split limit below every one the state's list offers (25/50/25 in
+      // MI, TX, GA) takes the list's lowest, shown as a standard replacing the intake's limit.
+      tni: 'general-pa.liability-below-minimum', belowMinimum: belowStateMinimum,
       replace: true,
       ignore: missing,
       source: (r) => (r?.coverage?.liabilityLimit ? 'derived' : 'fact'),
@@ -813,6 +820,16 @@ function coveragesAndPortfolioRules() {
       value: () => 'Pay With EFT',
       choiceAliases: ['Pay With EFT From Checking', 'Pay With EFTFrom Checking'],
     },
+    // Email/Print's menu (PrintAA; no step of its own): the documents are TNI's standard, the
+    // insurance quote with all bill plans (TNI, 2026-12-19, W52-07; 3 of 3 quotes, 7 of 7 before).
+    // Only the choice is made: Print, Send and Email stay the agent's clicks. Where the menu doesn't
+    // offer it, the agent picks (unofferedNote).
+    { concept: 'quote.print', field: 'PrintAA.PrintMenuSelect', tni: 'progressive-pa.print', source: 'standard', name: 'Print menu documents (standard: insurance quote with all bill plans)',
+      kind: 'choice', value: () => 'Insurance quote (with all bill plans)',
+      unofferedNote: 'The print menu doesn\'t offer "Insurance quote (with all bill plans)": pick the documents yourself.' },
+    // The mailing address of that menu has one option, the page's own (Agency default; W53-10, 3
+    // quotes): kept as the page has it, never a question left required.
+    { concept: 'quote.print', field: 'PrintAA.AlternateAddress', name: 'Print mailing address (the page\'s own: Agency default)', ignore: true },
     { concept: 'quote.print', steps: ['Portfolio'], selector: '[id^="Portfolio_"]', name: 'Portfolio print/selection checkboxes (agent decides)', kind: 'bool', ignore: true, every: true },
   ];
 }

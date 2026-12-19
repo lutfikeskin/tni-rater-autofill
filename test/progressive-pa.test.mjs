@@ -486,6 +486,42 @@ test('Household Members: LicenseState replaces garaging-state default; unlicense
   }
 });
 
+// W53-11 (TNI, 2026-12-19): the BI/PD limit of a split intake limit takes the state's lowest limit when it is
+// below every offered one (the engine's `belowMinimum`, tested in pagekit.test.mjs); UM/UIM is not extended.
+test('Progressive PA BI/PD limit: only a split limit asks for the state\'s minimum when below every offered one (W53-11)', () => {
+  const bipd = (limit) => {
+    const rec = baseRecord();
+    rec.coverage.liabilityLimit = limit;
+    /** @type {any[]} */
+    const steps = buildPlan(rec, progressivePa, {});
+    return steps.find((s) => s.selector === 'select#CoveragesAA_Vehicles_List_0_Embedded_Questions_List_BIPD' && !s.ignore);
+  };
+  const split = bipd('25/50/25');
+  assert.deepEqual([split.belowMinimum, split.value, split.source, split.tni], [true, '25/50/25', 'derived', 'general-pa.liability-below-minimum']);
+  for (const limit of ['300 CSL', 'State Minimum or less', 'None', 'Other', null]) assert.equal(bipd(limit).belowMinimum, false, String(limit));
+  const rec = baseRecord();
+  rec.coverage.liabilityLimit = '25/50/25';
+  /** @type {any[]} */
+  const steps = buildPlan(rec, progressivePa, {});
+  const um = steps.filter((s) => /_(UMUIM|UMBI|UM|UIM|UMPD|MEDPAY)$/.test(s.selector ?? '') || /UMUIMPD/.test(s.selector ?? ''));
+  assert.ok(um.length && um.every((s) => !s.belowMinimum), 'UM/UIM and the rest keep today\'s behavior');
+});
+
+// W52-07 (TNI, 2026-12-19) and W53-10: Email/Print's menu takes the insurance quote with all bill plans;
+// its mailing address, which has one option (Agency default), is the page's own and never a required question.
+test('Progressive PA print menu: the insurance quote with all bill plans is TNI\'s standard; the mailing address is left as the page has it', () => {
+  /** @type {any[]} */
+  const plan = buildPlan(baseRecord(), progressivePa, {});
+  const menu = plan.find((s) => s.field === 'PrintAA.PrintMenuSelect');
+  assert.deepEqual([menu.value, menu.source, menu.standard, menu.tni, menu.kind, menu.steps], ['Insurance quote (with all bill plans)', 'standard', true, 'progressive-pa.print', 'choice', null]);
+  assert.match(menu.unofferedNote, /pick the documents yourself/);
+  const mail = plan.find((s) => s.field === 'PrintAA.AlternateAddress');
+  assert.deepEqual([mail.ignore, mail.value], [true, null]);
+  // Only the two print-menu questions: nothing here clicks Print, Send or Email.
+  assert.deepEqual(plan.filter((s) => /^PrintAA\./.test(s.field ?? '')).map((s) => s.field).sort(), ['PrintAA.AlternateAddress', 'PrintAA.PrintMenuSelect']);
+  assert.ok(plan.filter((s) => s.kind === 'action').every((s) => !/print|send|email/i.test(s.text ?? '') || s.baseAction === 'emailPrint'), 'no new print, send or email click');
+});
+
 test('Coverages: UMUIM/UMBI/UM/UIM use replace: lower capped to requested BI (and pick-not for State Minimum), never raising or turning None into coverage', () => {
   const rec = baseRecord();
   rec.coverage.liabilityLimit = '25/50/25';
