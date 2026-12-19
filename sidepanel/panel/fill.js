@@ -77,7 +77,7 @@ const kitBuild = { now: /** @type {string | null} */ (null) };
  * @param {(...args: A) => R} func  run in each frame, once the kit is in it
  * @param {[...A]} [args]
  * @param {number[]} [frameIds]
- * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean }>}
+ * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean, pageGone?: boolean }>}
  */
 // The kit is injected by one executeScript and called by a second, so a tab that navigated between
 // the two has none: every call of the panel's is optional (`globalThis.__raterKit?.name(...)`), and a
@@ -141,6 +141,7 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
   let results;
   if (active && typeof setTimeout === 'function') {
     const STOP_ABORT = Symbol('stop-abort');
+    const PAGE_GONE = Symbol('page-gone');
     let graceTimer;
     const stopRace = new Promise((resolve) => {
       const arm = () => { if (!graceTimer) graceTimer = setTimeout(() => resolve(STOP_ABORT), 3000); };
@@ -150,8 +151,40 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
         active.onStop = () => { prev?.(); arm(); };
       }
     });
-    const out = await Promise.race([exec, stopRace]);
-    clearTimeout(graceTimer);
+    // The fill's document replaced by another (the agent clicked Open New Application mid-fill, W53-01):
+    // Chrome keeps the old document frozen (back/forward cache) and its call never returns, which held
+    // the fill, and the next page's with it, until Stop. Watched by the top document's id, so a page
+    // that changes its address without a new document (the kit ends that fill itself) is left alone.
+    const topDoc = held.find((r) => r.frameId === 0)?.documentId;
+    let goneTimer;
+    let watchTimer;
+    let watching = true;
+    const pageGone = new Promise((resolve) => {
+      if (!topDoc) return;
+      const gone = () => { if (watching) goneTimer = setTimeout(() => resolve(PAGE_GONE), 1000); };
+      const look = async () => {
+        try {
+          // The document the tab holds now, asked of it at once (a page still loading answers too).
+          const now = await timed(chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, injectImmediately: true, func: () => 1 }), 2000);
+          const id = now?.[0]?.documentId;
+          if (id && id !== topDoc) { gone(); return; }
+        } catch (e) {
+          // The tab is gone: so is the call's page.
+          if (/No tab with id/i.test(String(e?.message))) { gone(); return; }
+        }
+        if (watching) watchTimer = setTimeout(look, 500);
+      };
+      watchTimer = setTimeout(look, 500);
+    });
+    let out;
+    try { out = await Promise.race([exec, stopRace, pageGone]); } finally { watching = false; clearTimeout(watchTimer); clearTimeout(goneTimer); clearTimeout(graceTimer); }
+    if (out === PAGE_GONE) {
+      // The old page's call is left to end by itself, if its document ever comes back; the kit checks
+      // the page it is for as each round starts, so it writes nothing into the new one. No report of
+      // what it did: the frame answers nothing, as one whose page left (fillPage, autoFill).
+      exec.catch(() => {});
+      return Object.assign([{ frameId: 0, result: null }], { pageGone: true });
+    }
     if (out === STOP_ABORT) {
       // The call is left to end by itself. What the page's fill put in never reaches the panel, so
       // no report is made up in its place: the fill ends as one that failed, said and logged as a
@@ -360,7 +393,7 @@ async function fillPage({ auto = false, confirmed = null, continuing = false, re
     // The intake changed meanwhile: the page holds the earlier one's answers (fillContext). What the
     // fill wrote is logged as a stale fill's, not as a fill (W53-09).
     if (staleFill(ctx)) { noteStaleFill(ctx, { results, started, plan }); return; }
-    if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { notePageMoved(ctx); return; }
+    if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { notePageMoved(ctx, !!results.pageGone); return; }
     // Filled with this intake (and the fill went through): this tab's layouts may be taken.
     state.layoutReadyTabs.add(tabId);
     // And its quote is this intake's (the agent's Fill this page on another intake's quote too).

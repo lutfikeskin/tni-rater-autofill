@@ -434,6 +434,7 @@
  * @property {string[]} [driverSteps]
  * @property {string} [vehicleList]
  * @property {string[]} [vehiclePages]
+ * @property {string[][]} [sharedEditPages]  groups of pages that show the same questions: an agent's edit on one protects the answer on the others, the first of each group is where the panel files it (scope.js editScope)
  * @property {string} [trailerList]
  * @property {string[]} [trailerPages]
  * @property {string} [trailerPage]

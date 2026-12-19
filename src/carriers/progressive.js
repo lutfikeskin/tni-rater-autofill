@@ -576,6 +576,14 @@ const vehicleTypeNote = (r, a) => {
 
 // A page's questions (its pageName): each question is looked for on its own page only, so "City" on
 // Business Owner Info and on NoHit are two questions, and a page's label rules stay on it.
+// Pages that show the same questions: the rules of each are declared once for all of them
+// (onPage below), and an agent's edit of a question on one protects it on the others (carrier
+// `sharedEditPages`; W53-02: the agent set "currently insured with Progressive" to No on Business
+// Owner Info and the business type popup filled Yes 45 s later). NoHit isn't one: its owner
+// boxes are their own questions (NoHitCredit.*).
+const BUSINESS_PAGES = ['BusinessOwnerInfo', 'BECAPopup'];
+const VEHICLE_PAGES = ['AddVehicle', 'MostCommonVehicles'];
+
 /** @param {string | string[]} page @param {CarrierRule[]} rules @returns {CarrierRule[]} */
 const onPage = (page, rules) => rules.map((rule) => ({ page, ...rule }));
 
@@ -781,6 +789,7 @@ export const progressive = {
   finishedSaid: 'Print, Email, Fax was clicked',
   // The pages about one vehicle, repeated for each (their Continue is per vehicle).
   vehiclePages: ['MostCommonVehicles', 'AddVehicle'],
+  sharedEditPages: [BUSINESS_PAGES, VEHICLE_PAGES],
   // Rates draws three units' coverage columns at a time (FL live run, 2026-10-28: four vehicles and
   // a trailer, "1-3" and "4-5" with an arrow; the shown group's button is disabled, in a
   // disabled-action wrapper): the fill presses each other group to answer every vehicle's and
@@ -868,7 +877,7 @@ export const progressive = {
   rules: [
     ...SAFE_LABEL_RULES,
     // --- Named Insured and Business Overview (pageName=BusinessOwnerInfo) ---------------------
-    ...onPage(['BusinessOwnerInfo', 'BECAPopup'], [
+    ...onPage(BUSINESS_PAGES, [
       { concept: 'quote.agency', q: '18F', field: 'AgencyInfo.AgencyCodeAgent', ask: 'Agent Code', name: 'Agent code (preserve prefilled value)', ignore: true },
       { concept: 'quote.effective-date', q: '194', field: 'PolicyInput.EffectiveDate', ask: 'When should this Progressive Commercial Auto policy start?', name: 'Policy start date (preserve prefilled value)', ignore: true },
       { concept: 'prior.same-carrier', tni: 'progressive.insured-with-progressive', q: '198', source: insuredWithProgressiveSource, field: 'AccountInput.PGRInsuredIndicator', ask: 'Is the customer currently insured with Progressive Commercial Auto?', name: 'Currently insured with Progressive Commercial Auto', kind: 'bool', value: insuredWithProgressive, note: insuredWithProgressiveNote },
@@ -1086,7 +1095,7 @@ export const progressive = {
     ]),
 
     // --- Add vehicle (AddVehicle) ----------------------------------------------------------------
-    ...onPage(['AddVehicle', 'MostCommonVehicles'], [
+    ...onPage(VEHICLE_PAGES, [
       { concept: 'quote.unit-entry', q: '2B00', ask: 'Add Vehicle By', name: 'Vehicle entry method (agent chooses VIN)', ignore: true },
       // GVW: the VIN lookup's choice, kept as it is; when the lookup left it empty, the list's first
       // option (TNI, 2026-11-04, FL live recording: a 2023 International box truck's lookup left it
