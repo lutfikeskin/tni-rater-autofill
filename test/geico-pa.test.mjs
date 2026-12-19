@@ -288,6 +288,7 @@ test('Current Insurance maps status, provider aliases + Not Listed standard (D8)
   // with a note, and the fill never picks a reason. Insured clients carry no such note.
   const noStep = byField(up, 'Current Insurance', 'GiveCurrentAutoInsuranceStatus');
   assert.match(noStep.unofferedNote, /no plain "No".*pick the reason/);
+  assert.equal(noStep.exactOnly, true, 'never the one "No, <reason>" a list holds');
   assert.equal(byField(buildPlan(baseRecord(), geicoPa, {}), 'Current Insurance', 'GiveCurrentAutoInsuranceStatus').unofferedNote, null);
 
   const deployed = baseRecord();

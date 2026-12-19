@@ -3854,13 +3854,18 @@ test('GEICO PA currently insured: No with only "No, <reason>" options is the age
   const uninsured = { priorInsurance: [{ currentlyInsured: false, carrier: null, limit: null, insuredFor: null, expiration: null }], notes: { text: null } };
   const note = rule.unofferedNote(uninsured);
   assert.ok(note);
-  const step = { id: 'ins', selector: '#ins', path: 'priorInsurance[0].currentlyInsured', name: 'Do you currently have auto insurance?', kind: 'choice', value: 'No', unofferedNote: note };
+  const step = { id: 'ins', selector: '#ins', path: 'priorInsurance[0].currentlyInsured', name: 'Do you currently have auto insurance?', kind: 'choice', value: 'No', unofferedNote: note, exactOnly: rule.exactOnly };
   const h = harness();
   const select = choiceSelect(h, 'ins', ['Yes', 'No, I haven\'t needed insurance', 'No, I was deployed (Military/Government)']);
   const report = await h.kit.fill([step], { maxRounds: 3 });
   assert.equal(select.value, '', 'no reason is picked');
   assert.deepEqual([report.failed.length, report.filled.length], [0, 0]);
   assert.deepEqual(plain(report.noData.map((x) => [x.note, x.manualOnly])), [[note, true]]);
+  // Even a list with a single "No, <reason>" never has its one reason picked for the agent.
+  const single = harness();
+  const one = choiceSelect(single, 'ins', ['Yes', 'No, I haven\'t needed insurance']);
+  const rep1 = await single.kit.fill([step], { maxRounds: 3 });
+  assert.deepEqual([one.value, rep1.filled.length, rep1.failed.length, rep1.noData.length], ['', 0, 0, 1]);
   const plainNo = harness();
   const withNo = choiceSelect(plainNo, 'ins', ['Yes', 'No, I haven\'t needed insurance', 'No']);
   assert.equal((await plainNo.kit.fill([step], { maxRounds: 3 })).filled.length, 1);
