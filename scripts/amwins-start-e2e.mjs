@@ -5,7 +5,8 @@
 // npm run package) runs in Chromium with its back/forward cache ON, as Chrome has it: the page the
 // agent left is then kept frozen, and the fill's executeScript call on it never returns. The run
 // passes only when the application (/application/businessauto) fills by itself and no fill_error
-// is logged. It needs no replay server: the mock pages are served from this repository.
+// is logged, and, gone Back to the start page, the fill that was frozen there doesn't go on: it would
+// open a second application. It needs no replay server: the mock pages are served from this repository.
 //
 //   npm run package && node scripts/amwins-start-e2e.mjs
 
@@ -37,7 +38,9 @@ const filesUrl = `http://127.0.0.1:${files.address().port}`;
 const START = `<!doctype html><title>Commercial Lines (mock)</title><h1>Commercial Lines</h1>
 <label for="rs">Select a risk state</label><select id="rs"><option value="">Select</option>${['Illinois', 'Texas', 'Florida'].map((s) => `<option>${s}</option>`).join('')}</select>
 <button id="open" disabled onclick="location.href='${APP}'">Open New Application</button><div id="busy"></div>
-<script>document.getElementById('rs').addEventListener('change', () => { const t = setInterval(() => { document.getElementById('busy').replaceChildren(document.createElement('i')); }, 40); setTimeout(() => clearInterval(t), 4000); });</script>`;
+<script>document.getElementById('open').addEventListener('click', () => sessionStorage.setItem('opened', Number(sessionStorage.getItem('opened') ?? 0) + 1));
+addEventListener('pageshow', (e) => { if (e.persisted) { sessionStorage.setItem('restored', '1'); document.getElementById('open').disabled = false; } });
+document.getElementById('rs').addEventListener('change', () => { const t = setInterval(() => { document.getElementById('busy').replaceChildren(document.createElement('i')); }, 40); setTimeout(() => clearInterval(t), 4000); });</script>`;
 
 const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'rater-ext-')), {
   channel: 'chromium', headless: true,
@@ -87,9 +90,16 @@ if (filled == null) console.log('panel:', (await panel.evaluate(() => document.b
 const events = fs.existsSync(path.join(usageDir, 'events'))
   ? fs.readdirSync(path.join(usageDir, 'events')).flatMap((f) => fs.readFileSync(path.join(usageDir, 'events', f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))) : [];
 const errors = events.filter((e) => e.type === 'fill_error').map((e) => e.error);
+// Back to the start page, with the panel closed so that no new fill starts there: the frozen page
+// comes back as it was, its fill with it.
+await panel.close();
+await mock.goBack({ waitUntil: 'commit' });
+await mock.waitForTimeout(8000);
+const back = await mock.evaluate(() => ({ page: location.pathname, restored: sessionStorage.getItem('restored') === '1', opened: Number(sessionStorage.getItem('opened')) }));
+const stayed = back.page === '/commerciallines' && back.restored && back.opened === 1;
 await ctx.close(); usageServer.close(); files.close();
 fs.rmSync(usageDir, { recursive: true, force: true });
-const ok = filled != null && !errors.length;
-console.log(ok ? `OK: the application filled by itself ${(filled / 1000).toFixed(1)} s after the agent's click; no fill_error logged.`
-  : `FAILED: the application ${filled == null ? 'was not filled within 45 s of the agent\'s click' : 'filled'}; fill_error: ${JSON.stringify(errors)}`);
+const ok = filled != null && !errors.length && stayed;
+console.log(ok ? `OK: the application filled by itself ${(filled / 1000).toFixed(1)} s after the agent's click; no fill_error logged; Back opened no second application.`
+  : `FAILED: the application ${filled == null ? 'was not filled within 45 s of the agent\'s click' : 'filled'}; fill_error: ${JSON.stringify(errors)}; after Back: ${JSON.stringify(back)}`);
 process.exit(ok ? 0 : 1);
