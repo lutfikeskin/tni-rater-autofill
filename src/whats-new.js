@@ -8,6 +8,13 @@
 
 /** @type {Record<string, string[]>} version (x.y.z) -> its lines, in the order said */
 const WHATS_NEW = {
+  '0.9.51': [
+    'AmWINS fills after Open New Application again: no need to reload the PDF.',
+    'An answer you changed stays changed when Progressive opens its popup.',
+    'The panel asks for your initials before your first PDF loads.',
+    "Personal Auto: a limit your state doesn't offer takes the state's lowest.",
+    'GEICO: blank years in business fills Less than 1. Check it with the client.',
+  ],
   '0.9.50': [
     "A board lists this client's rater tabs; Open all raters opens each rater.",
     'AI quote warnings check only answers the panel or you put in: fewer false ones.',
