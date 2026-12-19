@@ -16,7 +16,10 @@
 // holds every version's fingerprint and fails until SCHEMA_VERSION is raised and the new version's
 // added, so an extension that sends the new fields waits for a server that keeps them.
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
+
+const FILL_RUN_FIELDS = ['run', 'rules', 'carrierRules', 'settings', 'step', 'overwrite', 'auto', 'background', 'hiddenMs', 'retried', 'ambiguousContinue', 'waits', 'ms', 'fields', 'rounds', 'filled', 'kept', 'noData', 'failed', 'leftRequired', 'unknown', 'clicked', 'blockers', 'blockerList', 'advanced', 'pageChanged', 'reworded', 'renamed', 'timeline'];
+const FILL_FIELD_FIELDS = ['run', 'step', 'result', 'q', 'key', 'label', 'path', 'controlKind', 'shown', 'code', 'reason', 'options', 'timing', 'how', 'concept', 'tni', 'source', 'standard', 'manualOnly', 'review', 'edited'];
 
 // Event type -> fields kept. Anything else in an event is dropped (and named in `dropped`).
 // install: a random id for one copy of the extension on one computer (with seq: gaps show loss).
@@ -56,13 +59,18 @@ export const EVENT_FIELDS = {
   // hidden meanwhile (Chrome slows a hidden tab's timers).
   // waits: the fill's waits by what they were for, counts and ms only (FillRunWaits in types.js; REC-09).
   // ambiguousContinue: another separate button read as the Continue pressed (counts and flags, never words; AmbiguousContinue in types.js).
-  fill_run: ['run', 'rules', 'carrierRules', 'settings', 'step', 'overwrite', 'auto', 'background', 'hiddenMs', 'retried', 'ambiguousContinue', 'waits', 'ms', 'fields', 'rounds', 'filled', 'kept', 'noData', 'failed', 'leftRequired', 'unknown', 'clicked', 'blockers', 'blockerList', 'advanced', 'pageChanged', 'reworded', 'renamed', 'timeline'],
+  fill_run: FILL_RUN_FIELDS,
   // how: what found the field (field = data-model name, text, option, selector, label, name).
   // source: where the answer comes from (plan.js; the server's FIELD_SOURCES); standard, manualOnly,
   // review: a TNI standard, the agent's only, a review-mode answer the agent confirms.
   // concept, tni: what the answer's rule means (its concept, its TNI rulebook entry): stable across quotes.
   // edited: the answer read a value the agent set or corrected in the panel.
-  fill_field: ['run', 'step', 'result', 'q', 'key', 'label', 'path', 'controlKind', 'shown', 'code', 'reason', 'options', 'timing', 'how', 'concept', 'tni', 'source', 'standard', 'manualOnly', 'review', 'edited'],
+  fill_field: FILL_FIELD_FIELDS,
+  // A fill an intake edit made stale after it wrote the page (W53-09): what it wrote, under its own
+  // types so no report that counts fills (fill_run, fill_field) counts it. Same fields as theirs; the
+  // run is the one its fill_error ("stale: intake changed during the fill") names.
+  fill_stale_run: FILL_RUN_FIELDS,
+  fill_stale_field: FILL_FIELD_FIELDS,
   // A button the agent clicked themselves: its text (60 characters), and the step on screen.
   agent_click: ['text', 'step'],
   // The agent dismissed a "needs you" item (×): the question, and why it needed them.

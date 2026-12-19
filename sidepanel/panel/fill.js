@@ -357,8 +357,9 @@ async function fillPage({ auto = false, confirmed = null, continuing = false, re
     const editedOnPage = !!auto && hasAgentPageEdit(tabMaps(tabId), ctx.page, carrier, tabStep(carrier, tabId), { active: ctx.active });
     const options = fillOptions(carrier, { overwrite, skip: fillSkip(tabMaps(tabId).agentKeys, ctx.scope, ctx.page, carrier), ...(skipBy ? { skipBy } : {}), ...(confirmed ? { confirmed } : {}), run: ctx.run, expectPage: ctx.page }, ctx.settings.autoAdvance && !editedOnPage, ctx.active, ctx.unitsListed, ctx);
     const results = await runKit(tabId, carrier, (p, o) => globalThis.__raterKit?.fill(p, o), [plan, options]);
-    // The intake changed meanwhile: the page holds the earlier one's answers (fillContext).
-    if (staleFill(ctx)) { noteStaleFill(ctx); return; }
+    // The intake changed meanwhile: the page holds the earlier one's answers (fillContext). What the
+    // fill wrote is logged as a stale fill's, not as a fill (W53-09).
+    if (staleFill(ctx)) { noteStaleFill(ctx, { frames: results.map((r) => r.result).filter(Boolean), results, started, plan }); return; }
     if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { notePageMoved(ctx); return; }
     // Filled with this intake (and the fill went through): this tab's layouts may be taken.
     state.layoutReadyTabs.add(tabId);

@@ -9,7 +9,7 @@ import { advanceFor } from '../../src/units.js';
 import { quoteProgress, ratersFor, ratersSaid, stopScreen } from '../../src/carriers.js';
 import { productOf } from '../../src/products.js';
 import { quotedCarrierPolicy } from '../../src/util.js';
-import { fillEvents, loggedTimeline, redactor, sha256Hex, knownStep } from '../../src/usage.js';
+import { fillEvents, staleFillEvents, loggedTimeline, redactor, sha256Hex, knownStep } from '../../src/usage.js';
 import { stateCode, stateMismatch } from '../../src/quote-state.js';
 import { notePremium, premiumHere } from '../../src/premium.js';
 import { isStandard } from '../../src/resolution.js';
@@ -192,8 +192,11 @@ function fillContext({ tabId, carrier, page, tabUrl, auto = false, overwrite = f
 }
 // A correction (the same intake, a later revision): the fill went on with the answers it started
 // with, so the page was filled from the intake as it was before the correction.
-function noteStaleFill(ctx) {
+// `wrote`: the kit's reports of a fill that got as far as writing the page (fill.js), logged as what
+// that stale fill wrote (staleFillEvents, W53-09); a fill stale before the kit began wrote nothing.
+function noteStaleFill(ctx, wrote = null) {
   logFillError(ctx, 'stale: intake changed during the fill');
+  if (wrote) logStaleFill(ctx, wrote);
   fillProblem(ctx, state.intake === ctx.intake
     ? 'You corrected the intake during the fill: this page may hold answers from before the correction. Check it, then fill again.'
     : 'The intake changed during the fill: the page may hold earlier answers. Check it, then fill again.');
@@ -394,6 +397,17 @@ function logFill(ctx, frames, results, started, plan = null) {
     keptLogged: state.keptLogged.seen, plan,
   }));
   noteFillPremium(ctx, frames, results);
+}
+// What a stale fill wrote (noteStaleFill): the same events as logFill, under their own types.
+function logStaleFill(ctx, { frames, results, started, plan }) {
+  if (ctx.carrier.practice) return;
+  const redact = redactor(redactionTerms(ctx.intake.record));
+  usage.log(...staleFillEvents(frames, {
+    carrier: ctx.carrier.id, page: ctx.page, view: ctx.view, overwrite: ctx.overwrite, auto: ctx.auto, ms: Date.now() - started,
+    redact, keySalt: usage.currentSession()?.keySalt,
+    run: ctx.run, rules: rulesVersion ?? undefined, carrierRules: carrierRulesOf(ctx.carrier.id), settings: ctx.settings, step: stepOfResults(ctx.carrier, results), defaultsHash: ctx.defaultsHash, background: !!ctx.background, retried: !!ctx.retried,
+    plan,
+  }));
 }
 // A rejected fill has no fill_run result to carry its rule version and switches. `timeline`: the
 // kit's last waits, presses and answers, where the page still has them (fillTimeline).

@@ -1921,3 +1921,26 @@ test('a fill_run keeps a masked shape in a renamed entry', async () => {
   assert.deepEqual(row.renamed, renamed);
   assert.equal(row.dropped, undefined);
 });
+
+// W53-09: what a stale fill wrote is kept under its own types, with the shapes a fill's events have,
+// and is never taken for a fill_run or a fill_field.
+test('fill_stale_run and fill_stale_field keep a fill\'s fields and check their shapes (W53-09)', async () => {
+  const dataDir = tmp();
+  const run = 'e3a4a4e0-3c1d-4d1b-9a4b-0f8d1c2b3a45';
+  await withServer({ dataDir }, async ({ post }) => {
+    const r = await (await post({ events: [
+      ev({ type: 'fill_stale_run', run, filled: 3, failed: 1, kept: 2, defaultsHash: '0123456789ab' }),
+      ev({ type: 'fill_stale_field', run, result: 'filled', key: 'ref:X', label: 'Hauls hazmat', code: 'a.b', filled: undefined }),
+      ev({ type: 'fill_stale_field', run, result: 'filled', code: 'Not A Code', concept: 'bad value!', filled: undefined }),
+      ev({ type: 'fill_stale_run', run: 'short' }),
+    ] })).json();
+    assert.equal(r.accepted, 3);
+    assert.deepEqual(r.rejected.map((x) => x.index), [3]);
+    const [runEvent, field, badField] = stored(dataDir);
+    assert.deepEqual([runEvent.type, runEvent.filled, runEvent.failed, runEvent.defaultsHash], ['fill_stale_run', 3, 1, '0123456789ab']);
+    assert.deepEqual([field.type, field.result, field.code, field.label], ['fill_stale_field', 'filled', 'a.b', 'Hauls hazmat']);
+    assert.equal(badField.code, undefined, 'a code out of its shape is dropped, as a fill_field\'s is');
+    assert.equal(badField.concept, undefined);
+    assert.ok(!stored(dataDir).some((e) => e.type === 'fill_run' || e.type === 'fill_field'), 'never stored as a fill');
+  });
+});
