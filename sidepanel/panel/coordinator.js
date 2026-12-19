@@ -23,7 +23,7 @@ import { afterFill, appendRows, assistAfterFill, fillPage, noteMissingUnit, pick
 import { pendingAi } from './assistant.js';
 import { boardRows } from './rater-board.js';
 import { openPdf, pdfAvailable, pdfPageSaid } from './pdf-view.js';
-import { editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep, unitNameFor, unitScope } from './scope.js';
+import { editScope, ownScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep, unitNameFor, unitScope } from './scope.js';
 import { fillCurrent, fillErrorMessage, fillErrorText, layoutErrorKind, sameLayoutScope, staleFill, stepOfResults, superseded } from './fill-checks.js';
 import { DOCK_PHASES, QUIET_MS, fillShown, phaseSaid } from './live.js';
 import { answerSources, currentReportKey, earlierReports, finishLeftOk, finishingAction, groupRows, itemsLeft, quoteFinished, reportKey, reportTitle, stopNoteFor, stopPageRefusal } from './report-model.js';
@@ -957,7 +957,7 @@ function rememberFill(frames, { tabId = state.tab?.id, carrier = state.tab?.carr
   if (editedFrames.length) {
     maps.agentPageEdits ??= new Set();
     const fallbackStep = tabStep(carrier, tabId);
-    if (!carrier?.layoutSteps && scope) maps.agentPageEdits.add(scope);
+    if (!carrier?.layoutSteps && scope) maps.agentPageEdits.add(ownScope(scope, page, carrier));
     for (const f of editedFrames) {
       const frameStep = carrier?.layoutSteps ? knownStep(carrier, f.stepKey) : undefined;
       const editAt = pageEditScope(page, carrier, frameStep ?? fallbackStep, { active, shown: maps.unitShown });

@@ -54,7 +54,7 @@ function makeHarness({ failAt, decision, practice = true }) {
     aiDecisionEvent: (item, c, d) => ({ type: 'ai_decision', decision: d }),
     aiPersistQueue: Promise.resolve(), aiRetiredSignatures: new Set(),
     aiPendingStore: { get: async () => stored, set: async v => { stored = v; } },
-    tellRecorder: async () => {}, traced: () => false, editScope: p => p, noteChangedAfterDone: () => {},
+    tellRecorder: async () => {}, traced: () => false, editScope: p => p, sharedPage: p => p, ownScope: s => s, noteChangedAfterDone: () => {},
     tabStep: () => null, resumeHeldFill: () => {}, scheduleLayout: () => {}, scheduleAutoFill: () => {},
     switchOn: () => false, needId: r => `${r.x.key}|${r.x.label}`, setHead: (r, h) => { r.head = h; },
     drawRow: r => { r.v = (r.v ?? 0) + 1; state.rowsDrawn++; }, recount: () => {}, renderSteps: () => {},
