@@ -441,7 +441,7 @@
   // Progressive reloads a page as "<Page>-Reload" after some answers; it's the same page.
   // A page's name: the carrier's own (its adapter's `page`: Progressive's ?pageName=), else its path
   // or #/route (ids normalised).
-  const pageKey = () => (shared().page?.(location) || (location.pathname + ((location.hash ?? '').startsWith('#/') ? location.hash.slice(1).split('?')[0] : '')).replace(/\/(?:[0-9a-f]{8}-[0-9a-f-]{27,}|\d{3,})(?=\/|$)/gi, '/:id')).replace(/-Reload$/, '');
+  const pageKey = () => (shared().page?.(location) || (location.pathname + ((location.hash ?? '').startsWith('#/') ? location.hash.slice(1).split('?')[0] : '')).replace(/\/(?:[0-9a-f]{8}-[0-9a-f-]{27,}|\d{3,})(?=\/|$)/gi, '/:id').replace(/(\/policy)\/[A-Za-z0-9_~.-]{24,}(?=\/|$)/gi, '$1/:id')).replace(/-Reload$/, '');
   const isTop = window === window.top;
   // The step of a one-address application (AmWINS), as pagekit's stepKey reads it: the visible
   // h1-h3 headings. Sent with each batch of changes, new questions and page arrival, so the panel

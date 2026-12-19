@@ -207,7 +207,7 @@ const samePage = (p) => (p ?? '').replace(/-Reload$/, '');
 const pageOf = (url) => {
   try {
     const u = new URL(url);
-    const route = (u.pathname + (u.hash.startsWith('#/') ? u.hash.slice(1).split('?')[0] : '')).replace(/\/(?:[0-9a-f]{8}-[0-9a-f-]{27,}|\d{3,})(?=\/|$)/gi, '/:id');
+    const route = (u.pathname + (u.hash.startsWith('#/') ? u.hash.slice(1).split('?')[0] : '')).replace(/\/(?:[0-9a-f]{8}-[0-9a-f-]{27,}|\d{3,})(?=\/|$)/gi, '/:id').replace(/(\/policy)\/[A-Za-z0-9_~.-]{24,}(?=\/|$)/gi, '$1/:id');
     return samePage(u.searchParams.get('pageName') || route);
   } catch { return null; }
 };
