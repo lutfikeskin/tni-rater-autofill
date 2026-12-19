@@ -76,7 +76,7 @@ A failure exits 1:
 
 Several mock lanes can run side by side, since each takes its own port. On a slow machine run them one at a time before calling a failure real.
 
-Don't write a new Playwright script when one of these covers the path. If you must drive the panel yourself, start a **new** persistent Chromium that loads `dist/tni-rater-autofill`, as `scripts/extension-e2e.mjs` does. Take its handles (`#file`, `#fill`, `#details-row`, `#pop-out`, `#dock-back`, `#settings-btn`) and its waits from that script, and wait on the panel and the mock, never a sleep.
+Don't write a new Playwright script when one of these covers the path. If you must drive the panel yourself, start a **new** persistent Chromium that loads `dist/tni-rater-autofill`, as `scripts/extension-e2e.mjs` does. Take its handles (`#file`, `#fill`, `#details-row`, `#pop-out`, `#dock-back`, `#settings-btn`) and its waits from that script, and wait on the panel and the mock, never a sleep. Give it initials first (`agent` in the stored `settings`, as that script does): without them, a PDF waits behind the panel's "Your initials" question.
 
 ## Evidence
 

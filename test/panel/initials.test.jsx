@@ -93,6 +93,19 @@ test('the initials are saved, then the PDF that waited loads, without being chos
   expect(f.state.initialsAsk).toBeNull();
 });
 
+test('a second Enter while the initials are being saved loads the PDF once; a cancel then loads nothing', async () => {
+  const f = flow();
+  f.ask(pdf('first.pdf'));
+  await Promise.all([f.give('jk'), f.give('jk')]);
+  expect(f.calls.filter(([what]) => what !== 'render')).toEqual([['saved', 'jk'], ['load', 'first.pdf', { initialsAsked: true }]]);
+  const g = flow();
+  g.ask(pdf('first.pdf'));
+  const giving = g.give('jk');
+  g.cancel();
+  await giving;
+  expect(g.calls.some(([what]) => what === 'load')).toBe(false);
+});
+
 test('empty initials keep the question and the PDF; a newer PDF takes the place of the waiting one; cancel forgets it', async () => {
   const f = flow();
   f.ask(pdf('first.pdf'));

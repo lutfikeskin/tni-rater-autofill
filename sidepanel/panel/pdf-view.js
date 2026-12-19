@@ -394,9 +394,13 @@ async function giveInitials(value) {
     $('initials-box').focus();
     return;
   }
+  // Taken before the wait, so a second Enter or click meanwhile finds none: the PDF loads once. Not
+  // saved: it waits again.
   const file = waitingFile;
-  await saveInitials(value);
   waitingFile = null;
+  try { await saveInitials(value); } catch (e) { if (state.initialsAsk) waitingFile ??= file; throw e; }
+  // Cancelled, or another PDF chosen, while they were saved: that stands.
+  if (waitingFile || !state.initialsAsk) return;
   state.initialsAsk = null;
   flushSync(render);
   if (initialsReturn instanceof HTMLElement && initialsReturn.isConnected) initialsReturn.focus();
