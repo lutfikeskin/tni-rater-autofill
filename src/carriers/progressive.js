@@ -844,13 +844,20 @@ export const progressive = {
   // DeclinationNotice follows Business Owner Info when the customer already has a Progressive
   // commercial auto policy (2026-10-05; text and buttons only).
   // Payment pages (MakePayment, EnterCardInfo, BillingRBS, BillingPaymentsSummary; W51-03) are
-  // agent-owned (`stopped: false`), never carrier refusals, and never upload page layouts.
+  // agent-owned (`stopped: false`), never carrier refusals, and never upload page layouts. So are
+  // the after-sale pages (ContactInfo, HowToPay, OrderIDCard, OrderIDCardConfirm, QuoteSoldConfirm;
+  // W53-05): a sale went through them and HowToPay's layout was captured. None is filled today.
   stopPages: {
     DeclinationNotice: 'Progressive says this client already has a commercial auto policy with Progressive. The quote stops here: nothing on this page is filled or clicked. Let the client know; what to do next is yours.',
     MakePayment: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
     EnterCardInfo: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
     BillingRBS: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
     BillingPaymentsSummary: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    ContactInfo: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    HowToPay: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    OrderIDCard: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    OrderIDCardConfirm: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
+    QuoteSoldConfirm: { note: 'Payment is yours: nothing on this page is filled or clicked.', stopped: false },
   },
   // When a page has nothing left for the agent, its Continue ("Ok, start quote." on page 1) is
   // clicked, only on the pages listed in `pages` (the maintainer, 2026-11-07, audit ENG-01): the

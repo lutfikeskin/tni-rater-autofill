@@ -433,7 +433,7 @@ export async function settle({ quietMs = 250, maxMs = 15000, requests = null, wh
  * @param {Location | URL} loc
  * @returns {string}
  */
-export const pageAt = (loc) => (adapter().page(/** @type {Location} */ (loc)) || (loc.pathname + ((loc.hash ?? '').startsWith('#/') ? loc.hash.slice(1).split('?')[0] : '')).replace(/\/(?:[0-9a-f]{8}-[0-9a-f-]{27,}|\d{3,})(?=\/|$)/gi, '/:id')).replace(/-Reload$/, '');
+export const pageAt = (loc) => (adapter().page(/** @type {Location} */ (loc)) || (loc.pathname + ((loc.hash ?? '').startsWith('#/') ? loc.hash.slice(1).split('?')[0] : '')).replace(/\/(?:[0-9a-f]{8}-[0-9a-f-]{27,}|\d{3,})(?=\/|$)/gi, '/:id').replace(/(\/policy)\/[A-Za-z0-9_~.-]{24,}(?=\/|$)/gi, '$1/:id')).replace(/-Reload$/, '');
 
 /**
  * Returns the current canonical page name.

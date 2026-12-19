@@ -6,7 +6,7 @@
 // problem report. It reads only what the usage log already holds, no client data beyond it.
 
 // What a timeline shows: the agent's and the panel's events that tell what happened on the page.
-const TIMELINE = new Set(['intake_loaded', 'page_view', 'fill_run', 'fill_field', 'fill_error', 'field_change', 'agent_click', 'page_layout', 'problem_report', 'check_dismissed', 'ai_decision']);
+const TIMELINE = new Set(['intake_loaded', 'page_view', 'fill_run', 'fill_field', 'fill_error', 'fill_stale_run', 'fill_stale_field', 'field_change', 'agent_click', 'page_layout', 'problem_report', 'check_dismissed', 'ai_decision']);
 const RESULTS_TO_SHOW = new Set(['failed', 'leftRequired', 'unfamiliar']);
 const NEAR_MS = 5 * 60 * 1000;
 
@@ -66,6 +66,9 @@ function said(e) {
     case 'fill_run': return `fill${e.run ? ` \`${e.run}\`` : ''}${e.auto ? ` (${e.auto === true ? 'automatic' : e.auto})` : ''}: ${e.filled ?? 0} filled, ${e.failed ?? 0} failed, ${e.leftRequired ?? 0} left, ${e.unknown ?? 0} unfamiliar in ${((e.ms ?? 0) / 1000).toFixed(1)} s; ${e.advanced ? `continued (${oneLine(e.advanced, 60)})` : 'not continued'}${e.blockerList?.length ? `; held by ${e.blockerList.map((b) => oneLine(b, 80)).join('; ')}` : ''}`;
     case 'fill_field': return `  ${e.result}: ${oneLine(e.label, 80) || e.key || '?'}${e.reason ? ` (${oneLine(e.reason, 120)})` : ''}`;
     case 'fill_error': return `fill error: ${oneLine(e.error, 160)}`;
+    // What a fill wrote before an intake edit made it stale (W53-09): not a fill of the quote.
+    case 'fill_stale_run': return `STALE fill${e.run ? ` \`${e.run}\`` : ''} (an intake edit came during it; not counted as a fill): ${e.filled ?? 0} written, ${e.failed ?? 0} failed`;
+    case 'fill_stale_field': return `  stale ${e.result}: ${oneLine(e.label, 80) || e.key || '?'}`;
     case 'field_change': return `${e.by === 'page' ? 'the page' : 'the agent'} changed ${oneLine(e.label, 80) || e.key || '?'}${e.change ? ` (${e.change})` : ''}`;
     case 'agent_click': return `the agent clicked "${oneLine(e.text, 60)}"`;
     case 'page_layout': return `layout (${e.reason ?? '?'}): ${(e.fields ?? []).length} question${(e.fields ?? []).length === 1 ? '' : 's'}${e.messages?.length ? `, messages: ${e.messages.map((m) => oneLine(m, 60)).join('; ')}` : ''}`;
