@@ -5486,7 +5486,7 @@ test('a stop page the tab showed before this client was loaded is not said of th
 });
 
 test('Progressive payment stopPages refuse fills, show a quiet yours card, and never capture page_layout (W51-03)', async () => {
-  const paymentPages = ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary'];
+  const paymentPages = ['MakePayment', 'EnterCardInfo', 'BillingRBS', 'BillingPaymentsSummary', 'ContactInfo', 'HowToPay', 'OrderIDCard', 'OrderIDCardConfirm', 'QuoteSoldConfirm'];
   for (const page of paymentPages) {
     const t = stopHarness(page);
     t.state.tab.carrier = progressive;
