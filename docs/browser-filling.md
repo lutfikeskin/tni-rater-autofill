@@ -120,6 +120,7 @@ A click alone is not a result: a helper with `verify` is done only once its resu
 **What waits on what:**
 - **A `whenClear` helper waits until nothing on the page is left for the agent.** That includes Recalculate, View More Payment Plans and Print.
 - **A helper that resets many answers isn't clicked over the agent's answer.** While one the agent gave is on the page, `skipIfProtected` holds it (AmWINS' Default all answers to No).
+- **One question on two pages is protected on both.** The panel files an agent's edit under the page (and vehicle or driver) it was made on. A carrier lists pages that show the same questions as `sharedEditPages` (`types.js`), and an edit on one protects the answer on the others: Progressive's Business Owner Info and its business type popup (BECAPopup), and Add Vehicle and Most Common Vehicles. NoHit is not one of them; its owner boxes are their own questions. Only answers are shared: an edit on the popup doesn't hold Business Owner Info's own Continue (`pageEditScope`). `test/shared-edit-pages.test.mjs`.
 - **A button the agent presses during a fill is that step's move.** The fill clicks nothing after it. If the click also restructures the page, the fill halts so that positional rows are never overwritten.
 
 **Units added by helpers:**
