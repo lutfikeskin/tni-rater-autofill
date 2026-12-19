@@ -73,7 +73,7 @@ refuses a version it already has. Naming and contents: `scripts/lib/package.mjs`
 Send them the listing link (dashboard → *Store listing* → view). In Chrome: **Add to Chrome** →
 pin the extension → click it to open the side panel. Then, once each:
 
-- **Settings → You → Your initials** (the gear at the top of the panel). The usage log goes to TNI's server by itself (see hosting.md).
+- **Settings → You → Your initials** (the gear at the top of the panel), or when the panel asks for them: a PDF chosen with no initials set asks for them first and loads once they are given (TNI, 2026-12-19, W53-13). The usage log goes to TNI's server by itself (see hosting.md).
 - Nothing to do for the assistant: *Suggest answers* is on and uses TNI's key on the usage server
   (`OPENAI_API_KEY`, [hosting](hosting.md)). Leave *Put checked picks in* off for the first
   weeks of the pilot.
@@ -94,7 +94,7 @@ Apps & extensions → the extension → Policy for extensions**, a JSON object w
 - `aiOn` (**Suggest answers**) and `lunaAuto` (**Put checked picks in**) are the defaults the agent
   starts with.
 - `agent` is the agent's initials (1 to 6 letters or digits), for a computer one agent uses: until
-  they enter their own under **You**, their quotes count under these, and setup counts them done.
+  they enter their own under **You**, their quotes count under these, setup counts them done, and the panel doesn't ask for any.
 - What the agent sets in Settings still wins (Advanced is for setup, such as a local test server).
   Settings says when uploads go to a server the organization set. A value out of its type is
   ignored. The schema adds no permission and no install warning.

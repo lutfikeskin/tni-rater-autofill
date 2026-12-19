@@ -44,7 +44,7 @@ const storage = { local: new Map(), session: new Map() };
 const resetStorage = () => {
   storage.local.clear();
   storage.session.clear();
-  storage.local.set('settings', JSON.stringify({ serverUrl: '' }));
+  storage.local.set('settings', JSON.stringify({ serverUrl: '', agent: 'PREVIEW' }));
 };
 resetStorage();
 

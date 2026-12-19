@@ -488,6 +488,8 @@ const state = storeState({
   fileConfirm: null,
   fileConfirmFrom: null,
   fileQuestion: null,
+  // The agent's initials, asked while a chosen PDF waits for them ({ fileName, note }: askInitials), else null.
+  initialsAsk: null,
   // The client's header, as client-view.jsx draws it (render: the name, meta, the PDF button and the
   // file tools' question; null with no intake); the line under it about the file just loaded
   // (clientNote); and New quote off while answers go in (renderSteps).

@@ -862,6 +862,8 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .zoom button:hover:not(:disabled) { background: var(--surface-hover); }
 .zoom button:disabled { color: var(--border-strong); opacity: 1; }
 #pdf-zoom-fit { width: auto; min-width: 48px; padding: 0 6px; border-left: 1px solid var(--border-row); border-right: 1px solid var(--border-row); font: 600 13px/1 var(--font-sans); }
+.initials-panel { flex: 0 0 auto; }
+.initials-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .sheet-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border-row); }
 .sheet-foot .primary { flex: 1 1 auto; min-height: 38px; padding: 0 14px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; }
 .sheet-foot .ghost { flex: 0 0 auto; min-height: 34px; }

@@ -2396,7 +2396,7 @@ test('reloading an intake drops settled ledger entries without losing unresolved
   const context = { state, DEFAULT_MODEL: 'gpt-6-luna', POLICY_VERSION: 'policy',
     aiFingerprint: JSON.stringify, aiSafeText: String, aiPersistQueue: Promise.resolve(), aiRetiredSignatures: new Set(),
     aiPendingStore: { get: async () => stored, set: async value => { stored = value; } },
-    usage: { currentSession: () => ({ intakeId: scope }), startSession: () => ({ intakeId: scope }), log() {} },
+    usage: { agentInitials: async () => 'JK', currentSession: () => ({ intakeId: scope }), startSession: () => ({ intakeId: scope }), log() {} },
     $: () => ({}), clearTimeout() {}, pdfjs: {}, readIntakeFields: async () => ({ synthetic: true }), readIntakePlaces: async () => null, keepPdf: async () => {},
     readIntake: () => ({ record, warnings: [] }), intakeSummary: async () => ({ intakeId: scope }),
     store: { set: async () => {} }, doneRestored: new Set(['same-intake|1']), pruneAgentRecords: async () => [], testIntakes: { get: async () => [] }, logSettings: async () => {}, platformOf: () => ({ os: null, chrome: null }), uploadNow() {},
@@ -7626,7 +7626,7 @@ function settingsActsHarness() {
       logMark: async function () { return { n: await this.count(), seq: this.seq }; },
       clearLog: async function ({ expected } = {}) { if (expected !== undefined && (expected.n !== await this.count() || expected.seq !== this.seq)) return false; calls.push(['clearLog']); return true; } },
     logSettings: record('logSettings'), renderSite: record('renderSite'), renderSteps: record('renderSteps'), uploadNow: record('uploadNow'), renderAiSettings: record('renderAiSettings'), renderUsage: record('renderUsage') };
-  vm.runInNewContext(`${extractFunction('settingsActs')}\nvar acts = settingsActs();`, context);
+  vm.runInNewContext(`${extractFunction('saveInitials')}\n${extractFunction('settingsActs')}\nvar acts = settingsActs();`, context);
   return { acts: context.acts, calls, state, context };
 }
 
@@ -7934,7 +7934,7 @@ for (const switchTo of ['tab', 'intake', 'entity', 'clear']) for (const transpor
     h.ui['load-error'] = {};
     Object.assign(context, {
       crypto: { randomUUID }, assistContextKey, aiFingerprint: JSON.stringify, aiSafeText: String, doneRestored: new Set(),
-      usage: { currentSession: () => scope ? { intakeId: scope } : null, log() {},
+      usage: { agentInitials: async () => 'JK', currentSession: () => scope ? { intakeId: scope } : null, log() {},
         startSession: fingerprint => { scope = fingerprint; return { intakeId: fingerprint }; } },
       agentKeysQueue: Promise.resolve(), agentKeysStore: { get: async () => structuredClone(records),
         set: async value => { records = structuredClone(value); } },
@@ -8035,7 +8035,7 @@ test('completed helpers survive actual intake A to B to A loading and panel relo
     let scope = 'A', loading = 'A', refreshed;
     h.setActiveTab(quoteTab(7));
     Object.assign(context, {
-      usage: { currentSession: () => ({ intakeId: scope }), startSession: id => { scope = id; return { intakeId: id }; }, log() {} },
+      usage: { agentInitials: async () => 'JK', currentSession: () => ({ intakeId: scope }), startSession: id => { scope = id; return { intakeId: id }; }, log() {} },
       doneActionsQueue: Promise.resolve(), doneRestored: new Set(),
       doneActionsStore: { get: async (id, tab) => memory.get(`${id}|${tab}`) ?? [],
         set: async (id, tab, ids) => { memory.set(`${id}|${tab}`, [...ids]); } },
@@ -10522,7 +10522,7 @@ test('a profile still waiting when another intake is loaded goes to its own quot
   const context = { state, doneRestored: new Set(), DEFAULT_MODEL: 'gpt-6-luna', POLICY_VERSION: 'policy',
     aiFingerprint: JSON.stringify, aiSafeText: String, aiPersistQueue: Promise.resolve(), aiRetiredSignatures: new Set(),
     aiPendingStore: { get: async () => [], set: async () => {} },
-    usage: { currentSession: () => session, startSession: (intakeId) => (session = { id: `s${++n}`, intakeId }), log: (e) => logged.push({ ...e, session: session?.id }) },
+    usage: { agentInitials: async () => 'JK', currentSession: () => session, startSession: (intakeId) => (session = { id: `s${++n}`, intakeId }), log: (e) => logged.push({ ...e, session: session?.id }) },
     $: () => ({}), pdfjs: {}, readIntakeFields: async () => ({ synthetic: true }), readIntakePlaces: async () => null, keepPdf: async () => {},
     readIntake: () => ({ record: records[loading], warnings: [] }), intakeSummary: async () => ({ intakeId: loading }),
     store: { set: async () => {} }, pruneAgentRecords: async () => [], testIntakes: { get: async () => [] }, logSettings: async () => {}, platformOf: () => ({ os: null, chrome: null }), uploadNow() {},
@@ -10767,7 +10767,7 @@ test('loading another client\'s intake stops and saves the recording, redacted w
   const context = { state, doneRestored: new Set(), DEFAULT_MODEL: 'gpt-6-luna', POLICY_VERSION: 'policy',
     aiFingerprint: JSON.stringify, aiSafeText: String, aiPersistQueue: Promise.resolve(), aiRetiredSignatures: new Set(),
     aiPendingStore: { get: async () => [], set: async () => {} },
-    usage: { currentSession: () => session, startSession: (intakeId) => (session = { id: `s${++n}`, intakeId }), log() {} },
+    usage: { agentInitials: async () => 'JK', currentSession: () => session, startSession: (intakeId) => (session = { id: `s${++n}`, intakeId }), log() {} },
     $: () => ({}), pdfjs: {}, readIntakeFields: async () => ({ synthetic: true }), readIntakePlaces: async () => null, keepPdf: async () => {},
     readIntake: () => ({ record: records[loading], warnings: [] }), intakeSummary: async () => ({ intakeId: loading }),
     store: { set: async () => {} }, pruneAgentRecords: async () => [], testIntakes: { get: async () => [] }, logSettings: async () => {}, platformOf: () => ({ os: null, chrome: null }), uploadNow() {},
@@ -10804,7 +10804,7 @@ function intakeChangeHarness({ fillEndMs = 15000 } = {}) {
   const context = { state, Date, Promise, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)), clearTimeout, FILL_END_MS: fillEndMs, doneRestored: new Set(),
     DEFAULT_MODEL: 'gpt-6-luna', POLICY_VERSION: 'policy', aiFingerprint: JSON.stringify, aiSafeText: String, aiPersistQueue: Promise.resolve(), aiRetiredSignatures: new Set(),
     aiPendingStore: { get: async () => [], set: async () => {} },
-    usage: { currentSession: () => session, startSession: (intakeId) => (session = { id: 's2', intakeId }), restoreSession: (s) => { session = s; }, log: (e) => { seen.order.push([e.type, state.resetting]); seen.logged.push(e); } },
+    usage: { agentInitials: async () => 'JK', currentSession: () => session, startSession: (intakeId) => (session = { id: 's2', intakeId }), restoreSession: (s) => { session = s; }, log: (e) => { seen.order.push([e.type, state.resetting]); seen.logged.push(e); } },
     pageOf: () => '/quote',
     $: () => ({}), pdfjs: {}, readIntakeFields: async () => ({ synthetic: true }), readIntakePlaces: async () => null, keepPdf: async () => {}, forgetPdf: async () => {},
     readIntake: () => ({ record: { garaging: { state: 'FL' }, drivers: [], vehicles: [], trailers: [] }, warnings: [] }), intakeSummary: async () => ({ intakeId: 'b' }),
@@ -11615,7 +11615,7 @@ test('the PDF sheet: what openPdf and drawPdf say, the page copied onto the shee
   const wire = extractFunction('wire');
   assert.match(wire, /mountPdf\(\$\('pdf-view'\), \{\s+close: \(\) => closePdf\(\),\s+tab: \(\) => openPdfInTab\(\),\s+focus: \(\) => pdfZoom\(Math\.max\(state\.pdf\?\.zoom \?\? 1, PDF_FOCUS_ZOOM\), \{ focus: true \}\),\s+page: \(step\) => pdfPage\(step\),\s+zoomIn: \(\) => pdfZoom\(PDF_ZOOMS\.find\(\(z\) => z > state\.pdf\?\.zoom\)\),\s+zoomOut: \(\) => pdfZoom\(PDF_ZOOMS\.findLast\(\(z\) => z < state\.pdf\?\.zoom\)\),\s+fit: \(\) => pdfZoom\(1\),\s+\}\);\s+pdfPan\(\$\('pdf-scroll'\)\);/);
   // The sheet keeps focus and Escape closes it, as before: #pdf-view stays the page's host.
-  assert.match(wire, /document\.addEventListener\('keydown', \(e\) => overlayKey\(e, \[\n\s+\{ el: \$\('pdf-view'\), open: !!state\.pdf, close: closePdf, modal: true \},/);
+  assert.match(wire, /document\.addEventListener\('keydown', \(e\) => overlayKey\(e, \[\n\s+\{ el: \$\('initials-view'\), open: !!state\.initialsAsk, close: cancelInitials, modal: true \},\n\s+\{ el: \$\('pdf-view'\), open: !!state\.pdf, close: closePdf, modal: true \},/);
   // The file popover is a layer too, after the sheets and before Settings, counted only while it shows.
   assert.match(wire, /\{ el: \$\('details-view'\), open: !!state\.detailsOpen, close: closeDetails, modal: true \},\n\s+\{ el: \$\('file-confirm'\), open: !!state\.fileConfirm && !\$\('file-confirm'\)\?\.closest\('\[hidden\]'\), close: cancelAskFile \},\n\s+\{ el: \$\('settings'\),/);
   assert.match(wire, /cancel: cancelAskFile,/);
@@ -13211,6 +13211,7 @@ function textCoalesceHarness({ carrier = { id: 'amwins', layoutSteps: amwins.lay
   };
   let logDelay = null;
   const mockUsage = {
+    agentInitials: async () => 'JK',
     beforeLog: (fn) => { beforeHooks.add(fn); return () => beforeHooks.delete(fn); },
     onLogged: (fn) => { taps.add(fn); return () => taps.delete(fn); },
     currentSession: () => currentSession,
@@ -13843,7 +13844,7 @@ test('wire() connects tabs.onRemoved, pagehide and visibilitychange to flushPend
     flushPendingTextChanges: (tabId) => { flushes.push(tabId === undefined ? 'all' : tabId); },
     forgetJournals: noop, forgetQuoteTab: noop, dropReports: noop, inheritQuoteState: noop, noteNewTab: noop,
     popOut: noop, dock: noop, closeSettings: noop, openSettings: noop, mountSiteTrack: noop, mountNote: noop,
-    mountLoadError: noop, mountSetup: noop, mountSettings: noop, settingsActs: () => ({}), aiActs: () => ({}),
+    mountLoadError: noop, mountSetup: noop, mountSettings: noop, mountInitials: noop, giveInitials: noop, cancelInitials: noop, settingsActs: () => ({}), aiActs: () => ({}),
     markTestRun: noop, defaultsActs: () => ({}), setDefaultsShown: noop, renderSteps: noop, resumeHeldFill: noop,
     capturePage: noop, mountRecordingLine: noop, mountSteps: noop, setView: noop, refreshAnswers: noop,
     checkItems: noop, fileReplacer: () => ({ replace: noop, answered: noop }), loadFile: noop, askFile: noop,

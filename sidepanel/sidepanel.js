@@ -15,7 +15,7 @@ import { captureFromShortcut, capturePage, checkItems, clearMarks, fillPage, loo
 import { discardUnfinished, noteCaptured, noteRecording, onTraceMessage, recordedTabRemoved, recordedTabUpdated, recoverRecording, renderUnfinished, startRecording, stopRecording, toggleRecording } from './panel/dev-recording.js';
 import { aiActs, renderAiSettings, reviewIntake } from './panel/assistant.js';
 import { renderUsage, settingsActs, uploadNow, wireUsage } from './panel/usage-panel.js';
-import { PDF_FOCUS_ZOOM, PDF_ZOOMS, askFile, clearClient, clientNote, closeDetails, closePdf, drawPdf, newQuote, noteStep, openDetails, openPdf, openPdfInTab, pdfPage, pdfPan, pdfZoom, workSaid } from './panel/pdf-view.js';
+import { PDF_FOCUS_ZOOM, PDF_ZOOMS, askFile, cancelInitials, clearClient, clientNote, closeDetails, closePdf, drawPdf, giveInitials, newQuote, noteStep, openDetails, openPdf, openPdfInTab, pdfPage, pdfPan, pdfZoom, workSaid } from './panel/pdf-view.js';
 import { announceCopy, dock, keepPlace, onPanelMessage, popOut } from './panel/window.js';
 import { mountLive } from './panel/live-view.jsx';
 import { onViewCrash } from './panel/panel-root.jsx';
@@ -30,6 +30,7 @@ import { mountClient } from './panel/client-view.jsx';
 import { mountDetails } from './panel/details-view.jsx';
 import { mountPdf } from './panel/pdf-sheet-view.jsx';
 import { mountSummary } from './panel/summary-view.jsx';
+import { mountInitials } from './panel/initials-view.jsx';
 import { closeSummary, openSummary, saveSummary, summaryNow } from './panel/quote-summary.js';
 import { mountLoadError, mountNote } from './panel/notes-view.jsx';
 import { mountSiteTrack } from './panel/site-view.jsx';
@@ -141,6 +142,8 @@ function wire() {
   });
   // Client details: Close, the scrim, and the empty fields shown or hidden.
   mountDetails($('details-view'), { close: () => closeDetails(), showEmpty: () => showEmpty() });
+  // The initials a chosen PDF asks for when none are set (pdf-view.js askInitials).
+  mountInitials($('initials-view'), { give: (value) => giveInitials(value).catch(storageSaid), cancel: () => cancelInitials() });
   // The quote summary (read only): Back, Close and the scrim; Save summary.
   mountSummary($('summary-view'), { close: () => closeSummary(), save: () => saveSummary() });
   // The page's answers: their filters, an earlier page's answers on this tab (read-only) and back to
@@ -223,6 +226,7 @@ function wire() {
   // (while it shows: Settings hides it), then Settings; the
   // sheet or the drawer keeps keyboard focus while it's open (overlay-keys.js).
   document.addEventListener('keydown', (e) => overlayKey(e, [
+    { el: $('initials-view'), open: !!state.initialsAsk, close: cancelInitials, modal: true },
     { el: $('pdf-view'), open: !!state.pdf, close: closePdf, modal: true },
     { el: $('summary-view'), open: !!state.summary, close: closeSummary, modal: true },
     { el: $('details-view'), open: !!state.detailsOpen, close: closeDetails, modal: true },
