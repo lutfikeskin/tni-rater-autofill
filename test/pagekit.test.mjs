@@ -3861,6 +3861,8 @@ test('a split liability limit below every offered one takes the lowest offered, 
   const done = report.filled[0];
   assert.deepEqual([done.standard, done.source], [true, 'standard']);
   assert.match(done.said, /25\/50\/25.*below every limit.*TNI standard.*30\/60\/25/);
+  // The agent sees it as a check naming the intake's limit it replaced, beside the standard's mark.
+  assert.deepEqual(plain(report.checks.map((x) => [x.name, x.standard, /25\/50\/25.*30\/60\/25/.test(x.note)])), [['BI/PD liability limit', true, true]]);
   // A list priced in a different last figure (MI: 25/50/27.5) is the same case.
   const mi = harness();
   const miSelect = choiceSelect(mi, 'bipd', ['25/50/27.5', '50/100/27.5', '100/300/100', '100 CSL']);
@@ -5907,16 +5909,34 @@ test('one intake vehicle value targets its VIN behind an extra quote row with th
   assert.equal(report.checks.length, 1, 'the extra vehicle still requires review');
 });
 
+// W53-11: Coverages is filled several times a quote, each time from a fresh plan that still says 25/50/25
+// while the page holds the minimum the last fill took: it stays an answer (no failure, still a standard),
+// and an answer the agent changed since is left alone.
+test('a limit taken as the state\'s minimum holds on the next fills, and the agent\'s later change is kept', async () => {
+  const step = () => ({ id: 'bipd', selector: '#bipd', path: 'coverage.liabilityLimit', name: 'BI/PD liability limit', kind: 'choice', value: '25/50/25', source: 'derived', replace: true, belowMinimum: true });
+  const h = harness();
+  const select = choiceSelect(h, 'bipd', ['None', '30/60/25', '50/100/25', '50/100/50']);
+  const first = await h.kit.fill([step()], { maxRounds: 6, replaceChoices: true });
+  assert.deepEqual([select.value, first.filled.length, first.failed.length], ['30/60/25', 1, 0]);
+  const second = await h.kit.fill([step()], { maxRounds: 6, replaceChoices: true });
+  assert.deepEqual(plain([select.value, second.failed.length, second.noData.length, second.leftRequired.length]), ['30/60/25', 0, 0, 0]);
+  assert.equal([...second.filled, ...second.kept].every((x) => x.standard), true, 'still read as the standard, never as the intake\'s answer');
+  assert.equal(second.checks.length, 1, 'and still said to the agent');
+  select.value = '50/100/50';
+  const third = await h.kit.fill([step()], { maxRounds: 6, replaceChoices: true, skip: ['bipd'] });
+  assert.deepEqual(plain([select.value, third.failed.length, third.filled.length]), ['50/100/50', 0, 0]);
+});
+
 // W52-07 and W53-10 (TNI, 2026-12-19): Progressive PA's Email/Print menu takes the insurance quote with all
 // bill plans, and its one-option mailing address (Agency default) is left as the page has it, not a
 // required question. Without that option the agent picks. Nothing is printed, sent or emailed.
 test('Progressive PA print menu: the all-bill-plans quote is selected, Agency default is left, nothing is clicked', async () => {
-  const plan = buildPlan({ applicant: {}, garaging: {}, drivers: [], vehicles: [], trailers: [], priorInsurance: [], coverage: {}, notes: {} }, progressivePa, {})
-    .filter((s) => /^PrintAA\./.test(s.field ?? ''));
+  // The whole plan, its Email/Print helper included: only the two print-menu questions are answered here.
+  const plan = buildPlan({ applicant: {}, garaging: {}, drivers: [], vehicles: [], trailers: [], priorInsurance: [], coverage: {}, notes: {} }, progressivePa, {});
   const page = (menu) => {
     const h = harness({ progressive: true, search: '?pageName=PrintAA' });
     const radios = menu.map((value) => makeInput({ name: 'r_print', type: 'radio', value, attrs: { fieldref: 'PrintAA.PrintMenuSelect' } }));
-    const buttons = ['Print', 'Send', 'Email'].map((textContent) => { const b = new FakeNode('button', { textContent }); b.clicks = 0; b.addEventListener('click', () => { b.clicks += 1; }); return b; });
+    const buttons = ['Print', 'Send', 'Email', 'Email/Print'].map((textContent) => { const b = new FakeNode('button', { textContent }); b.clicks = 0; b.addEventListener('click', () => { b.clicks += 1; }); return b; });
     const mailing = new SelectNode([{ text: 'Agency default', value: 'default' }], { id: 'mail', ariaLabel: 'Mailing address', attrs: { fieldref: 'PrintAA.AlternateAddress', 'aria-required': 'true' }, value: '' });
     h.document.body.append(radioGroup('1. Select documents to include', ...radios), mailing, ...buttons);
     return { h, radios, buttons, mailing };
@@ -5925,14 +5945,33 @@ test('Progressive PA print menu: the all-bill-plans quote is selected, Agency de
   const report = await ok.h.kit.fill(plan, { maxRounds: 4, replaceChoices: true });
   assert.deepEqual(ok.radios.map((r) => r.checked), [false, true, false]);
   assert.equal(ok.mailing.value, '', 'Agency default is not picked: the page\'s own stays');
-  assert.deepEqual(plain([report.leftRequired.length, report.failed.length, report.unknown.length]), [0, 0, 0]);
-  assert.deepEqual(ok.buttons.map((b) => b.clicks), [0, 0, 0], 'nothing printed, sent or emailed');
+  assert.deepEqual(plain([report.leftRequired.length, report.failed.length, report.unknown.length, report.filled.length]), [0, 0, 0, 1]);
+  assert.deepEqual(ok.buttons.map((b) => b.clicks), [0, 0, 0, 0], 'nothing printed, sent or emailed');
   assert.equal(report.filled.find((x) => /Print menu/.test(x.name))?.standard, true);
   // The option isn't offered: the agent's, with the rule's note, and no other document picked.
   const none = page(['Insurance quote (with selected bill plan)', 'Document set , Additional options displayed when selected. At least one required.']);
   const rep = await none.h.kit.fill(plan, { maxRounds: 4, replaceChoices: true });
   assert.deepEqual(none.radios.map((r) => r.checked), [false, false]);
   assert.deepEqual(plain(rep.noData.map((x) => [/pick the documents yourself/.test(x.note), x.manualOnly])), [[true, true]]);
+});
+
+// W53-10: on Business & Owner Info the radio asking "Business Address" has Progressive's primary business
+// address field name, so the first-option rule (q58) answers it, as it did before; its wording is known
+// now, so it isn't flagged as reworded. The text rule q277 (registered USDOT address) stays out of its way.
+test('Business Address on Business & Owner Info is answered by the first-option rule without a reworded flag (W53-10)', async () => {
+  const record = { applicant: { dot: '12345678', name: 'Sample Test LLC' }, garaging: {}, operations: { businessClass: 'Expediter' }, drivers: [], vehicles: [], trailers: [], priorInsurance: [], coverage: {}, claims: {} };
+  const plan = buildPlan(record, progressive).filter((s) => ['58', '277'].includes(s.q));
+  const run = async (question) => {
+    const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+    const radios = ['[client] (USDOT Address)', 'Enter a different address'].map((value) => makeInput({ name: 'r_addr', type: 'radio', value, attrs: { fieldref: 'PrimaryBusinessAddressInputNonShredded.AddressOptions' } }));
+    h.document.body.append(radioGroup(question, ...radios));
+    const report = await h.kit.fill(plan, { maxRounds: 4, replaceChoices: true });
+    return { report, radios };
+  };
+  const { report, radios } = await run('Business Address');
+  assert.deepEqual([radios.map((r) => r.checked), report.reworded.length, plain(report.filled.map((x) => x.path))], [[true, false], 0, ['progressive.q58']]);
+  // The same field under another wording is still flagged.
+  assert.equal((await run('Where is the business?')).report.reworded.length, 1);
 });
 
 // W53-10: the accident prevention course wording Progressive's Add Driver has always had is a known

@@ -9,6 +9,8 @@ import { carrierRuleFiles, fieldChangeEvent, knownStep, redactor } from '../src/
 import { carrierRefusal } from '../scripts/lib/carrier-reports.mjs';
 import { currentPage, pageAt, pageBusy } from '../src/kit/adapter.js';
 import { collectControls, stepKey } from '../src/kit/dom.js';
+import { assign } from '../src/kit/apply.js';
+import { buildPlan } from '../src/plan.js';
 import { capture } from '../src/kit/capture.js';
 import { findAdvanceButton, findButton } from '../src/kit/actions.js';
 
@@ -1041,5 +1043,34 @@ test('kit collectControls and capture strip entitydetails driver names/sections 
     });
   } finally {
     details.close();
+  }
+});
+
+// W52-07 and W53-10: the rules for Email/Print's menu are the carrier's first by data-model name; they must
+// bind to the controls this adapter keys as `PrintAA.PrintMenuSelect` and `PrintAA.AlternateAddress`
+// (ids as the live page draws them: `PrintAA_Embedded_Questions_List_<Question>`), with no step of their own.
+test('the print menu rules bind to the page\'s menu radios and mailing address by their data-model names (W52-07, W53-10)', () => {
+  const radio = (i, text) => `<label><input type="radio" id="PrintAA_Embedded_Questions_List_PrintMenuSelect_${i}" name="PrintAA_Embedded_Questions_List_PrintMenuSelect" value="${text}"> ${text}</label>`;
+  const html = `<!doctype html><html><body><nav><a class="navigation-link" aria-current="page">PORTFOLIO</a></nav>
+    <question property="PrintMenuSelect"><div class="question-label">1. Select documents to include</div>
+      ${radio(0, 'Insurance quote (with selected bill plan)')}${radio(1, 'Insurance quote (with all bill plans)')}</question>
+    <question property="AlternateAddress"><div class="question-label">Mailing address:</div>
+      <select id="PrintAA_Embedded_Questions_List_AlternateAddress" required><option value="default">Agency default</option></select></question>
+  </body></html>`;
+  const page = loadPage(html, { url: 'https://www.foragentsonly.com/Quote/Index/' });
+  try {
+    withKitGlobals(page, () => {
+      const controls = collectControls();
+      assert.deepEqual(controls.map((c) => c.ref).sort(), ['PrintAA.AlternateAddress', 'PrintAA.PrintMenuSelect']);
+      /** @type {any[]} */
+      const plan = buildPlan({ applicant: {}, garaging: {}, drivers: [], vehicles: [], trailers: [], priorInsurance: [], coverage: {}, notes: {} }, progressivePa, {});
+      const bound = assign(controls, plan);
+      const byRef = (/** @type {string} */ ref) => bound.find((p) => p.control.ref === ref);
+      assert.deepEqual([byRef('PrintAA.PrintMenuSelect')?.step.tni, byRef('PrintAA.PrintMenuSelect')?.step.value, byRef('PrintAA.PrintMenuSelect')?.reworded], ['progressive-pa.print', 'Insurance quote (with all bill plans)', false]);
+      assert.deepEqual([byRef('PrintAA.AlternateAddress')?.step.ignore, byRef('PrintAA.AlternateAddress')?.reworded], [true, false]);
+      assert.equal(controls.every((c) => bound.some((p) => p.control === c)), true, 'no question of the menu is left unfamiliar or required');
+    });
+  } finally {
+    page.close();
   }
 });

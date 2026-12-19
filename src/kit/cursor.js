@@ -1978,8 +1978,10 @@ export async function fill(plan, { overwrite = false, maxRounds = 60, skip = [],
     if (!offered.length || !offered.every((o) => want.every((w, i) => w <= o.n[i]) && want.some((w, i) => w < o.n[i]))) return false;
     const sum = (n) => n.reduce((a, b) => a + b, 0);
     const lowest = offered.reduce((a, b) => (sum(b.n) < sum(a.n) ? b : a));
-    state.substituted.set(planStep.id, `The state's list doesn't offer the intake's limit "${planStep.value}" and starts higher, below every limit it has: TNI standard (2026-12-19) takes the state's minimum, "${lowest.text}".`);
-    Object.assign(planStep, { value: lowest.text, standard: true, source: 'standard' });
+    const said = `The state's list doesn't offer the intake's limit "${planStep.value}" and starts higher, below every limit it has: TNI standard (2026-12-19) takes the state's minimum, "${lowest.text}".`;
+    state.substituted.set(planStep.id, said);
+    // `warn`: a check item for the agent naming the change, and the intake's limit it replaces.
+    Object.assign(planStep, { value: lowest.text, standard: true, source: 'standard', warn: [planStep.warn, said].filter(Boolean).join(' ') });
     return true;
   }
 
