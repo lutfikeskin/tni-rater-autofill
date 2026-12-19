@@ -359,7 +359,7 @@ async function fillPage({ auto = false, confirmed = null, continuing = false, re
     const results = await runKit(tabId, carrier, (p, o) => globalThis.__raterKit?.fill(p, o), [plan, options]);
     // The intake changed meanwhile: the page holds the earlier one's answers (fillContext). What the
     // fill wrote is logged as a stale fill's, not as a fill (W53-09).
-    if (staleFill(ctx)) { noteStaleFill(ctx, { frames: results.map((r) => r.result).filter(Boolean), results, started, plan }); return; }
+    if (staleFill(ctx)) { noteStaleFill(ctx, { results, started, plan }); return; }
     if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { notePageMoved(ctx); return; }
     // Filled with this intake (and the fill went through): this tab's layouts may be taken.
     state.layoutReadyTabs.add(tabId);

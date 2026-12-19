@@ -4775,7 +4775,7 @@ test('after an intake is loaded, a tab gives layouts only once it shows a new pa
   // Fills ready their tab once they went through (tested with autoFill below; fillPage the same).
   // (After the stale check: a fill whose intake changed meanwhile proves nothing for the new one;
   // nor does one whose page had moved on, which filled nothing.)
-  assert.equal((extractFunction('fillPage').match(/__raterKit\?\.fill\(p, o\), \[plan, options\]\);\s+(?:\/\/[^\n]*\n\s+)+if \(staleFill\(ctx\)\) \{ noteStaleFill\(ctx, \{ frames: results\.map\(\(r\) => r\.result\)\.filter\(Boolean\), results, started, plan \}\); return; \}\s+if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ notePageMoved\(ctx\); return; \}\s+\/\/[^\n]*\n\s+state\.layoutReadyTabs\.add\(tabId\);/g) ?? []).length, 1);
+  assert.equal((extractFunction('fillPage').match(/__raterKit\?\.fill\(p, o\), \[plan, options\]\);\s+(?:\/\/[^\n]*\n\s+)+if \(staleFill\(ctx\)\) \{ noteStaleFill\(ctx, \{ results, started, plan \}\); return; \}\s+if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ notePageMoved\(ctx\); return; \}\s+\/\/[^\n]*\n\s+state\.layoutReadyTabs\.add\(tabId\);/g) ?? []).length, 1);
 });
 
 test('a queued capture is dropped for a later change on its page, which gets its reasons', async () => {
@@ -6217,7 +6217,10 @@ test('an intake correction during a fill makes its results stale too, for automa
   t.release(t.results);
   await run;
   assert.deepEqual([t.state.filled.size, t.state.doneActions.size, t.seen.afterFill.length, t.state.layoutReadyTabs.size], [0, 0, 0, 0]);
-  assert.deepEqual(t.seen.logged.map((e) => [e.type, e.auto, e.error]), [['fill_error', true, 'stale: intake changed during the fill']]);
+  // What the automatic fill wrote is logged as a stale fill's, as the agent's fill is (W53-09).
+  assert.deepEqual(t.seen.logged.map((e) => [e.type, e.auto]), [['fill_error', true], ['fill_stale_run', true], ['fill_stale_field', undefined]]);
+  assert.equal(t.seen.logged[0].error, 'stale: intake changed during the fill');
+  assert.equal(t.seen.logged.some((e) => e.type === 'fill_run' || e.type === 'fill_field'), false);
   assert.equal(t.state.filling, false);
 });
 

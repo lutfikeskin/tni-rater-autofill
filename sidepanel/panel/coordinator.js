@@ -399,7 +399,8 @@ function logFill(ctx, frames, results, started, plan = null) {
   noteFillPremium(ctx, frames, results);
 }
 // What a stale fill wrote (noteStaleFill): the same events as logFill, under their own types.
-function logStaleFill(ctx, { frames, results, started, plan }) {
+function logStaleFill(ctx, { results, started, plan }) {
+  const frames = results.map((r) => r.result).filter(Boolean);
   if (ctx.carrier.practice) return;
   const redact = redactor(redactionTerms(ctx.intake.record));
   usage.log(...staleFillEvents(frames, {
@@ -523,7 +524,7 @@ async function autoFill(page) {
     state.fillingFor = { run: ctx.run, tabId, carrier, key: reportKey(tabId, page, carrier, ctx.active), filled: 0, rows: [], stopping: false, how: 'follow-up', page, auto: true, started: Date.now() };
     unwatch = watchFill(ctx);
     const results = await runKit(tabId, carrier, (p, o) => globalThis.__raterKit?.fill(p, o), [plan, options]);
-    if (staleFill(ctx)) { noteStaleFill(ctx); return; }
+    if (staleFill(ctx)) { noteStaleFill(ctx, { results, started, plan }); return; }
     if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { moved = true; notePageMoved(ctx); return; }
     // Filled with this intake: the tab's quote is this client's, so its layouts may be taken.
     // Only once the fill went through; a fill that failed proves nothing about the page.
