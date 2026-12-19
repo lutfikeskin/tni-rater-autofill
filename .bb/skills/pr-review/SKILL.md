@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review a GitHub pull request of TNI Rater Autofill - read the PR and its changed files, run the focused checks docs/testing.md names for them, and report blocking findings first, then should-fix items, the checks with their results, and what wasn't verified. When the user asks for a Cursor or /thermos second opinion, start a Cursor child thread that runs /thermos on the same PR while you run your own code review, then verify both reviews' findings and merge them. Use for "review PR 161", "review my PR", "is this PR ready to merge". It doesn't fix, push, merge or comment on GitHub: fixing and getting the PR ready to merge is the ship-pr skill's, which takes this report as one of its reviews.
+description: "Review a GitHub pull request of TNI Rater Autofill - read the PR and its changed files, run the focused checks docs/testing.md names for them, and report blocking findings first, then should-fix items, the checks with their results, and what wasn't verified. When the user asks for a Cursor or /thermos second opinion, start a Cursor child thread that runs /thermos on the same PR while you run your own code review, then verify both reviews' findings and merge them. Use for \"review PR 161\", \"review my PR\", \"is this PR ready to merge\". It doesn't fix, push, merge or comment on GitHub: fixing and getting the PR ready to merge is the ship-pr skill's, which takes this report as one of its reviews."
 ---
 
 # Reviewing a pull request
