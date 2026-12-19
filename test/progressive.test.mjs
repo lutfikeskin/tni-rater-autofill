@@ -1754,7 +1754,7 @@ test('defensive driver discount asked about an Armed Forces course: TNI\'s No, a
   const FORM = { field: 'DriverInput.DefensiveDriverDiscount', label: 'armed forces', unit: null };
   const steps = (notes = null) => buildPlan({ ...baseRecord(), notes: { text: notes } }, progressive, {}).filter((s) => s.q === '299D');
   const [old, armed] = steps();
-  assert.deepEqual([old.ask, old.unlessShown, old.whenShown, armed.ask, armed.whenShown, armed.unlessShown], [['Defensive Driver Discount'], FORM, null, [ARMED], FORM, null]);
+  assert.deepEqual([old.ask, old.unlessShown, old.whenShown, armed.ask, armed.whenShown, armed.unlessShown], [['Defensive Driver Discount', 'Has this driver completed an approved accident prevention course?'], FORM, null, [ARMED], FORM, null]);
   for (const s of [old, armed]) assert.deepEqual([s.field, s.path, s.value, s.source, s.standard, s.note], ['DriverInput.DefensiveDriverDiscount', 'progressive.q299D', false, 'standard', true, null], s.name);
   const [oldCivilian, armedCivilian] = steps('Driver took a defensive driving course last year.');
   assert.deepEqual([oldCivilian.value, armedCivilian.value, armedCivilian.note], [null, false, null]);
@@ -1764,6 +1764,17 @@ test('defensive driver discount asked about an Armed Forces course: TNI\'s No, a
     assert.deepEqual([oldMilitary.value, armedMilitary.value], [null, null], notes);
     assert.match(armedMilitary.note, /military/, notes);
   }
+});
+
+// W53-10: Progressive's own wordings, flagged as reworded on about 10 quotes: "Business Address" on the
+// primary business address radio, and the accident prevention course on Add Driver.
+test('Progressive wordings the page has always used are listed, not taken for reworded (W53-10)', () => {
+  const plan = buildPlan(baseRecord(), progressive, {});
+  assert.deepEqual(plan.find((s) => s.q === '58').ask, ['Primary Business Address', 'Business Address']);
+  assert.deepEqual(plan.find((s) => s.q === '299D' && !s.whenShown).ask, ['Defensive Driver Discount', 'Has this driver completed an approved accident prevention course?']);
+  // Counterexample: the armed forces wording stays its own rule's; the home address question keeps its one wording.
+  assert.deepEqual(plan.find((s) => s.q === '299D' && s.whenShown).ask, ['Has this driver completed an approved United States Armed Forces defensive driving course within the last 3 years?']);
+  assert.deepEqual(plan.find((s) => s.q === '2A5').ask, ['Home Address']);
 });
 
 // TNI, 2026-11-03, W45-01 (agents' IN/OH quotes on 0.9.26, 2026-11-02: More About Business held

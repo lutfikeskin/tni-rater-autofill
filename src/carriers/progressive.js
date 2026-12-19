@@ -1016,7 +1016,7 @@ export const progressive = {
       // address, so never compared with the intake's street). The field claims the radio, which
       // keeps the generic street label rule off it. A first option of "Enter a different address"
       // isn't picked (no rule here fills its boxes): the agent's, with a note (TNI, 2026-10-28).
-      { concept: 'business.address', q: '58', tni: 'progressive.home-address', source: 'standard', field: 'PrimaryBusinessAddressInputNonShredded.AddressOptions', ask: 'Primary Business Address', name: 'Primary business address (first option)', kind: 'first-option', value: () => 'first option',
+      { concept: 'business.address', q: '58', tni: 'progressive.home-address', source: 'standard', field: 'PrimaryBusinessAddressInputNonShredded.AddressOptions', ask: ['Primary Business Address', 'Business Address'], name: 'Primary business address (first option)', kind: 'first-option', value: () => 'first option',
         firstNot: '^enter a different', unofferedNote: 'Progressive offers no business address to pick here: choose the Primary Business Address and enter it yourself, then click Verify Address.' },
       // The intake's email, as GEICO gets it. The first workflow left the box blank; agents then
       // typed an email into it on 49 quotes of 2026-11-03 to 2026-11-17, the intake's own on 44
@@ -1201,7 +1201,8 @@ export const progressive = {
       // course in the notes not said to be military (TNI, 2026-10-26: answer to PR question). Each
       // wording is its own rule, told by the question's text (ARMED_FORCES_COURSE).
       { concept: 'driver.defensive-course', q: '299D', tni: 'progressive.defensive-driver', source: 'standard', field: 'DriverInput.DefensiveDriverDiscount', unlessShown: ARMED_FORCES_COURSE,
-        ask: 'Defensive Driver Discount', name: 'Defensive driver discount (standard: No)', kind: 'bool', value: (r) => (defensiveMention(r) ? null : false), note: (r) => (defensiveMention(r) ? `The intake's notes mention a defensive driving course ("${defensiveMention(r)}"): answer the discount yourself.` : null) },
+        // W53-10: the page's own wording since at least 0.9.44 ("Business Address" on BusinessOwnerInfo likewise), not a rewording.
+        ask: ['Defensive Driver Discount', 'Has this driver completed an approved accident prevention course?'], name: 'Defensive driver discount (standard: No)', kind: 'bool', value: (r) => (defensiveMention(r) ? null : false), note: (r) => (defensiveMention(r) ? `The intake's notes mention a defensive driving course ("${defensiveMention(r)}"): answer the discount yourself.` : null) },
       { concept: 'driver.defensive-course', q: '299D', tni: 'progressive.defensive-driver', source: 'standard', field: 'DriverInput.DefensiveDriverDiscount', whenShown: ARMED_FORCES_COURSE,
         ask: 'Has this driver completed an approved United States Armed Forces defensive driving course within the last 3 years?', name: 'Armed Forces defensive driving course (standard: No)', kind: 'bool', value: (r) => (militaryCourse(r) ? null : false), note: (r) => (militaryCourse(r) ? `The intake's notes mention a military defensive driving course ("${militaryCourse(r)}"): answer it yourself.` : null) },
       // No: the driver is listed on the intake to be covered. Yes for a driver the intake marks

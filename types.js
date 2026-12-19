@@ -246,6 +246,7 @@
  * @property {ClientValue<ListCondition[] | null>} [onlyIf]  answered only when one of these holds, with the first one's value if it has one (GEICO's Medical Payments: $5,000 where it offers a limit, Not Included where it offers none); otherwise the agent's alone (manual only), with `onlyNote`
  * @property {string} [onlyNote]
  * @property {ClientValue<string | null>} [unofferedNote]  a list without the answer, which no helper shows later (GEICO's Medical Payments without $5,000): the agent's alone at once, with this note, instead of a failure
+ * @property {ClientValue<boolean>} [belowMinimum]  a split liability limit below every limit the list offers (the state's list starts higher) takes the list's lowest, as a TNI standard replacing the intake's limit (personal auto, TNI, 2026-12-19); never a limit missing from the middle or above the top
  * @property {boolean} [exactOnly]  the answer or an alias is an option exactly, else no option: never the one option beginning with or containing its words (GEICO PA's "No" is not the single "No, <reason>")
  * @property {string[]} [needs]  the rules (their `q`) whose answer on the same unit the page needs before it offers this one (GEICO's collision, rental and road service behind comprehensive): while one of them is being given again this waits, and when one doesn't take, the unit gets one needs-you item naming them all instead of a failure each
  * @property {boolean} [checkNumber]
@@ -539,6 +540,7 @@
  * @property {{ path: string | null, limit: boolean, value: string | null }[] | null} onlyIf
  * @property {string | null} onlyNote
  * @property {string | null} unofferedNote
+ * @property {boolean} belowMinimum  the rule's belowMinimum, resolved
  * @property {boolean} exactOnly  the rule's exactOnly
  * @property {string[] | null} needs  the rule `q`s whose answer on the same unit the page needs first (CarrierRule `needs`)
  * @property {string | null} fallback

@@ -301,6 +301,30 @@ test('Current Insurance maps status, provider aliases + Not Listed standard (D8)
   assert.equal(hadInsuranceLast30Days(null, new Date('2026-11-24')).source, 'fact');
 });
 
+// W53-11 (TNI, 2026-12-19): BI and PD of a split limit the state's list may start above take the list's
+// lowest (the engine's `belowMinimum`, tested in pagekit.test.mjs); no other limit, and no other coverage.
+test('GEICO PA liability: only a split limit asks for the state\'s minimum when below every offered one (W53-11)', () => {
+  const ask = (limit) => {
+    const rec = baseRecord();
+    rec.coverage.liabilityLimit = limit;
+    const p = buildPlan(rec, geicoPa, {});
+    return Object.fromEntries(['^Bodily Injury Liability\\b', '^Property Damage Liability\\b', '^Uninsured Motorist Bodily Injury\\b', '^Uninsured Motorist Property Damage\\b', '^Medical Payments\\b', '^Comprehensive\\b']
+      .map((re) => [re, !!byLabel(p, 'Quote Summary', re, 1)?.belowMinimum || !!byLabel(p, 'Quote Summary', re)?.belowMinimum]));
+  };
+  const split = ask('25/50/25');
+  assert.deepEqual([split['^Bodily Injury Liability\\b'], split['^Property Damage Liability\\b']], [true, true]);
+  assert.ok(Object.entries(split).filter(([re]) => !/^\^(Bodily Injury|Property Damage) Liability/.test(re)).every(([, on]) => !on), 'not UM/UIM, medical payments or deductibles');
+  // Counterexamples: a CSL, State Minimum (already the lowest), None, an unreadable limit and a blank.
+  for (const limit of ['300 CSL', 'State Minimum or less', 'None', 'Other', null]) {
+    const got = ask(limit);
+    assert.deepEqual([got['^Bodily Injury Liability\\b'], got['^Property Damage Liability\\b']], [false, false], String(limit));
+  }
+  const rec = baseRecord();
+  rec.coverage.liabilityLimit = '25/50/25';
+  const bi = byLabel(buildPlan(rec, geicoPa, {}), 'Quote Summary', '^Bodily Injury Liability\\b');
+  assert.deepEqual([bi.value, bi.source, bi.tni], ['$25,000/$50,000', 'derived', 'general-pa.liability-below-minimum']);
+});
+
 // W50-05 (approved 2026-12-03; the agent's report of 2026-12-01): "When does your auto policy
 // expire?" takes the intake's prior expiration as a full date; anything else is the agent's.
 test('Current Insurance: the policy expiration is the intake\'s full date, else the agent\'s (W50-05)', () => {
