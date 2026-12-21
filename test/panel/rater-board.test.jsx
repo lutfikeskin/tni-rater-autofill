@@ -90,3 +90,24 @@ test('a tab gone on to a page the panel holds no fill of says nothing of the pag
   expect(tabsOf(board, 'geico')[0]).toMatchObject({ seen: false, left: 0 });
   expect(tabsOf(boardRows(base({ owners, urls, reports, tabSteps: new Map([[2, 'Vehicles']]) })), 'geico')[0]).toMatchObject({ seen: true, left: 1 });
 });
+
+test('a rater whose quote for this client is open lists no waiting tab: the home page its start button left is not a quote to start', () => {
+  // Progressive's Add products to quote opens the quote in a new tab; the home page it was clicked on
+  // stays held (and its next quote still starts with this intake) but has nothing to start now.
+  const board = boardRows(base({
+    owners: new Map([[1, 'A']]),
+    portals: new Map([[5, 'www.foragentsonly.com/home'], [7, 'myagency.amwinsadmittedplacement.com/commerciallines']]),
+    entries: new Set([6]),
+    urls: new Map([[1, PROG('AddVehicle')], [5, 'https://www.foragentsonly.com/home/'], [6, 'https://www.foragentsonly.com/home/'], [7, AMWINS]]),
+  }));
+  expect(tabsOf(board, 'progressive')).toEqual([expect.objectContaining({ tabId: 1, waiting: false })]);
+  // Another rater with no quote open for this client still shows its waiting tab.
+  expect(tabsOf(board, 'amwins')).toEqual([expect.objectContaining({ tabId: 7, waiting: true })]);
+  // Another client's quote on the rater is not this client's: the waiting tab stays.
+  const other = boardRows(base({
+    owners: new Map([[1, 'B']]),
+    entries: new Set([6]),
+    urls: new Map([[1, PROG('AddVehicle')], [6, 'https://www.foragentsonly.com/home/']]),
+  }));
+  expect(tabsOf(other, 'progressive')).toEqual([expect.objectContaining({ tabId: 6, waiting: true })]);
+});
