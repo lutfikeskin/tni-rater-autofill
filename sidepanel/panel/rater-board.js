@@ -3,7 +3,7 @@
 // product (ratersFor), each with its tabs whose quote is this intake's (`state.quoteOwners`, by the
 // ownership rules of quote-owner.js, never by the board's own guess) and the tabs a rater's logo or
 // Open all raters opened, and those on a rater's pages outside a quote, that wait for the agent's own
-// start (`state.portalTabs`, `state.quoteEntries`).
+// start (`state.portalTabs`, `state.quoteEntries`), on a rater with no quote open for this client.
 // It only reads what the panel already holds about each tab: the tab's address as Chrome last said it
 // (`state.tabUrls`), its step (`state.tabSteps`), the newest fill report the panel made on the page it
 // is on (`state.reports`), its AI picks waiting (pendingAi) and its clicks for Quote done (quoteFinished).
@@ -72,11 +72,15 @@ function boardRows({ intakeId, product, owners, portals, entries, urls, reports,
       at: seen ? report.at ?? null : null,
     });
   }
+  // A waiting tab is listed only on a rater with no quote open for this client: once one is (Progressive's
+  // Add products to quote opens it in a new tab), the home page the start was clicked on has nothing to
+  // start. The tab itself stays held, and a quote started on it still binds by the rules above.
+  const quoting = new Set([...rows.values()].filter((r) => r.tabs.length).map((r) => r.carrier));
   for (const tabId of new Set([...portals.keys(), ...entries])) {
     if (owners.get(tabId) === intakeId) continue;
     const carrier = carrierOf(tabId);
     const row = carrier && rows.get(carrier.id);
-    if (row) row.tabs.push({ tabId, front: tabId === front, waiting: true, seen: false, step: null, left: 0, ai: 0, done: false, at: null });
+    if (row && !quoting.has(row.carrier)) row.tabs.push({ tabId, front: tabId === front, waiting: true, seen: false, step: null, left: 0, ai: 0, done: false, at: null });
   }
   const list = [...rows.values()];
   return { rows: list, toOpen: list.filter((r) => !r.tabs.length).map((r) => r.carrier) };
