@@ -20,6 +20,8 @@ export function createAddressDriver(kit) {
   const suggestionSelector = () => withAdapter(withAdapter('[role=option], .pac-item, [class*="suggest"] li, [class*="Suggest"] li, [class*="autocomplete"] li, [class*="Autocomplete"] li', 'options'), 'suggestions');
   // An address's house number (its leading number) and ZIP (after a state's two letters).
   const houseNumberOf = (text) => String(text ?? '').match(/^\s*(\d+)\b/)?.[1] ?? null;
+  // The state a one-line address ends with ("Davenport, IA, USA", "Davenport, IA 52806").
+  const stateOf = (text) => oneLine(text).match(/,\s*([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?(?:,\s*(?:USA|United States))?$/)?.[1] ?? null;
   const zipOf = (text) => String(text ?? '').match(/\b[A-Z]{2}\s+(\d{5})(?:-\d{4})?\b/i)?.[1] ?? null;
   const shownSuggestions = () => deepQueryAll(document, suggestionSelector()).filter((el) => el.getClientRects().length && oneLine(el.textContent));
   async function applyAddress(step, c) {
@@ -32,7 +34,23 @@ export function createAddressDriver(kit) {
     // suggestions are still there, hidden; they're picked the way the keyboard does (↓, Enter).
     const pacBefore = new Map(deepQueryAll(document, '.pac-item').map((x) => [x, x.textContent]));
     const houseNumber = text.match(/^\s*(\d+)/)?.[1] ?? null;
-    const freshPac = () => deepQueryAll(document, '.pac-item').find((x) => pacBefore.get(x) !== x.textContent && oneLine(x.textContent) && (!houseNumber || x.textContent.includes(houseNumber))) ?? null;
+    const newPac = () => deepQueryAll(document, '.pac-item').filter((x) => pacBefore.get(x) !== x.textContent && oneLine(x.textContent));
+    // Google's own for this address: its house number whole ("12" is not "1234"; a suggestion that
+    // begins with a place's name may hold it further on), in the address's state and ZIP when both
+    // show one; the intake's town first, as Google may name the town another way.
+    const freshPac = () => {
+      const number = houseNumber && new RegExp(`(^|\\D)${houseNumber}(?!\\d)`);
+      const wantState = stateOf(text);
+      const fitting = newPac().filter((x) => {
+        const shown = oneLine(x.textContent);
+        const leading = houseNumberOf(shown);
+        return (!number || (leading ? leading === houseNumber : number.test(shown)))
+          && (!wantState || !stateOf(shown) || stateOf(shown) === wantState)
+          && (!wantZip || !zipOf(shown) || zipOf(shown) === wantZip);
+      });
+      const town = oneLine(text.split(',').at(-2) ?? '').toLowerCase();
+      return (town && fitting.find((x) => oneLine(x.textContent).toLowerCase().includes(town))) || fitting[0] || null;
+    };
     const setAndTrigger = (val) => {
       el.focus?.({ preventScroll: true });
       el.dispatchEvent(new Event('focus'));
@@ -65,7 +83,7 @@ export function createAddressDriver(kit) {
       for (const start = Date.now(); Date.now() - start < ms && !halted();) {
         await sleep(200);
         const fresh = shownSuggestions().filter((x) => !before.has(x));
-        offered ||= fresh.length > 0;
+        offered ||= fresh.length > 0 || newPac().length > 0;
         const hit = freshPac() ?? fresh.find(fits) ?? null;
         if (hit) return hit;
       }
@@ -105,10 +123,17 @@ export function createAddressDriver(kit) {
     }
     const shown = oneLine(first.textContent).slice(0, 120);
     if (first.classList?.contains('pac-item') || / pac-item /.test(` ${first.className} `)) {
-      for (const [key, code] of [['ArrowDown', 40], ['Enter', 13]]) el.dispatchEvent(keyEvent('keydown', key, code));
+      // Down to this suggestion's own place in its list: one ArrowDown takes the first.
+      const place = [...(first.parentElement?.children ?? [])].filter((x) => x.classList?.contains('pac-item')).indexOf(first);
+      for (let i = 0; i <= Math.max(0, place); i++) el.dispatchEvent(keyEvent('keydown', 'ArrowDown', 40));
+      el.dispatchEvent(keyEvent('keydown', 'Enter', 13));
       await settle({ quietMs: 300, maxMs: 5000, why: 'address' });
       // Still the typed text: Google didn't take the keys; click the suggestion instead.
-      if (el.value !== typed) return { ok: true, shown };
+      if (el.value !== typed) {
+        const took = houseNumberOf(el.value);
+        return houseNumber && took && took !== houseNumber
+          ? { ok: false, code: 'address.no-suggestion', reason: 'the page took another address than the one picked: pick the address yourself' } : { ok: true, shown };
+      }
       if (halted()) return interrupted();
     }
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) first.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));

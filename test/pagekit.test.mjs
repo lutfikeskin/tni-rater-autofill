@@ -3783,6 +3783,66 @@ test('Google address autocomplete (.pac-item) after fallback retry clicks the su
   assert.equal(report.failed.length, 0);
 });
 
+// Fill audit, 2026-12-22. Google's list as the keyboard drives it: each ArrowDown goes one down, Enter
+// takes that one (the driver sent one ArrowDown whichever suggestion it had matched, and matched a house
+// number anywhere in the text: "5001" in "15001 …").
+function googleSuggestions(suggestions) {
+  const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
+  const box = (q, label, ref) => makeInput({ id: `f_U${'A'.repeat(32)}${q}_1_1`, ariaLabel: label, attrs: { fieldref: ref } });
+  const street = box('27E', 'Street Address', 'PrimaryBusinessAddressOutputNonShredded.StreetAddressDup');
+  const zip = box('284', 'Zip Code', 'PrimaryBusinessAddressInput.ZipCode');
+  const city = box('286', 'City', 'PrimaryBusinessAddressInput.City');
+  h.document.body.append(street, zip, city);
+  const container = new FakeNode('div', { className: 'pac-container' });
+  container._visible = false;
+  h.document.body.append(container);
+  let at = -1;
+  street.addEventListener('input', () => {
+    if (container.children.length) return;
+    for (const s of suggestions) { const item = new FakeNode('div', { className: 'pac-item', textContent: s.text }); item._visible = false; container.append(item); }
+  });
+  street.addEventListener('keydown', (e) => {
+    if (e.keyCode === 40) at++;
+    const s = suggestions[at];
+    if (e.keyCode === 13 && s) { street.value = s.street; zip.value = s.zip; city.value = s.city; }
+  });
+  const record = { applicant: {}, garaging: { street: '5001 Sheridan St', city: 'Davenport', state: 'IA', zip: '52806' }, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
+  return { street, zip, city, fill: () => h.kit.fill(buildPlan(record, progressive), { maxRounds: 8 }) };
+}
+const RIGHT = { text: '5001 Sheridan StreetDavenport, IA, USA', street: '5001 Sheridan St', zip: '52806', city: 'Davenport' };
+
+test('Google address autocomplete: the suggestion for this address is taken wherever it is in the list', async () => {
+  for (const other of [
+    { text: '15001 Sheridan AvenueMoline, IL, USA', street: '15001 Sheridan Ave', zip: '61265', city: 'Moline' }, // its number holds ours
+    { text: '5001 Sheridan RoadSunol, CA, USA', street: '5001 Sheridan Rd', zip: '94586', city: 'Sunol' }, // another state's
+    { text: '5001 Sheridan StreetAmes, IA, USA', street: '5001 Sheridan St', zip: '50010', city: 'Ames' }, // another town's
+  ]) {
+    const page = googleSuggestions([other, RIGHT]);
+    const report = await page.fill();
+    assert.deepEqual([page.street.value, page.zip.value, page.city.value], ['5001 Sheridan St', '52806', 'Davenport'], other.text);
+    assert.equal(report.failed.length, 0, other.text);
+    assert.ok(!report.kept.some((x) => x.differs), other.text);
+  }
+});
+
+test('Google address autocomplete: with no suggestion for this address none is taken, and the street is the agent\'s', async () => {
+  const page = googleSuggestions([{ text: '15001 Sheridan AvenueMoline, IL, USA', street: '15001 Sheridan Ave', zip: '61265', city: 'Moline' }]);
+  const report = await page.fill();
+  assert.equal(page.street.value, '5001 Sheridan St', 'the intake\'s street, as typed');
+  assert.deepEqual([...report.failed.map((x) => x.code)], ['address.no-suggestion']);
+  assert.match(report.failed[0].reason, /none of the page's address suggestions/);
+});
+
+test('Google address autocomplete: a suggestion Google names in its own way is still taken', async () => {
+  // The town as Google calls it, or a place's name before the address: no other suggestion fits better.
+  for (const text of ['5001 Sheridan StreetRiverdale, IA, USA', '5001 Sheridan Street NW', 'Sheridan Plaza, 5001 Sheridan StreetDavenport, IA, USA']) {
+    const page = googleSuggestions([{ ...RIGHT, text }]);
+    const report = await page.fill();
+    assert.equal(page.zip.value, '52806', text);
+    assert.equal(report.failed.length, 0, text);
+  }
+});
+
 test('labels: our own mark tooltip and a date picker calendar are never taken as the question', async () => {
   const h = harness();
   const wrapper = new FakeNode('div');
