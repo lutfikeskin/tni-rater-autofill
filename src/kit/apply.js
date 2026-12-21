@@ -224,15 +224,17 @@ export function agreesWith(step, c) {
   if (step.kind === 'selected-option') return /^selected\b/i.test(selectedText(c) ?? '');
   if (c.kind === 'text') {
     const val = /** @type {HTMLInputElement} */ (c.el).value;
+    // Two amounts agree as amounts, never by their digits alone: "$450.00" isn't 45000 (a box that
+    // reads typed digits as cents).
+    if (step.kind === 'money') {
+      const amount = (v) => /^\$?\s*\d[\d,]*(?:\.\d{1,2})?\s*$/.test(String(v)) ? Number(String(v).replace(/[$,\s]/g, '')) : null;
+      const actual = amount(val), wanted = amount(step.value);
+      if (actual != null && wanted != null) return actual === wanted;
+    }
     if (loose(val) === loose(textFor(step, c))) return true;
     if (/zip/i.test(step.path ?? '') && /^\d{5}(?:-?\d{4})?$/.test(String(step.value).trim())) {
       const five = (v) => String(v ?? '').replace(/\D/g, '').slice(0, 5);
       return five(val).length === 5 && five(val) === five(step.value);
-    }
-    if (step.kind === 'money') {
-      const amount = (v) => /^\$?\s*\d[\d,]*(?:\.\d{1,2})?\s*$/.test(String(v)) ? Number(String(v).replace(/[$,\s]/g, '')) : null;
-      const actual = amount(val), wanted = amount(step.value);
-      return actual != null && wanted != null && actual === wanted;
     }
     if (step.masked) {
       const shown = oneLine(val);
