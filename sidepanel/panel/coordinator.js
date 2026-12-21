@@ -538,6 +538,7 @@ async function autoFill(page) {
     const frames = results.map((r) => r.result).filter(Boolean);
     const retrying = rememberFill(frames, ctx);
     followUp = afterFill(frames, ctx);
+    for (const f of frames) if (f.crashed) logFillError(ctx, `kit error: ${f.crashed}`, f.timeline);
     const hasWarnings = frames.some((f) => f.unknown?.length);
     // Held for the agent's check (Check answers before Continue): Looks right is in its report. A
     // unit form held as maybe another vehicle's or driver's (pagekit unitHeld) is said there too:

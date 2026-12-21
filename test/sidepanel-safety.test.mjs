@@ -14783,3 +14783,55 @@ test('framesReady: a first read that never answers is bounded, noted as "frame n
   assert.equal(await context.framesReady(3), null);
   assert.deepEqual(noted, []);
 });
+
+// Fill audit, 2026-12-22: runKit's second call (a frame whose document was replaced between the kit
+// check and the fill) was awaited alone, so W53-01's hold came back there: neither Stop nor the page
+// leaving ended it.
+test('runKit ends its second call with Stop and with its page, as the first', async () => {
+  const start = () => {
+    const active = { run: 'r1', stopping: false };
+    const tab = { doc: 'new', fills: 0 };
+    const context = { state: { fillingFor: active }, worldFor: () => 'ISOLATED', kitIn: () => 'k', kitBuild: { now: 'k' },
+      injectKit: async () => [{ frameId: 0, documentId: 'new' }], framesReady: async () => null, noteFrameTimeout() {}, Promise, Symbol, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 20)), clearTimeout,
+      chrome: { scripting: { executeScript: ({ func, args }) => {
+        if (func === context.kitIn) return Promise.resolve([{ frameId: 0, documentId: 'old', result: 'k' }]);
+        if (!args) return Promise.resolve([{ frameId: 0, documentId: tab.doc }]);
+        // The new document has no kit yet, then a call that never answers (a frozen page's).
+        return ++tab.fills === 1 ? Promise.resolve([{ frameId: 0, documentId: 'new', result: null }]) : new Promise(() => {});
+      } } } };
+    vm.runInNewContext(extractFunction('runKit'), context);
+    const call = context.runKit(4, { id: 'amwins' }, () => 1, [[], { run: 'r1' }]);
+    return { active, tab, ended: Promise.race([call, new Promise((_, no) => setTimeout(() => no(new Error('still held')), 3000))]) };
+  };
+  const stopped = start();
+  const unanswered = assert.rejects(stopped.ended, (e) => e.stopUnanswered === true);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(stopped.tab.fills, 2, 'the second call is the one under way');
+  stopped.active.stopping = true;
+  stopped.active.onStop();
+  await unanswered;
+  const gone = start();
+  await new Promise((r) => setTimeout(r, 40));
+  gone.tab.doc = 'another';
+  assert.equal((await gone.ended).pageGone, true);
+});
+
+// Fill audit, 2026-12-22: the kit returns what a fill that threw had done; the panel keeps it (the
+// answers, the agent's edits) as a halted fill's, and logs the error with it.
+test('a fill that threw midway is kept and logged with its error, automatic or not', async () => {
+  for (const auto of [false, true]) {
+    const t = fillHarness();
+    if (auto) t.state.autoPages.add('/quote-A');
+    const run = auto ? t.context.autoFill('/quote-A') : t.context.fillPage();
+    await t.started;
+    const timeline = [{ what: 'wait', at: 0, why: 'answer', ms: 300, ended: 'quiet' }];
+    t.release([{ frameId: 0, result: { ...t.results[0].result, halted: true, reason: 'x', blockers: ['x'], crashed: 'A value is not a function', timeline } }]);
+    await run;
+    const how = auto ? 'a follow-up' : 'a fill the agent asked for';
+    assert.equal(t.seen.afterFill.length, 1, `${how}: its answers and the agent's edits are kept`);
+    const errors = t.seen.logged.filter((e) => e.type === 'fill_error');
+    assert.deepEqual(errors.map((e) => e.error), ['kit error: [client] is not a function'], `${how}: redacted`);
+    assert.deepEqual(errors[0].timeline, timeline, how);
+    assert.ok(t.seen.logged.some((e) => e.type === 'fill_run' && e.run === errors[0].run), `${how}: beside its fill_run`);
+  }
+});

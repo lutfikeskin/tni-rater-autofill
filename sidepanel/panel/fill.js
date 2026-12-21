@@ -138,10 +138,12 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
   });
   const runId = args?.[1]?.run;
   const active = runId && typeof state !== 'undefined' && state.fillingFor?.run === runId ? state.fillingFor : null;
-  let results;
-  if (active && typeof setTimeout === 'function') {
+  // A fill's call, raced against the agent's Stop and its page's leaving: what the frames answered, or
+  // PAGE_GONE once the tab's top document is no longer `topDoc`.
+  const PAGE_GONE = Symbol('page-gone');
+  const raced = async (exec, topDoc) => {
+    if (!active || typeof setTimeout !== 'function') return exec;
     const STOP_ABORT = Symbol('stop-abort');
-    const PAGE_GONE = Symbol('page-gone');
     let graceTimer;
     const stopRace = new Promise((resolve) => {
       const arm = () => { if (!graceTimer) graceTimer = setTimeout(() => resolve(STOP_ABORT), 3000); };
@@ -155,7 +157,6 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
     // Chrome keeps the old document frozen (back/forward cache) and its call never returns, which held
     // the fill, and the next page's with it, until Stop. Watched by the top document's id, so a page
     // that changes its address without a new document (the kit ends that fill itself) is left alone.
-    const topDoc = held.find((r) => r.frameId === 0)?.documentId;
     let goneTimer;
     let watchTimer;
     let watching = true;
@@ -183,7 +184,7 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
       // the page it is for as each round starts, so it writes nothing into the new one. No report of
       // what it did: the frame answers nothing, as one whose page left (fillPage, autoFill).
       exec.catch(() => {});
-      return Object.assign([{ frameId: 0, result: null }], { pageGone: true });
+      return PAGE_GONE;
     }
     if (out === STOP_ABORT) {
       // The call is left to end by itself. What the page's fill put in never reaches the panel, so
@@ -192,10 +193,11 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
       exec.catch(() => {});
       throw Object.assign(new Error('stop unanswered: the fill’s call did not return within 3 s of Stop'), { stopUnanswered: true });
     }
-    results = out;
-  } else {
-    results = await exec;
-  }
+    return out;
+  };
+  const gone = () => Object.assign([{ frameId: 0, result: null }], { pageGone: true });
+  const results = await raced(exec, held.find((r) => r.frameId === 0)?.documentId);
+  if (results === PAGE_GONE) return gone();
   // A frame of the page this call left out (framesReady, or the top frame alone after a timeout):
   // said on what it returns (`leftOut`), so a fill's report tells the agent that part of the page
   // wasn't read or filled.
@@ -204,7 +206,10 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
   const again = results.filter((r) => r.documentId && !ready.has(r.documentId) && r.result == null).map((r) => r.frameId);
   if (!again.length) return said(results);
   await timed(injectKit(tabId, carrier, again), 4000);
-  const retried = await chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args });
+  // Ended with Stop and with its page, as the first (W53-01's hold was still open here).
+  const retried = await raced(chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args }), results.find((r) => r.frameId === 0)?.documentId);
+  // The page went: what its own top frame had already answered stands.
+  if (retried === PAGE_GONE) return again.includes(0) ? gone() : said(results);
   return said(results.map((r) => retried.find((x) => x.frameId === r.frameId) ?? r));
 }
 
@@ -406,6 +411,7 @@ async function fillPage({ auto = false, confirmed = null, continuing = false, re
     // AmWINS' next step at the same address: its own first Continue isn't the retry.
     if (ctx.retried && continuedKey(frames, page, carrier, ctx.active) !== ctx.retried) ctx.retried = false;
     logFill(ctx, frames, results, started, plan);
+    for (const f of frames) if (f.crashed) logFillError(ctx, `kit error: ${f.crashed}`, f.timeline);
     // The report is its own tab's: kept for it when the agent has moved to another tab meanwhile.
     // Stopped by the agent before the kit was done (a frame halted): said so, and the dock offers to
     // fill the rest.

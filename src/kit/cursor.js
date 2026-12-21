@@ -21,7 +21,7 @@ import {
 import { mark, clear } from "./marks.js";
 import { renameShape } from "./rename-shape.js";
 import { makePager, setFillUnits, getFillUnits, setKnownUnitMarkers, unitFormsNow } from "./units.js";
-import { guardEdits, EDIT_HALT, BUTTON_HALT, STOP_HALT, STOP_STEP_HALT, STEP_UNREAD_HALT } from "./guard.js";
+import { guardEdits, EDIT_HALT, CRASH_HALT, BUTTON_HALT, STOP_HALT, STOP_STEP_HALT, STEP_UNREAD_HALT } from "./guard.js";
 import { kitTrace } from "./trace.js";
 import {
   assign, matchOption, holdingCondition, moneyTokens, businessNameKey, uniqueBusinessNames,
@@ -237,6 +237,8 @@ export function resolveItems(report, plan) {
  * @property {boolean} agentPressed
  * @property {Set<string> | null} agentPressTargets
  * @property {boolean} haltedByButton
+ * @property {boolean} [began] its first wait for the page is over: a throw from here on ends in a report
+ * @property {() => boolean} [movedOn] whether the fill has left its page or step (its Continue, a helper that opened the next, the agent)
  */
 /**
  * One round of a fill: what its answering passes (`answerPasses`) and the steps after them change
@@ -282,6 +284,11 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   }
   /** @type {RunState} */
   const state = /** @type {any} */ ({});
+  // What this fill holds of its frame (the hidden selectors, the request listener, the edit guard, its
+  // place as the one `running`), let go of however it ends: an early return, a throw or its end.
+  /** @type {(() => void)[]} */
+  const held = [];
+  const release = () => { for (const letGo of held.splice(0).reverse()) { try { letGo(); } catch { /* the rest is still let go of */ } } };
   // The plan as given (helpers included, which the fill sets apart below), for a fill begun again.
   const givenPlan = plan;
   // The last helper's settled page, taken as this fill begins: one that returns early (another page,
@@ -348,6 +355,8 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   state.exhausted = new Set();
   // A lookup box its helper has already used (the VIN list Import Data empties) isn't given again.
   const immediateAfter = new Set(actions.filter((a) => a.immediate).flatMap((a) => a.after));
+  try {
+  held.push(() => setHiddenOk([]));
   setHiddenOk(plan.filter((s) => s.hidden && s.selector).map((s) => s.selector));
   const consumedPaths = () => new Set(actions.filter((a) => state.clicked.has(a.action)).flatMap((a) => a.after));
   // Choices whose option isn't offered yet (`whenOffered`), by step id.
@@ -388,6 +397,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   // Server requests the page sends (as its adapter sees them), counted for the per-answer timing.
   state.ajaxCount = 0;
   const countAjax = () => { state.ajaxCount++; };
+  held.push(() => adapter().offRequest(countAjax));
   adapter().onRequest(countAjax);
   state.visited = new Set(visitedPages);
   const startPage = currentPage();
@@ -406,7 +416,6 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   state.topPage = null;
   try { state.topPage = window === window.top ? startPage : pageAt(window.top.location); } catch { /* another origin */ }
   if (expectPage != null && state.topPage != null && state.topPage !== expectPage) {
-    adapter().offRequest(countAjax);
     state.report.pageMoved = state.topPage;
     return state.report;
   }
@@ -527,6 +536,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   // Set below with the fill's deadline: whether its time is spent, halting it if so.
   const thisFill = { report: state.report, handled: state.handled, halt, run, phase: null, timeUp: () => false };
   const phase = (name, what = null) => { thisFill.phase = name ? { name, what } : null; };
+  held.push(() => { if (running === thisFill) running = null; });
   running = thisFill;
   // Its time in all (`budgetMs`): once it is spent, the fill stops as on Stop, its waits with it, and
   // the report says why (`outOfTime`). A fill begun again in its frame (below) keeps this one's end
@@ -539,6 +549,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   };
   thisFill.timeUp = () => { if (Date.now() >= ends) outOfTime(); return state.report.halted; };
   const budget = setTimeout(outOfTime, Math.max(0, ends - Date.now()));
+  held.push(() => clearTimeout(budget));
   // Stopped by the agent before it began (the panel was still preparing): nothing is done.
   if (run != null && stoppedRuns.delete(run)) halt(STOP_HALT);
   // A real user edit during a fill must survive even while the recorder is paused: its field is
@@ -552,6 +563,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
     if (!state.report.protectedKeys.includes(key)) state.report.protectedKeys.push(key);
     halt(EDIT_HALT);
   });
+  held.push(releaseEditGuard);
   phase('reading');
   // The page's own calls (pageBusy: Progressive's Ext.Ajax.isLoading) can throw in the fresh-page
   // check as in the wait: either way the fill lets go as it throws (CodeRabbit on #478).
@@ -568,11 +580,8 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   phase(null);
   // Stopped while the page settled: nothing was done.
   if (!settled || state.report.halted) {
-    releaseEditGuard();
     if (!settled) stalled('The page is still waiting on its server. Review and retry.');
     state.report.stepKey = stepKey();
-    clearTimeout(budget);
-    if (running === thisFill) running = null;
     return state.report;
   }
   // A frame that turned into the top's page while the fill waited to begin: Arizona's business
@@ -581,18 +590,17 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   // gone and did nothing, and no fill came after it). The fill begins again on the page it shows
   // now, once.
   if (!restarted && window !== window.top && currentPage() !== startPage && currentPage() === topPageNow()) {
-    adapter().offRequest(countAjax);
-    releaseEditGuard();
-    clearTimeout(budget);
-    if (running === thisFill) running = null;
+    release();
     return fill(givenPlan, { ...arguments[1], restarted: true, deadline: ends });
   }
+  state.began = true;
   // The step on screen as the fill begins, on a page with a step progress bar or an adapter `step`
   // hook whose document draws step navigation (null elsewhere: AmWINS' headings change with its
   // dialogs, and child frames or portal pages draw no step nav). Read once the page has settled.
   const hasSteps = () => stepBars().length > 0 || (typeof adapter().step === 'function' && adapter().step() !== undefined);
   const startStep = hasSteps() ? stepKey() : null;
   const stepChanged = () => startStep !== null && stepKey() !== startStep;
+  state.movedOn = () => !!(state.report.advanced || state.report.navigatedTo) || currentPage() !== startPage || stepChanged();
   // A stop step the fill found on screen after it started: it does nothing more, and reads nothing
   // there for its report.
   state.stoppedAt = '';
@@ -651,6 +659,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
       }
     }
   };
+  held.push(() => document.removeEventListener('click', notePress, true));
   document.addEventListener('click', notePress, true);
   // Whether the registered names a USDOT lookup offers (Progressive's Business Name choice) are
   // on the page and none, or several, is the intake's: the identity is then the agent's.
@@ -680,7 +689,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
     }
     return moved;
   };
-  try {
+  held.push(() => setFillUnits(null));
   // This fill's units (see unitFormsOf); a form it answers a unit on is that unit's for the rest
   // of the fill too.
   setFillUnits({
@@ -2723,13 +2732,29 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
     resolveItems(state.report, plan);
     return state.report;
   }
+  } catch (e) {
+    // Something the fill reads or drives threw (a page's component torn down by a redraw, a page
+    // script of the carrier's). Chrome hands the panel a call that rejects as no result at all, the
+    // same as a page that left, so a fill that has begun returns what it did, halted, with the error;
+    // one still waiting for the page to begin rejects as before.
+    if (!state.began) throw e;
+    state.report.crashed = String(/** @type {any} */ (e)?.message ?? e).slice(0, 200);
+    // Once the page has moved on (a redraw between pages is where most would throw) there is nothing
+    // here to check: it isn't halted, which would pause the next page's fill.
+    let movedOn = false;
+    try { movedOn = !!state.movedOn?.(); } catch { /* the page can't be read */ }
+    if (!movedOn) {
+      // One already stopped (Stop, the agent's edit) keeps its reason.
+      if (!state.report.halted) state.report.reason = CRASH_HALT;
+      state.report.halted = true;
+      state.report.blockers = [...new Set([...(state.report.blockers ?? []), state.report.reason])];
+    }
+    delete state.report.premium;
+    delete state.report.openDocumentUrl;
+    try { state.report.stepKey = stepKey(); } catch { /* the page can't be read */ }
+    resolveItems(state.report, plan);
+    return state.report;
   } finally {
-    setHiddenOk([]);
-    setFillUnits(null);
-    adapter().offRequest(countAjax);
-    releaseEditGuard();
-    document.removeEventListener('click', notePress, true);
-    clearTimeout(budget);
-    if (running === thisFill) running = null;
+    release();
   }
 }

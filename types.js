@@ -907,6 +907,7 @@
  * @property {boolean} halted
  * @property {string} [reason]  why it halted
  * @property {boolean} [outOfTime]  it halted because its time in all (`budgetMs`) was spent
+ * @property {string} [crashed]  something the fill read or drove threw once it had begun: the error; halted, unless the page had moved on
  * @property {string[]} [blockers]  what holds Continue
  * @property {{ list: UnitList, id: string } | null} unitForm
  * @property {{ list: UnitList, id: string } | null} unitHeld

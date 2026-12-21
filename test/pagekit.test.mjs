@@ -4312,6 +4312,77 @@ test('a fill whose fresh-page check throws is no longer running either', async (
   assert.equal(h.kit.progress(), null, 'not running');
 });
 
+// Fill audit, 2026-12-22: Chrome gives a call that rejects no result and no error, as it does a page
+// that left, so a fill that threw after answering was told "Nothing was filled or clicked".
+test('a fill something throws in midway returns what it did, halted, with the error', async () => {
+  const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+  const b = addExtText(h, 'U', '231', { ref: 'Test.B', caption: 'Second question', row: '1_2' });
+  // The first answer redraws the page: the second question's component has lost its input.
+  const set = a.cmp.setValue;
+  a.cmp.setValue = function (v) { set.call(this, v); b.cmp.getValue = () => 'x'; b.cmp.getRawValue = () => { throw new TypeError('Cannot read properties of null'); }; };
+  const plan = [{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'one' }, { id: 'b', field: 'Test.B', path: 'x.b', name: 'B', kind: 'text', value: 'two' }];
+  const report = await h.kit.fill(plan, { maxRounds: 4 });
+  assert.equal(a.input.value, 'one');
+  assert.deepEqual([...report.filled.map((x) => x.stepId)], ['a']);
+  assert.equal(report.halted, true);
+  assert.match(report.reason, /hit an error on this page and stopped/);
+  assert.match(report.crashed, /Cannot read properties of null/);
+  assert.ok(report.blockers.includes(report.reason), 'nothing continues past it');
+  assert.ok(report.timeline.length, 'with what it did before the error');
+  assert.equal(h.kit.progress(), null, 'and it is no longer running');
+});
+
+test('a fill something throws in after the page moved on is not halted, so the next page fills', async () => {
+  const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+  const set = a.cmp.setValue;
+  // The answer moves the page on, and what is still drawn of the old one can't be read.
+  a.cmp.setValue = function (v) {
+    set.call(this, v);
+    h.context.location.search = '?pageName=AddVehicle';
+    a.cmp.getRawValue = () => { throw new TypeError('Cannot read properties of null'); };
+    a.cmp.getValue = () => 'one';
+  };
+  const report = await h.kit.fill([{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'one' }], { maxRounds: 4 });
+  assert.match(report.crashed, /Cannot read properties of null/);
+  assert.equal(report.halted, false, 'a halted fill would pause the next page\'s');
+  assert.equal(h.kit.progress(), null);
+});
+
+// Fill audit, 2026-12-22: a fill that ended before its rounds kept its request listener and its hidden
+// selectors, and one that threw between its first wait and its rounds stayed `running`.
+test('a fill lets go of all it holds however it ends', async () => {
+  const listeners = (h) => { let on = 0; h.context.Ext.Ajax.on = () => { on++; }; h.context.Ext.Ajax.un = () => { on--; }; return () => on; };
+  const plan = [{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'one' }, { id: 'h', selector: '#later', hidden: true, path: 'x.h', name: 'Later', kind: 'text', value: 'two' }];
+  const page = () => {
+    const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+    addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+    const later = makeInput({ id: 'later', ariaLabel: 'Later question' });
+    later._visible = false;
+    h.document.body.append(later);
+    return { h, on: listeners(h), read: h.kit.signature() };
+  };
+  // A stop page, and a Stop while the page settles.
+  for (const [name, options, during] of [['stop page', { stopPages: ['BusinessOwnerInfo'] }], ['Stop at the start', {}, (h) => h.kit.stop()]]) {
+    const { h, on, read } = page();
+    const fill = h.kit.fill(plan, { maxRounds: 2, ...options });
+    during?.(h);
+    assert.equal((await fill).halted, true, name);
+    assert.equal(on(), 0, `${name}: its request listener is off`);
+    assert.equal(h.kit.signature(), read, `${name}: hidden questions are hidden again`);
+  }
+  // A throw between the first wait and the rounds: the next fill begins at once.
+  const { h, on } = page();
+  const real = h.document.addEventListener;
+  h.document.addEventListener = function (type, ...rest) { if (type === 'click') { h.document.addEventListener = real; throw new Error('boom'); } return real.call(this, type, ...rest); };
+  assert.match((await h.kit.fill(plan, { maxRounds: 2 })).crashed, /boom/);
+  assert.equal(on(), 0);
+  const t0 = clock.Date.now();
+  assert.ok((await h.kit.fill(plan, { maxRounds: 2 })).filled.some((x) => x.stepId === 'a'));
+  assert.ok(clock.Date.now() - t0 < 5000, `began at once, ${clock.Date.now() - t0} ms`);
+});
+
 test('Stop while the fill waits for a busy page to begin keeps its reason and ends at once', async () => {
   const h = harness({ ext: true, search: '?pageName=MoreAboutBusiness' });
   h.context.Ext.Ajax.isLoading = () => true;
