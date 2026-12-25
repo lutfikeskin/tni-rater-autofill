@@ -163,6 +163,7 @@ export const TABLES = {
       ['source_id', 'VARCHAR', 'Bitrix standard lead source code'],
       ['type_id', 'VARCHAR', 'Bitrix deal type code'],
       ['assigned_by_id', 'INTEGER', 'Numeric Bitrix responsible user id (never a name)'],
+      ['contact_id', 'INTEGER', 'Numeric Bitrix contact id (never a name/phone/email); links multi-product deals of one client'],
       ['close_date', 'TIMESTAMPTZ', 'Bitrix deal close date'],
       ['is_return_customer', 'BOOLEAN', 'Bitrix repeat customer flag'],
       ['bound_carrier', 'VARCHAR', 'Bound / new insurance company enum label (never free text)'],
@@ -178,6 +179,10 @@ export const TABLES = {
       ['canceled_reason', 'VARCHAR', 'Canceled policy reason enum label'],
       ['project', 'VARCHAR', 'Project enum label'],
       ['is_aor', 'BOOLEAN', 'Agent of Record deal flag (maintainer, 2026-12-25: AOR clients are not quoted by TNI)'],
+      ['expired_policy_deal_id', 'INTEGER', 'Parent deal_id from UF_CRM_1775136112 (Expired Policy) on auto-generated Renewal deals'],
+      ['expiration_date', 'TIMESTAMPTZ', 'Legacy Expiration date (UF_CRM_1666787756956); often stale on active WON deals'],
+      ['new_exp_date', 'TIMESTAMPTZ', 'New policy expiration date (UF_CRM_1666791619566)'],
+      ['has_policy_number', 'BOOLEAN', 'True when Bitrix holds a policy number (string itself is never pulled or stored)'],
     ],
     key: ['deal_id'],
   },
@@ -214,16 +219,80 @@ export const TABLES = {
 export const VIEWS = {
   v_quotes: { comment: 'The quotes, without test runs: start here', sql: 'SELECT * FROM quotes WHERE NOT is_test' },
   v_quote_premium: { comment: 'The last premium each carrier quoted for each quote, test runs left out', sql: 'SELECT p.* FROM quote_premiums p JOIN v_quotes q USING (session) QUALIFY row_number() OVER (PARTITION BY p.session, p.carrier ORDER BY p.quoted_at DESC) = 1' },
+  // Bitrix Detox Layer (maintainer, 2026-12-25: Bitrix is managed externally by IT, so the warehouse
+  // cleans its structural quirks in SQL): normalizes product names, excludes Expired(21) -> WON
+  // manual date-fix rescues from real wins, flags phantom Renewal deals auto-spawned by rescued
+  // parent deals, flags the 2026-07-21 bulk WON migration spike, and marks multi-product PA+CA contacts.
+  v_deals_clean: {
+    comment: 'Detoxed Bitrix deals: normalized product_clean, ever_real_won (excluding Expired->WON rescues), is_phantom_renewal, is_bulk_won_migration, is_pa_ca_contact, bitrix_era, and is_clean_new_ca_sale',
+    sql: `WITH stage_seq AS (
+      SELECT deal_id, stage, stage_name, stage_semantics, moved_at,
+        lag(stage) OVER (PARTITION BY deal_id ORDER BY moved_at, move_id) AS prev_stage,
+        lag(stage_name) OVER (PARTITION BY deal_id ORDER BY moved_at, move_id) AS prev_stage_name
+      FROM deal_stages),
+    stages AS (
+      SELECT deal_id, stage_semantics, moved_at,
+        (coalesce(stage_semantics, '') = 'success' AND (coalesce(prev_stage, '') = '21' OR lower(coalesce(prev_stage_name, '')) LIKE 'expired%')) AS is_expired_rescue
+      FROM stage_seq),
+    win_agg AS (
+      SELECT deal_id,
+        coalesce(bool_or(is_expired_rescue), false) AS had_expired_rescue,
+        coalesce(bool_or(stage_semantics = 'success' AND NOT is_expired_rescue), false) AS ever_real_won,
+        min(moved_at) FILTER (WHERE stage_semantics = 'success' AND NOT is_expired_rescue) AS first_real_won_at,
+        max(moved_at) FILTER (WHERE stage_semantics = 'success' AND NOT is_expired_rescue) AS last_real_won_at
+      FROM stages
+      GROUP BY 1),
+    norm AS (
+      SELECT d.*,
+        CASE WHEN d.product IS NULL THEN NULL
+             WHEN lower(regexp_replace(trim(d.product), '\\s+', ' ', 'g')) = 'commercial auto' THEN 'Commercial Auto'
+             WHEN lower(regexp_replace(trim(d.product), '\\s+', ' ', 'g')) = 'bobtail insurance' THEN 'Bobtail'
+             ELSE regexp_replace(trim(d.product), '\\s+', ' ', 'g') END AS product_clean
+      FROM deals d),
+    pa_ca_contacts AS (
+      SELECT contact_id
+      FROM norm
+      WHERE contact_id IS NOT NULL AND product_clean IN ('Commercial Auto', 'Personal Auto')
+      GROUP BY 1
+      HAVING count(DISTINCT product_clean) = 2)
+    SELECT n.*,
+      coalesce(w.had_expired_rescue, false) AS had_expired_rescue,
+      coalesce(w.ever_real_won, false) AS ever_real_won,
+      w.first_real_won_at,
+      w.last_real_won_at,
+      (coalesce(n.policy_type, '') = 'Renewal' AND coalesce(pw.had_expired_rescue, false)) AS is_phantom_renewal,
+      coalesce(w.first_real_won_at::DATE = DATE '2026-07-21', false) AS is_bulk_won_migration,
+      (pc.contact_id IS NOT NULL) AS is_pa_ca_contact,
+      (coalesce(n.has_policy_number, false) AND NOT coalesce(w.ever_real_won, false) AND NOT coalesce(n.is_aor, false)) AS is_unlogged_bound,
+      CASE WHEN n.created_at IS NULL THEN NULL
+           WHEN n.created_at < TIMESTAMPTZ '2026-06-01 00:00:00Z' THEN 'pre_jun_2026'
+           WHEN n.created_at < TIMESTAMPTZ '2026-07-21 00:00:00Z' THEN 'jun_renewal_pilot'
+           WHEN n.created_at < TIMESTAMPTZ '2026-10-05 00:00:00Z' THEN 'jul_oct04_pre_expired'
+           WHEN n.created_at < TIMESTAMPTZ '2026-10-19 00:00:00Z' THEN 'oct05_oct18_expired_storm'
+           ELSE 'post_oct19_steady' END AS bitrix_era,
+      (coalesce(w.ever_real_won, false)
+        AND coalesce(n.product_clean = 'Commercial Auto', false)
+        AND coalesce(n.policy_type, 'First (New)') != 'Renewal'
+        AND NOT coalesce(n.is_aor, false)
+        AND coalesce(n.stage_name, '') != 'Sold AOR'
+        AND NOT (coalesce(n.policy_type, '') = 'Renewal' AND coalesce(pw.had_expired_rescue, false))
+        AND NOT coalesce(w.first_real_won_at::DATE = DATE '2026-07-21', false)) AS is_clean_new_ca_sale
+    FROM norm n
+    LEFT JOIN win_agg w ON w.deal_id = n.deal_id
+    LEFT JOIN win_agg pw ON pw.deal_id = n.expired_policy_deal_id
+    LEFT JOIN pa_ca_contacts pc ON pc.contact_id = n.contact_id`,
+  },
   // Whether the client bought after the quote: the first move to a sold stage on its deal, after the
   // quote started. A deal sold before the quote was already a client (a renewal or a re-quote).
   // Sold AOR (stage EXECUTING, semantics: process) is intentionally excluded from sold_at
   // (maintainer, 2026-12-25: AOR clients are not quoted by TNI).
   // Moves directly from stage 21 (Expired & Archived) back to WON are manual expiration-date fixes
   // after the 2026-10-05 Expired automation launch, not new sales (maintainer, 2026-12-25): they are
-  // excluded from sold_at and flagged via had_expired_rescue.
+  // excluded from sold_at and flagged via had_expired_rescue, as are phantom auto-renewals spawned
+  // from rescued parent deals (is_phantom_renewal).
   // sold_within_60_days stays null until 60 days have passed by the last Bitrix pull: unknown, not No.
   v_quote_sales: {
-    comment: 'One row per quote (test runs left out) and the Bitrix deal holding its intake PDF: whether and when it sold after the quote, with non-PII deal outcome fields',
+    comment: 'One row per quote (test runs left out) and the Bitrix deal holding its intake PDF: whether and when it sold after the quote, with detoxed non-PII deal outcome fields',
     sql: `WITH stage_seq AS (
       SELECT deal_id, stage, stage_name, stage_semantics, moved_at,
         lag(stage) OVER (PARTITION BY deal_id ORDER BY moved_at, move_id) AS prev_stage,
@@ -235,12 +304,12 @@ export const VIEWS = {
       FROM stage_seq),
     m AS (
       SELECT q.session, q.intake_id, q.agent, q.started_at, qd.deal_id, d.stage, d.stage_name, d.stage_semantics,
-        d.opportunity, d.bound_carrier, d.bound_premium, d.product, d.policy_type, d.lead_source,
+        d.opportunity, d.bound_carrier, d.bound_premium, d.product, d.product_clean, d.policy_type, d.lead_source,
         d.rejection_reason, d.not_interested_reason, d.canceled_reason, d.is_aor,
-        coalesce(bool_or(s.is_expired_rescue), false) AS had_expired_rescue,
+        d.had_expired_rescue, d.is_phantom_renewal, d.is_pa_ca_contact, d.bitrix_era,
         coalesce(bool_or(s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at < q.started_at), false) AS client_before,
-        min(s.moved_at) FILTER (WHERE s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at >= q.started_at) AS sold_at
-      FROM v_quotes q JOIN quote_deals qd USING (session) JOIN deals d USING (deal_id) LEFT JOIN stages s USING (deal_id)
+        min(s.moved_at) FILTER (WHERE NOT d.is_phantom_renewal AND s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at >= q.started_at) AS sold_at
+      FROM v_quotes q JOIN quote_deals qd USING (session) JOIN v_deals_clean d USING (deal_id) LEFT JOIN stages s USING (deal_id)
       GROUP BY ALL)
     SELECT m.*, date_diff('day', m.started_at, m.sold_at) AS days_to_sale,
       CASE WHEN m.sold_at <= m.started_at + INTERVAL 60 DAY THEN true
@@ -248,7 +317,7 @@ export const VIEWS = {
     FROM m`,
   },
   v_ml_features: {
-    comment: 'Quote-level analytical and ML feature table (test runs left out): normalized radius/tenure, fleet and driver aggregates, prior coverage, quoted premiums, and Bitrix outcome labels',
+    comment: 'Quote-level analytical and ML feature table (test runs left out): normalized radius/tenure, fleet and driver aggregates, prior coverage, quoted premiums, and detoxed Bitrix outcome labels (filter WHERE is_pure_net_new_ca for clean commercial-auto analysis)',
     sql: `WITH veh AS (
       SELECT session,
         count(*) FILTER (WHERE kind = 'vehicle') AS vehicle_count,
@@ -293,6 +362,9 @@ export const VIEWS = {
         bool_or(sold_at IS NOT NULL) AS sold_after_quote,
         bool_or(client_before) AS client_before,
         bool_or(had_expired_rescue) AS had_expired_rescue,
+        bool_or(is_phantom_renewal) AS is_phantom_renewal,
+        bool_or(is_pa_ca_contact) AS is_pa_ca_contact,
+        bool_or(coalesce(is_aor, false)) AS is_aor,
         bool_or(sold_within_60_days = true) AS sold_within_60_days_true,
         bool_and(sold_within_60_days = false) AS sold_within_60_days_false,
         min(days_to_sale) FILTER (WHERE sold_at IS NOT NULL) AS days_to_sale,
@@ -300,6 +372,7 @@ export const VIEWS = {
         max(bound_premium) AS bound_premium,
         max(opportunity) AS opportunity,
         any_value(product) FILTER (WHERE product IS NOT NULL) AS product,
+        any_value(product_clean) FILTER (WHERE product_clean IS NOT NULL) AS product_clean,
         any_value(policy_type) FILTER (WHERE policy_type IS NOT NULL) AS policy_type,
         any_value(lead_source) FILTER (WHERE lead_source IS NOT NULL) AS lead_source,
         any_value(rejection_reason) FILTER (WHERE rejection_reason IS NOT NULL) AS rejection_reason,
@@ -325,10 +398,18 @@ export const VIEWS = {
       coalesce(car.quoted_pa, false) AS quoted_pa,
       coalesce(prem.carriers_priced, 0) AS carriers_priced,
       prem.best_commercial_premium, prem.progressive_premium, prem.geico_premium,
-      sales.deal_id, sales.sold_after_quote, sales.client_before, sales.had_expired_rescue,
+      sales.deal_id, sales.sold_after_quote, sales.client_before,
+      sales.had_expired_rescue, sales.is_phantom_renewal, sales.is_pa_ca_contact, sales.is_aor,
+      (coalesce(sales.product_clean = 'Commercial Auto', false)
+        AND coalesce(car.quoted_ca, false)
+        AND NOT coalesce(car.quoted_pa, false)
+        AND NOT coalesce(sales.client_before, false)
+        AND NOT coalesce(sales.is_aor, false)
+        AND coalesce(sales.policy_type, 'First (New)') != 'Renewal'
+        AND NOT coalesce(sales.is_phantom_renewal, false)) AS is_pure_net_new_ca,
       CASE WHEN sales.sold_within_60_days_true THEN true WHEN sales.sold_within_60_days_false THEN false END AS sold_within_60_days,
       sales.days_to_sale, sales.bound_carrier, sales.bound_premium, sales.opportunity,
-      sales.product, sales.policy_type, sales.lead_source, sales.rejection_reason, sales.not_interested_reason
+      sales.product, sales.product_clean, sales.policy_type, sales.lead_source, sales.rejection_reason, sales.not_interested_reason
     FROM v_quotes q
     LEFT JOIN veh USING (session)
     LEFT JOIN drv USING (session)

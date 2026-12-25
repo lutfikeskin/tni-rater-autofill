@@ -50,6 +50,10 @@ function fakeBitrix(data) {
           UF_CRM_1775136078: { type: 'enumeration', formLabel: 'Policy Type', items: [{ ID: '3504', VALUE: 'First (New)' }, { ID: '3506', VALUE: 'Renewal' }] },
           UF_CRM_1787666520: { type: 'enumeration', formLabel: 'Rejection Reason', items: [{ ID: '3832', VALUE: 'Due to high price' }] },
           UF_CRM_1669971920826: { type: 'boolean', formLabel: 'AOR' },
+          UF_CRM_1775136112: { type: 'crm', formLabel: 'Expired Policy' },
+          UF_CRM_1666787756956: { type: 'date', formLabel: 'Expiration date' },
+          UF_CRM_1666791619566: { type: 'date', formLabel: 'New exp. date' },
+          UF_CRM_1666791591446: { type: 'string', formLabel: 'New policy #' },
         },
       });
     }
@@ -69,13 +73,14 @@ test('pullBitrix keeps stages, history and intake hashes, never downloads a hash
   const deals = [
     {
       id: 11, stageId: 'WON', categoryId: 0, createdTime: '2026-11-01T10:00:00+03:00', updatedTime: '2026-11-06T10:00:00+03:00', closed: 'Y',
-      opportunity: 14500, currencyId: 'USD', sourceId: 'WEB', typeId: 'SALE', assignedById: 42, isReturnCustomer: 'N',
+      opportunity: 14500, currencyId: 'USD', sourceId: 'WEB', typeId: 'SALE', assignedById: 42, contactId: 9001, isReturnCustomer: 'N',
       ufCrm_1670578847414: 1594, ufCrm_1676991837071: '14250.50|USD', ufCrm_1775136078: 3504, ufCrm_1669971920826: 0,
+      ufCrm_1666787756956: '2025-11-01T00:00:00Z', ufCrm_1666791619566: '2027-11-06T00:00:00Z', ufCrm_1666791591446: 'POL-SECRET-999',
       title: 'Client Trucking LLC', ufCrm_1743591562344: { id: 501, urlMachine: '/file/501' },
     },
     {
       id: 12, stageId: '5', categoryId: 0, createdTime: '2026-11-02T10:00:00+03:00', updatedTime: '2026-11-02T10:00:00+03:00', closed: 'N',
-      ufCrm_1787666520: 3832, ufCrm_1743591562344: { id: 502, urlMachine: '/file/missing' },
+      ufCrm_1787666520: 3832, ufCrm_1775136112: 'D_11', ufCrm_1743591562344: { id: 502, urlMachine: '/file/missing' },
     },
   ];
   const history = [{ ID: 1, OWNER_ID: 11, STAGE_ID: '5', CREATED_TIME: '2026-11-01T10:00:00+03:00' }, { ID: 2, OWNER_ID: 11, STAGE_ID: 'WON', CREATED_TIME: '2026-11-06T10:00:00+03:00' }];
@@ -93,8 +98,13 @@ test('pullBitrix keeps stages, history and intake hashes, never downloads a hash
   assert.equal(state.deals['11'].policyType, 'First (New)');
   assert.equal(state.deals['11'].isAor, false);
   assert.equal(state.deals['11'].assignedById, 42);
+  assert.equal(state.deals['11'].contactId, 9001);
+  assert.equal(state.deals['11'].hasPolicyNumber, true);
+  assert.equal(state.deals['11'].newExpDate, '2027-11-06T00:00:00.000Z');
   assert.equal(state.deals['12'].rejectionReason, 'Due to high price');
+  assert.equal(state.deals['12'].expiredPolicyDealId, 11);
   assert.ok(!JSON.stringify(state).includes('Client Trucking'), 'no deal title or other client text is kept');
+  assert.ok(!JSON.stringify(state).includes('POL-SECRET-999'), 'policy number string itself is never stored');
   assert.ok(bx.sent.every((m) => m === 'download' || /\.(fields|list|get)$/.test(m)), bx.sent.join());
 
   // The next pull: the hashed file isn't downloaded again; the failed one is tried again.
@@ -139,6 +149,7 @@ test('the warehouse joins quotes to deals by intake PDF and says whether they so
     ...ev('old', '2026-08-01T15:00:00Z'), // deal 3: 60 days passed without a sale
     ...ev('young', '2026-11-10T15:00:00Z'), // deal 3 too: too young to say
     ...ev('rescued', '2026-11-04T15:00:00Z'), // deal 4: sold in 2025, auto-expired to 21, rescued back to WON after quote (NOT a new sale!)
+    ...ev('phantom', '2026-11-04T15:00:00Z'), // deal 5: auto-spawned Renewal from rescued parent deal 4, marked WON (phantom double-count!)
     ...ev('nodeal', '2026-11-04T15:00:00Z'),
   ];
   const rows = warehouseRows(events, {});
@@ -150,10 +161,11 @@ test('the warehouse joins quotes to deals by intake PDF and says whether they so
       { id: '21', name: 'Expired & Archived', semantics: 'process', category: 0 },
     ],
     deals: {
-      1: { id: 1, category: 0, stage: 'WON', created: '2026-11-01T00:00:00Z', updated: '2026-11-06T00:00:00Z', closed: true, opportunity: 13200, boundCarrier: 'Progressive', boundPremium: 13200, product: 'Commercial  Auto', policyType: 'First (New)', intakes: [{ fileId: 1, sha: pdf('sold') }] },
-      2: { id: 2, category: 0, stage: 'WON', created: '2025-01-01T00:00:00Z', updated: '2026-11-05T00:00:00Z', closed: true, product: 'Commercial  Auto', intakes: [{ fileId: 2, sha: pdf('renewal') }] },
+      1: { id: 1, category: 0, stage: 'WON', created: '2026-11-01T00:00:00Z', updated: '2026-11-06T00:00:00Z', closed: true, contactId: 77, opportunity: 13200, boundCarrier: 'Progressive', boundPremium: 13200, product: 'Commercial  Auto', policyType: 'First (New)', hasPolicyNumber: true, intakes: [{ fileId: 1, sha: pdf('sold') }] },
+      2: { id: 2, category: 0, stage: 'WON', created: '2025-01-01T00:00:00Z', updated: '2026-11-05T00:00:00Z', closed: true, contactId: 77, product: 'Personal Auto', intakes: [{ fileId: 2, sha: pdf('renewal') }] },
       3: { id: 3, category: 0, stage: '17', created: '2026-07-01T00:00:00Z', updated: '2026-11-11T00:00:00Z', closed: false, product: 'Commercial  Auto', notInterestedReason: 'Lost due high price', intakes: [{ fileId: 3, sha: pdf('old') }, { fileId: 4, sha: pdf('young') }, { fileId: 5, sha: null }] },
       4: { id: 4, category: 0, stage: 'WON', created: '2025-05-01T00:00:00Z', updated: '2026-11-12T00:00:00Z', closed: true, boundCarrier: 'Amwins', product: 'Commercial  Auto', policyType: 'First (New)', intakes: [{ fileId: 6, sha: pdf('rescued') }] },
+      5: { id: 5, category: 0, stage: 'WON', created: '2026-10-05T19:01:00Z', updated: '2026-11-12T10:05:00Z', closed: true, boundCarrier: 'Amwins', product: 'Commercial  Auto', policyType: 'Renewal', expiredPolicyDealId: 4, intakes: [{ fileId: 7, sha: pdf('phantom') }] },
     },
     history: {
       1: { id: 1, deal: 1, stage: 'WON', at: '2026-11-06T09:00:00Z' },
@@ -162,10 +174,11 @@ test('the warehouse joins quotes to deals by intake PDF and says whether they so
       4: { id: 4, deal: 4, stage: 'WON', at: '2025-05-10T09:00:00Z' },
       5: { id: 5, deal: 4, stage: '21', at: '2026-10-05T19:00:00Z' },
       6: { id: 6, deal: 4, stage: 'WON', at: '2026-11-12T10:00:00Z' },
+      7: { id: 7, deal: 5, stage: 'WON', at: '2026-11-12T10:05:00Z' },
     },
   };
   const sales = bitrixRows(state, /** @type {any[]} */ (rows.quotes));
-  assert.deepEqual(sales.quote_deals.map((/** @type {any} */ x) => `${x.session}:${x.deal_id}`).sort(), ['old:3', 'renewal:2', 'rescued:4', 'sold:1', 'young:3']);
+  assert.deepEqual(sales.quote_deals.map((/** @type {any} */ x) => `${x.session}:${x.deal_id}`).sort(), ['old:3', 'phantom:5', 'renewal:2', 'rescued:4', 'sold:1', 'young:3']);
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bitrix-'));
   try {
@@ -173,15 +186,34 @@ test('the warehouse joins quotes to deals by intake PDF and says whether they so
     await writeWarehouse(file, { ...rows, ...sales, build_info: [{ built_at: '2026-11-16T00:00:00Z', bitrix_pulled_at: state.pulledAt, bitrix_since: state.since }] });
     const instance = await DuckDBInstance.create(file, { access_mode: 'READ_ONLY' });
     const db = await instance.connect();
-    const got = (await db.runAndReadAll('SELECT session, deal_id, client_before, had_expired_rescue, days_to_sale, sold_within_60_days, bound_carrier, bound_premium, product, not_interested_reason FROM v_quote_sales ORDER BY session')).getRowObjectsJS();
+    const got = (await db.runAndReadAll('SELECT session, deal_id, client_before, had_expired_rescue, is_phantom_renewal, is_pa_ca_contact, days_to_sale, sold_within_60_days, bound_carrier, bound_premium, product_clean, not_interested_reason FROM v_quote_sales ORDER BY session')).getRowObjectsJS();
+    const clean = (await db.runAndReadAll('SELECT deal_id, product_clean, ever_real_won, had_expired_rescue, is_phantom_renewal, is_pa_ca_contact, is_clean_new_ca_sale FROM v_deals_clean ORDER BY deal_id')).getRowObjectsJS();
+    const ml = (await db.runAndReadAll('SELECT session, is_pure_net_new_ca, sold_after_quote FROM v_ml_features ORDER BY session')).getRowObjectsJS();
     db.closeSync();
     instance.closeSync();
-    assert.deepEqual(got.map((r) => [r.session, r.deal_id, r.client_before, r.had_expired_rescue, r.days_to_sale === null ? null : Number(r.days_to_sale), r.sold_within_60_days, r.bound_carrier, r.bound_premium, r.product, r.not_interested_reason]), [
-      ['old', 3, false, false, null, false, null, null, 'Commercial  Auto', 'Lost due high price'],
-      ['renewal', 2, true, false, null, null, null, null, 'Commercial  Auto', null],
-      ['rescued', 4, true, true, null, null, 'Amwins', null, 'Commercial  Auto', null],
-      ['sold', 1, false, false, 2, true, 'Progressive', 13200, 'Commercial  Auto', null],
-      ['young', 3, false, false, null, null, null, null, 'Commercial  Auto', 'Lost due high price'],
+    assert.deepEqual(got.map((r) => [r.session, r.deal_id, r.client_before, r.had_expired_rescue, r.is_phantom_renewal, r.is_pa_ca_contact, r.days_to_sale === null ? null : Number(r.days_to_sale), r.sold_within_60_days, r.bound_carrier, r.bound_premium, r.product_clean, r.not_interested_reason]), [
+      ['old', 3, false, false, false, false, null, false, null, null, 'Commercial Auto', 'Lost due high price'],
+      ['phantom', 5, false, false, true, false, null, null, 'Amwins', null, 'Commercial Auto', null],
+      ['renewal', 2, true, false, false, true, null, null, null, null, 'Personal Auto', null],
+      ['rescued', 4, true, true, false, false, null, null, 'Amwins', null, 'Commercial Auto', null],
+      ['sold', 1, false, false, false, true, 2, true, 'Progressive', 13200, 'Commercial Auto', null],
+      ['young', 3, false, false, false, false, null, null, null, null, 'Commercial Auto', 'Lost due high price'],
+    ]);
+    assert.deepEqual(clean.map((r) => [r.deal_id, r.product_clean, r.ever_real_won, r.had_expired_rescue, r.is_phantom_renewal, r.is_pa_ca_contact, r.is_clean_new_ca_sale]), [
+      [1, 'Commercial Auto', true, false, false, true, true],
+      [2, 'Personal Auto', true, false, false, true, false],
+      [3, 'Commercial Auto', false, false, false, false, false],
+      [4, 'Commercial Auto', true, true, false, false, true],
+      [5, 'Commercial Auto', true, false, true, false, false],
+    ]);
+    assert.deepEqual(ml.map((r) => [r.session, r.is_pure_net_new_ca, r.sold_after_quote]), [
+      ['nodeal', false, null],
+      ['old', true, false],
+      ['phantom', false, false],
+      ['renewal', false, false],
+      ['rescued', false, false],
+      ['sold', true, true],
+      ['young', true, false],
     ]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

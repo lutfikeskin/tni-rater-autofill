@@ -15,11 +15,12 @@ import { createHash } from 'node:crypto';
  * @typedef {{
  *   id: number, category: number|null, stage: string|null, created: string|null, updated: string|null, closed: boolean|null,
  *   opportunity?: number|null, currency?: string|null, sourceId?: string|null, typeId?: string|null,
- *   assignedById?: number|null, closeDate?: string|null, isReturnCustomer?: boolean|null,
+ *   assignedById?: number|null, contactId?: number|null, closeDate?: string|null, isReturnCustomer?: boolean|null,
  *   boundCarrier?: string|null, boundPremium?: number|null, product?: string|null, policyType?: string|null,
  *   policyCondition?: string|null, customerStatus?: string|null, renewalsCount?: number|null, leadSource?: string|null,
  *   rejectionReason?: string|null, notInterestedReason?: string|null, canceledReason?: string|null,
  *   project?: string|null, isAor?: boolean|null,
+ *   expiredPolicyDealId?: number|null, expirationDate?: string|null, newExpDate?: string|null, hasPolicyNumber?: boolean|null,
  *   intakes: {fileId: number, sha: string|null}[]
  * }} BitrixDeal
  * @typedef {{id: number, deal: number, stage: string|null, at: string|null}} BitrixMove
@@ -139,7 +140,8 @@ const moneyOf = (/** @type {any} */ v) => {
 };
 
 // Non-PII business/analytics custom fields on TNI's Bitrix deals (maintainer, 2026-12-25):
-// strictly enumerations, money, numbers, or booleans — never names, contacts, titles, or comments.
+// strictly enumerations, money, numbers, dates, deal-id links, or presence booleans — never names,
+// contacts, titles, policy number strings, or comments.
 const EXTRA_FIELD_SPECS = /** @type {const} */ ([
   { key: 'boundCarrier', ids: ['UF_CRM_1670578847414', 'UF_CRM_1760694637'], kind: 'enum' },
   { key: 'boundPremium', ids: ['UF_CRM_1676991837071'], kind: 'money' },
@@ -154,6 +156,10 @@ const EXTRA_FIELD_SPECS = /** @type {const} */ ([
   { key: 'canceledReason', ids: ['UF_CRM_1783942300'], kind: 'enum' },
   { key: 'project', ids: ['UF_CRM_1767780336'], kind: 'enum' },
   { key: 'isAor', ids: ['UF_CRM_1669971920826'], kind: 'bool' },
+  { key: 'expiredPolicyDealId', ids: ['UF_CRM_1775136112'], kind: 'crm_deal' },
+  { key: 'expirationDate', ids: ['UF_CRM_1666787756956'], kind: 'date' },
+  { key: 'newExpDate', ids: ['UF_CRM_1666791619566'], kind: 'date' },
+  { key: 'hasPolicyNumber', ids: ['UF_CRM_1666791591446', 'UF_CRM_1666787742492'], kind: 'present' },
 ]);
 
 /**
@@ -161,7 +167,7 @@ const EXTRA_FIELD_SPECS = /** @type {const} */ ([
  * @param {Record<string, any>} fields
  */
 export function resolveExtraFields(fields) {
-  /** @type {{ key: string, kind: 'enum'|'money'|'int'|'bool', candidates: { apiName: string, enumMap: Map<string, string> | null }[] }[]} */
+  /** @type {{ key: string, kind: 'enum'|'money'|'int'|'bool'|'crm_deal'|'date'|'present', candidates: { apiName: string, enumMap: Map<string, string> | null }[] }[]} */
   const resolved = [];
   /** @type {string[]} */
   const selectNames = [];
@@ -175,7 +181,10 @@ export function resolveExtraFields(fields) {
       const ok = (spec.kind === 'enum' && t === 'enumeration')
         || (spec.kind === 'money' && (t === 'money' || t === 'double' || t === 'integer'))
         || (spec.kind === 'int' && (t === 'double' || t === 'integer'))
-        || (spec.kind === 'bool' && t === 'boolean');
+        || (spec.kind === 'bool' && t === 'boolean')
+        || (spec.kind === 'crm_deal' && (t === 'crm' || t === 'integer' || t === 'string'))
+        || (spec.kind === 'date' && (t === 'date' || t === 'datetime'))
+        || (spec.kind === 'present' && t === 'string');
       if (!ok) continue;
       const enumMap = spec.kind === 'enum' && Array.isArray(f.items)
         ? new Map(f.items.map((/** @type {any} */ x) => [String(x.ID), String(x.VALUE ?? '').trim()]).filter(([, v]) => Boolean(v)))
@@ -189,7 +198,7 @@ export function resolveExtraFields(fields) {
   return { resolved, selectNames };
 }
 
-/** @param {any} raw @param {'enum'|'money'|'int'|'bool'} kind @param {Map<string, string> | null} enumMap */
+/** @param {any} raw @param {'enum'|'money'|'int'|'bool'|'crm_deal'|'date'|'present'} kind @param {Map<string, string> | null} enumMap */
 function parseExtraValue(raw, kind, enumMap) {
   if (raw === null || raw === undefined || raw === '') return null;
   if (kind === 'enum') {
@@ -203,6 +212,14 @@ function parseExtraValue(raw, kind, enumMap) {
     const n = num(raw);
     return n !== null ? Math.round(n) : null;
   }
+  if (kind === 'crm_deal') {
+    const first = Array.isArray(raw) ? raw[0] : raw;
+    if (first === null || first === undefined) return null;
+    const m = /^(?:D_)?(\d+)$/.exec(String(first).trim());
+    return m ? Number(m[1]) : null;
+  }
+  if (kind === 'date') return iso(raw);
+  if (kind === 'present') return String(raw).trim() ? true : null;
   return boolOf(raw);
 }
 
@@ -211,10 +228,10 @@ function parseExtraValue(raw, kind, enumMap) {
  * stage history and intake hashes, into `state`. A file already hashed isn't downloaded again.
  * @param {ReturnType<typeof bitrixClient>} bx
  * @param {BitrixState} state
- * @param {{since?: string|null, now?: Date, log?: (msg: string) => void}} [opts]
+ * @param {{since?: string|null, now?: Date, skipHistory?: boolean, log?: (msg: string) => void}} [opts]
  * @returns {Promise<{deals: number, files: number, hashed: number, failed: number, moves: number}>}
  */
-export async function pullBitrix(bx, state, { since = null, now = new Date(), log = () => {} } = {}) {
+export async function pullBitrix(bx, state, { since = null, now = new Date(), skipHistory = false, log = () => {} } = {}) {
   const from = since ?? (state.pulledAt ? new Date(Date.parse(state.pulledAt) - 86400000).toISOString() : FIRST_SINCE);
   const fields = (await bx.call('crm.deal.fields')).result;
   const found = intakeFields(fields);
@@ -228,7 +245,7 @@ export async function pullBitrix(bx, state, { since = null, now = new Date(), lo
   const extra = resolveExtraFields(fields);
   const select = [
     'id', 'stageId', 'categoryId', 'createdTime', 'updatedTime', 'closed',
-    'opportunity', 'currencyId', 'sourceId', 'typeId', 'assignedById', 'closedate', 'isReturnCustomer',
+    'opportunity', 'currencyId', 'sourceId', 'typeId', 'assignedById', 'contactId', 'closedate', 'isReturnCustomer',
     ...found.map(itemFieldName),
     ...extra.selectNames,
   ];
@@ -259,6 +276,7 @@ export async function pullBitrix(bx, state, { since = null, now = new Date(), lo
       }
       const opp = num(it.opportunity);
       const assigned = num(it.assignedById);
+      const contact = num(it.contactId);
       /** @type {BitrixDeal} */
       const deal = {
         id: Number(it.id), category: num(it.categoryId), stage: text(it.stageId),
@@ -268,6 +286,7 @@ export async function pullBitrix(bx, state, { since = null, now = new Date(), lo
         ...(text(it.sourceId) ? { sourceId: text(it.sourceId) } : {}),
         ...(text(it.typeId) ? { typeId: text(it.typeId) } : {}),
         ...(assigned !== null ? { assignedById: Math.round(assigned) } : {}),
+        ...(contact !== null && contact > 0 ? { contactId: Math.round(contact) } : {}),
         ...(text(it.closedate) ? { closeDate: text(it.closedate) } : {}),
         ...(boolOf(it.isReturnCustomer) !== null ? { isReturnCustomer: boolOf(it.isReturnCustomer) } : {}),
         ...custom,
@@ -315,14 +334,16 @@ export async function pullBitrix(bx, state, { since = null, now = new Date(), lo
   log(`${files} intake files: ${hashed} downloaded and hashed, ${failed} failed (tried again next time)`);
 
   let moves = 0;
-  const listed = [...ids];
-  for (let i = 0; i < listed.length; i += 50) {
-    const rows = await bx.all('crm.stagehistory.list', { entityTypeId: 2, filter: { OWNER_ID: listed.slice(i, i + 50) }, select: ['ID', 'OWNER_ID', 'STAGE_ID', 'CREATED_TIME'] });
-    for (const r of rows) {
-      const id = num(r.ID), deal = num(r.OWNER_ID);
-      if (id === null || deal === null) continue;
-      state.history[String(id)] = { id, deal, stage: text(r.STAGE_ID), at: text(r.CREATED_TIME) };
-      moves++;
+  if (!skipHistory) {
+    const listed = [...ids];
+    for (let i = 0; i < listed.length; i += 50) {
+      const rows = await bx.all('crm.stagehistory.list', { entityTypeId: 2, filter: { OWNER_ID: listed.slice(i, i + 50) }, select: ['ID', 'OWNER_ID', 'STAGE_ID', 'CREATED_TIME'] });
+      for (const r of rows) {
+        const id = num(r.ID), deal = num(r.OWNER_ID);
+        if (id === null || deal === null) continue;
+        state.history[String(id)] = { id, deal, stage: text(r.STAGE_ID), at: text(r.CREATED_TIME) };
+        moves++;
+      }
     }
   }
   state.pulledAt = now.toISOString();
@@ -349,6 +370,7 @@ export function bitrixRows(state, quotes) {
       created_at: iso(d.created), updated_at: iso(d.updated), closed: d.closed,
       opportunity: num(d.opportunity), currency: text(d.currency), source_id: text(d.sourceId), type_id: text(d.typeId),
       assigned_by_id: num(d.assignedById) !== null ? Math.round(/** @type {number} */ (num(d.assignedById))) : null,
+      contact_id: num(d.contactId) !== null ? Math.round(/** @type {number} */ (num(d.contactId))) : null,
       close_date: iso(d.closeDate), is_return_customer: boolOf(d.isReturnCustomer),
       bound_carrier: text(d.boundCarrier), bound_premium: num(d.boundPremium),
       product: text(d.product), policy_type: text(d.policyType), policy_condition: text(d.policyCondition),
@@ -357,6 +379,9 @@ export function bitrixRows(state, quotes) {
       lead_source: text(d.leadSource), rejection_reason: text(d.rejectionReason),
       not_interested_reason: text(d.notInterestedReason), canceled_reason: text(d.canceledReason),
       project: text(d.project), is_aor: boolOf(d.isAor),
+      expired_policy_deal_id: num(d.expiredPolicyDealId) !== null ? Math.round(/** @type {number} */ (num(d.expiredPolicyDealId))) : null,
+      expiration_date: iso(d.expirationDate), new_exp_date: iso(d.newExpDate),
+      has_policy_number: boolOf(d.hasPolicyNumber),
     });
     for (const f of d.intakes) {
       rows.deal_intakes.push({ deal_id: d.id, file_id: f.fileId, intake_id: f.sha });
