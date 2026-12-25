@@ -17,7 +17,7 @@ The line it draws: **the profile describes the business without names, numbers o
 - **Blank is not No.** Yes/no answers keep `true`, `false`, and `null` when the intake left the question unanswered.
 - **DOT and MC** are `given` (a valid number), `other` (something else written, such as "Pending") or `blank`. Read with `dotWithin60Days`: a number given; no number and will have one within 60 days (a new venture); no number and no answer (unknown).
 - **Gender** is not on the intake form. It stays null until the agent sets it in the panel, and a driver left unset goes to the carriers as Male, TNI's standard. A null means "sent as Male by TNI's standard", not that the client said so, and a count of men is mostly a count of that assumption.
-- **Left out on purpose:** company and owner names, phone, email, street, city, ZIP, USDOT, MC and FEIN numbers, license numbers, dates of birth, VINs, the license plate, the claims box and Additional Notes text. Adding any of these is a decision for the maintainer, not a default, and a new profile field changes what the [privacy policy](../server/privacy.html) and the [store answers](chrome-web-store.md) must describe.
+- **Left out on purpose:** company and owner names, phone, email, street, city, full 5-digit ZIP (only the 3-digit `zip3` prefix is kept for rating territory, maintainer 2026-12-25), USDOT, MC and FEIN numbers, license numbers, dates of birth, VINs, the license plate, the claims box and Additional Notes text. Adding any of these is a decision for the maintainer, not a default, and a new profile field changes what the [privacy policy](../server/privacy.html) and the [store answers](chrome-web-store.md) must describe.
 
 ## Design
 
@@ -248,7 +248,7 @@ FROM build_info;
 
 Whether a quoted client bought is in Bitrix24, TNI's CRM. Each client is a deal in the General pipeline, and the agent quotes from the intake PDF attached to the deal. The extension logs that PDF's SHA-256 as `intake_id`, so a quote joins to its deal by hashing the deal's files: the same file byte for byte, with no name, phone or email in the log or the warehouse.
 
-`npm run bitrix` ([bitrix-pull.mjs](../scripts/bitrix-pull.mjs), [lib](../scripts/lib/bitrix.mjs)) pulls the pipeline's deals changed since the last pull, their stage history and a hash of each intake file into git-ignored `server-data/bitrix/deals.json`. No deal title, contact, note or file is kept. It only reads: the client refuses any method but `*.list`, `*.get` and `*.fields`, and since Bitrix's CRM permission on a webhook also allows writing, that refusal is the guard.
+`npm run bitrix` ([bitrix-pull.mjs](../scripts/bitrix-pull.mjs), [lib](../scripts/lib/bitrix.mjs)) pulls the pipeline's deals changed since the last pull, their stage history, non-PII structured deal metadata (opportunity, bound carrier/premium, product, policy type/condition, lead source, rejection/cancellation reason enums, numeric assignee id, AOR flag) and a hash of each intake file into git-ignored `server-data/bitrix/deals.json`. No deal title, contact, note or file is kept. It only reads: the client refuses any method but `*.list`, `*.get` and `*.fields`, and since Bitrix's CRM permission on a webhook also allows writing, that refusal is the guard.
 
 The webhook URL is a credential: `RATER_BITRIX_WEBHOOK`, or its only line in `~/.config/tni-rater/bitrix-webhook` (chmod 600), beside the admin token. Make it in Bitrix24 under Developer resources, Other, Inbound webhook, with the CRM permission only. It is never printed, and errors name the method, not the URL.
 
@@ -292,7 +292,7 @@ The feature can be removed as one piece (`src/rates.js` stays: the fill engine r
 ## Limits
 
 - **Only quotes run through the extension.** Quotes typed by hand, other carriers and renewals done elsewhere never reach the log. Agents can turn uploads off, and a computer whose queue fills drops its oldest events (`usage_lost`).
-- **State is the finest geography,** by design; that is not anonymity.
+- **State and 3-digit ZIP prefix (`zip3`) are the finest geography,** by design; that is not anonymity.
 - **The intake's word, not the policy's.** The profile is what the client wrote, as corrected in the panel; a value changed later on the carrier's page shows in `answers`.
 - **Sold means the Bitrix deal, not the carrier.** Which carrier the client bought from is not pulled. A quote whose PDF is on no deal, or was changed before it was attached, has no sale either way.
 - **A quote is a panel session, not a client.** A client quoted twice is two quotes; a re-saved or edited PDF gets a new `intake_id`.

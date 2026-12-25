@@ -15,6 +15,7 @@ import { finalAnswers } from './learn.mjs';
 // (vehicles, trailers, drivers, prior insurance) are tables of their own. The groups and keys are
 // PROFILE in server/index.mjs; the comments the intake's labels (src/schema.js).
 const PROFILE_COLUMNS = [
+  ['zip3', 'business', 'zip3', 'VARCHAR', 'First 3 digits of garaging ZIP (rating territory; never full ZIP)'],
   ['dot', 'business', 'dot', 'VARCHAR', 'USDOT number: given (a valid number), other (something else written, such as Pending) or blank; never the number'],
   ['mc', 'business', 'mc', 'VARCHAR', 'MC number: given, other or blank'],
   ['fein', 'business', 'fein', 'VARCHAR', 'FEIN: given, other or blank'],
@@ -151,12 +152,32 @@ export const TABLES = {
   },
   // Sales from Bitrix (scripts/lib/bitrix.mjs, npm run bitrix): empty until a pull exists.
   deals: {
-    comment: "One row per Bitrix deal of the pipeline pulled (npm run bitrix): its stage now. No name, contact or note is pulled",
+    comment: "One row per Bitrix deal of the pipeline pulled (npm run bitrix): its stage and non-PII business metadata now. No name, contact, title or free-text comment is pulled",
     columns: [
       ['deal_id', 'INTEGER'], ['category', 'INTEGER', 'The pipeline: 0 is General'], ['stage', 'VARCHAR', "Bitrix's stage id (WON, LOSE, 17, ...)"],
       ['stage_name', 'VARCHAR', 'As named in Bitrix: Sold policy, Rejected, Not interested for now, ...'],
       ['stage_semantics', 'VARCHAR', "Bitrix's kind of stage: success (sold), failure, apology (canceled policy) or process (still open)"],
       ['created_at', 'TIMESTAMPTZ'], ['updated_at', 'TIMESTAMPTZ'], ['closed', 'BOOLEAN'],
+      ['opportunity', 'DOUBLE', 'Bitrix deal total / expected amount, dollars'],
+      ['currency', 'VARCHAR', 'Bitrix currency code'],
+      ['source_id', 'VARCHAR', 'Bitrix standard lead source code'],
+      ['type_id', 'VARCHAR', 'Bitrix deal type code'],
+      ['assigned_by_id', 'INTEGER', 'Numeric Bitrix responsible user id (never a name)'],
+      ['close_date', 'TIMESTAMPTZ', 'Bitrix deal close date'],
+      ['is_return_customer', 'BOOLEAN', 'Bitrix repeat customer flag'],
+      ['bound_carrier', 'VARCHAR', 'Bound / new insurance company enum label (never free text)'],
+      ['bound_premium', 'DOUBLE', 'Bound policy premium amount from Bitrix, dollars'],
+      ['product', 'VARCHAR', 'Insurance product enum label'],
+      ['policy_type', 'VARCHAR', 'First (New) or Renewal'],
+      ['policy_condition', 'VARCHAR', 'Active, Expired, or Cancelled'],
+      ['customer_status', 'VARCHAR', 'Customer status enum label'],
+      ['renewals_count', 'INTEGER', 'Number of renewals recorded on the deal'],
+      ['lead_source', 'VARCHAR', 'Custom lead source enum label'],
+      ['rejection_reason', 'VARCHAR', 'Rejection reason enum label'],
+      ['not_interested_reason', 'VARCHAR', 'Not interested for now reason enum label'],
+      ['canceled_reason', 'VARCHAR', 'Canceled policy reason enum label'],
+      ['project', 'VARCHAR', 'Project enum label'],
+      ['is_aor', 'BOOLEAN', 'Agent of Record deal flag (maintainer, 2026-12-25: AOR clients are not quoted by TNI)'],
     ],
     key: ['deal_id'],
   },
@@ -195,11 +216,15 @@ export const VIEWS = {
   v_quote_premium: { comment: 'The last premium each carrier quoted for each quote, test runs left out', sql: 'SELECT p.* FROM quote_premiums p JOIN v_quotes q USING (session) QUALIFY row_number() OVER (PARTITION BY p.session, p.carrier ORDER BY p.quoted_at DESC) = 1' },
   // Whether the client bought after the quote: the first move to a sold stage on its deal, after the
   // quote started. A deal sold before the quote was already a client (a renewal or a re-quote).
+  // Sold AOR (stage EXECUTING, semantics: process) is intentionally excluded from sold_at
+  // (maintainer, 2026-12-25: AOR clients are not quoted by TNI).
   // sold_within_60_days stays null until 60 days have passed by the last Bitrix pull: unknown, not No.
   v_quote_sales: {
-    comment: 'One row per quote (test runs left out) and the Bitrix deal holding its intake PDF: whether and when it sold after the quote',
+    comment: 'One row per quote (test runs left out) and the Bitrix deal holding its intake PDF: whether and when it sold after the quote, with non-PII deal outcome fields',
     sql: `WITH m AS (
       SELECT q.session, q.intake_id, q.agent, q.started_at, qd.deal_id, d.stage, d.stage_name, d.stage_semantics,
+        d.opportunity, d.bound_carrier, d.bound_premium, d.policy_type, d.lead_source,
+        d.rejection_reason, d.not_interested_reason, d.canceled_reason, d.is_aor,
         coalesce(bool_or(s.stage_semantics = 'success' AND s.moved_at < q.started_at), false) AS client_before,
         min(s.moved_at) FILTER (WHERE s.stage_semantics = 'success' AND s.moved_at >= q.started_at) AS sold_at
       FROM v_quotes q JOIN quote_deals qd USING (session) JOIN deals d USING (deal_id) LEFT JOIN deal_stages s USING (deal_id)
@@ -208,6 +233,85 @@ export const VIEWS = {
       CASE WHEN m.sold_at <= m.started_at + INTERVAL 60 DAY THEN true
            WHEN (SELECT max(bitrix_pulled_at) FROM build_info) >= m.started_at + INTERVAL 60 DAY THEN false END AS sold_within_60_days
     FROM m`,
+  },
+  v_ml_features: {
+    comment: 'Quote-level analytical and ML feature table (test runs left out): normalized radius/tenure, fleet and driver aggregates, prior coverage, quoted premiums, and Bitrix outcome labels',
+    sql: `WITH veh AS (
+      SELECT session,
+        count(*) FILTER (WHERE kind = 'vehicle') AS vehicle_count,
+        count(*) FILTER (WHERE kind = 'trailer') AS trailer_count,
+        sum(value) AS total_fleet_value,
+        max(value) AS max_vehicle_value,
+        round(avg(extract(year FROM q.started_at) - v.year), 1) AS avg_vehicle_age
+      FROM quote_vehicles v JOIN v_quotes q USING (session)
+      GROUP BY 1),
+    drv AS (
+      SELECT session,
+        count(*) AS driver_count,
+        min(age) AS min_driver_age,
+        bool_or(age < 25) AS has_under_25_driver,
+        bool_or(cdl = true) AS has_cdl_driver,
+        bool_or(excluded = true) AS has_excluded_driver
+      FROM quote_drivers
+      GROUP BY 1),
+    pri AS (
+      SELECT session,
+        bool_or(expires IS NOT NULL AND expires <> 'none') AS has_prior_insurance,
+        min(expires) FILTER (WHERE expires IS NOT NULL AND expires <> 'none') AS earliest_prior_expiry
+      FROM quote_prior_insurance
+      GROUP BY 1),
+    prem AS (
+      SELECT session,
+        count(DISTINCT carrier) AS carriers_priced,
+        min(total) FILTER (WHERE carrier IN ('progressive', 'geico')) AS best_commercial_premium,
+        min(total) FILTER (WHERE carrier = 'progressive') AS progressive_premium,
+        min(total) FILTER (WHERE carrier = 'geico') AS geico_premium
+      FROM v_quote_premium
+      GROUP BY 1),
+    sales AS (
+      SELECT session,
+        min(deal_id) AS deal_id,
+        bool_or(sold_at IS NOT NULL) AS sold_after_quote,
+        bool_or(client_before) AS client_before,
+        bool_or(sold_within_60_days = true) AS sold_within_60_days_true,
+        bool_and(sold_within_60_days = false) AS sold_within_60_days_false,
+        min(days_to_sale) FILTER (WHERE sold_at IS NOT NULL) AS days_to_sale,
+        any_value(bound_carrier) FILTER (WHERE bound_carrier IS NOT NULL) AS bound_carrier,
+        max(bound_premium) AS bound_premium,
+        max(opportunity) AS opportunity,
+        any_value(policy_type) FILTER (WHERE policy_type IS NOT NULL) AS policy_type,
+        any_value(lead_source) FILTER (WHERE lead_source IS NOT NULL) AS lead_source,
+        any_value(rejection_reason) FILTER (WHERE rejection_reason IS NOT NULL) AS rejection_reason,
+        any_value(not_interested_reason) FILTER (WHERE not_interested_reason IS NOT NULL) AS not_interested_reason
+      FROM v_quote_sales
+      GROUP BY 1)
+    SELECT q.session, q.intake_id, q.started_at, q.agent, q.profile_source,
+      q.state, q.zip3, q.business_class, q.dot, q.dot_within_60_days,
+      coalesce(q.years_in_business, q.years_experience) AS effective_tenure_years,
+      CASE WHEN q.radius_miles IS NOT NULL AND q.radius_miles <= 100 THEN 'local'
+           WHEN q.radius_miles IS NOT NULL AND q.radius_miles <= 500 THEN 'regional'
+           WHEN q.radius_miles IS NOT NULL AND q.radius_miles > 500 THEN 'long_haul'
+           WHEN lower(coalesce(q.radius, '')) SIMILAR TO '%(unlim|unllim|otr|48|all states|nationwide|long haul)%' THEN 'long_haul'
+           ELSE NULL END AS radius_band,
+      q.auto_liab_limit, q.cargo, q.cargo_limit, q.cargo_deductible, q.gl, q.ntl, q.hazmat, q.filings_required, q.has_claims,
+      coalesce(veh.vehicle_count, q.vehicles) AS vehicle_count,
+      coalesce(veh.trailer_count, q.trailers) AS trailer_count,
+      veh.total_fleet_value, veh.max_vehicle_value, veh.avg_vehicle_age,
+      coalesce(drv.driver_count, q.drivers) AS driver_count,
+      drv.min_driver_age, drv.has_under_25_driver, drv.has_cdl_driver, drv.has_excluded_driver,
+      pri.has_prior_insurance, pri.earliest_prior_expiry,
+      coalesce(prem.carriers_priced, 0) AS carriers_priced,
+      prem.best_commercial_premium, prem.progressive_premium, prem.geico_premium,
+      sales.deal_id, sales.sold_after_quote, sales.client_before,
+      CASE WHEN sales.sold_within_60_days_true THEN true WHEN sales.sold_within_60_days_false THEN false END AS sold_within_60_days,
+      sales.days_to_sale, sales.bound_carrier, sales.bound_premium, sales.opportunity,
+      sales.policy_type, sales.lead_source, sales.rejection_reason, sales.not_interested_reason
+    FROM v_quotes q
+    LEFT JOIN veh USING (session)
+    LEFT JOIN drv USING (session)
+    LEFT JOIN pri USING (session)
+    LEFT JOIN prem USING (session)
+    LEFT JOIN sales USING (session)`,
   },
 };
 

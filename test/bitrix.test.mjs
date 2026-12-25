@@ -40,7 +40,19 @@ function fakeBitrix(data) {
     const method = url.slice(BASE.length).replace(/\.json$/, '');
     sent.push(method);
     const params = JSON.parse(String(init?.body ?? '{}'));
-    if (method === 'crm.deal.fields') return json({ result: { UF_CRM_1743591562344: { type: 'file', formLabel: 'Intakes Submitted file' }, UF_CRM_9: { type: 'file', formLabel: 'Signed AOR' } } });
+    if (method === 'crm.deal.fields') {
+      return json({
+        result: {
+          UF_CRM_1743591562344: { type: 'file', formLabel: 'Intakes Submitted file' },
+          UF_CRM_9: { type: 'file', formLabel: 'Signed AOR' },
+          UF_CRM_1670578847414: { type: 'enumeration', formLabel: 'New insurance company', items: [{ ID: '1594', VALUE: 'Progressive' }, { ID: '1596', VALUE: 'Amwins' }] },
+          UF_CRM_1676991837071: { type: 'money', formLabel: 'Premium price' },
+          UF_CRM_1775136078: { type: 'enumeration', formLabel: 'Policy Type', items: [{ ID: '3504', VALUE: 'First (New)' }, { ID: '3506', VALUE: 'Renewal' }] },
+          UF_CRM_1787666520: { type: 'enumeration', formLabel: 'Rejection Reason', items: [{ ID: '3832', VALUE: 'Due to high price' }] },
+          UF_CRM_1669971920826: { type: 'boolean', formLabel: 'AOR' },
+        },
+      });
+    }
     if (method === 'crm.status.list') return json({ result: [{ STATUS_ID: 'WON', NAME: 'Sold policy', EXTRA: { SEMANTICS: 'success' } }, { STATUS_ID: '5', NAME: 'Waiting for customer decision', EXTRA: { SEMANTICS: 'process' } }] });
     if (method === 'crm.item.list') {
       // Two pages, as Bitrix sends 50 at a time.
@@ -55,8 +67,16 @@ function fakeBitrix(data) {
 
 test('pullBitrix keeps stages, history and intake hashes, never downloads a hashed file twice, and only reads', async () => {
   const deals = [
-    { id: 11, stageId: 'WON', categoryId: 0, createdTime: '2026-11-01T10:00:00+03:00', updatedTime: '2026-11-06T10:00:00+03:00', closed: 'Y', title: 'Client Trucking LLC', ufCrm_1743591562344: { id: 501, urlMachine: '/file/501' } },
-    { id: 12, stageId: '5', categoryId: 0, createdTime: '2026-11-02T10:00:00+03:00', updatedTime: '2026-11-02T10:00:00+03:00', closed: 'N', ufCrm_1743591562344: { id: 502, urlMachine: '/file/missing' } },
+    {
+      id: 11, stageId: 'WON', categoryId: 0, createdTime: '2026-11-01T10:00:00+03:00', updatedTime: '2026-11-06T10:00:00+03:00', closed: 'Y',
+      opportunity: 14500, currencyId: 'USD', sourceId: 'WEB', typeId: 'SALE', assignedById: 42, isReturnCustomer: 'N',
+      ufCrm_1670578847414: 1594, ufCrm_1676991837071: '14250.50|USD', ufCrm_1775136078: 3504, ufCrm_1669971920826: 0,
+      title: 'Client Trucking LLC', ufCrm_1743591562344: { id: 501, urlMachine: '/file/501' },
+    },
+    {
+      id: 12, stageId: '5', categoryId: 0, createdTime: '2026-11-02T10:00:00+03:00', updatedTime: '2026-11-02T10:00:00+03:00', closed: 'N',
+      ufCrm_1787666520: 3832, ufCrm_1743591562344: { id: 502, urlMachine: '/file/missing' },
+    },
   ];
   const history = [{ ID: 1, OWNER_ID: 11, STAGE_ID: '5', CREATED_TIME: '2026-11-01T10:00:00+03:00' }, { ID: 2, OWNER_ID: 11, STAGE_ID: 'WON', CREATED_TIME: '2026-11-06T10:00:00+03:00' }];
   const bx = fakeBitrix({ deals, history, files: { 501: 'intake pdf' } });
@@ -67,6 +87,13 @@ test('pullBitrix keeps stages, history and intake hashes, never downloads a hash
   assert.deepEqual(state.deals['11'].intakes, [{ fileId: 501, sha: sha('intake pdf') }]);
   assert.deepEqual(state.deals['12'].intakes, [{ fileId: 502, sha: null }], 'a file that failed is kept without a hash');
   assert.equal(state.deals['11'].closed, true);
+  assert.equal(state.deals['11'].opportunity, 14500);
+  assert.equal(state.deals['11'].boundCarrier, 'Progressive');
+  assert.equal(state.deals['11'].boundPremium, 14250.5);
+  assert.equal(state.deals['11'].policyType, 'First (New)');
+  assert.equal(state.deals['11'].isAor, false);
+  assert.equal(state.deals['11'].assignedById, 42);
+  assert.equal(state.deals['12'].rejectionReason, 'Due to high price');
   assert.ok(!JSON.stringify(state).includes('Client Trucking'), 'no deal title or other client text is kept');
   assert.ok(bx.sent.every((m) => m === 'download' || /\.(fields|list|get)$/.test(m)), bx.sent.join());
 
@@ -118,9 +145,9 @@ test('the warehouse joins quotes to deals by intake PDF and says whether they so
     ...emptyState(), pulledAt: '2026-11-16T00:00:00Z', since: '2026-10-01T00:00:00Z',
     stages: [{ id: 'WON', name: 'Sold policy', semantics: 'success', category: 0 }, { id: '17', name: 'Not interested for now', semantics: 'process', category: 0 }],
     deals: {
-      1: { id: 1, category: 0, stage: 'WON', created: '2026-11-01T00:00:00Z', updated: '2026-11-06T00:00:00Z', closed: true, intakes: [{ fileId: 1, sha: pdf('sold') }] },
+      1: { id: 1, category: 0, stage: 'WON', created: '2026-11-01T00:00:00Z', updated: '2026-11-06T00:00:00Z', closed: true, opportunity: 13200, boundCarrier: 'Progressive', boundPremium: 13200, policyType: 'First (New)', intakes: [{ fileId: 1, sha: pdf('sold') }] },
       2: { id: 2, category: 0, stage: 'WON', created: '2025-01-01T00:00:00Z', updated: '2026-11-05T00:00:00Z', closed: true, intakes: [{ fileId: 2, sha: pdf('renewal') }] },
-      3: { id: 3, category: 0, stage: '17', created: '2026-07-01T00:00:00Z', updated: '2026-11-11T00:00:00Z', closed: false, intakes: [{ fileId: 3, sha: pdf('old') }, { fileId: 4, sha: pdf('young') }, { fileId: 5, sha: null }] },
+      3: { id: 3, category: 0, stage: '17', created: '2026-07-01T00:00:00Z', updated: '2026-11-11T00:00:00Z', closed: false, notInterestedReason: 'Lost due high price', intakes: [{ fileId: 3, sha: pdf('old') }, { fileId: 4, sha: pdf('young') }, { fileId: 5, sha: null }] },
     },
     history: {
       1: { id: 1, deal: 1, stage: 'WON', at: '2026-11-06T09:00:00Z' },
@@ -137,14 +164,14 @@ test('the warehouse joins quotes to deals by intake PDF and says whether they so
     await writeWarehouse(file, { ...rows, ...sales, build_info: [{ built_at: '2026-11-16T00:00:00Z', bitrix_pulled_at: state.pulledAt, bitrix_since: state.since }] });
     const instance = await DuckDBInstance.create(file, { access_mode: 'READ_ONLY' });
     const db = await instance.connect();
-    const got = (await db.runAndReadAll('SELECT session, deal_id, client_before, days_to_sale, sold_within_60_days FROM v_quote_sales ORDER BY session')).getRowObjectsJS();
+    const got = (await db.runAndReadAll('SELECT session, deal_id, client_before, days_to_sale, sold_within_60_days, bound_carrier, bound_premium, not_interested_reason FROM v_quote_sales ORDER BY session')).getRowObjectsJS();
     db.closeSync();
     instance.closeSync();
-    assert.deepEqual(got.map((r) => [r.session, r.deal_id, r.client_before, r.days_to_sale === null ? null : Number(r.days_to_sale), r.sold_within_60_days]), [
-      ['old', 3, false, null, false],
-      ['renewal', 2, true, null, null],
-      ['sold', 1, false, 2, true],
-      ['young', 3, false, null, null],
+    assert.deepEqual(got.map((r) => [r.session, r.deal_id, r.client_before, r.days_to_sale === null ? null : Number(r.days_to_sale), r.sold_within_60_days, r.bound_carrier, r.bound_premium, r.not_interested_reason]), [
+      ['old', 3, false, null, false, null, null, 'Lost due high price'],
+      ['renewal', 2, true, null, null, null, null, null],
+      ['sold', 1, false, 2, true, 'Progressive', 13200, null],
+      ['young', 3, false, null, null, null, null, 'Lost due high price'],
     ]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

@@ -426,13 +426,14 @@ const text = (max) => (v) => v === null || (typeof v === 'string' && v.length > 
 const limit = (max) => (v) => v === null || (typeof v === 'string' && v.length > 0 && v.length <= max && (LIMIT.test(v) || !ID_LIKE.test(v)));
 const oneOf = (...values) => (v) => v === null || values.includes(v);
 const usState = (v) => v === null || (typeof v === 'string' && /^[A-Z]{2}$/.test(v));
+const usZip3 = (v) => v === null || (typeof v === 'string' && /^\d{3}$/.test(v));
 const dollars = whole(0, 99_999_999);
 const year = whole(1900, 2100);
 const given = oneOf('given', 'other', 'blank');
 const UNIT = { type: text(40), year, make: text(40), model: text(40), value: dollars };
 export const PROFILE = {
   business: {
-    state: usState, businessClass: text(80), dot: given, mc: given, fein: given, dotWithin60Days: yesNo,
+    state: usState, zip3: usZip3, businessClass: text(80), dot: given, mc: given, fein: given, dotWithin60Days: yesNo,
     yearsInBusiness: whole(0, 200), yearsExperience: whole(0, 100), ownerDrives: yesNo,
   },
   operations: {

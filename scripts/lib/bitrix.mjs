@@ -12,7 +12,16 @@ import { createHash } from 'node:crypto';
 
 /**
  * What a pull keeps (server-data/bitrix/deals.json).
- * @typedef {{id: number, category: number|null, stage: string|null, created: string|null, updated: string|null, closed: boolean|null, intakes: {fileId: number, sha: string|null}[]}} BitrixDeal
+ * @typedef {{
+ *   id: number, category: number|null, stage: string|null, created: string|null, updated: string|null, closed: boolean|null,
+ *   opportunity?: number|null, currency?: string|null, sourceId?: string|null, typeId?: string|null,
+ *   assignedById?: number|null, closeDate?: string|null, isReturnCustomer?: boolean|null,
+ *   boundCarrier?: string|null, boundPremium?: number|null, product?: string|null, policyType?: string|null,
+ *   policyCondition?: string|null, customerStatus?: string|null, renewalsCount?: number|null, leadSource?: string|null,
+ *   rejectionReason?: string|null, notInterestedReason?: string|null, canceledReason?: string|null,
+ *   project?: string|null, isAor?: boolean|null,
+ *   intakes: {fileId: number, sha: string|null}[]
+ * }} BitrixDeal
  * @typedef {{id: number, deal: number, stage: string|null, at: string|null}} BitrixMove
  * @typedef {{id: string, name: string, semantics: string|null, category: number}} BitrixStage
  * @typedef {{pulledAt: string|null, since: string|null, category: number, intakeFields: string[], stages: BitrixStage[], deals: Record<string, BitrixDeal>, history: Record<string, BitrixMove>}} BitrixState
@@ -118,7 +127,84 @@ export function writeBitrixState(file, state) {
 }
 
 const num = (/** @type {any} */ v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
-const text = (/** @type {any} */ v) => (typeof v === 'string' && v ? v : null);
+const text = (/** @type {any} */ v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const boolOf = (/** @type {any} */ v) => (typeof v === 'boolean' ? v : v === 'Y' || v === '1' || v === 1 ? true : v === 'N' || v === '0' || v === 0 ? false : null);
+const moneyOf = (/** @type {any} */ v) => {
+  if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null;
+  if (typeof v !== 'string') return null;
+  const raw = v.split('|')[0].trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+// Non-PII business/analytics custom fields on TNI's Bitrix deals (maintainer, 2026-12-25):
+// strictly enumerations, money, numbers, or booleans — never names, contacts, titles, or comments.
+const EXTRA_FIELD_SPECS = /** @type {const} */ ([
+  { key: 'boundCarrier', ids: ['UF_CRM_1670578847414', 'UF_CRM_1760694637'], kind: 'enum' },
+  { key: 'boundPremium', ids: ['UF_CRM_1676991837071'], kind: 'money' },
+  { key: 'product', ids: ['UF_CRM_1666965114359'], kind: 'enum' },
+  { key: 'policyType', ids: ['UF_CRM_1775136078'], kind: 'enum' },
+  { key: 'policyCondition', ids: ['UF_CRM_1780381372'], kind: 'enum' },
+  { key: 'customerStatus', ids: ['UF_CRM_1782909942'], kind: 'enum' },
+  { key: 'renewalsCount', ids: ['UF_CRM_1783942234'], kind: 'int' },
+  { key: 'leadSource', ids: ['UF_CRM_1673616944'], kind: 'enum' },
+  { key: 'rejectionReason', ids: ['UF_CRM_1787666520'], kind: 'enum' },
+  { key: 'notInterestedReason', ids: ['UF_CRM_1670581291'], kind: 'enum' },
+  { key: 'canceledReason', ids: ['UF_CRM_1783942300'], kind: 'enum' },
+  { key: 'project', ids: ['UF_CRM_1767780336'], kind: 'enum' },
+  { key: 'isAor', ids: ['UF_CRM_1669971920826'], kind: 'bool' },
+]);
+
+/**
+ * Inspect `crm.deal.fields` and build safe parsers for whichever non-PII custom fields exist.
+ * @param {Record<string, any>} fields
+ */
+export function resolveExtraFields(fields) {
+  /** @type {{ key: string, kind: 'enum'|'money'|'int'|'bool', candidates: { apiName: string, enumMap: Map<string, string> | null }[] }[]} */
+  const resolved = [];
+  /** @type {string[]} */
+  const selectNames = [];
+  for (const spec of EXTRA_FIELD_SPECS) {
+    /** @type {{ apiName: string, enumMap: Map<string, string> | null }[]} */
+    const candidates = [];
+    for (const id of spec.ids) {
+      const f = fields?.[id];
+      if (!f || typeof f !== 'object') continue;
+      const t = String(f.type ?? '');
+      const ok = (spec.kind === 'enum' && t === 'enumeration')
+        || (spec.kind === 'money' && (t === 'money' || t === 'double' || t === 'integer'))
+        || (spec.kind === 'int' && (t === 'double' || t === 'integer'))
+        || (spec.kind === 'bool' && t === 'boolean');
+      if (!ok) continue;
+      const enumMap = spec.kind === 'enum' && Array.isArray(f.items)
+        ? new Map(f.items.map((/** @type {any} */ x) => [String(x.ID), String(x.VALUE ?? '').trim()]).filter(([, v]) => Boolean(v)))
+        : null;
+      const apiName = itemFieldName(id);
+      candidates.push({ apiName, enumMap });
+      selectNames.push(apiName);
+    }
+    if (candidates.length) resolved.push({ key: spec.key, kind: spec.kind, candidates });
+  }
+  return { resolved, selectNames };
+}
+
+/** @param {any} raw @param {'enum'|'money'|'int'|'bool'} kind @param {Map<string, string> | null} enumMap */
+function parseExtraValue(raw, kind, enumMap) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (kind === 'enum') {
+    const vals = (Array.isArray(raw) ? raw : [raw])
+      .map((v) => enumMap?.get(String(v)) ?? null)
+      .filter((v) => Boolean(v));
+    return vals.length ? [...new Set(vals)].join(', ') : null;
+  }
+  if (kind === 'money') return moneyOf(raw);
+  if (kind === 'int') {
+    const n = num(raw);
+    return n !== null ? Math.round(n) : null;
+  }
+  return boolOf(raw);
+}
 
 /**
  * Pulls the deals of one pipeline changed since the last pull (less a day, for clocks), with their
@@ -139,7 +225,13 @@ export async function pullBitrix(bx, state, { since = null, now = new Date(), lo
     id: String(s.STATUS_ID), name: String(s.NAME ?? ''), semantics: text(s.EXTRA?.SEMANTICS ?? s.SEMANTICS), category: state.category,
   }));
 
-  const select = ['id', 'stageId', 'categoryId', 'createdTime', 'updatedTime', 'closed', ...found.map(itemFieldName)];
+  const extra = resolveExtraFields(fields);
+  const select = [
+    'id', 'stageId', 'categoryId', 'createdTime', 'updatedTime', 'closed',
+    'opportunity', 'currencyId', 'sourceId', 'typeId', 'assignedById', 'closedate', 'isReturnCustomer',
+    ...found.map(itemFieldName),
+    ...extra.selectNames,
+  ];
   /** @type {Map<number, string>} */
   const known = new Map();
   for (const d of Object.values(state.deals)) for (const f of d.intakes) if (f.sha) known.set(f.fileId, f.sha);
@@ -155,8 +247,32 @@ export async function pullBitrix(bx, state, { since = null, now = new Date(), lo
     /** @type {{deal: BitrixDeal, fileId: number, url: string}[]} */
     const jobs = [];
     for (const it of page) {
+      /** @type {Record<string, any>} */
+      const custom = {};
+      for (const spec of extra.resolved) {
+        let val = null;
+        for (const c of spec.candidates) {
+          val = parseExtraValue(it[c.apiName], spec.kind, c.enumMap);
+          if (val !== null) break;
+        }
+        if (val !== null) custom[spec.key] = val;
+      }
+      const opp = num(it.opportunity);
+      const assigned = num(it.assignedById);
       /** @type {BitrixDeal} */
-      const deal = { id: Number(it.id), category: num(it.categoryId), stage: text(it.stageId), created: text(it.createdTime), updated: text(it.updatedTime), closed: typeof it.closed === 'boolean' ? it.closed : it.closed === 'Y' ? true : it.closed === 'N' ? false : null, intakes: [] };
+      const deal = {
+        id: Number(it.id), category: num(it.categoryId), stage: text(it.stageId),
+        created: text(it.createdTime), updated: text(it.updatedTime), closed: boolOf(it.closed),
+        ...(opp !== null && opp > 0 ? { opportunity: opp } : {}),
+        ...(text(it.currencyId) ? { currency: text(it.currencyId) } : {}),
+        ...(text(it.sourceId) ? { sourceId: text(it.sourceId) } : {}),
+        ...(text(it.typeId) ? { typeId: text(it.typeId) } : {}),
+        ...(assigned !== null ? { assignedById: Math.round(assigned) } : {}),
+        ...(text(it.closedate) ? { closeDate: text(it.closedate) } : {}),
+        ...(boolOf(it.isReturnCustomer) !== null ? { isReturnCustomer: boolOf(it.isReturnCustomer) } : {}),
+        ...custom,
+        intakes: [],
+      };
       for (const name of found) {
         for (const f of [it[itemFieldName(name)]].flat()) {
           const fileId = num(f?.id);
@@ -228,7 +344,20 @@ export function bitrixRows(state, quotes) {
   const bySha = new Map();
   for (const d of Object.values(state.deals)) {
     const s = d.stage ? stages.get(d.stage) : null;
-    rows.deals.push({ deal_id: d.id, category: d.category, stage: d.stage, stage_name: s?.name ?? null, stage_semantics: s?.semantics ?? null, created_at: iso(d.created), updated_at: iso(d.updated), closed: d.closed });
+    rows.deals.push({
+      deal_id: d.id, category: d.category, stage: d.stage, stage_name: s?.name ?? null, stage_semantics: s?.semantics ?? null,
+      created_at: iso(d.created), updated_at: iso(d.updated), closed: d.closed,
+      opportunity: num(d.opportunity), currency: text(d.currency), source_id: text(d.sourceId), type_id: text(d.typeId),
+      assigned_by_id: num(d.assignedById) !== null ? Math.round(/** @type {number} */ (num(d.assignedById))) : null,
+      close_date: iso(d.closeDate), is_return_customer: boolOf(d.isReturnCustomer),
+      bound_carrier: text(d.boundCarrier), bound_premium: num(d.boundPremium),
+      product: text(d.product), policy_type: text(d.policyType), policy_condition: text(d.policyCondition),
+      customer_status: text(d.customerStatus),
+      renewals_count: num(d.renewalsCount) !== null ? Math.round(/** @type {number} */ (num(d.renewalsCount))) : null,
+      lead_source: text(d.leadSource), rejection_reason: text(d.rejectionReason),
+      not_interested_reason: text(d.notInterestedReason), canceled_reason: text(d.canceledReason),
+      project: text(d.project), is_aor: boolOf(d.isAor),
+    });
     for (const f of d.intakes) {
       rows.deal_intakes.push({ deal_id: d.id, file_id: f.fileId, intake_id: f.sha });
       if (f.sha) bySha.set(f.sha, (bySha.get(f.sha) ?? new Set()).add(d.id));

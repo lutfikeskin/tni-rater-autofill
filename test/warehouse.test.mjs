@@ -15,7 +15,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'warehouse-'));
 
 function profile(over = {}) {
   return {
-    business: { state: 'TX', businessClass: 'General freight', dot: 'blank', mc: 'blank', fein: 'given', dotWithin60Days: true, yearsInBusiness: 0, yearsExperience: 0, ownerDrives: true },
+    business: { state: 'TX', zip3: '752', businessClass: 'General freight', dot: 'blank', mc: 'blank', fein: 'given', dotWithin60Days: true, yearsInBusiness: 0, yearsExperience: 0, ownerDrives: true },
     operations: { whatHaul: 'Dry goods', radiusMiles: 500, vehicleOwnership: 'Owned', personalUse: false, usesEld: true, eldBrand: 'Motive', needSr22: null, filingsRequired: true, filingsWhich: 'MCS-90', hazmat: false, hazPlacard: null, movingState: false, teamDriving: false, canadaLoads: null, equipVehicle: 0 },
     vehicles: [{ type: 'Semi Truck', year: 2019, make: 'Freightliner', model: 'Cascadia', value: 85000 }, { type: 'Pickup Truck', year: 2021, make: 'Ford', model: 'F-350', value: 40000 }],
     trailers: [{ type: 'Dry Van', year: 2018, make: 'Utility', model: null, value: 30000 }],
@@ -90,6 +90,7 @@ test('warehouseRows counts quotes as the reviews do, with the last profile and t
   assert.equal(c.fein, 'given');
   assert.equal(c.radius_miles, 500);
   assert.equal(c.state, 'TX');
+  assert.equal(c.zip3, '752');
   assert.deepEqual(c.profile_dropped, ['coverage']);
   // The server dropped the coverage group: no limits, not "no coverage".
   assert.equal(c.auto_liab_limit, null);
@@ -178,7 +179,7 @@ test('writeWarehouse builds a DuckDB file whose tables, views and comments follo
   const comments = await query(file, "SELECT count(*) AS n FROM duckdb_columns() WHERE comment IS NOT NULL AND table_name = 'quote_drivers' AND column_name = 'gender'");
   assert.equal(comments[0].n, 1n);
   const views = await query(file, 'SELECT view_name FROM duckdb_views() WHERE NOT internal');
-  assert.deepEqual(views.map((v) => v.view_name), Object.keys(VIEWS));
+  assert.deepEqual(views.map((v) => v.view_name).sort(), Object.keys(VIEWS).sort());
 
   // Every stored event, the local test page's too; only the client's quote in v_quotes.
   assert.equal((await query(file, 'SELECT count(*) AS n FROM events'))[0].n, BigInt(events.length));
@@ -192,6 +193,9 @@ test('writeWarehouse builds a DuckDB file whose tables, views and comments follo
   assert.deepEqual(await query(file, 'SELECT session, carrier, total, term_months FROM v_quote_premium'), [{ session: 'client', carrier: 'progressive', total: 12815, term_months: 12 }]);
   const [profileJson] = await query(file, "SELECT profile->>'$.business.dot' AS dot FROM quotes WHERE session = 'client'");
   assert.equal(profileJson.dot, 'given');
+  const [ml] = await query(file, "SELECT session, state, zip3, radius_band, total_fleet_value, min_driver_age, has_cdl_driver, has_prior_insurance, carriers_priced, best_commercial_premium FROM v_ml_features");
+  assert.deepEqual([ml.session, ml.state, ml.zip3, ml.radius_band, Number(ml.total_fleet_value), Number(ml.min_driver_age), ml.has_cdl_driver, ml.has_prior_insurance, Number(ml.carriers_priced), ml.best_commercial_premium],
+    ['client', 'TX', '752', 'regional', 155000, 41, true, true, 1, 12815]);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
