@@ -218,16 +218,29 @@ export const VIEWS = {
   // quote started. A deal sold before the quote was already a client (a renewal or a re-quote).
   // Sold AOR (stage EXECUTING, semantics: process) is intentionally excluded from sold_at
   // (maintainer, 2026-12-25: AOR clients are not quoted by TNI).
+  // Moves directly from stage 21 (Expired & Archived) back to WON are manual expiration-date fixes
+  // after the 2026-10-05 Expired automation launch, not new sales (maintainer, 2026-12-25): they are
+  // excluded from sold_at and flagged via had_expired_rescue.
   // sold_within_60_days stays null until 60 days have passed by the last Bitrix pull: unknown, not No.
   v_quote_sales: {
     comment: 'One row per quote (test runs left out) and the Bitrix deal holding its intake PDF: whether and when it sold after the quote, with non-PII deal outcome fields',
-    sql: `WITH m AS (
+    sql: `WITH stage_seq AS (
+      SELECT deal_id, stage, stage_name, stage_semantics, moved_at,
+        lag(stage) OVER (PARTITION BY deal_id ORDER BY moved_at, move_id) AS prev_stage,
+        lag(stage_name) OVER (PARTITION BY deal_id ORDER BY moved_at, move_id) AS prev_stage_name
+      FROM deal_stages),
+    stages AS (
+      SELECT deal_id, stage_semantics, moved_at,
+        (coalesce(stage_semantics, '') = 'success' AND (coalesce(prev_stage, '') = '21' OR lower(coalesce(prev_stage_name, '')) LIKE 'expired%')) AS is_expired_rescue
+      FROM stage_seq),
+    m AS (
       SELECT q.session, q.intake_id, q.agent, q.started_at, qd.deal_id, d.stage, d.stage_name, d.stage_semantics,
-        d.opportunity, d.bound_carrier, d.bound_premium, d.policy_type, d.lead_source,
+        d.opportunity, d.bound_carrier, d.bound_premium, d.product, d.policy_type, d.lead_source,
         d.rejection_reason, d.not_interested_reason, d.canceled_reason, d.is_aor,
-        coalesce(bool_or(s.stage_semantics = 'success' AND s.moved_at < q.started_at), false) AS client_before,
-        min(s.moved_at) FILTER (WHERE s.stage_semantics = 'success' AND s.moved_at >= q.started_at) AS sold_at
-      FROM v_quotes q JOIN quote_deals qd USING (session) JOIN deals d USING (deal_id) LEFT JOIN deal_stages s USING (deal_id)
+        coalesce(bool_or(s.is_expired_rescue), false) AS had_expired_rescue,
+        coalesce(bool_or(s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at < q.started_at), false) AS client_before,
+        min(s.moved_at) FILTER (WHERE s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at >= q.started_at) AS sold_at
+      FROM v_quotes q JOIN quote_deals qd USING (session) JOIN deals d USING (deal_id) LEFT JOIN stages s USING (deal_id)
       GROUP BY ALL)
     SELECT m.*, date_diff('day', m.started_at, m.sold_at) AS days_to_sale,
       CASE WHEN m.sold_at <= m.started_at + INTERVAL 60 DAY THEN true
@@ -260,6 +273,12 @@ export const VIEWS = {
         min(expires) FILTER (WHERE expires IS NOT NULL AND expires <> 'none') AS earliest_prior_expiry
       FROM quote_prior_insurance
       GROUP BY 1),
+    car AS (
+      SELECT session,
+        bool_or(carrier IN ('progressive', 'geico', 'amwins')) AS quoted_ca,
+        bool_or(carrier IN ('progressive-pa', 'geico-pa')) AS quoted_pa
+      FROM quote_carriers
+      GROUP BY 1),
     prem AS (
       SELECT session,
         count(DISTINCT carrier) AS carriers_priced,
@@ -273,12 +292,14 @@ export const VIEWS = {
         min(deal_id) AS deal_id,
         bool_or(sold_at IS NOT NULL) AS sold_after_quote,
         bool_or(client_before) AS client_before,
+        bool_or(had_expired_rescue) AS had_expired_rescue,
         bool_or(sold_within_60_days = true) AS sold_within_60_days_true,
         bool_and(sold_within_60_days = false) AS sold_within_60_days_false,
         min(days_to_sale) FILTER (WHERE sold_at IS NOT NULL) AS days_to_sale,
         any_value(bound_carrier) FILTER (WHERE bound_carrier IS NOT NULL) AS bound_carrier,
         max(bound_premium) AS bound_premium,
         max(opportunity) AS opportunity,
+        any_value(product) FILTER (WHERE product IS NOT NULL) AS product,
         any_value(policy_type) FILTER (WHERE policy_type IS NOT NULL) AS policy_type,
         any_value(lead_source) FILTER (WHERE lead_source IS NOT NULL) AS lead_source,
         any_value(rejection_reason) FILTER (WHERE rejection_reason IS NOT NULL) AS rejection_reason,
@@ -300,16 +321,19 @@ export const VIEWS = {
       coalesce(drv.driver_count, q.drivers) AS driver_count,
       drv.min_driver_age, drv.has_under_25_driver, drv.has_cdl_driver, drv.has_excluded_driver,
       pri.has_prior_insurance, pri.earliest_prior_expiry,
+      coalesce(car.quoted_ca, false) AS quoted_ca,
+      coalesce(car.quoted_pa, false) AS quoted_pa,
       coalesce(prem.carriers_priced, 0) AS carriers_priced,
       prem.best_commercial_premium, prem.progressive_premium, prem.geico_premium,
-      sales.deal_id, sales.sold_after_quote, sales.client_before,
+      sales.deal_id, sales.sold_after_quote, sales.client_before, sales.had_expired_rescue,
       CASE WHEN sales.sold_within_60_days_true THEN true WHEN sales.sold_within_60_days_false THEN false END AS sold_within_60_days,
       sales.days_to_sale, sales.bound_carrier, sales.bound_premium, sales.opportunity,
-      sales.policy_type, sales.lead_source, sales.rejection_reason, sales.not_interested_reason
+      sales.product, sales.policy_type, sales.lead_source, sales.rejection_reason, sales.not_interested_reason
     FROM v_quotes q
     LEFT JOIN veh USING (session)
     LEFT JOIN drv USING (session)
     LEFT JOIN pri USING (session)
+    LEFT JOIN car USING (session)
     LEFT JOIN prem USING (session)
     LEFT JOIN sales USING (session)`,
   },
