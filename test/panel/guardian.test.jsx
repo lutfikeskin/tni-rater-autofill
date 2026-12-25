@@ -203,6 +203,13 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
     expect(dismiss?.textContent).toBe('Dismiss');
     fireEvent.click(/** @type {HTMLButtonElement} */ (dismiss));
     expect(holder.isConnected).toBe(false);
+    expect(onLog).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'ai_audit_dismissed',
+      carrier: 'progressive',
+      page: 'Coverages',
+      codes: ['cov_cargo', 'contradiction_hazmat'],
+      riskScore: 3,
+    }));
   });
 
   test('non-501 runtime errors surface a quiet non-blocking advisory note without claiming clean and redact client terms', async () => {
@@ -339,6 +346,93 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
     }));
   });
 
+  test('skips non-auditable pages and deduplicates identical audits via cache without extra API calls', async () => {
+    const onCard = vi.fn();
+    const onLog = vi.fn();
+    const auditQuote = vi.fn(async () => ({
+      findings: [{ code: 'guardian.cov.cargo', category: 'coverage', severity: 'high', label: 'Cargo', msg: 'Cargo mismatch' }],
+      riskScore: 2,
+      riskConfidence: 0.9,
+      clean: false,
+      checked: 8,
+      tokensIn: 900,
+      tokensOut: 0,
+      cachedTokens: 600,
+      modelCalls: 1,
+      ms: 150,
+    }));
+
+    // Non-auditable pages never invoke auditQuote
+    for (const page of ['/', 'PrintEmailFax', 'ChangePaymentPlan']) {
+      const skipped = await runQuoteAudit({
+        record: { coverage: { cargo: true } },
+        frames: [{ filled: [{ key: 'k1', label: 'Cargo', now: 'No' }] }],
+        context: { carrier: 'progressive', page },
+        cfg: { on: true, decisionsReady: true },
+        auditQuote,
+        onCard,
+        onLog,
+      });
+      expect(skipped).toBeNull();
+    }
+    expect(auditQuote).not.toHaveBeenCalled();
+
+    // First run on Coverages calls auditQuote and logs cachedTokens; second identical run hits cache
+    const cache = new Map();
+    const inFlight = new Set();
+    const frames = [{ filled: [{ key: 'k1', label: 'Cargo', now: 'No' }] }];
+    const first = await runQuoteAudit({
+      record: { coverage: { cargo: true } },
+      frames,
+      context: { carrier: 'progressive', page: 'CoveragesRates' },
+      cfg: { on: true, decisionsReady: true },
+      auditQuote,
+      onCard,
+      onLog,
+      contextKey: 'ctx-1',
+      cache,
+      inFlight,
+    });
+    expect(auditQuote).toHaveBeenCalledTimes(1);
+    expect(first?.card).not.toBeNull();
+    expect(onLog).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'ai_audit',
+      tokensIn: 900,
+      cachedTokens: 600,
+    }));
+
+    const second = await runQuoteAudit({
+      record: { coverage: { cargo: true } },
+      frames,
+      context: { carrier: 'progressive', page: 'CoveragesRates' },
+      cfg: { on: true, decisionsReady: true },
+      auditQuote,
+      onCard,
+      onLog,
+      contextKey: 'ctx-1',
+      cache,
+      inFlight,
+    });
+    expect(auditQuote).toHaveBeenCalledTimes(1);
+    expect(second?.cached).toBe(true);
+    expect(second?.card).not.toBeNull();
+
+    // Changing an entered answer invalidates the cache key and triggers a fresh audit
+    await runQuoteAudit({
+      record: { coverage: { cargo: true } },
+      frames: [{ filled: [{ key: 'k1', label: 'Cargo', now: '$100,000' }] }],
+      context: { carrier: 'progressive', page: 'CoveragesRates' },
+      cfg: { on: true, decisionsReady: true },
+      auditQuote,
+      onCard,
+      onLog,
+      contextKey: 'ctx-1',
+      cache,
+      inFlight,
+    });
+    expect(auditQuote).toHaveBeenCalledTimes(2);
+  });
+
   test('guardianCardFromResult returns null for empty/clean results', () => {
     expect(guardianCardFromResult(null)).toBeNull();
     expect(guardianCardFromResult({ clean: true, findings: [], riskScore: 0, riskConfidence: 0.9, checked: 3 })).toBeNull();
@@ -417,12 +511,17 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
 });
 
 describe('Decisions-first intake triage & fallback', () => {
-  test('parseBusinessYearsFromLine parses explicit years/start year and returns null for vague phrases', () => {
+  test('parseBusinessYearsFromLine parses explicit years/start year, handles plain counts & ranges, and returns null for vague phrases', () => {
     expect(parseBusinessYearsFromLine('Client has 5 years in business', 2026)).toEqual({ businessYears: 5, businessSince: null });
     expect(parseBusinessYearsFromLine('Established 2019 in FL', 2026)).toEqual({ businessYears: null, businessSince: 2019 });
+    expect(parseBusinessYearsFromLine('Opened in 2020', 2026)).toEqual({ businessYears: null, businessSince: 2020 });
+    expect(parseBusinessYearsFromLine('4 yrs', 2026)).toEqual({ businessYears: 4, businessSince: null });
+    expect(parseBusinessYearsFromLine('3-5 years', 2026)).toBeNull();
     expect(parseBusinessYearsFromLine('Been running the company for a few seasons now', 2026)).toBeNull();
     expect(needsYearsExtractionFallback([{ line: 'Been running the company for a few seasons now', yearsStated: true, businessYears: null, businessSince: null }], 2026)).toBe(true);
     expect(needsYearsExtractionFallback([{ line: 'Established 2019 in FL', yearsStated: true, businessYears: null, businessSince: null }], 2026)).toBe(false);
+    expect(needsYearsExtractionFallback([{ line: '4 yrs', yearsStated: true, businessYears: null, businessSince: null }], 2026)).toBe(false);
+    expect(needsYearsExtractionFallback([{ line: '3-5 years', yearsStated: true, businessYears: null, businessSince: null }], 2026)).toBe(false);
   });
 
   test('triageNotes uses Decisions first when decisionsReady', async () => {

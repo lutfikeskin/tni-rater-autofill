@@ -1885,28 +1885,36 @@ test('/v1/decisions: UTF-8 headroom, token budget, per-IP rate limit, and 504 ti
   });
 });
 
-test('ai_audit event is accepted with value-free fields and drops out-of-shape values', async () => {
+test('ai_audit and ai_audit_dismissed events are accepted with value-free fields and drop out-of-shape values', async () => {
   const dataDir = tmp();
   const audit = aiAuditEvent(
-    { findings: [{ code: 'cov_cargo_missing' }, { code: 'contra_radius' }], checked: 14, riskScore: 2, riskConfidence: 0.87, tokensIn: 1200, tokensOut: 0, modelCalls: 1, ms: 320 },
+    { findings: [{ code: 'cov_cargo_missing' }, { code: 'contra_radius' }], checked: 14, riskScore: 2, riskConfidence: 0.87, tokensIn: 1200, tokensOut: 0, cachedTokens: 800, modelCalls: 1, ms: 320 },
     { carrier: 'progressive', page: 'Quote', view: 't1', model: 'gpt-6-luna' },
   );
   await withServer({ dataDir }, async ({ post }) => {
     const res = await (await post({
       events: [
         ev({ ...audit, filled: undefined, schema: SCHEMA_VERSION }),
-        ev({ type: 'ai_audit', filled: undefined, schema: SCHEMA_VERSION, model: 'gpt-6-luna', ms: 10, checked: 2, flagged: 1, riskScore: 99, riskConfidence: 2.5, codes: ['bad code with spaces'], error: 'x'.repeat(250) }),
+        ev({ type: 'ai_audit', filled: undefined, schema: SCHEMA_VERSION, model: 'gpt-6-luna', ms: 10, checked: 2, flagged: 1, cachedTokens: -5, riskScore: 99, riskConfidence: 2.5, codes: ['bad code with spaces'], error: 'x'.repeat(250) }),
+        ev({ type: 'ai_audit_dismissed', filled: undefined, schema: SCHEMA_VERSION, codes: ['guardian.cov.cargo'], riskScore: 2 }),
+        ev({ type: 'ai_audit_dismissed', filled: undefined, schema: SCHEMA_VERSION, codes: ['bad code!'], riskScore: 9 }),
       ],
     })).json();
-    assert.equal(res.accepted, 2);
+    assert.equal(res.accepted, 4);
     assert.deepEqual(res.rejected, []);
   });
-  const [good, bad] = stored(dataDir);
+  const [good, bad, dismissedGood, dismissedBad] = stored(dataDir);
   assert.equal(good.type, 'ai_audit');
   assert.deepEqual(good.codes, ['cov_cargo_missing', 'contra_radius']);
   assert.equal(good.riskScore, 2);
+  assert.equal(good.cachedTokens, 800);
   assert.equal(good.dropped, undefined);
-  assert.deepEqual(bad.dropped.sort(), ['codes', 'error', 'riskConfidence', 'riskScore']);
+  assert.deepEqual(bad.dropped.sort(), ['cachedTokens', 'codes', 'error', 'riskConfidence', 'riskScore']);
+  assert.equal(dismissedGood.type, 'ai_audit_dismissed');
+  assert.deepEqual(dismissedGood.codes, ['guardian.cov.cargo']);
+  assert.equal(dismissedGood.riskScore, 2);
+  assert.equal(dismissedGood.dropped, undefined);
+  assert.deepEqual(dismissedBad.dropped.sort(), ['codes', 'riskScore']);
 });
 
 // A renamed entry's `now` is a parsed name or a masked shape ("id:Id_GiveFirstName_Applicant_#"):

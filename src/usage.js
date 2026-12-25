@@ -636,7 +636,7 @@ export function staleFillEvents(frames, ctx) {
 /**
  * Value-free usage event for a whole-quote Semantic Guardian audit (`ai_audit`).
  * Keeps only counts, risk score/confidence, finding codes, token counters, and redacted error text.
- * @param {{ findings?: Array<{ code?: string }>, checked?: number, riskScore?: number | null, riskConfidence?: number | null, tokensIn?: number | null, tokensOut?: number | null, modelCalls?: number | null, ms?: number | null }} result
+ * @param {{ findings?: Array<{ code?: string }>, checked?: number, riskScore?: number | null, riskConfidence?: number | null, tokensIn?: number | null, tokensOut?: number | null, cachedTokens?: number | null, modelCalls?: number | null, ms?: number | null }} result
  * @param {{ carrier?: string | null, page?: string | null, view?: string | null, model?: string | null, ms?: number | null, error?: string | null, redact?: (s: string) => string }} [ctx]
  */
 export function aiAuditEvent(result, { carrier = null, page = null, view = null, model = null, ms = null, error = null, redact = (s) => s } = {}) {
@@ -660,6 +660,7 @@ export function aiAuditEvent(result, { carrier = null, page = null, view = null,
     codes,
     tokensIn: int(result?.tokensIn),
     tokensOut: int(result?.tokensOut),
+    cachedTokens: int(result?.cachedTokens),
     modelCalls: int(result?.modelCalls),
     ...(error ? { error: redact(String(error)).slice(0, 200) } : {}),
   };

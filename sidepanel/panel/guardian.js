@@ -3,6 +3,7 @@
 // Strictly read-only advisory: never mutates carrier controls, never blocks Continue,
 // stays silent when clean or when Decisions is unconfigured, and fails closed on errors.
 import { DECISIONS_MODEL } from '../../src/ai/decisions.js';
+import { isAuditablePage } from '../../src/ai/guardian.js';
 import { redactionTerms } from '../../src/plan.js';
 import { redactor } from '../../src/usage.js';
 
@@ -249,6 +250,8 @@ export function guardianUnavailableCard({ onDismiss } = {}) {
   };
 }
 
+const YEARS_RANGE_RE = /\b\d{1,2}\s*(?:-|–|—|to)\s*\d{1,2}\s*(?:years?|yrs?)\b/i;
+
 /**
  * Extract explicit business operating years or establishment year from a notes line via regex.
  * Returns `{ businessYears, businessSince }` when cleanly parsed, or `null` when free-text
@@ -259,9 +262,9 @@ export function guardianUnavailableCard({ onDismiss } = {}) {
  */
 export function parseBusinessYearsFromLine(line, currentYear = new Date().getFullYear()) {
   const text = cleanText(line);
-  if (!text) return null;
+  if (!text || YEARS_RANGE_RE.test(text)) return null;
 
-  const sinceMatch = text.match(/\b(?:established|est\.?|started|founded|operating\s+since|in\s+business\s+since|since)\s+(?:in\s+)?((?:19|20)\d{2})\b/i);
+  const sinceMatch = text.match(/\b(?:established|est\.?|started|opened|founded|operating\s+since|in\s+business\s+since|since)\s+(?:in\s+)?((?:19|20)\d{2})\b/i);
   if (sinceMatch) {
     const year = Number(sinceMatch[1]);
     if (year >= 1900 && year <= currentYear) {
@@ -281,12 +284,22 @@ export function parseBusinessYearsFromLine(line, currentYear = new Date().getFul
     if (yrs >= 0 && yrs <= 99) return { businessYears: yrs, businessSince: null };
   }
 
+  // Fallback for a single unambiguous "<N> years/yrs" count (matches decisions.js statedYearsFrom).
+  const plainYears = [...text.matchAll(/\b(\d{1,2})\s*(?:\+?\s*)?(?:years?|yrs?)\b/gi)]
+    .map((m) => Number(m[1]))
+    .filter((n) => Number.isFinite(n) && n >= 0 && n <= 99);
+  const uniqueYears = [...new Set(plainYears)];
+  if (uniqueYears.length === 1) {
+    return { businessYears: uniqueYears[0], businessSince: null };
+  }
+
   return null;
 }
 
 /**
  * Check whether a Decisions notes result flagged `yearsStated` on a line whose exact
- * `businessYears`/`businessSince` could not be parsed by regex.
+ * `businessYears`/`businessSince` could not be parsed by regex (excluding ranges like "3-5 years",
+ * which have no single number to extract).
  * @param {any[]} results
  * @param {number} [currentYear]
  * @returns {boolean}
@@ -297,6 +310,7 @@ export function needsYearsExtractionFallback(results, currentYear = new Date().g
     r?.yearsStated === true
     && r.businessYears == null
     && r.businessSince == null
+    && !YEARS_RANGE_RE.test(cleanText(r.line))
     && !parseBusinessYearsFromLine(r.line, currentYear)
   ));
 }
@@ -454,8 +468,19 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
 }
 
 /**
+ * Build a stable deduplication key for a Semantic Guardian audit on one page + answer set.
+ * @param {{ carrier?: string | null, page?: string | null, contextKey?: string | null, enteredAnswers: EnteredAnswer[] }} params
+ * @returns {string}
+ */
+export function guardianAuditKey({ carrier = null, page = null, contextKey = null, enteredAnswers }) {
+  const rows = enteredAnswers.map(({ key, label, section, value, path }) => [key ?? '', label, section ?? '', value, path ?? '']);
+  return JSON.stringify([carrier ?? '', page ?? '', contextKey ?? '', rows]);
+}
+
+/**
  * Run the Whole-Quote Semantic Guardian audit quietly after a page fill.
  * Silent when clean or unconfigured; fail-closed and non-blocking on errors.
+ * Deduplicates repeat runs when `cache` / `inFlight` are provided.
  * Never mutates carrier controls.
  * @param {{
  *   record: any,
@@ -472,6 +497,9 @@ export async function triageDriverNames(record, cfg, { reviewDriverNamesWithDeci
  *   origin?: { id?: string | null, intakeId?: string | null } | null,
  *   practice?: boolean,
  *   agentChanged?: (key: string | null) => boolean,
+ *   contextKey?: string | null,
+ *   cache?: Map<string, GuardianResult> | null,
+ *   inFlight?: Set<string> | null,
  * }} params
  */
 export async function runQuoteAudit({
@@ -489,10 +517,56 @@ export async function runQuoteAudit({
   origin = null,
   practice = false,
   agentChanged,
+  contextKey = null,
+  cache = null,
+  inFlight = null,
 }) {
   if (!cfg?.on || !cfg?.decisionsReady || !record) return null;
+  if (!isAuditablePage(context?.page)) return null;
   const enteredAnswers = collectEnteredAnswers(frames, snapshots, { agentChanged });
   if (!enteredAnswers.length) return null;
+
+  const auditKey = cache || inFlight
+    ? guardianAuditKey({ carrier: context?.carrier, page: context?.page, contextKey, enteredAnswers })
+    : null;
+  if (auditKey && inFlight?.has(auditKey)) return null;
+
+  const renderFindingsCard = (/** @type {GuardianResult} */ result) => {
+    const findings = Array.isArray(result?.findings) ? result.findings : [];
+    const visibleFindings = findings.filter((f) => {
+      if (!f || typeof f !== 'object' || !cleanText(f.msg)) return false;
+      const key = guardianFindingKey(f);
+      return !key || !dismissedCodes?.has(key);
+    });
+    const visibleKeys = visibleFindings.map((f) => guardianFindingKey(f)).filter(Boolean);
+    const visibleCodes = [...new Set(visibleFindings.map((f) => String(f.code ?? '').trim()).filter(Boolean))].slice(0, 40);
+    const dismissHandler = typeof onDismiss === 'function'
+      ? () => {
+        if (dismissedCodes) for (const k of visibleKeys) dismissedCodes.add(k);
+        if (!practice && typeof onLog === 'function' && visibleCodes.length) {
+          onLog({
+            type: 'ai_audit_dismissed',
+            carrier: context?.carrier ?? null,
+            page: context?.page ?? null,
+            session: origin?.id ?? null,
+            intakeId: origin?.intakeId ?? null,
+            codes: visibleCodes,
+            riskScore: result?.riskScore ?? null,
+          });
+        }
+        onDismiss(visibleKeys);
+      }
+      : undefined;
+    const card = guardianCardFromResult(result, { onDismiss: dismissHandler, dismissedCodes });
+    if (card && typeof onCard === 'function') onCard(card);
+    return card;
+  };
+
+  if (auditKey && cache?.has(auditKey)) {
+    const cached = /** @type {GuardianResult} */ (cache.get(auditKey));
+    const card = renderFindingsCard(cached);
+    return { result: cached, card, cached: true };
+  }
 
   const started = Date.now();
   const baseEvent = {
@@ -504,14 +578,16 @@ export async function runQuoteAudit({
     intakeId: origin?.intakeId ?? null,
   };
 
+  if (auditKey && inFlight) inFlight.add(auditKey);
   try {
     /** @type {GuardianResult} */
     const result = await auditQuote(record, enteredAnswers, context, cfg, { isStale });
     const stale = Boolean(isStale?.());
     const findings = Array.isArray(result?.findings) ? result.findings : [];
     const ms = Number.isFinite(result?.ms) ? result.ms : Date.now() - started;
+    const modelCalls = result?.modelCalls ?? 0;
 
-    if (!practice && typeof onLog === 'function') {
+    if (!practice && typeof onLog === 'function' && (modelCalls > 0 || stale)) {
       onLog({
         ...baseEvent,
         ms,
@@ -522,24 +598,15 @@ export async function runQuoteAudit({
         codes: findings.map((f) => String(f.code ?? '')).filter(Boolean).slice(0, 40),
         tokensIn: result?.tokensIn ?? 0,
         tokensOut: result?.tokensOut ?? 0,
-        modelCalls: result?.modelCalls ?? 0,
+        cachedTokens: result?.cachedTokens ?? 0,
+        modelCalls,
         ...(stale ? { error: 'Audit discarded: the page or intake changed.' } : {}),
       });
     }
 
     if (stale) return null;
-    const visibleKeys = findings
-      .filter((f) => f && typeof f === 'object' && cleanText(f.msg))
-      .map((f) => guardianFindingKey(f))
-      .filter((k) => k && !dismissedCodes?.has(k));
-    const dismissHandler = typeof onDismiss === 'function'
-      ? () => {
-        if (dismissedCodes) for (const k of visibleKeys) dismissedCodes.add(k);
-        onDismiss(visibleKeys);
-      }
-      : undefined;
-    const card = guardianCardFromResult(result, { onDismiss: dismissHandler, dismissedCodes });
-    if (card && typeof onCard === 'function') onCard(card);
+    if (auditKey && cache) cache.set(auditKey, result);
+    const card = renderFindingsCard(result);
     return { result, card };
   } catch (error) {
     const err = /** @type {any} */ (error);
@@ -564,6 +631,7 @@ export async function runQuoteAudit({
         codes: [],
         tokensIn: num(usage?.tokensIn),
         tokensOut: num(usage?.tokensOut),
+        cachedTokens: num(usage?.cachedTokens),
         modelCalls: num(usage?.modelCalls),
         error: safeMsg,
       });
@@ -576,5 +644,7 @@ export async function runQuoteAudit({
     const card = guardianUnavailableCard({ onDismiss });
     if (typeof onCard === 'function') onCard(card);
     return { clean: false, unavailable: true, findings: [], card, error: safeMsg };
+  } finally {
+    if (auditKey && inFlight) inFlight.delete(auditKey);
   }
 }

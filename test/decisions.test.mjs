@@ -133,6 +133,7 @@ test('constants match OpenAI Decisions API live-verified contract', () => {
   assert.equal(DEFAULT_THRESHOLDS.pickProb, 0.85);
   assert.equal(DEFAULT_THRESHOLDS.confidence, 0.85);
   assert.equal(DEFAULT_THRESHOLDS.sufficientProb, 0.85);
+  assert.equal(DEFAULT_THRESHOLDS.noteYearsStatedProb, 0.75);
   assert.equal(DEFAULT_THRESHOLDS.nameProb, 0.85);
   assert.equal(NOTE_TRAP_DETECTORS.length, 6);
 });
@@ -411,6 +412,12 @@ test('notes triage builds predicate array, detects traps and core flags, and emi
   assert.ok(built);
   assert.equal(built.body.questions.length, 4 + NOTE_TRAP_DETECTORS.length);
   assert.ok(built.body.questions.every((q) => q.type === 'predicate'));
+  assert.ok(built.body.input.includes('Need bobtail coverage and exclude driver Bob Smith.'));
+  assert.equal(
+    built.body.questions.some((q) => q.instructions.includes('Need bobtail coverage')),
+    false,
+    'note lines must live once in input.claimsBox, not repeated across every predicate instruction',
+  );
 
   const answers = [
     { type: 'predicate', name: 'l0__ntl', probability: 0.93 },

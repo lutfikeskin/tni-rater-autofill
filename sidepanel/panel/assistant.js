@@ -8,6 +8,7 @@ import { redactor } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { collectItems, pseudonymizeChoices, AssistError, assistContextKey, stableJson, pageAnswers } from '../../src/ai/common.js';
 import { claimsTruncated, firstNameOf } from '../../src/ai/luna.js';
+import { isAuditablePage } from '../../src/ai/guardian.js';
 import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions} from '../../src/ai/providers.js';
 import { $, traced, aiActionCurrent, aiAnswerOrigin, aiCacheSignature, aiCurrentAnswerPresent, aiDecisionBlocks, aiFingerprint, aiItemFingerprint, aiLiveFieldHash, aiOriginRecord, aiQuestionHash, aiRetiredSignatures, aiSafeText, aiSettledOnPage, aiSnapshotFieldMatches, keepJournal, persistAiPending, persistGuardedEdits, snapshotFingerprint, snapshotHashMatches, snapshotsEqual, state, switchOn } from './core.js';
 import { panelStore } from './state-store.js';
@@ -299,6 +300,10 @@ async function reviewDriverGender({ retry = false } = {}) {
 let activeGuardianHolder = null;
 /** @type {Set<string>} */
 let guardianDismissed = new Set();
+/** @type {Map<string, any>} */
+let guardianCache = new Map();
+/** @type {Set<string>} */
+let guardianAsking = new Set();
 
 function clearGuardianHolder() {
   if (activeGuardianHolder) {
@@ -311,6 +316,8 @@ panelStore.subscribe((next, prev) => {
   if (next.intake !== prev.intake) {
     clearGuardianHolder();
     guardianDismissed = new Set();
+    guardianCache = new Map();
+    guardianAsking = new Set();
   } else if (next.reportFor !== prev.reportFor && activeGuardianHolder && !activeGuardianHolder.isConnected) {
     clearGuardianHolder();
   }
@@ -346,7 +353,7 @@ async function applyCheckChoice(i, choice) {
 // Quiet, read-only Semantic Guardian audit after a page fill (only when Decisions is ready).
 // Never blocks Continue, never mutates carrier controls, stays silent when clean or on 501.
 async function runGuardian(frames, ctx, cfg, origin) {
-  if (!cfg?.on || !cfg?.decisionsReady || !ctx?.intake?.record) return;
+  if (!cfg?.on || !cfg?.decisionsReady || !ctx?.intake?.record || !isAuditablePage(ctx.page)) return;
   const record = ctx.intake.record;
   const active = { ...state.active };
   const isStale = () => !aiActionCurrent(ctx, [])
@@ -373,6 +380,9 @@ async function runGuardian(frames, ctx, cfg, origin) {
     auditQuote,
     isStale,
     dismissedCodes: guardianDismissed,
+    contextKey: ctx.contextKey,
+    cache: guardianCache,
+    inFlight: guardianAsking,
     origin,
     practice: !!ctx.carrier?.practice,
     agentChanged: (key) => key != null && agentEdited(ctx.page, key),
