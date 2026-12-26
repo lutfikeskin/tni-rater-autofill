@@ -302,8 +302,8 @@ let activeGuardianHolder = null;
 let guardianDismissed = new Set();
 /** @type {Map<string, any>} */
 let guardianCache = new Map();
-/** @type {Set<string>} */
-let guardianAsking = new Set();
+/** @type {Map<string, import('./guardian.js').GuardianRecipient[]>} */
+let guardianAsking = new Map();
 
 function clearGuardianHolder() {
   if (activeGuardianHolder) {
@@ -317,7 +317,7 @@ panelStore.subscribe((next, prev) => {
     clearGuardianHolder();
     guardianDismissed = new Set();
     guardianCache = new Map();
-    guardianAsking = new Set();
+    guardianAsking = new Map();
   } else if (next.reportFor !== prev.reportFor && activeGuardianHolder && !activeGuardianHolder.isConnected) {
     clearGuardianHolder();
   }
@@ -352,11 +352,11 @@ async function applyCheckChoice(i, choice) {
 
 // Quiet, read-only Semantic Guardian audit after a page fill (only when Decisions is ready).
 // Never blocks Continue, never mutates carrier controls, stays silent when clean or on 501.
-async function runGuardian(frames, ctx, cfg, origin) {
+async function runGuardian(frames, ctx, cfg, origin, reportFor) {
   if (!cfg?.on || !cfg?.decisionsReady || !ctx?.intake?.record || !isAuditablePage(ctx.page)) return;
   const record = ctx.intake.record;
   const active = { ...state.active };
-  const isStale = () => !aiActionCurrent(ctx, [])
+  const isStale = () => state.reportFor !== reportFor || !aiActionCurrent(ctx, [])
     || ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id);
   let snapshots = [];
   try {
@@ -408,6 +408,8 @@ async function runAssist(frames, ctx) {
   // The quote the review is for: its ai_suggest is logged as that quote's, also when the intake was
   // replaced while Luna answered (usage-log.js log keeps an event's own session and intakeId).
   const origin = usage.currentSession();
+  // Each Fill replaces the report, even if it restores cached answers in the same tab.
+  const reportFor = state.reportFor;
   const record = state.intake?.record;
   const active = { ...state.active };
   // What Luna's answers rest on (assistContextKey): the intake as Luna sees it, the driver/vehicle,
@@ -415,7 +417,7 @@ async function runAssist(frames, ctx) {
   ctx = { ...ctx, intake: state.intake, tabUrl: state.tab?.url, contextKey: assistContextKey(record, active, ctx.carrier?.id) };
   const cfg = await aiSettings();
   if (!cfg.on || !record || !aiActionCurrent(ctx, []) || ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id)) return;
-  if (cfg.decisionsReady) runGuardian(frames, ctx, cfg, origin).catch(() => {});
+  if (cfg.decisionsReady) runGuardian(frames, ctx, cfg, origin, reportFor).catch(() => {});
   const provider = PROVIDERS[cfg.provider];
   // Questions the agent (or an applied AI answer) already settled on this page are not asked again.
   const collected = collectItems(frames);

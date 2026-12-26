@@ -9,6 +9,7 @@ import { sha256Hex, redactor } from '../usage.js';
 import { fieldInfo } from '../schema.js';
 import { ntlMention, intakeNotes } from '../normalize.js';
 import { redactionTerms } from '../plan.js';
+import { statedYearsFrom } from './business-years.js';
 import { rulebookFor } from './tni-rules.js';
 
 export const DECISIONS_MODEL = 'gpt-6-luna';
@@ -1014,27 +1015,6 @@ export function parseDecisionsNotesResponse(json, { lines, ids }, { thresholds =
       },
     };
   });
-}
-
-/** @param {any} x @param {number} year @returns {number | null} */
-function statedYearsFrom(x, year) {
-  if (typeof x?.businessYears === 'number' && Number.isFinite(x.businessYears)) return x.businessYears;
-  if (typeof x?.businessSince === 'number' && Number.isFinite(x.businessSince)) return year - x.businessSince;
-  const line = String(x?.line ?? '');
-  if (!line || /\b\d{1,2}\s*(?:-|–|—|to)\s*\d{1,2}\s*(?:years?|yrs?)\b/i.test(line)) return null;
-  const yearMatches = [...line.matchAll(/\b(\d{1,2})\s*(?:\+?\s*)?(?:years?|yrs?)\b/gi)];
-  const sinceMatches = [...line.matchAll(/\b(?:since|est\.?|established|started|opened|founded)\s*(?:in\s*)?((?:19|20)\d{2})\b/gi)];
-  /** @type {Set<number>} */
-  const found = new Set();
-  for (const m of yearMatches) {
-    const n = Number(m[1]);
-    if (Number.isFinite(n) && n >= 0 && n <= 120) found.add(n);
-  }
-  for (const m of sinceMatches) {
-    const diff = year - Number(m[1]);
-    if (Number.isFinite(diff) && diff >= 0 && diff <= 120) found.add(diff);
-  }
-  return found.size === 1 ? [...found][0] : null;
 }
 
 /**

@@ -29,7 +29,8 @@ import { quotedCarrierPolicy } from '../src/util.js';
 import { SECTIONS, fieldInfo } from '../src/schema.js';
 import { layoutTransitions } from '../scripts/lib/transitions.mjs';
 import * as realUsageLog from '../sidepanel/usage-log.js';
-import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames } from '../sidepanel/panel/guardian.js';
+import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames, runQuoteAudit } from '../sidepanel/panel/guardian.js';
+import { isAuditablePage } from '../src/ai/guardian.js';
 import { assistPageWithDecisions } from '../sidepanel/panel/decisions-assist.js';
 import { PANEL_SOURCE } from './panel-source.mjs';
 
@@ -3513,6 +3514,68 @@ function assistHarness({ suggest, cfg = {}, record = { vehicles: [] }, extra = {
   vm.runInNewContext(extractFunction('aiActionCurrent') + extractFunction('leaveCounts') + extractFunction('spentOf') + extractFunction('lunaTrace') + extractFunction('aiLeaveEvents') + extractFunction('aiContextEvents') + extractFunction('runAssist'), context);
   const ctx = { tabId: 1, page: 'CoveragesRates', carrier: { id: 'progressive' } };
   return { state, context, ctx, report, logged, rendered, applied, session, holder: () => holders.find((made) => made.node === report.children.at(-1)) };
+}
+
+function guardianHarness() {
+  const requests = [], cards = [];
+  const { state, context, ctx, report, logged } = assistHarness({
+    cfg: { decisionsReady: true },
+    extra: {
+      collectItems: () => ({ items: [], blocked: [] }),
+      isAuditablePage, runQuoteAudit, guardianDismissed: new Set(), guardianCache: new Map(), guardianAsking: new Map(),
+      guardianHolder: () => ({ node: {}, remove() {}, say: (card) => cards.push(card.sections[0]?.items[0] ?? card.title) }),
+      auditQuote: async (_record, _answers, _context, _cfg, { isStale }) => {
+        const request = Promise.withResolvers();
+        requests.push(request);
+        const msg = await request.promise;
+        if (isStale?.()) throw new Error('Stale audit');
+        return { clean: !msg, findings: msg ? [{ code: 'cargo', msg }] : [], modelCalls: 1 };
+      },
+    },
+  });
+  report.prepend = () => {};
+  report.querySelectorAll = () => [];
+  vm.runInNewContext('let activeGuardianHolder = null;\n' + extractFunction('clearGuardianHolder') + extractFunction('runGuardian'), context);
+  const run = context.runGuardian;
+  let audit;
+  context.runGuardian = (...args) => (audit = run(...args));
+  async function fill(value) {
+    state.reportFor = { tabId: state.tab.id, page: ctx.page };
+    await context.runAssist([{ filled: [{ key: 'cargo', label: 'Cargo', now: value }] }], { ...ctx, tabId: state.tab.id });
+    return { audit };
+  }
+  return { state, requests, cards, logged, fill };
+}
+
+for (const change of ['tab', 'URL', 'same page']) {
+  test(`Guardian delivers a pending identical audit to the latest report after a refill (${change})`, async () => {
+    const { state, requests, cards, logged, fill } = guardianHarness();
+    const first = await fill('No');
+    if (change === 'tab') state.tab.id++;
+    if (change === 'URL') state.tab.url += '&quote=2';
+    const second = await fill('No');
+    for (const request of requests) request.resolve('Cargo mismatch');
+    await Promise.all([first.audit, second.audit]);
+    assert.deepEqual(cards, ['Cargo mismatch']);
+    assert.equal(requests.length, 1);
+    assert.equal(logged.filter((e) => e.type === 'ai_audit').length, 1);
+  });
+}
+
+for (const cached of ['Original warning', null]) {
+  test(`Guardian discards a late result after restoring cached answers (${cached ?? 'clean'})`, async () => {
+    const { requests, cards, fill } = guardianHarness();
+    const first = await fill('Yes');
+    requests[0].resolve(cached);
+    await first.audit;
+    const changed = await fill('No');
+    const restored = await fill('Yes');
+    await restored.audit;
+    requests[1].resolve('Stale warning');
+    await changed.audit;
+    assert.equal(requests.length, 2);
+    assert.deepEqual(cards, cached ? [cached, cached] : []);
+  });
 }
 
 // CodeRabbit on #391: an intake replaced while Luna answered moved the review's spent tokens to the

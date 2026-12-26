@@ -10,6 +10,7 @@ import {
   triageNotes,
 } from '../../sidepanel/panel/guardian.js';
 import { GuardianCard, guardianHolder } from '../../sidepanel/panel/ai-view.jsx';
+import { DECISIONS_MODEL, reviewNotesWithDecisions } from '../../src/ai/decisions.js';
 
 afterEach(cleanup);
 
@@ -379,7 +380,7 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
 
     // First run on Coverages calls auditQuote and logs cachedTokens; second identical run hits cache
     const cache = new Map();
-    const inFlight = new Set();
+    const inFlight = new Map();
     const frames = [{ filled: [{ key: 'k1', label: 'Cargo', now: 'No' }] }];
     const first = await runQuoteAudit({
       record: { coverage: { cargo: true } },
@@ -511,6 +512,58 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
 });
 
 describe('Decisions-first intake triage & fallback', () => {
+  function reviewYears(text, reviewNotes) {
+    return triageNotes(
+      { applicant: { yearsInBusiness: 6 }, claims: { text } },
+      { decisionsReady: true, ready: !!reviewNotes },
+      {
+        today: new Date('2026-06-01'),
+        reviewNotes,
+        reviewNotesWithDecisions: (record, cfg, opts) => reviewNotesWithDecisions(record, cfg, {
+          ...opts,
+          call: async ({ body }) => ({
+            model: DECISIONS_MODEL,
+            answers: body.questions.map(({ type, name }) => ({
+              type, name, probability: name.endsWith('__yearsStated') ? 0.99 : 0.01,
+            })),
+          }),
+        }),
+      },
+    );
+  }
+
+  test('an office opening date cannot mask a different explicit business age', async () => {
+    const reviewNotes = vi.fn();
+    const result = await reviewYears('New office opened in 2020, 10 years in business', reviewNotes);
+    expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+    expect(reviewNotes).not.toHaveBeenCalled();
+  });
+
+  test('driver experience on a mixed line does not suppress the business age check or skip extraction', async () => {
+    const text = 'Company began operations in 2024, driver has 6 years of experience';
+    const reviewNotes = vi.fn(async () => ({ warnings: [{ code: 'ai.years-in-business' }] }));
+    expect((await reviewYears(text, reviewNotes)).engine).toBe('fallback');
+    expect(reviewNotes).toHaveBeenCalledTimes(1);
+    expect((await reviewYears(text)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+  });
+
+  test('a matching count on an earlier line does not clear a later business age discrepancy', async () => {
+    const result = await reviewYears('6 yrs\n10 years in business');
+    expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+  });
+
+  test('only unambiguous business dates or counts suppress a matching warning', async () => {
+    for (const text of ['6 yrs', 'Opened in 2020', 'Company opened in 2020, driver has 10 years of experience']) {
+      const reviewNotes = vi.fn();
+      const result = await reviewYears(text, reviewNotes);
+      expect(result.warnings).toEqual([]);
+      expect(reviewNotes).not.toHaveBeenCalled();
+    }
+    for (const text of ['New office opened in 2020', 'Business opened in 2024, 6 years in business']) {
+      expect(parseBusinessYearsFromLine(text, 2026)).toBeNull();
+    }
+  });
+
   test('parseBusinessYearsFromLine parses explicit years/start year, handles plain counts & ranges, and returns null for vague phrases', () => {
     expect(parseBusinessYearsFromLine('Client has 5 years in business', 2026)).toEqual({ businessYears: 5, businessSince: null });
     expect(parseBusinessYearsFromLine('Established 2019 in FL', 2026)).toEqual({ businessYears: null, businessSince: 2019 });
