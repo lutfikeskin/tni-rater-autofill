@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
-import { buildPlan } from '../src/plan.js';
+import { buildPlan, redactionTerms } from '../src/plan.js';
 import { collectItems, evidenceFor } from '../src/ai/common.js';
 import { progressive } from '../src/carriers/progressive.js';
 import { amwins } from '../src/carriers/amwins.js';
@@ -4539,6 +4539,201 @@ test('a fill whose fresh-page check throws is no longer running either', async (
   await assert.rejects(h.kit.fill([abs], { maxRounds: 2 }), /page script gone/);
   assert.equal(throwOnce, false, 'it threw in the fresh-page check');
   assert.equal(h.kit.progress(), null, 'not running');
+});
+
+// Fill audit, 2026-12-22: Chrome gives a call that rejects no result and no error, as it does a page
+// that left, so a fill that threw after answering was told "Nothing was filled or clicked".
+test('a fill something throws in midway returns what it did, halted, with the error', async () => {
+  const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+  const b = addExtText(h, 'U', '231', { ref: 'Test.B', caption: 'Second question', row: '1_2' });
+  // The first answer redraws the page: the second question's component has lost its input.
+  const set = a.cmp.setValue;
+  a.cmp.setValue = function (v) { set.call(this, v); b.cmp.getValue = () => 'x'; b.cmp.getRawValue = () => { throw new TypeError('Cannot read properties of null'); }; };
+  const plan = [{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'one' }, { id: 'b', field: 'Test.B', path: 'x.b', name: 'B', kind: 'text', value: 'two' }];
+  const report = await h.kit.fill(plan, { maxRounds: 4 });
+  assert.equal(a.input.value, 'one');
+  assert.deepEqual([...report.filled.map((x) => x.stepId)], ['a']);
+  assert.equal(report.halted, true);
+  assert.match(report.reason, /hit an error on this page and stopped/);
+  assert.match(report.crashed, /Cannot read properties of null/);
+  assert.ok(report.blockers.includes(report.reason), 'nothing continues past it');
+  assert.ok(report.timeline.length, 'with what it did before the error');
+  assert.equal(h.kit.progress(), null, 'and it is no longer running');
+});
+
+test('a Progressive crash during verification reports the pending write as unverified', async () => {
+  const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+  const set = a.cmp.setValue;
+  a.cmp.setValue = function (v) {
+    set.call(this, v);
+    h.context.Ext.Ajax.isLoading = () => { throw new Error('verification failed'); };
+  };
+  const report = await h.kit.fill([{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'private answer' }]);
+  assert.equal(a.input.value, 'private answer');
+  assert.equal(report.crashed, 'verification failed');
+  assert.equal(report.halted, true);
+  assert.equal(report.filled.length, 0);
+  assert.deepEqual(plain(report.failed.map((x) => x.stepId)), ['a']);
+  assert.match(report.failed[0].reason, /check/i);
+  const events = fillEvents([report], { carrier: 'progressive', page: 'BusinessOwnerInfo', view: 't1', overwrite: false, ms: 1, redact: (s) => s });
+  assert.deepEqual(events.filter((e) => e.type === 'fill_field').map((e) => [e.path, e.result]), [['x.a', 'failed']]);
+  assert.doesNotMatch(JSON.stringify(events), /private answer/);
+});
+
+test('a Progressive verification crash invalidates only the actions dependent on the original Rates write', async () => {
+  for (const [page, next] of [['CoveragesRates', 'CoveragesRates'], ['CoveragesRates', 'Drivers'], ['BusinessOwnerInfo', 'CoveragesRates']]) {
+    const h = harness({ ext: true, search: '?pageName=' + page });
+    const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'Cargo limit' });
+    const set = a.cmp.setValue;
+    a.cmp.setValue = function (v) {
+      set.call(this, v);
+      h.context.Ext.Ajax.isLoading = () => {
+        h.context.location.search = '?pageName=' + next;
+        throw new Error('redraw during verification');
+      };
+    };
+    const doneActions = ['recalculate', 'print', 'printSend', 'doneCargo', 'doneGl', 'paymentPlan'];
+    const plan = [{ id: 'limit', field: 'Test.A', path: 'coverage.cargoLimit', name: 'Cargo limit',
+      section: { id: 'cargo', part: 'section' }, kind: 'text', value: '75000' }];
+    const report = await h.kit.fill(plan, { doneActions });
+    assert.equal(a.input.value, '75000');
+    assert.equal(report.crashed, 'redraw during verification');
+    assert.deepEqual(plain(report.failed.map((x) => x.stepId)), ['limit']);
+    assert.equal(report.filled.length, 0);
+    assert.deepEqual(plain(report.invalidatedActions), page === 'CoveragesRates' ? ['recalculate', 'print', 'printSend', 'doneCargo'] : []);
+    if (page !== next) continue;
+    h.context.Ext.Ajax.isLoading = () => false;
+    a.cmp.setValue = set;
+    const clicked = [];
+    const helpers = buildPlan({}, { id: 'synthetic', useGenericRules: false, rules: [], actions: [
+      { id: 'recalculate', text: '^recalculate$' }, { id: 'print', text: '^print$' }, { id: 'doneGl', text: '^finish gl$' },
+    ] });
+    for (const name of ['Recalculate', 'Print', 'Finish GL']) addButton(h, name).onclick = () => clicked.push(name);
+    const retry = await h.kit.fill([...plan, ...helpers], { doneActions: doneActions.filter((id) => !report.invalidatedActions.includes(id)) });
+    assert.equal(retry.filled.length, 0, 'the page kept the first write');
+    assert.deepEqual(clicked, ['Recalculate', 'Print']);
+  }
+});
+
+test('a crash cannot split a client value at the message limit before the panel redacts it', async () => {
+  const h = harness();
+  const email = 'dispatch230@a-long-company.example';
+  const message = 'x'.repeat(170) + ' ' + email;
+  const add = h.document.addEventListener;
+  h.document.addEventListener = function (type, ...rest) {
+    if (type === 'click') throw new Error(message);
+    return add.call(this, type, ...rest);
+  };
+  const report = await h.kit.fill([]);
+  assert.ok(report.halted && report.crashed);
+  const redact = redactor(redactionTerms({ applicant: { email } }));
+  const logged = redact('kit error: ' + report.crashed).slice(0, 200);
+  assert.doesNotMatch(logged, /dispatch230/);
+});
+
+test('a crash waiting for Continue halts without a retry unless the page actually changed', async () => {
+  for (const moved of [false, true]) {
+    const h = harness({ ext: true, search: '?pageName=MoreAboutBusiness' });
+    addExtText(h, 'c', '2BA1');
+    const cont = addButton(h, 'Continue');
+    cont.onclick = () => {
+      if (moved) h.context.location.search = '?pageName=AddVehicle';
+      h.context.Ext.Ajax.isLoading = () => { throw new Error('server wait failed'); };
+    };
+    const report = await h.kit.fill([{ id: 'abs', field: fieldOf('2BA1'), path: 'progressive.q2BA1', name: 'Anti-lock brakes', kind: 'text', value: 'Yes' }],
+      { maxRounds: 3, advance: { text: '^continue$', byForm: true } });
+    assert.equal(report.crashed, 'server wait failed');
+    assert.equal(report.halted, !moved);
+    assert.equal(report.advanced, moved ? 'Continue' : undefined);
+    if (!moved) assert.equal(report.advanceKey, undefined);
+  }
+});
+
+test('an AmWINS crash keeps the starting step and only a known new heading counts as a move', async () => {
+  for (const next of ['Vehicles', 'Edit driver', 'Drivers']) {
+    const h = harness({ adapter: 'amwins', pathname: '/application/businessauto' });
+    const heading = new FakeNode('h2', { textContent: 'Drivers' });
+    const city = makeInput({ id: 'city', ariaLabel: 'City' });
+    h.document.body.append(heading, city);
+    city.addEventListener('change', () => {
+      heading.textContent = next;
+      h.document.body.append(new FakeNode('h3', { textContent: 'Confirm changes' }));
+      city.getClientRects = () => { throw new Error('old form detached'); };
+    });
+    const report = await h.kit.fill([{ id: 'city', selector: '#city', path: 'driver.city', name: 'City', kind: 'text', value: 'Omaha' }],
+      { batch: true, layoutSteps: amwins.layoutSteps });
+    assert.equal(report.crashed, 'old form detached');
+    assert.equal(report.stepKey, 'Drivers');
+    assert.equal(report.halted, next !== 'Vehicles', next);
+    assert.equal(report.navigatedStep, next === 'Vehicles' ? 'Vehicles' : undefined);
+  }
+});
+
+test('a crash while GEICO redraws Drivers keeps the report under Vehicles', async () => {
+  const h = harness({ adapter: 'geico', pathname: '/quote' });
+  const bar = geicoBar(h, 'Vehicles');
+  const zip = geicoBox('GiveZip', 1, '5-Digit ZIP Code');
+  h.document.body.append(zip);
+  zip.addEventListener('change', () => {
+    bar.go('Drivers & Incidents');
+    zip.getClientRects = () => { throw new Error('old form detached'); };
+  });
+  const report = await h.kit.fill([{ id: 'zip', field: 'GiveZip', path: 'garaging.zip', name: 'ZIP', kind: 'text', value: '68102' }]);
+  assert.equal(report.crashed, 'old form detached');
+  assert.equal(report.halted, false);
+  assert.equal(report.stepKey, 'Vehicles');
+});
+
+test('a fill something throws in after the page moved on is not halted, so the next page fills', async () => {
+  const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+  const set = a.cmp.setValue;
+  // The answer moves the page on, and what is still drawn of the old one can't be read.
+  a.cmp.setValue = function (v) {
+    set.call(this, v);
+    h.context.location.search = '?pageName=AddVehicle';
+    a.cmp.getRawValue = () => { throw new TypeError('Cannot read properties of null'); };
+    a.cmp.getValue = () => 'one';
+  };
+  const report = await h.kit.fill([{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'one' }], { maxRounds: 4 });
+  assert.match(report.crashed, /Cannot read properties of null/);
+  assert.equal(report.halted, false, 'a halted fill would pause the next page\'s');
+  assert.equal(h.kit.progress(), null);
+});
+
+// Fill audit, 2026-12-22: a fill that ended before its rounds kept its request listener and its hidden
+// selectors, and one that threw between its first wait and its rounds stayed `running`.
+test('a fill lets go of all it holds however it ends', async () => {
+  const listeners = (h) => { let on = 0; h.context.Ext.Ajax.on = () => { on++; }; h.context.Ext.Ajax.un = () => { on--; }; return () => on; };
+  const plan = [{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'one' }, { id: 'h', selector: '#later', hidden: true, path: 'x.h', name: 'Later', kind: 'text', value: 'two' }];
+  const page = () => {
+    const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+    addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+    const later = makeInput({ id: 'later', ariaLabel: 'Later question' });
+    later._visible = false;
+    h.document.body.append(later);
+    return { h, on: listeners(h), read: h.kit.signature() };
+  };
+  // A stop page, and a Stop while the page settles.
+  for (const [name, options, during] of [['stop page', { stopPages: ['BusinessOwnerInfo'] }], ['Stop at the start', {}, (h) => h.kit.stop()]]) {
+    const { h, on, read } = page();
+    const fill = h.kit.fill(plan, { maxRounds: 2, ...options });
+    during?.(h);
+    assert.equal((await fill).halted, true, name);
+    assert.equal(on(), 0, `${name}: its request listener is off`);
+    assert.equal(h.kit.signature(), read, `${name}: hidden questions are hidden again`);
+  }
+  // A throw between the first wait and the rounds: the next fill begins at once.
+  const { h, on } = page();
+  const real = h.document.addEventListener;
+  h.document.addEventListener = function (type, ...rest) { if (type === 'click') { h.document.addEventListener = real; throw new Error('boom'); } return real.call(this, type, ...rest); };
+  assert.match((await h.kit.fill(plan, { maxRounds: 2 })).crashed, /boom/);
+  assert.equal(on(), 0);
+  const t0 = clock.Date.now();
+  assert.ok((await h.kit.fill(plan, { maxRounds: 2 })).filled.some((x) => x.stepId === 'a'));
+  assert.ok(clock.Date.now() - t0 < 5000, `began at once, ${clock.Date.now() - t0} ms`);
 });
 
 test('Stop while the fill waits for a busy page to begin keeps its reason and ends at once', async () => {
@@ -13088,6 +13283,38 @@ test('GEICO Quote & Coverages: slow recalculation redraws (>3.5 s) settle withou
   }
 });
 
+test('a crash keeps dispatched helpers but cancels a proposal handoff and an unpressed helper', async () => {
+  const h = harness({ pathname: '/quote' });
+  const plan = buildPlan({}, { id: 'synthetic', useGenericRules: false, rules: [], actions: [
+    { id: 'show', text: '^show details$' },
+    { id: 'printProposal', text: '^print quote proposal$', verify: 'download', once: true },
+    { id: 'lookup', text: '^lookup$', verify: { appears: '#result' } },
+  ] });
+  const clicks = [];
+  addButton(h, 'Show Details').onclick = () => clicks.push('show');
+  const link = new FakeNode('a', { attrs: { href: '/PrintQuote?quote=1', target: '_blank' }, textContent: 'Print Quote Proposal' });
+  h.document.body.append(link);
+  link.onclick = () => clicks.push('print');
+  const lookup = addButton(h, 'Lookup');
+  lookup.onclick = () => clicks.push('lookup');
+  const matches = lookup.matches;
+  lookup.matches = function (selector) {
+    if (selector === '#result') throw new Error('snapshot failed');
+    return matches.call(this, selector);
+  };
+  const report = await h.kit.fill(plan, { openDownloadInPanel: true });
+  assert.equal(report.crashed, 'snapshot failed');
+  assert.deepEqual(clicks, ['show']);
+  assert.equal(report.openDocumentUrl, undefined);
+  assert.deepEqual(plain(report.actions.map((a) => a.id)), ['show']);
+  assert.ok(report.invalidatedActions.includes('printProposal'));
+  assert.ok(!report.documentPending);
+  const retry = await h.kit.fill(plan.filter((s) => s.action !== 'lookup'), {
+    openDownloadInPanel: true, doneActions: report.actions.map((a) => a.id),
+  });
+  assert.equal(retry.openDocumentUrl, 'https://synthetic.example/PrintQuote?quote=1');
+});
+
 test('openDownloadInPanel returns same-origin target=_blank link URLs instead of clicking in MAIN world, and falls back otherwise', async () => {
   const printStep = {
     id: 'action:printProposal', kind: 'action', action: 'printProposal', baseAction: 'printProposal',
@@ -13115,6 +13342,7 @@ test('openDownloadInPanel returns same-origin target=_blank link URLs instead of
     h.document.body.append(host);
     const report = await h.kit.fill([printStep], { openDownloadInPanel: true });
     assert.equal(report.openDocumentUrl, 'https://synthetic.example/PrintQuote?quote=1');
+    assert.equal(report.openDocumentAction, 'printProposal');
     assert.equal(report.documentPending, true);
     assert.equal(clicked, 0, 'must not click link in MAIN world when handing URL to side panel');
     assert.equal(report.actions.some((a) => a.id === 'printProposal'), true);

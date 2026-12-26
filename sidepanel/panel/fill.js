@@ -15,7 +15,7 @@ import { $, framesReady, traced, aiSnapshotFieldMatches, keepJournal, keepReport
 import { save } from './intake.js';
 import { renderPickers, showScreen } from './record.js';
 import { ensureRecorder, flushPendingTextChanges, pageOf, tellRecorder } from './usage.js';
-import { announce, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteStaleFill, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderDock, renderSite, renderSteps, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, showFinish, showOwnerNote, showStateNote, showStopPage, stateIssue, tabMaps, viewOf, watchFill } from './coordinator.js';
+import { announce, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteStoppedRetry, noteStaleFill, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderDock, renderSite, renderSteps, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, showFinish, showOwnerNote, showStateNote, showStopPage, stateIssue, tabMaps, viewOf, watchFill } from './coordinator.js';
 import { aiDecisionEvent, remarkAi, runAssist, syncAiBanner } from './assistant.js';
 import { openPdf, pdfAvailable, pdfPageSaid } from './pdf-view.js';
 import { editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep } from './scope.js';
@@ -77,7 +77,7 @@ const kitBuild = { now: /** @type {string | null} */ (null) };
  * @param {(...args: A) => R} func  run in each frame, once the kit is in it
  * @param {[...A]} [args]
  * @param {number[]} [frameIds]
- * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean, pageGone?: boolean }>}
+ * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean, pageGone?: boolean, stopped?: boolean, stopUnanswered?: boolean }>}
  */
 // The kit is injected by one executeScript and called by a second, so a tab that navigated between
 // the two has none: every call of the panel's is optional (`globalThis.__raterKit?.name(...)`), and a
@@ -115,6 +115,7 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
     held = await timed(chrome.scripting.executeScript({ target, world, func: kitIn }), 4000);
   }
   const missing = held.filter((r) => kitBuild.now == null || r.result !== kitBuild.now).map((r) => r.frameId);
+  let topDoc = held.find((r) => r.frameId === 0)?.documentId;
   // The documents known to hold this kit, by the id Chrome gives each.
   const ready = new Set(held.filter((r) => !missing.includes(r.frameId)).map((r) => r.documentId));
   if (missing.length) {
@@ -127,7 +128,10 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
       target = { tabId, frameIds: [0] };
       injected = await timed(injectKit(tabId, carrier, [0]), 4000);
     }
-    for (const r of injected) ready.add(r.documentId);
+    for (const r of injected) {
+      ready.add(r.documentId);
+      if (r.frameId === 0) topDoc = r.documentId;
+    }
     const checkFrames = 'frameIds' in target ? target.frameIds : missing;
     if (kitBuild.now == null) kitBuild.now = (await timed(chrome.scripting.executeScript({ target: { tabId, frameIds: checkFrames }, world, func: kitIn }), 4000)).find((r) => r.result)?.result ?? null;
   }
@@ -137,25 +141,25 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
     return chrome.scripting.executeScript({ target, world, func, args });
   });
   const runId = args?.[1]?.run;
-  const active = runId && typeof state !== 'undefined' && state.fillingFor?.run === runId ? state.fillingFor : null;
-  let results;
-  if (active && typeof setTimeout === 'function') {
+  const filling = runId && typeof state !== 'undefined' && state.fillingFor?.run === runId;
+  // A fill's call, raced against the agent's Stop and its page's leaving: what the frames answered, or
+  // PAGE_GONE once the tab's top document is no longer `topDoc`.
+  const PAGE_GONE = Symbol('page-gone');
+  const raced = async (exec, topDoc) => {
+    if (!filling || typeof setTimeout !== 'function') return exec;
+    // watchFill replaces this object as progress comes in. Register on the current copy for each call.
+    const active = state.fillingFor;
     const STOP_ABORT = Symbol('stop-abort');
-    const PAGE_GONE = Symbol('page-gone');
     let graceTimer;
     const stopRace = new Promise((resolve) => {
       const arm = () => { if (!graceTimer) graceTimer = setTimeout(() => resolve(STOP_ABORT), 3000); };
       if (active.stopping) arm();
-      else {
-        const prev = active.onStop;
-        active.onStop = () => { prev?.(); arm(); };
-      }
+      else active.onStop = arm;
     });
     // The fill's document replaced by another (the agent clicked Open New Application mid-fill, W53-01):
     // Chrome keeps the old document frozen (back/forward cache) and its call never returns, which held
     // the fill, and the next page's with it, until Stop. Watched by the top document's id, so a page
     // that changes its address without a new document (the kit ends that fill itself) is left alone.
-    const topDoc = held.find((r) => r.frameId === 0)?.documentId;
     let goneTimer;
     let watchTimer;
     let watching = true;
@@ -183,7 +187,7 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
       // the page it is for as each round starts, so it writes nothing into the new one. No report of
       // what it did: the frame answers nothing, as one whose page left (fillPage, autoFill).
       exec.catch(() => {});
-      return Object.assign([{ frameId: 0, result: null }], { pageGone: true });
+      return PAGE_GONE;
     }
     if (out === STOP_ABORT) {
       // The call is left to end by itself. What the page's fill put in never reaches the panel, so
@@ -192,10 +196,11 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
       exec.catch(() => {});
       throw Object.assign(new Error('stop unanswered: the fill’s call did not return within 3 s of Stop'), { stopUnanswered: true });
     }
-    results = out;
-  } else {
-    results = await exec;
-  }
+    return out;
+  };
+  const gone = () => Object.assign([{ frameId: 0, result: null }], { pageGone: true });
+  const results = await raced(exec, topDoc);
+  if (results === PAGE_GONE) return gone();
   // A frame of the page this call left out (framesReady, or the top frame alone after a timeout):
   // said on what it returns (`leftOut`), so a fill's report tells the agent that part of the page
   // wasn't read or filled.
@@ -203,9 +208,32 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
   const said = (list) => (leftOut ? Object.assign(list, { leftOut: true }) : list);
   const again = results.filter((r) => r.documentId && !ready.has(r.documentId) && r.result == null).map((r) => r.frameId);
   if (!again.length) return said(results);
-  await timed(injectKit(tabId, carrier, again), 4000);
-  const retried = await chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args });
-  return said(results.map((r) => retried.find((x) => x.frameId === r.frameId) ?? r));
+  // Between calls no frame is filling. Stop can end the retry immediately, even if
+  // injection never answers. Keep the frames that already finished.
+  const stopping = () => filling && (state.fillingFor?.run !== runId || state.fillingFor.stopping);
+  const stopped = (list = results, stopUnanswered = false) => Object.assign(said(list), { stopped: true, stopUnanswered });
+  if (stopping()) return stopped();
+  const stopRetry = filling && new Promise((resolve) => { state.fillingFor.onStop = () => resolve(null); });
+  const injecting = timed(injectKit(tabId, carrier, again), 4000);
+  const injected = await (stopRetry ? Promise.race([injecting, stopRetry]) : injecting);
+  if (stopping()) return stopped();
+  // The top document may have changed again during injection. A child-only retry still watches the top.
+  const retryDoc = injected.find((r) => r.frameId === 0)?.documentId ?? results.find((r) => r.frameId === 0)?.documentId;
+  let retried;
+  try {
+    retried = await raced(chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args }), retryDoc);
+  } catch (e) {
+    if (!stopping() || !results.some((r) => r.result != null)) throw e;
+    return stopped(results, true);
+  }
+  // Stop still applies if the navigation watcher or the retry itself beats the grace timer.
+  if (retried === PAGE_GONE) {
+    if (stopping()) return stopped(results, true);
+    return again.includes(0) ? gone() : said(results);
+  }
+  const merged = results.map((r) => retried.find((x) => x.frameId === r.frameId) ?? r);
+  if (stopping()) return stopped(merged, merged.some((r) => again.includes(r.frameId) && r.result == null));
+  return said(merged);
 }
 
 // The page whose opening fill a hold kept back (fillPage): the quote's defaults question (agent
@@ -393,6 +421,7 @@ async function fillPage({ auto = false, confirmed = null, continuing = false, re
     // The intake changed meanwhile: the page holds the earlier one's answers (fillContext). What the
     // fill wrote is logged as a stale fill's, not as a fill (W53-09).
     if (staleFill(ctx)) { noteStaleFill(ctx, { results, started, plan }); return; }
+    if (results.stopped) { noteStoppedRetry(ctx, results, started, plan); return; }
     if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { notePageMoved(ctx, !!results.pageGone); return; }
     // Filled with this intake (and the fill went through): this tab's layouts may be taken.
     state.layoutReadyTabs.add(tabId);
@@ -714,6 +743,7 @@ function openFillDocument(frames, { carrier = null, tabUrl = null } = {}) {
     if (f.halted) halted = true;
     if (raw == null && typeof f.openDocumentUrl === 'string' && f.openDocumentUrl) raw = f.openDocumentUrl;
     delete f.openDocumentUrl;
+    delete f.openDocumentAction;
   }
   if (halted || !raw) return null;
   const url = safeDocumentUrl(raw, carrier, tabUrl);
@@ -742,6 +772,13 @@ function afterFill(frames, { tabId = state.tab?.id, carrier, page, tabUrl = stat
   if (doneKey) maps.doneSteps.add(doneKey);
   // Keep the origin's bookkeeping, but never start helpers or Continue work in another tab.
   if (!fillCurrent(ctx)) return false;
+  const destination = frames.find((f) => f.navigatedStep)?.navigatedStep;
+  if (destination && !moved) {
+    if (pageOf(state.tab?.url) === page && !state.fillingFor?.stopping && !state.autoPaused && switchOn('autoPages', 'auto-pages')) {
+      state.pagePending = { tabId, page, step: destination };
+    }
+    return false;
+  }
   if (clicked && !moved) setTimeout(() => {
     if (fillCurrent(ctx) && pageOf(state.tab?.url) === page) scheduleAutoFill(page);
   }, 900);
@@ -750,11 +787,11 @@ function afterFill(frames, { tabId = state.tab?.id, carrier, page, tabUrl = stat
 }
 
 // Luna is asked once the page has stopped changing: after the last follow-up fill of a helper
-// chain (cargo "+", Add a commodity), and never about a page the fill has just left
+// chain (cargo "+", Add a commodity), and never after a crash or about a page the fill has just left
 // (2026-10-05: asked while the cargo follow-up still ran, its answer came back stale).
 function assistAfterFill(frames, ctx, followUp) {
-  const moved = frames.some((f) => f.navigatedTo || f.advanced);
-  const wait = followUp && !moved ? ctx.page : null;
+  const skipped = frames.some((f) => f.navigatedTo || f.advanced || f.crashed != null);
+  const wait = followUp && !skipped ? ctx.page : null;
   // The agent switched rater tabs while this fill ran: its marker goes to its own tab's session.
   if (state.tab?.id !== ctx.tabId) {
     const saved = state.tabSessions.get(ctx.tabId);
@@ -762,7 +799,7 @@ function assistAfterFill(frames, ctx, followUp) {
     return;
   }
   state.assistPage = wait;
-  if (!followUp && !moved) runAssist(frames, ctx);
+  if (!followUp && !skipped) runAssist(frames, ctx);
 }
 
 // After Continue on an application that keeps one address for every step (AmWINS' Save &
@@ -1147,6 +1184,9 @@ function renderReport(frames, ctx = {}) {
   const maps = tabMaps(tabId);
   // The one-address application's step this fill was on, for the page strip and the report's key.
   const step = knownStep(carrier, frames.find((f) => f.stepKey)?.stepKey);
+  const stopNotice = frames.some((f) => f.stopUnanswered)
+    ? { tone: 'warn', role: 'alert', ...REPORT.stopUnanswered }
+    : { tone: 'quiet', ...REPORT.youStopped };
   // A report made again on reopen (restoreReports) is an earlier step's: the tab's step stays.
   if (step && !ctx.restoredAt) state.tabSteps.set(tabId, step);
   const key = ctx.keptKey ?? reportKey(tabId, page, carrier, ctx.active ?? state.active);
@@ -1173,7 +1213,7 @@ function renderReport(frames, ctx = {}) {
     putReport({ key, tabId, page, at: ctx.restoredAt ?? Date.now(), ...(ctx.restoredAt ? { restored: true } : {}), ...(halted
       // A panel opened again doesn't keep the pause: a report made again doesn't say it.
       ? (ctx.stopped
-        ? { notice: `${REPORT.youStopped.title}. ${REPORT.youStopped.text}` }
+        ? { notice: `${stopNotice.title}. ${stopNotice.text}` }
         : { error: `${halted.stepUnread || ctx.restoredAt ? '' : REPORT.paused}${halted.reason ?? REPORT.reviewFirst}` })
       // A frame left out (runKit `leftOut`) may hold the page's questions: not said as done.
       : ctx.leftOut ? { notice: `${REPORT.leftOut.title}. ${REPORT.leftOut.text}` }
@@ -1258,7 +1298,7 @@ function renderReport(frames, ctx = {}) {
     !advanced && covered.length
       ? { card: issueSaid({ tone: 'warn', ...REPORT.covered(covered) }) } : null,
     halted ? { card: stopped
-      ? issueSaid({ tone: 'quiet', ...REPORT.youStopped })
+      ? issueSaid(stopNotice)
       : issueSaid({ ...REPORT.fillStopped(halted.reason), role: 'alert' }) } : null,
     pageChanged ? { card: issueSaid({ ...pageChanged, role: 'alert' }) } : null,
     // A frame of the page that never loaded was left out (runKit `leftOut`): its questions weren't read.

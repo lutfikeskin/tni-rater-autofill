@@ -391,7 +391,7 @@ async function fill(form, { asked = false, expectFailed = [] } = {}) {
   const options = {
     overwrite: false, replaceChoices: !!geico.replaceChoices, batch: !!geico.batch, doneSteps: [...doneSteps],
     advance: settings.autoAdvance && geico.advance ? advanceFor(geico, unitsListed) : null, hold: false, confirmed: null,
-    doneActions: [...doneActions], visitedPages: [], stopPages: Object.keys(geico.stopPages ?? {}), stopSteps: STOP_STEPS, premiumPages: geico.premiumPages ?? [],
+    doneActions: [...doneActions], visitedPages: [], stopPages: Object.keys(geico.stopPages ?? {}), stopSteps: STOP_STEPS, layoutSteps: geico.layoutSteps, premiumPages: geico.premiumPages ?? [],
     units: {
       active: { ...active },
       count: Object.fromEntries(['vehicles', 'drivers', 'trailers'].map((list) => [list, record[list]?.length ?? 0])),
