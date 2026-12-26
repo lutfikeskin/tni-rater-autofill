@@ -909,7 +909,16 @@ test('currency formatting preserves accepted vehicle values but rejects a differ
 
 // Fill audit, 2026-12-22: a box was compared by its digits before its amount, so "$450.00" agreed with 45000.
 test('a money box agrees with the same amount only, never with the same digits', async () => {
-  for (const [shown, value, same] of [['$450.00', 45000, false], ['$1,000.00', 100000, false], ['$45,000.00', 45000, true], ['45,000', 45000, true], ['45000', '$45,000', true]]) {
+  for (const [shown, value, same] of [
+    ['$450.00', 45000, false],
+    [' $450.00', 45000, false],
+    ['45000', ' $450.00', false],
+    ['$1,000.00', 100000, false],
+    ['$45,000.00', 45000, true],
+    [' $45,000.00 ', 45000, true],
+    ['45,000', 45000, true],
+    ['45000', '$45,000', true],
+  ]) {
     const h = harness();
     const box = makeInput({ id: 'val', ariaLabel: 'Vehicle value', value: shown });
     h.document.body.append(box);
@@ -920,13 +929,15 @@ test('a money box agrees with the same amount only, never with the same digits',
 });
 
 test('an amount the page took as cents is the agent\'s, not filled', async () => {
-  const h = harness();
-  const box = makeInput({ id: 'val', ariaLabel: 'Vehicle value' });
-  h.document.body.append(box);
-  box.addEventListener('input', () => { box.value = `$${(Number(box.value.replace(/\D/g, '')) / 100).toFixed(2)}`; });
-  const report = await h.kit.fill([{ id: 'v', selector: '#val', path: 'vehicles[0].value', name: 'Value', kind: 'money', value: 45000 }], { maxRounds: 4 });
-  assert.equal(report.filled.length, 0);
-  assert.deepEqual([...report.failed.map((x) => x.code)], ['answer.not-kept']);
+  for (const prefix of ['$', ' $']) {
+    const h = harness();
+    const box = makeInput({ id: 'val', ariaLabel: 'Vehicle value' });
+    h.document.body.append(box);
+    box.addEventListener('input', () => { box.value = `${prefix}${(Number(box.value.replace(/\D/g, '')) / 100).toFixed(2)}`; });
+    const report = await h.kit.fill([{ id: 'v', selector: '#val', path: 'vehicles[0].value', name: 'Value', kind: 'money', value: 45000 }], { maxRounds: 4 });
+    assert.equal(report.filled.length, 0);
+    assert.deepEqual([...report.failed.map((x) => x.code)], ['answer.not-kept']);
+  }
 });
 
 test('Duck Creek uppercase U/P component prefixes expose stable question ids', async () => {

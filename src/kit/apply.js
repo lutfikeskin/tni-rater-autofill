@@ -227,7 +227,10 @@ export function agreesWith(step, c) {
     // Two amounts agree as amounts, never by their digits alone: "$450.00" isn't 45000 (a box that
     // reads typed digits as cents).
     if (step.kind === 'money') {
-      const amount = (v) => /^\$?\s*\d[\d,]*(?:\.\d{1,2})?\s*$/.test(String(v)) ? Number(String(v).replace(/[$,\s]/g, '')) : null;
+      const amount = (v) => {
+        const text = String(v).trim();
+        return /^\$?\s*\d[\d,]*(?:\.\d{1,2})?$/.test(text) ? Number(text.replace(/[$,\s]/g, '')) : null;
+      };
       const actual = amount(val), wanted = amount(step.value);
       if (actual != null && wanted != null) return actual === wanted;
     }
