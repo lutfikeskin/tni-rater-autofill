@@ -1095,15 +1095,16 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
         const changedSince = !!givenHere && givenHere.path != null && givenHere.path === step.path && givenHere.shown != null
           && !sameShown(c, givenHere.shown, answerShown(c)) && !agreesWith(step, c) && !tookBack
           && !state.refill.has(step.id) && !state.report.filled.some((x) => x.stepId === step.id);
-        // A street an earlier fill left without a suggestion is not answered while the box holds
-        // what that fill left: it stays the agent's, never taken as the page's.
-        if (step.checkNumber && unpicked.has(c.el) && unpicked.get(c.el) === c.el.value) {
+        // A failed pick stays the agent's while the box holds the rejected street, even on
+        // carriers that accept any prefilled street. A correction belongs to the agent.
+        const rejected = step.kind === 'address-suggest' && unpicked.get(c.el);
+        if (rejected && rejected.value === c.el.value) {
           if (notYet()) continue;
-          const reason = 'no address suggestion was picked for it: pick the address yourself';
-          state.report.failed.push({ ...item, code: 'address.no-suggestion', reason, ...describe(c) });
-          state.handled.set(step.id, { status: 'failed', note: `couldn't fill ${step.name}: ${reason}` });
+          state.report.failed.push({ ...item, ...rejected.failure, ...describe(c) });
+          state.handled.set(step.id, { status: 'failed', note: `couldn't fill ${step.name}: ${rejected.failure.reason}` });
           continue;
         }
+        if (rejected) unpicked.delete(c.el);
         // Replace existing answers replaces a different value; one that already is the answer is
         // kept, so nothing fires on it (FL live run 4, 2026-10-21: every Fill on GEICO's Quote &
         // Coverages set 9–12 coverages again, once right after Recalculate). An address-suggest
