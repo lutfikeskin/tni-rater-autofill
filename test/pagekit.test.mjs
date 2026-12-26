@@ -3752,7 +3752,7 @@ test('Google address autocomplete (hidden .pac-item list): first suggestion pick
   assert.ok(!report.kept.some((x) => x.differs));
 });
 
-test('Google address autocomplete (.pac-item) after fallback retry clicks the suggestion when arrow+enter is ignored', async () => {
+async function googleClickFallback(takenStreet) {
   const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
   const street = makeInput({ id: `f_U${'A'.repeat(32)}27E_1_1`, ariaLabel: 'Street Address', attrs: { fieldref: 'PrimaryBusinessAddressOutputNonShredded.StreetAddressDup' } });
   const zip = makeInput({ id: `f_U${'A'.repeat(32)}284_1_1`, ariaLabel: 'Zip Code', attrs: { fieldref: 'PrimaryBusinessAddressInput.ZipCode' } });
@@ -3769,7 +3769,7 @@ test('Google address autocomplete (.pac-item) after fallback retry clicks the su
     item._visible = false;
     item.click = () => {
       clicked++;
-      street.value = '5001 SHERIDAN ST';
+      street.value = takenStreet;
       zip.value = '52806';
       city.value = 'DAVENPORT';
     };
@@ -3778,15 +3778,27 @@ test('Google address autocomplete (.pac-item) after fallback retry clicks the su
   const record = { applicant: {}, garaging: { street: '5001 Sheridan St', city: 'Davenport', state: 'IA', zip: '52806' }, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
   const report = await h.kit.fill(buildPlan(record, progressive), { maxRounds: 8 });
   assert.equal(clicked, 1, 'fallback retry must click .pac-item when ArrowDown+Enter leaves el.value === fallback');
+  return { street, zip, report };
+}
+
+test('Google address autocomplete (.pac-item) after fallback retry clicks the suggestion when arrow+enter is ignored', async () => {
+  const { street, zip, report } = await googleClickFallback('5001 SHERIDAN ST');
   assert.equal(street.value, '5001 SHERIDAN ST');
   assert.equal(zip.value, '52806');
   assert.equal(report.failed.length, 0);
 });
 
+test('Google address autocomplete: the click fallback rejects a different house number', async () => {
+  const { street, report } = await googleClickFallback('5002 SHERIDAN ST');
+  assert.equal(street.value, '5002 SHERIDAN ST');
+  assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion');
+  assert.ok(!report.filled.some((x) => x.q === '27E'));
+});
+
 // Fill audit, 2026-12-22. Google's list as the keyboard drives it: each ArrowDown goes one down, Enter
 // takes that one (the driver sent one ArrowDown whichever suggestion it had matched, and matched a house
 // number anywhere in the text: "5001" in "15001 …").
-function googleSuggestions(suggestions) {
+function googleSuggestions(suggestions, { visible = false, garaging = { street: '5001 Sheridan St', city: 'Davenport', state: 'IA', zip: '52806' } } = {}) {
   const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
   const box = (q, label, ref) => makeInput({ id: `f_U${'A'.repeat(32)}${q}_1_1`, ariaLabel: label, attrs: { fieldref: ref } });
   const street = box('27E', 'Street Address', 'PrimaryBusinessAddressOutputNonShredded.StreetAddressDup');
@@ -3794,39 +3806,81 @@ function googleSuggestions(suggestions) {
   const city = box('286', 'City', 'PrimaryBusinessAddressInput.City');
   h.document.body.append(street, zip, city);
   const container = new FakeNode('div', { className: 'pac-container' });
-  container._visible = false;
+  container._visible = visible;
   h.document.body.append(container);
   let at = -1;
   street.addEventListener('input', () => {
     if (container.children.length) return;
-    for (const s of suggestions) { const item = new FakeNode('div', { className: 'pac-item', textContent: s.text }); item._visible = false; container.append(item); }
+    for (const s of suggestions) {
+      const item = new FakeNode('div', { className: 'pac-item', role: 'option' });
+      item._visible = visible;
+      item.append(new FakeNode('span', { className: 'pac-item-query', textContent: s.query }),
+        new FakeNode('span', { textContent: s.secondary }));
+      container.append(item);
+    }
   });
   street.addEventListener('keydown', (e) => {
     if (e.keyCode === 40) at++;
     const s = suggestions[at];
     if (e.keyCode === 13 && s) { street.value = s.street; zip.value = s.zip; city.value = s.city; }
   });
-  const record = { applicant: {}, garaging: { street: '5001 Sheridan St', city: 'Davenport', state: 'IA', zip: '52806' }, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
+  const record = { applicant: {}, garaging, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
   return { street, zip, city, fill: () => h.kit.fill(buildPlan(record, progressive), { maxRounds: 8 }) };
 }
-const RIGHT = { text: '5001 Sheridan StreetDavenport, IA, USA', street: '5001 Sheridan St', zip: '52806', city: 'Davenport' };
+const RIGHT = { query: '5001 Sheridan Street', secondary: 'Davenport, IA, USA', street: '5001 Sheridan St', zip: '52806', city: 'Davenport' };
+const WRONG_STATE = { query: '5001 Sheridan Road', secondary: 'Sunol, CA, USA', street: '5001 Sheridan Rd', zip: '94586', city: 'Sunol' };
+const WRONG_NUMBER = { query: '15001 Sheridan Avenue', secondary: 'Moline, IL, USA', street: '15001 Sheridan Ave', zip: '61265', city: 'Moline' };
 
 test('Google address autocomplete: the suggestion for this address is taken wherever it is in the list', async () => {
   for (const other of [
-    { text: '15001 Sheridan AvenueMoline, IL, USA', street: '15001 Sheridan Ave', zip: '61265', city: 'Moline' }, // its number holds ours
-    { text: '5001 Sheridan RoadSunol, CA, USA', street: '5001 Sheridan Rd', zip: '94586', city: 'Sunol' }, // another state's
-    { text: '5001 Sheridan StreetAmes, IA, USA', street: '5001 Sheridan St', zip: '50010', city: 'Ames' }, // another town's
+    WRONG_NUMBER, WRONG_STATE,
+    { ...RIGHT, secondary: 'Ames, IA, USA', zip: '50010', city: 'Ames' },
   ]) {
     const page = googleSuggestions([other, RIGHT]);
     const report = await page.fill();
-    assert.deepEqual([page.street.value, page.zip.value, page.city.value], ['5001 Sheridan St', '52806', 'Davenport'], other.text);
-    assert.equal(report.failed.length, 0, other.text);
-    assert.ok(!report.kept.some((x) => x.differs), other.text);
+    assert.deepEqual([page.street.value, page.zip.value, page.city.value], ['5001 Sheridan St', '52806', 'Davenport'], other.secondary);
+    assert.equal(report.failed.length, 0, other.secondary);
+    assert.ok(!report.kept.some((x) => x.differs), other.secondary);
   }
 });
 
+test('Google address autocomplete: a visible wrong-state suggestion cannot be picked as a generic option', async () => {
+  const page = googleSuggestions([WRONG_STATE], { visible: true });
+  for (const pass of [1, 2]) {
+    const report = await page.fill();
+    assert.equal(page.street.value, '5001 Sheridan St');
+    assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion', `fill ${pass}`);
+  }
+});
+
+test('Google address autocomplete: prefer the whole town over a street name or part of another town', async () => {
+  for (const [street, other] of [['123 York Road', 'Dover'], ['123 Main St', 'New York'], ['123 Main St', 'Yorktown']]) {
+    const garaging = { street, city: 'York', state: 'PA', zip: '17401' };
+    const row = (city) => ({ ...garaging, city, query: street, secondary: `${city}, PA, USA` });
+    const page = googleSuggestions([row(other), row('York')], { garaging });
+    const report = await page.fill();
+    assert.equal(page.city.value, 'York', other);
+    assert.equal(report.failed.length, 0, other);
+  }
+});
+
+test('Google address autocomplete: a wrong street stays rejected across fills until the agent corrects it', async () => {
+  const page = googleSuggestions([{ ...RIGHT, street: '5002 Sheridan St' }]);
+  for (const pass of [1, 2]) {
+    const report = await page.fill();
+    assert.equal(page.street.value, '5002 Sheridan St');
+    assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion', `fill ${pass}`);
+    assert.ok(!report.kept.some((x) => x.q === '27E'));
+  }
+  page.street.value = '5001 SHERIDAN STREET';
+  const corrected = await page.fill();
+  assert.equal(page.street.value, '5001 SHERIDAN STREET');
+  assert.equal(corrected.failed.length, 0);
+  assert.ok(corrected.kept.some((x) => x.q === '27E'));
+});
+
 test('Google address autocomplete: with no suggestion for this address none is taken, and the street is the agent\'s', async () => {
-  const page = googleSuggestions([{ text: '15001 Sheridan AvenueMoline, IL, USA', street: '15001 Sheridan Ave', zip: '61265', city: 'Moline' }]);
+  const page = googleSuggestions([WRONG_NUMBER]);
   const report = await page.fill();
   assert.equal(page.street.value, '5001 Sheridan St', 'the intake\'s street, as typed');
   assert.deepEqual([...report.failed.map((x) => x.code)], ['address.no-suggestion']);
@@ -3835,11 +3889,15 @@ test('Google address autocomplete: with no suggestion for this address none is t
 
 test('Google address autocomplete: a suggestion Google names in its own way is still taken', async () => {
   // The town as Google calls it, or a place's name before the address: no other suggestion fits better.
-  for (const text of ['5001 Sheridan StreetRiverdale, IA, USA', '5001 Sheridan Street NW', 'Sheridan Plaza, 5001 Sheridan StreetDavenport, IA, USA']) {
-    const page = googleSuggestions([{ ...RIGHT, text }]);
+  for (const [query, secondary] of [
+    ['5001 Sheridan Street', 'Riverdale, IA, USA'],
+    ['5001 Sheridan Street NW', ''],
+    ['Sheridan Plaza', '5001 Sheridan Street, Davenport, IA, USA'],
+  ]) {
+    const page = googleSuggestions([{ ...RIGHT, query, secondary }]);
     const report = await page.fill();
-    assert.equal(page.zip.value, '52806', text);
-    assert.equal(report.failed.length, 0, text);
+    assert.equal(page.zip.value, '52806', query);
+    assert.equal(report.failed.length, 0, query);
   }
 });
 

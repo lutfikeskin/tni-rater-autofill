@@ -17,13 +17,21 @@ export function createAddressDriver(kit) {
   // <gds-dropdown-list-item type="address">, in its address wrapper's shadow root, read as list items
   // (its script; FL live run 3, 2026-10-21).
   // A list's items (the adapter's `options`) and the carrier's own suggestions (its `suggestions`).
-  const suggestionSelector = () => withAdapter(withAdapter('[role=option], .pac-item, [class*="suggest"] li, [class*="Suggest"] li, [class*="autocomplete"] li, [class*="Autocomplete"] li', 'options'), 'suggestions');
+  const suggestionSelector = () => withAdapter(withAdapter('[role=option], [class*="suggest"] li, [class*="Suggest"] li, [class*="autocomplete"] li, [class*="Autocomplete"] li', 'options'), 'suggestions');
   // An address's house number (its leading number) and ZIP (after a state's two letters).
   const houseNumberOf = (text) => String(text ?? '').match(/^\s*(\d+)\b/)?.[1] ?? null;
   // The state a one-line address ends with ("Davenport, IA, USA", "Davenport, IA 52806").
-  const stateOf = (text) => oneLine(text).match(/,\s*([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?(?:,\s*(?:USA|United States))?$/)?.[1] ?? null;
+  const stateSuffix = /,\s*([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?(?:,\s*(?:USA|United States))?$/;
+  const stateOf = (text) => oneLine(text).match(stateSuffix)?.[1] ?? null;
+  // Google puts the street and locality in adjacent spans with no space between them.
+  const pacTown = (item) => {
+    const secondary = item.querySelector('.pac-item-query')?.nextElementSibling?.textContent ?? item.textContent;
+    return oneLine(secondary).replace(stateSuffix, '').split(',').at(-1).trim().toLowerCase();
+  };
   const zipOf = (text) => String(text ?? '').match(/\b[A-Z]{2}\s+(\d{5})(?:-\d{4})?\b/i)?.[1] ?? null;
-  const shownSuggestions = () => deepQueryAll(document, suggestionSelector()).filter((el) => el.getClientRects().length && oneLine(el.textContent));
+  // Even a visible Google row with role=option must go through the Google matcher.
+  const isPac = (el) => el.classList.contains('pac-item');
+  const shownSuggestions = () => deepQueryAll(document, suggestionSelector()).filter((el) => !isPac(el) && el.getClientRects().length && oneLine(el.textContent));
   async function applyAddress(step, c) {
     const text = String(step.value);
     let typed = text;
@@ -34,22 +42,24 @@ export function createAddressDriver(kit) {
     // suggestions are still there, hidden; they're picked the way the keyboard does (↓, Enter).
     const pacBefore = new Map(deepQueryAll(document, '.pac-item').map((x) => [x, x.textContent]));
     const houseNumber = text.match(/^\s*(\d+)/)?.[1] ?? null;
+    const number = houseNumber && new RegExp(`(^|\\D)${houseNumber}(?!\\d)`);
+    const wantState = stateOf(text);
+    const wantZip = zipOf(text);
+    const town = oneLine(text.split(',').at(-2)).toLowerCase();
     const newPac = () => deepQueryAll(document, '.pac-item').filter((x) => pacBefore.get(x) !== x.textContent && oneLine(x.textContent));
     // Google's own for this address: its house number whole ("12" is not "1234"; a suggestion that
     // begins with a place's name may hold it further on), in the address's state and ZIP when both
     // show one; the intake's town first, as Google may name the town another way.
-    const freshPac = () => {
-      const number = houseNumber && new RegExp(`(^|\\D)${houseNumber}(?!\\d)`);
-      const wantState = stateOf(text);
-      const fitting = newPac().filter((x) => {
+    const freshPac = (rows) => {
+      const fitting = rows.filter((x) => {
         const shown = oneLine(x.textContent);
         const leading = houseNumberOf(shown);
+        const state = stateOf(shown);
         return (!number || (leading ? leading === houseNumber : number.test(shown)))
-          && (!wantState || !stateOf(shown) || stateOf(shown) === wantState)
+          && (!wantState || !state || state === wantState)
           && (!wantZip || !zipOf(shown) || zipOf(shown) === wantZip);
       });
-      const town = oneLine(text.split(',').at(-2) ?? '').toLowerCase();
-      return (town && fitting.find((x) => oneLine(x.textContent).toLowerCase().includes(town))) || fitting[0] || null;
+      return (town && fitting.find((x) => pacTown(x) === town)) || fitting[0] || null;
     };
     const setAndTrigger = (val) => {
       el.focus?.({ preventScroll: true });
@@ -74,7 +84,6 @@ export function createAddressDriver(kit) {
     mo?.observe(document.body, { subtree: true, childList: true });
     // A suggestion for this address: the same house number, and the same ZIP when both show one
     // (another town's same street is not it).
-    const wantZip = zipOf(text);
     const fits = (x) => {
       const shown = oneLine(x.textContent);
       return (!houseNumber || houseNumberOf(shown) === houseNumber) && (!wantZip || !zipOf(shown) || zipOf(shown) === wantZip);
@@ -83,14 +92,17 @@ export function createAddressDriver(kit) {
       for (const start = Date.now(); Date.now() - start < ms && !halted();) {
         await sleep(200);
         const fresh = shownSuggestions().filter((x) => !before.has(x));
-        offered ||= fresh.length > 0 || newPac().length > 0;
-        const hit = freshPac() ?? fresh.find(fits) ?? null;
+        const rows = newPac();
+        offered ||= fresh.length > 0;
+        googleOffered ||= rows.length > 0;
+        const hit = freshPac(rows) ?? fresh.find(fits) ?? null;
         if (hit) return hit;
       }
       return null;
     };
     let first = null;
     let offered = false;
+    let googleOffered = false;
     try {
       const hasFallback = !!step.fallback && oneLine(step.fallback) !== oneLine(text);
       first = await pollFor(hasFallback ? 2400 : 4000);
@@ -107,6 +119,11 @@ export function createAddressDriver(kit) {
     }
     // Stopped meanwhile (the agent's Stop, or their edit): the typed text stays, nothing is picked.
     if (halted()) return interrupted();
+    const rememberRejection = (reason) => {
+      const failure = { code: 'address.no-suggestion', reason };
+      unpicked.set(el, { value: el.value, failure });
+      return failure;
+    };
     if (!first) {
       // A box with its own city/ZIP boxes gets back just the street.
       if (step.fallback) {
@@ -116,29 +133,34 @@ export function createAddressDriver(kit) {
         el.dispatchEvent(new Event('change', { bubbles: true }));
       }
       el.blur?.();
-      if (step.checkNumber) unpicked.set(el, el.value);
+      if (step.checkNumber || googleOffered) rememberRejection('no address suggestion was picked for it: pick the address yourself');
+      if (googleOffered) return { ok: false, code: 'address.no-suggestion', reason: "none of the page's address suggestions matches the intake address: pick the address yourself" };
       if (offered) return { ok: false, code: 'address.no-suggestion', reason: `none of the page's address suggestions has the intake's house number${wantZip ? ' and ZIP' : ''}: pick the address yourself` };
       const seen = [...new Set(added.filter((n) => n.getClientRects?.().length).map((n) => `${n.tagName.toLowerCase()}${n.id ? `#${String(n.id).replace(/\d{3,}/g, '#')}` : ''}${typeof n.className === 'string' && n.className.trim() ? `.${n.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}${n.getAttribute?.('role') ? `[role=${n.getAttribute('role')}]` : ''}`))].slice(0, 8);
       return { ok: false, code: 'address.no-suggestion', reason: `the page offered no address suggestion; check the address, city and ZIP${seen.length ? ` (new on the page: ${seen.join(', ')})` : ''}` };
     }
     const shown = oneLine(first.textContent).slice(0, 120);
-    if (first.classList?.contains('pac-item') || / pac-item /.test(` ${first.className} `)) {
+    const google = isPac(first);
+    if (google) {
       // Down to this suggestion's own place in its list: one ArrowDown takes the first.
-      const place = [...(first.parentElement?.children ?? [])].filter((x) => x.classList?.contains('pac-item')).indexOf(first);
+      const place = [...(first.parentElement?.children ?? [])].filter(isPac).indexOf(first);
       for (let i = 0; i <= Math.max(0, place); i++) el.dispatchEvent(keyEvent('keydown', 'ArrowDown', 40));
       el.dispatchEvent(keyEvent('keydown', 'Enter', 13));
       await settle({ quietMs: 300, maxMs: 5000, why: 'address' });
-      // Still the typed text: Google didn't take the keys; click the suggestion instead.
-      if (el.value !== typed) {
-        const took = houseNumberOf(el.value);
-        return houseNumber && took && took !== houseNumber
-          ? { ok: false, code: 'address.no-suggestion', reason: 'the page took another address than the one picked: pick the address yourself' } : { ok: true, shown };
-      }
       if (halted()) return interrupted();
     }
-    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) first.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
-    first.click?.();
-    await settle({ quietMs: 300, maxMs: 5000, why: 'address' });
+    // Still the typed text: Google didn't take the keys; click the suggestion instead.
+    if (!google || el.value === typed) {
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) first.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      first.click?.();
+      await settle({ quietMs: 300, maxMs: 5000, why: 'address' });
+      if (halted()) return interrupted();
+    }
+    const took = houseNumberOf(el.value);
+    if (houseNumber && took && took !== houseNumber) {
+      const failure = rememberRejection('the page took another address than the one picked: pick the address yourself');
+      return { ok: false, ...failure };
+    }
     return { ok: true, shown };
   }
 
