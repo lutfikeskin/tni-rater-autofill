@@ -57,7 +57,7 @@ Against Census (`az4n-8mr2`):
 - **Emails** are all lower case or all upper case in 99.95% of the 3.0 million filled in, so matching those two forms is enough.
 - **About half the register is inactive:** 2.25 million records are active (`A`), 2.29 million inactive (`I`) and 1,467 have status `P`.
 - **Some phone numbers are on many records.** In Texas the top one, on 2,126 records, is a placeholder (`1112223333`). The next seven are real-looking numbers on 162 to 425 records each, nearly all under different company names. Filing services that give their own number would explain those, but that wasn't checked.
-- **Census already holds the MC number and the active/inactive status.** So the first version needs no Motus queries to show them.
+- **Census already holds the MC number and registration status.** So the first version needs no Motus queries to show them.
 
 ## When it runs
 
@@ -66,12 +66,12 @@ For a commercial-auto intake:
 | Intake | Mode | Query |
 | --- | --- | --- |
 | `applicant.dot` is a valid number | **Verify** | One Census row by `dot_number` |
-| Blank, `noDot`, or not a valid number (`id.invalid`) | **Find** | Census by phone, email, and name + state, in parallel |
-| None of phone, email or name to search with | None | Nothing is sent |
+| Blank, `noDot`, or invalid number (`id.invalid`), with at least one usable search | **Find** | Census by phone, email, and name + state, in parallel |
+| No valid number and no usable search | None | Nothing is sent |
 
-- **When it runs.** Once when an intake is loaded or opened, and again after the agent changes `applicant.dot`, `.name`, `.phone`, `.email` or `garaging.state` in client details. A finished edit is what starts it, not each keystroke.
-- **Stale answers.** Each run carries a sequence number, and an answer to an older run is dropped. There's no debounce.
-- **Repeat runs.** A run with the same inputs for the same intake reuses the last answer (in memory, and in `chrome.storage.session` for 30 minutes), so reopening the panel doesn't query again.
+- **When it runs.** Start on load or open with a snapshot of `applicant.dot`, `.name`, `.phone`, `.email`, `garaging.state`, `garaging.city` and `garaging.zip`. Run again if any of those inputs change after a finished edit or when [address verification](../sidepanel/panel/intake.js) applies a correction after load.
+- **Stale answers.** On each run, advance the sequence number and clear the previous result before checking the cache or deciding to skip the search. Ignore late responses and cache reads from older runs.
+- **Repeat runs.** Reuse a successful result for 30 minutes in memory and in `chrome.storage.session` only for the same intake and all seven inputs. City and ZIP stay out of the queries. If only those change, the panel can reuse the original search responses but must rescore all candidates, including those previously below the display threshold.
 
 ## Queries (Census only)
 
@@ -85,14 +85,15 @@ Every query asks for `dot_number, legal_name, dba_name, phy_street, phy_city, ph
 3. **Name and state.** `$q=<core name>` with `phy_state = '<garaging.state>'`.
    - **The core name** is the company name in upper case, with punctuation and the business-form endings removed: LLC, L.L.C., INC, CORP, CO, LTD, LP.
    - **The search term** keeps words like TRUCKING or LOGISTICS, because without them the full-text search gets much noisier.
-   - **Name comparison** (exact or close match) ignores the trade words too: ENTERPRISES, TRUCKING, LOGISTICS, TRANSPORT(ATION), EXPRESS, FREIGHT, SERVICES.
+   - **Find** compares names after also removing these trade words from both sides: ENTERPRISES, TRUCKING, LOGISTICS, TRANSPORT(ATION), EXPRESS, FREIGHT, SERVICES. Empty names never match. **Verify** keeps trade words when deciding whether to confirm a number.
    - **A core name of fewer than 3 letters** sends no query.
    - **No state** means no name query. A nationwide search on a name returns many unrelated businesses, and without a state an exact name reaches "Possible" only when the city or ZIP matches too.
 4. **Verify.** `dot_number = '<digits, no leading zeros>'`.
 
 - **Timeouts.** Each request times out after 6 s, with one retry after about 400 ms on a 429 or 5xx response.
-- **Partial failures.** Find mode uses `Promise.allSettled`. If one query fails, the others' results still count, and the card says which search couldn't run.
-- **Shared numbers.** If the phone query returns more than 5 different USDOT numbers, the phone is shared and scores nothing. The same goes for email. The shared value is noted on the card ("this phone is on 15+ registrations"). The `$limit` of 15 is enough to tell, so no extra query is needed.
+- **Partial failures.** Find uses `Promise.allSettled`. Keep each search's outcome and set of distinct USDOT numbers before merging rows. Score the surviving results and say which search failed.
+- **Contact points.** Check phone and email independently. Only a successful search for that contact returning 1–5 distinct USDOT numbers can award points, and only to numbers it returned. A failed, skipped or empty search contributes no points or match reason, even when another query returns the same contact.
+- **Shared contacts.** More than 5 distinct numbers means the contact is shared and scores nothing. Show the count on the card ("this phone is on 15+ registrations"). If a response hits the 15-row limit but duplicates leave only 1–5 distinct numbers, sharing is uncertain and the contact earns no points.
 
 ## Scoring (Find mode)
 
@@ -100,18 +101,17 @@ Candidates are merged by `dot_number`, and each one's score is the sum of its si
 
 | Signal | Points |
 | --- | --- |
-| Phone or cell is the intake's phone (not shared) | 55 |
-| Email is the intake's email (not shared) | 55 |
-| Legal or DBA name is exactly the core name | 40 |
+| Eligible phone match (phone or cell, once) | 55 |
+| Eligible email match | 55 |
+| Legal or DBA name matches exactly after Find's trade word removal | 40 |
 | *or else* the names are close: word overlap ≥ 0.75 | 25 |
-| Same `phy_state` as the garaging state | 15 |
-| Same city, *or* same 5-digit ZIP | 10 |
+| `phy_state` and garaging state both present and equal | 15 |
+| Same nonempty city, *or* same 5-digit ZIP (once) | 10 |
 
 - **High match** at **70 or more**, **Possible match** from **45 to 69**. Below 45, nothing is shown.
-- **A phone or email on 2 to 5 USDOT numbers** still scores, but a carrier found that way is at most a Possible match unless its name is exact or close too. Otherwise the same phone and state would mark several unrelated carriers High. The client may also have registered more than once, so they are still shown.
+- **An eligible phone or email on 2 to 5 USDOT numbers** still scores, but a carrier found that way is at most a Possible match unless its name is exact or close too. Otherwise the same phone and state would mark several unrelated carriers High. The client may also have registered more than once, so they are still shown.
 - **No "weak match" pill.** The earlier draft had one, but an agent can't act on it and it teaches them to ignore the card.
-- **Status doesn't change the score.** Whether the number is active or inactive (`status_code`) is shown on the card, not scored.
-  - *Inactive* plus a match is still worth seeing: the client may be running under a new entity.
+- **Registration status never changes the score.** An inactive match is still worth seeing because the client may be running under a new entity.
 - **The points are a starting guess.** Nobody has tested them on real intakes. An exact name ignores the trade words, so EAGLE TRUCKING and EAGLE LOGISTICS in the same state score 55 and show as Possible. Before release, run Find on past intakes whose USDOT is known, with the number hidden, and count how often the right carrier comes first and how often a wrong one is shown.
 - **Some combinations:**
   - phone + state = 70 (High, when the phone is on one USDOT number only);
@@ -120,29 +120,32 @@ Candidates are merged by `dot_number`, and each one's score is the sum of its si
   - name + state = 55 (Possible);
   - close name + state = 40 (not shown).
 
-**Verify mode** puts the Census row beside the intake:
+## Verify mode
+
+Compare the intake's core name with the legal and DBA names using the same normalization on each, **keeping trade words**. EAGLE TRUCKING LLC matches EAGLE TRUCKING, INC. EAGLE LOGISTICS in the same state only qualifies for review. Use the first applicable row after a successful lookup.
 
 | Result | When | Shown as |
 | --- | --- | --- |
-| Confirmed | Name exact or close, same state | Info: "USDOT 1234567 is GOOD TRUCKING LLC, TX, active" |
-| Name differs | Not even close, by legal or DBA name | Check: the number may be mistyped or another business's |
-| State differs | Name matches, state doesn't | Info: the carrier may have moved; the card shows both states |
-| Inactive | `status_code` is I | Info, beside any of the above |
-| Not on the register | No row | Check: "FMCSA has no USDOT 1234567"; registered less than 2 days ago, or mistyped |
+| Not on the register | No row | Check whether the number was mistyped or registered recently |
+| Confirmed | Exact nonempty core name match to legal or DBA name and both states present and equal | Info showing the number, matching name and state |
+| State differs | Exact nonempty core name match and both states present but different | Info showing both states in case the carrier moved |
+| Needs review | Missing intake name, no usable Census name, either state missing, or only an exact or close match under Find's looser rules | Check showing the intake and Census details side by side |
+| Name differs | Neither legal nor DBA name matches even under Find's rules | Check whether the number belongs to another business |
 
 ## In the panel
 
+- **Registration status** appears separately beside every Census row in both modes. Read only the row's `status_code`. Show `A` as "Active", `I` as "Inactive", `P` as "Status P", any other code as "Unknown status" and a blank or missing value as "Status unavailable". A confirmed identity can have any of these statuses.
 - **Find mode** adds one intake check, code `dot.found` and path `applicant.dot`, at level `check` for a High match and `info` for a Possible one. It's drawn in step 1's checks with a card that shows:
   - **the badge and reasons:** High match or Possible match, then the reasons in words ("Same phone, same state");
-  - **the carrier:** USDOT number, MC number (when `docket1prefix` is MC), legal name and DBA if different, city and state, power units and drivers, Active or Inactive, and when the MCS-150 was last updated;
+  - **the carrier:** USDOT number, MC number (when `docket1prefix` is MC), legal name and DBA if different, city and state, power units and drivers, registration status, and when the MCS-150 was last updated;
   - **what it contradicts:** when the intake says None or "within 60 days", one line saying so;
   - **Use this USDOT:** puts the number in `applicant.dot`, exactly as typing it in client details would, so `noDot` clears the same way and `id.invalid` goes. The MC number is left alone (see [open questions](#open-questions-for-tni)). The check becomes info ("You used the USDOT FMCSA found") and offers Undo, as other checked items do;
   - **Open in SAFER:** opens `https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=<n>` in a new tab;
   - **Not this carrier:** marks the check as checked for this intake. A later run that finds the same number doesn't raise it again;
   - **more candidates:** one link, "2 more possible matches", lists them with the same buttons.
-- **Verify mode** adds `dot.verified` (info) or `dot.mismatch` / `dot.not-found` (check), with Open in SAFER.
+- **Verify mode** uses `dot.verified` (info) only for Confirmed, `dot.not-found` (check) for no row and `dot.mismatch` for the remaining results (info for State differs, check otherwise). Each offers Open in SAFER.
 - **While it runs**, the checks' title carries a quiet "Checking FMCSA…".
-- **When nothing is found**, there's no check. The panel doesn't need to say it.
+- **When Find has no qualifying candidate**, there's no match card. Still show any search failure.
 - **When it fails** (time-out, error, offline), one info line says "FMCSA check didn't answer", with a Try again link.
 - **The words** live in [messages.js](../sidepanel/panel/messages.js) by id.
 - **Accessibility.** A finding is announced once, and the buttons work from the keyboard.
@@ -171,7 +174,7 @@ There are two new events, so `SCHEMA_VERSION` goes up by 1 and the server is dep
 
 | Event | Fields |
 | --- | --- |
-| `dot_lookup` | `mode` (find / verify), `outcome` (high, possible, none, verified, name-differs, state-differs, not-found, error, skipped), `signals` (the reasons of the best match, e.g. `["phone","state"]`), `candidates` (how many were shown), `shared` (phone and/or email found shared), `inactive`, `ms` |
+| `dot_lookup` | `mode` (find / verify), `outcome` (high, possible, none, verified, needs-review, name-differs, state-differs, not-found, error, skipped), `signals` (the reasons of the best match, e.g. `["phone","state"]`), `candidates` (how many were shown), `shared` (phone and/or email found shared), `registration` (active, inactive, p, unknown or missing for the top row, omitted without a row), `ms` |
 | `dot_lookup_choice` | `choice` (used, dismissed, safer, undo), `rank` (1 for the top match) |
 
 From these, a weekly review can tell how often a hidden USDOT turns up, which signals find it, and how often agents agree.
@@ -210,7 +213,7 @@ From these, a weekly review can tell how often a hidden USDOT turns up, which si
   - placeholder phones are refused;
   - an 11-digit phone with a leading 1 is kept;
   - a malformed email is refused;
-  - core names: `"A&M Trucking, L.L.C."` → search `A M TRUCKING`, compare `A M`;
+  - `"A&M Trucking, L.L.C."` gives `A M TRUCKING` for search and Verify, `A M` for Find scoring;
   - a core name under 3 letters sends nothing;
   - a DOT with leading zeros is trimmed.
 - **`queries`:**
@@ -220,21 +223,25 @@ From these, a weekly review can tell how often a hidden USDOT turns up, which si
 - **`score`:**
   - every combination in the scoring list;
   - the cap at 100;
-  - a shared phone (6 DOTs) scores nothing and is reported;
-  - a phone on 2 to 5 DOTs with the same state is Possible, and High only when the name matches too;
+  - test phone and email separately. With only a state match, a contact on 1 DOT gives High, on 2–5 gives Possible, and on 6 is flagged as shared and adds no points;
+  - on 2–5 DOTs, a contact plus a matching name can still give High;
+  - a matching contact on a row from another query earns no points or reason when its own search failed, was skipped, returned no rows, omitted that DOT or hit the limit with only 5 distinct DOTs;
   - exact and close name don't add up;
-  - Verify's five results.
+  - Verify's five results, including an exact DBA match with a different legal name, mismatched states, missing names or states, and a close name;
+  - EAGLE TRUCKING and EAGLE LOGISTICS in TX score 55 (Possible) in Find and need review in Verify. EAGLE TRUCKING LLC and EAGLE TRUCKING INC in TX confirm.
 - **`client`** (fake `fetchImpl`):
-  - one query failing still gives the others' results;
+  - when phone times out and name search returns the same phone, an exact Find name and state still score 55. A successful email match on that row still adds its own points up to the cap;
   - a 429 is retried once;
-  - a time-out gives `error`;
+  - if all attempted searches time out, the result is `error`;
   - the token is sent only when set.
 - **Panel:**
   - Use this USDOT edits `applicant.dot` as an agent edit, clears `noDot`, and Undo restores both;
   - Not this carrier keeps a later run quiet;
-  - a stale answer is dropped;
+  - a city or ZIP edit alone moves a close name and state from 40 (hidden) to 50 (Possible) and back, even after reopening the panel;
+  - an applied address correction while a lookup is pending invalidates its response and cached score. An unchanged address leaves the current run alone;
+  - both modes display `A`, `I`, `P`, an unknown code and a missing status independently of the match, including a Confirmed but Inactive carrier;
   - nothing is sent when there's nothing to search, or for a personal-auto intake.
-- **Usage:** a consistency test that `dot_lookup` holds no digits run of 5+, no `@` and no name (`ID_LIKE`).
+- **Usage:** `dot_lookup` keeps `needs-review` distinct from `verified`, uses only the listed registration values and holds no digits run of 5+, no `@` and no name (`ID_LIKE`).
 - **No live FMCSA calls in `npm test`.** A script run by hand can check that the dataset IDs and columns are still there.
 
 ## Open questions for TNI
