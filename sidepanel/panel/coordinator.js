@@ -1281,7 +1281,7 @@ function recount() {
 // even where an earlier fill of the same step left a report; a fill that stopped short (`halted`) is
 // never done; and a page still waiting on the agent (AI picks to approve, buttons left to click,
 // Looks right held) stays pending, never a done bar.
-function pageTabSaid({ portal = false, onRater, filling, fillingIn = 0, error, stopped, filled, report, finished, left, aiPending = 0 }) {
+function pageTabSaid({ portal = false, manualFinish = false, onRater, filling, fillingIn = 0, error, stopped, filled, report, finished, left, aiPending = 0 }) {
   if (!onRater) return { tone: '', note: 'Open a rater' };
   if (filling) return { tone: 'active', note: `Filling… ${fillingIn} in` };
   if (error) return { tone: 'bad', note: 'Didn’t finish' };
@@ -1289,7 +1289,7 @@ function pageTabSaid({ portal = false, onRater, filling, fillingIn = 0, error, s
   if (portal) return { tone: '', note: 'Open a quote' };
   if (finished && left) return { tone: 'warn', note: `${left} agent action${left === 1 ? '' : 's'}` };
   if (!filled) return { tone: 'active', note: 'Ready to fill' };
-  if (finished) return { tone: 'done', note: 'Quote done' };
+  if (finished) return { tone: 'done', note: manualFinish ? 'Autofill finished' : 'Quote done' };
   if (report.advanced) return report.halted ? { tone: 'warn', note: 'Continued · filling stopped' } : { tone: 'done', note: report.restored ? 'Previously continued' : 'Continued' };
   if (left) return { tone: report.halted ? 'warn' : 'active', note: `${left} need${left === 1 ? 's' : ''} you` };
   if (report.halted) return { tone: 'warn', note: 'Filling stopped' };
@@ -1365,7 +1365,7 @@ function renderSteps() {
   // (`review`: the panel's confirm).
   const finished = filled && quoteFinished(carrier, report, page) && !pendingAi(state.tab.id, page).length;
   step('fill', {
-    ...pageTabSaid({ onRater, filling, portal: atPortal(report), fillingIn: state.fillingFor?.filled ?? 0, error, stopped, filled, report, finished, left,
+    ...pageTabSaid({ onRater, filling, manualFinish: carrier?.finishedAt?.id === 'declaration', portal: atPortal(report), fillingIn: state.fillingFor?.filled ?? 0, error, stopped, filled, report, finished, left,
       aiPending: filled ? pendingAi(state.tab.id, page).length : 0 }),
     current: state.view === 'page',
     review: filled,
@@ -1704,8 +1704,9 @@ function dockFor() {
     const handoff = report.list?.find((r) => r.finish && !r.settled && !r.gone && r.x?.name === 'Declaration');
     if (handoff) return { phase: 'finished', tone: 'warn', ...DOCK.handoff(carrier.name, !!handoff.key), sub: carrier.finishedAt?.said,
       button: handoff.key ? 'dock-locate' : 'dock-next', alt: 'summary' };
-    const done = DOCK.finished(carrier.name);
-    return { phase: 'finished', tone: 'good', ...done, title: carrier.finishedAt?.said ?? carrier.finishedSaid ?? done.title,
+    const manualFinish = carrier.finishedAt?.id === 'declaration';
+    const done = DOCK.finished(carrier.name, manualFinish);
+    return { phase: 'finished', tone: manualFinish ? 'warn' : 'good', ...done, title: carrier.finishedAt?.said ?? carrier.finishedSaid ?? done.title,
       sub: carrier.finishedAt?.sub ?? done.sub, button: 'dock-summary', alt: 'fill-again' };
   }
   // A page the fill had no question for and left nothing on (a unit list with every unit on it):

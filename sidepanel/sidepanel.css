@@ -321,6 +321,8 @@ body:has(#settings:not([hidden])) .panel-head,
 #home { padding-top: 6px; }
 #home > .help-link { display: none; }
 .drop { border: 1.5px dashed var(--border-active); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--card-shadow); padding: 18px 14px; display: grid; gap: 6px; justify-items: center; text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+.drop[aria-busy="true"], .drop[aria-busy="true"] #choose { cursor: progress; }
+.drop[aria-busy="true"] #choose { opacity: 1; }
 .drop:hover, .drop.over { background: var(--surface-selected); border-color: var(--brand); }
 .drop-title { font-weight: 600; font-size: 14px; color: var(--ink-strong); }
 .drop-hint { font-size: 13px; color: var(--ink-muted); }
@@ -463,8 +465,7 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .details-tools { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--border-row); }
 .details-tools input { flex: 1; min-width: 0; min-height: 30px; padding: 2px 8px; font-size: 13px; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); }
 /* Fields the intake leaves blank are hidden unless flagged (showEmpty): the drawer's "Show N empty". */
-.drawer-panel[data-empty="hidden"] .field.empty:not(.flagged) { display: none; }
-.drawer-panel[data-empty="hidden"] .section.all-empty .section-body { display: none; }
+.drawer-panel[data-empty="hidden"] .section:not([data-revealed], .all-empty[open]) .field.empty:not(.flagged) { display: none; }
 .field.flagged :is(input, select, textarea) { border-color: var(--warning-line); background: var(--warning-soft); }
 .field.pulse :is(input, select, textarea) { outline: 3px solid color-mix(in srgb, var(--focus) 35%, transparent); }
 

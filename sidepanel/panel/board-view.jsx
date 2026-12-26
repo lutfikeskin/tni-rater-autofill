@@ -27,7 +27,7 @@ function tabSaid(t) {
   if (!t.seen) return { step, notes: [{ text: t.front ? 'Not filled yet' : 'Bring it forward to see', tone: '' }], asOf: null };
   /** @type {{ text: string, tone: string }[]} */
   const notes = [];
-  if (t.done) notes.push({ text: t.left ? 'Autofill finished' : 'Quote done', tone: t.left ? 'warn' : 'done' });
+  if (t.done) notes.push({ text: t.left || t.manualFinish ? 'Autofill finished' : 'Quote done', tone: t.left ? 'warn' : 'done' });
   if (t.left) notes.push({ text: t.done ? count(t.left, 'agent action') : `${t.left} need${t.left === 1 ? 's' : ''} you`, tone: 'warn' });
   if (t.ai) notes.push({ text: count(t.ai, 'AI pick'), tone: 'active' });
   if (!notes.length) notes.push({ text: 'Nothing left on its page', tone: '' });
@@ -46,7 +46,7 @@ function summarySaid(rows) {
     return [`${name} ${front.step.index + 1}/${front.step.count}`, pending && `${pending} pending`,
       others && `${count(others, 'other tab')} waiting`].filter(Boolean).join(' · ');
   }
-  const done = tabs.filter((t) => t.done && !t.left).length;
+  const done = tabs.filter((t) => t.done && !t.left && !t.manualFinish).length;
   const need = tabs.filter((t) => t.left || t.ai).length;
   const parts = [`${rows.filter((r) => r.tabs.length).length} of ${rows.length} open`];
   if (need) parts.push(`${need} need${need === 1 ? 's' : ''} you`);

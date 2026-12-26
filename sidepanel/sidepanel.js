@@ -6,7 +6,7 @@ import * as usage from './usage-log.js';
 import { canRecord } from '../src/recording.js';
 import { inExtension, popped } from './panel/env.js';
 import { $, FILLS_HELD_NOTE, fillsHeld, logCrash, migrateStoredData, restoreAiPending, state, storageSaid, store, forgetKeptWork, keptWorkCleared, forgetJournals, whenFrameLate } from './panel/core.js';
-import { loadFile, logProfile, logSettings, markTestRun, save } from './panel/intake.js';
+import { loadChosenFile, logProfile, logSettings, markTestRun, save } from './panel/intake.js';
 import { closeSettings, firstView, jumpTo, openSettings, pickUnit, render, setAllAnswers, setChecksAll, setFilter, setView, showEmpty } from './panel/record.js';
 import { learnTabUrls, onTabUpdated, refreshTab, showTab } from './panel/tab.js';
 import { ensureRecorder, flushPendingTextChanges, onRecorderMessage, pageOf } from './panel/usage.js';
@@ -108,10 +108,16 @@ function wire() {
   // and a PDF dropped on the panel (below): straight to the file picker or loaded, unless the agent
   // has corrected or checked this intake (a different file starts over), and a PDF dropped while
   // answers go in is refused (file-drop.js). Clear, and New quote: always asked first.
-  const replacing = fileReplacer({ state, load: (file) => loadFile(file), pick: () => $('file').click(), ask: (text, yes) => askFile('replace', text, yes),
+  const replacing = fileReplacer({ state, load: (file) => loadChosenFile(file), pick: () => $('file').click(), ask: (text, yes) => askFile('replace', text, yes),
     note: (text) => clientNote(text), work: workSaid });
   // The file popover's Cancel (its button, a click outside it, and Escape in overlayKey's list below).
-  const cancelAskFile = () => { state.fileConfirm = null; replacing.answered(false); render(); $(state.fileConfirmFrom ?? 'replace')?.focus(); };
+  const cancelAskFile = () => {
+    state.fileConfirm = null;
+    replacing.answered(false);
+    flushSync(render);
+    const from = $('file-options').hidden ? 'file-actions' : state.fileConfirmFrom;
+    $(from)?.focus();
+  };
   mountClient($('client-root'), {
     details: () => (state.detailsOpen ? closeDetails() : openDetails()),
     pdf: () => openPdf(),
@@ -234,7 +240,7 @@ function wire() {
     { el: $('file-confirm'), open: !!state.fileConfirm && !$('file-confirm')?.closest('[hidden]'), close: cancelAskFile },
     { el: $('settings'), open: !!state.settingsOpen, close: closeSettings },
   ]));
-  $('file').addEventListener('change', (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ''; });
+  $('file').addEventListener('change', (e) => { if (e.target.files[0]) loadChosenFile(e.target.files[0]); e.target.value = ''; });
   drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
   for (const t of [document.body]) {
     t.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });

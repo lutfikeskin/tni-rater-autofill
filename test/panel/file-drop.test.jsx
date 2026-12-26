@@ -19,6 +19,16 @@ beforeEach(() => {
 });
 const pdf = (name) => /** @type {File} */ ({ name });
 
+test('another drop or file change cannot interrupt a PDF being read', () => {
+  state.loadingPdf = true;
+  replacing.replace(pdf('other.pdf'));
+  replacing.replace();
+  expect(calls).toEqual([]);
+  state.loadingPdf = false;
+  replacing.replace();
+  expect(calls).toEqual([['pick']]);
+});
+
 test('a PDF dropped with nothing done on this intake (or none loaded) is loaded, as Change file opens the picker', () => {
   replacing.replace(pdf('first.pdf'));
   state.intake = { agentEdited: [], done: [] };

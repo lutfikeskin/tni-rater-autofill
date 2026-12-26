@@ -10,7 +10,7 @@
 
 /**
  * @typedef {object} ReplacePanel
- * @property {{ filling?: boolean, resetting?: boolean, closing?: boolean, intake?: any, fileConfirm?: string | null }} state the panel's state (`fileConfirm`: the file tools' question showing)
+ * @property {{ filling?: boolean, loadingPdf?: boolean, resetting?: boolean, closing?: boolean, intake?: any, fileConfirm?: string | null }} state the panel's state (`fileConfirm`: the file tools' question showing)
  * @property {(file: File) => unknown} load loads an intake PDF (loadFile)
  * @property {() => void} pick opens the file picker
  * @property {(text: string, yes: string) => void} ask Change file's question under the client's name (askFile 'replace')
@@ -31,6 +31,7 @@ function fileReplacer(panel) {
     // Change file (no `file`), or a PDF dropped on the panel (`file`).
     /** @param {File | null} [file] */
     replace(file = null) {
+      if (state.loadingPdf) return;
       // Another PDF dropped while the question about the last one shows: refused, and the question
       // stays about the PDF it asked for (Yes never loads one the agent wasn't asked about).
       if (file && kept && state.fileConfirm === 'replace') { panel.note(ASKING); return; }

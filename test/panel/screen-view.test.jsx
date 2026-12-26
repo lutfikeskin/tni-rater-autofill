@@ -418,7 +418,7 @@ test('Quote done lists the summary sheet\'s four counts, with marked done on its
   const summary = vi.fn(() => ({ answers: 41, open: 2, marked: [{}, {}, {}], overrides: [{}] }));
   state.intake = /** @type {any} */ ({ record: {} });
   state.view = 'page';
-  state.dock = /** @type {DockSnapshot} */ (/** @type {unknown} */ ({ phase: 'finished', ...DOCK.finished('AmWINS') }));
+  state.dock = /** @type {DockSnapshot} */ (/** @type {unknown} */ ({ phase: 'finished', ...DOCK.finished('GEICO') }));
   const { container } = render(<Screen summary={summary} />);
   const head = $(container, 'screen-head');
   expect(head.dataset.screen).toBe('finished');
@@ -429,6 +429,17 @@ test('Quote done lists the summary sheet\'s four counts, with marked done on its
 
   act(() => { state.dock = null; state.intake = null; state.view = 'home'; });
   expect(container.querySelector('#done-facts')).toBeNull();
+});
+
+test('marking the declaration done does not claim the agent has nothing left to do', () => {
+  state.intake = /** @type {any} */ ({ record: {} });
+  state.view = 'page';
+  state.dock = { phase: 'finished', ...DOCK.finished('AmWINS', true), title: 'Tick the declaration, then click Submit' };
+  const summary = vi.fn(() => ({ answers: 41, open: 0, marked: [{}], overrides: [] }));
+  const { container } = render(<Screen summary={summary} />);
+  expect(container.textContent).toContain('Autofill finished');
+  expect(container.textContent).not.toMatch(/Quote done|Left for you/);
+  expect(summary).not.toHaveBeenCalled();
 });
 
 test('owner screen with cards.owner omits #screen-head .help-link while keeping #screen-title in DOM', () => {

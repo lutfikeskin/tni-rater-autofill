@@ -28,7 +28,7 @@ Submit is never clicked.
 - When the bar says a fact needs you, check the driver number in the question. **Show on page** locates the field. Answer it on the rater page, then fill again.
 - Expand **Raters** to switch tabs. Earlier reports are read only. Use **Back to live** to return to the current step.
 - Open the quote summary from the client strip, then **Open in its own window**, then **Back to the side panel**.
-- On Underwriting, the declaration and Submit are the agent's alone.
+- On Underwriting, the declaration and Submit are the agent's alone. In the mock, choose **Mark done** on the panel's declaration row. Check for **Autofill finished** with no **Quote done** or **Left for you 0**. Choose **Undo** to bring back the pending action. Leave the carrier controls untouched.
 
 ## Driving it with the panel lane
 

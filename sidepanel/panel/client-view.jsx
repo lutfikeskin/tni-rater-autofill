@@ -66,6 +66,7 @@ function ClientHead({ act }) {
   const client = useStore(panelStore, (s) => s.client);
   const onRater = useStore(panelStore, (s) => !!s.tab?.carrier);
   const detailsOpen = useStore(panelStore, (s) => !!s.detailsOpen);
+  const loadingPdf = useStore(panelStore, (s) => !!s.loadingPdf);
   const newQuoteOff = useStore(panelStore, (s) => !!s.newQuoteOff);
   const note = useStore(panelStore, (s) => s.clientNote);
   const ask = client?.ask;
@@ -74,7 +75,7 @@ function ClientHead({ act }) {
   const noteLine = useRef(null);
   const [toolStop, setToolStop] = useState(/** @type {string | null} */ (null));
   const [filesOpen, setFilesOpen] = useState(false);
-  useEffect(() => { setFilesOpen(false); }, [client?.name]);
+  useEffect(() => { setFilesOpen(false); }, [client?.name, loadingPdf]);
   const fileButton = useRef(null);
   const tools = useRef(null);
   useEffect(() => {
@@ -92,7 +93,7 @@ function ClientHead({ act }) {
   const enabledTools = [
     ...(client?.pdf ? ['open-pdf'] : []),
     'quote-summary',
-    'file-actions',
+    ...(!loadingPdf ? ['file-actions'] : []),
   ];
   const activeTool = toolStop && enabledTools.includes(toolStop) ? toolStop : enabledTools[0];
   useEffect(() => {
@@ -134,12 +135,13 @@ function ClientHead({ act }) {
             onKeyDown={(e) => handleRovingKey(e, e.currentTarget, 'button', { onMove: (el) => setToolStop(el.id) })}>
             <button type="button" id="open-pdf" className="ghost intake-btn" aria-label="Intake PDF" title="Show the intake PDF" hidden={!client?.pdf} tabIndex={activeTool === 'open-pdf' ? 0 : -1} onClick={() => act.pdf()}><span className="pdf-icon" aria-hidden="true">PDF</span><span className="tool-word" aria-hidden="true">Intake</span></button>
             <button type="button" id="quote-summary" className="ghost tool-btn" aria-label="Quote summary" title="Quote summary: every answer of this quote, with where it came from" tabIndex={activeTool === 'quote-summary' ? 0 : -1} onClick={() => act.summary()}><svg aria-hidden="true"><use href="#list" /></svg><span className="tool-word" aria-hidden="true">Summary</span></button>
-            <button type="button" id="file-actions" ref={fileButton} aria-expanded={filesOpen} aria-controls="file-options"
-              tabIndex={activeTool === 'file-actions' ? 0 : -1} aria-label="File actions" title="File actions" onClick={() => setFilesOpen(!filesOpen)}>
-              <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1" /><circle cx="10" cy="10" r="1" /><circle cx="16" cy="10" r="1" /></svg>
+            <button type="button" id="file-actions" ref={fileButton} disabled={loadingPdf} aria-expanded={filesOpen && !loadingPdf && !ask} aria-controls="file-options"
+              tabIndex={activeTool === 'file-actions' ? 0 : -1} aria-label={loadingPdf ? 'Reading PDF' : 'File actions'} title={loadingPdf ? 'Reading PDF' : 'File actions'} onClick={() => setFilesOpen(!filesOpen)}>
+              {loadingPdf ? <span className="spinner" aria-hidden="true" /> :
+                <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1" /><circle cx="10" cy="10" r="1" /><circle cx="16" cy="10" r="1" /></svg>}
             </button>
           </div>
-          <div id="file-options" role="group" aria-label="File actions" hidden={!filesOpen || !!ask}>
+          <div id="file-options" role="group" aria-label="File actions" hidden={!filesOpen || !!ask || loadingPdf}>
             <button type="button" id="replace" className="ghost tool-btn" aria-label="Change file" title="Change file: load another intake PDF" onClick={() => act.replace()}><svg aria-hidden="true"><use href="#file-in" /></svg><span className="tool-word" aria-hidden="true">Change file</span></button>
             <button type="button" id="new-quote" className="ghost tool-btn" aria-label="New quote with this intake" title="New quote with this intake: forgets this quote’s fills, marks and clicks; keeps the intake, your corrections and checks"
               disabled={newQuoteOff} onClick={() => act.newQuote()}><svg aria-hidden="true"><use href="#restart" /></svg><span className="tool-word" aria-hidden="true">New quote</span></button>

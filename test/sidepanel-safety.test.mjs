@@ -1300,15 +1300,16 @@ test('Clear always asks first, and Change file asks once the agent has done work
   assert.match(wire, /\n    clear: \(\) => \{[\s\S]{0,300}askFile\('clear'/);
   // Change file, and a PDF dropped on the panel, go through file-drop.js (test/panel/file-drop.test.jsx)
   // with the panel's own picker, question, note and loadFile; Yes and Cancel answer it.
-  assert.match(wire, /const replacing = fileReplacer\(\{ state, load: \(file\) => loadFile\(file\), pick: \(\) => \$\('file'\)\.click\(\), ask: \(text, yes\) => askFile\('replace', text, yes\),\s+note: \(text\) => clientNote\(text\), work: workSaid \}\);/);
+  assert.match(wire, /const replacing = fileReplacer\(\{ state, load: \(file\) => loadChosenFile\(file\), pick: \(\) => \$\('file'\)\.click\(\), ask: \(text, yes\) => askFile\('replace', text, yes\),\s+note: \(text\) => clientNote\(text\), work: workSaid \}\);/);
   assert.match(wire, /\n    replace: \(\) => replacing\.replace\(\),/);
-  assert.match(wire, /\n  const cancelAskFile = \(\) => \{ state\.fileConfirm = null; replacing\.answered\(false\);/);
+  assert.match(wire, /\n  const cancelAskFile = \(\) => \{\s+state\.fileConfirm = null;\s+replacing\.answered\(false\);\s+flushSync\(render\);/);
   assert.match(wire, /\n    cancel: cancelAskFile,/);
   assert.match(wire, /if \(what === 'replace'\) replacing\.answered\(true\);/);
   // Audit 2026-11-07, UX-01: a PDF dropped anywhere on the panel was loaded at once, even while
   // answers went in and over the agent's corrections and checks.
   assert.match(wire, /t\.addEventListener\('drop', \(e\) => \{ e\.preventDefault\(\); drop\.classList\.remove\('over'\); if \(e\.dataTransfer\.files\[0\]\) replacing\.replace\(e\.dataTransfer\.files\[0\]\); \}\);/);
-  assert.equal((wire.match(/\bloadFile\(/g) ?? []).length, 2, 'loadFile only from the file picker and through file-drop.js');
+  assert.equal((wire.match(/\bloadChosenFile\(/g) ?? []).length, 2, 'picker and drop use the same loading guard');
+  assert.doesNotMatch(wire, /\bloadFile\(/, 'neither path bypasses the guard');
   const view = fs.readFileSync(new URL('../sidepanel/panel/client-view.jsx', import.meta.url), 'utf8');
   for (const [id, act] of [['clear-client', 'clear'], ['replace', 'replace'], ['file-confirm-no', 'cancel']]) {
     assert.match(view, new RegExp(`id="${id}"[^>]*onClick=\\{\\(\\) => act\\.${act}\\(\\)\\}`), id);
@@ -6515,6 +6516,30 @@ test('a problem report is uploaded as soon as it is logged', () => {
   assert.match(extractFunction('wireUsage'), /type: 'problem_report'[\s\S]{0,900}state\.usageNote = 'Thanks — saved with the usage log\.';\s+sayProblem\([^\n]*\);\s+\}\s+\/\/[^\n]*\n\s+await uploadNow\(\);/);
 });
 
+test('a selected PDF locks the picker until the read ends and unlocks after an error', async () => {
+  const controls = { choose: { textContent: 'Choose a PDF' }, file: {}, load: { setAttribute(k, v) { this[k] = v; } } };
+  const calls = [];
+  let finish;
+  const harness = { $: (id) => controls[id], state: {}, loadFile: (file) => new Promise((resolve, reject) => {
+    calls.push(file);
+    finish = { resolve, reject };
+  }) };
+  vm.runInNewContext(extractFunction('loadChosenFile'), harness);
+  const pending = harness.loadChosenFile('first.pdf');
+  const status = () => [controls.choose.textContent, controls.choose.disabled, controls.file.disabled, controls.load['aria-busy']];
+  assert.deepEqual(status(), ['Reading PDF…', true, true, 'true']);
+  await harness.loadChosenFile('second.pdf');
+  assert.deepEqual(calls, ['first.pdf']);
+  finish.reject(new Error('unreadable'));
+  await assert.rejects(pending, /unreadable/);
+  assert.deepEqual(status(), ['Choose a PDF', false, false, 'false']);
+  const retry = harness.loadChosenFile('retry.pdf');
+  finish.resolve();
+  await retry;
+  assert.deepEqual(calls, ['first.pdf', 'retry.pdf']);
+  assert.deepEqual(status(), ['Choose a PDF', false, false, 'false']);
+});
+
 // Audit 2026-11-07, UX-11: Save report closed the box with no word but the screen reader's. The
 // footer says it was saved, then whether it reached TNI, and whether the page's last fill goes with
 // it; the line goes when the box opens again. Reviews of #422: "sent" is this report's own fate
@@ -6541,9 +6566,11 @@ test('a saved problem report says in the footer whether it reached TNI', async (
     const el = (id) => ({ id, value: '', hidden: true, disabled: false, textContent: '', attrs: {}, focus() {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener: (type, fn) => { handlers[id] = fn; } });
     const els = Object.fromEntries(['report-problem', 'problem-form', 'problem-text', 'problem-kind', 'cancel-problem', 'send-problem', 'problem-said', 'problem-error', 'problem-stop', 'fill-stop'].map((id) => [id, el(id)]));
     let release;
-    Object.assign(els['problem-form'], { showModal() {}, close() {} });
+    Object.assign(els['problem-form'], { showModal() { this.open = true; }, close() { this.open = false; } });
+    let notify;
+    const panelStore = { subscribe: (fn) => { notify = fn; } };
     const logged = [], announced = [];
-    const context = { MutationObserver: class { observe() {} }, state: { intake: null, tab: null }, $: (id) => els[id], document: { addEventListener() {} }, setInterval() {}, setTimeout: () => 1, clearTimeout() {},
+    const context = { panelStore, MutationObserver: class { observe() {} }, state: { intake: null, tab: null }, $: (id) => els[id], document: { addEventListener() {} }, setInterval() {}, setTimeout: () => 1, clearTimeout() {},
       unlockAudio() {}, renderUsage() {}, announce: (t) => announced.push(t), redactor: () => (x) => x, redactionTerms: () => [], pageOf: (u) => u, problemContext: () => ({}),
       crypto: { randomUUID: () => `id-${logged.length}` }, problemSaidTimer: null, PROBLEM_SAID_MS: 10_000, problemRun: 0,
       PROBLEM_KINDS: ['wrong-answer', 'stuck', 'missing-question', 'slow', 'other'], problemRef: () => 'REF',
@@ -6552,8 +6579,32 @@ test('a saved problem report says in the footer whether it reached TNI', async (
         eventFate: async () => { if (fate instanceof Error) throw fate; return fate; } } };
     vm.runInNewContext(['problemSaid', 'problemFate', 'sayProblem', 'wireUsage'].map(extractFunction).join('\n'), context);
     context.wireUsage();
-    return { els, handlers, logged, announced, release: () => release?.(), context };
+    const setIntake = (intake) => {
+      const before = { ...context.state };
+      context.state.intake = intake;
+      notify(context.state, before);
+    };
+    return { els, handlers, logged, announced, release: () => release?.(), context, setIntake };
   };
+  for (const next of [null, { intakeId: 'B' }]) {
+    const f = make();
+    const original = { intakeId: 'A' };
+    f.setIntake(original);
+    f.handlers['report-problem']();
+    f.els['problem-text'].value = 'Client A draft';
+    f.els['problem-kind'].value = 'stuck';
+    f.handlers['problem-form']({ preventDefault() {} });
+    f.setIntake(original);
+    f.handlers['report-problem']();
+    assert.equal(f.els['problem-text'].value, 'Client A draft', 'same client keeps the draft');
+    if (!next) f.handlers['problem-form']({ preventDefault() {} });
+    f.setIntake(next);
+    assert.equal(f.els['problem-form'].open, false);
+    f.handlers['report-problem']();
+    assert.deepEqual([f.els['problem-text'].value, f.els['problem-kind'].value], ['', 'other']);
+    await f.handlers['send-problem']();
+    assert.equal(f.logged.length, 0);
+  }
   // Refused by the server, though the upload ended ok: not said as sent.
   const refused = make({ fate: 'refused' });
   refused.els['problem-text'].value = 'The vehicle page froze';
@@ -11733,7 +11784,7 @@ test('New quote with this intake loads the kept PDF again as the same file, afte
 // fields hidden unless flagged, behind "Show N empty fields"; Show in client details brings one out.
 test('client details hide the fields the intake leaves blank unless flagged, fold by section, and a jump brings a hidden field out', async () => {
   const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
-  assert.match(css, /\.drawer-panel\[data-empty="hidden"\] \.field\.empty:not\(\.flagged\) \{ display: none; \}/);
+  assert.match(css, /\.drawer-panel\[data-empty="hidden"\] \.section:not\(\[data-revealed\], \.all-empty\[open\]\) \.field\.empty:not\(\.flagged\) \{ display: none; \}/);
   const fieldHeight = Number(css.match(/\.field \{[^}]*min-height:\s*(\d+)px;/)?.[1]);
   assert.ok(fieldHeight > 0 && fieldHeight <= 30, `dense .field min-height <= 30px, got ${fieldHeight}`);
   // What the drawer says (renderSections; details-view.jsx draws it, with data-empty on the
@@ -11757,8 +11808,15 @@ test('client details hide the fields the intake leaves blank unless flagged, fol
   assert.equal(section('coverage').open, false, 'a section the agent folded stays folded');
   assert.equal(section('drivers').rows[0].item, 'Driver 1');
   assert.ok(!said.sections.some((s) => s.id === 'vehicles'), 'an empty list has no section');
+  assert.equal(section('operations').open, false);
   said.fold('coverage', true);
   assert.equal(context.state.detailsClosed.has('coverage'), false);
+  assert.deepEqual([section('coverage').open, section('coverage').revealed, section('coverage').hiddenSaid], [true, true, null]);
+  assert.equal(context.state.details.toggle, `Show ${blank - rows('coverage').length} empty fields`);
+  assert.deepEqual([section('operations').open, section('operations').revealed], [false, false]);
+  context.state.details.fold('coverage', false);
+  assert.equal(section('coverage').revealed, false);
+  assert.equal(context.state.details.toggle, `Show ${blank} empty fields`);
   // Shown: every field, and the button says Hide.
   context.state.showEmpty = true;
   context.renderSections();
@@ -11797,7 +11855,12 @@ test('the quote is done where TNI stops on the rater: the finishing action click
   done.delete('printProposal');
   assert.equal(d.dock().phase, 'yours', 'not printed: moving on is the agent\'s, as before');
   assert.match(extractFunction('renderSteps'), /const finished = filled && quoteFinished\(carrier, report, page\) && !pendingAi\(state\.tab\.id, page\)\.length;/);
-  assert.match(extractFunction('pageTabSaid'), /if \(!filled\) return \{ tone: 'active', note: 'Ready to fill' \};\s*if \(finished\) return \{ tone: 'done', note: 'Quote done' \};/);
+  const tab = {};
+  vm.runInNewContext(extractFunction('pageTabSaid'), tab);
+  const doneTab = { onRater: true, filled: true, finished: true, left: 0 };
+  assert.equal(tab.pageTabSaid(doneTab).note, 'Quote done');
+  assert.equal(tab.pageTabSaid({ ...doneTab, filled: false }).note, 'Ready to fill');
+  assert.equal(tab.pageTabSaid({ ...doneTab, manualFinish: true }).note, 'Autofill finished');
   assert.equal(geico.finishedBy, 'printProposal');
   assert.ok(geico.actions.some((a) => a.id === 'printProposal' && a.steps.includes('Quote & Coverages')));
 });
@@ -12433,7 +12496,7 @@ test('the agent\'s own click of a finishing action already done and unchanged ch
 // The maintainer, 2026-10-25: on AmWINS the quote is done at the declaration ("I declare …") at the
 // end of Underwriting; the agent ticks it and clicks Submit. No button ends it for the fill, so its
 // end is a step (`finishedAt`): a fill there that leaves the agent nothing but the declaration. Then
-// the strip says Quote done, the dock says the declaration and Submit are the agent's, and the quote
+// the strip reports the end of autofill, the declaration and Submit are the agent's, and the quote
 // chimes once. The declaration stays unticked and Submit unclicked.
 const DECLARATION = { name: 'Declaration', key: 'accept', label: 'I declare that the information provided is true', source: 'attestation', note: 'The declaration is yours to confirm; never ticked. Then Submit (yours too).' };
 test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else left', () => {
@@ -12455,7 +12518,13 @@ test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else
   const d = dockHarness({ carrier: amwins, step: 'Underwriting', extra: { showReport: () => report, quoteFinished: context.quoteFinished } });
   const word = d.dock();
   assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub, word.button ?? null, word.alt],
-    ['finished', 'Quote done', 'Tick the declaration, then click Submit', '', 'dock-summary', 'fill-again']);
+    ['finished', 'Autofill finished', 'Tick the declaration, then click Submit', '', 'dock-summary', 'fill-again']);
+  report.list = [{ finish: true, x: DECLARATION, key: 'accept' }];
+  assert.equal(d.dock().button, 'dock-locate');
+  report.list[0].settled = 'marked';
+  report.left = 0;
+  const marked = d.dock();
+  assert.deepEqual([marked.eyebrow, marked.manualFinish, marked.button], ['Autofill finished', true, 'dock-summary']);
 });
 
 test('the AmWINS fill that reaches the declaration chimes once; one that leaves more doesn\'t', () => {

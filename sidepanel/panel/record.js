@@ -29,6 +29,7 @@ function render() {
   const currentIntake = has ? (state.intake.intakeId ?? state.intake) : null;
   if (renderedIntake !== currentIntake) {
     renderedIntake = currentIntake;
+    state.detailsRevealed = new Set();
     state.checksAll = false;
     state.allAnswers = false;
     state.allAnswersFor = null;
@@ -253,6 +254,7 @@ function renderSections({ keep = [] } = {}) {
   const shown = new Set((state.details?.sections ?? []).flatMap((s) => s.rows).filter((r) => r.path && !r.empty).map((r) => r.path));
   const query = (state.detailsQuery ?? '').trim().toLowerCase();
   const editedOnly = !!state.detailsEditedOnly;
+  const revealed = state.detailsRevealed ??= new Set();
   const filtering = !!query || editedOnly;
   const editedCount = (state.intake.agentEdited ?? []).length;
   let hidden = 0;
@@ -275,8 +277,9 @@ function renderSections({ keep = [] } = {}) {
         rows.push(row);
       }
     });
-    hidden += empty;
     const allEmpty = empty === fields;
+    const showSection = revealed.has(section.id);
+    if (!showSection) hidden += empty;
     if (filtering) {
       // A row the filter keeps shows though the intake leaves it blank; an item's title stays with its rows.
       const titleHit = section.title.toLowerCase().includes(query);
@@ -286,8 +289,10 @@ function renderSections({ keep = [] } = {}) {
       if (kept.some((row) => row.path)) sections.push({ id: section.id, title: section.title, open: true, allEmpty: false, flags: flags.length, hiddenSaid: null, rows: kept });
       continue;
     }
-    sections.push({ id: section.id, title: section.title, open: !state.detailsClosed.has(section.id), allEmpty, flags: flags.length,
-      hiddenSaid: empty && !state.showEmpty ? (allEmpty ? 'not on form' : `${empty} empty`) : null, rows });
+    const hideEmpty = !state.showEmpty && !showSection;
+    const open = !state.detailsClosed.has(section.id) && !(allEmpty && hideEmpty);
+    sections.push({ id: section.id, title: section.title, open, allEmpty, revealed: showSection, flags: flags.length,
+      hiddenSaid: empty && hideEmpty ? (allEmpty ? 'not on form' : `${empty} empty`) : null, rows });
   }
   if (query) {
     const rank = (text) => {
@@ -303,7 +308,18 @@ function renderSections({ keep = [] } = {}) {
     sections,
     showEmpty: state.showEmpty,
     toggle: filtering || (!hidden && !state.showEmpty) ? null : state.showEmpty ? 'Hide empty fields' : `Show ${hidden} empty field${hidden === 1 ? '' : 's'}`,
-    fold: (id, open) => { if (filtering) return; if (open) state.detailsClosed.delete(id); else state.detailsClosed.add(id); },
+    fold: (id, open) => {
+      if (filtering) return;
+      const blank = !state.showEmpty && sections.some((s) => s.id === id && s.allEmpty);
+      if (!open && blank && !revealed.has(id)) return;
+      if (open) state.detailsClosed.delete(id); else state.detailsClosed.add(id);
+      // Keep the other blanks visible after the first edit, until the agent folds the section.
+      if (open) {
+        if (!blank || revealed.has(id)) return;
+        revealed.add(id);
+      } else if (!revealed.delete(id)) return;
+      renderSections();
+    },
     query: state.detailsQuery ?? '',
     editedOnly,
     // Your corrections (n): shown once the agent has changed a field, and while it is on.
@@ -317,6 +333,7 @@ function renderSections({ keep = [] } = {}) {
 // The drawer's empty fields shown or hidden again (the button in its head); focus stays on it.
 function showEmpty(on = !state.showEmpty) {
   state.showEmpty = on;
+  state.detailsRevealed?.clear();
   flushSync(renderSections);
   $('details-empty').focus();
 }

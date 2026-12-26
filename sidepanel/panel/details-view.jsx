@@ -40,7 +40,7 @@ function FieldBox({ field }) {
 // folded or open when the drawer is said again.
 function Section({ section, fold }) {
   return (
-    <details className={`section${section.allEmpty ? ' all-empty' : ''}`} open={section.open} data-id={section.id} aria-label={section.title}
+    <details className={`section${section.allEmpty ? ' all-empty' : ''}`} open={section.open} data-id={section.id} data-revealed={section.revealed || undefined} aria-label={section.title}
       onToggle={(e) => fold(section.id, e.currentTarget.open)}>
       <summary className="section-title">
         <span className="title">{section.title}</span>

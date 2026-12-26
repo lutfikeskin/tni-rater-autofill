@@ -11,7 +11,9 @@ An agent drops a TNI quote application PDF into the side panel, sees which clien
 
 ## How to get to it (user POV)
 
-- Drop the PDF onto the side panel, or choose **Choose a PDF**.
+- Drop the PDF onto the side panel, or choose **Choose a PDF**. While the button says **Reading PDF…**, a second drop or selection must not start another read.
+- In **Client details**, choose **Trailer details** on the sample PDF. Its empty fields appear while **Additional notes** stays folded.
+- With the sample open, type a draft in **Report a problem**, press Escape and clear the client. Reopen the report. The text and category must have reset.
 - Choose **Client details**: the row under the intake checks, or the client's name at the top.
 
 ## Driving it with the panel lane

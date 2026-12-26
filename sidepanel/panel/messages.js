@@ -28,7 +28,7 @@ export const DOCK = {
   defaultsHeld: { eyebrow: 'Check first', title: 'Answer the question above', sub: 'Your own defaults, or TNI\'s standards, for this quote.', label: 'Fill this page' },
   otherClient: { eyebrow: 'Check first', title: 'Another client\u2019s quote?', sub: 'This tab\u2019s quote wasn\u2019t started with this intake. Nothing fills here by itself.', label: 'Fill this page' },
   portalTitle: (carrier) => `Open a quote in ${carrier}`,
-  handoff: (carrier, onPage) => ({ eyebrow: 'Autofill finished · 1 agent action',
+  handoff: (carrier, onPage) => ({ manualFinish: true, eyebrow: 'Autofill finished · 1 agent action',
     title: `Review the declaration on ${carrier}`, label: onPage ? 'Show declaration on page' : 'Show declaration', altLabel: 'Quote summary' }),
   locate: 'Show on page',
   question: 'Show this question',
@@ -37,7 +37,7 @@ export const DOCK = {
   fillAgain: 'Fill this page again',
   error: { eyebrow: 'Didn\u2019t finish', title: 'Check the page, then fill again', sub: 'Your changes are kept.' },
   // The quote done where TNI stops on the rater (the carrier's own words first: finishedAt, finishedSaid).
-  finished: (carrier) => ({ eyebrow: 'Quote done', title: 'The quote proposal is printed', sub: `This is where TNI stops on ${carrier}.`, label: 'Quote summary', altLabel: 'Fill this page again' }),
+  finished: (carrier, manualFinish = false) => ({ manualFinish, eyebrow: manualFinish ? 'Autofill finished' : 'Quote done', title: 'The quote proposal is printed', sub: `This is where TNI stops on ${carrier}.`, label: 'Quote summary', altLabel: 'Fill this page again' }),
   stoppedFill: (filled) => ({ eyebrow: 'Stopped', title: `${filled} filled before you stopped`, sub: 'Fill again to finish. Your changes are kept.', label: 'Fill this page again' }),
   // AI picks waiting for the agent's approval (`n` of them, `waiting` not rejected; `continues`:
   // approving also continues; `canContinue`: Continue would be next).

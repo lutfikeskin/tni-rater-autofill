@@ -70,6 +70,9 @@ test('what a tab says: unknown is never 0, and a tab with nothing left says so',
   expect(tabSaid(tab({ seen: false })).notes.map((n) => n.text)).toEqual(['Bring it forward to see']);
   expect(tabSaid(tab({})).notes.map((n) => n.text)).toEqual(['Nothing left on its page']);
   expect(tabSaid(tab({ done: true })).notes.map((n) => n.text)).toEqual(['Quote done']);
+  const handoff = tab({ done: true, manualFinish: true });
+  expect(tabSaid(handoff).notes.map((n) => n.text)).toEqual(['Autofill finished']);
+  expect(summarySaid([row('amwins', 'AmWINS', [handoff])])).not.toContain('done');
   expect(summarySaid([row('geico', 'GEICO', [])])).toBe('0 of 1 open');
 });
 

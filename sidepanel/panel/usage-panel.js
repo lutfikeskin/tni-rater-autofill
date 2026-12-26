@@ -6,6 +6,7 @@ import * as usage from '../usage-log.js';
 import { PROVIDERS } from '../../src/ai/providers.js';
 import { inExtension } from './env.js';
 import { $, state } from './core.js';
+import { panelStore } from './state-store.js';
 import { logSettings, problemContext } from './intake.js';
 import { pageOf } from './usage.js';
 import { announce, issueSaid, renderSite, renderSteps, scheduleLayout, unlockAudio } from './coordinator.js';
@@ -240,6 +241,22 @@ function wireUsage() {
     if (open) form.showModal();
     else { form.close(); $('report-problem').focus(); }
   };
+  const clearDraft = () => {
+    $('problem-text').value = '';
+    $('problem-kind').value = 'other';
+    $('problem-error').textContent = '';
+  };
+  // A report is redacted against the current intake. A draft must never cross that boundary.
+  panelStore.subscribe((now, was) => {
+    if (now.intake === was.intake) return;
+    problemRun++;
+    clearDraft();
+    sayProblem(null);
+    if (form.open) problemOpen(false);
+  });
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' || e.key === 'Tab') e.stopPropagation();
+  });
   form.addEventListener('cancel', (e) => { e.preventDefault(); problemOpen(false); });
   $('problem-stop').addEventListener('click', () => $('fill-stop').click());
   const stop = $('fill-stop');
@@ -252,7 +269,7 @@ function wireUsage() {
     problemOpen($('problem-form').hidden);
     if (!$('problem-form').hidden) $('problem-text').focus();
   });
-  $('cancel-problem').addEventListener('click', () => { $('problem-text').value = ''; $('problem-kind').value = 'other'; problemOpen(false); $('report-problem').focus(); });
+  $('cancel-problem').addEventListener('click', () => { clearDraft(); problemOpen(false); });
   $('send-problem').addEventListener('click', async () => {
     const text = $('problem-text').value.trim();
     if (!text) { $('problem-error').textContent = 'Describe what went wrong.'; $('problem-text').focus(); return; }
@@ -274,8 +291,7 @@ function wireUsage() {
     // Not saved (storage full, say): said, and the text stays in the box to try again or copy.
     if (usage.lastSave().state === 'error') { if (current()) $('problem-error').textContent = "The report couldn't be saved on this computer. Copy it, then try again."; return; }
     if (current()) {
-      $('problem-text').value = '';
-      $('problem-kind').value = 'other';
+      clearDraft();
       problemOpen(false);
       announce('Thanks — saved with the usage log.');
       state.usageNote = 'Thanks — saved with the usage log.';
