@@ -165,6 +165,7 @@
     tabs,
     windows,
     scripting,
+    permissions: { contains: async () => false, onAdded: event(), onRemoved: event() },
     storage: { local: area('local'), session: area('session'), onChanged: event() },
     sidePanel: { open: noop, close: noop, setPanelBehavior: noop },
   };
