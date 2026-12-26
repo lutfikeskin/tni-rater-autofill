@@ -43,6 +43,9 @@ test('the drawer: its sections, each field\'s row, the empty fields\' button, an
   garaging.open = false;
   fireEvent(garaging, new Event('toggle'));
   expect(folds).toEqual([['garaging', false]]);
+  fireEvent.click($(container, '#detail-links button[value="garaging"]'));
+  expect(garaging.open).toBe(true);
+  expect(document.activeElement).toBe(garaging.querySelector('summary'));
   // The empty fields' button, Close and the scrim.
   const toggle = $(container, '#details-empty');
   expect([toggle.hidden, toggle.textContent, toggle.getAttribute('aria-pressed')]).toEqual([false, 'Show 12 empty fields', 'false']);

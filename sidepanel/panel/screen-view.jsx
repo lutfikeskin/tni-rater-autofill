@@ -77,7 +77,7 @@ function Screen({ scrollBehavior, summary } = {}) {
   const hasOwnerCard = useStore(panelStore, (/** @type {PanelState} */ s) => Boolean(s.cards?.owner));
   const { eyebrow, title, sub, tone } = screenSaid(screen, d, fillingFor);
   // Read once each time the dock is drawn on Quote done, not on every store change.
-  const facts = useMemo(() => (screen === 'finished' && summary ? doneFacts(summary()) : []), [screen, d, summary]);
+  const facts = useMemo(() => (screen === 'finished' && d?.button !== 'dock-locate' && summary ? doneFacts(summary()) : []), [screen, d, summary]);
   /** @type {import('react').RefObject<HTMLHeadingElement | null>} */
   const titleRef = useRef(null);
   const prevScreen = useRef(screen);

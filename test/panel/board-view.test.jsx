@@ -78,3 +78,30 @@ test('compact status names the current carrier and flags work on other tabs', ()
   expect(summarySaid([row('amwins', 'AmWINS', [tab({ front: true, step, left: 1 })]),
     row('geico', 'GEICO', [tab({ tabId: 2, ai: 2 })])])).toBe('AmWINS 2/5 · 1 pending · 1 other tab waiting');
 });
+
+test('on a quote, Raters shares the carrier line and opens the same set of tabs', () => {
+  const host = document.createElement('div');
+  host.id = 'carrier-switch';
+  document.body.append(host);
+  try {
+    const show = vi.fn();
+    const { container } = render(<RaterBoard act={{ show }} />);
+    act(() => {
+      state.boardOpen = null;
+      state.board = { rows: [
+        row('amwins', 'AmWINS', [tab({ front: true, step: { name: 'Drivers', index: 1, count: 5 } })]),
+        row('geico', 'GEICO', [tab({ tabId: 2, left: 1 })]),
+      ], toOpen: [] };
+    });
+    const button = host.querySelector('button');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.textContent).toBe('Raters1 other tab waiting');
+    expect(container.querySelector('.board-rows')).toBeNull();
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(container.querySelector('[data-tab="2"] button'));
+    expect(show).toHaveBeenCalledWith(2);
+  } finally {
+    host.remove();
+  }
+});

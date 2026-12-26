@@ -48,13 +48,13 @@
         <span id="site-step" class="site-step" hidden></span>
         <span id="site-count" class="site-count" hidden></span>
         <span id="site-caption" class="carrier-caption" hidden></span>
+        <div id="carrier-switch"></div>
       </div>
       <div id="site-track" class="track" hidden></div>
       <div id="site-rule" class="rule-root"></div>
     </div>
 
-    <!-- The client: their name (a button to every answer on the intake), the intake PDF, the file tools
-         always in view (no menu to open first), and the two tabs, Intake and This page -->
+    <!-- The client: their name (a button to every answer on the intake), the intake PDF, file actions, and the two tabs, Intake and This page -->
     <section id="quote" class="client" hidden>
       <!-- The name, the intake context line, the tools, the file tools' question and the note on the
            file just loaded: drawn by client-view.jsx (mountClient). -->
@@ -94,7 +94,7 @@
       <a class="help-link" href="guide.html#home" target="_blank" rel="noopener" aria-label="Help: starting a quote" title="Help: starting a quote" data-help="home">?</a>
       <section id="load" class="drop" tabindex="0">
         <input id="file" type="file" accept="application/pdf,.pdf" hidden>
-        <div><h3 class="drop-title">Drop your intake PDF here</h3><p class="drop-hint">Use the original fillable TNI application.</p></div>
+        <div><h3 class="drop-title">Drop your intake PDF</h3><p class="drop-hint">Use the original fillable form.</p></div>
         <button type="button" id="choose" class="primary">Choose a PDF</button>
       </section>
       <div id="load-error" class="issue bad" role="alert" hidden></div>

@@ -64,14 +64,13 @@ test('the Filling preferences round-trip all combinations through one Continue m
   const mode = $(container, '#continue-mode');
   for (const [autoAdvance, checkBeforeContinue, value] of [[true, true, 'review'], [false, true, 'manual'], [false, false, 'manual'], [true, false, 'automatic']]) {
     act(() => { state.switches = { ...SWITCHES, autoAdvance, checkBeforeContinue }; });
-    expect(mode.value).toBe(value);
+    expect(mode.querySelector('input:checked').value).toBe(value);
   }
-  fireEvent.change(mode, { target: { value: 'review' } });
+  fireEvent.click(mode.querySelector('input[value="review"]'));
   const said = (b) => b.closest('label').querySelector('.opt-text > span')?.textContent ?? null;
-  expect(boxes.map(said)).toEqual(['You won’t need to press Fill this page', 'Some answers open more questions',
-    'Off keeps what the rater filled itself, like a DOT lookup', null, "When a fill needs you while you're in another app or tab"]);
+  expect(boxes.map(said)).toEqual([null, null, 'Off keeps carrier values, including DOT lookups.', null, null]);
   expect(['#ai-on', '#ai-auto'].map((id) => said($(container, id)))).toEqual(['For questions the intake doesn’t answer', 'Shown in purple. You still approve them before Continue.']);
-  expect(said($(container, '#agent'))).toBe('So your quotes count as yours');
+  expect($(container, '#agent').closest('label').textContent).toBe('Your initials');
   for (const b of boxes) fireEvent.click(b);
   expect(calls).toEqual([['continueMode', 'review'], ['switch', 'autoPages', false], ['switch', 'autoFollowUps', false],
     ['switch', 'overwrite', true], ['switch', 'finishSound', false], ['switch', 'turnSound', false]]);
@@ -277,7 +276,7 @@ test('while answers go in, the Filling switches say a change reaches what is fil
   expect([note.hidden, note.textContent]).toEqual([false, 'Answers are going in. A change here reaches what is filled after (a follow-up on this page included), and this fill only if it is still getting ready. To keep Continue from being clicked now, press Stop below.']);
   // The switches still work: the change reaches what is filled after (each fill reads Continue's
   // switch again before it asks the kit: fillPage, autoFill).
-  fireEvent.change($(container, '#continue-mode'), { target: { value: 'manual' } });
+  fireEvent.click($(container, '#continue-mode input[value="manual"]'));
   expect(calls.at(-1)).toEqual(['continueMode', 'manual']);
   act(() => { state.filling = false; });
   expect(note.hidden).toBe(true);
@@ -314,7 +313,7 @@ test('the store copy hides Advanced, its server read-only with no token box', ()
 
 test('How it runs: one line under the head, said from the switches as they change', () => {
   const { container } = render(<Settings act={acts([])} />);
-  expect($(container, '#settings-mode').textContent).toBe('Pages fill when they open; it waits for your Looks right, continue.');
+  expect($(container, '#settings-mode').textContent).toBe('Pages fill on open. You review before continuing.');
   act(() => { state.switches = { ...SWITCHES, autoPages: false, autoAdvance: false }; });
-  expect($(container, '#settings-mode').textContent).toBe('You start each page with Fill this page; you click Continue yourself.');
+  expect($(container, '#settings-mode').textContent).toBe('You start each fill. You click Continue.');
 });

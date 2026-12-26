@@ -38,7 +38,7 @@ test('Home keeps the single sr-only h1 in sidepanel.html, renders Start a quote 
   const html = fs.readFileSync('sidepanel/sidepanel.html', 'utf8');
   expect(html.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi)).toEqual(['<h1 class="sr-only">TNI Rater Autofill</h1>']);
   expect(html).toContain('<div id="screen-root"></div>');
-  expect(html).toContain('<h3 class="drop-title">Drop your intake PDF here</h3>');
+  expect(html).toContain('<h3 class="drop-title">Drop your intake PDF</h3>');
 
   const { container } = render(<Screen />);
   const head = $(container, 'screen-head');
@@ -53,7 +53,7 @@ test('Home keeps the single sr-only h1 in sidepanel.html, renders Start a quote 
     'H2',
     'Start a quote',
     false,
-    'Drop the client’s intake PDF. The panel checks it and fills the rater.',
+    'Start from a completed TNI application.',
   ]);
   expect(container.querySelectorAll('h1').length).toBe(0);
 });

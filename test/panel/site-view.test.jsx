@@ -39,7 +39,7 @@ test('sidepanel.html composes the context line, step marks, 2px rule and footer 
   const html = fs.readFileSync('sidepanel/sidepanel.html', 'utf8');
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const carrierIds = [...doc.querySelectorAll('#carrier-line > [id]')].map((el) => el.id);
-  expect(carrierIds).toEqual(['site-logo', 'site', 'site-step', 'site-count', 'site-caption']);
+  expect(carrierIds).toEqual(['site-logo', 'site', 'site-step', 'site-count', 'site-caption', 'carrier-switch']);
   expect(doc.querySelector('#site-logo').className).toBe('carrier-logo');
   expect(doc.querySelector('.panel-head #site-rule')).not.toBeNull();
   const footIds = [...doc.querySelectorAll('.foot-row > [id]')].map((el) => el.id);

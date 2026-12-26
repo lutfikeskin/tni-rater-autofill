@@ -248,7 +248,7 @@ function wire() {
     fill: (go) => fillPage({ continuing: go === 'continue' }),
     stop: () => stopFill(),
     next: () => showNextNeed(),
-    live: () => { showPast(null); $('page-menu')?.focus(); },
+    live: () => { showPast(null); $('page-menu')?.querySelector('button')?.focus(); },
     locate: () => {
       const report = state.reportFor;
       const row = report?.list.find((r) => r.type === 'need' && !r.settled && !r.gone);

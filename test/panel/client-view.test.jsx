@@ -42,7 +42,7 @@ test('the header: client name in the top-bar disclosure, context-line meta hidde
   // The tools, in this order, each asking for its own thing.
   const tools = [...container.querySelectorAll('.client-tools .btn-group > button')];
   expect(tools.map((b) => b.id)).toEqual(['open-pdf', 'quote-summary', 'file-actions']);
-  expect(tools.map((b) => b.getAttribute('aria-label'))).toEqual(['Intake PDF', 'Quote summary', null]);
+  expect(tools.map((b) => b.getAttribute('aria-label'))).toEqual(['Intake PDF', 'Quote summary', 'File actions']);
   const files = $(container, '#file-options');
   expect(files.hidden).toBe(true);
   for (const b of tools) fireEvent.click(b);

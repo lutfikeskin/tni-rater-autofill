@@ -81,7 +81,7 @@ function Assistant({ act }) {
   }, [ai]);
   return (
     <details id="assistant" ref={fold} className="group fold">
-      <summary className="list-row"><svg className="fold-icon" aria-hidden="true"><use href="#brain" /></svg><span className="fold-name">AI assistant</span><span id="ai-note" className={ai?.noteTone}>{ai?.note ?? ''}</span><span className="chev" aria-hidden="true">›</span></summary>
+      <summary className="list-row"><svg className="fold-icon" aria-hidden="true"><use href="#brain" /></svg><span className="fold-name">AI assistant</span><span id="ai-note" className={ai?.noteTone}>{ai?.note ?? ''}</span></summary>
       <div id="agent-card" className={`card${ai?.warn ? ' warn' : ''}`}>
         <label className="opt"><span className="opt-text"><b>Suggest answers</b><span>For questions the intake doesn’t answer</span></span><Check id="ai-on" role="switch" className="switch" checked={!!ai?.on} said={ai} onChange={act.aiOn} /></label>
         <label id="ai-auto-option" className="opt" hidden={!!ai && !ai.autoShown}>
@@ -150,6 +150,7 @@ function Settings({ act }) {
   const captureOff = useStore(panelStore, (s) => !!s.captureOff);
   const captureStatus = useStore(panelStore, (s) => s.captureStatus);
   const recording = useStore(panelStore, (s) => !!s.devrec?.on);
+  const mode = switches.autoAdvance === false ? 'manual' : switches.checkBeforeContinue === false ? 'automatic' : 'review';
   const flip = (name) => (on) => act.switch(name, on);
   const setupLine = useRef(null);
   const fillingLine = useRef(null);
@@ -164,31 +165,34 @@ function Settings({ act }) {
         <HelpLink topic="settings" />
         <button type="button" id="settings-done" className="primary small-btn" onClick={() => act.done()}>Done</button>
       </div>
-      <p id="settings-mode" className="settings-mode">{modeSaid(switches)}</p>
       <div id="setup-note" ref={setupLine} className="setup-note" hidden={!health?.setup}><span className="bang" aria-hidden="true">!</span><span id="setup-text">{health?.setup ?? ''}</span></div>
 
       <div className="group">
-        <div className="eyebrow">You</div>
         <div className="card">
-          <label className="opt"><span className="opt-text"><b>Your initials</b><span>So your quotes count as yours</span></span><TextBox id="agent" className={health?.agentMissing ? 'missing' : undefined} type="text" maxLength={6} autoComplete="off" placeholder="e.g. JK" onChange={act.agent} /></label>
+          <label className="opt"><span className="opt-text"><b>Your initials</b></span><TextBox id="agent" className={health?.agentMissing ? 'missing' : undefined} type="text" maxLength={6} autoComplete="off" placeholder="e.g. JK" onChange={act.agent} /></label>
         </div>
       </div>
 
       <div className="group">
         <div className="eyebrow">Filling</div>
         <div className="card">
-          <SwitchRow id="auto-pages" name="Fill pages when they open" title="You won’t need to press Fill this page" checked={switches.autoPages !== false} said={switches} onChange={flip('autoPages')} />
-          <SwitchRow id="auto-followups" name="Fill follow-up questions" title="Some answers open more questions" checked={switches.autoFollowUps !== false} said={switches} onChange={flip('autoFollowUps')} />
-          <label className="opt continue-mode">
-            <span className="opt-text"><b>Continue</b><span>Only when no required questions remain</span></span>
-            <select id="continue-mode" value={switches.autoAdvance === false ? 'manual' : switches.checkBeforeContinue === false ? 'automatic' : 'review'}
-              onChange={(event) => act.continueMode(event.currentTarget.value)}>
-              <option value="manual">Manual</option>
-              <option value="review">Review first</option>
-              <option value="automatic">Automatic when clear</option>
-            </select>
-          </label>
-          <SwitchRow id="overwrite" name="Replace prefilled answers" title="Off keeps what the rater filled itself, like a DOT lookup" checked={!!switches.overwrite} said={switches} onChange={flip('overwrite')} />
+          <SwitchRow id="auto-pages" name="Fill pages when they open" checked={switches.autoPages !== false} said={switches} onChange={flip('autoPages')} />
+          <SwitchRow id="auto-followups" name="Fill follow-up questions" checked={switches.autoFollowUps !== false} said={switches} onChange={flip('autoFollowUps')} />
+          <fieldset id="continue-mode" aria-describedby="settings-mode">
+            <legend>Continue</legend>
+            <div className="segments">
+              {[['manual', 'Manual'], ['review', 'Review first'], ['automatic', 'Auto']].map(([value, label]) => (
+                <label key={value}>
+                  <input type="radio" name="continue-mode" className="sr-only" value={value} checked={mode === value}
+                    aria-label={value === 'automatic' ? 'Automatic when clear' : label}
+                    onChange={() => act.continueMode(value)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            <p id="settings-mode" className="settings-mode">{modeSaid(switches)}</p>
+          </fieldset>
+          <SwitchRow id="overwrite" name="Replace prefilled answers" title="Off keeps carrier values, including DOT lookups." checked={!!switches.overwrite} said={switches} onChange={flip('overwrite')} />
         </div>
         <p className="fine">Never Binds or Submits.</p>
         <p id="filling-now-note" ref={fillingLine} className="fine" hidden={!filling}>{FILLING_NOW}</p>
@@ -197,8 +201,8 @@ function Settings({ act }) {
       <div className="group">
         <div className="eyebrow">Sounds</div>
         <div className="card">
-          <SwitchRow id="finish-sound" name="Sound when the quote is done" checked={switches.finishSound !== false} said={switches} onChange={flip('finishSound')} />
-          <SwitchRow id="turn-sound" name="Sound when it's your turn" title="When a fill needs you while you're in another app or tab" checked={switches.turnSound !== false} said={switches} onChange={flip('turnSound')} />
+          <SwitchRow id="finish-sound" name="Quote complete" checked={switches.finishSound !== false} said={switches} onChange={flip('finishSound')} />
+          <SwitchRow id="turn-sound" name="Your turn while away" checked={switches.turnSound !== false} said={switches} onChange={flip('turnSound')} />
         </div>
       </div>
 

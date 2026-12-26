@@ -1,16 +1,17 @@
 // @ts-check
 // The page view's single unified tabbed sheet (Model 2):
-// one header (page title or earlier-pages menu, summary line, i key, ? help),
-// one white sheet with three tabs (Needs, Worth a look, All + inline search),
+// one header (page title or earlier pages, summary line, i key, ? help),
+// one white sheet with three tabs (Needs, Review, All + inline search),
 // #live-root / #report / #past inside, and an integrated footer (Clear page marks + field count).
 // One part of the panel; sidepanel.js mounts it (mountFeed).
 
 /** @import { PanelState } from '../../types.js' */
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
+import { SectionLinks } from './section-links.jsx';
 import { panelStore } from './state-store.js';
 import { HelpLink } from './help-link.jsx';
 import { FEED } from './messages.js';
@@ -35,6 +36,7 @@ function AnswerKey({ open }) {
         <span className="tag you">{FEED.tagYou}</span>
         <span className="tag page">{FEED.tagPage}</span>
       </div>
+      <HelpLink topic="page" />
       <div className="key-line legend">
         <span className="key-title">{FEED.marksTitle}</span>
         <span><span className="mark filled" />{FEED.markFilled}</span>
@@ -77,10 +79,9 @@ function Feed({ act }) {
     unmark: false,
     age: null,
   };
+  const currentStep = useStore(panelStore, (s) => s.siteTrack?.find((step) => step.at?.startsWith('here'))?.name);
   const reportFor = useStore(panelStore, (/** @type {PanelState} */ s) => s.reportFor);
   const rowsDrawn = useStore(panelStore, (/** @type {PanelState} */ s) => s.rowsDrawn);
-  /** @type {import('react').RefObject<HTMLSelectElement | null>} */
-  const menu = useRef(null);
   /** @type {import('react').RefObject<HTMLDivElement | null>} */
   const reportRef = useRef(null);
   const [filterStop, setFilterStop] = useState(/** @type {string | null} */ (null));
@@ -90,11 +91,6 @@ function Feed({ act }) {
   const activeFilterStop = filterStop && FEED.filters.some((item) => item.filter === filterStop)
     ? filterStop
     : (FEED.filters.some((item) => item.filter === f.filter) ? f.filter : 'all');
-
-  // The menu shows the page shown as it changes, as the panel set it on each draw.
-  useLayoutEffect(() => {
-    if (menu.current) menu.current.value = f.pastKey ?? '';
-  });
 
   // Clear inline search whenever the tab or page report changes.
   useEffect(() => {
@@ -142,18 +138,14 @@ function Feed({ act }) {
       <div className="feed-head">
         <div className="feed-head-main">
           <div className="feed-title">
-            <h2 id="feed-title" className="eyebrow" hidden={pages.length > 0 && !f.report}>{f.title}</h2>
-            <select
-              id="page-menu"
-              ref={menu}
-              className="page-menu"
-              aria-label={FEED.pageMenuLabel}
-              hidden={!pages.length}
-              onChange={(e) => act?.showPast?.(e.target.value || null)}
-            >
-              {pages.length ? <option value="">{FEED.thisPage}</option> : null}
-              {pages.map((p) => <option key={p.key} value={p.key}>{p.title}</option>)}
-            </select>
+            <h2 id="feed-title" className="eyebrow" hidden={pages.length > 0 && !f.report}>
+              {f.report && counts && !pages.length && f.title === currentStep
+                ? <><span className="sr-only">{f.title} · </span>{filledCount} filled</>
+                : f.title}
+            </h2>
+            <SectionLinks id="page-menu" label={FEED.pageMenuLabel} current={f.pastKey ?? ''}
+              items={pages.length ? [{ key: '', text: FEED.thisPage }, ...pages.map((p) => ({ key: p.key, text: p.title }))] : []}
+              onPick={(key) => act?.showPast?.(key || null)} />
             <button
               type="button"
               id="key-btn"
@@ -167,10 +159,10 @@ function Feed({ act }) {
             >
               i
             </button>
-            <HelpLink topic="page" />
+            {f.keyOpen == null && <HelpLink topic="page" />}
           </div>
           {f.report && !past && counts ? (
-            <p className="feed-sub">
+            <p className="feed-sub sr-only">
               {filledCount ? `${filledCount} filled` : 'No new fills'} · {counts.all} fields
               {' \u00b7 '}
               {needsCount > 0
@@ -211,7 +203,6 @@ function Feed({ act }) {
                 onFocus={() => setFilterStop(filter)}
                 onClick={() => act?.setFilter?.(filter)}
               >
-                {filter === 'needs' && count > 0 ? <span className="group-dot amber" aria-hidden="true" /> : null}
                 {label} <span className="tab-cnt">{counts ? String(count) : ''}</span>
               </button>
             );
@@ -232,17 +223,6 @@ function Feed({ act }) {
         ) : null}
 
         <div id="past-head" className="past-head" hidden={!past}>
-          <button
-            type="button"
-            id="past-back"
-            className="link small"
-            onClick={() => {
-              act?.showPast?.(null);
-              menu.current?.focus();
-            }}
-          >
-            {FEED.pastBack}
-          </button>
           <span id="past-when" className="small muted">{f.pastWhen ?? ''}</span>
         </div>
 

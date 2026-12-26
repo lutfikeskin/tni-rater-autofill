@@ -5,8 +5,9 @@
 // each rater with no tab yet behind this one. Drawn from what renderBoard (coordinator.js) says
 // (state.board, rater-board.js). It says nothing aloud: a tab not in front stays quiet (#384).
 // One part of the panel; sidepanel.js mounts it (mountBoard).
+import { useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';
 
@@ -87,17 +88,28 @@ function RaterBoard({ act = {} }) {
   const board = useStore(panelStore, (s) => s.board ?? null);
   const preference = useStore(panelStore, (s) => s.boardOpen);
   const working = useStore(panelStore, (s) => s.view === 'check' || !!s.feed?.report || !!s.feed?.pastKey || s.dock?.phase === 'filling');
-  const open = preference ?? !working;
+  const context = board?.rows.some((r) => r.tabs.some((t) => t.front && t.step)) ? document.getElementById('carrier-switch') : null;
+  const open = preference ?? (!working && !context);
   const settings = useStore(panelStore, (s) => !!s.settingsOpen);
+  const list = useRef(/** @type {HTMLElement | null} */ (null));
+  useLayoutEffect(() => {
+    if (preference && context) list.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [preference, context]);
   if (!board || settings || !board.rows.length) return null;
-  const toggle = () => panelStore.setState({ boardOpen: !open });
+  const waiting = board.rows.flatMap((row) => row.tabs).filter((t) => !t.front && (t.left || t.ai)).length;
+  const toggle = (
+    <button type="button" id="rater-board-title" className="board-title" aria-expanded={open} aria-controls={open ? 'rater-board-rows' : undefined}
+      title={summarySaid(board.rows)} onClick={() => panelStore.setState({ boardOpen: !open })}>
+      <span>{context ? (open ? 'Close' : 'Raters') : open ? 'This client’s raters' : 'Raters'}</span>
+      {context && !open && waiting > 0 && <span className="step-count">{waiting}<span className="sr-only">{waiting === 1 ? ' other tab waiting' : ' other tabs waiting'}</span></span>}
+      {!context && !open && <span className="board-summary muted">{summarySaid(board.rows)}</span>}
+    </button>
+  );
   return (
-    <section id="rater-board" className="rater-board" aria-labelledby="rater-board-title">
+    <section ref={list} id="rater-board" className="rater-board" aria-labelledby={context ? 'board-label' : 'rater-board-title'} hidden={!!context && !open}>
       <div className="board-head">
-        <button type="button" id="rater-board-title" className="board-title" aria-expanded={open} aria-controls="rater-board-rows" onClick={toggle}>
-          <span>{open ? 'This client’s raters' : 'Raters'}</span>
-          {!open && <span className="board-summary muted">{summarySaid(board.rows)}</span>}
-        </button>
+        {context ? createPortal(toggle, context) : toggle}
+        {context && <span id="board-label" className="board-label">Raters</span>}
         <button type="button" id="open-all-raters" hidden={!open} className="ghost small" disabled={!board.toOpen.length}
           title={board.toOpen.length ? 'Opens each rater’s agent site in a tab behind this one. Signing in and starting the quote stay yours.' : 'Every rater has a tab for this client'}
           onClick={() => act.openAll?.()}>Open all raters</button>

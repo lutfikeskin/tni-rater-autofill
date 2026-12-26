@@ -12,7 +12,7 @@ function modeSaid(switches) {
   const pages = s.autoPages !== false ? SETTINGS.pagesAuto : SETTINGS.pagesManual;
   const next = s.autoAdvance === false ? SETTINGS.continueManual
     : s.checkBeforeContinue !== false ? SETTINGS.continueLook : SETTINGS.continueAuto;
-  return `${pages}; ${next}.`;
+  return `${pages}. ${next}.`;
 }
 
 export { modeSaid };

@@ -6,7 +6,7 @@ import { Feed, mountFeed } from '../../sidepanel/panel/feed-view.jsx';
 
 // The unified Model 2 single tabbed sheet (feed-view.jsx): one header (page title, earlier-page
 // menu, answer key button, help link, summary subtitle) above one white tabbed sheet with three
-// segment tabs (Needs | Worth a look | All), inline live search in All, the lists left to the panel
+// segment tabs (Needs | Review | All), inline live search in All, the lists left to the panel
 // (#live-root, #report, #past), and the integrated footer (#unmark + total field count).
 
 let state;
@@ -43,7 +43,7 @@ test('this page\'s unified sheet: title, summary, 3 segment tabs, key, Clear pag
   act(() => { state.feed = feed(); });
   expect([$(container, 'feed').hidden, $(container, 'feed-title').textContent, $(container, 'page-menu').hidden]).toEqual([false, 'Household Members', true]);
   expect(container.querySelector('.feed-sub').textContent).toBe('3 filled · 4 fields · 1 needs you');
-  expect(filters(container)).toEqual([['needs', 'Needs 1', 'true'], ['worth', 'Worth a look 2', 'false'], ['all', 'All 4', 'false']]);
+  expect(filters(container)).toEqual([['needs', 'Needs 1', 'true'], ['worth', 'Review 2', 'false'], ['all', 'All 4', 'false']]);
   expect([$(container, 'report').hidden, $(container, 'report').dataset.filter, $(container, 'past').hidden, $(container, 'past-head').hidden]).toEqual([false, 'needs', true, true]);
   expect([$(container, 'key-btn').hidden, $(container, 'key-btn').getAttribute('aria-expanded'), $(container, 'answer-key').hidden]).toEqual([false, 'false', true]);
   expect([$(container, 'unmark').hidden, $(container, 'unmark').textContent, $(container, 'feed-empty').hidden, $(container, 'report-age').hidden]).toEqual([false, 'Clear page marks', true, true]);
@@ -64,7 +64,7 @@ test('this page\'s unified sheet: title, summary, 3 segment tabs, key, Clear pag
   });
   expect([row.isConnected, live.isConnected, $(container, 'report').dataset.filter]).toEqual([true, true, 'worth']);
   expect(container.querySelector('.feed-sub').textContent).toBe('4 filled · 4 fields · all set');
-  expect(filters(container)[1]).toEqual(['worth', 'Worth a look 0', 'true']);
+  expect(filters(container)[1]).toEqual(['worth', 'Review 0', 'true']);
   expect([$(container, 'feed-empty').textContent, $(container, 'feed-empty').hidden, $(container, 'answer-key').hidden, $(container, 'key-btn').getAttribute('aria-expanded')])
     .toEqual(['Nothing flagged as worth a look on this page.', false, false, 'true']);
   expect([$(container, 'report-age').textContent, $(container, 'report-age').hidden]).toEqual(['From the fill at 3:05 PM. Fill again if the page changed.', false]);
@@ -86,22 +86,25 @@ test('an earlier page from the menu is shown in place of this one, said when, wi
   const pages = [{ key: '7|/application||Insured Info', title: 'Insured Info' }, { key: '7|/application||Drivers', title: 'Drivers' }];
   act(() => { state.feed = feed({ title: 'Answers', pages }); });
   const menu = $(container, 'page-menu');
-  expect([menu.hidden, [...menu.options].map((o) => [o.value, o.textContent]), menu.value]).toEqual([false,
-    [['', 'This page'], ['7|/application||Insured Info', 'Insured Info'], ['7|/application||Drivers', 'Drivers']], '']);
-  fireEvent.change(menu, { target: { value: '7|/application||Insured Info' } });
+  const buttons = [...menu.querySelectorAll('button')];
+  const current = () => menu.querySelector('[aria-current]').value;
+  expect([menu.hidden, buttons.map((o) => [o.value, o.textContent]), current()]).toEqual([false,
+    [['', 'Live'], ['7|/application||Insured Info', 'Insured Info'], ['7|/application||Drivers', 'Drivers']], '']);
+  buttons[0].focus();
+  fireEvent.keyDown(buttons[0], { key: 'ArrowRight' });
+  expect(document.activeElement).toBe(buttons[1]);
+  fireEvent.click(buttons[1]);
   expect(t.calls.at(-1)).toEqual(['showPast', '7|/application||Insured Info']);
   act(() => { state.feed = feed({ title: 'Answers', pages, pastKey: pages[0].key, pastWhen: 'Insured Info · filled 2:50 PM · view only', report: false, counts: null, unmark: false }); });
-  expect([menu.value, $(container, 'past').hidden, $(container, 'past-head').hidden, $(container, 'past-when').textContent, $(container, 'report').hidden]).toEqual([
+  expect([current(), $(container, 'past').hidden, $(container, 'past-head').hidden, $(container, 'past-when').textContent, $(container, 'report').hidden]).toEqual([
     '7|/application||Insured Info', false, false, 'Insured Info · filled 2:50 PM · view only', true]);
   expect([$(container, 'filters').hidden, $(container, 'unmark').hidden]).toEqual([true, true]);
   // The menu follows the panel, not only the agent's pick.
   act(() => { state.feed = { ...state.feed, pastKey: pages[1].key }; });
-  expect(menu.value).toBe('7|/application||Drivers');
-  fireEvent.click($(container, 'past-back'));
-  expect([t.calls.at(-1), document.activeElement]).toEqual([['showPast', null], menu]);
-  // "This page" picked: back too.
-  fireEvent.change(menu, { target: { value: '' } });
-  expect(t.calls.at(-1)).toEqual(['showPast', null]);
+  expect(current()).toBe('7|/application||Drivers');
+  buttons[0].focus();
+  fireEvent.click(buttons[0]);
+  expect([t.calls.at(-1), document.activeElement]).toEqual([['showPast', null], buttons[0]]);
 });
 
 test('while a fill goes in, and before a fill: no menu, filters or key; the empty list says so', () => {

@@ -16,8 +16,9 @@ Settings covers the view but isn't modal, so Tab leaves it as usual.
 
 ## How to get to it (user POV)
 
-- Open Settings with the gear, or client details with **All client details**, or the quote summary from the client strip.
-- Open **File** and choose **Clear**. Cancel should have focus. Escape closes the confirmation and another Escape collapses File.
+- Open Settings with the gear, or client details with **Client details**, or the quote summary from the client strip.
+- Open **File actions** (•••) and choose **Clear**. Cancel should have focus. Escape closes the confirmation and another Escape closes the file actions.
+- In Client details or Quote summary, use the section names directly. Arrow keys, Home and End move between them. Enter moves focus to the selected section.
 - Open **Report a problem**. Tab through its controls and press Escape. Check that focus returns to the report button.
 
 ## Driving it with the preview and the panel tests

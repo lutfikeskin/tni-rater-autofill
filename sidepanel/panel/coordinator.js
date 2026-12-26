@@ -1122,9 +1122,10 @@ function renderSite() {
   const page = pageOf(state.tab?.url);
   const progress = carrier ? quoteProgress(carrier, page, state.tabSteps.get(state.tab.id)) : null;
   $('site-step').hidden = !progress;
-  $('site-step').textContent = progress ? `${progress.name} page` : '';
+  $('site-step').textContent = progress?.name ?? '';
   $('site-count').hidden = !progress;
-  $('site-count').textContent = progress ? `Stage ${progress.index + 1} of ${progress.count}` : '';
+  $('site-count').textContent = progress ? `${progress.index + 1}/${progress.count}` : '';
+  $('site-count').title = progress ? `Stage ${progress.index + 1} of ${progress.count}` : '';
   const filledHere = reportShown() && !!state.reportFor.fields;
   $('site-track').hidden = !progress;
   // Its marks, drawn by site-view.jsx.
@@ -1133,7 +1134,7 @@ function renderSite() {
   })) : [];
   caption.textContent = [
     carrier ? (carrier.practice ? 'Practice page' : progress ? null : carrier.display?.product ?? null) : null,
-    carrier && state.tab?.background ? 'In background' : null,
+    carrier && state.tab?.background ? 'Background' : null,
   ].filter(Boolean).join(' · ');
   caption.hidden = !caption.textContent;
   // The carrier's logo (its `display`, carriers.js); the name, without one.

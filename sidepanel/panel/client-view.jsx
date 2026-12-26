@@ -135,7 +135,9 @@ function ClientHead({ act }) {
             <button type="button" id="open-pdf" className="ghost intake-btn" aria-label="Intake PDF" title="Show the intake PDF" hidden={!client?.pdf} tabIndex={activeTool === 'open-pdf' ? 0 : -1} onClick={() => act.pdf()}><span className="pdf-icon" aria-hidden="true">PDF</span><span className="tool-word" aria-hidden="true">Intake</span></button>
             <button type="button" id="quote-summary" className="ghost tool-btn" aria-label="Quote summary" title="Quote summary: every answer of this quote, with where it came from" tabIndex={activeTool === 'quote-summary' ? 0 : -1} onClick={() => act.summary()}><svg aria-hidden="true"><use href="#list" /></svg><span className="tool-word" aria-hidden="true">Summary</span></button>
             <button type="button" id="file-actions" ref={fileButton} aria-expanded={filesOpen} aria-controls="file-options"
-              tabIndex={activeTool === 'file-actions' ? 0 : -1} onClick={() => setFilesOpen(!filesOpen)}>File ▾</button>
+              tabIndex={activeTool === 'file-actions' ? 0 : -1} aria-label="File actions" title="File actions" onClick={() => setFilesOpen(!filesOpen)}>
+              <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1" /><circle cx="10" cy="10" r="1" /><circle cx="16" cy="10" r="1" /></svg>
+            </button>
           </div>
           <div id="file-options" role="group" aria-label="File actions" hidden={!filesOpen || !!ask}>
             <button type="button" id="replace" className="ghost tool-btn" aria-label="Change file" title="Change file: load another intake PDF" onClick={() => act.replace()}><svg aria-hidden="true"><use href="#file-in" /></svg><span className="tool-word" aria-hidden="true">Change file</span></button>

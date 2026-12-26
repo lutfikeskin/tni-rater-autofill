@@ -15,7 +15,7 @@ const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
 export const DOCK = {
   start: { eyebrow: 'Start', title: 'Add the client\u2019s intake PDF', sub: 'The panel checks it and fills the rater.' },
   // A page with intake checks not looked at yet, said in place of the dock's own line.
-  checksLeft: (open) => `${open} intake ${plural(open, 'item')} not looked at yet. You can still fill.`,
+  checksLeft: (open) => `${open} pending intake ${plural(open, 'check')}. You can still fill.`,
   preview: { eyebrow: 'Preview', title: 'Filling works only in the Chrome extension' },
   unreadable: { eyebrow: 'Next', title: 'The extension can\u2019t read this page', sub: 'Allow it on this site (toolbar icon or site access), then reload.' },
   // Its line names the raters the panel fills (ratersSaid, from the carriers' registry).
@@ -89,7 +89,7 @@ export const CONTINUE = {
     editedOnPage: 'You edited an answer on the page \u2014 click Continue yourself when ready.',
     continueHere: 'Then click Continue on this page yourself. Nothing is submitted or bound.',
     manual: 'Then click Continue yourself, and Fill this page on the next one.',
-    followUps: 'Then the panel continues to the next page.',
+    followUps: 'Continues after you answer.',
     fillAgain: 'Then Fill this page again to continue.',
   },
   filled: (filled) => `${filled} filled`,
@@ -136,16 +136,16 @@ export const CHECKS = {
   // An item's link to where the intake PDF shows it (`page`: its page, said).
   seeIntake: (page) => `See intake${page}`,
   // Focus mode (one open check at a time: canvas Check and CheckSerious) and the compact intake link.
-  eyebrow: (at, total) => `Check the intake \u00b7 ${at} of ${total}`,
+  eyebrow: (at, total) => `Check ${at} of ${total}`,
   serious: 'Serious',
   seriousAt: (at, total) => ` \u00b7 check ${at} of ${total}`,
   fallbackTitle: 'Check this answer',
   looksRight: 'Looks right',
   showDetails: 'Show details',
-  later: 'Check the rest later',
+  later: 'Review later',
   decideLater: 'Decide later and fill',
   seriousNote: 'You can fill now, but this answer affects the quote.',
-  seeAll: 'See all intake checks',
+  seeAll: 'All checks',
   oneAtATime: 'One check at a time',
   stepLeft: (open) => `${open} to check`,
   stepAll: 'Intake checks',
@@ -188,7 +188,7 @@ export const SOURCE = {
 // The canvas screen head (screen-view.jsx), where the dock's own words don't fit a 26px page title:
 // Home's title and lead, and Filling's steady answer count in place of the flickering per-field line.
 export const SCREEN = {
-  start: { eyebrow: '', title: 'Start a quote', sub: 'Drop the client\u2019s intake PDF. The panel checks it and fills the rater.' },
+  start: { eyebrow: '', title: 'Start a quote', sub: 'Start from a completed TNI application.' },
   filling: {
     eyebrow: 'Filling',
     starting: 'Filling this page',
@@ -205,18 +205,18 @@ export const SCREEN = {
 
 // Settings' one-line "How it runs" (settings-summary.js modeSaid, canvas 21), from the Filling switches.
 export const SETTINGS = {
-  pagesAuto: 'Pages fill when they open',
-  pagesManual: 'You start each page with Fill this page',
-  continueManual: 'you click Continue yourself',
-  continueLook: 'it waits for your Looks right, continue',
-  continueAuto: 'it continues by itself once nothing is left for you',
+  pagesAuto: 'Pages fill on open',
+  pagesManual: 'You start each fill',
+  continueManual: 'You click Continue',
+  continueLook: 'You review before continuing',
+  continueAuto: 'Continues when clear',
 };
 
 // NeedRow words (report-view.jsx): the VinHold link to client details, and Mark done's visible
 // explanation (never calling it answered).
 export const NEEDS = {
   vinFix: 'Correct it in client details',
-  markDoneNote: 'Keeps the page as it is and stops waiting. You can undo this.',
+  markDoneNote: 'Stops waiting without changing the page. Undo available.',
   markActionNote: 'Mark done stops waiting on this step for this quote.',
 };
 
@@ -225,18 +225,17 @@ export const FEED = {
   defaultTitle: 'Answers on this page',
   filters: [
     { filter: 'needs', label: 'Needs' },
-    { filter: 'worth', label: 'Worth a look' },
+    { filter: 'worth', label: 'Review' },
     { filter: 'all', label: 'All' },
   ],
-  pageMenuLabel: 'Show the answers of',
-  thisPage: 'This page',
+  pageMenuLabel: 'Page history',
+  thisPage: 'Live',
   keyLabel: 'What the tags and marks mean',
   filtersLabel: 'Show answers',
   searchLabel: 'Filter answers on this page',
   searchPlaceholder: (n) => `Filter ${n} ${plural(n, 'field')} on this page\u2026`,
   totalFields: (n) => `${n} ${plural(n, 'field')} total`,
   emptySearch: 'No matching fields on this page.',
-  pastBack: '\u2039 This page',
   clearMarks: 'Clear page marks',
   tagsTitle: 'Tags:',
   tagsIntake: 'none = from the intake',

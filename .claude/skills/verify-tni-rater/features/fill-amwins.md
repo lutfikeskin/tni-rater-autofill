@@ -16,7 +16,7 @@ Submit is never clicked.
 - `amwins-hold`: the cleared second-driver marital status holds Save & Continue until the agent answers.
 - `amwins-agent`: the agent's trusted answer (`DIVORCED`, chosen with keys) survives reloads and the next fill.
 - `amwins-prev`: after the agent goes back a step, the panel leaves them there, with no second Save & Continue.
-- `amwins-earlier`: an earlier step opened from the page menu shows read-only.
+- `amwins-earlier`: an earlier step selected directly in page history shows read-only.
 - `amwins-summary`: the quote summary lists every step read-only, and Save summary writes one HTML file. The carrier page doesn't change.
 - `amwins-popout`: the panel moves to its own window, follows and fills the quote tab, and returns with Back to the side panel. Only one copy fills at a time.
 - `amwins-no-submit`: the declaration stays unticked and Submit unpressed.

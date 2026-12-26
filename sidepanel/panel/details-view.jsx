@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
+import { SectionLinks } from './section-links.jsx';
 import { panelStore } from './state-store.js';
 import { HelpLink } from './help-link.jsx';
 
@@ -91,17 +92,18 @@ function Details({ act }) {
           <button type="button" id="details-edited" className="link small subtle" aria-pressed={!!details?.editedOnly} hidden={!details?.edited}
             onClick={() => details?.editedToggle()}>{details?.edited ?? ''}</button>
         </div>
+        {details?.sections?.length > 1 && !details.query && (
+          <SectionLinks id="detail-links" label="Intake sections"
+            items={details.sections.map((section) => ({ key: section.id, text: section.title }))}
+            onPick={(id) => {
+              const section = [...document.querySelectorAll('#sections details')].find((el) => el.getAttribute('data-id') === id);
+              if (!(section instanceof HTMLDetailsElement)) return;
+              section.open = true;
+              section.querySelector('summary')?.focus({ preventScroll: true });
+              section.scrollIntoView?.({ block: 'start' });
+            }} />
+        )}
         <div id="sections" className="drawer-body">
-          {details?.sections?.length > 1 && !details.query && <select className="details-jump" aria-label="Jump to intake section" value="" onChange={(e) => {
-            const section = document.getElementById('sections')?.querySelectorAll('details')[Number(e.currentTarget.value)];
-            if (!section) return;
-            section.open = true;
-            section.querySelector('summary')?.focus();
-            section.scrollIntoView({ block: 'start' });
-          }}>
-            <option value="" disabled>Jump to section…</option>
-            {details.sections.map((section, i) => <option key={section.id} value={i}>{section.title}</option>)}
-          </select>}
           {details?.nothing ? <p className="feed-empty">{details.nothing}</p> : null}
           {(details?.sections ?? []).map((section) => <Section key={section.id} section={section} fold={details.fold} />)}
         </div>

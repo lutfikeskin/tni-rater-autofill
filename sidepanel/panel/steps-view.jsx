@@ -46,13 +46,14 @@ function Steps({ act }) {
         aria-selected={onCheck ? 'true' : 'false'} tabIndex={stopId === 'step-check' ? 0 : -1}
         onKeyDown={onKeyDown} onBlur={onBlur} onFocus={() => setFocusedId('step-check')} onClick={() => act.check()}>
         <span className="step-label">{CHECKS.stepAll}</span>
-        <span id="check-summary" className="step-note">{open > 0 ? CHECKS.stepLeft(open) : (c.note ?? '')}</span>
+        {open > 0 && <span className="step-count" aria-hidden="true">{open}</span>}
+        <span id="check-summary" className="step-note sr-only">{open > 0 ? CHECKS.stepLeft(open) : (c.note ?? '')}</span>
       </button>
       <button type="button" id="step-fill" className="step" role="tab" aria-controls="page-view" data-state={f.tone}
-        aria-selected={onCheck ? 'false' : 'true'} tabIndex={stopId === 'step-fill' ? 0 : -1}
+        title={f.note || undefined} aria-selected={onCheck ? 'false' : 'true'} tabIndex={stopId === 'step-fill' ? 0 : -1}
         onKeyDown={onKeyDown} onBlur={onBlur} onFocus={() => setFocusedId('step-fill')} onClick={() => act[f.review ? 'confirm' : 'fill']()}>
         <span className="step-label">{CHECKS.stepBack}</span>
-        <span id="fill-summary" className="step-note">{f.note ?? ''}</span>
+        <span id="fill-summary" className={`step-note${onCheck && f.tone === 'warn' ? '' : ' sr-only'}`}>{f.note ?? ''}</span>
       </button>
     </>
   );
@@ -121,6 +122,8 @@ function Dock({ act }) {
     return () => mo.disconnect();
   }, []);
   const inHead = headOn && !headOut;
+  const review = d?.phase === 'check' && d.tone === 'good';
+  const shortRefill = d?.phase === 'needs' && d.alt === 'fill-again';
   // Focus that went anywhere outside the dock (the agent's, after the browser dropped it from Stop
   // once pressed) is no longer the dock's (review of #390).
   useEffect(() => {
@@ -145,7 +148,7 @@ function Dock({ act }) {
       <div className="dock-body">
         <div className="dock-text">
           <span id="dock-eyebrow" className={`dock-eyebrow${inHead ? ' sr-only' : ''}`} aria-hidden={headOn ? 'true' : undefined} data-tone={d?.tone ?? ''}>{d?.eyebrow ?? ''}</span>
-          <span id="dock-title" className={`dock-title${inHead ? ' sr-only' : ''}`} aria-hidden={headOn ? 'true' : undefined}>{d?.title}</span>
+          <span id="dock-title" className={`dock-title${inHead || review ? ' sr-only' : ''}`} aria-hidden={headOn ? 'true' : undefined}>{d?.title}</span>
           <span id="dock-sub" className="dock-sub" hidden={!d?.sub || inHead} aria-hidden={headOn && headOut ? 'true' : undefined}>{d?.sub ?? ''}</span>
           {/* Automatic filling paused on this tab (renderDock's `paused`). */}
           <span id="dock-paused" ref={pausedLine} className="dock-paused" hidden={!d?.paused}>{d?.paused ?? ''}</span>
@@ -161,7 +164,7 @@ function Dock({ act }) {
             disabled={shown && (!!d.disabled || held)} why={held ? BUSY : ''} go={id === 'fill' ? d?.go ?? '' : undefined}
             onClick={(button) => act[does](id === 'fill' ? d?.go ?? '' : button)} />;
         })}
-        <button type="button" id="dock-alt" className="link small dock-alt" hidden={!d?.alt} disabled={!!d?.busy} title={d?.busy ? BUSY : undefined} data-go={d?.alt ?? ''} onClick={() => act.alt(d?.alt ?? '')}>{d?.altLabel ?? ''}</button>
+        <button type="button" id="dock-alt" className="link small dock-alt" hidden={!d?.alt} disabled={!!d?.busy} title={d?.busy ? BUSY : shortRefill ? d.altLabel : undefined} data-go={d?.alt ?? ''} onClick={() => act.alt(d?.alt ?? '')}>{shortRefill ? 'Refill' : d?.altLabel ?? ''}</button>
       </div>
     </div>
   );

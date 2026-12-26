@@ -8,6 +8,7 @@ import { useRef } from 'react';
 import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
+import { SectionLinks } from './section-links.jsx';
 import { panelStore } from './state-store.js';
 import { useAnnounce } from './announce.js';
 
@@ -33,11 +34,11 @@ function Carrier({ carrier, index }) {
     <section className="summary-carrier" aria-label={carrier.name}>
       <h3 className="summary-h">{carrier.name}{carrier.practice && !/\(practice\)/i.test(carrier.name) ? ' (practice page)' : ''}</h3>
       {carrier.pages.map((page, n) => (
-        <details key={n} id={`summary-page-${index}-${n}`} className="summary-page" open>
-          <summary>
+        <section key={n} id={`summary-page-${index}-${n}`} className="summary-page">
+          <h4>
             <span className="title">{page.title}</span>
             <span className="summary-counts small muted">{page.counts.map((c) => `${c.sourceSaid} ${c.n}`).join(' · ')}</span>
-          </summary>
+          </h4>
           {page.said ? <p className="small summary-said">{page.said}</p> : null}
           <ul className="summary-rows">
             {page.rows.map((r, i) => (
@@ -49,36 +50,33 @@ function Carrier({ carrier, index }) {
               </li>
             ))}
           </ul>
-        </details>
+        </section>
       ))}
     </section>
   );
 }
 
 function SummaryJump({ summary }) {
-  const targets = [];
-  if (summary.overrides.length) targets.push(['summary-overrides-title', 'Your overrides']);
+  const pages = [];
+  const needs = [];
   summary.carriers.forEach((carrier, c) => carrier.pages.forEach((page, p) => {
-    const title = `${carrier.name} · ${page.title}`;
-    targets.push([`summary-page-${c}-${p}`, title]);
+    const text = summary.carriers.length > 1 ? `${carrier.name} · ${page.title}` : page.title;
+    pages.push({ key: `summary-page-${c}-${p}`, text });
     page.rows.forEach((row, r) => {
-      if (['open', 'pending'].includes(row.source)) targets.push([`summary-item-${c}-${p}-${r}`, `Needs attention · ${title} · ${row.label}`]);
+      if (['open', 'pending'].includes(row.source)) {
+        const label = `Open ${needs.length + 1}`;
+        needs.push({ key: `summary-item-${c}-${p}-${r}`, text: label, title: `${label} · ${text} · ${row.label}` });
+      }
     });
   }));
-  if (!targets.length) return null;
-  return <details className="summary-jump">
-    <summary>Jump to a step or open question</summary>
-    {targets.map(([id, label]) => <button type="button" className="link" key={id} onClick={(e) => {
-      const target = document.getElementById(id);
-      if (!target) return;
-      e.currentTarget.closest('details').open = false;
-      const page = target.closest('details');
-      if (page) page.open = true;
-      target.tabIndex = -1;
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: 'start' });
-    }}>{label}</button>)}
-  </details>;
+  const edits = summary.overrides.length ? [{ key: 'summary-overrides-title', text: 'Edits' }] : [];
+  return <SectionLinks id="summary-links" label="Quote sections" items={[...needs, ...edits, ...pages]} onPick={(id) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'start' });
+  }} />;
 }
 
 // The sheet's scrim and panel (#summary-view shows or hides it: showScreen). `act`: close, save.
@@ -95,7 +93,7 @@ function Summary({ act }) {
         <div className="sheet-head">
           <div className="grow">
             <h2 id="summary-title">Quote summary</h2>
-            <p id="summary-sub" className="sheet-sub">{s ? `${s.client.name} · ${s.answers} answer${s.answers === 1 ? '' : 's'} in · ${s.open} left for you · read only` : ''}</p>
+            <p id="summary-sub" className="sheet-sub">{s ? `${s.client.name} · ${s.answers} answer${s.answers === 1 ? '' : 's'} · ${s.open} open` : ''}</p>
           </div>
           <button type="button" id="summary-close" className="icon-btn" aria-label="Close the quote summary" onClick={() => act.close()}><svg aria-hidden="true"><use href="#close" /></svg></button>
         </div>

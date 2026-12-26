@@ -7373,7 +7373,7 @@ test('Continue\'s word offers Fill this page again wherever it may tell the agen
   ui['auto-advance'].checked = true;
   // With follow-ups on, the panel continues by itself; the alternative stays.
   ui['auto-followups'].checked = true;
-  assert.equal(said({ left: 1 }).sub, 'Then the panel continues to the next page.');
+  assert.equal(said({ left: 1 }).sub, 'Continues after you answer.');
   assert.equal(said({ waiting: 1 }).alt, 'fill-again');
 });
 
@@ -8959,12 +8959,12 @@ test('on a stop step the panel offers no fill; on the other steps it names the s
   assert.deepEqual([stoppedDock.phase, stoppedDock.button, stoppedDock.alt], ['yours', undefined, undefined]);
   assert.deepEqual([stoppedDock.title, stoppedDock.sub], ['Finish MVR & CLUE yourself', 'Nothing on this step is filled or clicked.']);
   const stopped = siteHarness(geico, 'MVR & CLUE');
-  assert.deepEqual([stopped['site-step'].textContent, stopped['site-count'].textContent], ['MVR & CLUE page', 'Stage 8 of 9']);
+  assert.deepEqual([stopped['site-step'].textContent, stopped['site-count'].textContent], ['MVR & CLUE', '8/9']);
   const vehiclesDock = dock('Vehicles');
   assert.deepEqual([vehiclesDock.phase, vehiclesDock.button, vehiclesDock.label, vehiclesDock.title], ['ready', 'fill', 'Fill this page', 'Fill the Vehicles page']);
   assert.equal(vehiclesDock.sub, 'Nothing is submitted. Review, then click Next yourself.');
   const vehicles = siteHarness(geico, 'Vehicles');
-  assert.deepEqual([vehicles['site-step'].textContent, vehicles['site-count'].textContent], ['Vehicles page', 'Stage 3 of 9']);
+  assert.deepEqual([vehicles['site-step'].textContent, vehicles['site-count'].textContent], ['Vehicles', '3/9']);
   // Audit 2026-11-07, UX-04: "Step n of m" in the header beside the start dock's "Step 1 of 3" (the
   // panel's own steps): the header says the quote's stage (several pages may share one: review of #454), the start dock no step number.
   const start = dockHarness({ carrier: geico });
@@ -12351,7 +12351,7 @@ test('Sound when the quote is done is a Filling switch, on by default, kept on t
   // Settings draws it among the Filling switches (settings-view.jsx; Vitest checks its row), on until
   // the saved settings say otherwise.
   const view = fs.readFileSync(new URL('../sidepanel/panel/settings-view.jsx', import.meta.url), 'utf8');
-  assert.match(view, /<SwitchRow id="finish-sound" name="Sound when the quote is done" checked=\{switches\.finishSound !== false\} said=\{switches\} onChange=\{flip\('finishSound'\)\} \/>/);
+  assert.match(view, /<SwitchRow id="finish-sound" name="Quote complete" checked=\{switches\.finishSound !== false\} said=\{switches\} onChange=\{flip\('finishSound'\)\} \/>/);
   assert.match(SIDEPANEL, /switches: \{ autoPages: true, autoFollowUps: true, autoAdvance: true, checkBeforeContinue: true, overwrite: false, finishSound: true, turnSound: true \},/, 'on by default');
   const t = settingsActsHarness();
   await t.acts.switch('finishSound', false);

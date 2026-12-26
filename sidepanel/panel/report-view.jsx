@@ -48,8 +48,9 @@ function Choices({ subject, options: all, pressed = null, aiPick = null, onPick 
     if (listed && select.current) select.current.value = pressed != null && options.includes(pressed) ? pressed : '';
   }, [listed, options, pressed]);
   if (!listed) {
+    const compact = !aiPick && options.length > 1 && options.every((o) => choiceSaid(o).length <= 12);
     return (
-      <div className="opts" role="group" aria-label={subject ? `Answers for ${subject}` : "Answers"}>
+      <div className="opts" data-compact={compact || undefined} role="group" aria-label={subject ? `Answers for ${subject}` : "Answers"}>
         {options.map((o) => (
           <button key={o} type="button" className={o === aiPick ? 'opt-btn ai-pick' : 'opt-btn'} aria-pressed={o === pressed} data-choice={o}
             onClick={(e) => onPick(o, e.currentTarget)}>
@@ -71,17 +72,14 @@ function Choices({ subject, options: all, pressed = null, aiPick = null, onPick 
   );
 }
 
-// The row's head: collapsed 1-line Label | Value + chevron; expanded Label above Value + tag + chevron.
+// The whole row toggles the answer details.
 function Head({ rec, head, act, bodyId, tagOverride = undefined, children }) {
   const tag = tagOverride !== undefined ? tagOverride : head.tag;
   return (
     <button type="button" className="row-head" aria-expanded={!!rec.open} aria-controls={bodyId} onClick={() => act.toggleRow(rec)}>
       <span className="row-icon" aria-hidden="true">{head.icon}</span>
       {children}
-      <span className="row-right">
-        {tag ? <Tag tag={tag} /> : null}
-        <span className="row-chev" aria-hidden="true">{rec.open ? '\u25be' : '\u25b8'}</span>
-      </span>
+      {tag && <span className="row-right"><Tag tag={tag} /></span>}
     </button>
   );
 }
