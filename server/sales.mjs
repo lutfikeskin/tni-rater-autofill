@@ -17,7 +17,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * One quote and the deal holding its intake PDF (deal null: none found), as the warehouse says.
- * @typedef {{quote: string, startedAt: string, agent: string|null, deal: number|null, stage: string|null, open: boolean|null, clientBefore: boolean, soldAt: string|null, daysToSale: number|null, sold60: boolean|null}} SalesRow
+ * @typedef {{quote: string, startedAt: string, agent: string|null, deal: number|null, stage: string|null, open: boolean|null, clientBefore: boolean|null, soldAt: string|null, daysToSale: number|null, sold60: boolean|null}} SalesRow
  * @typedef {{builtAt: string, pulledAt: string, since: string, receivedAt: string, rows: SalesRow[]}} SalesPush
  */
 
@@ -37,7 +37,7 @@ const ROW = {
   deal: (v) => v === null || intIn(v, 1, 2 ** 31 - 1),
   stage: (v) => v === null || (typeof v === 'string' && v.length <= 80 && ![...v].some((c) => c.charCodeAt(0) < 32)),
   open: boolOrNull,
-  clientBefore: (v) => typeof v === 'boolean',
+  clientBefore: boolOrNull,
   soldAt: isoOrNull,
   daysToSale: (v) => v === null || intIn(v, 0, 3650),
   sold60: boolOrNull,
@@ -94,7 +94,7 @@ const median = (/** @type {number[]} */ xs) => {
 export function summarizeSales(push) {
   const quotes = new Set(push.rows.map((r) => r.quote));
   const matched = new Set(push.rows.filter((r) => r.deal !== null).map((r) => r.quote));
-  /** @type {Map<number, {deal: number, agent: string|null, firstQuote: string, quotes: Set<string>, stage: string|null, open: boolean|null, clientBefore: boolean, soldAt: string|null, daysToSale: number|null, sold60: boolean|null}>} */
+  /** @type {Map<number, {deal: number, agent: string|null, firstQuote: string, quotes: Set<string>, stage: string|null, open: boolean|null, clientBefore: boolean|null, soldAt: string|null, daysToSale: number|null, sold60: boolean|null}>} */
   const deals = new Map();
   for (const r of [...push.rows].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
     if (r.deal === null) continue;

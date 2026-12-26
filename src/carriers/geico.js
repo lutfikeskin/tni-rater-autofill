@@ -59,7 +59,7 @@ import { phoneNote } from '../answers/contact.js';
 import { isLongHaul, parseRadius, cdlStandard, cdlAnswer, ntlNoDotFilings, ntlUndecided, ntlDotFilingsHold, ntlHeld as held, ntlHoldOr as holdOr, insurerTenure, tenureBand } from '../normalize.js';
 import { vinUnreadable } from '../shared/parse.js';
 import { streetLine, streetMatchTokens, streetParts, unitParts, zip5, zipNote } from '../shared/address.js';
-import { otherNotes, noPriorInsurance, noProofOfPrior, priorPolicyExpired, companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, untypedCarrierPolicy, priorInsuranceAssumed, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, haulsGeneralFreight, haulsCarParts, carPartsMixed, carPartsMixedNote, CARS } from '../util.js';
+import { otherNotes, noPriorInsurance, noProofOfPrior, currentNoPopAuto, priorExpirationCurrent, priorPolicyExpired, companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, untypedCarrierPolicy, priorInsuranceAssumed, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, haulsGeneralFreight, haulsCarParts, carPartsMixed, carPartsMixedNote, CARS } from '../util.js';
 import { glRequested, glAnswer, GL_OIL_GAS, interchangeRequested, interchangeUnrequested, INTERCHANGE_TRAILERS, interchangeLimitPick, interchangeLimitNote, interchangeLimitRaised,
   interchangeLimitSource, interchangeTrailerType, interchangeTypeSaid } from '../util.js';
 
@@ -676,17 +676,15 @@ const startNote = (r) => (startBucket(r.applicant.yearsInBusiness) != null || ye
 // derived.
 const AUTO = /^(commercial|personal)\s+auto$/i;
 const datedAuto = (r) => { const p = prior(r); return !!p && !noProofOfPrior(p) && AUTO.test(String(p.type ?? '').trim()) && DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p); };
-const noPopWithExp = (r) => { const p = prior(r); return noProofOfPrior(p) && DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p); };
+const noPopWithExp = (r) => noProofOfPrior(prior(r)) && priorExpirationCurrent(r, prior(r));
 const currentAuto = (r) => {
   const p = prior(r);
   if (!p) return null;
-  // "NO POP" (no proof of prior) does not rule out personal or commercial auto insurance (TNI, 2026-11-25, W49-04).
-  if (noProofOfPrior(p)) return null;
   if (noPriorInsurance(p)) return 'No';
-  return datedAuto(r) || priorInsuranceAssumed(r) ? 'Yes' : null;
+  return datedAuto(r) || priorInsuranceAssumed(r) || currentNoPopAuto(r) ? 'Yes' : null;
 };
-const currentAutoSource = (r) => (noProofOfPrior(prior(r)) ? 'fact'
-  : currentAuto(r) === 'Yes' && !datedAuto(r) ? 'standard' : 'derived');
+const currentAutoSource = (r) => (currentAuto(r) === 'Yes' && !datedAuto(r) ? 'standard'
+  : noProofOfPrior(prior(r)) ? 'fact' : 'derived');
 // "How many employees does the customer's business have…?" TNI (2026-10-21): the intake's drivers
 // other than the owner(s), as GEICO's band. No drivers on the intake is the agent's.
 const employees = (r) => {
@@ -724,7 +722,7 @@ const currentAutoNote = (r) => (currentAuto(r) != null ? null
 const yearsNote = (r) => (yearsWithInsurer(r) ? null
   : currentAuto(r) === 'Yes' || noPopWithExp(r) ? `The intake's notes give the time with the current insurer (${quote(longerTenure(r)?.line, 80)}), and more than one of GEICO's bands could fit it: pick it yourself.`
     : noProofOfPrior(prior(r)) && priorPolicyExpired(r, prior(r)) ? 'The intake\'s current policy has expired: answer it yourself.'
-      : noProofOfPrior(prior(r)) ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior) with no expiration date: answer how long they have been with their insurer yourself.`
+      : noProofOfPrior(prior(r)) ? `The intake's current insurance says ${quote(prior(r).carrier, 30)} (no proof of prior) with no expiration date we can use. Confirm how long they have been with their insurer.`
         : currentAutoNote(r) ?? 'The intake shows no current auto policy: answer it yourself.');
 // The current bodily injury limits, from the intake's limit, when there is a current auto policy
 // or "NO POP" (if the agent answers Yes to currently insured, proceed as if POP exists; TNI, 2026-12-08):

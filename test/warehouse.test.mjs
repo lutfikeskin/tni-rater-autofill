@@ -113,7 +113,7 @@ test('warehouseRows counts quotes as the reviews do, with the last profile and t
 
   assert.deepEqual(rows.quote_vehicles.map((v) => [v.kind, v.n, v.type, v.year]), [['vehicle', 1, 'Semi Truck', 2019], ['vehicle', 2, 'Pickup Truck', 2021], ['trailer', 1, 'Dry Van', 2018]]);
   assert.deepEqual(rows.quote_drivers, [{ session: 'client', n: 1, age: 41, license_state: 'TX', cdl: true, cdl_year: 2010, excluded: false, marital_status: 'Married', gender: null }]);
-  assert.deepEqual(rows.quote_prior_insurance, [{ session: 'client', n: 1, type: 'Auto liability', insurer: 'Acme Mutual', policy_limit: '$750,000', expires: '2026-12' }]);
+  assert.deepEqual(rows.quote_prior_insurance, [{ session: 'client', n: 1, type: 'Auto liability', insurer: 'Acme Mutual', policy_limit: '$750,000', expires: '2026-12', has_coverage: true }]);
 
   const carriers = Object.fromEntries(rows.quote_carriers.map((q) => [q.session, q]));
   assert.equal(carriers.client.outcome, 'done');
@@ -236,6 +236,22 @@ test('a backfilled deal without stage history cannot supply a negative outcome e
   assert.deepEqual(rows, [{ session: 'pending', sold_after_quote: null, sold_within_60_days: null, is_pure_net_new_ca: false }]);
 });
 
+test('pending history preserves earlier wins and leaves client status unknown until a negative is supported', async (t) => {
+  const sessions = ['complete', 'empty', 'later', 'prior'];
+  const rows = await features(t, Object.fromEntries(sessions.map((s) => [s, {}])),
+    'client_before, sold_after_quote, is_pure_net_new_ca', {
+      deals: sessions.map((session, deal_id) => ({ deal_id, product: 'Commercial Auto', is_aor: false, history_pending: session !== 'complete' })),
+      quote_deals: sessions.map((session, deal_id) => ({ session, deal_id })),
+      deal_stages: [
+        { move_id: 1, deal_id: 2, stage: 'WON', stage_semantics: 'success', moved_at: '2026-11-03T00:00:00Z' },
+        { move_id: 2, deal_id: 3, stage: 'WON', stage_semantics: 'success', moved_at: '2026-10-03T00:00:00Z' },
+      ],
+    });
+  assert.deepEqual(rows.map((r) => [r.session, r.client_before, r.sold_after_quote, r.is_pure_net_new_ca]), [
+    ['complete', false, false, true], ['empty', null, null, false], ['later', null, true, false], ['prior', true, null, false],
+  ]);
+});
+
 test('Sold AOR by id or label overrides a missing or false flag, and unknown flags stay unknown', async (t) => {
   const stages = {
     byId: { stage: 'EXECUTING', is_aor: false }, byName: { stage_name: 'Sold AOR', is_aor: false },
@@ -261,6 +277,36 @@ test('prior coverage distinguishes NO POP, no answer, explicit none and a dated 
   assert.deepEqual(rows.map((r) => [r.session, r.has_prior_insurance, r.earliest_prior_expiry]), [
     ['dated', true, '2026-12'], ['missing', null, null], ['noPop', null, null], ['none', false, null],
   ]);
+});
+
+test('NO POP needs the rest of the same policy to count toward prior coverage and earliest expiry', async (t) => {
+  const complete = { type: 'Commercial Auto', carrier: 'NO POP', limit: '$1M CSL', expires: '2026-12' };
+  const partial = { carrier: 'No P.O.P.', expires: '2026-11' };
+  const rows = await features(t, {
+    complete: { priorInsurance: [complete] },
+    dateOnly: { priorInsurance: [{ carrier: 'NO POP', expires: '2026-12' }] },
+    missingLimit: { priorInsurance: [{ ...complete, limit: null }] },
+    mixed: { priorInsurance: [partial, { carrier: 'Other insurer', expires: '2027-01' }] },
+    nonAuto: { priorInsurance: [{ ...complete, type: 'Cargo' }] },
+    personal: { priorInsurance: [{ ...complete, type: 'Personal Auto', carrier: 'No proof of prior' }] },
+  }, 'has_prior_insurance, earliest_prior_expiry');
+  assert.deepEqual(rows.map((r) => [r.session, r.has_prior_insurance, r.earliest_prior_expiry]), [
+    ['complete', true, '2026-12'], ['dateOnly', null, null], ['missingLimit', null, null],
+    ['mixed', true, '2027-01'], ['nonAuto', null, null], ['personal', true, '2026-12'],
+  ]);
+});
+
+test('radius bands follow the intake parser for text, unresolved ranges and corrected miles', async (t) => {
+  const cases = {
+    anywhere: { radius: 'Anywhere' }, area: { radius: '48 contiguous states' }, distance: { radius: 'Long distance' },
+    road: { radius: 'Over the road' }, range: { radius: 'OTR 100–500 miles' }, unit: { radius: 'OTR 250 km' },
+    corrected: { radius: 'OTR', radiusMiles: 350 }, numeric: { radius: 'Anywhere within 80 miles' },
+  };
+  const rows = await features(t, Object.fromEntries(Object.entries(cases).map(([k, operations]) => [k, { operations }])), 'radius_band');
+  assert.deepEqual(Object.fromEntries(rows.map((r) => [r.session, r.radius_band])), {
+    anywhere: 'long_haul', area: 'long_haul', distance: 'long_haul', road: 'long_haul',
+    range: null, unit: null, corrected: 'regional', numeric: 'local',
+  });
 });
 
 test('long-haul words and geography apply only without mileage', async (t) => {
@@ -307,6 +353,27 @@ const docSql = (heading) => {
   return [...section.matchAll(/```sql\n([\s\S]*?)```/g)].map((m) => m[1]);
 };
 
+test('the documented historical sales query keeps a genuine sale and excludes its rescue and phantom renewal', async (t) => {
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'history.duckdb');
+  await writeWarehouse(file, {
+    deals: [
+      { deal_id: 1, stage: '21', is_aor: false },
+      { deal_id: 2, stage: 'WON', is_aor: false, policy_type: 'Renewal', expired_policy_deal_id: 1 },
+      { deal_id: 3, stage: 'WON', is_aor: false },
+      { deal_id: 4, stage: 'EXECUTING', is_aor: false },
+    ],
+    deal_stages: [[1, 'WON'], [1, '21'], [1, 'WON'], [2, 'WON'], [3, '21'], [3, 'WON'], [4, 'WON']].map(([deal_id, stage], i) => ({
+      move_id: i + 1, deal_id, stage, stage_semantics: stage === 'WON' ? 'success' : 'process', moved_at: `2026-10-0${i + 1}T00:00:00Z`,
+    })),
+  });
+  const sql = docSql('Sales').find((s) => /FROM v_deals_clean/i.test(s));
+  assert.ok(sql, 'the Sales guide gives an executable historical wins query');
+  const wins = await query(file, sql);
+  assert.deepEqual(wins.map((r) => r.deal_id), [1]);
+});
+
 test("every query in the document's Example SQL runs on the warehouse, and the coverage map's proposed tables fit it", async () => {
   const dir = tmp();
   const file = path.join(dir, 'w.duckdb');
@@ -319,7 +386,7 @@ test("every query in the document's Example SQL runs on the warehouse, and the c
   }
   // The Sales section's queries run too, on empty sales tables.
   const sales = docSql('Sales');
-  assert.equal(sales.length, 2);
+  assert.equal(sales.length, 3);
   for (const sql of sales) await assert.doesNotReject(query(file, sql), sql);
   // Test runs are left out.
   const months = await query(file, examples[0]);

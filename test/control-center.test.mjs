@@ -186,6 +186,23 @@ test('sales 60-day rate counts only quotes whose full 60 days have passed (no re
   assert.deepEqual(v.results.bitrixSold.rows.map((/** @type {any} */ x) => [x.sold, x.quoted_by_tool]), [[1, 1], [1, 1]]);
 });
 
+test('pending deal history stays unknown in the quote lookup and out of new-client sales rates', async (t) => {
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'pending.duckdb');
+  const events = history().filter((e) => e.session === 'q-a1');
+  await writeWarehouse(file, {
+    ...warehouseRows(events), events: eventRows(events),
+    deals: [{ deal_id: 7, history_pending: true }],
+    quote_deals: [{ session: 'q-a1', deal_id: 7 }],
+    build_info: [{ bitrix_pulled_at: '2027-02-01T00:00:00Z' }],
+  });
+  const [sale] = (await quoteRecord(file, 'q-a1')).sales;
+  assert.deepEqual([sale.history_pending, sale.client_before, sale.sold_at], [true, null, null]);
+  const sales = (await runAnalytics(file, { names: ['sales'] })).results.sales.rows[0];
+  assert.deepEqual([sales.on_a_deal, sales.known_60d, sales.sold_60d_pct], [1, 0, null]);
+});
+
 test('a missing warehouse is reported, not thrown; a bad time zone name is refused', async () => {
   const r = await runAnalytics(path.join(tmp(), 'none.duckdb'));
   assert.equal(r.ok, false);

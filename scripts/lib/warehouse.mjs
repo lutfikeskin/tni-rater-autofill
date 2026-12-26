@@ -10,6 +10,8 @@
 import { quoteSessions } from './events.mjs';
 import { quoteOutcomes, testSessionsOf } from './signals.mjs';
 import { finalAnswers } from './learn.mjs';
+import { parseRadius } from '../../src/normalize.js';
+import { hasAutoTypeAndLimit, noProofOfPrior } from '../../src/util.js';
 
 // The intake profile's single values as quote columns: [column, group, key, type, comment]. Its lists
 // (vehicles, trailers, drivers, prior insurance) are tables of their own. The groups and keys are
@@ -81,6 +83,7 @@ export const TABLES = {
       ['state', 'VARCHAR', 'Garaging state: the profile, else the summary logged on load'],
       ['business_class', 'VARCHAR', 'The profile, else the summary logged on load'],
       ...PROFILE_COLUMNS.map(([c, , , type, comment]) => [c, type, comment]),
+      ['radius_band', 'VARCHAR', 'Local up to 100 miles, regional through 500, long_haul beyond that or explicit long-haul wording'],
       ['has_claims', 'BOOLEAN', 'Any claims or violations in the last 36 months'],
       ['vehicle_types', 'VARCHAR[]', 'Distinct vehicle types: the profile, else the summary logged on load'],
       ['drivers', 'INTEGER'], ['vehicles', 'INTEGER'], ['trailers', 'INTEGER'],
@@ -106,7 +109,11 @@ export const TABLES = {
   },
   quote_prior_insurance: {
     comment: 'One row per prior policy on the intake profile',
-    columns: [['session', 'VARCHAR'], ['n', 'INTEGER'], ['type', 'VARCHAR'], ['insurer', 'VARCHAR'], ['policy_limit', 'VARCHAR', 'As written'], ['expires', 'VARCHAR', 'YYYY-MM, or none (no prior insurance)']],
+    columns: [
+      ['session', 'VARCHAR'], ['n', 'INTEGER'], ['type', 'VARCHAR'], ['insurer', 'VARCHAR'], ['policy_limit', 'VARCHAR', 'As written'],
+      ['expires', 'VARCHAR', 'YYYY-MM, or none (no prior insurance)'],
+      ['has_coverage', 'BOOLEAN', 'Dated prior policy, false for explicit none, null if unknown'],
+    ],
     key: ['session', 'n'],
   },
   quote_carriers: {
@@ -309,7 +316,8 @@ export const VIEWS = {
         d.rejection_reason, d.not_interested_reason, d.canceled_reason, d.is_aor, d.confirmed_non_aor,
         coalesce(d.history_pending, false) AS history_pending,
         d.had_expired_rescue, d.is_phantom_renewal, d.is_pa_ca_contact, d.bitrix_era,
-        coalesce(bool_or(s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at < q.started_at), false) AS client_before,
+        CASE WHEN d.first_real_won_at < q.started_at THEN true
+             WHEN NOT coalesce(d.history_pending, false) THEN false END AS client_before,
         min(s.moved_at) FILTER (WHERE NOT d.is_phantom_renewal AND s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at >= q.started_at) AS sold_at
       FROM v_quotes q JOIN quote_deals qd USING (session) JOIN v_deals_clean d USING (deal_id) LEFT JOIN stages s USING (deal_id)
       GROUP BY ALL)
@@ -337,8 +345,8 @@ export const VIEWS = {
       GROUP BY 1),
     pri AS (
       SELECT session,
-        bool_or(expires <> 'none') AS has_prior_insurance,
-        min(expires) FILTER (WHERE expires <> 'none') AS earliest_prior_expiry
+        bool_or(has_coverage) AS has_prior_insurance,
+        min(expires) FILTER (WHERE has_coverage) AS earliest_prior_expiry
       FROM quote_prior_insurance
       GROUP BY 1),
     car AS (
@@ -370,11 +378,7 @@ export const VIEWS = {
     SELECT q.session, q.intake_id, q.started_at, q.agent, q.profile_source,
       q.state, q.zip3, q.business_class, q.dot, q.dot_within_60_days,
       coalesce(q.years_in_business, q.years_experience) AS effective_tenure_years,
-      CASE WHEN q.radius_miles IS NOT NULL AND q.radius_miles <= 100 THEN 'local'
-           WHEN q.radius_miles IS NOT NULL AND q.radius_miles <= 500 THEN 'regional'
-           WHEN q.radius_miles IS NOT NULL AND q.radius_miles > 500 THEN 'long_haul'
-           WHEN regexp_matches(q.radius, '\\b(unll?im(ited)?|otr|48[ -]+states?|lower[ -]+48|all states|nationwide|long[ -]+haul)\\b', 'i') THEN 'long_haul'
-           ELSE NULL END AS radius_band,
+      q.radius_band,
       q.auto_liab_limit, q.cargo, q.cargo_limit, q.cargo_deductible, q.gl, q.ntl, q.hazmat, q.filings_required, q.has_claims,
       q.vehicles AS vehicle_count, q.trailers AS trailer_count,
       veh.total_fleet_value, veh.max_vehicle_value, veh.avg_vehicle_age,
@@ -391,7 +395,7 @@ export const VIEWS = {
       (coalesce(sales.product_clean = 'Commercial Auto', false)
         AND coalesce(car.quoted_ca, false)
         AND NOT coalesce(car.quoted_pa, false)
-        AND NOT coalesce(sales.client_before, false)
+        AND sales.client_before IS FALSE
         AND sales.confirmed_non_aor AND NOT sales.history_pending
         AND coalesce(sales.policy_type, 'First (New)') != 'Renewal'
         AND NOT coalesce(sales.is_phantom_renewal, false)) AS is_pure_net_new_ca,
@@ -443,6 +447,22 @@ const list = (v) => (Array.isArray(v) ? v.map(group).filter(Boolean) : []);
 const PROFILE_UNITS = 50; // the most units a profile list holds (PROFILE_UNITS in server/index.mjs)
 const PROFILE_GROUPS = ['business', 'operations', 'vehicles', 'trailers', 'trailerInfo', 'drivers', 'coverage', 'priorInsurance', 'hasClaims'];
 
+function radiusBand(operations) {
+  const parsed = parseRadius(str(operations?.radius));
+  const miles = int(operations?.radiusMiles) ?? parsed.miles;
+  if (miles === null) return parsed.kind === 'long-haul' ? 'long_haul' : null;
+  return miles <= 100 ? 'local' : miles <= 500 ? 'regional' : 'long_haul';
+}
+
+// Historical coverage uses the logged month. Only the intake has the full date
+// needed to decide whether the policy is still current on a carrier page.
+function priorCoverage(policy) {
+  if (policy.expires === 'none') return false;
+  if (typeof policy.expires !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(policy.expires)) return null;
+  if (noProofOfPrior(policy) && !hasAutoTypeAndLimit(policy)) return null;
+  return true;
+}
+
 /** The events table: every stored event (readEvents), once per id. */
 export function eventRows(stored) {
   return stored.map((e) => ({
@@ -490,6 +510,7 @@ export function warehouseRows(events, { testIntakes = [], testAgents = [] } = {}
       profile_source: p ? 'event' : null, profile_dropped: p ? strs(p.dropped) : null,
       state: str(from('business', 'state', l.state)), business_class: str(from('business', 'businessClass', l.businessClass)),
       ...Object.fromEntries(PROFILE_COLUMNS.map(([c, g, k, type]) => [c, cast[type](from(g, k))])),
+      radius_band: radiusBand(p?.operations),
       vehicle_types: Array.isArray(p?.vehicles) ? [...new Set(strs(vehicles.map((v) => v.type)))] : strs(l.vehicleTypes),
       drivers: units('drivers', 'drivers'), vehicles: units('vehicles', 'vehicles'), trailers: units('trailers', 'trailers'),
       requested: strs(l.coverages),
@@ -505,6 +526,7 @@ export function warehouseRows(events, { testIntakes = [], testAgents = [] } = {}
     }));
     list(p?.priorInsurance).forEach((x, i) => rows.quote_prior_insurance.push({
       session, n: i + 1, type: str(x.type), insurer: str(x.carrier), policy_limit: str(x.limit), expires: str(x.expires),
+      has_coverage: priorCoverage(x),
     }));
   }
 

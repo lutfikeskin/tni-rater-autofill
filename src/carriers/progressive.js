@@ -30,7 +30,7 @@
 // A `clientFact` rule (USDOT, loan / lease) is the agent's too, never the AI's, when the intake
 // doesn't answer it.
 
-import { companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, untypedCarrierPolicy, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, cargoCommodity, carPartsMixedNote } from '../util.js';
+import { companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, currentNoPopAuto, untypedCarrierPolicy, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, cargoCommodity, carPartsMixedNote } from '../util.js';
 import { ownerDrives, ownerDrivesSource, ownerDrivesWarn, ownerDailyOps, ownerDailyOpsSource, driverExcluded, owner, ownerDobNote } from '../answers/owner.js';
 import { glRequested, glUnrequested, glAnswer, GL_OIL_GAS, interchangeRequested, interchangeUnrequested, INTERCHANGE_TRAILERS, interchangeLimitPick, interchangeLimitRaised,
   interchangeLimitNote as sharedLimitNote, interchangeLimitSource as sharedLimitSource, interchangeTrailerType, interchangeTypeSaid } from '../util.js';
@@ -87,17 +87,23 @@ const explicitBoolean = (record, path) => {
 // 2026-10-26: answer to PR question R9: untypedCarrierPolicy): it used to be No. An expired one of
 // no type is No again, `derived`, as any expired Progressive policy: an expired policy isn't current
 // (TNI, 2026-10-26: answer to PR question T10: priorPolicyCurrent). The red warning still shows.
-const insuredWithProgressive = (r) => {
-  const p = r.priorInsurance[0];
-  return !!(p && /commercial\s+auto/i.test(p.type ?? '') && sameCarrier(p.carrier, 'progressive') && priorPolicyCurrent(r, p));
-};
 const untypedProgressive = (r) => untypedCarrierPolicy(r.priorInsurance?.[0], 'progressive') && priorPolicyCurrent(r);
-// Derived with a limit and a date, as before; TNI's standard when the Yes is question 9's answer; a
-// fact, the agent's, for a Progressive policy of no type not expired (R9, T10).
-const insuredWithProgressiveSource = (r) => (untypedProgressive(r) ? 'fact' : insuredWithProgressive(r)
-  && !(r.priorInsurance[0].limit && /^\d{2}\/\d{2}\/\d{4}$/.test(r.priorInsurance[0].expiration ?? '')) ? 'standard' : 'derived');
+const insuredWithProgressive = (r) => {
+  const p = r.priorInsurance?.[0];
+  if (untypedProgressive(r)) return null;
+  if (!/commercial\s+auto/i.test(p?.type ?? '')) return false;
+  if (currentNoPopAuto(r, p)) return null;
+  return sameCarrier(p.carrier, 'progressive') && priorPolicyCurrent(r, p);
+};
+const insuredWithProgressiveSource = (r) => {
+  const answer = insuredWithProgressive(r);
+  if (answer === null) return 'fact';
+  const p = r.priorInsurance?.[0];
+  return answer && !(p.limit && /^\d{2}\/\d{2}\/\d{4}$/.test(p.expiration ?? '')) ? 'standard' : 'derived';
+};
 const insuredWithProgressiveNote = (r) => (untypedProgressive(r)
-  ? 'The intake\'s current policy is with Progressive, but its policy type isn\'t on the intake: answer it yourself.' : null);
+  ? 'The intake\'s current policy is with Progressive, but its policy type isn\'t on the intake: answer it yourself.'
+  : insuredWithProgressive(r) === null ? 'NO POP does not identify the insurer. Confirm whether the commercial auto policy is with Progressive.' : null);
 
 // After a USDOT lookup Progressive offers the registered business name / address as a choice,
 // next to "Enter a different …". Agents pick the registered one. Without a USDOT number there is
