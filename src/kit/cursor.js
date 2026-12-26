@@ -223,7 +223,7 @@ export function resolveItems(report, plan) {
  * @property {FillReport} report what the fill returns
  * @property {string | null} topPage
  * @property {any} pendingAction the helper action pressed and not yet verified
- * @property {FillItem} [pendingWrite] applied to the page and awaiting verification
+ * @property {{ item: FillItem, rearm: string[] }} [pendingWrite] applied to the page and awaiting verification
  * @property {string} [startHeading] known step before a heading-only page redraws
  * @property {any} loadDue
  * @property {any} quiet
@@ -358,6 +358,11 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   state.exhausted = new Set();
   // A lookup box its helper has already used (the VIN list Import Data empties) isn't given again.
   const immediateAfter = new Set(actions.filter((a) => a.immediate).flatMap((a) => a.after));
+  const invalidateAction = (id) => {
+    state.clicked.delete(id);
+    state.report.actions = state.report.actions.filter((x) => x.id !== id);
+    if (!state.report.invalidatedActions.includes(id)) state.report.invalidatedActions.push(id);
+  };
   try {
   held.push(() => setHiddenOk([]));
   setHiddenOk(plan.filter((s) => s.hidden && s.selector).map((s) => s.selector));
@@ -611,7 +616,9 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
     if (state.report.navigatedTo || currentPage() !== startPage) return true;
     if (state.startHeading) {
       const now = knownStep({ layoutSteps }, stepKey());
-      return !!now && now !== state.startHeading;
+      if (!now || now === state.startHeading) return false;
+      if (window === window.top) state.report.navigatedStep = now;
+      return true;
     }
     const now = startStep === null ? null : stepKey();
     return !!now && now !== startStep;
@@ -1245,7 +1252,9 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
         // Any answer written to the page can invalidate an earlier rate snapshot.
         delete state.report.premium;
         try { result = await apply(step, c); } catch (e) { result = { ok: false, code: 'kit.exception', reason: String(e?.message ?? e) }; }
-        if (result.ok) state.pendingWrite = item;
+        // Verification may run after a redraw. The original page determines which
+        // completed actions this write could make stale, even if verification throws.
+        if (result.ok) state.pendingWrite = { item, rearm: adapter().rearm(startPage, step) };
         const tApplied = Date.now();
         if (result.ok && batch) {
           item.timing = { ms: Date.now() - t0, settleMs: 0, ajax: state.ajaxCount - requests0, revealed: 0, removed: 0, changed: 0, batch: true };
@@ -1323,19 +1332,13 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
         if (result.ok) {
           // The helpers an answer here makes due again (the adapter's `rearm`: on Progressive's
           // Rates, Recalculate and Print, and the Done of the coverage answered).
-          for (const id of adapter().rearm(currentPage(), step)) {
-            state.clicked.delete(id);
-            state.report.actions = state.report.actions.filter((x) => x.id !== id);
-            if (!state.report.invalidatedActions.includes(id)) state.report.invalidatedActions.push(id);
-          }
+          for (const id of state.pendingWrite.rearm) invalidateAction(id);
           // A step-fenced recalculation is due again after any later answer on its step (the
           // premium showed "$ --.--" until it was clicked, and Next stayed hidden: GEICO mock run,
           // 2026-10-20). It still waits for ratesStale() and the required questions before it's
           // clicked. One clicked once a quote (`once`: GEICO's, W43-31) never is again.
           for (const a of actions.filter((x) => x.needsRecalculation && !x.once && x.steps?.length && actionHere(x))) {
-            state.clicked.delete(a.action);
-            state.report.actions = state.report.actions.filter((x) => x.id !== a.action);
-            if (!state.report.invalidatedActions.includes(a.action)) state.report.invalidatedActions.push(a.action);
+            invalidateAction(a.action);
           }
           // An option picked in place of one never offered (`orMost`) is named in the report.
           const instead = state.substituted.get(step.id);
@@ -2777,8 +2780,11 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
     }
     delete state.report.premium;
     cancelDocument(state.report);
-    if (state.pendingWrite) state.report.failed.push({ ...state.pendingWrite, code: 'kit.exception',
-      reason: 'The fill wrote this answer but could not verify it. Check the field.' });
+    if (state.pendingWrite) {
+      for (const id of state.pendingWrite.rearm) invalidateAction(id);
+      state.report.failed.push({ ...state.pendingWrite.item, code: 'kit.exception',
+        reason: 'The fill wrote this answer but could not verify it. Check the field.' });
+    }
     try { state.report.stepKey = state.startHeading ?? state.report.stepKey ?? stepKey(); } catch { /* the page can't be read */ }
     resolveItems(state.report, plan);
     return state.report;

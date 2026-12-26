@@ -4353,6 +4353,41 @@ test('a Progressive crash during verification reports the pending write as unver
   assert.doesNotMatch(JSON.stringify(events), /private answer/);
 });
 
+test('a Progressive verification crash invalidates only the actions dependent on the original Rates write', async () => {
+  for (const [page, next] of [['CoveragesRates', 'CoveragesRates'], ['CoveragesRates', 'Drivers'], ['BusinessOwnerInfo', 'CoveragesRates']]) {
+    const h = harness({ ext: true, search: '?pageName=' + page });
+    const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'Cargo limit' });
+    const set = a.cmp.setValue;
+    a.cmp.setValue = function (v) {
+      set.call(this, v);
+      h.context.Ext.Ajax.isLoading = () => {
+        h.context.location.search = '?pageName=' + next;
+        throw new Error('redraw during verification');
+      };
+    };
+    const doneActions = ['recalculate', 'print', 'printSend', 'doneCargo', 'doneGl', 'paymentPlan'];
+    const plan = [{ id: 'limit', field: 'Test.A', path: 'coverage.cargoLimit', name: 'Cargo limit',
+      section: { id: 'cargo', part: 'section' }, kind: 'text', value: '75000' }];
+    const report = await h.kit.fill(plan, { doneActions });
+    assert.equal(a.input.value, '75000');
+    assert.equal(report.crashed, 'redraw during verification');
+    assert.deepEqual(plain(report.failed.map((x) => x.stepId)), ['limit']);
+    assert.equal(report.filled.length, 0);
+    assert.deepEqual(plain(report.invalidatedActions), page === 'CoveragesRates' ? ['recalculate', 'print', 'printSend', 'doneCargo'] : []);
+    if (page !== next) continue;
+    h.context.Ext.Ajax.isLoading = () => false;
+    a.cmp.setValue = set;
+    const clicked = [];
+    const helpers = buildPlan({}, { id: 'synthetic', useGenericRules: false, rules: [], actions: [
+      { id: 'recalculate', text: '^recalculate$' }, { id: 'print', text: '^print$' }, { id: 'doneGl', text: '^finish gl$' },
+    ] });
+    for (const name of ['Recalculate', 'Print', 'Finish GL']) addButton(h, name).onclick = () => clicked.push(name);
+    const retry = await h.kit.fill([...plan, ...helpers], { doneActions: doneActions.filter((id) => !report.invalidatedActions.includes(id)) });
+    assert.equal(retry.filled.length, 0, 'the page kept the first write');
+    assert.deepEqual(clicked, ['Recalculate', 'Print']);
+  }
+});
+
 test('a crash cannot split a client value at the message limit before the panel redacts it', async () => {
   const h = harness();
   const email = 'dispatch230@a-long-company.example';
@@ -4403,6 +4438,7 @@ test('an AmWINS crash keeps the starting step and only a known new heading count
     assert.equal(report.crashed, 'old form detached');
     assert.equal(report.stepKey, 'Drivers');
     assert.equal(report.halted, next !== 'Vehicles', next);
+    assert.equal(report.navigatedStep, next === 'Vehicles' ? 'Vehicles' : undefined);
   }
 });
 

@@ -243,12 +243,14 @@ function noteStoppedRetry(ctx, results, started, plan) {
   maps.assistPage = null;
   if (state.pagePending?.tabId === ctx.tabId) state.pagePending = null;
   const frames = results.map((r) => r.result).filter((f) => f && !f.pageMoved);
+  const reason = results.stopUnanswered ? fillErrorMessage(ctx, results) : 'You stopped the fill.';
+  if (results.stopUnanswered) logFillError(ctx, 'stop unanswered: a retried frame did not return a fill report');
   if (!frames.length) {
     pauseAutoFill(maps);
-    fillProblem(ctx, 'You stopped the fill.', 'notice');
+    fillProblem(ctx, reason, results.stopUnanswered ? 'error' : 'notice');
     return;
   }
-  frames[0] = { ...frames[0], halted: true, stepUnread: false, reason: 'You stopped the fill.' };
+  frames[0] = { ...frames[0], halted: true, stepUnread: false, reason, stopUnanswered: !!results.stopUnanswered };
   rememberFill(frames, ctx);
   logFill(ctx, frames, results, started, plan);
   renderReport(frames, { ...ctx, plan, stopped: true, leftOut: !!results.leftOut });
@@ -651,7 +653,7 @@ async function autoFill(page) {
   if (assistFrames && !unread) assistAfterFill(assistFrames, { tabId, page, carrier }, followUp);
 }
 
-// A page that opened while a fill ran (`pagePending`, { tabId, page }: fillPage, watchNextStep), filled
+// A page or step that opened while a fill ran (fillPage, afterFill, watchNextStep), filled
 // once that fill ends, whichever tab it ran on: the tab and page must be the ones in front then, and
 // the intake the one the fill began with (audit 2026-11-07, FLOW-07: a page that opened on the tab the
 // agent moved to was dropped when the fill on the other tab ended). Called from every end of a fill;
@@ -660,7 +662,23 @@ function runPendingPage(ctx) {
   const pending = state.pagePending;
   state.pagePending = null;
   const here = () => !staleFill(ctx) && !!pending && pending.tabId === state.tab?.id && pending.page === pageOf(state.tab?.url);
-  if (here()) setTimeout(() => { if (here()) fillPage({ auto: 'page' }); }, 300);
+  if (here()) setTimeout(async () => {
+    if (!here()) return;
+    if (pending.step) {
+      // The recorder can resume after the entire next step has drawn. Confirm that
+      // step is still on screen before using it for edit protection and Continue.
+      const ready = () => here() && !state.filling && !state.autoPaused && switchOn('autoPages', 'auto-pages');
+      if (!ready()) return;
+      const carrier = state.tab.carrier;
+      let frames;
+      try {
+        frames = await runKit(pending.tabId, carrier, () => globalThis.__raterKit?.step?.(), [], [0]);
+      } catch { return; }
+      if (!ready() || knownStep(carrier, frames.find((r) => r.frameId === 0)?.result) !== pending.step) return;
+      state.tabSteps.set(pending.tabId, pending.step);
+    }
+    fillPage({ auto: 'page' });
+  }, 300);
 }
 
 // Each page's question layout (ids, question text, options, which choice is picked; no typed

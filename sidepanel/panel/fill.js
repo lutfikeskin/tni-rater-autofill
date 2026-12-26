@@ -77,7 +77,7 @@ const kitBuild = { now: /** @type {string | null} */ (null) };
  * @param {(...args: A) => R} func  run in each frame, once the kit is in it
  * @param {[...A]} [args]
  * @param {number[]} [frameIds]
- * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean, pageGone?: boolean, stopped?: boolean }>}
+ * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean, pageGone?: boolean, stopped?: boolean, stopUnanswered?: boolean }>}
  */
 // The kit is injected by one executeScript and called by a second, so a tab that navigated between
 // the two has none: every call of the panel's is optional (`globalThis.__raterKit?.name(...)`), and a
@@ -210,18 +210,30 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
   if (!again.length) return said(results);
   // Between calls no frame is filling. Stop can end the retry immediately, even if
   // injection never answers. Keep the frames that already finished.
-  const stopped = () => Object.assign(said(results), { stopped: true });
-  if (filling && (state.fillingFor?.run !== runId || state.fillingFor.stopping)) return stopped();
+  const stopping = () => filling && (state.fillingFor?.run !== runId || state.fillingFor.stopping);
+  const stopped = (list = results, stopUnanswered = false) => Object.assign(said(list), { stopped: true, stopUnanswered });
+  if (stopping()) return stopped();
   const stopRetry = filling && new Promise((resolve) => { state.fillingFor.onStop = () => resolve(null); });
   const injecting = timed(injectKit(tabId, carrier, again), 4000);
   const injected = await (stopRetry ? Promise.race([injecting, stopRetry]) : injecting);
-  if (filling && (!injected || state.fillingFor?.run !== runId || state.fillingFor.stopping)) return stopped();
+  if (stopping()) return stopped();
   // The top document may have changed again during injection. A child-only retry still watches the top.
   const retryDoc = injected.find((r) => r.frameId === 0)?.documentId ?? results.find((r) => r.frameId === 0)?.documentId;
-  const retried = await raced(chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args }), retryDoc);
-  // The page went: what its own top frame had already answered stands.
-  if (retried === PAGE_GONE) return again.includes(0) ? gone() : said(results);
-  return said(results.map((r) => retried.find((x) => x.frameId === r.frameId) ?? r));
+  let retried;
+  try {
+    retried = await raced(chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args }), retryDoc);
+  } catch (e) {
+    if (!stopping() || !results.some((r) => r.result != null)) throw e;
+    return stopped(results, true);
+  }
+  // Stop still applies if the navigation watcher or the retry itself beats the grace timer.
+  if (retried === PAGE_GONE) {
+    if (stopping()) return stopped(results, true);
+    return again.includes(0) ? gone() : said(results);
+  }
+  const merged = results.map((r) => retried.find((x) => x.frameId === r.frameId) ?? r);
+  if (stopping()) return stopped(merged, merged.some((r) => again.includes(r.frameId) && r.result == null));
+  return said(merged);
 }
 
 // The page whose opening fill a hold kept back (fillPage): the quote's defaults question (agent
@@ -760,6 +772,13 @@ function afterFill(frames, { tabId = state.tab?.id, carrier, page, tabUrl = stat
   if (doneKey) maps.doneSteps.add(doneKey);
   // Keep the origin's bookkeeping, but never start helpers or Continue work in another tab.
   if (!fillCurrent(ctx)) return false;
+  const destination = frames.find((f) => f.navigatedStep)?.navigatedStep;
+  if (destination && !moved) {
+    if (pageOf(state.tab?.url) === page && !state.fillingFor?.stopping && !state.autoPaused && switchOn('autoPages', 'auto-pages')) {
+      state.pagePending = { tabId, page, step: destination };
+    }
+    return false;
+  }
   if (clicked && !moved) setTimeout(() => {
     if (fillCurrent(ctx) && pageOf(state.tab?.url) === page) scheduleAutoFill(page);
   }, 900);
@@ -1165,6 +1184,9 @@ function renderReport(frames, ctx = {}) {
   const maps = tabMaps(tabId);
   // The one-address application's step this fill was on, for the page strip and the report's key.
   const step = knownStep(carrier, frames.find((f) => f.stepKey)?.stepKey);
+  const stopNotice = frames.some((f) => f.stopUnanswered)
+    ? { tone: 'warn', role: 'alert', ...REPORT.stopUnanswered }
+    : { tone: 'quiet', ...REPORT.youStopped };
   // A report made again on reopen (restoreReports) is an earlier step's: the tab's step stays.
   if (step && !ctx.restoredAt) state.tabSteps.set(tabId, step);
   const key = ctx.keptKey ?? reportKey(tabId, page, carrier, ctx.active ?? state.active);
@@ -1191,7 +1213,7 @@ function renderReport(frames, ctx = {}) {
     putReport({ key, tabId, page, at: ctx.restoredAt ?? Date.now(), ...(ctx.restoredAt ? { restored: true } : {}), ...(halted
       // A panel opened again doesn't keep the pause: a report made again doesn't say it.
       ? (ctx.stopped
-        ? { notice: `${REPORT.youStopped.title}. ${REPORT.youStopped.text}` }
+        ? { notice: `${stopNotice.title}. ${stopNotice.text}` }
         : { error: `${halted.stepUnread || ctx.restoredAt ? '' : REPORT.paused}${halted.reason ?? REPORT.reviewFirst}` })
       // A frame left out (runKit `leftOut`) may hold the page's questions: not said as done.
       : ctx.leftOut ? { notice: `${REPORT.leftOut.title}. ${REPORT.leftOut.text}` }
@@ -1276,7 +1298,7 @@ function renderReport(frames, ctx = {}) {
     !advanced && covered.length
       ? { card: issueSaid({ tone: 'warn', ...REPORT.covered(covered) }) } : null,
     halted ? { card: stopped
-      ? issueSaid({ tone: 'quiet', ...REPORT.youStopped })
+      ? issueSaid(stopNotice)
       : issueSaid({ ...REPORT.fillStopped(halted.reason), role: 'alert' }) } : null,
     pageChanged ? { card: issueSaid({ ...pageChanged, role: 'alert' }) } : null,
     // A frame of the page that never loaded was left out (runKit `leftOut`): its questions weren't read.

@@ -906,6 +906,7 @@
  * @property {string[]} protectedKeys
  * @property {string[]} invalidatedActions
  * @property {boolean} halted
+ * @property {boolean} [stopUnanswered]  a retried frame did not return its report after Stop
  * @property {string} [reason]  why it halted
  * @property {boolean} [outOfTime]  it halted because its time in all (`budgetMs`) was spent
  * @property {string} [crashed]  something the fill read or drove threw once it had begun: the error; halted, unless the page had moved on
@@ -919,6 +920,7 @@
  * @property {string} [stopStep]
  * @property {string} [pageMoved]
  * @property {string} [navigatedTo]
+ * @property {string} [navigatedStep]  known destination heading after a same-address redraw
  * @property {boolean} [pageChanged]
  * @property {number} [hiddenMs]  how long the page was hidden while it filled (pagekit tracedFill), only when it was
  * @property {FillRunWaits} [waits]  this frame's waits by what they were for (adapter.js settle, tallied by pagekit tracedFill), only when it waited
@@ -1513,7 +1515,7 @@
  * @property {boolean} [autoPaused]
  * @property {boolean} [unreadRetried]
  * @property {any} [triedAgain]
- * @property {{ tabId: number, page: string } | null} [pagePending]  a page that opened while a fill ran: filled when that fill ends (runPendingPage)
+ * @property {{ tabId: number, page: string, step?: string } | null} [pagePending]  a page or known same-address step to fill when the running fill ends (runPendingPage)
  * @property {any} [drawPending]
  * @property {Map<string, any>} [lastLayouts]
  * @property {Map<string, any>} [lastRuns]

@@ -112,6 +112,7 @@ export const REPORT = {
   // A frame of the page that hadn't loaded was left out of the fill (fill.js runKit `leftOut`).
   leftOut: { title: 'Part of this page wasn’t filled', text: 'A part of the page hadn’t loaded, so its questions weren’t read or filled. Check the page, then fill again.' },
   youStopped: { title: 'You stopped the fill', text: 'Nothing more was filled or clicked. What went in stays.' },
+  stopUnanswered: { title: 'You stopped the fill', text: 'Part of the page didn’t answer. It may have more answers than shown here. Check it before filling again.' },
   fillStopped: (reason) => ({ title: 'Filling stopped', text: `${reason ?? ''} Check the page, then fill again.`.trim() }),
   // The carrier probably changed this page: `unknown` questions it doesn't know, `renamed` fields moved.
   pageChanged: (carrier, unknown, renamed) => ({ title: 'This page seems to have changed',
