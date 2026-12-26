@@ -28,6 +28,8 @@ test('itemFieldName and intakeFields find the deal fields that hold intakes', ()
 function fakeBitrix(data) {
   /** @type {string[]} */
   const sent = [];
+  /** @type {{select: string[], filter: Record<string, any>}[]} */
+  const lists = [];
   /** @type {typeof fetch} */
   const fetcher = async (input, init) => {
     const url = String(input);
@@ -54,20 +56,78 @@ function fakeBitrix(data) {
           UF_CRM_1666787756956: { type: 'date', formLabel: 'Expiration date' },
           UF_CRM_1666791619566: { type: 'date', formLabel: 'New exp. date' },
           UF_CRM_1666791591446: { type: 'string', formLabel: 'New policy #' },
+          UF_CRM_1666787742492: { type: 'string', formLabel: 'Policy #' },
         },
       });
     }
     if (method === 'crm.status.list') return json({ result: [{ STATUS_ID: 'WON', NAME: 'Sold policy', EXTRA: { SEMANTICS: 'success' } }, { STATUS_ID: '5', NAME: 'Waiting for customer decision', EXTRA: { SEMANTICS: 'process' } }] });
     if (method === 'crm.item.list') {
+      lists.push(params);
+      let matches = data.deals;
+      const from = params.filter['>=updatedTime'];
+      if (from) matches = matches.filter((d) => !d.updatedTime || Date.parse(d.updatedTime) >= Date.parse(from));
+      if (params.filter['@id']) matches = matches.filter((d) => params.filter['@id'].includes(d.id));
+      if (params.filter[0]?.logic === 'OR') {
+        matches = matches.filter((d) => d.ufCrm_1666791591446 || d.ufCrm_1666787742492);
+      }
       // Two pages, as Bitrix sends 50 at a time.
-      const page = params.start ? data.deals.slice(1) : data.deals.slice(0, 1);
-      return json({ result: { items: page }, ...(params.start ? {} : { next: 1 }) });
+      const page = params.start ? matches.slice(1) : matches.slice(0, 1);
+      const items = page.map((d) => Object.fromEntries(params.select.map((/** @type {string} */ key) => [key, d[key]])));
+      return json({ result: { items }, ...(params.start || matches.length <= 1 ? {} : { next: 1 }) });
     }
     if (method === 'crm.stagehistory.list') return json({ result: { items: data.history.filter((h) => params.filter.OWNER_ID.includes(h.OWNER_ID)) } });
     return json({ error: 'METHOD_NOT_FOUND' });
   };
-  return { sent, fetcher };
+  return { sent, fetcher, lists };
 }
+
+test('policy numbers stay in Bitrix, including when checking the legacy field on a second page', async () => {
+  const deals = [{ id: 1, ufCrm_1666791591446: 'NEW' }, { id: 2, ufCrm_1666787742492: 'OLD' }, { id: 3 }];
+  const bx = fakeBitrix({ deals, history: [], files: {} });
+  const state = emptyState();
+  await pullBitrix(bitrixClient(BASE, bx.fetcher), state, { skipHistory: true });
+  for (const { select } of bx.lists) {
+    assert.ok(!select.includes('*') && !select.includes('ufCrm_1666791591446') && !select.includes('ufCrm_1666787742492'));
+  }
+  const presence = bx.lists.filter(({ filter }) => filter[0]);
+  assert.equal(presence.length, 2);
+  assert.deepEqual(presence[0].select, ['id']);
+  assert.deepEqual(presence[0].filter, {
+    '@id': [1, 2, 3], 0: { logic: 'OR', 0: { '!=ufCrm_1666791591446': '' }, 1: { '!=ufCrm_1666787742492': '' } },
+  });
+  assert.deepEqual(Object.values(state.deals).map((d) => d.hasPolicyNumber), [true, true, false]);
+});
+
+test('metadata pulls leave the history checkpoint alone and the next pull catches up even older deals', async () => {
+  const state = emptyState();
+  const history = [
+    { ID: 11, OWNER_ID: 1, STAGE_ID: 'WON', CREATED_TIME: '2026-11-06T12:00:00Z' },
+    { ID: 12, OWNER_ID: 2, STAGE_ID: 'WON', CREATED_TIME: '2026-08-03T12:00:00Z' },
+  ];
+  const first = fakeBitrix({ deals: [], history, files: {} });
+  await pullBitrix(bitrixClient(BASE, first.fetcher), state, { skipHistory: true });
+  assert.equal(state.pulledAt, null);
+  const checkpoint = new Date('2026-11-03T00:00:00Z');
+  await pullBitrix(bitrixClient(BASE, first.fetcher), state, { now: checkpoint });
+  const recent = { id: 1, updatedTime: history[0].CREATED_TIME };
+  const older = { id: 2, updatedTime: history[1].CREATED_TIME };
+  const backfill = fakeBitrix({ deals: [recent, older], history, files: {} });
+  await pullBitrix(bitrixClient(BASE, backfill.fetcher), state, {
+    since: '2026-08-01T00:00:00Z', now: new Date('2026-11-10T00:00:00Z'), skipHistory: true,
+  });
+  assert.ok(!backfill.sent.includes('crm.stagehistory.list'));
+  assert.equal(state.pulledAt, checkpoint.toISOString());
+  assert.equal(state.deals[2].historyPending, true);
+  const next = fakeBitrix({ deals: [recent, older], history, files: {} });
+  const now = new Date('2026-11-12T00:00:00Z');
+  await pullBitrix(bitrixClient(BASE, next.fetcher), state, { now });
+  assert.equal(next.lists[0].filter['>=updatedTime'], '2026-11-02T00:00:00.000Z');
+  assert.deepEqual(Object.keys(state.history), ['11', '12']);
+  assert.equal(state.pulledAt, now.toISOString());
+  const quiet = fakeBitrix({ deals: [recent, older], history, files: {} });
+  await pullBitrix(bitrixClient(BASE, quiet.fetcher), state, { now: new Date('2026-11-13T00:00:00Z') });
+  assert.ok(!quiet.sent.includes('crm.stagehistory.list'));
+});
 
 test('pullBitrix keeps stages, history and intake hashes, never downloads a hashed file twice, and only reads', async () => {
   const deals = [
@@ -109,24 +169,17 @@ test('pullBitrix keeps stages, history and intake hashes, never downloads a hash
 
   // The next pull: the hashed file isn't downloaded again; the failed one is tried again.
   const again = fakeBitrix({ deals, history, files: { 501: 'intake pdf', missing: 'late pdf' } });
-  const r2 = await pullBitrix(bitrixClient(BASE, again.fetcher), state, { now: new Date('2026-11-17T00:00:00Z') });
+  const r2 = await pullBitrix(bitrixClient(BASE, again.fetcher), state, { since: '2026-11-01T00:00:00Z', now: new Date('2026-11-17T00:00:00Z') });
+  assert.equal(r2.deals, 2);
   assert.equal(r2.hashed, 1);
   assert.equal(again.sent.filter((m) => m === 'download').length, 1);
   assert.deepEqual(state.deals['12'].intakes, [{ fileId: 502, sha: sha('late pdf') }]);
 
   // A deal not changed since, whose file still has no hash, is listed again by id.
   state.deals['12'].intakes = [{ fileId: 502, sha: null }];
-  const quiet = fakeBitrix({ deals: [], history, files: { missing: 'late pdf' } });
-  const listedById = deals.slice(1);
-  const byId = /** @type {typeof fetch} */ (async (input, init) => {
-    const params = JSON.parse(String(init?.body ?? '{}'));
-    if (String(input).endsWith('crm.item.list.json') && params.filter['@id']) {
-      assert.deepEqual(params.filter['@id'], [12]);
-      return new Response(JSON.stringify({ result: { items: listedById } }));
-    }
-    return quiet.fetcher(input, init);
-  });
-  const r3 = await pullBitrix(bitrixClient(BASE, byId), state, { now: new Date('2026-11-18T00:00:00Z') });
+  const quiet = fakeBitrix({ deals, history, files: { missing: 'late pdf' } });
+  const r3 = await pullBitrix(bitrixClient(BASE, quiet.fetcher), state, { now: new Date('2026-11-18T00:00:00Z') });
+  assert.deepEqual(quiet.lists[1].filter, { '@id': [12] });
   assert.equal(r3.hashed, 1);
   assert.deepEqual(state.deals['12'].intakes, [{ fileId: 502, sha: sha('late pdf') }]);
 });
@@ -161,11 +214,11 @@ test('the warehouse joins quotes to deals by intake PDF and says whether they so
       { id: '21', name: 'Expired & Archived', semantics: 'process', category: 0 },
     ],
     deals: {
-      1: { id: 1, category: 0, stage: 'WON', created: '2026-11-01T00:00:00Z', updated: '2026-11-06T00:00:00Z', closed: true, contactId: 77, opportunity: 13200, boundCarrier: 'Progressive', boundPremium: 13200, product: 'Commercial  Auto', policyType: 'First (New)', hasPolicyNumber: true, intakes: [{ fileId: 1, sha: pdf('sold') }] },
+      1: { id: 1, category: 0, stage: 'WON', created: '2026-11-01T00:00:00Z', updated: '2026-11-06T00:00:00Z', closed: true, contactId: 77, opportunity: 13200, boundCarrier: 'Progressive', boundPremium: 13200, product: 'Commercial  Auto', isAor: false, policyType: 'First (New)', hasPolicyNumber: true, intakes: [{ fileId: 1, sha: pdf('sold') }] },
       2: { id: 2, category: 0, stage: 'WON', created: '2025-01-01T00:00:00Z', updated: '2026-11-05T00:00:00Z', closed: true, contactId: 77, product: 'Personal Auto', intakes: [{ fileId: 2, sha: pdf('renewal') }] },
-      3: { id: 3, category: 0, stage: '17', created: '2026-07-01T00:00:00Z', updated: '2026-11-11T00:00:00Z', closed: false, product: 'Commercial  Auto', notInterestedReason: 'Lost due high price', intakes: [{ fileId: 3, sha: pdf('old') }, { fileId: 4, sha: pdf('young') }, { fileId: 5, sha: null }] },
-      4: { id: 4, category: 0, stage: 'WON', created: '2025-05-01T00:00:00Z', updated: '2026-11-12T00:00:00Z', closed: true, boundCarrier: 'Amwins', product: 'Commercial  Auto', policyType: 'First (New)', intakes: [{ fileId: 6, sha: pdf('rescued') }] },
-      5: { id: 5, category: 0, stage: 'WON', created: '2026-10-05T19:01:00Z', updated: '2026-11-12T10:05:00Z', closed: true, boundCarrier: 'Amwins', product: 'Commercial  Auto', policyType: 'Renewal', expiredPolicyDealId: 4, intakes: [{ fileId: 7, sha: pdf('phantom') }] },
+      3: { id: 3, category: 0, stage: '17', created: '2026-07-01T00:00:00Z', updated: '2026-11-11T00:00:00Z', closed: false, product: 'Commercial  Auto', isAor: false, notInterestedReason: 'Lost due high price', intakes: [{ fileId: 3, sha: pdf('old') }, { fileId: 4, sha: pdf('young') }, { fileId: 5, sha: null }] },
+      4: { id: 4, category: 0, stage: 'WON', created: '2025-05-01T00:00:00Z', updated: '2026-11-12T00:00:00Z', closed: true, boundCarrier: 'Amwins', product: 'Commercial  Auto', isAor: false, policyType: 'First (New)', intakes: [{ fileId: 6, sha: pdf('rescued') }] },
+      5: { id: 5, category: 0, stage: 'WON', created: '2026-10-05T19:01:00Z', updated: '2026-11-12T10:05:00Z', closed: true, boundCarrier: 'Amwins', product: 'Commercial  Auto', isAor: false, policyType: 'Renewal', expiredPolicyDealId: 4, intakes: [{ fileId: 7, sha: pdf('phantom') }] },
     },
     history: {
       1: { id: 1, deal: 1, stage: 'WON', at: '2026-11-06T09:00:00Z' },

@@ -158,6 +158,7 @@ export const TABLES = {
       ['stage_name', 'VARCHAR', 'As named in Bitrix: Sold policy, Rejected, Not interested for now, ...'],
       ['stage_semantics', 'VARCHAR', "Bitrix's kind of stage: success (sold), failure, apology (canceled policy) or process (still open)"],
       ['created_at', 'TIMESTAMPTZ'], ['updated_at', 'TIMESTAMPTZ'], ['closed', 'BOOLEAN'],
+      ['history_pending', 'BOOLEAN', 'Metadata backfilled without the corresponding stage history'],
       ['opportunity', 'DOUBLE', 'Bitrix deal total / expected amount, dollars'],
       ['currency', 'VARCHAR', 'Bitrix currency code'],
       ['source_id', 'VARCHAR', 'Bitrix standard lead source code'],
@@ -209,7 +210,7 @@ export const TABLES = {
       ['built_at', 'TIMESTAMPTZ'], ['commit', 'VARCHAR', 'The commit whose definitions built the tables'], ['dirty', 'BOOLEAN', 'That checkout had uncommitted changes'],
       ['sources', 'VARCHAR[]', 'The folders and files read'], ['events', 'INTEGER', 'Events stored'], ['quotes', 'INTEGER'], ['test_quotes', 'INTEGER'],
       ['test_list', 'VARCHAR', 'The test-run list read'], ['first_event', 'TIMESTAMPTZ'], ['last_event', 'TIMESTAMPTZ'],
-      ['bitrix_pulled_at', 'TIMESTAMPTZ', 'When the Bitrix deals were pulled: a sale after it is not in this file. Null: no pull'],
+      ['bitrix_pulled_at', 'TIMESTAMPTZ', 'Last Bitrix pull including stage history. Null until the first such pull'],
       ['bitrix_since', 'TIMESTAMPTZ', 'The earliest change the pulls asked for: older deals untouched since are missing'],
     ],
     key: [],
@@ -244,6 +245,7 @@ export const VIEWS = {
       GROUP BY 1),
     norm AS (
       SELECT d.*,
+        (d.is_aor IS FALSE AND coalesce(d.stage, '') <> 'EXECUTING' AND coalesce(d.stage_name, '') <> 'Sold AOR') AS confirmed_non_aor,
         CASE WHEN d.product IS NULL THEN NULL
              WHEN lower(regexp_replace(trim(d.product), '\\s+', ' ', 'g')) = 'commercial auto' THEN 'Commercial Auto'
              WHEN lower(regexp_replace(trim(d.product), '\\s+', ' ', 'g')) = 'bobtail insurance' THEN 'Bobtail'
@@ -263,7 +265,7 @@ export const VIEWS = {
       (coalesce(n.policy_type, '') = 'Renewal' AND coalesce(pw.had_expired_rescue, false)) AS is_phantom_renewal,
       coalesce(w.first_real_won_at::DATE = DATE '2026-07-21', false) AS is_bulk_won_migration,
       (pc.contact_id IS NOT NULL) AS is_pa_ca_contact,
-      (coalesce(n.has_policy_number, false) AND NOT coalesce(w.ever_real_won, false) AND NOT coalesce(n.is_aor, false)) AS is_unlogged_bound,
+      (coalesce(n.has_policy_number, false) AND NOT coalesce(w.ever_real_won, false) AND n.confirmed_non_aor AND NOT coalesce(n.history_pending, false)) AS is_unlogged_bound,
       CASE WHEN n.created_at IS NULL THEN NULL
            WHEN n.created_at < TIMESTAMPTZ '2026-06-01 00:00:00Z' THEN 'pre_jun_2026'
            WHEN n.created_at < TIMESTAMPTZ '2026-07-21 00:00:00Z' THEN 'jun_renewal_pilot'
@@ -273,8 +275,7 @@ export const VIEWS = {
       (coalesce(w.ever_real_won, false)
         AND coalesce(n.product_clean = 'Commercial Auto', false)
         AND coalesce(n.policy_type, 'First (New)') != 'Renewal'
-        AND NOT coalesce(n.is_aor, false)
-        AND coalesce(n.stage_name, '') != 'Sold AOR'
+        AND n.confirmed_non_aor
         AND NOT (coalesce(n.policy_type, '') = 'Renewal' AND coalesce(pw.had_expired_rescue, false))
         AND NOT coalesce(w.first_real_won_at::DATE = DATE '2026-07-21', false)) AS is_clean_new_ca_sale
     FROM norm n
@@ -305,7 +306,8 @@ export const VIEWS = {
     m AS (
       SELECT q.session, q.intake_id, q.agent, q.started_at, qd.deal_id, d.stage, d.stage_name, d.stage_semantics,
         d.opportunity, d.bound_carrier, d.bound_premium, d.product, d.product_clean, d.policy_type, d.lead_source,
-        d.rejection_reason, d.not_interested_reason, d.canceled_reason, d.is_aor,
+        d.rejection_reason, d.not_interested_reason, d.canceled_reason, d.is_aor, d.confirmed_non_aor,
+        coalesce(d.history_pending, false) AS history_pending,
         d.had_expired_rescue, d.is_phantom_renewal, d.is_pa_ca_contact, d.bitrix_era,
         coalesce(bool_or(s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at < q.started_at), false) AS client_before,
         min(s.moved_at) FILTER (WHERE NOT d.is_phantom_renewal AND s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at >= q.started_at) AS sold_at
@@ -313,15 +315,13 @@ export const VIEWS = {
       GROUP BY ALL)
     SELECT m.*, date_diff('day', m.started_at, m.sold_at) AS days_to_sale,
       CASE WHEN m.sold_at <= m.started_at + INTERVAL 60 DAY THEN true
-           WHEN (SELECT max(bitrix_pulled_at) FROM build_info) >= m.started_at + INTERVAL 60 DAY THEN false END AS sold_within_60_days
+           WHEN NOT m.history_pending AND (SELECT max(bitrix_pulled_at) FROM build_info) >= m.started_at + INTERVAL 60 DAY THEN false END AS sold_within_60_days
     FROM m`,
   },
   v_ml_features: {
     comment: 'Quote-level analytical and ML feature table (test runs left out): normalized radius/tenure, fleet and driver aggregates, prior coverage, quoted premiums, and detoxed Bitrix outcome labels (filter WHERE is_pure_net_new_ca for clean commercial-auto analysis)',
     sql: `WITH veh AS (
       SELECT session,
-        count(*) FILTER (WHERE kind = 'vehicle') AS vehicle_count,
-        count(*) FILTER (WHERE kind = 'trailer') AS trailer_count,
         sum(value) AS total_fleet_value,
         max(value) AS max_vehicle_value,
         round(avg(extract(year FROM q.started_at) - v.year), 1) AS avg_vehicle_age
@@ -329,7 +329,6 @@ export const VIEWS = {
       GROUP BY 1),
     drv AS (
       SELECT session,
-        count(*) AS driver_count,
         min(age) AS min_driver_age,
         bool_or(age < 25) AS has_under_25_driver,
         bool_or(cdl = true) AS has_cdl_driver,
@@ -338,8 +337,8 @@ export const VIEWS = {
       GROUP BY 1),
     pri AS (
       SELECT session,
-        bool_or(expires IS NOT NULL AND expires <> 'none') AS has_prior_insurance,
-        min(expires) FILTER (WHERE expires IS NOT NULL AND expires <> 'none') AS earliest_prior_expiry
+        bool_or(expires <> 'none') AS has_prior_insurance,
+        min(expires) FILTER (WHERE expires <> 'none') AS earliest_prior_expiry
       FROM quote_prior_insurance
       GROUP BY 1),
     car AS (
@@ -351,63 +350,52 @@ export const VIEWS = {
     prem AS (
       SELECT session,
         count(DISTINCT carrier) AS carriers_priced,
-        min(total) FILTER (WHERE carrier IN ('progressive', 'geico')) AS best_commercial_premium,
         min(total) FILTER (WHERE carrier = 'progressive') AS progressive_premium,
-        min(total) FILTER (WHERE carrier = 'geico') AS geico_premium
+        min(term_months) FILTER (WHERE carrier = 'progressive') AS progressive_term_months,
+        min(total) FILTER (WHERE carrier = 'geico') AS geico_premium,
+        min(term_months) FILTER (WHERE carrier = 'geico') AS geico_term_months
       FROM v_quote_premium
       GROUP BY 1),
+    comparable AS (
+      SELECT session, min(total) AS best_commercial_premium, min(term_months) AS best_commercial_term_months
+      FROM v_quote_premium
+      WHERE carrier IN ('progressive', 'geico')
+      GROUP BY 1
+      HAVING min(coalesce(term_months, 0)) > 0 AND min(term_months) = max(term_months)),
     sales AS (
-      SELECT session,
-        min(deal_id) AS deal_id,
-        bool_or(sold_at IS NOT NULL) AS sold_after_quote,
-        bool_or(client_before) AS client_before,
-        bool_or(had_expired_rescue) AS had_expired_rescue,
-        bool_or(is_phantom_renewal) AS is_phantom_renewal,
-        bool_or(is_pa_ca_contact) AS is_pa_ca_contact,
-        bool_or(coalesce(is_aor, false)) AS is_aor,
-        bool_or(sold_within_60_days = true) AS sold_within_60_days_true,
-        bool_and(sold_within_60_days = false) AS sold_within_60_days_false,
-        min(days_to_sale) FILTER (WHERE sold_at IS NOT NULL) AS days_to_sale,
-        any_value(bound_carrier) FILTER (WHERE bound_carrier IS NOT NULL) AS bound_carrier,
-        max(bound_premium) AS bound_premium,
-        max(opportunity) AS opportunity,
-        any_value(product) FILTER (WHERE product IS NOT NULL) AS product,
-        any_value(product_clean) FILTER (WHERE product_clean IS NOT NULL) AS product_clean,
-        any_value(policy_type) FILTER (WHERE policy_type IS NOT NULL) AS policy_type,
-        any_value(lead_source) FILTER (WHERE lead_source IS NOT NULL) AS lead_source,
-        any_value(rejection_reason) FILTER (WHERE rejection_reason IS NOT NULL) AS rejection_reason,
-        any_value(not_interested_reason) FILTER (WHERE not_interested_reason IS NOT NULL) AS not_interested_reason
+      -- A shared PDF identifies no single deal. Keep its individual matches in v_quote_sales.
+      SELECT *, CASE WHEN sold_at IS NOT NULL THEN true WHEN NOT history_pending THEN false END AS sold_after_quote
       FROM v_quote_sales
-      GROUP BY 1)
+      QUALIFY count(*) OVER (PARTITION BY session) = 1)
     SELECT q.session, q.intake_id, q.started_at, q.agent, q.profile_source,
       q.state, q.zip3, q.business_class, q.dot, q.dot_within_60_days,
       coalesce(q.years_in_business, q.years_experience) AS effective_tenure_years,
       CASE WHEN q.radius_miles IS NOT NULL AND q.radius_miles <= 100 THEN 'local'
            WHEN q.radius_miles IS NOT NULL AND q.radius_miles <= 500 THEN 'regional'
            WHEN q.radius_miles IS NOT NULL AND q.radius_miles > 500 THEN 'long_haul'
-           WHEN lower(coalesce(q.radius, '')) SIMILAR TO '%(unlim|unllim|otr|48|all states|nationwide|long haul)%' THEN 'long_haul'
+           WHEN regexp_matches(q.radius, '\\b(unll?im(ited)?|otr|48[ -]+states?|lower[ -]+48|all states|nationwide|long[ -]+haul)\\b', 'i') THEN 'long_haul'
            ELSE NULL END AS radius_band,
       q.auto_liab_limit, q.cargo, q.cargo_limit, q.cargo_deductible, q.gl, q.ntl, q.hazmat, q.filings_required, q.has_claims,
-      coalesce(veh.vehicle_count, q.vehicles) AS vehicle_count,
-      coalesce(veh.trailer_count, q.trailers) AS trailer_count,
+      q.vehicles AS vehicle_count, q.trailers AS trailer_count,
       veh.total_fleet_value, veh.max_vehicle_value, veh.avg_vehicle_age,
-      coalesce(drv.driver_count, q.drivers) AS driver_count,
+      q.drivers AS driver_count,
       drv.min_driver_age, drv.has_under_25_driver, drv.has_cdl_driver, drv.has_excluded_driver,
       pri.has_prior_insurance, pri.earliest_prior_expiry,
       coalesce(car.quoted_ca, false) AS quoted_ca,
       coalesce(car.quoted_pa, false) AS quoted_pa,
       coalesce(prem.carriers_priced, 0) AS carriers_priced,
-      prem.best_commercial_premium, prem.progressive_premium, prem.geico_premium,
+      comparable.best_commercial_premium, comparable.best_commercial_term_months,
+      prem.progressive_premium, prem.progressive_term_months, prem.geico_premium, prem.geico_term_months,
       sales.deal_id, sales.sold_after_quote, sales.client_before,
       sales.had_expired_rescue, sales.is_phantom_renewal, sales.is_pa_ca_contact, sales.is_aor,
       (coalesce(sales.product_clean = 'Commercial Auto', false)
         AND coalesce(car.quoted_ca, false)
         AND NOT coalesce(car.quoted_pa, false)
         AND NOT coalesce(sales.client_before, false)
-        AND NOT coalesce(sales.is_aor, false)
+        AND sales.confirmed_non_aor AND NOT sales.history_pending
         AND coalesce(sales.policy_type, 'First (New)') != 'Renewal'
         AND NOT coalesce(sales.is_phantom_renewal, false)) AS is_pure_net_new_ca,
-      CASE WHEN sales.sold_within_60_days_true THEN true WHEN sales.sold_within_60_days_false THEN false END AS sold_within_60_days,
+      sales.sold_within_60_days,
       sales.days_to_sale, sales.bound_carrier, sales.bound_premium, sales.opportunity,
       sales.product, sales.product_clean, sales.policy_type, sales.lead_source, sales.rejection_reason, sales.not_interested_reason
     FROM v_quotes q
@@ -416,6 +404,7 @@ export const VIEWS = {
     LEFT JOIN pri USING (session)
     LEFT JOIN car USING (session)
     LEFT JOIN prem USING (session)
+    LEFT JOIN comparable USING (session)
     LEFT JOIN sales USING (session)`,
   },
 };

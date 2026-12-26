@@ -199,6 +199,106 @@ test('writeWarehouse builds a DuckDB file whose tables, views and comments follo
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+async function features(t, cases, columns, sales = {}) {
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'features.duckdb');
+  const events = Object.entries(cases).flatMap(([session, { counts, premiums = [], ...profile }]) => [
+    { type: 'intake_loaded', counts },
+    { type: 'intake_profile', ...profile },
+    { type: 'page_view', carrier: 'progressive', page: 'Drivers' },
+    ...premiums.map(([carrier, total, termMonths]) => ({ type: 'quote_premium', carrier, total, termMonths })),
+  ].map((e) => ({ ...e, session, id: crypto.randomUUID(), t: '2026-11-01T00:00:00Z' })));
+  await writeWarehouse(file, { ...warehouseRows(events), ...sales });
+  return query(file, `SELECT session, ${columns} FROM v_ml_features ORDER BY session`);
+}
+
+test('a shared PDF keeps its quote but cannot combine a CA loss with a PA sale', async (t) => {
+  const rows = await features(t, { shared: {} },
+    'deal_id, product_clean, bound_carrier, bound_premium, sold_after_quote, sold_within_60_days, is_pure_net_new_ca', {
+      deals: [
+        { deal_id: 1, product: 'Commercial Auto', is_aor: false, stage: 'LOSE' },
+        { deal_id: 2, product: 'Personal Auto', is_aor: false, stage: 'WON', bound_carrier: 'GEICO', bound_premium: 6000 },
+      ],
+      quote_deals: [1, 2].map((deal_id) => ({ session: 'shared', deal_id, matched_by: 'intake_pdf' })),
+      deal_stages: [{ move_id: 1, deal_id: 2, stage: 'WON', stage_semantics: 'success', moved_at: '2026-11-03T00:00:00Z' }],
+    });
+  assert.deepEqual(rows, [{ session: 'shared', deal_id: null, product_clean: null, bound_carrier: null,
+    bound_premium: null, sold_after_quote: null, sold_within_60_days: null, is_pure_net_new_ca: false }]);
+});
+
+test('a backfilled deal without stage history cannot supply a negative outcome even for a mature quote', async (t) => {
+  const rows = await features(t, { pending: {} }, 'sold_after_quote, sold_within_60_days, is_pure_net_new_ca', {
+    deals: [{ deal_id: 1, product: 'Commercial Auto', is_aor: false, history_pending: true }],
+    quote_deals: [{ session: 'pending', deal_id: 1 }],
+    build_info: [{ bitrix_pulled_at: '2027-02-01T00:00:00Z' }],
+  });
+  assert.deepEqual(rows, [{ session: 'pending', sold_after_quote: null, sold_within_60_days: null, is_pure_net_new_ca: false }]);
+});
+
+test('Sold AOR by id or label overrides a missing or false flag, and unknown flags stay unknown', async (t) => {
+  const stages = {
+    byId: { stage: 'EXECUTING', is_aor: false }, byName: { stage_name: 'Sold AOR', is_aor: false },
+    byStage: { stage: 'EXECUTING', stage_name: 'Sold AOR' },
+    flagged: { is_aor: true }, normal: { is_aor: false }, unknown: {},
+  };
+  const rows = await features(t, stages, 'is_aor, is_pure_net_new_ca', {
+    deals: Object.values(stages).map((stage, deal_id) => ({ deal_id, product: 'Commercial Auto', ...stage })),
+    quote_deals: Object.keys(stages).map((session, deal_id) => ({ session, deal_id })),
+  });
+  assert.deepEqual(rows.map((r) => [r.session, r.is_aor, r.is_pure_net_new_ca]), [
+    ['byId', false, false], ['byName', false, false], ['byStage', null, false],
+    ['flagged', true, false], ['normal', false, true], ['unknown', null, false],
+  ]);
+});
+
+test('prior coverage distinguishes NO POP, no answer, explicit none and a dated policy', async (t) => {
+  const rows = await features(t, {
+    dated: { priorInsurance: [{ expires: null }, { expires: '2026-12' }] },
+    missing: {}, noPop: { priorInsurance: [{ carrier: 'NO POP', expires: null }] },
+    none: { priorInsurance: [{ expires: 'none' }] },
+  }, 'has_prior_insurance, earliest_prior_expiry');
+  assert.deepEqual(rows.map((r) => [r.session, r.has_prior_insurance, r.earliest_prior_expiry]), [
+    ['dated', true, '2026-12'], ['missing', null, null], ['noPop', null, null], ['none', false, null],
+  ]);
+});
+
+test('long-haul words and geography apply only without mileage', async (t) => {
+  const rows = await features(t, {
+    area: { operations: { radius: '48 states' } }, miles: { operations: { radius: 'OTR up to 100 miles', radiusMiles: 100 } },
+    other: { operations: { radius: '48 hours' } }, otr: { operations: { radius: 'OTR' } },
+    unlimited: { operations: { radius: 'Unlimited' } },
+  }, 'radius_band');
+  assert.deepEqual(rows.map((r) => [r.session, r.radius_band]), [
+    ['area', 'long_haul'], ['miles', 'local'], ['other', null], ['otr', 'long_haul'], ['unlimited', 'long_haul'],
+  ]);
+});
+
+test('fleet and driver counts use the load for capped or dropped lists and otherwise honor corrections', async (t) => {
+  const capped = Array.from({ length: 50 }, () => ({}));
+  const counts = { vehicles: 65, drivers: 64, trailers: 63 };
+  const rows = await features(t, {
+    cap: { counts, vehicles: capped, trailers: capped, drivers: capped },
+    dropped: { counts, dropped: ['vehicles', 'drivers'], trailers: [{}] },
+    edited: { counts, vehicles: [], drivers: [{}], trailers: [] },
+  }, 'vehicle_count, driver_count, trailer_count');
+  assert.deepEqual(rows.map((r) => [r.session, r.vehicle_count, r.driver_count, r.trailer_count]), [
+    ['cap', 65, 64, 63], ['dropped', 65, 64, 1], ['edited', 0, 1, 0],
+  ]);
+});
+
+test('commercial premiums are comparable only for the same known term', async (t) => {
+  const rows = await features(t, {
+    mixed: { premiums: [['progressive', 6000, 6], ['geico', 10000, 12]] },
+    same: { premiums: [['progressive', 6000, 6], ['geico', 5800, 6], ['geico-pa', 500, 1]] },
+    unknown: { premiums: [['progressive', 500, null], ['geico', 10000, 12]] },
+  }, 'progressive_premium, progressive_term_months, geico_premium, geico_term_months, best_commercial_premium, best_commercial_term_months');
+  assert.deepEqual(rows.map((r) => [r.session, r.progressive_premium, r.progressive_term_months, r.geico_premium, r.geico_term_months,
+    r.best_commercial_premium, r.best_commercial_term_months]), [
+    ['mixed', 6000, 6, 10000, 12, null, null], ['same', 6000, 6, 5800, 6, 5800, 6], ['unknown', 500, null, 10000, 12, null, null],
+  ]);
+});
+
 // The ```sql blocks in a section of docs/quoting-history-database.md.
 const docSql = (heading) => {
   const doc = fs.readFileSync(path.join(root, 'docs', 'quoting-history-database.md'), 'utf8');
