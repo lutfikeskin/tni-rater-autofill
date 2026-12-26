@@ -784,7 +784,9 @@
  * What writing one answer did (src/kit/apply.js apply, a driver's or page code's write): `shown`, what
  * the field shows; on failure its `code` (FailCode) and `reason`, and a list's `options` without the
  * answer.
- * @typedef {{ ok: boolean, shown?: string | null, code?: FailCode, reason?: string, options?: string[] }} WriteResult
+ * A driver can verify the live element after the page settles and return a rejection.
+ * @typedef {{ ok: boolean, shown?: string | null, code?: FailCode, reason?: string, options?: string[],
+ *   verify?: (el: HTMLElement) => { code: FailCode, reason: string } | null }} WriteResult
  */
 
 /**
