@@ -512,9 +512,9 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
 });
 
 describe('Decisions-first intake triage & fallback', () => {
-  function reviewYears(text, reviewNotes) {
+  function reviewYears(text, reviewNotes, yearsInBusiness = 6) {
     return triageNotes(
-      { applicant: { yearsInBusiness: 6 }, claims: { text } },
+      { applicant: { yearsInBusiness }, claims: { text } },
       { decisionsReady: true, ready: !!reviewNotes },
       {
         today: new Date('2026-06-01'),
@@ -551,6 +551,11 @@ describe('Decisions-first intake triage & fallback', () => {
     'Established in 2024, driver has 6 years operating trucks',
     'Established in 2024, driver has been operating since 2020',
     'Driver has been operating for 6 years, established in 2024',
+    'Company was established in 2024, driver has 6 years in business',
+    'Driver has 6 years in business, the business was founded in 2024',
+    'Company was established in 2024 and the driver has 6 years in business',
+    'Company was established in 2024,driver has 6 years in business',
+    'Since 2024, driver has 6 years in business',
   ])('uses the business start date despite driver operating history: %s', async (text) => {
     const reviewNotes = vi.fn();
     const result = await reviewYears(text, reviewNotes);
@@ -585,10 +590,47 @@ describe('Decisions-first intake triage & fallback', () => {
   test.each([
     '3-6 years in business, driver has 6 years operating trucks',
     'Driver has 7 years of experience, in biz for 3 to 6 yrs',
+    'Between 3 and 6 years in biz, driver has 3-5 years of experience',
+    '3 or 6 years in business',
+    'In business for three or six years',
   ])('a business range stays with the agent even when its upper limit matches: %s', async (text) => {
     const reviewNotes = vi.fn();
     const result = await reviewYears(text, reviewNotes);
     expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+    expect(reviewNotes).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    'Company was established in 2024, 6 years in business',
+    'Since 2024, 6 years in business',
+    'Company was established in 2020 but founded in 2024',
+  ])('conflicting business dates and counts stay open for the agent: %s', async (text) => {
+    const reviewNotes = vi.fn(async () => ({ warnings: [] }));
+    expect(parseBusinessYearsFromLine(text, 2026)).toBeNull();
+    expect((await reviewYears(text, reviewNotes)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+    expect(reviewNotes).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    'Between 3 and 6 years in biz\nCompany began operations last spring',
+    'Company began operations last spring\nCompany was established in 2024, 6 years in business',
+  ])('an unclear line cannot clear a range or conflict on another line: %s', async (text) => {
+    const reviewNotes = vi.fn(async () => ({ warnings: [] }));
+    const result = await reviewYears(text, reviewNotes);
+    expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+    expect(reviewNotes).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    '1.5 years in biz, driver has 10 years of experience',
+    'In business for 1.5 years',
+    'One and a half years in business',
+    '18-20 months in business',
+  ])('compares the whole years that TNI reads from %s', async (text) => {
+    const reviewNotes = vi.fn();
+    expect(parseBusinessYearsFromLine(text, 2026)).toEqual({ businessYears: 1, businessSince: null });
+    expect((await reviewYears(text, reviewNotes, 5)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+    expect((await reviewYears(text, reviewNotes, 1)).warnings).toEqual([]);
     expect(reviewNotes).not.toHaveBeenCalled();
   });
 
@@ -598,7 +640,8 @@ describe('Decisions-first intake triage & fallback', () => {
   });
 
   test('only unambiguous business dates or counts suppress a matching warning', async () => {
-    for (const text of ['6 yrs', 'Opened in 2020', 'Company opened in 2020, driver has 10 years of experience']) {
+    for (const text of ['6 yrs', 'Opened in 2020', 'Company opened in 2020, driver has 10 years of experience',
+      'Company was established in 2020, 6 years in business']) {
       const reviewNotes = vi.fn();
       const result = await reviewYears(text, reviewNotes);
       expect(result.warnings).toEqual([]);
