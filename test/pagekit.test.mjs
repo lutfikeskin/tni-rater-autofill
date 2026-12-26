@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
-import { buildPlan } from '../src/plan.js';
+import { buildPlan, redactionTerms } from '../src/plan.js';
 import { collectItems, evidenceFor } from '../src/ai/common.js';
 import { progressive } from '../src/carriers/progressive.js';
 import { amwins } from '../src/carriers/amwins.js';
@@ -4331,6 +4331,55 @@ test('a fill something throws in midway returns what it did, halted, with the er
   assert.ok(report.blockers.includes(report.reason), 'nothing continues past it');
   assert.ok(report.timeline.length, 'with what it did before the error');
   assert.equal(h.kit.progress(), null, 'and it is no longer running');
+});
+
+test('a crash cannot split a client value at the message limit before the panel redacts it', async () => {
+  const h = harness();
+  const email = 'dispatch230@a-long-company.example';
+  const message = 'x'.repeat(170) + ' ' + email;
+  const add = h.document.addEventListener;
+  h.document.addEventListener = function (type, ...rest) {
+    if (type === 'click') throw new Error(message);
+    return add.call(this, type, ...rest);
+  };
+  const report = await h.kit.fill([]);
+  assert.ok(report.halted && report.crashed);
+  const redact = redactor(redactionTerms({ applicant: { email } }));
+  const logged = redact('kit error: ' + report.crashed).slice(0, 200);
+  assert.doesNotMatch(logged, /dispatch230/);
+});
+
+test('a crash waiting for Continue halts without a retry unless the page actually changed', async () => {
+  for (const moved of [false, true]) {
+    const h = harness({ ext: true, search: '?pageName=MoreAboutBusiness' });
+    addExtText(h, 'c', '2BA1');
+    const cont = addButton(h, 'Continue');
+    cont.onclick = () => {
+      if (moved) h.context.location.search = '?pageName=AddVehicle';
+      h.context.Ext.Ajax.isLoading = () => { throw new Error('server wait failed'); };
+    };
+    const report = await h.kit.fill([{ id: 'abs', field: fieldOf('2BA1'), path: 'progressive.q2BA1', name: 'Anti-lock brakes', kind: 'text', value: 'Yes' }],
+      { maxRounds: 3, advance: { text: '^continue$', byForm: true } });
+    assert.equal(report.crashed, 'server wait failed');
+    assert.equal(report.halted, !moved);
+    assert.equal(report.advanced, moved ? 'Continue' : undefined);
+    if (!moved) assert.equal(report.advanceKey, undefined);
+  }
+});
+
+test('a crash while GEICO redraws Drivers keeps the report under Vehicles', async () => {
+  const h = harness({ adapter: 'geico', pathname: '/quote' });
+  const bar = geicoBar(h, 'Vehicles');
+  const zip = geicoBox('GiveZip', 1, '5-Digit ZIP Code');
+  h.document.body.append(zip);
+  zip.addEventListener('change', () => {
+    bar.go('Drivers & Incidents');
+    zip.getClientRects = () => { throw new Error('old form detached'); };
+  });
+  const report = await h.kit.fill([{ id: 'zip', field: 'GiveZip', path: 'garaging.zip', name: 'ZIP', kind: 'text', value: '68102' }]);
+  assert.equal(report.crashed, 'old form detached');
+  assert.equal(report.halted, false);
+  assert.equal(report.stepKey, 'Vehicles');
 });
 
 test('a fill something throws in after the page moved on is not halted, so the next page fills', async () => {
@@ -12928,6 +12977,38 @@ test('GEICO Quote & Coverages: slow recalculation redraws (>3.5 s) settle withou
     assert.equal(report.filled.length, 1);
     assert.equal(select.options[0].selected, true);
   }
+});
+
+test('a crash keeps dispatched helpers but cancels a proposal handoff and an unpressed helper', async () => {
+  const h = harness({ pathname: '/quote' });
+  const plan = buildPlan({}, { id: 'synthetic', useGenericRules: false, rules: [], actions: [
+    { id: 'show', text: '^show details$' },
+    { id: 'printProposal', text: '^print quote proposal$', verify: 'download', once: true },
+    { id: 'lookup', text: '^lookup$', verify: { appears: '#result' } },
+  ] });
+  const clicks = [];
+  addButton(h, 'Show Details').onclick = () => clicks.push('show');
+  const link = new FakeNode('a', { attrs: { href: '/PrintQuote?quote=1', target: '_blank' }, textContent: 'Print Quote Proposal' });
+  h.document.body.append(link);
+  link.onclick = () => clicks.push('print');
+  const lookup = addButton(h, 'Lookup');
+  lookup.onclick = () => clicks.push('lookup');
+  const matches = lookup.matches;
+  lookup.matches = function (selector) {
+    if (selector === '#result') throw new Error('snapshot failed');
+    return matches.call(this, selector);
+  };
+  const report = await h.kit.fill(plan, { openDownloadInPanel: true });
+  assert.equal(report.crashed, 'snapshot failed');
+  assert.deepEqual(clicks, ['show']);
+  assert.equal(report.openDocumentUrl, undefined);
+  assert.deepEqual(plain(report.actions.map((a) => a.id)), ['show']);
+  assert.ok(report.invalidatedActions.includes('printProposal'));
+  assert.ok(!report.documentPending);
+  const retry = await h.kit.fill(plan.filter((s) => s.action !== 'lookup'), {
+    openDownloadInPanel: true, doneActions: report.actions.map((a) => a.id),
+  });
+  assert.equal(retry.openDocumentUrl, 'https://synthetic.example/PrintQuote?quote=1');
 });
 
 test('openDownloadInPanel returns same-origin target=_blank link URLs instead of clicking in MAIN world, and falls back otherwise', async () => {

@@ -14787,33 +14787,103 @@ test('framesReady: a first read that never answers is bounded, noted as "frame n
 // Fill audit, 2026-12-22: runKit's second call (a frame whose document was replaced between the kit
 // check and the fill) was awaited alone, so W53-01's hold came back there: neither Stop nor the page
 // leaving ended it.
-test('runKit ends its second call with Stop and with its page, as the first', async () => {
-  const start = () => {
-    const active = { run: 'r1', stopping: false };
-    const tab = { doc: 'new', fills: 0 };
-    const context = { state: { fillingFor: active }, worldFor: () => 'ISOLATED', kitIn: () => 'k', kitBuild: { now: 'k' },
-      injectKit: async () => [{ frameId: 0, documentId: 'new' }], framesReady: async () => null, noteFrameTimeout() {}, Promise, Symbol, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 20)), clearTimeout,
-      chrome: { scripting: { executeScript: ({ func, args }) => {
-        if (func === context.kitIn) return Promise.resolve([{ frameId: 0, documentId: 'old', result: 'k' }]);
-        if (!args) return Promise.resolve([{ frameId: 0, documentId: tab.doc }]);
-        // The new document has no kit yet, then a call that never answers (a frozen page's).
-        return ++tab.fills === 1 ? Promise.resolve([{ frameId: 0, documentId: 'new', result: null }]) : new Promise(() => {});
-      } } } };
-    vm.runInNewContext(extractFunction('runKit'), context);
-    const call = context.runKit(4, { id: 'amwins' }, () => 1, [[], { run: 'r1' }]);
-    return { active, tab, ended: Promise.race([call, new Promise((_, no) => setTimeout(() => no(new Error('still held')), 3000))]) };
+async function retryFill(t, { reinjected = 'new', stopDuringInjection = false } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const active = { run: 'r1', tabId: 4, carrier: { id: 'amwins' }, filled: 0, rows: [], stopping: false };
+  const tab = { doc: reinjected, fills: 0 };
+  let progress;
+  const context = {
+    state: { fillingFor: active }, worldFor: () => 'ISOLATED', kitIn: () => 'k', kitBuild: { now: 'k' },
+    inExtension: true, fillRunning() {}, renderSteps() {}, $: () => ({}), setInterval(fn) { progress = fn; },
+    framesReady: async () => null, setTimeout, clearTimeout,
+    injectKit: async () => {
+      await progress();
+      if (stopDuringInjection) await context.stopFill();
+      return [{ frameId: 0, documentId: tab.doc }];
+    },
+    chrome: { scripting: { executeScript: async ({ func, args }) => {
+      if (func === context.kitIn) return [{ frameId: 0, documentId: 'old', result: 'k' }];
+      if (!args) return [{ frameId: 0, documentId: tab.doc }];
+      if (args[0] === active.run) return [{ frameId: 0, result: true }];
+      if (args.length === 1) return [{ frameId: 0, result: { seen: 1 } }];
+      if (++tab.fills === 1) return [{ frameId: 0, documentId: 'new', result: null }];
+      return new Promise((resolve) => { tab.finish = () => resolve([{ frameId: 0, documentId: reinjected, result: 'filled' }]); });
+    } } },
   };
-  const stopped = start();
-  const unanswered = assert.rejects(stopped.ended, (e) => e.stopUnanswered === true);
-  await new Promise((r) => setTimeout(r, 40));
-  assert.equal(stopped.tab.fills, 2, 'the second call is the one under way');
-  stopped.active.stopping = true;
-  stopped.active.onStop();
+  vm.runInNewContext(['watchFill', 'stopFill', 'runKit'].map(extractFunction).join('\n'), context);
+  context.watchFill(active);
+  const ended = context.runKit(4, active.carrier, () => 1, [[], { run: active.run }]);
+  await new Promise(setImmediate);
+  assert.notEqual(context.state.fillingFor, active, 'progress replaced the live state during reinjection');
+  return { tab, ended, stop: context.stopFill, tick: async (ms) => { t.mock.timers.tick(ms); await new Promise(setImmediate); } };
+}
+
+test('runKit ends its second call on Stop after a progress update', async (t) => {
+  const { tab, ended, stop, tick } = await retryFill(t);
+  assert.equal(tab.fills, 2);
+  const unanswered = assert.rejects(ended, (e) => e.stopUnanswered === true);
+  await stop();
+  await tick(3000);
+  tab.finish();
   await unanswered;
-  const gone = start();
-  await new Promise((r) => setTimeout(r, 40));
-  gone.tab.doc = 'another';
-  assert.equal((await gone.ended).pageGone, true);
+});
+
+test('runKit does not start its second call if Stop arrived during reinjection', async (t) => {
+  const { tab, ended } = await retryFill(t, { stopDuringInjection: true });
+  assert.equal(tab.fills, 1);
+  await ended;
+});
+
+test('runKit watches the document that received the reinjection, even after a second reload', async (t) => {
+  const { tab, ended, tick } = await retryFill(t, { reinjected: 'newer' });
+  await tick(500);
+  await tick(1000);
+  tab.finish();
+  assert.equal((await ended)[0].result, 'filled');
+});
+
+test('runKit ends its second call when the reinjected document leaves', async (t) => {
+  const { tab, ended, tick } = await retryFill(t);
+  tab.doc = 'another';
+  await tick(500);
+  await tick(1000);
+  tab.finish();
+  assert.equal((await ended).pageGone, true);
+});
+
+test('a crashed automatic follow-up shows its unanswered choices without asking Luna', async () => {
+  const t = fillHarness({ carrier: geico });
+  t.state.autoPages.add('/quote-A');
+  t.state.assistPage = '/quote-A';
+  let assisted = 0;
+  t.context.runAssist = () => { assisted++; };
+  vm.runInContext(extractFunction('assistAfterFill'), t.context);
+  const run = t.context.autoFill('/quote-A');
+  await t.started;
+  t.release([{ frameId: 0, result: { ...t.results[0].result, stepKey: 'Vehicles', halted: true, crashed: 'boom',
+    unknown: [{ key: 'choice', label: 'Type', options: ['A', 'B'] }] } }]);
+  await run;
+  assert.equal(t.state.autoPaused, true);
+  assert.equal(t.seen.rendered, 1);
+  assert.equal(assisted, 0);
+  assert.equal(t.state.assistPage, null);
+});
+
+test('an automatic crash before any answers logs both events even with an empty message', async () => {
+  for (const crashed of ['boom', '']) {
+    const t = fillHarness();
+    t.state.autoPages.add('/quote-A');
+    const run = t.context.autoFill('/quote-A');
+    await t.started;
+    t.release([{ frameId: 0, result: { fields: 0, filled: [], actions: [], halted: true, crashed, blockers: ['stopped'] } }]);
+    await run;
+    const errors = t.seen.logged.filter((e) => e.type === 'fill_error');
+    const runs = t.seen.logged.filter((e) => e.type === 'fill_run');
+    assert.equal(errors.length, 1);
+    assert.match(errors[0].error, /^kit error: .+/);
+    assert.equal(runs.length, 1);
+    assert.equal(runs[0].run, errors[0].run);
+  }
 });
 
 // Fill audit, 2026-12-22: the kit returns what a fill that threw had done; the panel keeps it (the

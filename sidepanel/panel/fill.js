@@ -115,6 +115,7 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
     held = await timed(chrome.scripting.executeScript({ target, world, func: kitIn }), 4000);
   }
   const missing = held.filter((r) => kitBuild.now == null || r.result !== kitBuild.now).map((r) => r.frameId);
+  let topDoc = held.find((r) => r.frameId === 0)?.documentId;
   // The documents known to hold this kit, by the id Chrome gives each.
   const ready = new Set(held.filter((r) => !missing.includes(r.frameId)).map((r) => r.documentId));
   if (missing.length) {
@@ -127,7 +128,10 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
       target = { tabId, frameIds: [0] };
       injected = await timed(injectKit(tabId, carrier, [0]), 4000);
     }
-    for (const r of injected) ready.add(r.documentId);
+    for (const r of injected) {
+      ready.add(r.documentId);
+      if (r.frameId === 0) topDoc = r.documentId;
+    }
     const checkFrames = 'frameIds' in target ? target.frameIds : missing;
     if (kitBuild.now == null) kitBuild.now = (await timed(chrome.scripting.executeScript({ target: { tabId, frameIds: checkFrames }, world, func: kitIn }), 4000)).find((r) => r.result)?.result ?? null;
   }
@@ -137,21 +141,20 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
     return chrome.scripting.executeScript({ target, world, func, args });
   });
   const runId = args?.[1]?.run;
-  const active = runId && typeof state !== 'undefined' && state.fillingFor?.run === runId ? state.fillingFor : null;
+  const filling = runId && typeof state !== 'undefined' && state.fillingFor?.run === runId;
   // A fill's call, raced against the agent's Stop and its page's leaving: what the frames answered, or
   // PAGE_GONE once the tab's top document is no longer `topDoc`.
   const PAGE_GONE = Symbol('page-gone');
   const raced = async (exec, topDoc) => {
-    if (!active || typeof setTimeout !== 'function') return exec;
+    if (!filling || typeof setTimeout !== 'function') return exec;
+    // watchFill replaces this object as progress comes in. Register on the current copy for each call.
+    const active = state.fillingFor;
     const STOP_ABORT = Symbol('stop-abort');
     let graceTimer;
     const stopRace = new Promise((resolve) => {
       const arm = () => { if (!graceTimer) graceTimer = setTimeout(() => resolve(STOP_ABORT), 3000); };
       if (active.stopping) arm();
-      else {
-        const prev = active.onStop;
-        active.onStop = () => { prev?.(); arm(); };
-      }
+      else active.onStop = arm;
     });
     // The fill's document replaced by another (the agent clicked Open New Application mid-fill, W53-01):
     // Chrome keeps the old document frozen (back/forward cache) and its call never returns, which held
@@ -196,7 +199,7 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
     return out;
   };
   const gone = () => Object.assign([{ frameId: 0, result: null }], { pageGone: true });
-  const results = await raced(exec, held.find((r) => r.frameId === 0)?.documentId);
+  const results = await raced(exec, topDoc);
   if (results === PAGE_GONE) return gone();
   // A frame of the page this call left out (framesReady, or the top frame alone after a timeout):
   // said on what it returns (`leftOut`), so a fill's report tells the agent that part of the page
@@ -205,9 +208,11 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
   const said = (list) => (leftOut ? Object.assign(list, { leftOut: true }) : list);
   const again = results.filter((r) => r.documentId && !ready.has(r.documentId) && r.result == null).map((r) => r.frameId);
   if (!again.length) return said(results);
-  await timed(injectKit(tabId, carrier, again), 4000);
-  // Ended with Stop and with its page, as the first (W53-01's hold was still open here).
-  const retried = await raced(chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args }), results.find((r) => r.frameId === 0)?.documentId);
+  const injected = await timed(injectKit(tabId, carrier, again), 4000);
+  if (filling && (state.fillingFor?.run !== runId || state.fillingFor.stopping)) return said(results);
+  // The top document may have changed again during injection. A child-only retry still watches the top.
+  const retryDoc = injected.find((r) => r.frameId === 0)?.documentId ?? results.find((r) => r.frameId === 0)?.documentId;
+  const retried = await raced(chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args }), retryDoc);
   // The page went: what its own top frame had already answered stands.
   if (retried === PAGE_GONE) return again.includes(0) ? gone() : said(results);
   return said(results.map((r) => retried.find((x) => x.frameId === r.frameId) ?? r));
@@ -411,7 +416,6 @@ async function fillPage({ auto = false, confirmed = null, continuing = false, re
     // AmWINS' next step at the same address: its own first Continue isn't the retry.
     if (ctx.retried && continuedKey(frames, page, carrier, ctx.active) !== ctx.retried) ctx.retried = false;
     logFill(ctx, frames, results, started, plan);
-    for (const f of frames) if (f.crashed) logFillError(ctx, `kit error: ${f.crashed}`, f.timeline);
     // The report is its own tab's: kept for it when the agent has moved to another tab meanwhile.
     // Stopped by the agent before the kit was done (a frame halted): said so, and the dock offers to
     // fill the rest.
@@ -756,11 +760,11 @@ function afterFill(frames, { tabId = state.tab?.id, carrier, page, tabUrl = stat
 }
 
 // Luna is asked once the page has stopped changing: after the last follow-up fill of a helper
-// chain (cargo "+", Add a commodity), and never about a page the fill has just left
+// chain (cargo "+", Add a commodity), and never after a crash or about a page the fill has just left
 // (2026-10-05: asked while the cargo follow-up still ran, its answer came back stale).
 function assistAfterFill(frames, ctx, followUp) {
-  const moved = frames.some((f) => f.navigatedTo || f.advanced);
-  const wait = followUp && !moved ? ctx.page : null;
+  const skipped = frames.some((f) => f.navigatedTo || f.advanced || f.crashed != null);
+  const wait = followUp && !skipped ? ctx.page : null;
   // The agent switched rater tabs while this fill ran: its marker goes to its own tab's session.
   if (state.tab?.id !== ctx.tabId) {
     const saved = state.tabSessions.get(ctx.tabId);
@@ -768,7 +772,7 @@ function assistAfterFill(frames, ctx, followUp) {
     return;
   }
   state.assistPage = wait;
-  if (!followUp && !moved) runAssist(frames, ctx);
+  if (!followUp && !skipped) runAssist(frames, ctx);
 }
 
 // After Continue on an application that keeps one address for every step (AmWINS' Save &

@@ -400,6 +400,7 @@ function logFill(ctx, frames, results, started, plan = null) {
     run: ctx.run, rules: rulesVersion ?? undefined, carrierRules: carrierRulesOf(ctx.carrier.id), settings: ctx.settings, step: stepOfResults(ctx.carrier, results), defaultsHash: ctx.defaultsHash, background: !!ctx.background, retried: !!ctx.retried,
     keptLogged: state.keptLogged.seen, plan,
   }));
+  for (const f of frames) if (f.crashed != null) logFillError(ctx, `kit error: ${f.crashed || 'no message'}`, f.timeline);
   noteFillPremium(ctx, frames, results);
 }
 // What a stale fill wrote (noteStaleFill): the same events as logFill, under their own types.
@@ -538,7 +539,6 @@ async function autoFill(page) {
     const frames = results.map((r) => r.result).filter(Boolean);
     const retrying = rememberFill(frames, ctx);
     followUp = afterFill(frames, ctx);
-    for (const f of frames) if (f.crashed) logFillError(ctx, `kit error: ${f.crashed}`, f.timeline);
     const hasWarnings = frames.some((f) => f.unknown?.length);
     // Held for the agent's check (Check answers before Continue): Looks right is in its report. A
     // unit form held as maybe another vehicle's or driver's (pagekit unitHeld) is said there too:
@@ -577,9 +577,8 @@ async function autoFill(page) {
         announce(`Filled ${n} follow-up question${n === 1 ? '' : 's'} automatically.`);
       }
       if (current) recordLayout(page);
-    // A follow-up that answered nothing is logged when it says something of Continue: held, none,
-    // not listed, or pressed with another Continue on the page (`ambiguousContinue`, weekly review).
-    } else if (ctx.listNote || frames.some((f) => f.advanceDue || f.held || f.unlisted || f.ambiguousContinue)) logFill(ctx, frames, results, started, plan);
+    // A follow-up that answered nothing still needs a run for its crash or its Continue decision.
+    } else if (ctx.listNote || frames.some((f) => f.crashed != null || f.advanceDue || f.held || f.unlisted || f.ambiguousContinue)) logFill(ctx, frames, results, started, plan);
     else noteFillPremium(ctx, frames, results);
   } catch (e) {
     if (staleFill(ctx)) { noteStaleFill(ctx); return; }
