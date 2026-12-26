@@ -7,6 +7,7 @@ import { PROVIDERS } from '../../src/ai/providers.js';
 import { inExtension } from './env.js';
 import { $, state } from './core.js';
 import { panelStore } from './state-store.js';
+import { overlayKey } from './overlay-keys.js';
 import { logSettings, problemContext } from './intake.js';
 import { pageOf } from './usage.js';
 import { announce, issueSaid, renderSite, renderSteps, scheduleLayout, unlockAudio } from './coordinator.js';
@@ -255,7 +256,7 @@ function wireUsage() {
     if (form.open) problemOpen(false);
   });
   form.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' || e.key === 'Tab') e.stopPropagation();
+    if (overlayKey(e, [{ el: form, open: form.open, modal: true, close: () => problemOpen(false) }])) e.stopPropagation();
   });
   form.addEventListener('cancel', (e) => { e.preventDefault(); problemOpen(false); });
   $('problem-stop').addEventListener('click', () => $('fill-stop').click());

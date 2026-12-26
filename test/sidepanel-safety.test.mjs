@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import nodeVm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import * as MESSAGES from '../sidepanel/panel/messages.js';
+import { overlayKey } from '../sidepanel/panel/overlay-keys.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assistContextKey, pseudonymizeChoices, stableJson, neverReason, pageAnswers } from '../src/ai/common.js';
@@ -6563,14 +6564,14 @@ test('a saved problem report says in the footer whether it reached TNI', async (
   // The handlers, as wired.
   const make = ({ saved = true, fate = 'sent', logGate = null } = {}) => {
     const handlers = {};
-    const el = (id) => ({ id, value: '', hidden: true, disabled: false, textContent: '', attrs: {}, focus() {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener: (type, fn) => { handlers[id] = fn; } });
+    const el = (id) => ({ id, value: '', hidden: true, disabled: false, textContent: '', attrs: {}, focus() {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener: (type, fn) => { handlers[type === 'keydown' ? id + '-keydown' : id] = fn; } });
     const els = Object.fromEntries(['report-problem', 'problem-form', 'problem-text', 'problem-kind', 'cancel-problem', 'send-problem', 'problem-said', 'problem-error', 'problem-stop', 'fill-stop'].map((id) => [id, el(id)]));
     let release;
     Object.assign(els['problem-form'], { showModal() { this.open = true; }, close() { this.open = false; } });
     let notify;
     const panelStore = { subscribe: (fn) => { notify = fn; } };
     const logged = [], announced = [];
-    const context = { panelStore, MutationObserver: class { observe() {} }, state: { intake: null, tab: null }, $: (id) => els[id], document: { addEventListener() {} }, setInterval() {}, setTimeout: () => 1, clearTimeout() {},
+    const context = { panelStore, overlayKey, MutationObserver: class { observe() {} }, state: { intake: null, tab: null }, $: (id) => els[id], document: { addEventListener() {} }, setInterval() {}, setTimeout: () => 1, clearTimeout() {},
       unlockAudio() {}, renderUsage() {}, announce: (t) => announced.push(t), redactor: () => (x) => x, redactionTerms: () => [], pageOf: (u) => u, problemContext: () => ({}),
       crypto: { randomUUID: () => `id-${logged.length}` }, problemSaidTimer: null, PROBLEM_SAID_MS: 10_000, problemRun: 0,
       PROBLEM_KINDS: ['wrong-answer', 'stuck', 'missing-question', 'slow', 'other'], problemRef: () => 'REF',
@@ -6593,7 +6594,10 @@ test('a saved problem report says in the footer whether it reached TNI', async (
     f.handlers['report-problem']();
     f.els['problem-text'].value = 'Client A draft';
     f.els['problem-kind'].value = 'stuck';
-    f.handlers['problem-form']({ preventDefault() {} });
+    let stopped = false;
+    f.handlers['problem-form-keydown']({ key: 'Escape', preventDefault() {}, stopPropagation() { stopped = true; } });
+    assert.equal(stopped, true, 'Escape stops before the underlying Settings screen');
+    assert.equal(f.els['problem-form'].open, false);
     f.setIntake(original);
     f.handlers['report-problem']();
     assert.equal(f.els['problem-text'].value, 'Client A draft', 'same client keeps the draft');
