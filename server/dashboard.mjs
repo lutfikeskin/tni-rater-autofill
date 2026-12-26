@@ -476,7 +476,10 @@ export function renderDashboard(s, { refreshSeconds = 60 } = {}) {
   const t = s.totals.find((x) => x.window === s.window) ?? s.totals[0];
   const others = (k) => `<div class="windows">${s.totals.map((x) => `<span${x.window === s.window ? ' class="cur"' : ''}>${esc(x.window)} <b>${fmt(x[k])}</b></span>`).join('')}</div>`;
   const when = (iso) => ago(iso, s.now);
-  const tile = ([k, label, help], cls = '') => `<div class="tile${t[k] && cls ? ` ${cls}` : ''}"><div class="label">${t[k] && cls ? '<span class="icon" aria-hidden="true">!</span> ' : ''}${cls ? `<a href="#${k}">${label}</a>` : label}</div><div class="value">${fmt(t[k])}</div><p class="help">${help}</p>${others(k)}</div>`;
+  // The dashboard is script-free. Pause its timed reload when jumping into a report so the
+  // browser can keep keyboard focus and the reader can resume updates from the summary.
+  const reportLink = (k) => `${paused ? '' : esc(link({ paused: true }))}#${k}`;
+  const tile = ([k, label, help], cls = '') => `<div class="tile${t[k] && cls ? ` ${cls}` : ''}"><div class="label">${t[k] && cls ? '<span class="icon" aria-hidden="true">!</span> ' : ''}${cls ? `<a href="${reportLink(k)}">${label}</a>` : label}</div><div class="value">${fmt(t[k])}</div><p class="help">${help}${cls && !paused ? ' Opening pauses refresh.' : ''}</p>${others(k)}</div>`;
   const testNote = s.includeTests
     ? 'Test runs are <b>included</b> and marked <span class="tag warn">test</span>.'
     : `Test runs are hidden${t.testRuns ? ` (${plural(t.testRuns, 'test quote')} in this period)` : ''}.`;

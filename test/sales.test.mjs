@@ -95,8 +95,9 @@ test('the server takes a push with the admin token only, and shows it behind the
           const usage = await get(`/dashboard${query}`);
           assert.ok(usage.includes(`href="/dashboard/sales${escaped}"`));
           assert.equal(usage.includes('http-equiv="refresh"'), !flags.includes('pause'));
-          assert.match(usage, /href="#problems"/);
-          assert.match(usage, /href="#unfamiliar"/);
+          const paused = flags.includes('pause') ? '' : `${escaped}&amp;pause=1`;
+          assert.ok(usage.includes(`href="${paused}#problems"`));
+          assert.ok(usage.includes(`href="${paused}#unfamiliar"`));
           assert.ok((await get(`/dashboard/sales${query}`)).includes(`href="/dashboard${escaped}"`));
         }
       }
