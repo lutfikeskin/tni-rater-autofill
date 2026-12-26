@@ -1213,7 +1213,8 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
         if (batch && c.el.isConnected === false) { thisRound.retry = true; continue; }
         thisRound.acted = true;
         const snap = (list) => new Map(list.map((x) => [`${fieldKey(x)}|${x.label}`, x.kind === 'text' ? x.el.value : selectedText(x)]));
-        const before = batch ? null : snap(controls);
+        const batchWrite = batch && step.kind !== 'address-suggest';
+        const before = batchWrite ? null : snap(controls);
         const t0 = Date.now();
         const requests0 = state.ajaxCount;
         let result;
@@ -1223,7 +1224,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
         delete state.report.premium;
         try { result = await apply(step, c); } catch (e) { result = { ok: false, code: 'kit.exception', reason: String(e?.message ?? e) }; }
         const tApplied = Date.now();
-        if (result.ok && batch) {
+        if (result.ok && batchWrite) {
           item.timing = { ms: Date.now() - t0, settleMs: 0, ajax: state.ajaxCount - requests0, revealed: 0, removed: 0, changed: 0, batch: true };
           if (!state.report.halted && agentStructuralChange(collectControls())) halt(BUTTON_HALT);
           if (state.report.halted) result = { ok: false, code: 'fill.interrupted', reason: INTERRUPTED };
@@ -1265,8 +1266,11 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
             if (freshKey !== item.key) Object.assign(item, { key: freshKey, label: fresh.label, q: fresh.q ?? null });
           }
           // An address box may collapse once a suggestion is picked; the ZIP/city rules check it.
+          const rejection = settled && !state.report.halted && fresh && result.verify?.(fresh.el);
           const accepted = fresh ? !invalidControl(fresh) && agreesWith(step, fresh) : step.kind === 'address-suggest' || summaryAccepted(step, currentControls);
-          if (!settled || !accepted || state.report.halted) {
+          if (rejection) {
+            result = { ok: false, ...rejection };
+          } else if (!settled || !accepted || state.report.halted) {
             const why = !settled
               ? (state.report.halted ? 'fill.interrupted' : 'page.unsettled')
               : state.report.halted
@@ -1399,7 +1403,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
             state.handled.set(step.id, { status: 'needs', note });
           }
         } else {
-          state.report.failed.push({ ...item, code: result.code ?? 'kit.uncoded', reason: result.reason, ...describe(c), ...(result.vanished ? { vanished: true } : {}) });
+          state.report.failed.push({ ...item, code: result.code ?? 'kit.uncoded', reason: result.reason, ...describe(judged), ...(result.vanished ? { vanished: true } : {}) });
           state.handled.set(step.id, { status: 'failed', note: `couldn't fill ${step.name}: ${result.reason}` });
           thisRound.retry = true;
           if (state.report.halted) { thisRound.stopAt = Math.min(thisRound.stopAt, at + 1); break; }

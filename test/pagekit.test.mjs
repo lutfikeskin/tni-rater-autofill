@@ -3312,15 +3312,24 @@ test('home address box: whole address typed, first suggestion picked, ZIP/city t
   assert.ok(!report.kept.some((x) => x.differs), 'suggested ZIP/city agree with the intake');
 });
 
-test('home address box without a suggestion is flagged for the agent', async () => {
+test('home address box without a suggestion stays flagged across fills until corrected', async () => {
   const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
   const address = makeInput({ id: `f_U${'A'.repeat(32)}2A9_1_1`, ariaLabel: 'Home Address' });
   h.document.body.append(address);
   const record = { applicant: {}, garaging: { street: '1 Nowhere Rd', city: 'X', state: 'IL', zip: '60000' }, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
-  const report = await h.kit.fill(buildPlan(record, progressive), { maxRounds: 3 });
-  const failed = report.failed.find((x) => /home address/i.test(x.name));
-  assert.match(failed.reason, /no address suggestion/);
-  assert.equal(address.getAttribute('data-rater-autofill'), 'failed');
+  const fill = () => h.kit.fill(buildPlan(record, progressive), { maxRounds: 3 });
+  for (const pass of [1, 2]) {
+    const report = await fill();
+    const failed = report.failed.find((x) => /home address/i.test(x.name));
+    assert.equal(failed?.code, 'address.no-suggestion', `fill ${pass}`);
+    assert.match(failed.reason, /no address suggestion/);
+    assert.equal(address.getAttribute('data-rater-autofill'), 'failed');
+    assert.ok(!report.kept.some((x) => x.q === '2A9'));
+  }
+  address.value = '1 Nowhere Road';
+  const corrected = await fill();
+  assert.equal(corrected.failed.length, 0);
+  assert.ok(corrected.kept.some((x) => x.q === '2A9'));
 });
 
 test('Add Vehicle inside the Add menu: the menu is opened first, then Add Vehicle clicked', async () => {
@@ -3831,10 +3840,11 @@ test('Google address autocomplete: the click fallback rejects a different house 
 // Fill audit, 2026-12-22. Google's list as the keyboard drives it: each ArrowDown goes one down, Enter
 // takes that one (the driver sent one ArrowDown whichever suggestion it had matched, and matched a house
 // number anywhere in the text: "5001" in "15001 …").
-function googleSuggestions(suggestions, { visible = false, garaging = { street: '5001 Sheridan St', city: 'Davenport', state: 'IA', zip: '52806' } } = {}) {
+function googleSuggestions(suggestions, { visible = false, redraw = false, garaging = { street: '5001 Sheridan St', city: 'Davenport', state: 'IA', zip: '52806' } } = {}) {
   const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
   const box = (q, label, ref) => makeInput({ id: `f_U${'A'.repeat(32)}${q}_1_1`, ariaLabel: label, attrs: { fieldref: ref } });
-  const street = box('27E', 'Street Address', 'PrimaryBusinessAddressOutputNonShredded.StreetAddressDup');
+  const streetBox = () => box('27E', 'Street Address', 'PrimaryBusinessAddressOutputNonShredded.StreetAddressDup');
+  let street = streetBox();
   const zip = box('284', 'Zip Code', 'PrimaryBusinessAddressInput.ZipCode');
   const city = box('286', 'City', 'PrimaryBusinessAddressInput.City');
   h.document.body.append(street, zip, city);
@@ -3855,10 +3865,18 @@ function googleSuggestions(suggestions, { visible = false, garaging = { street: 
   street.addEventListener('keydown', (e) => {
     if (e.keyCode === 40) at++;
     const s = suggestions[at];
-    if (e.keyCode === 13 && s) { street.value = s.street; zip.value = s.zip; city.value = s.city; }
+    if (e.keyCode !== 13 || !s) return;
+    if (redraw) {
+      const replacement = streetBox();
+      h.document.body.replaceChild(replacement, street);
+      street = replacement;
+    }
+    street.value = s.street;
+    zip.value = s.zip;
+    city.value = s.city;
   });
   const record = { applicant: {}, garaging, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
-  return { street, zip, city, fill: () => h.kit.fill(buildPlan(record, progressive), { maxRounds: 8 }) };
+  return { get street() { return street; }, zip, city, fill: (options = {}) => h.kit.fill(buildPlan(record, progressive), { maxRounds: 8, ...options }) };
 }
 const RIGHT = { query: '5001 Sheridan Street', secondary: 'Davenport, IA, USA', street: '5001 Sheridan St', zip: '52806', city: 'Davenport' };
 const WRONG_STATE = { query: '5001 Sheridan Road', secondary: 'Sunol, CA, USA', street: '5001 Sheridan Rd', zip: '94586', city: 'Sunol' };
@@ -3884,6 +3902,66 @@ test('Google address autocomplete: a visible wrong-state suggestion cannot be pi
     assert.equal(page.street.value, '5001 Sheridan St');
     assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion', `fill ${pass}`);
   }
+});
+
+test('Google address autocomplete: an exact town cannot promote a different street', async () => {
+  const alternate = { ...RIGHT, secondary: 'Riverdale, IA, USA', city: 'Riverdale' };
+  for (const street of ['5001 Sherman Street', '5001 Sheridan Road']) {
+    const wrong = { ...RIGHT, query: street, street };
+    const page = googleSuggestions([alternate, wrong]);
+    const report = await page.fill();
+    assert.equal(page.street.value, RIGHT.street);
+    assert.ok(report.filled.some((x) => x.q === '27E'));
+    const onlyWrong = googleSuggestions([wrong]);
+    const rejected = await onlyWrong.fill();
+    assert.equal(rejected.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion');
+    assert.equal(onlyWrong.street.value, RIGHT.street);
+  }
+});
+
+test('Google address autocomplete: the house number includes its letter, even after a place name', async () => {
+  const garaging = { street: '12A Main St', city: 'Davenport', state: 'IA', zip: '52806' };
+  const right = { ...RIGHT, query: '12a Main Street', street: '12A MAIN ST' };
+  for (const wrong of [
+    { ...RIGHT, query: '12B Main St', street: '12B Main St' },
+    { ...RIGHT, query: 'Main Plaza', secondary: '12 Main St, Davenport, IA, USA', street: '12 Main St' },
+  ]) {
+    const page = googleSuggestions([wrong, right], { garaging });
+    const report = await page.fill();
+    assert.equal(page.street.value, right.street);
+    assert.equal(report.failed.length, 0);
+  }
+});
+
+test('Google address autocomplete: a different letter on the selected house number fails verification', async () => {
+  const garaging = { street: '12A Main St', city: 'Davenport', state: 'IA', zip: '52806' };
+  const page = googleSuggestions([{ ...RIGHT, query: '12A Main Street', street: '12B Main St' }], { garaging });
+  const report = await page.fill();
+  assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion');
+  assert.ok(!report.filled.some((x) => x.q === '27E'));
+});
+
+test('Google address autocomplete: verify a reformatted street even when the number is unchanged', async () => {
+  const wrong = googleSuggestions([{ ...RIGHT, street: '5001 Sherman St' }]);
+  assert.equal((await wrong.fill()).failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion');
+  const right = googleSuggestions([{ ...RIGHT, street: '5001 Sheridan Street Davenport, IA, USA' }]);
+  assert.ok((await right.fill()).filled.some((x) => x.q === '27E'));
+});
+
+test('Google address autocomplete: verify the replacement box and keep its rejected value flagged', async () => {
+  const page = googleSuggestions([{ ...RIGHT, street: '5002 Sheridan St' }], { redraw: true });
+  const original = page.street;
+  for (const pass of [1, 2]) {
+    const report = await page.fill();
+    assert.notEqual(page.street, original);
+    assert.equal(page.street.value, '5002 Sheridan St');
+    assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion', `fill ${pass}`);
+    assert.ok(![...report.filled, ...report.kept].some((x) => x.q === '27E'));
+  }
+  page.street.value = '5001 SHERIDAN STREET';
+  assert.ok((await page.fill()).kept.some((x) => x.q === '27E'));
+  const correct = googleSuggestions([RIGHT], { redraw: true });
+  assert.ok((await correct.fill({ batch: true })).filled.some((x) => x.q === '27E'));
 });
 
 test('Google address autocomplete: prefer the whole town over a street name or part of another town', async () => {
