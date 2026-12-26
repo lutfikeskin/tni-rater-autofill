@@ -4333,6 +4333,26 @@ test('a fill something throws in midway returns what it did, halted, with the er
   assert.equal(h.kit.progress(), null, 'and it is no longer running');
 });
 
+test('a Progressive crash during verification reports the pending write as unverified', async () => {
+  const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+  const set = a.cmp.setValue;
+  a.cmp.setValue = function (v) {
+    set.call(this, v);
+    h.context.Ext.Ajax.isLoading = () => { throw new Error('verification failed'); };
+  };
+  const report = await h.kit.fill([{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'private answer' }]);
+  assert.equal(a.input.value, 'private answer');
+  assert.equal(report.crashed, 'verification failed');
+  assert.equal(report.halted, true);
+  assert.equal(report.filled.length, 0);
+  assert.deepEqual(plain(report.failed.map((x) => x.stepId)), ['a']);
+  assert.match(report.failed[0].reason, /check/i);
+  const events = fillEvents([report], { carrier: 'progressive', page: 'BusinessOwnerInfo', view: 't1', overwrite: false, ms: 1, redact: (s) => s });
+  assert.deepEqual(events.filter((e) => e.type === 'fill_field').map((e) => [e.path, e.result]), [['x.a', 'failed']]);
+  assert.doesNotMatch(JSON.stringify(events), /private answer/);
+});
+
 test('a crash cannot split a client value at the message limit before the panel redacts it', async () => {
   const h = harness();
   const email = 'dispatch230@a-long-company.example';
@@ -4364,6 +4384,25 @@ test('a crash waiting for Continue halts without a retry unless the page actuall
     assert.equal(report.halted, !moved);
     assert.equal(report.advanced, moved ? 'Continue' : undefined);
     if (!moved) assert.equal(report.advanceKey, undefined);
+  }
+});
+
+test('an AmWINS crash keeps the starting step and only a known new heading counts as a move', async () => {
+  for (const next of ['Vehicles', 'Edit driver', 'Drivers']) {
+    const h = harness({ adapter: 'amwins', pathname: '/application/businessauto' });
+    const heading = new FakeNode('h2', { textContent: 'Drivers' });
+    const city = makeInput({ id: 'city', ariaLabel: 'City' });
+    h.document.body.append(heading, city);
+    city.addEventListener('change', () => {
+      heading.textContent = next;
+      h.document.body.append(new FakeNode('h3', { textContent: 'Confirm changes' }));
+      city.getClientRects = () => { throw new Error('old form detached'); };
+    });
+    const report = await h.kit.fill([{ id: 'city', selector: '#city', path: 'driver.city', name: 'City', kind: 'text', value: 'Omaha' }],
+      { batch: true, layoutSteps: amwins.layoutSteps });
+    assert.equal(report.crashed, 'old form detached');
+    assert.equal(report.stepKey, 'Drivers');
+    assert.equal(report.halted, next !== 'Vehicles', next);
   }
 });
 
@@ -13038,6 +13077,7 @@ test('openDownloadInPanel returns same-origin target=_blank link URLs instead of
     h.document.body.append(host);
     const report = await h.kit.fill([printStep], { openDownloadInPanel: true });
     assert.equal(report.openDocumentUrl, 'https://synthetic.example/PrintQuote?quote=1');
+    assert.equal(report.openDocumentAction, 'printProposal');
     assert.equal(report.documentPending, true);
     assert.equal(clicked, 0, 'must not click link in MAIN world when handing URL to side panel');
     assert.equal(report.actions.some((a) => a.id === 'printProposal'), true);

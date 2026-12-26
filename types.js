@@ -717,6 +717,7 @@
  * @property {string[]} [doneSteps]
  * @property {string[]} [stopPages]
  * @property {string[]} [stopSteps]
+ * @property {string[]} [layoutSteps]  known headings of a single-address application
  * @property {string[] | null} [premiumPages]  pages (or one-address steps) where the carrier quotes its premium (carrier.premiumPages)
  * @property {any} [units]
  * @property {{ steps?: { [step: string]: string[] }, stepUnits?: { [step: string]: any }, units?: { [list: string]: string[] }, forms?: { [id: string]: string[] } } | null} [skipBy]
@@ -937,6 +938,7 @@
  * @property {boolean} [covered]
  * @property {string[]} [coveredHelpers]
  * @property {boolean} [documentPending]
+ * @property {string} [openDocumentAction]  helper waiting for the panel to open its link
  * @property {string} [openDocumentUrl]  in-memory only (never logged or persisted): same-origin
  *   `target="_blank"` proposal/document URL returned for the side panel to open via `chrome.tabs.create`
  * @property {boolean} [notDrawn]

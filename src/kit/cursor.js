@@ -31,10 +31,11 @@ import {
   ONCE_UNVERIFIED, NOTHING_LEFT, AGENT_PRESSED, CONTINUE_REFUSED, RESET_QUIET_MS,
 } from "./apply.js";
 import { itemResolution, LIST_STATUS } from "../resolution.js";
+import { cancelDocument, knownStep } from "../shared/fill-report.js";
 import { premiumHere, readPremium } from "../premium.js";
 import { cleanAdvanceLabel } from "../restricted.js";
 
-/** @import { FailCode, FillOptions, FillReport, PlanStep, UnitPager } from "../../types.js" */
+/** @import { FailCode, FillItem, FillOptions, FillReport, PlanStep, UnitPager } from "../../types.js" */
 /** @import { PageControl } from "./dom.js" */
 
 export const getRunning = () => running;
@@ -222,7 +223,8 @@ export function resolveItems(report, plan) {
  * @property {FillReport} report what the fill returns
  * @property {string | null} topPage
  * @property {any} pendingAction the helper action pressed and not yet verified
- * @property {string} [documentAction] helper waiting for the panel to open its link
+ * @property {FillItem} [pendingWrite] applied to the page and awaiting verification
+ * @property {string} [startHeading] known step before a heading-only page redraws
  * @property {any} loadDue
  * @property {any} quiet
  * @property {boolean} progressed did the last round fill or click anything, or wait for what an answer draws?
@@ -266,7 +268,7 @@ export function resolveItems(report, plan) {
  * @param {FillOptions} [options]
  * @returns {Promise<FillReport>}
  */
-async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = [], keepMarks = false, doneActions = [], replaceChoices = false, visitedPages = [], advance = null, batch = false, doneSteps = [], stopPages = [], stopSteps = [], premiumPages = null, units = null, skipBy = null, takenBack = null, hold = false, confirmed = null, run = null, loadResultMs = LOAD_RESULT_MS, budgetMs = FILL_BUDGET_MS, deadline = null, filledBefore = [], expectPage = null, formUnit = null, givenBefore = {}, pager = null, restarted = false, openDownloadInPanel = false } = {}) {
+async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = [], keepMarks = false, doneActions = [], replaceChoices = false, visitedPages = [], advance = null, batch = false, doneSteps = [], stopPages = [], stopSteps = [], layoutSteps = [], premiumPages = null, units = null, skipBy = null, takenBack = null, hold = false, confirmed = null, run = null, loadResultMs = LOAD_RESULT_MS, budgetMs = FILL_BUDGET_MS, deadline = null, filledBefore = [], expectPage = null, formUnit = null, givenBefore = {}, pager = null, restarted = false, openDownloadInPanel = false } = {}) {
   // A fill still running here as this one begins was left by a panel that went away (closed while it
   // ran, or reloaded): it stops as on Stop, and this one begins only once it has ended, so two fills
   // never run in one frame: its waits, drivers and cleanup (the hidden selectors, the fill's units)
@@ -356,15 +358,6 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   state.exhausted = new Set();
   // A lookup box its helper has already used (the VIN list Import Data empties) isn't given again.
   const immediateAfter = new Set(actions.filter((a) => a.immediate).flatMap((a) => a.after));
-  const cancelDocument = () => {
-    const id = state.documentAction;
-    if (!id) return;
-    state.report.actions = state.report.actions.filter((a) => a.id !== id);
-    state.report.invalidatedActions.push(id);
-    delete state.report.openDocumentUrl;
-    delete state.report.documentPending;
-    delete state.documentAction;
-  };
   try {
   held.push(() => setHiddenOk([]));
   setHiddenOk(plan.filter((s) => s.hidden && s.selector).map((s) => s.selector));
@@ -480,7 +473,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
     state.report.halted = true;
     state.report.reason = reason;
     if (reason === BUTTON_HALT) state.haltedByButton = true;
-    cancelDocument();
+    cancelDocument(state.report);
   };
   // A wait that ended unsettled: the fill halts for it, unless it ended because the fill had stopped
   // already (Stop, or the agent's edit), whose reason stays.
@@ -610,9 +603,16 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   const hasSteps = () => stepBars().length > 0 || (typeof adapter().step === 'function' && adapter().step() !== undefined);
   const startStep = hasSteps() ? stepKey() : null;
   if (startStep !== null) state.report.stepKey = startStep;
+  else if (layoutSteps.length) state.startHeading = knownStep({ layoutSteps }, stepKey());
+  // AmWINS dialogs change the headings during a normal round. Only use known headings
+  // to distinguish a crash on this step from one during navigation to another step.
   const stepChanged = () => startStep !== null && stepKey() !== startStep;
   state.movedOn = () => {
     if (state.report.navigatedTo || currentPage() !== startPage) return true;
+    if (state.startHeading) {
+      const now = knownStep({ layoutSteps }, stepKey());
+      return !!now && now !== state.startHeading;
+    }
     const now = startStep === null ? null : stepKey();
     return !!now && now !== startStep;
   };
@@ -1245,6 +1245,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
         // Any answer written to the page can invalidate an earlier rate snapshot.
         delete state.report.premium;
         try { result = await apply(step, c); } catch (e) { result = { ok: false, code: 'kit.exception', reason: String(e?.message ?? e) }; }
+        if (result.ok) state.pendingWrite = item;
         const tApplied = Date.now();
         if (result.ok && batch) {
           item.timing = { ms: Date.now() - t0, settleMs: 0, ajax: state.ajaxCount - requests0, revealed: 0, removed: 0, changed: 0, batch: true };
@@ -1315,6 +1316,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
             };
           }
         }
+        if (!result.ok) delete state.pendingWrite;
         kitTrace('answer', { field: { key: item.key, label: c.label ?? '' }, stepKind: step.kind ?? null, ok: !!result.ok, start: t0, applyMs: tApplied - t0, ...(item.timing ? { timing: item.timing } : {}),
           // Why it didn't take, as the fill report's fixed code (FailCode), never its English reason (REC-01).
           ...(result.ok ? {} : { code: result.code }) });
@@ -1343,6 +1345,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
           // Its answer read a value the agent corrected in the panel (plan.js `edited`): only an answer
           // the fill wrote, never a carrier's choice it kept (CodeRabbit on #480).
           state.report.filled.push({ ...item, ...(step.edited ? { edited: true } : {}), shown: result.shown, ...(instead ? { said: instead } : {}), ...(loose ? { matched: loose.matched } : {}) });
+          delete state.pendingWrite;
           state.quietDue = true;
           state.unoffered.delete(step.id);
           state.keepWait.delete(step.id);
@@ -2376,7 +2379,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
       snapshotPremium(premiumPages == null && !!a.needsPremium);
       if (docUrl) {
         noteOwnAction();
-        state.documentAction = a.action;
+        state.report.openDocumentAction = a.action;
         state.report.openDocumentUrl = docUrl;
         kitTrace('press', { button: { text }, how: 'kit' });
       } else {
@@ -2773,8 +2776,10 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
       state.report.blockers = [...new Set([...(state.report.blockers ?? []), state.report.reason])];
     }
     delete state.report.premium;
-    cancelDocument();
-    try { state.report.stepKey ??= stepKey(); } catch { /* the page can't be read */ }
+    cancelDocument(state.report);
+    if (state.pendingWrite) state.report.failed.push({ ...state.pendingWrite, code: 'kit.exception',
+      reason: 'The fill wrote this answer but could not verify it. Check the field.' });
+    try { state.report.stepKey = state.startHeading ?? state.report.stepKey ?? stepKey(); } catch { /* the page can't be read */ }
     resolveItems(state.report, plan);
     return state.report;
   } finally {

@@ -15,7 +15,7 @@ import { $, framesReady, traced, aiSnapshotFieldMatches, keepJournal, keepReport
 import { save } from './intake.js';
 import { renderPickers, showScreen } from './record.js';
 import { ensureRecorder, flushPendingTextChanges, pageOf, tellRecorder } from './usage.js';
-import { announce, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteStaleFill, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderDock, renderSite, renderSteps, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, showFinish, showOwnerNote, showStateNote, showStopPage, stateIssue, tabMaps, viewOf, watchFill } from './coordinator.js';
+import { announce, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteStoppedRetry, noteStaleFill, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderDock, renderSite, renderSteps, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, showFinish, showOwnerNote, showStateNote, showStopPage, stateIssue, tabMaps, viewOf, watchFill } from './coordinator.js';
 import { aiDecisionEvent, remarkAi, runAssist, syncAiBanner } from './assistant.js';
 import { openPdf, pdfAvailable, pdfPageSaid } from './pdf-view.js';
 import { editScope, fillSkip, fillSkipBy, formScoped, hasAgentPageEdit, pageEditScope, stepScope, tabStep } from './scope.js';
@@ -77,7 +77,7 @@ const kitBuild = { now: /** @type {string | null} */ (null) };
  * @param {(...args: A) => R} func  run in each frame, once the kit is in it
  * @param {[...A]} [args]
  * @param {number[]} [frameIds]
- * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean, pageGone?: boolean }>}
+ * @returns {Promise<KitFrameResult<R>[] & { leftOut?: boolean, pageGone?: boolean, stopped?: boolean }>}
  */
 // The kit is injected by one executeScript and called by a second, so a tab that navigated between
 // the two has none: every call of the panel's is optional (`globalThis.__raterKit?.name(...)`), and a
@@ -208,8 +208,14 @@ async function runKit(tabId, carrier, func, args = /** @type {[...A]} */ (/** @t
   const said = (list) => (leftOut ? Object.assign(list, { leftOut: true }) : list);
   const again = results.filter((r) => r.documentId && !ready.has(r.documentId) && r.result == null).map((r) => r.frameId);
   if (!again.length) return said(results);
-  const injected = await timed(injectKit(tabId, carrier, again), 4000);
-  if (filling && (state.fillingFor?.run !== runId || state.fillingFor.stopping)) return said(results);
+  // Between calls no frame is filling. Stop can end the retry immediately, even if
+  // injection never answers. Keep the frames that already finished.
+  const stopped = () => Object.assign(said(results), { stopped: true });
+  if (filling && (state.fillingFor?.run !== runId || state.fillingFor.stopping)) return stopped();
+  const stopRetry = filling && new Promise((resolve) => { state.fillingFor.onStop = () => resolve(null); });
+  const injecting = timed(injectKit(tabId, carrier, again), 4000);
+  const injected = await (stopRetry ? Promise.race([injecting, stopRetry]) : injecting);
+  if (filling && (!injected || state.fillingFor?.run !== runId || state.fillingFor.stopping)) return stopped();
   // The top document may have changed again during injection. A child-only retry still watches the top.
   const retryDoc = injected.find((r) => r.frameId === 0)?.documentId ?? results.find((r) => r.frameId === 0)?.documentId;
   const retried = await raced(chrome.scripting.executeScript({ target: { tabId, frameIds: again }, world, func, args }), retryDoc);
@@ -403,6 +409,7 @@ async function fillPage({ auto = false, confirmed = null, continuing = false, re
     // The intake changed meanwhile: the page holds the earlier one's answers (fillContext). What the
     // fill wrote is logged as a stale fill's, not as a fill (W53-09).
     if (staleFill(ctx)) { noteStaleFill(ctx, { results, started, plan }); return; }
+    if (results.stopped) { noteStoppedRetry(ctx, results, started, plan); return; }
     if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { notePageMoved(ctx, !!results.pageGone); return; }
     // Filled with this intake (and the fill went through): this tab's layouts may be taken.
     state.layoutReadyTabs.add(tabId);
@@ -724,6 +731,7 @@ function openFillDocument(frames, { carrier = null, tabUrl = null } = {}) {
     if (f.halted) halted = true;
     if (raw == null && typeof f.openDocumentUrl === 'string' && f.openDocumentUrl) raw = f.openDocumentUrl;
     delete f.openDocumentUrl;
+    delete f.openDocumentAction;
   }
   if (halted || !raw) return null;
   const url = safeDocumentUrl(raw, carrier, tabUrl);

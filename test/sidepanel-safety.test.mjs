@@ -21,6 +21,7 @@ import { get as getPath, set as setPath } from '../src/shared/record-paths.js';
 import { amwins } from '../src/carriers/amwins.js';
 import { geico } from '../src/carriers/geico.js';
 import { geicoPa } from '../src/carriers/geico-pa.js';
+import { cancelDocument } from '../src/shared/fill-report.js';
 import { progressive } from '../src/carriers/progressive.js';
 import { progressivePa } from '../src/carriers/progressive-pa.js';
 import { quoteProgress, ratersFor, ratersSaid, stopScreen } from '../src/carriers.js';
@@ -191,7 +192,7 @@ function extractFunction(name) {
         // an edit is filed under (changeScopes, unitScope: GEICO's by the forms on screen). The
         // panel's cards come along as data (issueSaid), an intake field's box as data (fieldSaid), and the report's rows as data (report-rows.js,
         // answerOf); drawRow only counts a draw (report-view.jsx draws them, test/panel).
-        for (const helper of ['finishLeftOk', 'itemsLeft', 'tabMaps', 'fillContext', 'staleFill', 'fillCurrent', 'noteStaleFill', 'logFill', 'logStaleFill', 'fillErrorText', 'fillErrorMessage', 'logFillError', 'fillTimeline', 'stepOfResults', 'tabStep', 'sharedPage', 'ownScope', 'stopNoteFor', 'stopPageRefusal', 'fillSkip', 'fillSkipBy', 'formScoped', 'changeScopes', 'pageEditScope', 'pageEditScopes', 'hasAgentPageEdit', 'unitScope', 'issueSaid', 'fieldSaid', 'answerRecord', 'needRecord', 'needId', 'rowHead', 'rowClass', 'setHead', 'settleRow', 'reopenRow', 'showLive', 'leftOf', 'worthRank', 'listCounts', 'defaultFilter', 'drawRow', 'drawList', 'drawRowNow', 'answerOf', 'answerSource', 'nowSaid', 'optionsSaid', 'needSay', 'stepOf', 'answerSources', 'groupRows', 'choicesOf', 'pdfAvailable', 'scrollBehavior', 'pageMoved', 'notePageMoved', 'noteTabLeft', 'filledReport', 'firstUnits', 'finishingAction', 'fillShown', 'fillingSaid', 'fillShare', 'continuedKey', 'logFieldChanges', 'isCoalescedText', 'formsKeyOf', 'samePendingText', 'shouldFlushBefore']) {
+        for (const helper of ['finishLeftOk', 'itemsLeft', 'tabMaps', 'fillContext', 'staleFill', 'fillCurrent', 'noteStaleFill', 'logFill', 'logStaleFill', 'fillErrorText', 'fillErrorMessage', 'logFillError', 'fillTimeline', 'stepOfResults', 'tabStep', 'sharedPage', 'ownScope', 'stopNoteFor', 'stopPageRefusal', 'fillSkip', 'fillSkipBy', 'formScoped', 'changeScopes', 'pageEditScope', 'pageEditScopes', 'hasAgentPageEdit', 'unitScope', 'issueSaid', 'fieldSaid', 'answerRecord', 'needRecord', 'needId', 'rowHead', 'rowClass', 'setHead', 'settleRow', 'reopenRow', 'showLive', 'leftOf', 'worthRank', 'listCounts', 'defaultFilter', 'drawRow', 'drawList', 'drawRowNow', 'answerOf', 'answerSource', 'nowSaid', 'optionsSaid', 'needSay', 'stepOf', 'answerSources', 'groupRows', 'choicesOf', 'pdfAvailable', 'scrollBehavior', 'pageMoved', 'notePageMoved', 'noteStoppedRetry', 'pauseAutoFill', 'noteTabLeft', 'filledReport', 'firstUnits', 'finishingAction', 'fillShown', 'fillingSaid', 'fillShare', 'continuedKey', 'logFieldChanges', 'isCoalescedText', 'formsKeyOf', 'samePendingText', 'shouldFlushBefore']) {
           if (name !== helper && new RegExp(`\\b${helper}\\(`).test(source) && !new RegExp(`function ${helper}\\(`).test(source)) source += `\n${extractFunction(helper)}`;
         }
         // Free-text field_change coalescer state (sidepanel/panel/usage.js, #587).
@@ -4775,7 +4776,7 @@ test('after an intake is loaded, a tab gives layouts only once it shows a new pa
   // Fills ready their tab once they went through (tested with autoFill below; fillPage the same).
   // (After the stale check: a fill whose intake changed meanwhile proves nothing for the new one;
   // nor does one whose page had moved on, which filled nothing.)
-  assert.equal((extractFunction('fillPage').match(/__raterKit\?\.fill\(p, o\), \[plan, options\]\);\s+(?:\/\/[^\n]*\n\s+)+if \(staleFill\(ctx\)\) \{ noteStaleFill\(ctx, \{ results, started, plan \}\); return; \}\s+if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ notePageMoved\(ctx, !!results\.pageGone\); return; \}\s+\/\/[^\n]*\n\s+state\.layoutReadyTabs\.add\(tabId\);/g) ?? []).length, 1);
+  assert.equal((extractFunction('fillPage').match(/__raterKit\?\.fill\(p, o\), \[plan, options\]\);\s+(?:\/\/[^\n]*\n\s+)+if \(staleFill\(ctx\)\) \{ noteStaleFill\(ctx, \{ results, started, plan \}\); return; \}\s+if \(results\.stopped\) \{ noteStoppedRetry\(ctx, results, started, plan\); return; \}\s+if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ notePageMoved\(ctx, !!results\.pageGone\); return; \}\s+\/\/[^\n]*\n\s+state\.layoutReadyTabs\.add\(tabId\);/g) ?? []).length, 1);
 });
 
 test('a queued capture is dropped for a later change on its page, which gets its reasons', async () => {
@@ -7228,7 +7229,7 @@ test('a fill whose page moved on before it began fills nothing, and only the age
   u.release([{ frameId: 0, result: { ...u.results[0].result, pageMoved: '/quote-B' } }]);
   await run;
   assert.deepEqual([u.seen.rendered, u.state.layoutReadyTabs.size, u.seen.problems.length], [0, 0, 1]);
-  assert.match(extractFunction('autoFill'), /if \(await pageMoved\(ctx\)\) \{ moved = true; notePageMoved\(ctx\); return; \}[\s\S]{0,700}expectPage: ctx\.page[\s\S]{0,800}if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ moved = true; notePageMoved\(ctx, !!results\.pageGone\); return; \}/);
+  assert.match(extractFunction('autoFill'), /if \(await pageMoved\(ctx\)\) \{ moved = true; notePageMoved\(ctx\); return; \}[\s\S]{0,700}expectPage: ctx\.page[\s\S]{0,800}if \(results\.stopped\) \{ noteStoppedRetry\(ctx, results, started, plan\); return; \}\s+if \(results\.some\(\(r\) => r\.result\?\.pageMoved\) \|\| results\.some\(\(r\) => r\.frameId === 0 && r\.result == null\)\) \{ moved = true; notePageMoved\(ctx, !!results\.pageGone\); return; \}/);
   // autoFill too: once it is over, the page in front gets its stop card or its own fill.
   // (runPendingPage then runs from every end of a fill, whichever tab is in front: FLOW-07.)
   assert.match(extractFunction('autoFill'), /finally \{[\s\S]{0,1300}if \(moved && fillCurrent\(ctx\) && stopNoteFor\([^\n]*\) showStopPage\(\);\s+runPendingPage\(ctx\);\n[^\n]*\n\s+resumeHeldFill\(\);\n\s+\}/);
@@ -14798,7 +14799,10 @@ async function retryFill(t, { reinjected = 'new', stopDuringInjection = false } 
     framesReady: async () => null, setTimeout, clearTimeout,
     injectKit: async () => {
       await progress();
-      if (stopDuringInjection) await context.stopFill();
+      if (stopDuringInjection) {
+        await context.stopFill();
+        return new Promise(() => {}); // The replaced document never answers the injection.
+      }
       return [{ frameId: 0, documentId: tab.doc }];
     },
     chrome: { scripting: { executeScript: async ({ func, args }) => {
@@ -14831,7 +14835,84 @@ test('runKit ends its second call on Stop after a progress update', async (t) =>
 test('runKit does not start its second call if Stop arrived during reinjection', async (t) => {
   const { tab, ended } = await retryFill(t, { stopDuringInjection: true });
   assert.equal(tab.fills, 1);
-  await ended;
+  assert.equal((await ended).stopped, true);
+});
+
+test('Stop during reinjection pauses manual and automatic fills and keeps completed frames', async () => {
+  for (const auto of [false, true]) for (const childOnly of [false, true]) {
+    const t = fillHarness();
+    if (auto) t.state.autoPages.add('/quote-A');
+    let assisted = false;
+    t.context.assistAfterFill = () => { assisted = true; };
+    t.state.assistPage = '/quote-A';
+    const run = auto ? t.context.autoFill('/quote-A') : t.context.fillPage();
+    await t.started;
+    t.state.fillingFor.stopping = true;
+    t.state.autoPending = true;
+    t.state.pagePending = { tabId: 7, page: '/quote-A' };
+    const frames = childOnly ? [...t.results, { frameId: 2, result: null }] : [{ frameId: 0, result: null }];
+    t.release(Object.assign(frames, { stopped: true }));
+    await run;
+    assert.equal(t.state.autoPaused, true);
+    assert.equal(t.state.autoPending, false);
+    assert.equal(t.state.pagePending, null);
+    assert.equal(t.state.assistPage, null);
+    assert.equal(t.state.filling, false);
+    assert.equal(t.seen.afterFill.length, 0);
+    assert.equal(assisted, false);
+    assert.equal(t.state.layoutReadyTabs.size, 0);
+    if (childOnly) {
+      assert.ok(t.state.filled.has('old-field'));
+      assert.equal(t.seen.rendered, 1);
+      assert.equal(t.seen.problems.length, 0);
+      assert.ok(t.seen.logged.some((e) => e.type === 'fill_field' && e.path === 'clientA.field'));
+    } else assert.match(t.seen.problems[0].text, /You stopped/);
+  }
+});
+
+test('Stop during reinjection leaves another tab’s pending fill alone', async () => {
+  const t = fillHarness();
+  const run = t.context.fillPage();
+  await t.started;
+  t.state.fillingFor.stopping = true;
+  t.state.tab = { ...t.state.tab, id: 8, url: 'https://carrier.test/quote-B' };
+  t.state.pagePending = { tabId: 8, page: '/quote-B' };
+  t.state.assistPage = '/quote-B';
+  t.release(Object.assign([...t.results, { frameId: 2, result: null }], { stopped: true }));
+  await run;
+  assert.equal(t.state.tabSessions.get(7).autoPaused, true);
+  assert.ok(t.state.tabSessions.get(7).filled.has('old-field'));
+  assert.equal(t.state.autoPaused, false);
+  assert.equal(t.state.pagePending.tabId, 8);
+  assert.equal(t.state.assistPage, '/quote-B');
+  assert.deepEqual(t.seen.reportTabs, [7]);
+});
+
+test('a halted sibling leaves the GEICO PA proposal available for the next fill', () => {
+  const t = fillHarness({ carrier: geicoPa });
+  t.state.tab.url = 'https://sales.geico.com/quote';
+  t.context.cancelDocument = cancelDocument;
+  const opened = [];
+  t.context.chrome = { tabs: { create: async ({ url }) => opened.push(url) } };
+  t.context.quoteFinished = () => false;
+  vm.runInContext(['safeDocumentUrl', 'openFillDocument', 'afterFill'].map(extractFunction).join('\n'), t.context);
+  const ctx = { tabId: 7, carrier: geicoPa, page: '/quote' };
+  const url = 'https://sales.geico.com/PrintQuote?quote=mock';
+  const proposal = () => ({ fields: 1, filled: [], actions: [{ id: 'details' }, { id: 'printProposal' }],
+    documentPending: true, openDocumentAction: 'printProposal', openDocumentUrl: url });
+  const frame = proposal();
+  const frames = [frame, { fields: 0, filled: [], halted: true, crashed: 'detached' }];
+  t.context.rememberFill(frames, ctx);
+  assert.deepEqual([...t.seen.persistedActions[0][1]], ['details']);
+  t.context.afterFill(frames, ctx);
+  assert.deepEqual(opened, []);
+  assert.deepEqual(frame.actions.map((a) => a.id), ['details']);
+  assert.ok(!frame.documentPending && !frame.openDocumentUrl);
+  const retry = [proposal()];
+  t.context.rememberFill(retry, ctx);
+  t.context.afterFill(retry, ctx);
+  assert.deepEqual(opened, [url]);
+  assert.ok(t.state.doneActions.has('printProposal'));
 });
 
 test('runKit watches the document that received the reinjection, even after a second reload', async (t) => {
