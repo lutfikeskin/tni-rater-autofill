@@ -289,6 +289,16 @@ function renderSections({ keep = [] } = {}) {
     sections.push({ id: section.id, title: section.title, open: !state.detailsClosed.has(section.id), allEmpty, flags: flags.length,
       hiddenSaid: empty && !state.showEmpty ? (allEmpty ? 'not on form' : `${empty} empty`) : null, rows });
   }
+  if (query) {
+    const rank = (text) => {
+      const label = text.toLowerCase();
+      if (label === query) return 0;
+      if (label.split(/\W+/).includes(query)) return 1;
+      return label.startsWith(query) ? 2 : label.includes(query) ? 3 : 4;
+    };
+    const best = (section) => Math.min(rank(section.title), ...section.rows.filter((r) => r.path).map((r) => rank(r.label)));
+    sections.sort((a, b) => best(a) - best(b));
+  }
   state.details = {
     sections,
     showEmpty: state.showEmpty,

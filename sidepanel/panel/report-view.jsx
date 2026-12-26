@@ -39,7 +39,7 @@ function Note({ note }) {
 
 // The choices the panel may put in for the agent: buttons, or a list past six; the page's answer now
 // pressed, and the AI's pick marked. `onPick(choice, button)`.
-function Choices({ options: all, pressed = null, aiPick = null, onPick }) {
+function Choices({ subject, options: all, pressed = null, aiPick = null, onPick }) {
   const options = useMemo(() => [...new Set(all)], [all]);
   const select = useRef(null);
   const listed = options.length > 6;
@@ -49,7 +49,7 @@ function Choices({ options: all, pressed = null, aiPick = null, onPick }) {
   }, [listed, options, pressed]);
   if (!listed) {
     return (
-      <div className="opts" role="group" aria-label="Answers">
+      <div className="opts" role="group" aria-label={subject ? `Answers for ${subject}` : "Answers"}>
         {options.map((o) => (
           <button key={o} type="button" className={o === aiPick ? 'opt-btn ai-pick' : 'opt-btn'} aria-pressed={o === pressed} data-choice={o}
             onClick={(e) => onPick(o, e.currentTarget)}>
@@ -62,7 +62,7 @@ function Choices({ options: all, pressed = null, aiPick = null, onPick }) {
   }
   return (
     <div className="opt-select">
-      <select ref={select} aria-label="Answer" defaultValue={pressed != null && options.includes(pressed) ? pressed : ''}>
+      <select ref={select} aria-label={subject ? `Answer for ${subject}` : "Answer"} defaultValue={pressed != null && options.includes(pressed) ? pressed : ''}>
         <option value="">Choose…</option>
         {options.map((o) => <option key={o} value={o}>{`${choiceSaid(o)}${o === aiPick ? ' (AI pick)' : ''}`}</option>)}
       </select>
@@ -101,7 +101,7 @@ function AnswerBody({ rec, ctx, act }) {
         </div>
         <div className="change-slot">
           {change ? <><p className="why">Pick the answer to put in instead:</p>
-            <Choices options={change.options} pressed={change.current} onPick={(choice, button) => act?.pickRow?.(rec, choice, ctx, button)} /></> : null}
+            <Choices subject={rec.label} options={change.options} pressed={change.current} onPick={(choice, button) => act?.pickRow?.(rec, choice, ctx, button)} /></> : null}
         </div>
         {rec.key ? <span className="need-where" hidden={!rec.where}>{rec.where ?? ''}</span> : null}
         <Note note={rec.note} />
@@ -149,6 +149,7 @@ const NeedRow = memo(/** @param {{ rec: Record<string, any>, v?: number, ctx: an
   const bodyId = useId();
   const markNoteId = useId();
   const markable = !!x.key || !!x.action;
+  const markLabel = x.key && !rec.now && !rec.pending && !rec.finish ? 'Leave unanswered' : 'Mark done';
   const marked = ['answered', 'picked', 'marked'].includes(rec.settled);
   const settledClean = Boolean(rec.settled) && !rec.pending;
   const worth = settledClean && worthRank(rec) >= 0;
@@ -169,7 +170,7 @@ const NeedRow = memo(/** @param {{ rec: Record<string, any>, v?: number, ctx: an
             <p className="why">{x.why}{rec.finish ? null : <span className="page-now">{nowSaid(rec.now)}</span>}</p>
             <div className="ai-slot">{rec.aiCard ? <AiCard card={rec.aiCard} /> : null}</div>
             {!marked ? (
-              rec.pickable ? <Choices options={rec.options} pressed={rec.pressed} aiPick={rec.aiPick} onPick={(choice, button) => act.pickRow(rec, choice, ctx, button)} />
+              rec.pickable ? <Choices subject={rec.label} options={rec.options} pressed={rec.pressed} aiPick={rec.aiPick} onPick={(choice, button) => act.pickRow(rec, choice, ctx, button)} />
                 : <p className="row-say">{needSay(rec)}</p>
             ) : null}
             {!marked && rec.offered ? <div className="options" hidden={!rec.offered.length}>{optionsSaid(rec.offered)}</div> : null}
@@ -181,7 +182,7 @@ const NeedRow = memo(/** @param {{ rec: Record<string, any>, v?: number, ctx: an
                 {markable ? <button type="button" className="ghost mark-done" hidden={marked}
                   aria-describedby={marked ? undefined : markNoteId}
                   title={x.key ? 'You answered it, or it stays as the page has it: the panel won’t fill it or wait on it on this page' : 'You did it on the page: the panel stops waiting on it for this quote'}
-                  aria-label={`Mark done: ${label}`} onClick={() => act.markRow(rec, ctx)}>Mark done</button> : null}
+                  aria-label={`${markLabel}: ${label}`} onClick={() => act.markRow(rec, ctx)}>{markLabel}</button> : null}
               </div>
             ) : null}
             {x.key ? <span className="need-where" hidden={!rec.where}>{rec.where ?? ''}</span> : null}
@@ -194,7 +195,7 @@ const NeedRow = memo(/** @param {{ rec: Record<string, any>, v?: number, ctx: an
               ) : null}
               {markable && marked ? (
                 <button type="button" className="ghost mark-done" hidden
-                  aria-label={`Mark done: ${label}`} onClick={() => act.markRow(rec, ctx)}>Mark done</button>
+                  aria-label={`${markLabel}: ${label}`} onClick={() => act.markRow(rec, ctx)}>{markLabel}</button>
               ) : null}
               {markable ? <p id={markNoteId} className="mark-done-note" hidden={marked}>{x.key ? NEEDS.markDoneNote : NEEDS.markActionNote}</p> : null}
             </div>

@@ -45,7 +45,7 @@ async function loadFile(file, { reset = false, initialsAsked = false } = {}) {
     bytes = new Uint8Array(await file.arrayBuffer());
     raw = await readIntakeFields(pdfjs, bytes.slice());
   } catch (e) {
-    return showLoadError(`Couldn't read that PDF (${e.message}).`, file.name);
+    return showLoadError('Choose the original fillable TNI application or request a fresh copy.', file.name);
   }
   if (!Object.keys(raw).length) {
     return showLoadError('No fillable fields: it looks like a scan or printed copy. Ask for the fillable TNI application.', file.name);

@@ -171,11 +171,11 @@ function Feed({ act }) {
           </div>
           {f.report && !past && counts ? (
             <p className="feed-sub">
-              {`${filledCount} filled`}
+              {filledCount ? `${filledCount} filled` : 'No new fills'} · {counts.all} fields
               {' \u00b7 '}
               {needsCount > 0
                 ? <strong className="feed-sub-needs">{`${needsCount} ${needsCount === 1 ? 'needs' : 'need'} you`}</strong>
-                : 'all set'}
+                : counts.worth ? `${counts.worth} to review` : 'all set'}
             </p>
           ) : null}
         </div>

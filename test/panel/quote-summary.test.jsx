@@ -118,6 +118,8 @@ test('the sheet: read only, its lists and pages, Save summary and Back ask the p
   // Nothing on it to change an answer: no box to type in, no choice to pick.
   expect(container.querySelectorAll('input, select, textarea').length).toBe(0);
   expect(q('#summary-saved').hidden).toBe(true);
+  expect(q('#summary-save').getAttribute('aria-describedby')).toBe('summary-destination');
+  expect(q('#summary-destination').textContent).toContain('sends TNI a copy');
   fireEvent.click(q('#summary-save'));
   fireEvent.click(q('#summary-back'));
   fireEvent.click(q('#summary-close'));

@@ -27,6 +27,11 @@ export const DOCK = {
   defaultsAsk: { eyebrow: 'Check first', title: 'Whose defaults does this quote take?', sub: 'Your own defaults, or TNI\'s standards, for this quote.', label: 'Show the question' },
   defaultsHeld: { eyebrow: 'Check first', title: 'Answer the question above', sub: 'Your own defaults, or TNI\'s standards, for this quote.', label: 'Fill this page' },
   otherClient: { eyebrow: 'Check first', title: 'Another client\u2019s quote?', sub: 'This tab\u2019s quote wasn\u2019t started with this intake. Nothing fills here by itself.', label: 'Fill this page' },
+  portalTitle: (carrier) => `Open a quote in ${carrier}`,
+  handoff: (carrier, onPage) => ({ eyebrow: 'Autofill finished · 1 agent action',
+    title: `Review the declaration on ${carrier}`, label: onPage ? 'Show declaration on page' : 'Show declaration', altLabel: 'Quote summary' }),
+  locate: 'Show on page',
+  question: 'Show this question',
   portal: { eyebrow: 'Next', title: 'Open the client\u2019s quote', sub: 'This is the portal. Filling starts on a quote page.' },
   fill: 'Fill this page',
   fillAgain: 'Fill this page again',
@@ -36,7 +41,7 @@ export const DOCK = {
   stoppedFill: (filled) => ({ eyebrow: 'Stopped', title: `${filled} filled before you stopped`, sub: 'Fill again to finish. Your changes are kept.', label: 'Fill this page again' }),
   // AI picks waiting for the agent's approval (`n` of them, `waiting` not rejected; `continues`:
   // approving also continues; `canContinue`: Continue would be next).
-  ai: { eyebrow: (n) => `AI picked ${n} ${plural(n, 'answer')}`,
+  ai: { bulk: (n) => `Approve ${n} AI picks and continue`, eyebrow: (n) => `AI picked ${n} ${plural(n, 'answer')}`,
     title: (waiting) => (waiting ? 'Check the purple answers, then approve' : 'Confirm the page answer, or change it'),
     sub: (someRejected, canContinue) => (someRejected ? 'Continue waits until you confirm the page answer or change it.'
       : canContinue ? 'Continue waits until you approve them.' : 'Check them (purple on the page), then approve.'),
@@ -210,7 +215,7 @@ export const SETTINGS = {
 // explanation (never calling it answered).
 export const NEEDS = {
   vinFix: 'Correct it in client details',
-  markDoneNote: 'The panel stops filling and waiting on it.',
+  markDoneNote: 'Keeps the page as it is and stops waiting. You can undo this.',
   markActionNote: 'Mark done stops waiting on this step for this quote.',
 };
 

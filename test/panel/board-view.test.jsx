@@ -35,7 +35,7 @@ test('each tab says its step and what waits on the agent there; a click brings i
     };
   });
   const rows = [...container.querySelectorAll('.board-row')].map((li) => li.textContent);
-  expect(rows[0]).toBe('AmWINSNot opened for this client');
+  expect(rows[0]).toBe('AmWINSOpen');
   expect(rows[1]).toMatch(/^ProgressiveDrivers 3\/72 need you1 AI pickas of /);
   expect(rows[2]).toBe('GEICONot filled yet');
   expect(container.querySelector('[data-tab="9"] button').getAttribute('aria-current')).toBe('true');

@@ -42,7 +42,7 @@ test('this page\'s unified sheet: title, summary, 3 segment tabs, key, Clear pag
   const { container } = render(<Feed act={t.act} />);
   act(() => { state.feed = feed(); });
   expect([$(container, 'feed').hidden, $(container, 'feed-title').textContent, $(container, 'page-menu').hidden]).toEqual([false, 'Household Members', true]);
-  expect(container.querySelector('.feed-sub').textContent).toBe('3 filled · 1 needs you');
+  expect(container.querySelector('.feed-sub').textContent).toBe('3 filled · 4 fields · 1 needs you');
   expect(filters(container)).toEqual([['needs', 'Needs 1', 'true'], ['worth', 'Worth a look 2', 'false'], ['all', 'All 4', 'false']]);
   expect([$(container, 'report').hidden, $(container, 'report').dataset.filter, $(container, 'past').hidden, $(container, 'past-head').hidden]).toEqual([false, 'needs', true, true]);
   expect([$(container, 'key-btn').hidden, $(container, 'key-btn').getAttribute('aria-expanded'), $(container, 'answer-key').hidden]).toEqual([false, 'false', true]);
@@ -63,7 +63,7 @@ test('this page\'s unified sheet: title, summary, 3 segment tabs, key, Clear pag
     });
   });
   expect([row.isConnected, live.isConnected, $(container, 'report').dataset.filter]).toEqual([true, true, 'worth']);
-  expect(container.querySelector('.feed-sub').textContent).toBe('4 filled · all set');
+  expect(container.querySelector('.feed-sub').textContent).toBe('4 filled · 4 fields · all set');
   expect(filters(container)[1]).toEqual(['worth', 'Worth a look 0', 'true']);
   expect([$(container, 'feed-empty').textContent, $(container, 'feed-empty').hidden, $(container, 'answer-key').hidden, $(container, 'key-btn').getAttribute('aria-expanded')])
     .toEqual(['Nothing flagged as worth a look on this page.', false, false, 'true']);

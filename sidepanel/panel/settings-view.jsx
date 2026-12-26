@@ -179,16 +179,27 @@ function Settings({ act }) {
         <div className="card">
           <SwitchRow id="auto-pages" name="Fill pages when they open" title="You won’t need to press Fill this page" checked={switches.autoPages !== false} said={switches} onChange={flip('autoPages')} />
           <SwitchRow id="auto-followups" name="Fill follow-up questions" title="Some answers open more questions" checked={switches.autoFollowUps !== false} said={switches} onChange={flip('autoFollowUps')} />
-          <SwitchRow id="auto-advance" name="Continue when the page is done" title="Only when nothing is left for you" checked={switches.autoAdvance !== false} said={switches} onChange={flip('autoAdvance')} />
-          {/* "Let me look first" is about the panel's Continue: off with it. */}
-          <SwitchRow id="check-continue" rowId="check-continue-row" sub name="Let me look first" title="Waits for you to press Looks right, continue" checked={switches.checkBeforeContinue !== false}
-            disabled={switches.autoAdvance === false} said={switches} onChange={flip('checkBeforeContinue')} />
+          <label className="opt continue-mode">
+            <span className="opt-text"><b>Continue</b><span>Only when no required questions remain</span></span>
+            <select id="continue-mode" value={switches.autoAdvance === false ? 'manual' : switches.checkBeforeContinue === false ? 'automatic' : 'review'}
+              onChange={(event) => act.continueMode(event.currentTarget.value)}>
+              <option value="manual">Manual</option>
+              <option value="review">Review first</option>
+              <option value="automatic">Automatic when clear</option>
+            </select>
+          </label>
           <SwitchRow id="overwrite" name="Replace prefilled answers" title="Off keeps what the rater filled itself, like a DOT lookup" checked={!!switches.overwrite} said={switches} onChange={flip('overwrite')} />
-          <SwitchRow id="finish-sound" name="Sound when the quote is done" checked={switches.finishSound !== false} said={switches} onChange={flip('finishSound')} />
-          <SwitchRow id="turn-sound" name="Sound when it's your turn" title="When a fill needs you while you're in another app or tab" checked={switches.turnSound !== false} said={switches} onChange={flip('turnSound')} />
         </div>
         <p className="fine">Never Binds or Submits.</p>
         <p id="filling-now-note" ref={fillingLine} className="fine" hidden={!filling}>{FILLING_NOW}</p>
+      </div>
+
+      <div className="group">
+        <div className="eyebrow">Sounds</div>
+        <div className="card">
+          <SwitchRow id="finish-sound" name="Sound when the quote is done" checked={switches.finishSound !== false} said={switches} onChange={flip('finishSound')} />
+          <SwitchRow id="turn-sound" name="Sound when it's your turn" title="When a fill needs you while you're in another app or tab" checked={switches.turnSound !== false} said={switches} onChange={flip('turnSound')} />
+        </div>
       </div>
 
       {/* agent defaults: Settings → Your defaults, hidden while the feature is off. */}
@@ -200,7 +211,7 @@ function Settings({ act }) {
         <div className="eyebrow">Usage log</div>
         <div id="usage" className="card padded">
           <p id="upload-status" className={`status-line${card?.uploadTone ? ` ${card.uploadTone}` : ''}`}>{card?.upload ?? ''}</p>
-          <p className="fine">{"How the panel is used, and each client's business profile. No names, numbers or addresses."}</p>
+          <p className="fine">{"Routine usage includes the business profile. Saving a quote summary also sends TNI client details and answers from non-practice pages."}</p>
           <p id="usage-count" className="fine">{card?.count ?? ''}</p>
           <p id="usage-note" className="fine" aria-live="polite">{note ?? ''}</p>
         </div>
@@ -256,7 +267,7 @@ function RecordingLine({ act = null }) {
   const on = useStore(panelStore, (s) => !!s.recordingLine);
   return (
     <>
-      <span id="recording" className="recording" title="Usage is recorded, never client information. See Settings." hidden={!on}><span className="rec-dot">●</span> Recording usage</span>
+      <span id="recording" className="recording" title="Usage is recorded. Saved summaries include client details and answers. See Settings." hidden={!on}><span className="rec-dot">●</span> Recording usage</span>
       {act ? <DevRecordingPill act={act} /> : null}
     </>
   );

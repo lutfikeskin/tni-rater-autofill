@@ -76,9 +76,9 @@ test('a pick the AI put in: Picked by the AI, its notes, Continue waits, Approve
   const box = container.firstChild;
   expect([...box.children].map((c) => [c.className, c.textContent])).toEqual([
     ['ai-says', 'Picked by the AI assistant: No'], ['ai-tip', 'The intake says no.'], ['ai-tip', 'Picked before the intake or unit changed.'],
-    ['ai-why', 'Continue waits for your answer.'], ['ai-actions', 'ApproveReject'],
+    ['ai-why', 'Filled on the page. Continue waits for approval.'], ['ai-actions', 'Approve this answerReject'],
   ]);
-  expect(buttons(box)).toEqual([['primary accept', 'Approve'], ['ghost ai-reject', 'Reject']]);
+  expect(buttons(box)).toEqual([['primary accept', 'Approve this answer'], ['ghost ai-reject', 'Reject']]);
   box.querySelector('.accept').click();
   box.querySelector('.ai-reject').click();
   expect(asked).toEqual(['approve', 'reject']);
@@ -186,7 +186,7 @@ test('focused NeedRow .ai-slot mounts AiCard as .ai-box or .ai-done with exact L
   expect(slot.querySelector('.ai-box')).not.toBeNull();
   expect(buttons(slot).map(([, text]) => text)).toEqual(['Use this answer', 'No thanks']);
   rerender(<AiCard card={{ kind: 'picked', choice: 'No', tip: null, notes: [], approve: () => {}, reject: () => {} }} />);
-  expect(buttons(slot).map(([, text]) => text)).toEqual(['Approve', 'Reject']);
+  expect(buttons(slot).map(([, text]) => text)).toEqual(['Approve this answer', 'Reject']);
   rerender(<AiCard card={{ kind: 'rejected', text: 'Rejected', confirm: () => {} }} />);
   expect(slot.querySelector('.ai-done')).not.toBeNull();
   expect(buttons(slot).map(([, text]) => text)).toEqual(['Confirm the current page answer']);

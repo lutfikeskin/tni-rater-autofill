@@ -14,7 +14,7 @@ import { useAnnounce } from './announce.js';
 /** @import { QuoteSummary } from '../../types.js' */
 
 // Where a listed row is: its carrier tab and page.
-const where = (r) => [r.carrier, r.page].filter(Boolean).join(' · ');
+const where = (r) => r.kind === 'edit' ? 'Intake edit' : [r.carrier, r.page].filter(Boolean).join(' · ');
 
 // One of the lists at the top (overrides, AI decisions, marked done), only when it has rows.
 function Listed({ id, title, rows, line }) {
@@ -28,12 +28,12 @@ function Listed({ id, title, rows, line }) {
 }
 
 // A carrier tab's pages, each with its source counts and its answers.
-function Carrier({ carrier }) {
+function Carrier({ carrier, index }) {
   return (
     <section className="summary-carrier" aria-label={carrier.name}>
       <h3 className="summary-h">{carrier.name}{carrier.practice && !/\(practice\)/i.test(carrier.name) ? ' (practice page)' : ''}</h3>
       {carrier.pages.map((page, n) => (
-        <details key={n} className="summary-page" open>
+        <details key={n} id={`summary-page-${index}-${n}`} className="summary-page" open>
           <summary>
             <span className="title">{page.title}</span>
             <span className="summary-counts small muted">{page.counts.map((c) => `${c.sourceSaid} ${c.n}`).join(' · ')}</span>
@@ -41,7 +41,7 @@ function Carrier({ carrier }) {
           {page.said ? <p className="small summary-said">{page.said}</p> : null}
           <ul className="summary-rows">
             {page.rows.map((r, i) => (
-              <li key={i} className={`summary-row ${r.source}`}>
+              <li id={`summary-item-${index}-${n}-${i}`} key={i} className={`summary-row ${r.source}`}>
                 <span className="summary-q">{r.label}</span>
                 <span className="summary-a">{r.value}</span>
                 <span className={`tag summary-tag ${r.source}`}>{r.sourceSaid}</span>
@@ -53,6 +53,32 @@ function Carrier({ carrier }) {
       ))}
     </section>
   );
+}
+
+function SummaryJump({ summary }) {
+  const targets = [];
+  if (summary.overrides.length) targets.push(['summary-overrides-title', 'Your overrides']);
+  summary.carriers.forEach((carrier, c) => carrier.pages.forEach((page, p) => {
+    const title = `${carrier.name} · ${page.title}`;
+    targets.push([`summary-page-${c}-${p}`, title]);
+    page.rows.forEach((row, r) => {
+      if (['open', 'pending'].includes(row.source)) targets.push([`summary-item-${c}-${p}-${r}`, `Needs attention · ${title} · ${row.label}`]);
+    });
+  }));
+  if (!targets.length) return null;
+  return <details className="summary-jump">
+    <summary>Jump to a step or open question</summary>
+    {targets.map(([id, label]) => <button type="button" className="link" key={id} onClick={(e) => {
+      const target = document.getElementById(id);
+      if (!target) return;
+      e.currentTarget.closest('details').open = false;
+      const page = target.closest('details');
+      if (page) page.open = true;
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start' });
+    }}>{label}</button>)}
+  </details>;
 }
 
 // The sheet's scrim and panel (#summary-view shows or hides it: showScreen). `act`: close, save.
@@ -73,6 +99,7 @@ function Summary({ act }) {
           </div>
           <button type="button" id="summary-close" className="icon-btn" aria-label="Close the quote summary" onClick={() => act.close()}><svg aria-hidden="true"><use href="#close" /></svg></button>
         </div>
+        {s && <SummaryJump summary={s} />}
         <div id="summary-body" className="drawer-body summary-body">
           {s ? (
             <>
@@ -82,15 +109,18 @@ function Summary({ act }) {
                 line={(r) => <><span className="muted">{`${where(r)}: `}</span><b>{r.label}</b>{`: ${r.value} `}<span className="muted">{`(${r.sourceSaid})`}</span></>} />
               <Listed id="summary-marked" title="Marked done without an answer" rows={s.marked}
                 line={(r) => <><span className="muted">{`${where(r)}: `}</span><b>{r.label}</b>{r.note ? <span className="muted">{` (${r.note})`}</span> : null}</>} />
-              {s.carriers.length ? s.carriers.map((c) => <Carrier key={c.tabId} carrier={c} />)
+              {s.carriers.length ? s.carriers.map((c, index) => <Carrier key={c.tabId} carrier={c} index={index} />)
                 : <p id="summary-empty" className="small muted">No page of this quote has been filled yet.</p>}
               <p className="small muted">Pages of quote tabs still open, as the panel has them now. Nothing here changes the carrier’s page.</p>
             </>
           ) : null}
         </div>
         <p id="summary-saved" ref={savedLine} className="small summary-saved" hidden={!open?.saved}>{open?.saved ?? ''}</p>
+        <p id="summary-destination" className="small summary-destination">{s?.carriers.some((c) => !c.practice)
+          ? 'Downloads a file and sends TNI a copy with client details and answers. Practice pages stay local.'
+          : 'Downloads a file to this computer only.'}</p>
         <div className="sheet-foot">
-          <button type="button" id="summary-save" className="primary small-btn" disabled={!s} onClick={() => act.save()}>Save summary</button>
+          <button type="button" id="summary-save" aria-describedby="summary-destination" className="primary small-btn" disabled={!s} onClick={() => act.save()}>Save summary</button>
           <button type="button" id="summary-back" className="ghost small-btn" onClick={() => act.close()}>Back</button>
         </div>
       </section>

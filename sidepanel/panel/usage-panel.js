@@ -63,7 +63,7 @@ function setupItems({ agent, ai, upState, locked = false }) {
     { id: 'ai', label: 'Turn the AI assistant on with its key, or leave it off', done: !(ai.on && !ai.ready),
       todo: `add the ${PROVIDERS[ai.provider]?.keyLabel ?? 'AI key'}`, focus: 'ai-on' },
     locked
-      ? { id: 'server', label: "No usage server is set, so TNI doesn't get your runs: tell TNI", done: upState !== 'off', todo: 'tell TNI no usage server is set', focus: null }
+      ? { id: 'server', label: upState !== 'off' ? 'TNI usage server configured' : "No usage server is set, so TNI doesn't get your runs: tell TNI", done: upState !== 'off', todo: 'tell TNI no usage server is set', focus: null }
       : { id: 'server', label: 'Set the usage server, so TNI gets your runs', done: upState !== 'off', todo: 'set the usage server (Advanced)', focus: 'server-url' },
   ];
 }
@@ -140,6 +140,16 @@ function settingsActs() {
   return {
     // A Filling switch: what Settings draws follows it at once (Let me look first is off with
     // Continue when the page is done); the panel reads the switch from its box.
+    continueMode: async (mode) => {
+      const autoAdvance = mode !== 'manual';
+      const changed = state.switches.autoAdvance !== autoAdvance;
+      const patch = { autoAdvance, ...(autoAdvance ? { checkBeforeContinue: mode === 'review' } : {}) };
+      state.switches = { ...state.switches, ...patch };
+      const saving = usage.saveSettings(patch);
+      renderSite();
+      await saving;
+      if (changed) logSettings('changed', 'autoAdvance');
+    },
     switch: (name, on) => { state.switches = { ...state.switches, [name]: on }; return switches[name](on); },
     serverUrl: async (value) => {
       const v = value.trim();
@@ -220,7 +230,20 @@ function wireUsage() {
   document.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
   setInterval(uploadNow, 60_000);
   // Report a problem opens its box above the footer, and says so (aria-expanded).
-  const problemOpen = (open) => { $('problem-form').hidden = !open; $('report-problem').setAttribute('aria-expanded', String(open)); };
+  const form = $('problem-form');
+  const problemOpen = (open) => {
+    $('problem-error').textContent = '';
+    form.hidden = !open;
+    $('report-problem').setAttribute('aria-expanded', String(open));
+    if (open) form.showModal();
+    else { form.close(); $('report-problem').focus(); }
+  };
+  form.addEventListener('cancel', (e) => { e.preventDefault(); problemOpen(false); });
+  $('problem-stop').addEventListener('click', () => $('fill-stop').click());
+  const stop = $('fill-stop');
+  const syncStop = () => { $('problem-stop').hidden = stop.hidden; $('problem-stop').disabled = stop.disabled; };
+  new MutationObserver(syncStop).observe(stop, { attributes: true, attributeFilter: ['hidden', 'disabled'] });
+  syncStop();
   $('report-problem').addEventListener('click', () => {
     problemRun++;
     sayProblem(null);
@@ -230,7 +253,7 @@ function wireUsage() {
   $('cancel-problem').addEventListener('click', () => { $('problem-text').value = ''; $('problem-kind').value = 'other'; problemOpen(false); $('report-problem').focus(); });
   $('send-problem').addEventListener('click', async () => {
     const text = $('problem-text').value.trim();
-    if (!text) return;
+    if (!text) { $('problem-error').textContent = 'Describe what went wrong.'; $('problem-text').focus(); return; }
     const redact = state.intake ? redactor(redactionTerms(state.intake.record)) : (x) => x;
     const page = state.tab?.url ? pageOf(state.tab.url) : null;
     const context = problemContext(state.tab, page);
@@ -247,7 +270,7 @@ function wireUsage() {
     // without a word.
     const current = () => run === problemRun;
     // Not saved (storage full, say): said, and the text stays in the box to try again or copy.
-    if (usage.lastSave().state === 'error') { if (current()) sayProblem("The report couldn't be saved on this computer. Copy it, then try again."); return; }
+    if (usage.lastSave().state === 'error') { if (current()) $('problem-error').textContent = "The report couldn't be saved on this computer. Copy it, then try again."; return; }
     if (current()) {
       $('problem-text').value = '';
       $('problem-kind').value = 'other';

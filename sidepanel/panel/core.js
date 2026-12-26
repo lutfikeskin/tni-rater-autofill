@@ -398,7 +398,7 @@ const state = storeState({
   // The board of the client's raters (rater-board.js, drawn by board-view.jsx): { rows, toOpen }, or
   // null with no intake; `boardOpen`: its rows shown, else its one-line summary.
   board: null,
-  boardOpen: true,
+  boardOpen: undefined,
   viewTabs: new Map(), // tab id -> its order in this quote, for events' `view` (viewOf)
   layoutLatest: null, // the capture asked for last (waiting or queued), which later changes feed
   layoutErrors: 0,

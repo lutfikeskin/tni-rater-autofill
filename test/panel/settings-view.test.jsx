@@ -23,6 +23,7 @@ const $ = (container, sel) => container.querySelector(sel);
 const acts = (calls, more = {}) => ({
   ...Object.fromEntries(['done', 'upload', 'exportLog', 'clearLog', 'clearLogYes', 'clearLogNo', 'capture', 'keyEdit', 'keySave'].map((name) => [name, () => calls.push([name])])),
   ...Object.fromEntries(['agent', 'serverUrl', 'serverToken', 'testRun', 'aiOn', 'aiAuto', 'aiNames'].map((name) => [name, (v) => calls.push([name, v])])),
+  continueMode: (mode) => calls.push(['continueMode', mode]),
   switch: (name, on) => calls.push(['switch', name, on]),
   keyKey: (e) => calls.push(['keyKey', e.key]),
   devrec: null,
@@ -53,34 +54,27 @@ test('the head, the setup note, the initials and the version', () => {
   expect([note.hidden, agent.className]).toEqual([true, '']);
 });
 
-test('the Filling switches: in order, as saved, Let me look first off with Continue, and each asks for its own name', () => {
+test('the Filling preferences round-trip all combinations through one Continue mode', () => {
   const calls = [];
   const { container } = render(<Settings act={acts(calls)} />);
-  const boxes = [...container.querySelectorAll('.group .card .opt input[role="switch"]')].slice(0, 6);
+  const boxes = [...container.querySelectorAll('.group .card .opt input[role="switch"]')].slice(0, 5);
   expect(boxes.map((b) => [b.id, b.className, b.checked])).toEqual([
-    ['auto-pages', 'switch', true], ['auto-followups', 'switch', true], ['auto-advance', 'switch', true],
-    ['check-continue', 'switch', true], ['overwrite', 'switch', false], ['finish-sound', 'switch', true]]);
-  expect(boxes.map((b) => b.closest('label').querySelector('b').textContent)).toEqual([
-    'Fill pages when they open', 'Fill follow-up questions', 'Continue when the page is done', 'Let me look first', 'Replace prefilled answers', 'Sound when the quote is done']);
-  const row = $(container, '#check-continue-row');
-  expect([row.className, row.title]).toEqual(['opt sub', '']);
-  // What each does is written under its name, not in a tooltip (audit 2026-11-07, UX-10), the AI's too.
+    ['auto-pages', 'switch', true], ['auto-followups', 'switch', true],
+    ['overwrite', 'switch', false], ['finish-sound', 'switch', true], ['turn-sound', 'switch', true]]);
+  const mode = $(container, '#continue-mode');
+  for (const [autoAdvance, checkBeforeContinue, value] of [[true, true, 'review'], [false, true, 'manual'], [false, false, 'manual'], [true, false, 'automatic']]) {
+    act(() => { state.switches = { ...SWITCHES, autoAdvance, checkBeforeContinue }; });
+    expect(mode.value).toBe(value);
+  }
+  fireEvent.change(mode, { target: { value: 'review' } });
   const said = (b) => b.closest('label').querySelector('.opt-text > span')?.textContent ?? null;
-  expect(boxes.map(said)).toEqual(['You won’t need to press Fill this page', 'Some answers open more questions', 'Only when nothing is left for you',
-    'Waits for you to press Looks right, continue', 'Off keeps what the rater filled itself, like a DOT lookup', null]);
+  expect(boxes.map(said)).toEqual(['You won’t need to press Fill this page', 'Some answers open more questions',
+    'Off keeps what the rater filled itself, like a DOT lookup', null, "When a fill needs you while you're in another app or tab"]);
   expect(['#ai-on', '#ai-auto'].map((id) => said($(container, id)))).toEqual(['For questions the intake doesn’t answer', 'Shown in purple. You still approve them before Continue.']);
-  expect([...boxes, $(container, '#ai-on'), $(container, '#ai-auto'), $(container, '#agent')].map((b) => b.closest('label').title)).toEqual(Array(9).fill(''));
   expect(said($(container, '#agent'))).toBe('So your quotes count as yours');
   for (const b of boxes) fireEvent.click(b);
-  expect(calls).toEqual([['switch', 'autoPages', false], ['switch', 'autoFollowUps', false], ['switch', 'autoAdvance', false],
-    ['switch', 'checkBeforeContinue', false], ['switch', 'overwrite', true], ['switch', 'finishSound', false]]);
-  // As saved (init) or switched: each box shows what the panel says whenever it says the switches
-  // again, and Let me look first is off with Continue.
-  act(() => { state.switches = { ...SWITCHES, autoAdvance: false, finishSound: false }; });
-  expect([$(container, '#auto-advance').checked, $(container, '#finish-sound').checked, $(container, '#check-continue').disabled, $(container, '#auto-pages').checked])
-    .toEqual([false, false, true, true]);
-  act(() => { state.switches = SWITCHES; });
-  expect([$(container, '#auto-advance').checked, $(container, '#check-continue').disabled, $(container, '#auto-pages').checked]).toEqual([true, false, true]);
+  expect(calls).toEqual([['continueMode', 'review'], ['switch', 'autoPages', false], ['switch', 'autoFollowUps', false],
+    ['switch', 'overwrite', true], ['switch', 'finishSound', false], ['switch', 'turnSound', false]]);
   expect($(container, '.group > .fine').textContent).toBe('Never Binds or Submits.');
 });
 
@@ -250,7 +244,7 @@ test('while a developer recording runs, the footer shows its pill: its time and 
 test('the footer\'s Recording usage line: hidden until said', () => {
   const { container } = render(<RecordingLine />);
   const line = $(container, '#recording');
-  expect([line.className, line.hidden, line.textContent, line.title]).toEqual(['recording', true, '● Recording usage', 'Usage is recorded, never client information. See Settings.']);
+  expect([line.className, line.hidden, line.textContent, line.title]).toEqual(['recording', true, '● Recording usage', 'Usage is recorded. Saved summaries include client details and answers. See Settings.']);
   act(() => { state.recordingLine = true; });
   expect(line.hidden).toBe(false);
 });
@@ -261,7 +255,7 @@ test('mountSettings and mountRecordingLine draw before they return', () => {
   act(() => {
     mountSettings(host, acts([]));
     mountRecordingLine(foot);
-    const ids = ['settings-done', 'setup-note', 'agent', 'auto-pages', 'auto-followups', 'auto-advance', 'check-continue', 'overwrite', 'finish-sound', 'assistant', 'ai-on', 'ai-auto',
+    const ids = ['settings-done', 'setup-note', 'agent', 'auto-pages', 'auto-followups', 'continue-mode', 'overwrite', 'finish-sound', 'assistant', 'ai-on', 'ai-auto',
       'key-edit', 'key-form', 'ai-openai-key', 'key-save', 'usage', 'upload-status', 'usage-count', 'usage-note', 'advanced', 'test-run', 'server-url', 'server-token',
       'capture-scenario', 'capture-note', 'capture', 'upload-usage', 'export-usage', 'clear-usage', 'capture-status', 'devrec', 'version'];
     expect(ids.filter((id) => !host.querySelector(`#${id}`))).toEqual([]);
@@ -283,8 +277,8 @@ test('while answers go in, the Filling switches say a change reaches what is fil
   expect([note.hidden, note.textContent]).toEqual([false, 'Answers are going in. A change here reaches what is filled after (a follow-up on this page included), and this fill only if it is still getting ready. To keep Continue from being clicked now, press Stop below.']);
   // The switches still work: the change reaches what is filled after (each fill reads Continue's
   // switch again before it asks the kit: fillPage, autoFill).
-  fireEvent.click($(container, '#auto-advance'));
-  expect(calls.at(-1)).toEqual(['switch', 'autoAdvance', false]);
+  fireEvent.change($(container, '#continue-mode'), { target: { value: 'manual' } });
+  expect(calls.at(-1)).toEqual(['continueMode', 'manual']);
   act(() => { state.filling = false; });
   expect(note.hidden).toBe(true);
 });

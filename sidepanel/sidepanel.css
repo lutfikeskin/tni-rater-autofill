@@ -217,6 +217,9 @@ body:has(#settings:not([hidden])) .panel-head,
 /* The client's name: top-bar disclosure to every answer on the intake (the drawer), drawn as the
    name, not a button: underlined on hover and while the drawer is open. */
 .client-title { grid-row: bar; grid-column: 1; justify-self: start; max-width: calc(100% - 12px); min-width: 0; display: flex; align-items: center; min-height: 26px; margin: 4px 4px 4px 10px; padding: 2px 0; border: 0; border-radius: var(--radius-sm, 4px); background: none; box-shadow: none; text-align: left; cursor: pointer; }
+#file-options { position: absolute; top: 34px; right: 10px; z-index: 2; padding: 5px; display: grid; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border-card); box-shadow: 0 6px 15px #0f172a24; }
+#file-options button { display: flex; align-items: center; gap: 8px; }
+.client-title:is(:hover, :focus-visible) .client-name { white-space: normal; overflow-wrap: anywhere; }
 .client-title:hover .client-name, .client-title[aria-expanded="true"] .client-name { text-decoration: underline; text-underline-offset: 3px; }
 .client-name { display: block; min-width: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .client-meta { grid-row: ctx; grid-column: 1 / -1; margin: 0; padding: 0 10px 5px; font-size: 13px; line-height: 1.3; color: var(--ink-muted); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
@@ -241,7 +244,7 @@ body:has(#settings:not([hidden])) .panel-head,
 .pdf-icon { flex-shrink: 0; display: inline-grid; place-items: center; width: 13px; height: 15px; border: 1px solid var(--warning-bar); border-radius: 2px; color: var(--signal); font: 700 5.5px/1 var(--font-mono); background: var(--surface); }
 /* On side-panel widths, keep crisp icons on the top bar; wide popped-out windows show words too. */
 @media (max-width: 679px) {
-  .tool-word { display: none; }
+  .btn-group .tool-word { display: none; }
   .btn-group > button { padding: 0 6px; }
 }
 /* The file tools' question: a popover under the button that asked, its arrow pointing at it
@@ -311,6 +314,10 @@ body:not(:has(#settings:not([hidden]))) .steps:has(#step-fill[aria-selected="tru
 .board-summary { font-weight: 400; overflow-wrap: anywhere; }
 .board-head .ghost { min-height: 24px; padding: 0 8px; }
 .board-rows { margin: 4px 0 0; padding: 0; list-style: none; display: grid; }
+.board-row.none button { margin-left: auto; min-height: 28px; }
+.board-title[aria-expanded="false"] { width: 100%; align-items: center; min-height: 26px; }
+.board-title[aria-expanded="false"] .board-summary { margin-left: auto; }
+.rater-board:has([aria-expanded="false"]) { padding-block: 2px; margin-top: 4px; }
 .board-row { border-top: 1px solid var(--border-row); }
 .board-row.none, .board-go { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; width: 100%; padding: 5px 2px; font-size: 13px; line-height: 1.3; }
 .board-go { background: none; border: 0; border-radius: var(--radius-sm); color: var(--ink); text-align: left; cursor: pointer; }
@@ -489,6 +496,8 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 /* A field the agent corrected: the report's Your edit tag, and what the intake said with Restore (UX-07). */
 .field label .tag { margin-left: 6px; padding: 0; }
 .field-was { grid-column: 2; display: flex; align-items: baseline; gap: 6px; margin: -2px 0 3px; font-size: 13px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.field:is([data-path$=".vin" i], [data-path$=".email" i], [data-path$=".licenseNumber" i]) { grid-template-columns: minmax(0, 1fr); gap: 3px; padding-block: 5px; }
+.field:is([data-path$=".vin" i], [data-path$=".email" i], [data-path$=".licenseNumber" i]) .field-was { grid-column: 1; }
 .field-was span { flex: 1; min-width: 0; }
 #details-view .drawer-panel { grid-template-rows: auto auto minmax(0, 1fr); }
 .details-tools { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--border-row); }
@@ -592,6 +601,7 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .row-label { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Carrier pages write labels in either case ("csl liability limit", "Medical payments"): shown
    sentence-case here only; the label itself, which matches rows to fields, is unchanged. */
+.report .row-label { white-space: normal; overflow-wrap: anywhere; }
 .row-label::first-letter { text-transform: uppercase; }
 .row-value { flex: 0 1 46%; min-width: 0; text-align: right; font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #live-root .row-value { flex: none; text-align: left; }
@@ -735,7 +745,7 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 
 /* Settings: hairline sections and rows */
 .settings { gap: 10px; }
-.settings-head { display: flex; align-items: center; gap: 6px; }
+.settings-head { position: sticky; top: 0; z-index: 2; background: var(--surface); padding-block: 6px; display: flex; align-items: center; gap: 6px; }
 .settings-mode { margin: 0 0 8px; font-size: 13.5px; line-height: 1.4; color: var(--ink-secondary); text-wrap: pretty; }
 .settings-head h2 { flex: 1; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; color: var(--ink-strong); }
 .setup-note { display: flex; gap: 6px; align-items: flex-start; padding: 7px 0; background: none; border: 0; border-top: 1px solid var(--warning-line); border-bottom: 1px solid var(--warning-line); border-radius: 0; font-size: 13px; color: var(--warning-ink); text-wrap: pretty; }
@@ -881,6 +891,12 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .pdf-scroll .issue { max-width: 320px; }
 
 /* The quote summary, read only: a sheet over the panel (summary-view.jsx) */
+.continue-mode { flex-wrap: wrap; }
+.continue-mode select, .summary-jump, .details-jump { min-width: 0; max-width: 100%; font-size: 13px; background: var(--surface); color: var(--ink-strong); padding: 5px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); }
+.summary-jump { margin: 6px 12px 0; max-height: 30dvh; overflow: auto; }
+.summary-jump summary { cursor: pointer; }
+.summary-jump button { display: block; padding: 6px; text-align: left; }
+.summary-destination { margin: 0; padding: 6px 12px; background: var(--surface-selected); color: var(--ink-strong); }
 .summary-panel .sheet-sub { white-space: normal; }
 .summary-panel > .summary-body { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--surface); }
 .summary-h { font-size: 14px; font-weight: 600; color: var(--ink-strong); margin: 10px 0 3px; }
@@ -927,11 +943,14 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .dock .big { width: 100%; }
 #fill:disabled { opacity: 1; color: var(--ink-muted); background-color: var(--border-soft); background-image: none; border-color: var(--border-soft); box-shadow: none; }
 .dock-alt { justify-self: center; font-size: 13px; }
-.problem { padding: 10px 10px 4px; display: grid; gap: 6px; border-top: 1px solid var(--border-row); }
+.problem::backdrop { background: rgb(15 23 42 / 36%); }
+.problem { width: min(480px, 100%); max-width: 100%; max-height: 95dvh; margin: auto auto 0; border: 0; border-radius: 14px 14px 0 0; color: var(--ink); padding: 16px; display: grid; gap: 6px; border-top: 1px solid var(--border-row); }
 .problem-title { font-size: 17px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; color: var(--ink-strong); }
 .problem-lead { margin: -2px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--ink-secondary); text-wrap: pretty; }
 .problem textarea, .problem select { color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); padding: 6px 8px; resize: vertical; font-size: 13.5px; min-height: 34px; }
-.problem-actions { display: flex; gap: 8px; align-items: center; }
+#problem-error:empty { display: none; }
+#problem-error { color: var(--signal-dark); }
+.problem-actions { position: sticky; bottom: 0; background: var(--surface); display: flex; gap: 8px; align-items: center; }
 .problem-actions .primary { flex: 1 1 auto; min-height: 38px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; }
 .problem-actions .ghost { flex: 0 0 auto; min-height: 34px; }
 .problem-said { margin: 0; padding: 4px 10px 0; font-size: 13px; color: var(--ink-secondary); }
@@ -964,7 +983,7 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
   .carrier-line, .client-meta, .steps, .screen-head, .dock-body, .foot-row { padding-left: 10px; padding-right: 10px; }
   .client-note { padding-left: 10px; padding-right: 10px; }
   .client-tools { padding-left: 8px; padding-right: 8px; gap: 1px; }
-  .btn-group > button { padding: 0 9px; }
+  .btn-group > button { padding: 0 5px; }
   .site-step { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
   .pane { padding-left: 10px; padding-right: 10px; }
   .defaults-pill { padding: 0 2px; }
@@ -982,4 +1001,20 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
   .progress span { width: 100%; opacity: 0.4; }
   .spinner { width: auto; height: auto; border: 0; border-radius: 0; color: var(--brand); font: 700 13px/1 var(--font-sans); }
   .spinner::before { content: "…"; }
+}
+
+.btn-group #quote-summary .tool-word { display: inline; }
+@media (max-width: 540px) {
+  .panel-head:has(#quote:not([hidden])) { grid-template-rows: [identity] auto [bar] auto [ctx] auto [rule] auto [confirm] auto [note] auto [steps] auto; }
+  .client-title { grid-row: identity; grid-column: 1 / -1; margin: 2px 10px 0; min-height: 21px; }
+  .client-tools { grid-column: 1 / 3; justify-content: flex-start; padding-left: 10px; }
+  #file-options { top: 60px; }
+}
+@media (max-height: 650px) {
+  .dock[data-phase="needs"] .dock-eyebrow, .dock[data-phase="needs"] .dock-title { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
+  .dock[data-phase="needs"] .dock-body:has(.dock-alt:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .dock[data-phase="needs"] .dock-text { grid-column: 1/-1; }
+  .dock[data-phase="needs"] .dock-alt { max-width: 96px; }
+  .dock-body { padding-block: 5px; }
+  .feed-head { padding-block: 4px; }
 }

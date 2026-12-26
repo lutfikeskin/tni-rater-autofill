@@ -147,12 +147,21 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 function summaryHtml(s) {
   const when = new Date(s.at).toLocaleString();
   const list = (title, rows, line) => (rows.length ? `<h2>${esc(title)} (${rows.length})</h2><ul>${rows.map((r) => `<li>${line(r)}</li>`).join('')}</ul>` : '');
-  const where = (r) => [r.carrier, r.page].filter(Boolean).map(esc).join(' · ');
-  const pages = s.carriers.map((c) => `<h2>${esc(c.name)}${c.practice ? ' (practice page)' : ''}</h2>${c.pages.map((p) => `
+  const where = (r) => r.kind === 'edit' ? 'Intake edit' : [r.carrier, r.page].filter(Boolean).map(esc).join(' · ');
+  const jumps = s.overrides.length ? ['<a href="#overrides">Your overrides</a>'] : [];
+  const pages = s.carriers.map((c, ci) => `<h2>${esc(c.name)}${c.practice ? ' (practice page)' : ''}</h2>${c.pages.map((p, pi) => {
+    const id = `page-${ci}-${pi}`;
+    jumps.push(`<a href="#${id}">${esc(c.name)} · ${esc(p.title)}</a>`);
+    return `<section id="${id}">
 <h3>${esc(p.title)}</h3>
 ${p.said ? `<p class="said">${esc(p.said)}</p>` : ''}
 ${p.counts.length ? `<p class="counts">${p.counts.map((k) => `${esc(k.sourceSaid)}: ${k.n}`).join(' · ')}</p>` : ''}
-${p.rows.length ? `<table><thead><tr><th>Question</th><th>Answer</th><th>Source</th></tr></thead><tbody>${p.rows.map((r) => `<tr class="${esc(r.source)}"><td>${esc(r.label)}</td><td>${esc(r.value)}${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}</td><td>${esc(r.sourceSaid)}</td></tr>`).join('')}</tbody></table>` : ''}`).join('')}`).join('');
+${p.rows.length ? `<table><thead><tr><th>Question</th><th>Answer</th><th>Source</th></tr></thead><tbody>${p.rows.map((r, i) => {
+    const item = `${id}-${i}`;
+    if (['pending', 'open'].includes(r.source)) jumps.push(`<a href="#${item}">Needs attention · ${esc(c.name)} · ${esc(p.title)} · ${esc(r.label)}</a>`);
+    return `<tr id="${item}" class="${esc(r.source)}"><td>${esc(r.label)}</td><td>${esc(r.value)}${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}</td><td>${esc(r.sourceSaid)}</td></tr>`;
+  }).join('')}</tbody></table>` : ''}<a href="#index">Back to index</a></section>`;
+  }).join('')}`).join('');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quote summary: ${esc(s.client.name)}</title>
@@ -162,12 +171,16 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px;border-bott
 .meta,.counts,.said,.note{color:#4f5b66;font-size:13px}.said{color:#8a4b00}
 table{border-collapse:collapse;width:100%;margin:6px 0}th,td{text-align:left;vertical-align:top;padding:5px 8px;border-bottom:1px solid #e6eaee}th{font-size:12px;color:#4f5b66}
 tr.open td,tr.pending td{background:#fff6e5}tr.ai td:last-child{color:#5b3fb5}tr.you td:last-child,tr.edited td:last-child,tr.changed td:last-child{color:#0b5cad}
+body{overflow-wrap:anywhere}nav{display:grid;gap:6px}a{color:#005aa9}:target{outline:2px solid #005aa9}
+@media(max-width:600px){table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(100%)}td{border:0;padding:3px}tr{border-top:1px solid #d5dbe0;padding:5px 0}td:first-child{font-weight:600}td:last-child{color:#4f5b66;font-size:13px}}
 </style></head><body>
 <h1>Quote summary: ${esc(s.client.name)}</h1>
 <p class="meta">${[s.client.state, s.client.fileName, `Saved ${when}`, s.version ? `Rater Autofill ${s.version}` : null].filter(Boolean).map(esc).join(' · ')}</p>
 <p class="meta">${s.answers} answer${s.answers === 1 ? '' : 's'} in · ${s.open} left for the agent · ${s.marked.length} marked done without an answer.</p>
 <p class="meta">This summary is read from the extension's side panel as it was when saved: what the extension filled and what was left for the agent. It is not a record of what was done on the carrier's site afterwards. The extension never submits, binds or purchases.</p>
-${list('Your overrides', s.overrides, (r) => `${where(r) ? `${where(r)}: ` : ''}<b>${esc(r.label)}</b>: ${esc(r.value)} <span class="note">(${esc(r.said)})</span>`)}
+<nav id="index" aria-label="Summary index">${jumps.join('')}</nav>
+<div id="overrides">${list('Your overrides' , s.overrides, (r) => `${where(r) ? `${where(r)}: ` : ''}<b>${esc(r.label)}</b>: ${esc(r.value)} <span class="note">(${esc(r.said)})</span>`)}
+</div>
 ${list('AI decisions', s.ai, (r) => `${where(r)}: <b>${esc(r.label)}</b>: ${esc(r.value)} <span class="note">(${esc(r.sourceSaid)}${r.note ? `. ${esc(r.note)}` : ''})</span>`)}
 ${list('Marked done without an answer', s.marked, (r) => `${where(r)}: <b>${esc(r.label)}</b>${r.note ? ` <span class="note">(${esc(r.note)})</span>` : ''}`)}
 ${pages || '<p>No page of this quote has been filled yet.</p>'}
@@ -258,11 +271,24 @@ function saveSummary() {
     said = `Couldn’t save the summary: ${e?.message ?? e}.`;
   }
   const summary = summaryEvent(open.summary);
-  if (summary) {
-    usage.log({ type: 'quote_summary', summary });
-    said += ' A copy goes to TNI with this quote’s usage log.';
-  }
-  state.summary = { ...open, saved: said };
+  const saved = { ...open, saved: summary ? `${said} Preparing the TNI copy…` : said };
+  state.summary = saved;
+  if (!summary) return;
+  const id = crypto.randomUUID();
+  return usage.log({ id, type: 'quote_summary', summary }).then(async () => {
+    if (state.summary !== saved) return;
+    const fate = await usage.eventFate(id);
+    if (state.summary !== saved) return;
+    const receipt = {
+      queued: 'TNI copy queued for upload.',
+      sent: 'TNI received the copy.',
+      refused: 'TNI could not accept the copy.',
+      unknown: 'TNI delivery unconfirmed.',
+    };
+    state.summary = { ...saved, saved: `${said} ${receipt[fate]}` };
+  }).catch(() => {
+    if (state.summary === saved) state.summary = { ...saved, saved: `${said} TNI delivery unconfirmed.` };
+  });
 }
 
 export { SOURCES, closeSummary, summaryNow, openSummary, saveSummary, summaryEvent, downloadSummary, quoteSummary, summaryFileName, summaryHtml, summaryRow };

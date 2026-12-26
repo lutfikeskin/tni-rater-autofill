@@ -94,7 +94,7 @@
       <a class="help-link" href="guide.html#home" target="_blank" rel="noopener" aria-label="Help: starting a quote" title="Help: starting a quote" data-help="home">?</a>
       <section id="load" class="drop" tabindex="0">
         <input id="file" type="file" accept="application/pdf,.pdf" hidden>
-        <div><h3 class="drop-title">Drop your intake PDF here</h3><p class="drop-hint">or</p></div>
+        <div><h3 class="drop-title">Drop your intake PDF here</h3><p class="drop-hint">Use the original fillable TNI application.</p></div>
         <button type="button" id="choose" class="primary">Choose a PDF</button>
       </section>
       <div id="load-error" class="issue bad" role="alert" hidden></div>
@@ -146,7 +146,7 @@
   <footer class="foot">
     <!-- The dock (#dock), drawn by steps-view.jsx (mountDock). -->
     <div id="dock-root" class="dock-root"></div>
-    <div id="problem-form" class="problem" role="group" aria-labelledby="problem-title" hidden>
+    <dialog id="problem-form" class="problem" aria-labelledby="problem-title" hidden>
       <h2 id="problem-title" class="problem-title">Report a problem</h2>
       <p class="problem-lead">Tell TNI what went wrong on this page.</p>
       <select id="problem-kind" aria-label="What kind of problem">
@@ -156,12 +156,15 @@
         <option value="slow">It was slow</option>
         <option value="other" selected>Something else</option>
       </select>
-      <textarea id="problem-text" rows="3" placeholder="What went wrong? No client names, numbers or addresses." aria-label="What went wrong"></textarea>
+      <p class="small muted" id="problem-reminder">Leave out client names, numbers and addresses.</p>
+      <textarea id="problem-text" aria-describedby="problem-reminder" rows="3" placeholder="What went wrong?" aria-label="What went wrong"></textarea>
+      <p class="small" role="alert" id="problem-error"></p>
+      <button type="button" class="ghost" id="problem-stop" hidden>Stop filling</button>
       <div class="problem-actions">
         <button type="button" id="cancel-problem" class="ghost small-btn">Cancel</button>
         <button type="button" id="send-problem" class="primary small-btn">Save report</button>
       </div>
-    </div>
+    </dialog>
     <!-- Whether the report just saved reached TNI (usage-panel.js sayProblem, which says it through #announce). -->
     <p id="problem-said" class="problem-said" hidden></p>
     <div class="foot-row">

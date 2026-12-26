@@ -155,6 +155,7 @@ function wire() {
   // raters opens the agent site of each rater with no tab for this client yet, behind this one, held
   // as a logo's is (quote-owner.js openAllRaters): never a click, a sign-in or a quote started.
   mountBoard($('board-root'), {
+    open: (url) => { if (inExtension) openPortal(url); },
     show: (tabId) => { if (inExtension) showTab(tabId); },
     openAll: () => {
       const toOpen = new Set(state.board?.toOpen ?? []);
@@ -247,6 +248,13 @@ function wire() {
     fill: (go) => fillPage({ continuing: go === 'continue' }),
     stop: () => stopFill(),
     next: () => showNextNeed(),
+    live: () => { showPast(null); $('page-menu')?.focus(); },
+    locate: () => {
+      const report = state.reportFor;
+      const row = report?.list.find((r) => r.type === 'need' && !r.settled && !r.gone);
+      if (row?.key && report.tabId === state.tab?.id) rowActs.showRow(row, report);
+      else showNextNeed();
+    },
     lookRight: (button) => { button.disabled = true; lookRight(state.tab?.id, pageOf(state.tab?.url), state.tab?.carrier, button); },
     approve: () => state.aiDocks.get(`${state.tab?.id}|${pageOf(state.tab?.url)}`)?.go(),
     // agent defaults: the quote's question, on the page's answers (the dock's hold off them).
@@ -254,6 +262,7 @@ function wire() {
     // The quote done: its summary (UX-05).
     summary: () => openSummary(),
     alt: (go) => {
+      if (go === 'summary') return openSummary();
       if (go === 'fill-anyway') dismissState();
       fillPage();
     },

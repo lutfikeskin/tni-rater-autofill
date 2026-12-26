@@ -2451,7 +2451,10 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
     // log can tell a pick from text typed into the box.
     state.report.choices = controls.filter((c) => c.widget && c.kind === 'select' && c.options && !/agent|producer/i.test(c.label ?? ''))
       .map((c) => [fieldKey(c), [...new Set(c.options.map((o) => o.text).filter(Boolean))]]);
-    state.report.skipped = controls.filter((c) => skippedField(c)).map((c) => ({ label: c.label, key: fieldKey(c) }));
+    const paths = new Map(pairs.map(({ control, step }) => [control, step.path]));
+    state.report.skipped = controls.filter((c) => skippedField(c)).map((c) => ({
+      label: c.label, key: fieldKey(c), ...(paths.get(c) ? { path: paths.get(c) } : {}),
+    }));
     const matched = new Set(pairs.map((p) => p.control));
     const unmatchedFinal = new Set((stillHere ? pairs.unmatchedRows : []).map((r) => r.control));
     for (const c of stillHere ? controls : []) {

@@ -42,7 +42,7 @@ test('each Filling and assistant switch in Settings is a named switch that Space
   });
   const { container } = render(<Settings act={acts} />);
   const switches = [...container.querySelectorAll('[role="switch"]')];
-  expect(switches.map((s) => s.id)).toEqual(['auto-pages', 'auto-followups', 'auto-advance', 'check-continue', 'overwrite', 'finish-sound', 'turn-sound', 'ai-on', 'ai-auto', 'ai-names']);
+  expect(switches.map((s) => s.id)).toEqual(['auto-pages', 'auto-followups', 'overwrite', 'finish-sound', 'turn-sound', 'ai-on', 'ai-auto', 'ai-names']);
   for (const control of switches) await checkPattern(control.closest('label'), 'switch');
 });
 

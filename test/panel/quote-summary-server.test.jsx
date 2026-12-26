@@ -10,7 +10,7 @@ import { COMMON, EVENT_FIELDS, SUMMARY_SHAPE } from '../../server/index.mjs';
 // left out, and Save summary logs it once with the file saved.
 
 const logged = vi.hoisted(() => []);
-vi.mock('../../sidepanel/usage-log.js', async (original) => ({ ...(await original()), log: (...events) => { logged.push(...events); return Promise.resolve(); } }));
+vi.mock('../../sidepanel/usage-log.js', async (original) => ({ ...(await original()), eventFate: async () => 'queued', log: (...events) => { logged.push(...events); return Promise.resolve(); } }));
 const { quoteSummary, saveSummary, summaryEvent } = await import('../../sidepanel/panel/quote-summary.js');
 
 let state;
@@ -51,13 +51,13 @@ test('the summary sent is in the shape the server keeps: no tab ids, practice pa
   expect(summaryEvent(onlyPractice)).toBe(null);
 });
 
-test('Save summary saves the file and logs the summary once, and says both', () => {
+test('Save summary saves the file and logs the summary once, and says both', async () => {
   globalThis.document = /** @type {any} */ ({ createElement: () => ({ click() {} }) });
   URL.createObjectURL = () => 'blob:x';
   URL.revokeObjectURL = () => {};
   state.summary = { summary: summary(), saved: null };
-  saveSummary();
+  await saveSummary();
   expect(logged.map((e) => e.type)).toEqual(['quote_summary']);
   expect(SUMMARY_SHAPE(logged[0].summary)).toBe(true);
-  expect(state.summary.saved).toMatch(/^Saved quote-summary-Acme-Hauling-2026-11-07-15-04\.html to Downloads\..* A copy goes to TNI with this quote’s usage log\.$/);
+  expect(state.summary.saved).toMatch(/^Saved quote-summary-Acme-Hauling-2026-11-07-15-04\.html to Downloads\..* TNI copy queued for upload\.$/);
 });

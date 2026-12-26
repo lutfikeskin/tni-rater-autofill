@@ -63,6 +63,8 @@ function Steps({ act }) {
 const DOCK_BUTTONS = [
   { id: 'fill', className: 'primary big', text: 'Fill this page', act: 'fill' },
   { id: 'fill-stop', className: 'stop big', text: 'Stop', act: 'stop' },
+  { id: 'dock-live', className: 'primary big', text: 'Back to live page', act: 'live' },
+  { id: 'dock-locate', className: 'primary big', text: 'Show on page', act: 'locate' },
   { id: 'dock-next', className: 'primary big', text: 'Show the next one', act: 'next' },
   { id: 'look-right', className: 'primary big', text: 'Looks right, continue', act: 'lookRight' },
   { id: 'ai-approve', className: 'primary big ai', text: '', act: 'approve' },

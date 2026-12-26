@@ -145,8 +145,8 @@ test('an item’s Mark done and Show on page are labelled with it and ask the pa
   const mark = (rec) => node(rec).querySelector('.mark-done');
   const show = (rec) => node(rec).querySelector('.show-on-page');
   expect([field, reminder, helper].map((rec) => mark(rec)?.getAttribute('aria-label') ?? null))
-    .toEqual(['Mark done: Hauls hazardous materials', 'Mark done: Non-trucking liability', null]);
-  expect([mark(field).textContent, mark(field).title, mark(reminder).title]).toEqual(['Mark done',
+    .toEqual(['Leave unanswered: Hauls hazardous materials', 'Mark done: Non-trucking liability', null]);
+  expect([mark(field).textContent, mark(field).title, mark(reminder).title]).toEqual(['Leave unanswered',
     'You answered it, or it stays as the page has it: the panel won’t fill it or wait on it on this page', 'You did it on the page: the panel stops waiting on it for this quote']);
   expect([field, reminder, helper].map((rec) => show(rec)?.getAttribute('aria-label') ?? null)).toEqual(['Show on page: Hauls hazardous materials', null, null]);
   expect([show(field).textContent, show(field).title]).toEqual(['Show on page', 'Scroll the carrier page to this question and flash its mark']);
@@ -166,7 +166,7 @@ test('past six choices an item offers a list: the page’s answer chosen, the AI
   const options = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
   const { rec, node, calls } = drawNeed({ ...radio, controlKind: 'select', options, current: 'C' });
   const select = node.querySelector('.opt-select select');
-  expect([select.value, select.getAttribute('aria-label'), select.options[0].textContent]).toEqual(['C', 'Answer', 'Choose…']);
+  expect([select.value, select.getAttribute('aria-label'), select.options[0].textContent]).toEqual(['C', 'Answer for Hauls hazardous materials', 'Choose…']);
   rec.aiPick = 'E';
   showLive(rec, { key: 'k1', label: radio.label, current: 'D', options });
   redraw(rec);
@@ -324,4 +324,10 @@ test('NeedRow shows Option B tray with visible non-"answered" Mark done note, da
   expect(node(vinVeh).getAttribute('data-tone')).toBe('you');
   expect(node(vinVeh).querySelector('.mark-done-note')?.hidden).toBe(true);
   expect(node(vinVeh).querySelector('.mark-done')?.hasAttribute('aria-describedby')).toBe(false);
+});
+
+test('a report distinguishes the two drivers without changing the carrier field or its key', () => {
+  const rows = [0, 1].map((i) => needRecord({ ...radio, path: `drivers[${i}].answer` }, ctx.carrier, 'quote'));
+  expect(rows.map((r) => r.label)).toEqual([`Driver 1 · ${radio.label}`, `Driver 2 · ${radio.label}`]);
+  for (const row of rows) expect([row.x.label, row.field, row.key]).toEqual([radio.label, radio.label, radio.key]);
 });

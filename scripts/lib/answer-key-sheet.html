@@ -30,7 +30,12 @@
   button:disabled { opacity: .5; cursor: default; }
   input, select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
   main { max-width: 1180px; margin: 0 auto; padding: 16px; }
-  .progress { color: var(--muted); }
+  button.progress { color: var(--accent); background: transparent; border-color: transparent; text-decoration: underline; }
+  .intakes, .row details { overflow-x: auto; }
+  .editor { min-width: 0; }
+  .editor [aria-invalid=true] { border-color: var(--bad); }
+  .error { font-size: 13px; color: var(--bad); }
+  .error:empty { display: none; }
   .intro, .intakes { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
   .intro p { margin: 6px 0; }
   .intro ul { margin: 6px 0; padding-left: 20px; }
@@ -77,12 +82,14 @@
   <button class="primary" id="save">Save key.json</button>
   <button id="loadBtn">Load key.json</button><input type="file" id="load" accept=".json,application/json" class="hidden">
   <label><input type="checkbox" id="hideDone"> Hide confirmed</label>
-  <span class="progress" id="progress"></span>
+  <button class="progress" id="progress" aria-live="polite"></button>
 </header>
 <main>
   <div class="intro">
     <p id="noTestList" class="notice"></p>
     <p id="resume" class="resume"></p>
+    <p>Changing a valid answer confirms it. Select a progress count to jump to the next open row.</p>
+    <details><summary>Review instructions and saving your key</summary>
     <p><b>What this is.</b> Each row is a question these quotes met. Decide TNI's right answer once; the benchmark then scores today's rules against it every week (<code>npm run benchmark -- --key</code>). Most rows start with a <b>proposal</b> from today's rules or the agent's answer. A proposal is not a decision: nothing goes into the key until you confirm it, and the key marks what you confirmed unchanged as <i>proposed</i>. Proposals agree with today's rules by construction, so the benchmark scores the rules twice: on every answer, and on the answers you decided (changed or typed) alone. Changing an answer confirms it as yours. Where an agent answered a standard otherwise, nothing is preselected: choose.</p>
     <ul>
       <li><b>This answer</b>: a TNI standard or another fixed answer (a standard can be limited to states).</li>
@@ -93,17 +100,17 @@
     </ul>
     <p>Work top to bottom: A (standards), then B (which intake field answers each question, and the values a rule works out), then C (this client's answers). A and B are confirmed row by row: each is one decision for every quote. In C, "Confirm rows without a flag" confirms the questions left to the agent and the per-quote rows you leave as proposed; a flagged row (the agent and the rules disagree, an intake answering a standard, a coverage choice) needs its own decision.</p>
     <p><b>Saving.</b> <b>Save key.json</b> to <code>layouts/answer-key/key.json</code>. Until you save, this browser keeps a copy of your answers so a closed tab or a new sheet doesn't lose them; Chrome gives every local file the same storage, so saving clears that copy (the page keeps your work until you close it). To continue from a saved key, load it here, or make the sheet with <code>npm run key:sheet -- --intakes layouts/intakes --key layouts/answer-key/key.json</code>.</p>
-    <p id="leftOut" class="k"></p>
+    <p id="leftOut" class="k"></p></details>
   </div>
   <div class="intakes">
     <b>Quotes on this sheet</b> (by intake PDF fingerprint)
     <table id="intakes"><thead><tr><th>Intake</th><th>State</th><th>Business class</th><th>Carriers</th><th>Recorded quotes</th></tr></thead><tbody></tbody></table>
   </div>
-  <section id="A"><h2>A. Standards <span class="progress"></span></h2>
+  <section id="A"><h2>A. Standards <button class="progress"></button></h2>
     <p>Questions today's rules answer with a TNI standard in at least one quote. One answer per question; limit it to states when TNI's standard holds only there. A quote where the intake answers it instead is listed in C.</p><div class="rows"></div></section>
-  <section id="B"><h2>B. Intake fields <span class="progress"></span></h2>
+  <section id="B"><h2>B. Intake fields <button class="progress"></button></h2>
     <p>Which intake field answers each question. The quotes' values are listed under each row: check them, then confirm. A question a rule works out from the intake (a band, a name split, a yes/no from an amount) is confirmed as its listed answers, quote by quote; if one is wrong, choose "Depends on the client" and correct it in C.</p><div class="rows"></div></section>
-  <section id="C"><h2>C. This client's answers <span class="progress"></span><button data-confirm="C">Confirm rows without a flag</button></h2>
+  <section id="C"><h2>C. This client's answers <button class="progress"></button><button data-confirm="C">Confirm rows without a flag</button></h2>
     <p>First the questions today's rules leave to the agent (one row each: is it always the client's, or is there an answer?), then one row per quote where the answer depends on that client: coverage choices, answers the agent changed, today's rules and the agent disagreeing, and quotes today's rules answer differently from their question's row.</p>
     <h3>Left to the agent today</h3><div class="rows" id="C1"></div>
     <h3>Quote by quote</h3><div class="rows" id="C2"></div></section>
@@ -178,6 +185,7 @@ function restore() {
 // A row is confirmed only with an answer (a pick with no proposal waits for one) and the reviewer's initials.
 const answered = (a) => { const k = kindOf(a); return k === 'value' ? String(a.value).trim() !== '' : k === 'fromIntake' ? !!a.fromIntake : !!k; };
 function stamp(d, quiet = false) {
+  if (d.draft) return false;
   if (!answered(d.answer)) { if (!quiet) alert('Choose an answer first.'); return false; }
   if (!by.value.trim()) { alert('Enter your initials as reviewer first.'); by.focus(); return false; }
   d.confirmed = true; d.proposed = !d.edited; d.by = by.value.trim(); d.date = today();
@@ -225,24 +233,73 @@ function editor(d, { question = null, cell = null }) {
   const box = el('div', { class: 'editor' });
   const options = (question ?? Q.get(cell.question)).options ?? [];
   const kinds = question ? Object.keys(KINDS).filter((k) => k !== 'listed' || question.group === 'derived') : ['value', 'fromIntake', 'agent', 'na'];
-  const current = d.listed ? 'listed' : kindOf(d.answer);
-  const sel = el('select', { 'aria-label': 'Kind of answer' }, kinds.map((k) => el('option', { value: k, selected: k === current }, KINDS[k])));
+  const name = (question ?? Q.get(cell.question)).label;
+  const current = d.draft?.kind ?? (d.listed ? 'listed' : kindOf(d.answer));
+  const sel = el('select', { 'aria-label': `Kind of answer for ${name}` }, kinds.map((k) => el('option', { value: k, selected: k === current }, KINDS[k])));
   const listId = `o${Math.random().toString(36).slice(2)}`;
-  const val = el('input', { type: 'text', list: options.length ? listId : null, placeholder: options.length ? 'pick or type the option' : 'the answer', value: current === 'value' ? String(d.answer.value) : '' });
-  const path = el('input', { type: 'text', list: 'paths', placeholder: 'record path, e.g. drivers[].dob', value: current === 'fromIntake' ? d.answer.fromIntake : '' });
+  const val = el('input', { type: 'text', list: options.length ? listId : null, placeholder: options.length ? 'pick or type the option' : 'the answer', value: current === 'value' ? String(d.answer?.value ?? '') : '' });
+  const path = el('input', { type: 'text', list: 'paths', placeholder: 'record path, e.g. drivers[].dob', value: current === 'fromIntake' ? d.answer?.fromIntake ?? '' : '' });
   const states = el('input', { type: 'text', placeholder: 'states (blank: all), e.g. FL, GA', value: (d.states ?? []).join(', ') });
   const confirm = el('input', { type: 'checkbox', checked: d.confirmed });
+  const error = el('span', { class: 'error', role: 'alert', id: listId + '-error' });
+  const cancel = el('button', { type: 'button', class: 'hidden', onclick: () => {
+    d.confirmed = d.draft.confirmed;
+    delete d.draft;
+    keep(); render();
+  } }, 'Cancel edit');
+  for (const [field, label] of [[val, 'Answer'], [path, 'Record path'], [states, 'States'], [confirm, 'Confirmed']]) {
+    field.setAttribute('aria-label', `${label} for ${name}`);
+  }
   const show = () => {
     const k = sel.value;
     val.classList.toggle('hidden', k !== 'value');
     path.classList.toggle('hidden', k !== 'fromIntake');
     states.classList.toggle('hidden', !question || k !== 'value');
   };
+  cancel.addEventListener('mousedown', (e) => e.preventDefault());
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && d.draft) { e.preventDefault(); cancel.click(); }
+  });
+  function draft() {
+    const kind = sel.value;
+    const field = kind === 'fromIntake' ? path : val;
+    const invalid = kind === 'fromIntake'
+      ? !/^[A-Za-z_]\w*(\[\d*\])?(\.[A-Za-z_]\w*(\[\d*\])?)*$/.test(path.value.trim())
+      : kind === 'value' && !val.value.trim();
+    d.draft = { kind, text: field.value, states: states.value, confirmed: d.draft?.confirmed ?? d.confirmed };
+    const wasConfirmed = d.confirmed;
+    d.confirmed = confirm.checked = false;
+    if (wasConfirmed) {
+      box.closest('.row')?.classList.remove('confirmed');
+      updateProgress();
+      keep();
+    }
+    const stamp = box.querySelector('.stamp');
+    if (stamp) stamp.textContent = 'editing';
+    cancel.classList.remove('hidden');
+    for (const input of [val, path]) input.removeAttribute('aria-invalid');
+    error.textContent = invalid ? (kind === 'fromIntake' ? 'Enter a valid intake path.' : 'Enter an answer.') : '';
+    if (invalid) {
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', error.id);
+    }
+    return !invalid;
+  }
+  if (d.draft) {
+    (current === 'fromIntake' ? path : val).value = d.draft.text;
+    states.value = d.draft.states;
+    draft();
+  }
   const change = () => {
     const k = sel.value;
+    if (!draft()) { keep(); return; }
+    if (!by.value.trim()) { by.focus(); return; }
+    delete d.draft;
     const wasListed = d.listed;
-    if (k === 'value') { if (!val.value.trim()) return show(); const raw = val.value.trim(); d.answer = { value: typeof d.answer?.value === 'number' && String(d.answer.value) === raw ? d.answer.value : raw }; }
-    else if (k === 'fromIntake') { if (!/^[A-Za-z_]\w*(\[\d*\])?(\.[A-Za-z_]\w*(\[\d*\])?)*$/.test(path.value.trim())) return show(); d.answer = { fromIntake: path.value.trim() }; }
+    if (k === 'value') {
+      const raw = val.value.trim();
+      d.answer = { value: typeof d.answer?.value === 'number' && String(d.answer.value) === raw ? d.answer.value : raw };
+    } else if (k === 'fromIntake') d.answer = { fromIntake: path.value.trim() };
     else if (k === 'listed') d.answer = { perQuote: true };
     else d.answer = { [k]: true };
     d.listed = k === 'listed';
@@ -253,13 +310,28 @@ function editor(d, { question = null, cell = null }) {
     if (!stamp(d)) return;
     keep(); render();
   };
-  sel.addEventListener('change', () => { show(); if (!['value', 'fromIntake'].includes(sel.value)) change(); });
-  for (const i of [val, path, states]) i.addEventListener('change', change);
+  sel.addEventListener('change', () => {
+    show();
+    if (['value', 'fromIntake'].includes(sel.value)) {
+      draft();
+      keep();
+      (sel.value === 'value' ? val : path).focus();
+    } else change();
+  });
+  for (const i of [val, path, states]) {
+    i.addEventListener('input', draft);
+    i.addEventListener('change', change);
+  }
   confirm.addEventListener('change', () => {
+    if (d.draft) {
+      if (!draft()) box.querySelector('[aria-invalid=true]').focus();
+      else change();
+      return;
+    }
     if (confirm.checked) { if (!stamp(d)) { confirm.checked = false; return; } } else { d.confirmed = false; }
     keep(); render();
   });
-  box.append(sel, val, path, states);
+  box.append(sel, val, path, states, error, cancel);
   if (options.length) box.append(el('datalist', { id: listId }, options.map((o) => el('option', { value: o }))));
   box.append(el('div', { class: 'line' }, el('label', {}, confirm, ' Confirmed'), d.confirmed ? el('span', { class: 'stamp' }, `${d.proposed ? 'as proposed' : 'decided'} · ${d.by ?? ''} ${d.date ?? ''}`) : el('span', { class: 'stamp' }, d.answer ? 'proposal' : 'choose an answer')));
   show();
@@ -300,7 +372,7 @@ function questionRow(q) {
 
 // A standard the agents answered otherwise: no answer is preselected; one click takes either.
 function chooser(q, d) {
-  const take = (value) => () => { d.answer = { value }; d.listed = false; d.edited = true; if (stamp(d)) { keep(); render(); } };
+  const take = (value) => () => { delete d.draft; d.answer = { value }; d.listed = false; d.edited = true; if (stamp(d)) { keep(); render(); } };
   const picks = [[q.choose.rules, 'today\'s rules'], ...q.choose.agents.filter((a) => a.text !== 'other typed text').map((a) => [a.text, `agents, ${a.n} quote${a.n === 1 ? '' : 's'}`])];
   return el('div', { class: 'why' }, 'Agents answered otherwise: choose. ',
     picks.map(([value, who]) => el('button', { type: 'button', onclick: take(value) }, `"${value}" (${who})`)), ' ',
@@ -326,24 +398,54 @@ function cellRow(c) {
 }
 
 const hideDone = document.getElementById('hideDone');
+function focusRow(row) {
+  const target = row?.querySelector('[aria-invalid=true]') ?? row?.querySelector('.editor select') ?? document.getElementById('progress');
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'center' });
+}
+for (const progress of document.querySelectorAll('button.progress')) {
+  progress.addEventListener('click', () => focusRow((progress.closest('section') ?? document).querySelector('.row:not(.confirmed)')));
+}
 function render() {
+  const active = document.activeElement;
+  const old = active.closest('.row');
+  const index = [...document.querySelectorAll('.row')].indexOf(old);
   const sections = { A: [], B: [], C1: [], C2: [] };
-  const count = { A: [0, 0], B: [0, 0], C: [0, 0] };
   for (const q of M.questions) {
     const s = sectionOf(q);
-    count[s][1]++; if (D.q[q.id].confirmed) count[s][0]++;
     if (!(hideDone.checked && D.q[q.id].confirmed)) sections[s === 'C' ? 'C1' : s].push(questionRow(q));
   }
   for (const c of M.cells) {
     const qd = D.q[c.question];
     const perQuote = kindOf(qd.answer) === 'perQuote' && !qd.listed;
     if (!c.attention.length && !perQuote) continue;
-    count.C[1]++; if (D.c[c.id].confirmed) count.C[0]++;
     if (!(hideDone.checked && D.c[c.id].confirmed)) sections.C2.push(cellRow(c));
   }
   for (const [s, rows] of Object.entries(sections)) {
     const box = s.startsWith('C') ? document.getElementById(s) : document.querySelector(`#${s} .rows`);
     box.replaceChildren(...(rows.length ? rows : [el('p', { class: 'empty' }, hideDone.checked ? 'All confirmed.' : 'None.')]));
+  }
+  updateProgress();
+  if (old) {
+    const rows = [...document.querySelectorAll('.row')];
+    const row = rows.find((r) => old.dataset.q ? r.dataset.q === old.dataset.q : r.dataset.c === old.dataset.c);
+    const control = row && [...row.querySelectorAll('select,input')].find((e) => e.getAttribute('aria-label') === active.getAttribute('aria-label') && !e.classList.contains('hidden'));
+    if (control) control.focus({ preventScroll: true });
+    else focusRow(row ?? rows[index] ?? rows.find((r) => !r.classList.contains('confirmed')));
+  }
+}
+function updateProgress() {
+  const count = { A: [0, 0], B: [0, 0], C: [0, 0] };
+  for (const q of M.questions) {
+    const n = count[sectionOf(q)];
+    n[1]++;
+    if (D.q[q.id].confirmed) n[0]++;
+  }
+  for (const c of M.cells) {
+    const q = D.q[c.question];
+    if (!c.attention.length && !(kindOf(q.answer) === 'perQuote' && !q.listed)) continue;
+    count.C[1]++;
+    if (D.c[c.id].confirmed) count.C[0]++;
   }
   for (const s of ['A', 'B', 'C']) document.querySelector(`#${s} h2 .progress`).textContent = `${count[s][0]} of ${count[s][1]} confirmed`;
   const all = Object.values(count).reduce((a, [x, y]) => [a[0] + x, a[1] + y], [0, 0]);
@@ -356,6 +458,8 @@ function render() {
 function confirmSection(s) {
   if (s !== 'C') return;
   if (!by.value.trim()) { alert('Enter your initials as reviewer first.'); by.focus(); return; }
+  const invalid = document.querySelector('#C [aria-invalid=true]');
+  if (invalid) { invalid.focus(); return; }
   let n = 0;
   for (const q of M.questions) if (sectionOf(q) === 'C' && !D.q[q.id].confirmed && stamp(D.q[q.id], true)) n++;
   for (const c of M.cells) {
@@ -377,6 +481,8 @@ function download(text) {
 // Saved: this browser's copy goes (Chrome gives every local file one storage). With a save dialog
 // the browser can say whether it was saved; a plain download is taken as saved.
 document.getElementById('save').addEventListener('click', async () => {
+  const invalid = document.querySelector('[aria-invalid=true]');
+  if (invalid) { invalid.focus(); return; }
   const text = JSON.stringify(buildKey(), null, 1);
   if (window.showSaveFilePicker) {
     try {

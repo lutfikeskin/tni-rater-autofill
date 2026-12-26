@@ -78,7 +78,7 @@ function Details({ act }) {
       <div id="details-scrim" className="drawer-scrim" onClick={() => act.close()} />
       <section className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="details-title" aria-describedby="details-sub" data-empty={showEmpty ? 'shown' : 'hidden'}>
         <div className="sheet-head">
-          <div className="grow"><h2 id="details-title">Client details</h2></div>
+          <div className="grow"><h2 id="details-title">Client details</h2><span className="sr-only" id="details-sub">Search the intake, edit a field or restore its original value.</span></div>
           {/* Fields the intake leaves blank are hidden unless flagged, to keep the list short (showEmpty). */}
           <button type="button" id="details-empty" className="link small subtle" aria-pressed={showEmpty} hidden={!details?.toggle} onClick={() => act.showEmpty()}>{details?.toggle ?? ''}</button>
           <HelpLink topic="details" />
@@ -92,6 +92,16 @@ function Details({ act }) {
             onClick={() => details?.editedToggle()}>{details?.edited ?? ''}</button>
         </div>
         <div id="sections" className="drawer-body">
+          {details?.sections?.length > 1 && !details.query && <select className="details-jump" aria-label="Jump to intake section" value="" onChange={(e) => {
+            const section = document.getElementById('sections')?.querySelectorAll('details')[Number(e.currentTarget.value)];
+            if (!section) return;
+            section.open = true;
+            section.querySelector('summary')?.focus();
+            section.scrollIntoView({ block: 'start' });
+          }}>
+            <option value="" disabled>Jump to section…</option>
+            {details.sections.map((section, i) => <option key={section.id} value={i}>{section.title}</option>)}
+          </select>}
           {details?.nothing ? <p className="feed-empty">{details.nothing}</p> : null}
           {(details?.sections ?? []).map((section) => <Section key={section.id} section={section} fold={details.fold} />)}
         </div>
