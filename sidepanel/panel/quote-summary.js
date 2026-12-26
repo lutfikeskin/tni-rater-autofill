@@ -271,24 +271,34 @@ function saveSummary() {
     said = `Couldn’t save the summary: ${e?.message ?? e}.`;
   }
   const summary = summaryEvent(open.summary);
-  const saved = { ...open, saved: summary ? `${said} Preparing the TNI copy…` : said };
-  state.summary = saved;
-  if (!summary) return;
+  if (!summary) { state.summary = { summary: open.summary, saved: said }; return; }
   const id = crypto.randomUUID();
-  return usage.log({ id, type: 'quote_summary', summary }).then(async () => {
+  const saved = { summary: open.summary, saved: `${said} Preparing the TNI copy…` };
+  state.summary = saved;
+  return usage.log({ id, type: 'quote_summary', summary }).then(() => {
     if (state.summary !== saved) return;
-    const fate = await usage.eventFate(id);
-    if (state.summary !== saved) return;
-    const receipt = {
-      queued: 'TNI copy queued for upload.',
-      sent: 'TNI received the copy.',
-      refused: 'TNI could not accept the copy.',
-      unknown: 'TNI delivery unconfirmed.',
-    };
-    state.summary = { ...saved, saved: `${said} ${receipt[fate]}` };
+    state.summary = { ...saved, receipt: { id, file: said } };
+    return refreshSummaryReceipt();
   }).catch(() => {
     if (state.summary === saved) state.summary = { ...saved, saved: `${said} TNI delivery unconfirmed.` };
   });
 }
 
-export { SOURCES, closeSummary, summaryNow, openSummary, saveSummary, summaryEvent, downloadSummary, quoteSummary, summaryFileName, summaryHtml, summaryRow };
+// Match a receipt to this save only. A subsequent upload can include unrelated events.
+async function refreshSummaryReceipt() {
+  const open = state.summary;
+  if (!open?.receipt) return;
+  const { id, file } = open.receipt;
+  const fate = await usage.eventFate(id).catch(() => /** @type {const} */ ('unknown'));
+  if (state.summary !== open) return;
+  const receipt = {
+    queued: 'TNI copy queued for upload.',
+    sent: 'TNI received the copy.',
+    refused: 'TNI could not accept the copy.',
+    unknown: 'TNI delivery unconfirmed.',
+  };
+  state.summary = { summary: open.summary, saved: `${file} ${receipt[fate]}`,
+    ...(fate === 'queued' ? { receipt: open.receipt } : {}) };
+}
+
+export { SOURCES, refreshSummaryReceipt, closeSummary, summaryNow, openSummary, saveSummary, summaryEvent, downloadSummary, quoteSummary, summaryFileName, summaryHtml, summaryRow };

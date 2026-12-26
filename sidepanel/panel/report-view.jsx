@@ -167,6 +167,8 @@ const NeedRow = memo(/** @param {{ rec: Record<string, any>, v?: number, ctx: an
         <div className="row-tray">
           <div className="row-tray-info">
             <Note note={rec.note} />
+            {rec.finish && x.name === 'Declaration' && x.label && x.label !== label ?
+              <details className="declaration-text"><summary>Read declaration</summary><p>{x.label}</p></details> : null}
             <p className="why">{x.why}{rec.finish ? null : <span className="page-now">{nowSaid(rec.now)}</span>}</p>
             <div className="ai-slot">{rec.aiCard ? <AiCard card={rec.aiCard} /> : null}</div>
             {!marked ? (

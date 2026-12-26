@@ -341,7 +341,7 @@ const AGENT_ANSWERS = [
   // The fact cleared above, answered on the second driver's row only. DIVORCED is neither the
   // PDF's answer (MARRIED) nor the first driver's (SINGLE), so a refill from the intake or from
   // the wrong row shows in EXACT below.
-  ['Drivers', /^marital status$/i, '#driversPanel .app-rp-section[data-id="1"] [data-id="martialStatus"]', 'DIVORCED'],
+  ['Drivers', /^Driver 2 · marital status$/i, '#driversPanel .app-rp-section[data-id="1"] [data-id="martialStatus"]', 'DIVORCED'],
   // TNI standards the extension fills, checked by EXACT below: additional interest and vehicles
   // leased No (2026-10-09); driver gender MALE and license year birth year + 17 (2026-10-10); how
   // long with the current carrier 1 TO 2 YEARS, claim-free and valued loss runs No (2026-10-19).
@@ -436,9 +436,11 @@ for (let round = 0; round < 20; round++) {
   if (await panel.locator('#dock').getAttribute('data-phase') === 'filling') continue;
   const before = await atStep();
   const needs = await panel.locator('#report .row.need:not(.resolved) .row-label').allTextContents();
-  const unresolved = needs.filter(label => !/i declare/i.test(label));
+  const unresolved = needs.filter(label => label !== 'Declaration');
   console.log('Step:', before.step, 'saves:', before.saves, 'needs:', unresolved.join(', '));
-  if (before.step === 'Underwriting' && needs.some(label => /i declare/i.test(label))
+  if (before.step === 'Underwriting' && needs.includes('Declaration')
+    && await panel.locator('#report .row.need[data-finish="1"][data-field*="I declare" i]').count() === 1
+    && await panel.locator('#dock-locate').isVisible()
     && !unresolved.length && AGENT_ANSWERS.every(([, , selector]) => agentAnswered.has(selector))) {
     reachedDeclaration = true;
     break;
@@ -596,7 +598,9 @@ if (earlierOk) {
     await panel.click('#key-btn');
   }
   earlierOk = await panel.locator('#report').isHidden() && !await firstRow.locator('.change, .mark-done, .show-on-page').evaluateAll((els) => els.some((e) => e.offsetParent !== null));
-  await panel.click('#past-back');
+  const live = panel.locator('#dock-live');
+  earlierOk &&= await live.isVisible() && /Back to live Coverage/.test(await live.innerText());
+  await live.click();
   earlierOk &&= await panel.locator('#past').isHidden() && await panel.locator('#report').isVisible();
 }
 if (!earlierOk) console.log('EARLIER PAGES: the page menu did not show Insured Info read-only and come back to this step.');

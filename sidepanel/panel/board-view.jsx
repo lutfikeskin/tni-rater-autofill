@@ -27,7 +27,7 @@ function tabSaid(t) {
   /** @type {{ text: string, tone: string }[]} */
   const notes = [];
   if (t.done) notes.push({ text: t.left ? 'Autofill finished' : 'Quote done', tone: t.left ? 'warn' : 'done' });
-  if (t.left) notes.push({ text: `${t.left} need${t.left === 1 ? 's' : ''} you`, tone: 'warn' });
+  if (t.left) notes.push({ text: t.done ? count(t.left, 'agent action') : `${t.left} need${t.left === 1 ? 's' : ''} you`, tone: 'warn' });
   if (t.ai) notes.push({ text: count(t.ai, 'AI pick'), tone: 'active' });
   if (!notes.length) notes.push({ text: 'Nothing left on its page', tone: '' });
   return { step, notes, asOf: !t.front && t.at ? `as of ${timeSaid(t.at)}` : null };
@@ -37,6 +37,14 @@ function tabSaid(t) {
 /** @param {BoardRow[]} rows */
 function summarySaid(rows) {
   const tabs = rows.flatMap((r) => r.tabs);
+  const front = tabs.find((t) => t.front);
+  if (front?.step) {
+    const name = rows.find((r) => r.tabs.includes(front))?.name;
+    const pending = Math.max(front.left, front.ai);
+    const others = tabs.filter((t) => !t.front && (t.left || t.ai)).length;
+    return [`${name} ${front.step.index + 1}/${front.step.count}`, pending && `${pending} pending`,
+      others && `${count(others, 'other tab')} waiting`].filter(Boolean).join(' · ');
+  }
   const done = tabs.filter((t) => t.done && !t.left).length;
   const need = tabs.filter((t) => t.left || t.ai).length;
   const parts = [`${rows.filter((r) => r.tabs.length).length} of ${rows.length} open`];

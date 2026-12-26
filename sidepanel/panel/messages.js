@@ -79,6 +79,7 @@ export const FILLING = {
 export const CONTINUE = {
   looksRight: 'Looks right, continue',
   fillAgain: 'Fill this page again',
+  restored: { eyebrow: 'Earlier fill', title: 'Previously continued', sub: 'Review the saved answers. Continuing again is up to you.' },
   continued: (button) => ({ eyebrow: 'Continued', title: 'Continue clicked', sub: `Clicked \u201c${button}\u201d for you. Nothing is submitted or bound.` }),
   // After what is left for the agent: what comes next.
   next: {

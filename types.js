@@ -1599,7 +1599,7 @@
  * @property {any} [pdfReturn]
  * @property {boolean} [detailsOpen]
  * @property {any} [detailsReturn]
- * @property {{ summary: QuoteSummary, saved: string | null } | null} [summary]  the quote summary open over the panel, and what Save summary said
+ * @property {{ summary: QuoteSummary, saved: string | null, receipt?: { id: string, file: string } } | null} [summary]  the quote summary open over the panel, and what Save summary said
  * @property {any} [summaryReturn]
  * @property {any} [browserWindow]
  * @property {boolean} [closing]

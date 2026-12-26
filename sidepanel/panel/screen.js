@@ -43,6 +43,7 @@ export function screenFor({ intake = null, view = null, settingsOpen = false, do
       return 'filling';
     case 'elsewhere':
       return 'elsewhere';
+    case 'history':
     case 'needs':
     case 'waiting':
     case 'check':

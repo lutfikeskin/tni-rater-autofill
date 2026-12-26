@@ -10,8 +10,9 @@ import { COMMON, EVENT_FIELDS, SUMMARY_SHAPE } from '../../server/index.mjs';
 // left out, and Save summary logs it once with the file saved.
 
 const logged = vi.hoisted(() => []);
-vi.mock('../../sidepanel/usage-log.js', async (original) => ({ ...(await original()), eventFate: async () => 'queued', log: (...events) => { logged.push(...events); return Promise.resolve(); } }));
-const { quoteSummary, saveSummary, summaryEvent } = await import('../../sidepanel/panel/quote-summary.js');
+const fate = vi.hoisted(() => vi.fn(async () => 'queued'));
+vi.mock('../../sidepanel/usage-log.js', async (original) => ({ ...(await original()), eventFate: fate, log: (...events) => { logged.push(...events); return Promise.resolve(); } }));
+const { quoteSummary, saveSummary, summaryEvent, refreshSummaryReceipt } = await import('../../sidepanel/panel/quote-summary.js');
 
 let state;
 beforeEach(() => { logged.length = 0; state = storeState({ summary: null }); });
@@ -59,5 +60,19 @@ test('Save summary saves the file and logs the summary once, and says both', asy
   await saveSummary();
   expect(logged.map((e) => e.type)).toEqual(['quote_summary']);
   expect(SUMMARY_SHAPE(logged[0].summary)).toBe(true);
+  expect(fate).toHaveBeenCalledWith(logged[0].id);
   expect(state.summary.saved).toMatch(/^Saved quote-summary-Acme-Hauling-2026-11-07-15-04\.html to Downloads\..* TNI copy queued for upload\.$/);
+  fate.mockResolvedValueOnce('sent');
+  await refreshSummaryReceipt();
+  expect(state.summary.saved).toMatch(/TNI received the copy\.$/);
+  expect(logged).toHaveLength(1);
+});
+
+test('a download error does not prevent logging or claim that the server received the summary', async () => {
+  state.summary = { summary: summary(), saved: null };
+  globalThis.document = /** @type {any} */ ({ createElement: () => { throw new Error('download unavailable'); } });
+  fate.mockResolvedValueOnce('refused');
+  await saveSummary();
+  expect(logged).toHaveLength(1);
+  expect(state.summary.saved).toMatch(/Couldn’t save .*TNI could not accept the copy\.$/);
 });

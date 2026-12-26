@@ -1709,6 +1709,9 @@ function dockFor() {
   }
   // A page the fill had no question for and left nothing on (a unit list with every unit on it):
   // Continue is next (W43-40: the dock offered Fill this page again on finished vehicle lists).
+  if (report?.restored && report.advanced && !report.halted && !report.stopped && !report.left) {
+    return { ...continueSaid(report, carrier), ...CONTINUE.restored };
+  }
   if (report?.empty) return continueSaid({ ...report, tabId: state.tab.id }, carrier);
   if (report?.fields) {
     if (report.stopped) return { phase: 'stopped-fill', tone: 'warn', ...DOCK.stoppedFill(report.filled), button: 'fill' };
@@ -1781,8 +1784,8 @@ function fillingSaid(f) {
 // badge follow it (markTab).
 function renderDock() {
   const d = dockFor();
-  const history = state.view === 'page' && state.pastKey && d.phase !== 'filling';
-  const visible = history ? { ...d, eyebrow: 'Read only', title: state.feed?.pastWhen, sub: '', alt: null,
+  const history = state.view === 'page' && state.pastKey && d.button !== 'fill-stop';
+  const visible = history ? { phase: 'history', eyebrow: 'Earlier page', title: state.feed?.pastWhen, sub: '', alt: null,
     button: 'dock-live', disabled: false, label: `Back to live ${reportTitle(state.reportFor) || 'page'}` } : d;
   state.dock = { ...visible, hidden: state.settingsOpen && d.button !== 'fill-stop', report: state.reportFor?.at && d.phase !== 'filling' ? String(state.reportFor.at) : '', busy: !!state.filling, paused: pausedSaid(d) };
   markTab(d);

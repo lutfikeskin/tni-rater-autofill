@@ -558,7 +558,7 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
 .feed-search { padding: 6px 8px; background: #fafcfe; border-bottom: 1px solid #eef3f8; }
 .feed-search input { width: 100%; min-height: 28px; padding: 2px 8px; font-size: 13px; color: var(--ink-strong); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-sm); }
 
-.past-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 7px 10px; background: #f3f8fe; border-bottom: 1px solid #e6eef7; }
+.past-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 7px 10px; background: #f3f8fe; border-bottom: 1px solid #e6eef7; }
 /* An earlier page's answers are read-only: their sources and See in intake stay. */
 .past .change, .past .mark-done, .past .mark-done-note, .past .vin-fix, .past .show-on-page, .past .opts, .past .opt-select, .past .change-slot, .past .row-say,
 .past .ai-slot, .past .ai-holder, .past .ai-orphan, .past .needs-head, .past .need-where, .past .need-note button { display: none; }
@@ -1017,4 +1017,15 @@ details.fold.cleanup > summary.list-row { padding: 7px 11px; }
   .dock[data-phase="needs"] .dock-alt { max-width: 96px; }
   .dock-body { padding-block: 5px; }
   .feed-head { padding-block: 4px; }
+}
+
+.declaration-text { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.declaration-text summary { cursor: pointer; color: var(--brand-dark); }
+.declaration-text p { margin: 6px 0; }
+.dock[data-phase="needs"] .dock-eyebrow,
+.dock[data-phase="history"] :is(.dock-eyebrow, .dock-title) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
+
+@media (max-width: 440px) {
+  .summary-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .summary-tag { grid-area: auto; justify-self: start; white-space: normal; overflow-wrap: anywhere; }
 }

@@ -37,13 +37,14 @@ function usePopover(open, from, cancel) {
     const pop = box.current;
     if (!open || !pop) return;
     const host = pop.offsetParent;
-    const button = from ? document.getElementById(from) : null;
+    const button = document.getElementById('file-actions');
     if (!host || !button) return;
     const h = host.getBoundingClientRect();
     const b = button.getBoundingClientRect();
     const width = pop.offsetWidth;
     const center = b.left - h.left + b.width / 2;
     const left = Math.max(8, Math.min(center - width / 2, h.width - width - 8));
+    pop.style.top = `${b.bottom - h.top + 8}px`;
     pop.style.left = `${left}px`;
     pop.style.setProperty('--arrow-x', `${Math.max(14, Math.min(center - left, width - 14))}px`);
   }, [open, from]);
@@ -136,7 +137,7 @@ function ClientHead({ act }) {
             <button type="button" id="file-actions" ref={fileButton} aria-expanded={filesOpen} aria-controls="file-options"
               tabIndex={activeTool === 'file-actions' ? 0 : -1} onClick={() => setFilesOpen(!filesOpen)}>File ▾</button>
           </div>
-          <div id="file-options" role="group" aria-label="File actions" hidden={!filesOpen}>
+          <div id="file-options" role="group" aria-label="File actions" hidden={!filesOpen || !!ask}>
             <button type="button" id="replace" className="ghost tool-btn" aria-label="Change file" title="Change file: load another intake PDF" onClick={() => act.replace()}><svg aria-hidden="true"><use href="#file-in" /></svg><span className="tool-word" aria-hidden="true">Change file</span></button>
             <button type="button" id="new-quote" className="ghost tool-btn" aria-label="New quote with this intake" title="New quote with this intake: forgets this quote’s fills, marks and clicks; keeps the intake, your corrections and checks"
               disabled={newQuoteOff} onClick={() => act.newQuote()}><svg aria-hidden="true"><use href="#restart" /></svg><span className="tool-word" aria-hidden="true">New quote</span></button>

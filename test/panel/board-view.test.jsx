@@ -72,3 +72,9 @@ test('what a tab says: unknown is never 0, and a tab with nothing left says so',
   expect(tabSaid(tab({ done: true })).notes.map((n) => n.text)).toEqual(['Quote done']);
   expect(summarySaid([row('geico', 'GEICO', [])])).toBe('0 of 1 open');
 });
+
+test('compact status names the current carrier and flags work on other tabs', () => {
+  const step = { name: 'Drivers', index: 1, count: 5 };
+  expect(summarySaid([row('amwins', 'AmWINS', [tab({ front: true, step, left: 1 })]),
+    row('geico', 'GEICO', [tab({ tabId: 2, ai: 2 })])])).toBe('AmWINS 2/5 · 1 pending · 1 other tab waiting');
+});

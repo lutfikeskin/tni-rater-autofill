@@ -10,6 +10,7 @@ import { logSettings, problemContext } from './intake.js';
 import { pageOf } from './usage.js';
 import { announce, issueSaid, renderSite, renderSteps, scheduleLayout, unlockAudio } from './coordinator.js';
 import { aiSettings, renderAiSettings } from './assistant.js';
+import { refreshSummaryReceipt } from './quote-summary.js';
 import { initialsChanged } from './agent-defaults/store.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -99,6 +100,7 @@ function joinAnd(list) {
 
 async function uploadNow() {
   await usage.upload();
+  refreshSummaryReceipt();
   renderUsage();
 }
 
