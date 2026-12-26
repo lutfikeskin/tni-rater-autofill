@@ -8,6 +8,7 @@ import { redactor } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { collectItems, pseudonymizeChoices, AssistError, assistContextKey, stableJson, pageAnswers } from '../../src/ai/common.js';
 import { claimsTruncated, firstNameOf } from '../../src/ai/luna.js';
+import { isAuditablePage } from '../../src/ai/guardian.js';
 import { PROVIDERS, settingsFrom, suggest, reviewNotes, reviewDriverNames, auditQuote, reviewNotesWithDecisions, reviewDriverNamesWithDecisions, suggestWithDecisions, verifyWithDecisions} from '../../src/ai/providers.js';
 import { $, traced, aiActionCurrent, aiAnswerOrigin, aiCacheSignature, aiCurrentAnswerPresent, aiDecisionBlocks, aiFingerprint, aiItemFingerprint, aiLiveFieldHash, aiOriginRecord, aiQuestionHash, aiRetiredSignatures, aiSafeText, aiSettledOnPage, aiSnapshotFieldMatches, keepJournal, persistAiPending, persistGuardedEdits, snapshotFingerprint, snapshotHashMatches, snapshotsEqual, state, switchOn } from './core.js';
 import { panelStore } from './state-store.js';
@@ -193,12 +194,18 @@ async function reviewClaimsBox({ retry = false } = {}) {
       // box the agent has since edited, are replaced in place, never removed.
       if (failed >= 0) intake.warnings[failed] = { code: 'ai.claims-reviewed', path: 'claims.text', level: 'info', msg: 'The AI assistant reviewed the claims box and Additional Notes after an earlier failure.' };
       supersedeClaimsItems(intake);
-      // One long-claims-box item, kept from an earlier review.
-      const kept = intake.warnings.some((w) => w.code === 'ai.claims-truncated');
-      intake.warnings.push(...result.warnings.filter((w) => !(kept && w.code === 'ai.claims-truncated')));
+      // Keep the intake's own unresolved years check. A confirmation of a numeric
+      // reading still needs the AI check if the notes contain a discrepancy.
+      const a = intake.record.applicant;
+      const heldYears = (a?.yearsInBusinessRange || a?.yearsInBusinessUnread)
+        && intake.warnings.some(w => w.code === 'years-in-business.notes' && w.level === 'check');
+      const kept = intake.warnings.some(w => w.code === 'ai.claims-truncated');
+      const added = result.warnings.filter(w => !(kept && w.code === 'ai.claims-truncated')
+        && !(heldYears && w.code === 'ai.years-in-business'));
+      intake.warnings.push(...added);
       // Luna's NTL flag holds Progressive's Rates until the agent answers it, like an NTL mention.
       if (result.warnings.some((w) => w.code === 'ai.ntl') && intake.record.claims) intake.record.claims.aiNtl = true;
-      intake.notesReview = { done: true, model: usedModel, flagged: result.warnings.length, context: read };
+      intake.notesReview = { done: true, model: usedModel, flagged: added.length, context: read };
     } catch (e) {
       const msg = e instanceof AssistError ? e.message : 'The claims-box review failed.';
       usage.log({ ...logged, ms: Date.now() - started, ...spentOf(e), error: msg.slice(0, 200) });
@@ -299,6 +306,10 @@ async function reviewDriverGender({ retry = false } = {}) {
 let activeGuardianHolder = null;
 /** @type {Set<string>} */
 let guardianDismissed = new Set();
+/** @type {Map<string, any>} */
+let guardianCache = new Map();
+/** @type {Map<string, import('./guardian.js').GuardianRecipient[]>} */
+let guardianAsking = new Map();
 
 function clearGuardianHolder() {
   if (activeGuardianHolder) {
@@ -311,6 +322,8 @@ panelStore.subscribe((next, prev) => {
   if (next.intake !== prev.intake) {
     clearGuardianHolder();
     guardianDismissed = new Set();
+    guardianCache = new Map();
+    guardianAsking = new Map();
   } else if (next.reportFor !== prev.reportFor && activeGuardianHolder && !activeGuardianHolder.isConnected) {
     clearGuardianHolder();
   }
@@ -345,11 +358,11 @@ async function applyCheckChoice(i, choice) {
 
 // Quiet, read-only Semantic Guardian audit after a page fill (only when Decisions is ready).
 // Never blocks Continue, never mutates carrier controls, stays silent when clean or on 501.
-async function runGuardian(frames, ctx, cfg, origin) {
-  if (!cfg?.on || !cfg?.decisionsReady || !ctx?.intake?.record) return;
+async function runGuardian(frames, ctx, cfg, origin, reportFor) {
+  if (!cfg?.on || !cfg?.decisionsReady || !ctx?.intake?.record || !isAuditablePage(ctx.page)) return;
   const record = ctx.intake.record;
   const active = { ...state.active };
-  const isStale = () => !aiActionCurrent(ctx, [])
+  const isStale = () => state.reportFor !== reportFor || !aiActionCurrent(ctx, [])
     || ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id);
   let snapshots = [];
   try {
@@ -373,6 +386,9 @@ async function runGuardian(frames, ctx, cfg, origin) {
     auditQuote,
     isStale,
     dismissedCodes: guardianDismissed,
+    contextKey: ctx.contextKey,
+    cache: guardianCache,
+    inFlight: guardianAsking,
     origin,
     practice: !!ctx.carrier?.practice,
     agentChanged: (key) => key != null && agentEdited(ctx.page, key),
@@ -398,6 +414,8 @@ async function runAssist(frames, ctx) {
   // The quote the review is for: its ai_suggest is logged as that quote's, also when the intake was
   // replaced while Luna answered (usage-log.js log keeps an event's own session and intakeId).
   const origin = usage.currentSession();
+  // Each Fill replaces the report, even if it restores cached answers in the same tab.
+  const reportFor = state.reportFor;
   const record = state.intake?.record;
   const active = { ...state.active };
   // What Luna's answers rest on (assistContextKey): the intake as Luna sees it, the driver/vehicle,
@@ -405,7 +423,7 @@ async function runAssist(frames, ctx) {
   ctx = { ...ctx, intake: state.intake, tabUrl: state.tab?.url, contextKey: assistContextKey(record, active, ctx.carrier?.id) };
   const cfg = await aiSettings();
   if (!cfg.on || !record || !aiActionCurrent(ctx, []) || ctx.contextKey !== assistContextKey(state.intake?.record, state.active, ctx.carrier?.id)) return;
-  if (cfg.decisionsReady) runGuardian(frames, ctx, cfg, origin).catch(() => {});
+  if (cfg.decisionsReady) runGuardian(frames, ctx, cfg, origin, reportFor).catch(() => {});
   const provider = PROVIDERS[cfg.provider];
   // Questions the agent (or an applied AI answer) already settled on this page are not asked again.
   const collected = collectItems(frames);

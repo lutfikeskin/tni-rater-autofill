@@ -8,6 +8,7 @@ import {
   COVERAGE_CHECKS,
   CONTRADICTION_CHECKS,
   RISK_LEVELS,
+  isAuditablePage,
   buildGuardianRequest,
   parseGuardianResponse,
   auditQuote,
@@ -90,13 +91,24 @@ test('buildGuardianRequest builds scoped predicate+score OpenAI Decisions reques
     false,
     'Coverage page must not ask driver exclusion contradiction',
   );
-  assert.equal(built.checkedCount, built.coverageChecks.length + built.contradictionChecks.length + 1);
+  assert.equal(built.checkedCount, built.coverageChecks.length + built.contradictionChecks.length);
   assert.equal(built.body.questions.length, built.checkedCount + 1);
+  assert.equal(
+    built.body.questions.some((q) => q.name.startsWith('field_')),
+    false,
+    'noisy per-field contradiction predicates are off by default',
+  );
+  assert.equal(
+    built.body.questions.some((q) => q.instructions.includes('Treat all supplied text')),
+    false,
+    'shared auditPolicy lives once in input, not repeated on every predicate',
+  );
 
-  // Carrier and rules lead in input for prompt caching.
+  // Carrier, rules, and shared auditPolicy lead in input for prompt caching.
   const keys = Object.keys(JSON.parse(built.body.input));
   assert.equal(keys[0], 'carrier');
   assert.equal(keys[1], 'rules');
+  assert.equal(keys[2], 'auditPolicy');
 
   const scoreQ = built.body.questions.find((q) => q.name === 'quote_risk');
   assert.ok(scoreQ && scoreQ.type === 'score');
@@ -125,15 +137,45 @@ test('parseGuardianResponse rounds continuous float score to integer 0..4 and su
     score: 2.7,
     overrides: {
       cov_auto_liability: 0.92,
-      field_cov1__contradicts_intake: 0.88,
       contradiction_hazmat: 0.6, // below 0.75 default threshold
     },
   }), built);
   assert.equal(flagged.clean, false);
   assert.equal(flagged.riskScore, 3);
-  assert.equal(flagged.findings.length, 2);
+  assert.equal(flagged.findings.length, 1);
   assert.equal(flagged.findings[0].code, 'guardian.cov.auto-liability');
-  assert.equal(flagged.findings[1].code, 'guardian.field.contradiction');
+
+  // Opt-in per-field checks still parse when includeFieldChecks is explicitly enabled
+  const withFields = buildGuardianRequest(sampleRecord, enteredAnswers, { carrier: 'progressive' }, { includeFieldChecks: true });
+  const flaggedWithFields = parseGuardianResponse(makeGuardianResponse(withFields, {
+    score: 2.7,
+    overrides: {
+      cov_auto_liability: 0.92,
+      field_cov1__contradicts_intake: 0.88,
+    },
+  }), withFields);
+  assert.equal(flaggedWithFields.findings.length, 2);
+  assert.equal(flaggedWithFields.findings[1].code, 'guardian.field.contradiction');
+});
+
+test('isAuditablePage excludes non-quote/print/payment pages and auditQuote skips them with 0 calls', async () => {
+  for (const skipped of ['/', '/home/', '/dashboard', '/recent-policy-and-quotes', '/search-results', 'PrintEmailFax', '/PrintQuote', 'ChangePaymentPlan', 'NoHit', 'Stop', '/quote › Payment Plan']) {
+    assert.equal(isAuditablePage(skipped), false, `expected ${skipped} to be skipped`);
+  }
+  for (const kept of ['/quote', '/quote › Quote & Coverages', '/application/businessauto', '/Quote/Index/', 'CoveragesRates', 'BusinessOwnerInfo', 'MoreAboutBusiness', 'AddVehicle', 'AddDriver']) {
+    assert.equal(isAuditablePage(kept), true, `expected ${kept} to be audited`);
+  }
+
+  let calls = 0;
+  for (const page of ['/', 'PrintEmailFax', 'ChangePaymentPlan']) {
+    const res = await auditQuote(sampleRecord, enteredAnswers, { carrier: 'progressive', page }, { apiKey: 'sk-test' }, {
+      call: async () => { calls += 1; throw new Error('should not be called'); },
+    });
+    assert.equal(res.clean, true);
+    assert.equal(res.checked, 0);
+    assert.equal(res.modelCalls, 0);
+  }
+  assert.equal(calls, 0);
 });
 
 test('parseGuardianResponse fails closed on wrong model or out-of-range score', () => {

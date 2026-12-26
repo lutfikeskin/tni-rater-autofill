@@ -133,6 +133,7 @@ test('constants match OpenAI Decisions API live-verified contract', () => {
   assert.equal(DEFAULT_THRESHOLDS.pickProb, 0.85);
   assert.equal(DEFAULT_THRESHOLDS.confidence, 0.85);
   assert.equal(DEFAULT_THRESHOLDS.sufficientProb, 0.85);
+  assert.equal(DEFAULT_THRESHOLDS.noteYearsStatedProb, 0.75);
   assert.equal(DEFAULT_THRESHOLDS.nameProb, 0.85);
   assert.equal(NOTE_TRAP_DETECTORS.length, 6);
 });
@@ -401,7 +402,7 @@ test('verifyWithDecisions passes clean picks and demotes conflicted/unsupported 
   assert.equal(conflictRes[0].crossModelVerified, false);
 });
 
-test('notes triage builds predicate array, detects traps and core flags, and emits warnings', async () => {
+test('notes triage builds one request, detects traps and core flags, and emits warnings', async () => {
   const rec = {
     ...sampleRecord,
     applicant: { ...sampleRecord.applicant, yearsInBusiness: null },
@@ -410,13 +411,22 @@ test('notes triage builds predicate array, detects traps and core flags, and emi
   const built = buildDecisionsNotesRequest(rec);
   assert.ok(built);
   assert.equal(built.body.questions.length, 4 + NOTE_TRAP_DETECTORS.length);
-  assert.ok(built.body.questions.every((q) => q.type === 'predicate'));
+  const time = built.body.questions.filter((q) => q.type === 'choice');
+  assert.equal(time.length, 1);
+  assert.equal(time[0].name, 'l0__businessTime');
+  assert.deepEqual(time[0].choices.map(option => option.value), ['none', 'single', 'range', 'multiple', 'unclear']);
+  assert.ok(built.body.input.includes('Need bobtail coverage and exclude driver Bob Smith.'));
+  assert.equal(
+    built.body.questions.some((q) => q.instructions.includes('Need bobtail coverage')),
+    false,
+    'note lines must live once in input.claimsBox, not repeated across every predicate instruction',
+  );
 
   const answers = [
     { type: 'predicate', name: 'l0__ntl', probability: 0.93 },
     { type: 'predicate', name: 'l0__generalLiability', probability: 0.02 },
     { type: 'predicate', name: 'l0__coverageChange', probability: 0.05 },
-    { type: 'predicate', name: 'l0__yearsStated', probability: 0.01 },
+    { type: 'choice', name: 'l0__businessTime', choice: 'none', confidence: 0.99 },
     { type: 'predicate', name: 'l0__driverExclusion', probability: 0.91 },
     { type: 'predicate', name: 'l0__ownerNotDriving', probability: 0.02 },
     { type: 'predicate', name: 'l0__trailerInterchange', probability: 0.01 },
@@ -429,6 +439,9 @@ test('notes triage builds predicate array, detects traps and core flags, and emi
   assert.equal(parsed[0].ntl, true);
   assert.equal(parsed[0].driverExclusion, true);
   assert.equal(parsed[0].generalLiability, false);
+  assert.equal(parsed[0].yearsStated, false);
+  const malformed = answers.map(a => a.type === 'choice' ? { ...a, choice: '6' } : a);
+  assert.throws(() => parseDecisionsNotesResponse({ model: DECISIONS_MODEL, answers: malformed }, built), AssistError);
 
   const warnings = decisionsNotesWarnings(parsed, built);
   assert.ok(warnings.some((w) => w.code === 'ai.driver-exclusion'));
@@ -442,6 +455,33 @@ test('notes triage builds predicate array, detects traps and core flags, and emi
   });
   assert.equal(endToEnd.lines, 1);
   assert.ok(endToEnd.warnings.some((w) => w.code === 'ai.driver-exclusion'));
+});
+
+test('only a confident, complete match quiets a business-time check, without sending the intake age or writing it', async () => {
+  const record = { applicant: { yearsInBusiness: 4 }, claims: { text: 'Acme in business for 4 years' } };
+  const original = structuredClone(record);
+  /** @type {[string, number, number, number][]} */
+  const cases = [
+    ['single', 0.99, 0.99, 0], ['single', 0.4, 0.99, 1], ['single', 0.99, 0.4, 1],
+    ['unclear', 0.99, 0.99, 1], ['multiple', 0.99, 0.99, 1], ['range', 0.99, 0.99, 1],
+  ];
+  for (const [choice, confidence, probability, expected] of cases) {
+    const result = await reviewNotesWithDecisions(record, {}, {
+      redact: line => line.replace('Acme', '[client]'),
+      call: async ({ body }) => {
+        assert.doesNotMatch(JSON.stringify(body), /Acme|yearsInBusiness|intakeYears/);
+        return { model: DECISIONS_MODEL, answers: body.questions.map(({ type, name }) => {
+          if (type === 'choice') return { type, name, choice, confidence, probabilities: [{ value: choice, probability }] };
+          assert.equal(type, 'predicate');
+          return { type, name, probability: 0.01 };
+        }) };
+      },
+    });
+    assert.equal(result.flagged, expected);
+    assert.equal(result.warnings.length, expected);
+    assert.doesNotMatch(JSON.stringify(result), /Acme/);
+    assert.deepEqual(record, original);
+  }
 });
 
 test('driver first-name review sends only first names and enforces nameProb threshold', async () => {
@@ -697,6 +737,7 @@ test('decisionsNotesWarnings suppresses false-positive ai.years-in-business when
     generalLiability: false,
     coverageChange: false,
     yearsStated: true,
+    businessTime: 'single',
     driverExclusion: false,
     ownerNotDriving: false,
     trailerInterchange: false,
@@ -705,8 +746,8 @@ test('decisionsNotesWarnings suppresses false-positive ai.years-in-business when
     ownershipSplit: false,
     businessYears: null,
     businessSince: null,
-    probabilities: { ntl: 0, generalLiability: 0, coverageChange: 0, yearsStated: 0.95 },
-    confidences: { ntl: 1, generalLiability: 1, coverageChange: 1, yearsStated: 0.95 },
+    probabilities: { ntl: 0, generalLiability: 0, coverageChange: 0, businessTime: 0.95 },
+    confidences: { ntl: 1, generalLiability: 1, coverageChange: 1, businessTime: 0.95 },
   };
 
   // Explicit businessYears === intakeYears -> no warning

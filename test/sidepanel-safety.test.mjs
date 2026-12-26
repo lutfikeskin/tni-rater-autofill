@@ -29,7 +29,8 @@ import { quotedCarrierPolicy } from '../src/util.js';
 import { SECTIONS, fieldInfo } from '../src/schema.js';
 import { layoutTransitions } from '../scripts/lib/transitions.mjs';
 import * as realUsageLog from '../sidepanel/usage-log.js';
-import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames } from '../sidepanel/panel/guardian.js';
+import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames, runQuoteAudit } from '../sidepanel/panel/guardian.js';
+import { isAuditablePage } from '../src/ai/guardian.js';
 import { assistPageWithDecisions } from '../sidepanel/panel/decisions-assist.js';
 import { PANEL_SOURCE } from './panel-source.mjs';
 
@@ -3515,6 +3516,68 @@ function assistHarness({ suggest, cfg = {}, record = { vehicles: [] }, extra = {
   return { state, context, ctx, report, logged, rendered, applied, session, holder: () => holders.find((made) => made.node === report.children.at(-1)) };
 }
 
+function guardianHarness() {
+  const requests = [], cards = [];
+  const { state, context, ctx, report, logged } = assistHarness({
+    cfg: { decisionsReady: true },
+    extra: {
+      collectItems: () => ({ items: [], blocked: [] }),
+      isAuditablePage, runQuoteAudit, guardianDismissed: new Set(), guardianCache: new Map(), guardianAsking: new Map(),
+      guardianHolder: () => ({ node: {}, remove() {}, say: (card) => cards.push(card.sections[0]?.items[0] ?? card.title) }),
+      auditQuote: async (_record, _answers, _context, _cfg, { isStale }) => {
+        const request = Promise.withResolvers();
+        requests.push(request);
+        const msg = await request.promise;
+        if (isStale?.()) throw new Error('Stale audit');
+        return { clean: !msg, findings: msg ? [{ code: 'cargo', msg }] : [], modelCalls: 1 };
+      },
+    },
+  });
+  report.prepend = () => {};
+  report.querySelectorAll = () => [];
+  vm.runInNewContext('let activeGuardianHolder = null;\n' + extractFunction('clearGuardianHolder') + extractFunction('runGuardian'), context);
+  const run = context.runGuardian;
+  let audit;
+  context.runGuardian = (...args) => (audit = run(...args));
+  async function fill(value) {
+    state.reportFor = { tabId: state.tab.id, page: ctx.page };
+    await context.runAssist([{ filled: [{ key: 'cargo', label: 'Cargo', now: value }] }], { ...ctx, tabId: state.tab.id });
+    return { audit };
+  }
+  return { state, requests, cards, logged, fill };
+}
+
+for (const change of ['tab', 'URL', 'same page']) {
+  test(`Guardian delivers a pending identical audit to the latest report after a refill (${change})`, async () => {
+    const { state, requests, cards, logged, fill } = guardianHarness();
+    const first = await fill('No');
+    if (change === 'tab') state.tab.id++;
+    if (change === 'URL') state.tab.url += '&quote=2';
+    const second = await fill('No');
+    for (const request of requests) request.resolve('Cargo mismatch');
+    await Promise.all([first.audit, second.audit]);
+    assert.deepEqual(cards, ['Cargo mismatch']);
+    assert.equal(requests.length, 1);
+    assert.equal(logged.filter((e) => e.type === 'ai_audit').length, 1);
+  });
+}
+
+for (const cached of ['Original warning', null]) {
+  test(`Guardian discards a late result after restoring cached answers (${cached ?? 'clean'})`, async () => {
+    const { requests, cards, fill } = guardianHarness();
+    const first = await fill('Yes');
+    requests[0].resolve(cached);
+    await first.audit;
+    const changed = await fill('No');
+    const restored = await fill('Yes');
+    await restored.audit;
+    requests[1].resolve('Stale warning');
+    await changed.audit;
+    assert.equal(requests.length, 2);
+    assert.deepEqual(cards, cached ? [cached, cached] : []);
+  });
+}
+
 // CodeRabbit on #391: an intake replaced while Luna answered moved the review's spent tokens to the
 // next quote, as log() stamps the session current when it is called.
 test("a page review's ai_suggest is logged as the quote it began in, also when the intake was replaced meanwhile", async () => {
@@ -3974,6 +4037,7 @@ function claimsHarness() {
       const reply = t.reply;
       await new Promise((resolve) => gates.push(resolve));
       if (reply === 'fail') throw new AssistError('Luna took too long. Nothing was applied.');
+      if (reply === 'years') return { warnings: [{ code: 'ai.years-in-business' }, { code: 'ai.prior-lapse' }], lines: 1, flagged: 1 };
       return { warnings: [{ code: 'ai.ntl', level: 'check', path: 'coverage.ntl', msg: 'x' }], lines: 1, flagged: 1, tokensIn: 5, tokensOut: 1, modelCalls: 1, reasoningTokens: 0, cachedTokens: 2, cacheWriteTokens: 1 };
     },
     usage: { log: (e) => logs.push(e), currentSession: () => t.session }, save: async () => {}, render: () => {}, partsOf: () => ({ aiReviews: true }),
@@ -3985,6 +4049,23 @@ function claimsHarness() {
   return Object.assign(t, { state, review: context.reviewClaimsBox, settle });
 }
 const claimsIntake = (text) => ({ record: { claims: { text }, coverage: { cargo: true, ntl: null } }, warnings: [{ code: 'other', level: 'check' }], done: [] });
+
+test('one active years check for a TNI hold, without hiding a new discrepancy or an unrelated warning', async () => {
+  for (const applicant of [{ yearsInBusinessUnread: true }, { yearsInBusinessRange: true }, { yearsInBusiness: 6 }]) {
+    const t = claimsHarness();
+    const intake = claimsIntake('3-6 years in business, prior lapse');
+    intake.record.applicant = applicant;
+    intake.warnings.push({ code: 'years-in-business.notes', level: 'check' });
+    t.state.intake = intake;
+    t.reply = 'years';
+    const done = t.review();
+    await t.answer();
+    await done;
+    const extra = applicant.yearsInBusiness != null ? ['ai.years-in-business'] : [];
+    assert.deepEqual(intake.warnings.map(w => w.code), ['other', 'years-in-business.notes', ...extra, 'ai.prior-lapse']);
+    assert.equal(intake.notesReview.flagged, extra.length + 1);
+  }
+});
 
 test('Luna reads the claims box once per intake, visibly fails, and retries on a settings change', async () => {
   const t = claimsHarness();

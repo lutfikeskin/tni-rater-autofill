@@ -676,13 +676,17 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
     }
     if (out.type === 'ai_audit') {
       if (out.model !== undefined && !(out.model === null || (typeof out.model === 'string' && out.model.length <= 60))) drop('model');
-      for (const k of ['ms', 'checked', 'flagged', 'tokensIn', 'tokensOut', 'modelCalls']) {
+      for (const k of ['ms', 'checked', 'flagged', 'tokensIn', 'tokensOut', 'cachedTokens', 'modelCalls']) {
         if (out[k] !== undefined && !(Number.isSafeInteger(out[k]) && out[k] >= 0 && out[k] <= 100_000_000)) drop(k);
       }
       if (out.riskScore !== undefined && !(out.riskScore === null || (Number.isSafeInteger(out.riskScore) && out.riskScore >= 0 && out.riskScore <= 4))) drop('riskScore');
       if (out.riskConfidence !== undefined && !(out.riskConfidence === null || (typeof out.riskConfidence === 'number' && Number.isFinite(out.riskConfidence) && out.riskConfidence >= 0 && out.riskConfidence <= 1))) drop('riskConfidence');
       if (out.codes !== undefined && !(Array.isArray(out.codes) && out.codes.length <= 40 && out.codes.every((c) => typeof c === 'string' && /^[a-z0-9_.-]{1,60}$/i.test(c)))) drop('codes');
       if (out.error !== undefined && !(out.error === null || (typeof out.error === 'string' && out.error.length <= 200))) drop('error');
+    }
+    if (out.type === 'ai_audit_dismissed') {
+      if (out.codes !== undefined && !(Array.isArray(out.codes) && out.codes.length <= 40 && out.codes.every((c) => typeof c === 'string' && /^[a-z0-9_.-]{1,60}$/i.test(c)))) drop('codes');
+      if (out.riskScore !== undefined && !(out.riskScore === null || (Number.isSafeInteger(out.riskScore) && out.riskScore >= 0 && out.riskScore <= 4))) drop('riskScore');
     }
     if (out.test !== undefined && typeof out.test !== 'boolean') drop('test');
     // A fill's timeline (fill_run, fill_error): at most 40 value-free events of the kit's (TimelineEvent).

@@ -596,7 +596,7 @@ export function noteLines(text) {
 
 // `redact`: client names, numbers and the street replaced before anything leaves the computer.
 // `today`: the year a stated start year is counted to.
-export function buildNotesReview(record, { redact = (s) => s, today = new Date() } = {}) {
+export function notesReviewContext(record, { redact = (s) => s, today = new Date() } = {}) {
   // The claims box and the Additional Notes box (2026-10 form) are read as one text.
   const notes = intakeNotes(record);
   const lines = [...new Set(noteLines(notes).map(redact))];
@@ -605,10 +605,6 @@ export function buildNotesReview(record, { redact = (s) => s, today = new Date()
   // NTL and GL (asked for, or had: hasGl) are Luna's own questions (ntl, generalLiability), not
   // form coverage to compare with.
   const { ntl, gl, hasGl, ...formCoverage } = record.coverage ?? {};
-  const integerOrNull = { type: ['integer', 'null'] };
-  const flags = object({ ntl: { type: 'boolean' }, coverageChange: { type: 'boolean' }, businessYears: integerOrNull, businessSince: integerOrNull, generalLiability: { type: 'boolean' } });
-  const body = request(object({ lines: object(Object.fromEntries(ids.map(id => [id, flags]))) }),
-    { claimsBox: Object.fromEntries(ids.map((id, i) => [id, lines[i]])), formCoverage }, NOTES_INSTRUCTIONS, 2048, 'claims_review');
   // The line the intake's own NTL item already quotes, and its sentences as the lines above read
   // them (a later line that happens to read like part of it is not it).
   const mention = ntlMention(notes);
@@ -626,11 +622,22 @@ export function buildNotesReview(record, { redact = (s) => s, today = new Date()
   // Lines only the Additional Notes box has: their items point at that box, not the claims box.
   const inClaims = new Set(noteFragments(record.claims?.text).map(redact));
   const fromNotes = noteFragments(record.notes?.text).map(redact).filter((l) => !inClaims.has(l));
-  return { body, lines, ids, fromNotes, quoted: mention ? redact(mention).replace(/\s+/g, ' ').trim() : null,
+  return { formCoverage, lines, ids, fromNotes, quoted: mention ? redact(mention).replace(/\s+/g, ' ').trim() : null,
     quotedFragments: mention ? noteFragments(mention).map(redact) : [], truncated: claimsTruncated(notes),
     // NTL already Yes (the form's Non-Trucking, or the agent's): nothing more to ask about it.
     ntlSet: ntl === true,
     intakeYears, yearsRange, yearsUnread, yearsText, year: today.getFullYear() };
+}
+
+export function buildNotesReview(record, options = {}) {
+  const review = notesReviewContext(record, options);
+  if (!review) return null;
+  const { formCoverage, lines, ids } = review;
+  const integerOrNull = { type: ['integer', 'null'] };
+  const flags = object({ ntl: { type: 'boolean' }, coverageChange: { type: 'boolean' }, businessYears: integerOrNull, businessSince: integerOrNull, generalLiability: { type: 'boolean' } });
+  const body = request(object({ lines: object(Object.fromEntries(ids.map(id => [id, flags]))) }),
+    { claimsBox: Object.fromEntries(ids.map((id, i) => [id, lines[i]])), formCoverage }, NOTES_INSTRUCTIONS, 2048, 'claims_review');
+  return { ...review, body };
 }
 
 const yearsOrNull = (v, max) => v === null || (Number.isInteger(v) && v >= 0 && v <= max);
@@ -648,8 +655,16 @@ export function parseNotesReview(json, { lines, ids, year = new Date().getFullYe
   return lines.map((line, i) => ({ line, ...data.lines[ids[i]] }));
 }
 
-// The years in business a line states: its years, else the years since its start year.
-const statedYears = (x, year) => x.businessYears ?? (x.businessSince != null ? year - x.businessSince : null);
+// A matching duration cannot clear a different start year or a later line.
+// Decisions can also flag a statement that TNI cannot reduce to one number.
+function yearsCheck(results, intakeYears, year) {
+  for (const { line, businessYears, businessSince, yearsStated } of results) {
+    if (businessYears != null && businessYears !== intakeYears) return { line, years: businessYears };
+    if (businessSince != null && year - businessSince !== intakeYears) return { line, years: year - businessSince };
+    if (yearsStated && businessYears == null && businessSince == null) return { line, years: null };
+  }
+  return null;
+}
 
 // Intake check items for the flagged lines: NTL, and coverage changes other than NTL. The NTL of the
 // line the intake's own NTL item already quotes (`quoted`) isn't repeated; another NTL line still
@@ -671,10 +686,11 @@ export function notesWarnings(results, { quotedFragments = [], ntlSet = false, i
     out.push({ line: gl.line, code: 'ai.gl', path: 'coverage.hasGl', level: 'check', choices: GL_CHOICES.map((c) => ({ ...c })),
       msg: `AI assistant: notes mention GL: "${shortQuote(gl.line)}". Progressive fills None of the above unless you confirm it; then those questions are left to you.` });
   }
-  const stated = results.find((x) => statedYears(x, year) != null);
-  const years = stated ? statedYears(stated, year) : null;
-  if (stated && years !== intakeYears) {
-    const about = `"${stated.line}" (${years} year${years === 1 ? '' : 's'})`;
+  const stated = yearsCheck(results, intakeYears, year);
+  if (stated) {
+    const { years } = stated;
+    const quote = `"${stated.line}"`;
+    const about = years == null ? quote : `${quote} (${years} year${years === 1 ? '' : 's'})`;
     out.push({ line: stated.line, code: 'ai.years-in-business', path: 'applicant.yearsInBusiness', level: 'check', msg: yearsRange
       ? `AI assistant: the claims box or Additional Notes may say how long the business has run: ${about}. The intake's notes give years in business as a range, so it is left to you. If the line is right, enter Years in business or Year established here.`
       : yearsUnread

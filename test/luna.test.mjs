@@ -904,6 +904,15 @@ test('claims-box review: a stated time in business the intake lacks or contradic
   assert.deepEqual(notesWarnings(parseNotesReview(answer({ businessYears: 3 }), three), three), []);
   const one = buildNotesReview(record({ yearsInBusiness: null, yearsExperience: 1 }), { today });
   assert.match(notesWarnings(parseNotesReview(answer({ businessYears: 3 }), one), one)[0].msg, /but the intake gives 1/);
+  // The fallback must check both facts on a line, and later lines even after a match.
+  const match = { line: '3 years in business', businessYears: 3 };
+  const since = { line: 'Established in 2021', businessSince: 2021 };
+  for (const results of [[match, since], [{ ...match, ...since, line: '3 years in business, established in 2021' }]]) {
+    const warnings = notesWarnings(results, three);
+    assert.deepEqual(warnings.map(w => w.code), ['ai.years-in-business']);
+    assert.match(warnings[0].msg, /2021.*5 years/);
+  }
+  assert.deepEqual(notesWarnings([{ ...match, businessSince: 2023 }], three), []);
   // Nothing stated: no item.
   assert.deepEqual(notesWarnings(parseNotesReview(answer({}), blank), blank), []);
   // A range in the notes the reader left to the agent (TNI, 2026-10-27: answer to PR question V7):
