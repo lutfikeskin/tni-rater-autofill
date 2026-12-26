@@ -26,7 +26,7 @@ const checks = [], errors = [];
 let context, mock, panel, phase = 'startup', requests = 0, mode = 'normal', started, release;
 // The claims-box review (once per intake), counted apart from page questions.
 let claimsRequests = 0;
-// OpenAI Decisions API requests (501 in this Luna-only mock).
+// Decisions is available for the business-time check. Other phases exercise the 501 fallback.
 let decisionsRequests = 0;
 // The driver first-name check (once per intake), and what each one sent.
 let namesRequests = 0;
@@ -53,6 +53,13 @@ try {
     if (url.hostname === 'api.openai.com') {
       if (url.pathname === '/v1/decisions') {
         decisionsRequests++;
+        if (mode === 'business-time') {
+          const { model, questions } = route.request().postDataJSON();
+          const answers = questions.map(({ name, type }) => name.endsWith('__businessTime')
+            ? { name, type, choice: name === 'l0__businessTime' ? 'multiple' : 'none', confidence: 0.99 }
+            : { name, type, probability: 0.01 });
+          return route.fulfill({ json: { model, answers } });
+        }
         return route.fulfill({ status: 501, json: { error: { message: 'decisions not enabled in luna mock' } } });
       }
       const body = route.request().postDataJSON(), state = JSON.parse(body.input[0].content);
@@ -653,6 +660,24 @@ try {
   verify('both items are checked', await panel.locator('#warnings .check', { hasText: /mention GL|woman's name/ }).count(), 0);
   await panel.waitForTimeout(500);
   verify('confirming GL does not read the claims box again', claimsRequests, claimsBeforeChoice);
+
+  mode = 'business-time';
+  const beforeTime = decisionsRequests;
+  const age = loaded.record.applicant.yearsInBusiness;
+  const businessNote = `${age} years in business, started in ${new Date().getFullYear() - 1}`;
+  await panel.click('#details-row');
+  await panel.locator('#details-find').fill('Claims box, as written');
+  await panel.locator('#f-claims_text').fill(businessNote);
+  await panel.locator('#f-claims_text').press('Tab');
+  await panel.click('#details-close');
+  await waitForPanel(async () => (await chrome.storage.session.get('intake')).intake?.warnings
+    .some(w => w.code === 'ai.years-in-business'));
+  const checked = await savedIntake();
+  verify('one Decisions call for the edited note', decisionsRequests - beforeTime, 1);
+  verify('no second model to extract years', claimsRequests, claimsBeforeChoice);
+  verify('a matching duration cannot hide a contradictory start', checked.warnings.filter(w =>
+    w.code === 'ai.years-in-business' && w.msg.includes(businessNote)).length, 1);
+  verify('business time review leaves the intake unchanged', checked.record.applicant.yearsInBusiness, age);
 
   mode = 'conflict';
   await openMock(); await loadPdf();

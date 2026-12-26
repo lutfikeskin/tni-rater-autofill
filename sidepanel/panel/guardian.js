@@ -2,31 +2,19 @@
 // Side panel Semantic Guardian & Decisions-first intake triage helpers.
 // Strictly read-only advisory: never mutates carrier controls, never blocks Continue,
 // stays silent when clean or when Decisions is unconfigured, and fails closed on errors.
-import { needsYearsExtractionFallback, parseBusinessYearsFromLine, statedYearsFrom } from '../../src/ai/business-years.js';
-import { DECISIONS_MODEL } from '../../src/ai/decisions.js';
+import { DECISIONS_MODEL, NOTE_TRAP_DETECTORS } from '../../src/ai/decisions.js';
 import { isAuditablePage } from '../../src/ai/guardian.js';
 import { redactionTerms } from '../../src/plan.js';
 import { redactor } from '../../src/usage.js';
 
-export { needsYearsExtractionFallback, parseBusinessYearsFromLine };
-
 export const MAX_COLLECTED_ANSWERS = 60;
-
-const TRAP_WARNING_CODES = new Set([
-  'ai.driver-exclusion',
-  'ai.owner-not-driving',
-  'ai.trailer-interchange',
-  'ai.filings-mentioned',
-  'ai.prior-lapse',
-  'ai.ownership-split',
-]);
 
 export const SUPERSEDED_NOTES_CODES = Object.freeze([
   'ai.ntl',
   'ai.coverage-change',
   'ai.years-in-business',
   'ai.gl',
-  ...TRAP_WARNING_CODES,
+  ...NOTE_TRAP_DETECTORS.map(trap => trap.code),
 ]);
 
 /**
@@ -254,53 +242,6 @@ export function guardianUnavailableCard({ onDismiss } = {}) {
 }
 
 /**
- * Merge Decisions-only note trap warnings onto a fallback generative review's warnings
- * without duplicating codes.
- * @param {any[]} primaryWarnings
- * @param {any[]} decisionsWarnings
- * @returns {any[]}
- */
-function mergeTrapWarnings(primaryWarnings, decisionsWarnings) {
-  const seen = new Set(primaryWarnings.map((w) => w?.code));
-  const extra = (Array.isArray(decisionsWarnings) ? decisionsWarnings : [])
-    .filter((w) => w && TRAP_WARNING_CODES.has(w.code) && !seen.has(w.code));
-  return [...primaryWarnings, ...extra];
-}
-
-/**
- * Filter out false-positive `ai.years-in-business` warnings whose parsed operating years match the intake.
- * @param {any} dec
- * @param {any} record
- * @param {number} currentYear
- */
-function filterMatchingYearsWarnings(dec, record, currentYear) {
-  const rawIntake = record?.applicant?.yearsInBusiness ?? record?.applicant?.yearsExperience ?? null;
-  const intakeYears = typeof rawIntake === 'number' && Number.isFinite(rawIntake)
-    ? rawIntake
-    : (typeof rawIntake === 'string' && /^\d+$/.test(rawIntake.trim()) ? Number(rawIntake.trim()) : null);
-  if (intakeYears == null || !Array.isArray(dec?.warnings) || !dec.warnings.length) return dec;
-  const results = Array.isArray(dec?.results) ? dec.results : [];
-  const filtered = dec.warnings.filter((w) => {
-    if (w?.code !== 'ai.years-in-business') return true;
-    // Decisions strips warning lines before returning. A match on one line cannot clear another.
-    if (w.line) {
-      const item = results.find((r) => r?.line === w.line) ?? w;
-      return statedYearsFrom(item, currentYear) !== intakeYears;
-    }
-    const stated = results.filter((r) => r?.yearsStated === true);
-    return !stated.length || stated.some((r) => statedYearsFrom(r, currentYear) !== intakeYears);
-  });
-  if (filtered.length === dec.warnings.length) return dec;
-  return {
-    ...dec,
-    warnings: filtered,
-    flagged: typeof dec.flagged === 'number'
-      ? Math.max(0, dec.flagged - (dec.warnings.length - filtered.length))
-      : filtered.length,
-  };
-}
-
-/**
  * Add usage counters from an error (`error.usage`) onto a fallback result so spent tokens are not lost.
  * @param {any} result
  * @param {unknown} error
@@ -320,40 +261,17 @@ function addErrorUsage(result, error) {
 
 /**
  * Run Decisions-first intake notes triage, falling back cleanly to the generative assistant
- * when Decisions is unavailable, errors out, or flags `yearsStated` without a regex-parseable number.
+ * only when Decisions is unavailable or fails.
  * @param {any} record
  * @param {any} cfg
  * @param {{ reviewNotesWithDecisions: Function, reviewNotes: Function, redact?: (s: string) => string, today?: Date }} deps
  */
 export async function triageNotes(record, cfg, { reviewNotesWithDecisions, reviewNotes, redact, today = new Date() }) {
   const opts = { ...(redact ? { redact } : {}), today };
-  const currentYear = today.getFullYear();
   if (cfg?.decisionsReady) {
     try {
       const dec = await reviewNotesWithDecisions(record, cfg, opts);
-      if (needsYearsExtractionFallback(dec?.results, currentYear) && cfg?.ready) {
-        try {
-          const gen = await reviewNotes(record, cfg, opts);
-          return {
-            ...gen,
-            warnings: mergeTrapWarnings(gen.warnings ?? [], dec.warnings ?? []),
-            tokensIn: (dec.tokensIn ?? 0) + (gen.tokensIn ?? 0),
-            tokensOut: (dec.tokensOut ?? 0) + (gen.tokensOut ?? 0),
-            modelCalls: (dec.modelCalls ?? 0) + (gen.modelCalls ?? 0),
-            cachedTokens: (dec.cachedTokens ?? 0) + (gen.cachedTokens ?? 0),
-            reasoningTokens: (dec.reasoningTokens ?? 0) + (gen.reasoningTokens ?? 0),
-            cacheWriteTokens: (dec.cacheWriteTokens ?? 0) + (gen.cacheWriteTokens ?? 0),
-            model: cfg.model,
-            engine: 'fallback',
-          };
-        } catch (genError) {
-          // If generative fallback fails, keep the valid Decisions review and any spent tokens.
-          const cleaned = filterMatchingYearsWarnings(dec, record, currentYear);
-          return { ...addErrorUsage(cleaned, genError), model: DECISIONS_MODEL, engine: 'decisions' };
-        }
-      }
-      const cleaned = filterMatchingYearsWarnings(dec, record, currentYear);
-      return { ...cleaned, model: DECISIONS_MODEL, engine: 'decisions' };
+      return { ...dec, model: DECISIONS_MODEL, engine: 'decisions' };
     } catch (error) {
       if (!cfg?.ready) throw error;
       const gen = await reviewNotes(record, cfg, opts);

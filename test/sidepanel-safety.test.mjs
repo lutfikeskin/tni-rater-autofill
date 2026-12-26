@@ -4037,6 +4037,7 @@ function claimsHarness() {
       const reply = t.reply;
       await new Promise((resolve) => gates.push(resolve));
       if (reply === 'fail') throw new AssistError('Luna took too long. Nothing was applied.');
+      if (reply === 'years') return { warnings: [{ code: 'ai.years-in-business' }, { code: 'ai.prior-lapse' }], lines: 1, flagged: 1 };
       return { warnings: [{ code: 'ai.ntl', level: 'check', path: 'coverage.ntl', msg: 'x' }], lines: 1, flagged: 1, tokensIn: 5, tokensOut: 1, modelCalls: 1, reasoningTokens: 0, cachedTokens: 2, cacheWriteTokens: 1 };
     },
     usage: { log: (e) => logs.push(e), currentSession: () => t.session }, save: async () => {}, render: () => {}, partsOf: () => ({ aiReviews: true }),
@@ -4048,6 +4049,23 @@ function claimsHarness() {
   return Object.assign(t, { state, review: context.reviewClaimsBox, settle });
 }
 const claimsIntake = (text) => ({ record: { claims: { text }, coverage: { cargo: true, ntl: null } }, warnings: [{ code: 'other', level: 'check' }], done: [] });
+
+test('one active years check for a TNI hold, without hiding a new discrepancy or an unrelated warning', async () => {
+  for (const applicant of [{ yearsInBusinessUnread: true }, { yearsInBusinessRange: true }, { yearsInBusiness: 6 }]) {
+    const t = claimsHarness();
+    const intake = claimsIntake('3-6 years in business, prior lapse');
+    intake.record.applicant = applicant;
+    intake.warnings.push({ code: 'years-in-business.notes', level: 'check' });
+    t.state.intake = intake;
+    t.reply = 'years';
+    const done = t.review();
+    await t.answer();
+    await done;
+    const extra = applicant.yearsInBusiness != null ? ['ai.years-in-business'] : [];
+    assert.deepEqual(intake.warnings.map(w => w.code), ['other', 'years-in-business.notes', ...extra, 'ai.prior-lapse']);
+    assert.equal(intake.notesReview.flagged, extra.length + 1);
+  }
+});
 
 test('Luna reads the claims box once per intake, visibly fails, and retries on a settings change', async () => {
   const t = claimsHarness();

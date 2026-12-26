@@ -194,12 +194,18 @@ async function reviewClaimsBox({ retry = false } = {}) {
       // box the agent has since edited, are replaced in place, never removed.
       if (failed >= 0) intake.warnings[failed] = { code: 'ai.claims-reviewed', path: 'claims.text', level: 'info', msg: 'The AI assistant reviewed the claims box and Additional Notes after an earlier failure.' };
       supersedeClaimsItems(intake);
-      // One long-claims-box item, kept from an earlier review.
-      const kept = intake.warnings.some((w) => w.code === 'ai.claims-truncated');
-      intake.warnings.push(...result.warnings.filter((w) => !(kept && w.code === 'ai.claims-truncated')));
+      // Keep the intake's own unresolved years check. A confirmation of a numeric
+      // reading still needs the AI check if the notes contain a discrepancy.
+      const a = intake.record.applicant;
+      const heldYears = (a?.yearsInBusinessRange || a?.yearsInBusinessUnread)
+        && intake.warnings.some(w => w.code === 'years-in-business.notes' && w.level === 'check');
+      const kept = intake.warnings.some(w => w.code === 'ai.claims-truncated');
+      const added = result.warnings.filter(w => !(kept && w.code === 'ai.claims-truncated')
+        && !(heldYears && w.code === 'ai.years-in-business'));
+      intake.warnings.push(...added);
       // Luna's NTL flag holds Progressive's Rates until the agent answers it, like an NTL mention.
       if (result.warnings.some((w) => w.code === 'ai.ntl') && intake.record.claims) intake.record.claims.aiNtl = true;
-      intake.notesReview = { done: true, model: usedModel, flagged: result.warnings.length, context: read };
+      intake.notesReview = { done: true, model: usedModel, flagged: added.length, context: read };
     } catch (e) {
       const msg = e instanceof AssistError ? e.message : 'The claims-box review failed.';
       usage.log({ ...logged, ms: Date.now() - started, ...spentOf(e), error: msg.slice(0, 200) });

@@ -3,8 +3,6 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import {
   collectEnteredAnswers,
   guardianCardFromResult,
-  needsYearsExtractionFallback,
-  parseBusinessYearsFromLine,
   runQuoteAudit,
   triageDriverNames,
   triageNotes,
@@ -512,7 +510,7 @@ describe('Semantic Guardian advisory cards & audit runner', () => {
 });
 
 describe('Decisions-first intake triage & fallback', () => {
-  function reviewYears(text, reviewNotes, yearsInBusiness = 6) {
+  function reviewYears(text, reviewNotes, yearsInBusiness = 6, businessTime = 'single') {
     return triageNotes(
       { applicant: { yearsInBusiness }, claims: { text } },
       { decisionsReady: true, ready: !!reviewNotes },
@@ -523,14 +521,32 @@ describe('Decisions-first intake triage & fallback', () => {
           ...opts,
           call: async ({ body }) => ({
             model: DECISIONS_MODEL,
-            answers: body.questions.map(({ type, name }) => ({
-              type, name, probability: name.endsWith('__yearsStated') ? 0.99 : 0.01,
-            })),
+            answers: body.questions.map(({ type, name }) => type === 'choice'
+              ? { type, name, choice: businessTime, confidence: 0.99 }
+              : { type, name, probability: 0.01 }),
           }),
         }),
       },
     );
   }
+
+  test.each([
+    ['6 years in business, started in 2024', 6, 'multiple'],
+    ['6 years in business, established in 2024 and no claims', 6, 'multiple'],
+    ['Between 3 years and 6 years in biz', 6, 'range'],
+    ['18-20 months in business since 2020', 1, 'multiple'],
+    ['3-5 years in business and no claims', 5, 'range'],
+    ['6 years in business, trading since last spring', 6, 'unclear'],
+    ['6 years in business, trading since 2024', 6, 'multiple'],
+  ])('a partial match never clears the check or triggers a second request: %s', async (text, intake, kind) => {
+    const fallback = vi.fn(async () => ({ warnings: [] }));
+    const res = await reviewYears(text, fallback, intake, kind);
+    expect(res.warnings.map(w => w.code)).toEqual(['ai.years-in-business']);
+    expect(res.warnings[0].msg).toContain(text);
+    expect(res.flagged).toBe(1);
+    expect(res.modelCalls).toBe(1);
+    expect(fallback).not.toHaveBeenCalled();
+  });
 
   test('an office opening date cannot mask a different explicit business age', async () => {
     const reviewNotes = vi.fn();
@@ -539,12 +555,11 @@ describe('Decisions-first intake triage & fallback', () => {
     expect(reviewNotes).not.toHaveBeenCalled();
   });
 
-  test('driver experience on a mixed line does not suppress the business age check or skip extraction', async () => {
-    const text = 'Company began operations in 2024, driver has 6 years of experience';
-    const reviewNotes = vi.fn(async () => ({ warnings: [{ code: 'ai.years-in-business' }] }));
-    expect((await reviewYears(text, reviewNotes)).engine).toBe('fallback');
-    expect(reviewNotes).toHaveBeenCalledTimes(1);
-    expect((await reviewYears(text)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+  test('an unread business start cannot fall back to the driver experience', async () => {
+    const reviewNotes = vi.fn();
+    const result = await reviewYears('Company began operations in 2024, driver has 6 years of experience', reviewNotes);
+    expect(result.warnings.map(w => w.code)).toEqual(['ai.years-in-business']);
+    expect(reviewNotes).not.toHaveBeenCalled();
   });
 
   test.each([
@@ -560,7 +575,7 @@ describe('Decisions-first intake triage & fallback', () => {
     const reviewNotes = vi.fn();
     const result = await reviewYears(text, reviewNotes);
     expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
-    expect(parseBusinessYearsFromLine(text, 2026)).toEqual({ businessYears: null, businessSince: 2024 });
+    expect((await reviewYears(text, reviewNotes, 2)).warnings).toEqual([]);
     expect(reviewNotes).not.toHaveBeenCalled();
   });
 
@@ -580,11 +595,11 @@ describe('Decisions-first intake triage & fallback', () => {
     'Company began operations last spring, driver has been operating since 2020',
     'Company began operations last spring, driver got a license and started in 2020',
     'Company began operations last spring, driver has 3–5 years of experience',
-  ])('unrelated driver history leaves an unclear business age for extraction: %s', async (text) => {
-    const reviewNotes = vi.fn(async () => ({ warnings: [] }));
-    expect((await reviewYears(text, reviewNotes)).engine).toBe('fallback');
-    expect(reviewNotes).toHaveBeenCalledTimes(1);
-    expect((await reviewYears(text)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+  ])('unclear business time stays with the agent despite driver history: %s', async (text) => {
+    const reviewNotes = vi.fn();
+    const result = await reviewYears(text, reviewNotes, 6, 'unclear');
+    expect(result.warnings.map(w => w.code)).toEqual(['ai.years-in-business']);
+    expect(reviewNotes).not.toHaveBeenCalled();
   });
 
   test.each([
@@ -595,7 +610,7 @@ describe('Decisions-first intake triage & fallback', () => {
     'In business for three or six years',
   ])('a business range stays with the agent even when its upper limit matches: %s', async (text) => {
     const reviewNotes = vi.fn();
-    const result = await reviewYears(text, reviewNotes);
+    const result = await reviewYears(text, reviewNotes, 6, 'range');
     expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
     expect(reviewNotes).not.toHaveBeenCalled();
   });
@@ -606,8 +621,7 @@ describe('Decisions-first intake triage & fallback', () => {
     'Company was established in 2020 but founded in 2024',
   ])('conflicting business dates and counts stay open for the agent: %s', async (text) => {
     const reviewNotes = vi.fn(async () => ({ warnings: [] }));
-    expect(parseBusinessYearsFromLine(text, 2026)).toBeNull();
-    expect((await reviewYears(text, reviewNotes)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+    expect((await reviewYears(text, reviewNotes, 6, 'multiple')).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
     expect(reviewNotes).not.toHaveBeenCalled();
   });
 
@@ -622,15 +636,16 @@ describe('Decisions-first intake triage & fallback', () => {
   });
 
   test.each([
-    '1.5 years in biz, driver has 10 years of experience',
-    'In business for 1.5 years',
-    'One and a half years in business',
-    '18-20 months in business',
-  ])('compares the whole years that TNI reads from %s', async (text) => {
+    ['1.5 years in biz, driver has 10 years of experience', 'single'],
+    ['In business for 1.5 years', 'single'],
+    ['One and a half years in business', 'single'],
+    ['18-20 months in business', 'range'],
+    ['18 months to 20 months in business', 'range'],
+    ['18-20 months in business since 2025', 'multiple'],
+  ])('compares the whole years that TNI reads from %s', async (text, kind) => {
     const reviewNotes = vi.fn();
-    expect(parseBusinessYearsFromLine(text, 2026)).toEqual({ businessYears: 1, businessSince: null });
-    expect((await reviewYears(text, reviewNotes, 5)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
-    expect((await reviewYears(text, reviewNotes, 1)).warnings).toEqual([]);
+    expect((await reviewYears(text, reviewNotes, 5, kind)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+    expect((await reviewYears(text, reviewNotes, 1, kind)).warnings).toEqual([]);
     expect(reviewNotes).not.toHaveBeenCalled();
   });
 
@@ -639,30 +654,19 @@ describe('Decisions-first intake triage & fallback', () => {
     expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
   });
 
-  test('only unambiguous business dates or counts suppress a matching warning', async () => {
-    for (const text of ['6 yrs', 'Opened in 2020', 'Company opened in 2020, driver has 10 years of experience',
-      'Company was established in 2020, 6 years in business']) {
-      const reviewNotes = vi.fn();
-      const result = await reviewYears(text, reviewNotes);
-      expect(result.warnings).toEqual([]);
-      expect(reviewNotes).not.toHaveBeenCalled();
-    }
-    for (const text of ['New office opened in 2020', 'Business opened in 2024, 6 years in business']) {
-      expect(parseBusinessYearsFromLine(text, 2026)).toBeNull();
-    }
-  });
-
-  test('parseBusinessYearsFromLine parses explicit years/start year, handles plain counts & ranges, and returns null for vague phrases', () => {
-    expect(parseBusinessYearsFromLine('Client has 5 years in business', 2026)).toEqual({ businessYears: 5, businessSince: null });
-    expect(parseBusinessYearsFromLine('Established 2019 in FL', 2026)).toEqual({ businessYears: null, businessSince: 2019 });
-    expect(parseBusinessYearsFromLine('Opened in 2020', 2026)).toEqual({ businessYears: null, businessSince: 2020 });
-    expect(parseBusinessYearsFromLine('4 yrs', 2026)).toEqual({ businessYears: 4, businessSince: null });
-    expect(parseBusinessYearsFromLine('3-5 years', 2026)).toBeNull();
-    expect(parseBusinessYearsFromLine('Been running the company for a few seasons now', 2026)).toBeNull();
-    expect(needsYearsExtractionFallback([{ line: 'Been running the company for a few seasons now', yearsStated: true, businessYears: null, businessSince: null }], 2026)).toBe(true);
-    expect(needsYearsExtractionFallback([{ line: 'Established 2019 in FL', yearsStated: true, businessYears: null, businessSince: null }], 2026)).toBe(false);
-    expect(needsYearsExtractionFallback([{ line: '4 yrs', yearsStated: true, businessYears: null, businessSince: null }], 2026)).toBe(false);
-    expect(needsYearsExtractionFallback([{ line: '3-5 years', yearsStated: true, businessYears: null, businessSince: null }], 2026)).toBe(false);
+  test.each([
+    ['6 yrs', 6, 'single'],
+    ['Under 1 year in business', 0, 'single'],
+    ['Established 2019 in FL', 7, 'single'],
+    ['Opened in 2020', 6, 'single'],
+    ['Company opened in 2020, driver has 10 years of experience', 6, 'single'],
+    ['Company was established in 2020, 6 years in business', 6, 'multiple'],
+    ['6 years in business, started in 2020', 6, 'multiple'],
+    ['New office opened in 2020', 5, 'none'],
+  ])('no warning for matching or unrelated evidence: %s', async (text, years, kind) => {
+    const fallback = vi.fn();
+    expect((await reviewYears(text, fallback, years, kind)).warnings).toEqual([]);
+    expect(fallback).not.toHaveBeenCalled();
   });
 
   test('triageNotes uses Decisions first when decisionsReady', async () => {
@@ -734,64 +738,17 @@ describe('Decisions-first intake triage & fallback', () => {
     expect(res?.engine).toBe('fallback');
   });
 
-  test('triageNotes filters out false-positive ai.years-in-business when parsed years match intakeYears and keeps mismatches', async () => {
-    const today = new Date('2026-06-01T00:00:00Z');
+  test('triageNotes leaves the Decisions verdict and other traps intact, even when the first figure matches', async () => {
+    const warnings = [{ code: 'ai.years-in-business' }, { code: 'ai.prior-lapse' }];
+    const dec = { warnings, results: [{ line: '5 years in business', yearsStated: true }], flagged: 1, tokensIn: 180, modelCalls: 1 };
     const reviewNotes = vi.fn();
-
-    // Matching explicit years (5 === 5) -> filtered out
-    const matchingExplicit = vi.fn(async () => ({
-      warnings: [
-        { line: 'Client has 5 years in business', code: 'ai.years-in-business', path: 'applicant.yearsInBusiness', level: 'check', msg: 'Years stated.' },
-        { line: 'Exclude spouse from policy', code: 'ai.driver-exclusion', path: 'claims.text', level: 'check', msg: 'Driver exclusion noted.' },
-      ],
-      results: [
-        { line: 'Client has 5 years in business', yearsStated: true, businessYears: null, businessSince: null },
-      ],
-      lines: 1,
-      flagged: 2,
-      tokensIn: 160,
-      tokensOut: 0,
-      modelCalls: 1,
-    }));
-    const rMatch = await triageNotes(
-      { applicant: { yearsInBusiness: 5 }, claims: { text: 'Client has 5 years in business' } },
-      { decisionsReady: true, ready: true, model: 'gpt-6-luna' },
-      { reviewNotesWithDecisions: matchingExplicit, reviewNotes, today },
+    const result = await triageNotes(
+      { applicant: { yearsInBusiness: 5 } },
+      { decisionsReady: true, ready: true },
+      { reviewNotesWithDecisions: async () => dec, reviewNotes },
     );
-    expect(rMatch?.engine).toBe('decisions');
-    expect(rMatch?.warnings.map((w) => w.code)).toEqual(['ai.driver-exclusion']);
-    expect(rMatch?.flagged).toBe(1);
+    expect(result).toEqual({ ...dec, model: DECISIONS_MODEL, engine: 'decisions' });
     expect(reviewNotes).not.toHaveBeenCalled();
-
-    // Matching start year (2026 - 2021 === 5 via yearsExperience) -> filtered out
-    const matchingSince = vi.fn(async () => ({
-      warnings: [
-        { line: 'Established 2021 in FL', code: 'ai.years-in-business', path: 'applicant.yearsInBusiness', level: 'check', msg: 'Years stated.' },
-      ],
-      results: [
-        { line: 'Established 2021 in FL', yearsStated: true, businessYears: null, businessSince: null },
-      ],
-      lines: 1,
-      flagged: 1,
-      tokensIn: 150,
-      tokensOut: 0,
-      modelCalls: 1,
-    }));
-    const rSince = await triageNotes(
-      { applicant: { yearsExperience: 5 }, claims: { text: 'Established 2021 in FL' } },
-      { decisionsReady: true, ready: true, model: 'gpt-6-luna' },
-      { reviewNotesWithDecisions: matchingSince, reviewNotes, today },
-    );
-    expect(rSince?.warnings).toEqual([]);
-    expect(rSince?.flagged).toBe(0);
-
-    // Mismatching years (5 !== 2) -> warning kept
-    const rMismatch = await triageNotes(
-      { applicant: { yearsInBusiness: 2 }, claims: { text: 'Client has 5 years in business' } },
-      { decisionsReady: true, ready: true, model: 'gpt-6-luna' },
-      { reviewNotesWithDecisions: matchingExplicit, reviewNotes, today },
-    );
-    expect(rMismatch?.warnings.map((w) => w.code)).toEqual(['ai.years-in-business', 'ai.driver-exclusion']);
   });
 
   test('triageNotes and triageDriverNames preserve error.usage when Decisions fails after spending tokens and falls back', async () => {
@@ -842,46 +799,6 @@ describe('Decisions-first intake triage & fallback', () => {
     expect(dRes?.tokensIn).toBe(295);
     expect(dRes?.tokensOut).toBe(25);
     expect(dRes?.modelCalls).toBe(2);
-  });
-
-  test('triageNotes falls back for exact businessYears extraction when yearsStated fires without regex match, keeping trap warnings', async () => {
-    const reviewNotesWithDecisions = vi.fn(async () => ({
-      warnings: [
-        { code: 'ai.years-in-business', path: 'applicant.yearsInBusiness', level: 'check', msg: 'Generic years check.' },
-        { code: 'ai.prior-lapse', path: 'claims.text', level: 'check', msg: 'Prior lapse mentioned.' },
-      ],
-      results: [
-        { line: 'Operating since last decade with a brief lapse', yearsStated: true, businessYears: null, businessSince: null },
-      ],
-      lines: 1,
-      flagged: 1,
-      tokensIn: 180,
-      tokensOut: 0,
-      modelCalls: 1,
-    }));
-    const reviewNotes = vi.fn(async () => ({
-      warnings: [
-        { code: 'ai.years-in-business', path: 'applicant.yearsInBusiness', level: 'check', msg: 'Exact 10 years extracted.' },
-      ],
-      lines: 1,
-      flagged: 1,
-      tokensIn: 520,
-      tokensOut: 60,
-      modelCalls: 1,
-    }));
-
-    const res = await triageNotes(
-      { claims: { text: 'Operating since last decade with a brief lapse' } },
-      { decisionsReady: true, ready: true, model: 'gpt-6-luna' },
-      { reviewNotesWithDecisions, reviewNotes },
-    );
-
-    expect(reviewNotesWithDecisions).toHaveBeenCalledTimes(1);
-    expect(reviewNotes).toHaveBeenCalledTimes(1);
-    expect(res?.engine).toBe('fallback');
-    expect(res?.warnings.map((w) => w.code)).toEqual(['ai.years-in-business', 'ai.prior-lapse']);
-    expect(res?.tokensIn).toBe(700);
-    expect(res?.modelCalls).toBe(2);
   });
 
   test('triageDriverNames uses Decisions first and falls back cleanly when unconfigured or on error', async () => {

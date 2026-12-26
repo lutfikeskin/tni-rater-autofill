@@ -108,8 +108,8 @@ function mockDecisionsModel(calls = []) {
           ['ntl', !!x.ntl],
           ['generalLiability', !!x.generalLiability],
           ['coverageChange', !!x.coverageChange],
-          ['yearsStated', yearsStated],
         ];
+        answers.push({ type: 'choice', name: `${id}__businessTime`, choice: yearsStated ? 'single' : 'none', confidence: 0.94 });
         for (const [name, val] of flags) {
           answers.push({
             type: 'predicate',

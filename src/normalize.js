@@ -396,7 +396,7 @@ const YEARS = `(?:(?<word>${QUALIFIER})\\s*)?(?<n>${NUMBER})(?<halfBefore>\\s+an
 // that round to the same whole years ("18-20 months", both 1) give that number.
 const RANGE_FIRST = `${DIGITS}|(?<![\\w-])${WORD_NUMBER}(?!\\w)`;
 const RANGE_SECOND = `${DIGITS}|(?<![\\w])${WORD_NUMBER}(?![\\w-])`;
-const RANGE = `(?<span>(?:(?<word>${QUALIFIER})\\s*)?(?:between\\s+)?(?<a>${RANGE_FIRST})\\s*\\+?(?<sep>${RANGE_SEP})(?<b>${RANGE_SECOND})\\s*\\+?\\s*(?<unit>${YEARS_UNIT}|${MONTHS_UNIT})\\b)\\.?`;
+const RANGE = `(?<span>(?:(?<word>${QUALIFIER})\\s*)?(?:between\\s+)?(?<a>${RANGE_FIRST})\\s*\\+?(?:(?<firstUnit>${YEARS_UNIT}|${MONTHS_UNIT})\\b\\.?)?(?<sep>${RANGE_SEP})(?<b>${RANGE_SECOND})\\s*\\+?\\s*(?<unit>${YEARS_UNIT}|${MONTHS_UNIT})\\b)\\.?`;
 // "twenty-five" and "twenty five" are one number, not a range from twenty to five.
 const TENS_WORD = new RegExp(`^(?:${TENS_WORDS.join('|')})$`, 'i');
 const ONES_WORD = new RegExp(`^(?:${UNIT_WORDS.join('|')})$`, 'i');
@@ -426,13 +426,13 @@ const YEARS_THEN_MONTHS = new RegExp(`${FIGURE}${YEARS_UNIT}\\b\\.?[\\s,&]*(?:an
 const ENDS_WITH_YEARS = new RegExp(`${FIGURE}${YEARS_UNIT}\\b\\.?$`, 'i');
 const STARTS_WITH_MONTHS = new RegExp(`^(?:and\\s+)?${FIGURE}${MONTHS_UNIT}\\b`, 'i');
 const clausesOf = (line) => {
-  const parts = line.split(/(;|,\s|\.\s+(?=[A-Z]))/);
+  const parts = line.split(/(;|,\s+|,(?=[A-Za-z])|\.\s+(?=[A-Z]))/);
   const clauses = [parts[0]];
   for (let i = 1; i < parts.length; i += 2) {
     if (parts[i].startsWith(',') && ENDS_WITH_YEARS.test(clauses.at(-1)) && STARTS_WITH_MONTHS.test(parts[i + 1])) clauses.push(`${clauses.pop()}${parts[i]}${parts[i + 1]}`);
     else clauses.push(parts[i + 1]);
   }
-  return clauses;
+  return clauses.flatMap(clause => clause.split(/\s+(?:and|but)\s+(?=(?:the\s+)?(?:no\s+claims?|drivers?|established|founded)\b)/i));
 };
 const BIZ = '(?:business|biz)\\b';
 const BIZ_PHRASES = [
@@ -440,13 +440,13 @@ const BIZ_PHRASES = [
   new RegExp(`\\bin\\s+${BIZ}\\s+(?:for\\s+)?${YEARS}`, 'gi'),
 ];
 const RANGE_PHRASES = [
-  new RegExp(`(?<![\\w.,])${RANGE}\\s+in\\s+${BIZ}`, 'i'),
-  new RegExp(`\\bin\\s+${BIZ}\\s+(?:for\\s+)?${RANGE}`, 'i'),
+  new RegExp(`(?<![\\w.,])${RANGE}\\s+in\\s+${BIZ}`, 'gi'),
+  new RegExp(`\\bin\\s+${BIZ}\\s+(?:for\\s+)?${RANGE}`, 'gi'),
 ];
 // A start year: also "Est. 2015", "Started business in 2018", "Business started 2019" and "Opened in
 // 2020" (the maintainer, 2026-11-08: audit DATA-15), each a year established like "established 2019".
 const STARTED = '(?:started|opened)';
-const BIZ_START = new RegExp(`(?<![\\w-])(?:established|founded|est\\.?|in\\s+${BIZ}\\s+since|${STARTED}(?:\\s+(?:the\\s+)?(?:${BIZ}|company\\b))?|(?:${BIZ}|company\\b)\\s+${STARTED})\\s+(?:in\\s+)?(\\d{4})\\b`, 'i');
+const BIZ_START = new RegExp(`(?<![\\w-])(?:established|founded|est\\.?|in\\s+${BIZ}\\s+since|${STARTED}(?:\\s+(?:the\\s+)?(?:${BIZ}|company\\b))?|(?:${BIZ}|company\\b)\\s+${STARTED})\\s+(?:in\\s+)?(\\d{4})\\b`, 'gi');
 // A clause about something else than the business (driving, a CDL, insurance …), or negated.
 const OTHER_SUBJECT = /\b(?:driv\w*|cdl|licen[cs]\w*|experienced?|authority|mc|dot|usdot|insur\w*|polic(?:y|ies)|pop|coverage|carriers?|claims?|accidents?|tickets?|violations?)\b/i;
 const NEGATED = /\b(?:not|never|no)\b|n't\b/i;
@@ -486,7 +486,7 @@ const MAX_BUSINESS_YEARS = 100;
  * answer 4). Notes stating no time in business: null.
  * @param {[string, string|null|undefined][]} boxes
  * @param {number} year  this year, for a start year
- * @returns {{ years: number|null, range?: true, unread?: true, kind?: 'unread'|'disagree'|'mixed', quotes?: string[], established: number|null, quote: string, fields: string[], reading: string|null } | null}
+ * @returns {{ years: number|null, shape?: 'single'|'range'|'multiple', range?: true, unread?: true, kind?: 'unread'|'disagree'|'mixed', quotes?: string[], established: number|null, quote: string, fields: string[], reading: string|null } | null}
  */
 export function yearsInBusinessFromNotes(boxes, year) {
   const found = [];
@@ -514,15 +514,16 @@ export function yearsInBusinessFromNotes(boxes, year) {
         // A negated one is never read ("Not in business for 3 years yet").
         if (NEGATED.test(quote)) { unread(); continue; }
         const before = found.length;
-        const range = RANGE_PHRASES.map((re) => quote.match(re)).find((m) => m?.groups && !compound(m.groups.a, m.groups.sep, m.groups.b));
-        if (range?.groups) {
-          // Both ends read as one figure would be, with the same word and unit (V7).
+        // A range consumes its own figures only. A start date or another statement still counts.
+        const ranges = RANGE_PHRASES.flatMap((re) => [...quote.matchAll(re)]).filter(({ groups: g }) =>
+          g && !compound(g.a, g.sep, g.b) && (!g.firstUnit || MONTHS.test(g.firstUnit) === MONTHS.test(g.unit)));
+        for (const range of ranges) {
+          if (!range.groups) continue;
           const { span, word, a, b, unit } = range.groups;
-          const before = quote.slice(0, range.index);
-          const ends = [a, b].map((n) => yearsOf(word, numberValue(n), unit, null, before));
+          const prefix = quote.slice(0, range.index);
+          const ends = [a, b].map((n) => yearsOf(word, numberValue(n), unit, null, prefix));
           const same = ends[0] != null && ends[0] === ends[1];
           found.push({ years: same ? ends[0] : null, range: !same, established: null, quote, field, reading: span.replace(/\s+/g, ' ') });
-          continue;
         }
         const ordinal = quote.match(ORDINAL_YEAR);
         if (ordinal?.groups) found.push({ years: ORDINAL_YEARS[ordinal.groups.ordinal.toLowerCase()], established: null, quote, field, reading: ordinal.groups.reading.replace(/\s+/g, ' ') });
@@ -534,7 +535,7 @@ export function yearsInBusinessFromNotes(boxes, year) {
         }
         // Every statement in the clause, so two that disagree settle nothing.
         for (const m of BIZ_PHRASES.flatMap((re) => [...quote.matchAll(re)])) {
-          if (!m.groups) continue;
+          if (!m.groups || ranges.some(r => m.index < r.index + r[0].length && r.index < m.index + m[0].length)) continue;
           const { word, n, unit, months: andMonths, monthsUnit, half, halfBefore } = m.groups;
           const years = yearsOf(word, numberValue(n) + (half || halfBefore ? 0.5 : 0), unit, andMonths || half || halfBefore, quote.slice(0, m.index));
           // How it was read, when it isn't plain whole years in digits.
@@ -542,8 +543,9 @@ export function yearsInBusinessFromNotes(boxes, year) {
             ? `${word ? `${word} ` : ''}${n.replace(/\s+/g, ' ')}${halfBefore ? ' and a half' : ''} ${unit}${half ? ' and a half' : ''}${andMonths ? ` ${andMonths} ${monthsUnit}` : ''}` : null;
           found.push({ years, established: null, quote, field, reading });
         }
-        const start = quote.match(BIZ_START);
-        if (start) found.push({ years: year - Number(start[1]), established: Number(start[1]), quote, field, reading: null });
+        for (const start of quote.matchAll(BIZ_START)) {
+          found.push({ years: year - Number(start[1]), established: Number(start[1]), quote, field, reading: null });
+        }
         if (found.length === before) unread();
         else if (OPERATING_SAID.test(quote)) found.push({ unread: true, years: null, established: null, quote, field, reading: null });
       }
@@ -559,6 +561,7 @@ export function yearsInBusinessFromNotes(boxes, year) {
   if (!found.length) return null;
   if (found.every(isRead) && new Set(found.map((f) => f.years)).size === 1) {
     return {
+      shape: found.length > 1 ? 'multiple' : found[0].range === false ? 'range' : 'single',
       years: found[0].years, established: found.find((f) => f.established != null)?.established ?? null,
       quote: found[0].quote, fields: [...new Set(found.map((f) => f.field))], reading: found[0].reading,
     };
