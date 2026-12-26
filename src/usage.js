@@ -118,6 +118,8 @@ const DOT_OR_MC = /^(?=\d*[1-9])\d{1,8}$/;
 const FEIN = /^\d{2}-?\d{7}$/;
 const whole = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) && Math.round(v) >= min && Math.round(v) <= max ? Math.round(v) : null);
 const usState = (v) => { const s = String(v ?? '').trim().toUpperCase(); return /^[A-Z]{2}$/.test(s) ? s : null; };
+// First 3 digits of a 5-digit (or ZIP+4) US ZIP code for regional rating territory (maintainer, 2026-12-25).
+const usZip3 = (v) => { const m = /^\s*(\d{3})\d{2}(?:-\d{4})?\s*$/.exec(String(v ?? '')); return m ? m[1] : null; };
 // A real calendar date only (toDate): "13/01/2026" is no date, so no month.
 const MDY = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 function ageOn(dob, today) {
@@ -162,7 +164,7 @@ export function intakeProfile(record, { redact = (s) => s, today = new Date() } 
   return {
     type: 'intake_profile',
     business: {
-      state: usState(r.garaging?.state), businessClass: words(o.businessClass, 80), dot: idFact(a.dot, DOT_OR_MC), mc: idFact(a.mc, DOT_OR_MC), fein: idFact(a.fein, FEIN),
+      state: usState(r.garaging?.state), zip3: usZip3(r.garaging?.zip), businessClass: words(o.businessClass, 80), dot: idFact(a.dot, DOT_OR_MC), mc: idFact(a.mc, DOT_OR_MC), fein: idFact(a.fein, FEIN),
       dotWithin60Days: yesNo(a.mcDotWithin60Days), yearsInBusiness: whole(a.yearsInBusiness, 0, 200), yearsExperience: whole(a.yearsExperience, 0, 100),
       ownerDrives: yesNo(a.ownerDrives),
     },

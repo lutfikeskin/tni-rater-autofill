@@ -94,6 +94,6 @@ console.log(`Built ${shown}: ${count('events')} events, ${info.quotes} quotes ($
   + `${count('quote_carriers')} quote-carrier rows, ${count('quote_premiums')} premiums, ${count('answers')} answers, ${count('quote_drivers')} drivers, ${count('quote_vehicles')} vehicles and trailers.`);
 console.log(`Profiles on ${rows.quotes.filter((q) => q.profile_source).length} quotes. Test-run list: ${testList.file}. Commit ${commit?.slice(0, 7) ?? 'unknown'}${info.dirty ? ' with uncommitted changes' : ''}.`);
 console.log(bitrix
-  ? `Sales: ${rows.deals.length} Bitrix deals pulled ${bitrix.pulledAt?.slice(0, 10)}, ${new Set(rows.quote_deals.map((x) => x.session)).size} quotes matched to a deal by their intake PDF.`
+  ? `Sales: ${rows.deals.length} Bitrix deals (last history pull: ${bitrix.pulledAt?.slice(0, 10) ?? 'none'}), ${new Set(rows.quote_deals.map((x) => x.session)).size} quotes matched to a deal by their intake PDF.`
   : `Sales: no Bitrix pull at ${bitrixFile} (npm run bitrix), so the deal tables are empty.`);
 console.log(`Open it: duckdb -readonly ${shown}`);

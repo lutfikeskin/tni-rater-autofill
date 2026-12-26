@@ -15,7 +15,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'warehouse-'));
 
 function profile(over = {}) {
   return {
-    business: { state: 'TX', businessClass: 'General freight', dot: 'blank', mc: 'blank', fein: 'given', dotWithin60Days: true, yearsInBusiness: 0, yearsExperience: 0, ownerDrives: true },
+    business: { state: 'TX', zip3: '752', businessClass: 'General freight', dot: 'blank', mc: 'blank', fein: 'given', dotWithin60Days: true, yearsInBusiness: 0, yearsExperience: 0, ownerDrives: true },
     operations: { whatHaul: 'Dry goods', radiusMiles: 500, vehicleOwnership: 'Owned', personalUse: false, usesEld: true, eldBrand: 'Motive', needSr22: null, filingsRequired: true, filingsWhich: 'MCS-90', hazmat: false, hazPlacard: null, movingState: false, teamDriving: false, canadaLoads: null, equipVehicle: 0 },
     vehicles: [{ type: 'Semi Truck', year: 2019, make: 'Freightliner', model: 'Cascadia', value: 85000 }, { type: 'Pickup Truck', year: 2021, make: 'Ford', model: 'F-350', value: 40000 }],
     trailers: [{ type: 'Dry Van', year: 2018, make: 'Utility', model: null, value: 30000 }],
@@ -90,6 +90,7 @@ test('warehouseRows counts quotes as the reviews do, with the last profile and t
   assert.equal(c.fein, 'given');
   assert.equal(c.radius_miles, 500);
   assert.equal(c.state, 'TX');
+  assert.equal(c.zip3, '752');
   assert.deepEqual(c.profile_dropped, ['coverage']);
   // The server dropped the coverage group: no limits, not "no coverage".
   assert.equal(c.auto_liab_limit, null);
@@ -112,7 +113,7 @@ test('warehouseRows counts quotes as the reviews do, with the last profile and t
 
   assert.deepEqual(rows.quote_vehicles.map((v) => [v.kind, v.n, v.type, v.year]), [['vehicle', 1, 'Semi Truck', 2019], ['vehicle', 2, 'Pickup Truck', 2021], ['trailer', 1, 'Dry Van', 2018]]);
   assert.deepEqual(rows.quote_drivers, [{ session: 'client', n: 1, age: 41, license_state: 'TX', cdl: true, cdl_year: 2010, excluded: false, marital_status: 'Married', gender: null }]);
-  assert.deepEqual(rows.quote_prior_insurance, [{ session: 'client', n: 1, type: 'Auto liability', insurer: 'Acme Mutual', policy_limit: '$750,000', expires: '2026-12' }]);
+  assert.deepEqual(rows.quote_prior_insurance, [{ session: 'client', n: 1, type: 'Auto liability', insurer: 'Acme Mutual', policy_limit: '$750,000', expires: '2026-12', has_coverage: true }]);
 
   const carriers = Object.fromEntries(rows.quote_carriers.map((q) => [q.session, q]));
   assert.equal(carriers.client.outcome, 'done');
@@ -178,7 +179,7 @@ test('writeWarehouse builds a DuckDB file whose tables, views and comments follo
   const comments = await query(file, "SELECT count(*) AS n FROM duckdb_columns() WHERE comment IS NOT NULL AND table_name = 'quote_drivers' AND column_name = 'gender'");
   assert.equal(comments[0].n, 1n);
   const views = await query(file, 'SELECT view_name FROM duckdb_views() WHERE NOT internal');
-  assert.deepEqual(views.map((v) => v.view_name), Object.keys(VIEWS));
+  assert.deepEqual(views.map((v) => v.view_name).sort(), Object.keys(VIEWS).sort());
 
   // Every stored event, the local test page's too; only the client's quote in v_quotes.
   assert.equal((await query(file, 'SELECT count(*) AS n FROM events'))[0].n, BigInt(events.length));
@@ -192,7 +193,156 @@ test('writeWarehouse builds a DuckDB file whose tables, views and comments follo
   assert.deepEqual(await query(file, 'SELECT session, carrier, total, term_months FROM v_quote_premium'), [{ session: 'client', carrier: 'progressive', total: 12815, term_months: 12 }]);
   const [profileJson] = await query(file, "SELECT profile->>'$.business.dot' AS dot FROM quotes WHERE session = 'client'");
   assert.equal(profileJson.dot, 'given');
+  const [ml] = await query(file, "SELECT session, state, zip3, radius_band, total_fleet_value, min_driver_age, has_cdl_driver, has_prior_insurance, carriers_priced, best_commercial_premium FROM v_ml_features");
+  assert.deepEqual([ml.session, ml.state, ml.zip3, ml.radius_band, Number(ml.total_fleet_value), Number(ml.min_driver_age), ml.has_cdl_driver, ml.has_prior_insurance, Number(ml.carriers_priced), ml.best_commercial_premium],
+    ['client', 'TX', '752', 'regional', 155000, 41, true, true, 1, 12815]);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+async function features(t, cases, columns, sales = {}) {
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'features.duckdb');
+  const events = Object.entries(cases).flatMap(([session, { counts, premiums = [], ...profile }]) => [
+    { type: 'intake_loaded', counts },
+    { type: 'intake_profile', ...profile },
+    { type: 'page_view', carrier: 'progressive', page: 'Drivers' },
+    ...premiums.map(([carrier, total, termMonths]) => ({ type: 'quote_premium', carrier, total, termMonths })),
+  ].map((e) => ({ ...e, session, id: crypto.randomUUID(), t: '2026-11-01T00:00:00Z' })));
+  await writeWarehouse(file, { ...warehouseRows(events), ...sales });
+  return query(file, `SELECT session, ${columns} FROM v_ml_features ORDER BY session`);
+}
+
+test('a shared PDF keeps its quote but cannot combine a CA loss with a PA sale', async (t) => {
+  const rows = await features(t, { shared: {} },
+    'deal_id, product_clean, bound_carrier, bound_premium, sold_after_quote, sold_within_60_days, is_pure_net_new_ca', {
+      deals: [
+        { deal_id: 1, product: 'Commercial Auto', is_aor: false, stage: 'LOSE' },
+        { deal_id: 2, product: 'Personal Auto', is_aor: false, stage: 'WON', bound_carrier: 'GEICO', bound_premium: 6000 },
+      ],
+      quote_deals: [1, 2].map((deal_id) => ({ session: 'shared', deal_id, matched_by: 'intake_pdf' })),
+      deal_stages: [{ move_id: 1, deal_id: 2, stage: 'WON', stage_semantics: 'success', moved_at: '2026-11-03T00:00:00Z' }],
+    });
+  assert.deepEqual(rows, [{ session: 'shared', deal_id: null, product_clean: null, bound_carrier: null,
+    bound_premium: null, sold_after_quote: null, sold_within_60_days: null, is_pure_net_new_ca: false }]);
+});
+
+test('a backfilled deal without stage history cannot supply a negative outcome even for a mature quote', async (t) => {
+  const rows = await features(t, { pending: {} }, 'sold_after_quote, sold_within_60_days, is_pure_net_new_ca', {
+    deals: [{ deal_id: 1, product: 'Commercial Auto', is_aor: false, history_pending: true }],
+    quote_deals: [{ session: 'pending', deal_id: 1 }],
+    build_info: [{ bitrix_pulled_at: '2027-02-01T00:00:00Z' }],
+  });
+  assert.deepEqual(rows, [{ session: 'pending', sold_after_quote: null, sold_within_60_days: null, is_pure_net_new_ca: false }]);
+});
+
+test('pending history preserves earlier wins and leaves client status unknown until a negative is supported', async (t) => {
+  const sessions = ['complete', 'empty', 'later', 'prior'];
+  const rows = await features(t, Object.fromEntries(sessions.map((s) => [s, {}])),
+    'client_before, sold_after_quote, is_pure_net_new_ca', {
+      deals: sessions.map((session, deal_id) => ({ deal_id, product: 'Commercial Auto', is_aor: false, history_pending: session !== 'complete' })),
+      quote_deals: sessions.map((session, deal_id) => ({ session, deal_id })),
+      deal_stages: [
+        { move_id: 1, deal_id: 2, stage: 'WON', stage_semantics: 'success', moved_at: '2026-11-03T00:00:00Z' },
+        { move_id: 2, deal_id: 3, stage: 'WON', stage_semantics: 'success', moved_at: '2026-10-03T00:00:00Z' },
+      ],
+    });
+  assert.deepEqual(rows.map((r) => [r.session, r.client_before, r.sold_after_quote, r.is_pure_net_new_ca]), [
+    ['complete', false, false, true], ['empty', null, null, false], ['later', null, true, false], ['prior', true, null, false],
+  ]);
+});
+
+test('Sold AOR by id or label overrides a missing or false flag, and unknown flags stay unknown', async (t) => {
+  const stages = {
+    byId: { stage: 'EXECUTING', is_aor: false }, byName: { stage_name: 'Sold AOR', is_aor: false },
+    byStage: { stage: 'EXECUTING', stage_name: 'Sold AOR' },
+    flagged: { is_aor: true }, normal: { is_aor: false }, unknown: {},
+  };
+  const rows = await features(t, stages, 'is_aor, is_pure_net_new_ca', {
+    deals: Object.values(stages).map((stage, deal_id) => ({ deal_id, product: 'Commercial Auto', ...stage })),
+    quote_deals: Object.keys(stages).map((session, deal_id) => ({ session, deal_id })),
+  });
+  assert.deepEqual(rows.map((r) => [r.session, r.is_aor, r.is_pure_net_new_ca]), [
+    ['byId', false, false], ['byName', false, false], ['byStage', null, false],
+    ['flagged', true, false], ['normal', false, true], ['unknown', null, false],
+  ]);
+});
+
+test('prior coverage distinguishes NO POP, no answer, explicit none and a dated policy', async (t) => {
+  const rows = await features(t, {
+    dated: { priorInsurance: [{ expires: null }, { expires: '2026-12' }] },
+    missing: {}, noPop: { priorInsurance: [{ carrier: 'NO POP', expires: null }] },
+    none: { priorInsurance: [{ expires: 'none' }] },
+  }, 'has_prior_insurance, earliest_prior_expiry');
+  assert.deepEqual(rows.map((r) => [r.session, r.has_prior_insurance, r.earliest_prior_expiry]), [
+    ['dated', true, '2026-12'], ['missing', null, null], ['noPop', null, null], ['none', false, null],
+  ]);
+});
+
+test('NO POP needs the rest of the same policy to count toward prior coverage and earliest expiry', async (t) => {
+  const complete = { type: 'Commercial Auto', carrier: 'NO POP', limit: '$1M CSL', expires: '2026-12' };
+  const partial = { carrier: 'No P.O.P.', expires: '2026-11' };
+  const rows = await features(t, {
+    complete: { priorInsurance: [complete] },
+    dateOnly: { priorInsurance: [{ carrier: 'NO POP', expires: '2026-12' }] },
+    missingLimit: { priorInsurance: [{ ...complete, limit: null }] },
+    mixed: { priorInsurance: [partial, { carrier: 'Other insurer', expires: '2027-01' }] },
+    nonAuto: { priorInsurance: [{ ...complete, type: 'Cargo' }] },
+    personal: { priorInsurance: [{ ...complete, type: 'Personal Auto', carrier: 'No proof of prior' }] },
+  }, 'has_prior_insurance, earliest_prior_expiry');
+  assert.deepEqual(rows.map((r) => [r.session, r.has_prior_insurance, r.earliest_prior_expiry]), [
+    ['complete', true, '2026-12'], ['dateOnly', null, null], ['missingLimit', null, null],
+    ['mixed', true, '2027-01'], ['nonAuto', null, null], ['personal', true, '2026-12'],
+  ]);
+});
+
+test('radius bands follow the intake parser for text, unresolved ranges and corrected miles', async (t) => {
+  const cases = {
+    anywhere: { radius: 'Anywhere' }, area: { radius: '48 contiguous states' }, distance: { radius: 'Long distance' },
+    road: { radius: 'Over the road' }, range: { radius: 'OTR 100–500 miles' }, unit: { radius: 'OTR 250 km' },
+    corrected: { radius: 'OTR', radiusMiles: 350 }, numeric: { radius: 'Anywhere within 80 miles' },
+  };
+  const rows = await features(t, Object.fromEntries(Object.entries(cases).map(([k, operations]) => [k, { operations }])), 'radius_band');
+  assert.deepEqual(Object.fromEntries(rows.map((r) => [r.session, r.radius_band])), {
+    anywhere: 'long_haul', area: 'long_haul', distance: 'long_haul', road: 'long_haul',
+    range: null, unit: null, corrected: 'regional', numeric: 'local',
+  });
+});
+
+test('long-haul words and geography apply only without mileage', async (t) => {
+  const rows = await features(t, {
+    area: { operations: { radius: '48 states' } }, miles: { operations: { radius: 'OTR up to 100 miles', radiusMiles: 100 } },
+    other: { operations: { radius: '48 hours' } }, otr: { operations: { radius: 'OTR' } },
+    unlimited: { operations: { radius: 'Unlimited' } },
+  }, 'radius_band');
+  assert.deepEqual(rows.map((r) => [r.session, r.radius_band]), [
+    ['area', 'long_haul'], ['miles', 'local'], ['other', null], ['otr', 'long_haul'], ['unlimited', 'long_haul'],
+  ]);
+});
+
+test('fleet and driver counts use the load for capped or dropped lists and otherwise honor corrections', async (t) => {
+  const capped = Array.from({ length: 50 }, () => ({}));
+  const counts = { vehicles: 65, drivers: 64, trailers: 63 };
+  const rows = await features(t, {
+    cap: { counts, vehicles: capped, trailers: capped, drivers: capped },
+    dropped: { counts, dropped: ['vehicles', 'drivers'], trailers: [{}] },
+    edited: { counts, vehicles: [], drivers: [{}], trailers: [] },
+  }, 'vehicle_count, driver_count, trailer_count');
+  assert.deepEqual(rows.map((r) => [r.session, r.vehicle_count, r.driver_count, r.trailer_count]), [
+    ['cap', 65, 64, 63], ['dropped', 65, 64, 1], ['edited', 0, 1, 0],
+  ]);
+});
+
+test('commercial premiums are comparable only for the same known term', async (t) => {
+  const rows = await features(t, {
+    mixed: { premiums: [['progressive', 6000, 6], ['geico', 10000, 12]] },
+    same: { premiums: [['progressive', 6000, 6], ['geico', 5800, 6], ['geico-pa', 500, 1]] },
+    unknown: { premiums: [['progressive', 500, null], ['geico', 10000, 12]] },
+  }, 'progressive_premium, progressive_term_months, geico_premium, geico_term_months, best_commercial_premium, best_commercial_term_months');
+  assert.deepEqual(rows.map((r) => [r.session, r.progressive_premium, r.progressive_term_months, r.geico_premium, r.geico_term_months,
+    r.best_commercial_premium, r.best_commercial_term_months]), [
+    ['mixed', 6000, 6, 10000, 12, null, null], ['same', 6000, 6, 5800, 6, 5800, 6], ['unknown', 500, null, 10000, 12, null, null],
+  ]);
 });
 
 // The ```sql blocks in a section of docs/quoting-history-database.md.
@@ -202,6 +352,27 @@ const docSql = (heading) => {
   assert.ok(section, `no "## ${heading}" section`);
   return [...section.matchAll(/```sql\n([\s\S]*?)```/g)].map((m) => m[1]);
 };
+
+test('the documented historical sales query keeps a genuine sale and excludes its rescue and phantom renewal', async (t) => {
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'history.duckdb');
+  await writeWarehouse(file, {
+    deals: [
+      { deal_id: 1, stage: '21', is_aor: false },
+      { deal_id: 2, stage: 'WON', is_aor: false, policy_type: 'Renewal', expired_policy_deal_id: 1 },
+      { deal_id: 3, stage: 'WON', is_aor: false },
+      { deal_id: 4, stage: 'EXECUTING', is_aor: false },
+    ],
+    deal_stages: [[1, 'WON'], [1, '21'], [1, 'WON'], [2, 'WON'], [3, '21'], [3, 'WON'], [4, 'WON']].map(([deal_id, stage], i) => ({
+      move_id: i + 1, deal_id, stage, stage_semantics: stage === 'WON' ? 'success' : 'process', moved_at: `2026-10-0${i + 1}T00:00:00Z`,
+    })),
+  });
+  const sql = docSql('Sales').find((s) => /FROM v_deals_clean/i.test(s));
+  assert.ok(sql, 'the Sales guide gives an executable historical wins query');
+  const wins = await query(file, sql);
+  assert.deepEqual(wins.map((r) => r.deal_id), [1]);
+});
 
 test("every query in the document's Example SQL runs on the warehouse, and the coverage map's proposed tables fit it", async () => {
   const dir = tmp();
@@ -215,7 +386,7 @@ test("every query in the document's Example SQL runs on the warehouse, and the c
   }
   // The Sales section's queries run too, on empty sales tables.
   const sales = docSql('Sales');
-  assert.equal(sales.length, 2);
+  assert.equal(sales.length, 3);
   for (const sql of sales) await assert.doesNotReject(query(file, sql), sql);
   // Test runs are left out.
   const months = await query(file, examples[0]);

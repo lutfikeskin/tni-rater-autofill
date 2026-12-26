@@ -6,7 +6,7 @@
 // client wrote it and gets a warning instead.
 
 import { stateCode } from './quote-state.js';
-import { otherNotes, noPriorInsurance, noProofOfPrior, companyName, quotedCarriersOf, priorInsuranceAssumed, priorPolicyExpired, priorPolicyExpiredBy, priorPolicyNotAuto } from './util.js';
+import { otherNotes, noPriorInsurance, noProofOfPrior, currentNoPopAuto, companyName, quotedCarriersOf, priorInsuranceAssumed, priorPolicyExpired, priorPolicyExpiredBy, priorPolicyNotAuto } from './util.js';
 import { set } from './shared/record-paths.js';
 import { ownerRow, ownerRowNameDiffers } from './answers/owner.js';
 import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, toYear, toYears, vinProblem, yesNo } from './shared/parse.js';
@@ -1154,8 +1154,7 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
     info('prior.none', 'priorInsurance', `Current insurance says "${carrierAsWritten}": treated as not currently insured.`);
   } else if (noPop) {
     record.priorInsurance.push({ ...prior, carrier: carrierAsWritten });
-    info('prior.no-pop', 'priorInsurance', `Current insurance says "${carrierAsWritten}" (no proof of prior): doesn't say whether the client has personal or commercial auto insurance, so current-insurance questions are left to you.`);
-    warnings.push(...priorExpiredChecks(record, prior));
+    warnings.push(...priorNoPopNotes(record), ...priorExpiredChecks(record, prior));
   } else if (prior.type || prior.carrier || prior.limit || prior.expiration) {
     record.priorInsurance.push(prior);
     // The current commercial auto policy is with a carrier the panel quotes (TNI, 2026-10-26: answer
@@ -1543,6 +1542,7 @@ const BOX_CHECKS = [
     if (!toDate(prior.expiration)) return [chk('prior-expiration.invalid', 'priorInsurance[0].expiration', `Current policy expiration "${prior.expiration}" isn't a valid date.`)];
     return noPriorInsurance(prior) ? [] : priorExpiredChecks(r, prior);
   } },
+  { match: /^priorInsurance\[0\]\.(type|carrier|limit|expiration)$|^applicant\.applicationDate$/, codes: ['prior.no-pop'], run: priorNoPopNotes },
   // The current policy's boxes together (and the application date, which says whether it has
   // expired): the boxes left blank, and whether proof of prior insurance is still assumed (review
   // of PR #367, CodeRabbit). A policy no box of which is filled any more, or "no prior" / "NO POP", has none.
@@ -1577,6 +1577,15 @@ function priorQuotedChecks(prior) {
 }
 const priorPersonalAutoNotes = (prior) => (prior.type === 'Personal Auto'
   ? [{ code: 'prior.personal-auto', path: 'priorInsurance[0].type', level: 'info', msg: 'Current insurance is a personal auto policy — no prior commercial coverage.' }] : []);
+
+function priorNoPopNotes(record) {
+  const prior = record.priorInsurance?.[0];
+  if (!noProofOfPrior(prior)) return [];
+  const action = currentNoPopAuto(record)
+    ? 'The other policy details confirm coverage. Currently insured will fill Yes on Progressive and GEICO. Confirm the insurer separately.'
+    : 'Confirm whether the client currently has personal or commercial auto insurance.';
+  return [{ code: 'prior.no-pop', path: 'priorInsurance', level: 'info', msg: `Current insurance says "${prior.carrier}" (no proof of prior). ${action}` }];
+}
 
 /** The check for a current policy with boxes left blank. */
 function priorIncompleteChecks(record, prior) {

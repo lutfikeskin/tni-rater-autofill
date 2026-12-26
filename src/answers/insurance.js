@@ -3,15 +3,15 @@
 // (plan.js), and the agent's note when the intake doesn't settle it. A carrier asks them in its own
 // words (Progressive: src/carriers/progressive.js).
 
-import { noProofOfPrior, priorPolicyExpired, priorPolicyNotAuto, priorInsuranceAssumed } from '../util.js';
+import { currentNoPopAuto, noProofOfPrior, priorExpirationCurrent, priorPolicyExpired, priorPolicyNotAuto, priorInsuranceAssumed } from '../util.js';
 
 // "Is the customer currently insured?" Yes for a policy on the intake with a limit and an
 // expiration not passed (derived), and, TNI's assumption, whenever any box of an auto or untyped
 // policy is filled (TNI, 2026-10-26, W44-29: proof of prior insurance, 1-3 years; the Intake step
 // names the blank boxes). Nothing filled, explicit no prior insurance ("None", "No insurance",
 // "No prior": W48-08) or an expired policy: No, as before.
-// "NO POP" (no proof of prior) does not rule out personal or commercial auto insurance: the
-// "currently insured?" question is unknown and left to the agent (`fact`, TNI, 2026-11-25, W49-04).
+// "NO POP" leaves current coverage to the agent (W49-04), except when the other
+// boxes confirm a current auto policy (TNI, 2026-12-26).
 // If the agent answers Yes on the carrier page, follow-ups proceed as if POP exists: limit and
 // expiration fill from the intake when present, and continuous coverage / tenure is answered from
 // the expiration date (valid & unexpired -> Yes; missing or expired -> left to the agent; TNI, 2026-12-08).
@@ -20,15 +20,10 @@ import { noProofOfPrior, priorPolicyExpired, priorPolicyNotAuto, priorInsuranceA
 // GEICO (until 2026-11-03 its limit and date made it Yes, and its limit the current auto BI limit).
 const PRIOR_DATE = /^\d{2}\/\d{2}\/\d{4}$/;
 const datedPolicy = (r, p) => !noProofOfPrior(p) && !priorPolicyNotAuto(p) && p.limit && p.expiration && !priorPolicyExpired(r, p);
-export const currentlyInsured = (r) => !!r.priorInsurance?.some((p) => datedPolicy(r, p)) || priorInsuranceAssumed(r);
-// Valid, unexpired prior expiration date (used for NO POP follow-up continuous coverage / tenure).
-export const priorExpirationCurrent = (r) => {
-  const p = r.priorInsurance?.[0];
-  return !!p && PRIOR_DATE.test(p.expiration ?? '') && !priorPolicyExpired(r, p);
-};
+export const currentlyInsured = (r) => !!r.priorInsurance?.some((p) => datedPolicy(r, p) || currentNoPopAuto(r, p)) || priorInsuranceAssumed(r);
 // The intake's only current insurance is a non-auto policy: the question is the agent's.
 export const onlyNotAuto = (r) => !currentlyInsured(r) && priorPolicyNotAuto(r.priorInsurance?.[0]);
-// The intake's current insurance says "NO POP" (no proof of prior): unknown, left to the agent (TNI, 2026-11-25, W49-04).
+// An unresolved NO POP entry still needs the agent (TNI, 2026-11-25, W49-04).
 export const onlyNoPop = (r) => !currentlyInsured(r) && noProofOfPrior(r.priorInsurance?.[0]);
 const priorUnknown = (r) => onlyNotAuto(r) || onlyNoPop(r);
 export const currentlyInsuredAnswer = (r) => (priorUnknown(r) ? null : currentlyInsured(r));
@@ -45,12 +40,11 @@ export const currentlyInsuredNote = (r) => (onlyNotAuto(r)
 // when the intake has a valid, unexpired expiration date. That second Yes is TNI's standard
 // (2026-12-08): the date alone counts, though it doesn't prove a year of coverage. Otherwise the agent's.
 export const continuousCoverageAnswer = (r) => (currentlyInsured(r) || (onlyNoPop(r) && priorExpirationCurrent(r)) ? true : null);
-export const continuousCoverageSource = (r) => (currentlyInsured(r) ? 'standard'
-  : onlyNoPop(r) && priorExpirationCurrent(r) ? 'standard' : 'attestation');
+export const continuousCoverageSource = (r) => (continuousCoverageAnswer(r) ? 'standard' : 'attestation');
 export const continuousCoverageNote = (r) => (continuousCoverageAnswer(r) ? null
   : onlyNotAuto(r) ? `The intake's current insurance is ${notAutoType(r)}, not an auto policy, so whether the customer has had continuous coverage is yours to answer.`
     : priorPolicyExpired(r) ? `The intake's current policy expired ${r.priorInsurance[0].expiration}, so whether the customer has had continuous coverage is yours to answer.`
-      : onlyNoPop(r) ? `The intake's current insurance says "${noPopText(r)}" (no proof of prior) with no expiration date, so whether the customer has had continuous coverage is yours to answer.`
+      : onlyNoPop(r) ? `The intake's current insurance says "${noPopText(r)}" (no proof of prior) with no expiration date we can use. Confirm continuous coverage yourself.`
         : 'The intake shows no current insurance, so whether the customer has had continuous coverage is yours to answer.');
 // The current policy's limit and expiration date, asked once currently insured: a blank box (or a
 // remark in the date box) is the agent's, named, never typed. With only a non-auto policy on the

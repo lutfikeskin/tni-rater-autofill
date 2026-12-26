@@ -10,11 +10,14 @@
 import { quoteSessions } from './events.mjs';
 import { quoteOutcomes, testSessionsOf } from './signals.mjs';
 import { finalAnswers } from './learn.mjs';
+import { parseRadius } from '../../src/normalize.js';
+import { hasAutoTypeAndLimit, noProofOfPrior } from '../../src/util.js';
 
 // The intake profile's single values as quote columns: [column, group, key, type, comment]. Its lists
 // (vehicles, trailers, drivers, prior insurance) are tables of their own. The groups and keys are
 // PROFILE in server/index.mjs; the comments the intake's labels (src/schema.js).
 const PROFILE_COLUMNS = [
+  ['zip3', 'business', 'zip3', 'VARCHAR', 'First 3 digits of garaging ZIP (rating territory; never full ZIP)'],
   ['dot', 'business', 'dot', 'VARCHAR', 'USDOT number: given (a valid number), other (something else written, such as Pending) or blank; never the number'],
   ['mc', 'business', 'mc', 'VARCHAR', 'MC number: given, other or blank'],
   ['fein', 'business', 'fein', 'VARCHAR', 'FEIN: given, other or blank'],
@@ -80,6 +83,7 @@ export const TABLES = {
       ['state', 'VARCHAR', 'Garaging state: the profile, else the summary logged on load'],
       ['business_class', 'VARCHAR', 'The profile, else the summary logged on load'],
       ...PROFILE_COLUMNS.map(([c, , , type, comment]) => [c, type, comment]),
+      ['radius_band', 'VARCHAR', 'Local up to 100 miles, regional through 500, long_haul beyond that or explicit long-haul wording'],
       ['has_claims', 'BOOLEAN', 'Any claims or violations in the last 36 months'],
       ['vehicle_types', 'VARCHAR[]', 'Distinct vehicle types: the profile, else the summary logged on load'],
       ['drivers', 'INTEGER'], ['vehicles', 'INTEGER'], ['trailers', 'INTEGER'],
@@ -105,7 +109,11 @@ export const TABLES = {
   },
   quote_prior_insurance: {
     comment: 'One row per prior policy on the intake profile',
-    columns: [['session', 'VARCHAR'], ['n', 'INTEGER'], ['type', 'VARCHAR'], ['insurer', 'VARCHAR'], ['policy_limit', 'VARCHAR', 'As written'], ['expires', 'VARCHAR', 'YYYY-MM, or none (no prior insurance)']],
+    columns: [
+      ['session', 'VARCHAR'], ['n', 'INTEGER'], ['type', 'VARCHAR'], ['insurer', 'VARCHAR'], ['policy_limit', 'VARCHAR', 'As written'],
+      ['expires', 'VARCHAR', 'YYYY-MM, or none (no prior insurance)'],
+      ['has_coverage', 'BOOLEAN', 'Dated prior policy, false for explicit none, null if unknown'],
+    ],
     key: ['session', 'n'],
   },
   quote_carriers: {
@@ -151,12 +159,38 @@ export const TABLES = {
   },
   // Sales from Bitrix (scripts/lib/bitrix.mjs, npm run bitrix): empty until a pull exists.
   deals: {
-    comment: "One row per Bitrix deal of the pipeline pulled (npm run bitrix): its stage now. No name, contact or note is pulled",
+    comment: "One row per Bitrix deal of the pipeline pulled (npm run bitrix): its stage and non-PII business metadata now. No name, contact, title or free-text comment is pulled",
     columns: [
       ['deal_id', 'INTEGER'], ['category', 'INTEGER', 'The pipeline: 0 is General'], ['stage', 'VARCHAR', "Bitrix's stage id (WON, LOSE, 17, ...)"],
       ['stage_name', 'VARCHAR', 'As named in Bitrix: Sold policy, Rejected, Not interested for now, ...'],
       ['stage_semantics', 'VARCHAR', "Bitrix's kind of stage: success (sold), failure, apology (canceled policy) or process (still open)"],
       ['created_at', 'TIMESTAMPTZ'], ['updated_at', 'TIMESTAMPTZ'], ['closed', 'BOOLEAN'],
+      ['history_pending', 'BOOLEAN', 'Metadata backfilled without the corresponding stage history'],
+      ['opportunity', 'DOUBLE', 'Bitrix deal total / expected amount, dollars'],
+      ['currency', 'VARCHAR', 'Bitrix currency code'],
+      ['source_id', 'VARCHAR', 'Bitrix standard lead source code'],
+      ['type_id', 'VARCHAR', 'Bitrix deal type code'],
+      ['assigned_by_id', 'INTEGER', 'Numeric Bitrix responsible user id (never a name)'],
+      ['contact_id', 'INTEGER', 'Numeric Bitrix contact id (never a name/phone/email); links multi-product deals of one client'],
+      ['close_date', 'TIMESTAMPTZ', 'Bitrix deal close date'],
+      ['is_return_customer', 'BOOLEAN', 'Bitrix repeat customer flag'],
+      ['bound_carrier', 'VARCHAR', 'Bound / new insurance company enum label (never free text)'],
+      ['bound_premium', 'DOUBLE', 'Bound policy premium amount from Bitrix, dollars'],
+      ['product', 'VARCHAR', 'Insurance product enum label'],
+      ['policy_type', 'VARCHAR', 'First (New) or Renewal'],
+      ['policy_condition', 'VARCHAR', 'Active, Expired, or Cancelled'],
+      ['customer_status', 'VARCHAR', 'Customer status enum label'],
+      ['renewals_count', 'INTEGER', 'Number of renewals recorded on the deal'],
+      ['lead_source', 'VARCHAR', 'Custom lead source enum label'],
+      ['rejection_reason', 'VARCHAR', 'Rejection reason enum label'],
+      ['not_interested_reason', 'VARCHAR', 'Not interested for now reason enum label'],
+      ['canceled_reason', 'VARCHAR', 'Canceled policy reason enum label'],
+      ['project', 'VARCHAR', 'Project enum label'],
+      ['is_aor', 'BOOLEAN', 'Agent of Record deal flag (maintainer, 2026-12-25: AOR clients are not quoted by TNI)'],
+      ['expired_policy_deal_id', 'INTEGER', 'Parent deal_id from UF_CRM_1775136112 (Expired Policy) on auto-generated Renewal deals'],
+      ['expiration_date', 'TIMESTAMPTZ', 'Legacy Expiration date (UF_CRM_1666787756956); often stale on active WON deals'],
+      ['new_exp_date', 'TIMESTAMPTZ', 'New policy expiration date (UF_CRM_1666791619566)'],
+      ['has_policy_number', 'BOOLEAN', 'True when Bitrix holds a policy number (string itself is never pulled or stored)'],
     ],
     key: ['deal_id'],
   },
@@ -183,7 +217,7 @@ export const TABLES = {
       ['built_at', 'TIMESTAMPTZ'], ['commit', 'VARCHAR', 'The commit whose definitions built the tables'], ['dirty', 'BOOLEAN', 'That checkout had uncommitted changes'],
       ['sources', 'VARCHAR[]', 'The folders and files read'], ['events', 'INTEGER', 'Events stored'], ['quotes', 'INTEGER'], ['test_quotes', 'INTEGER'],
       ['test_list', 'VARCHAR', 'The test-run list read'], ['first_event', 'TIMESTAMPTZ'], ['last_event', 'TIMESTAMPTZ'],
-      ['bitrix_pulled_at', 'TIMESTAMPTZ', 'When the Bitrix deals were pulled: a sale after it is not in this file. Null: no pull'],
+      ['bitrix_pulled_at', 'TIMESTAMPTZ', 'Last Bitrix pull including stage history. Null until the first such pull'],
       ['bitrix_since', 'TIMESTAMPTZ', 'The earliest change the pulls asked for: older deals untouched since are missing'],
     ],
     key: [],
@@ -193,21 +227,189 @@ export const TABLES = {
 export const VIEWS = {
   v_quotes: { comment: 'The quotes, without test runs: start here', sql: 'SELECT * FROM quotes WHERE NOT is_test' },
   v_quote_premium: { comment: 'The last premium each carrier quoted for each quote, test runs left out', sql: 'SELECT p.* FROM quote_premiums p JOIN v_quotes q USING (session) QUALIFY row_number() OVER (PARTITION BY p.session, p.carrier ORDER BY p.quoted_at DESC) = 1' },
+  // Bitrix Detox Layer (maintainer, 2026-12-25: Bitrix is managed externally by IT, so the warehouse
+  // cleans its structural quirks in SQL): normalizes product names, excludes Expired(21) -> WON
+  // manual date-fix rescues from real wins, flags phantom Renewal deals auto-spawned by rescued
+  // parent deals, flags the 2026-07-21 bulk WON migration spike, and marks multi-product PA+CA contacts.
+  v_deals_clean: {
+    comment: 'Detoxed Bitrix deals: normalized product_clean, ever_real_won (excluding Expired->WON rescues), is_phantom_renewal, is_bulk_won_migration, is_pa_ca_contact, bitrix_era, and is_clean_new_ca_sale',
+    sql: `WITH stage_seq AS (
+      SELECT deal_id, stage, stage_name, stage_semantics, moved_at,
+        lag(stage) OVER (PARTITION BY deal_id ORDER BY moved_at, move_id) AS prev_stage,
+        lag(stage_name) OVER (PARTITION BY deal_id ORDER BY moved_at, move_id) AS prev_stage_name
+      FROM deal_stages),
+    stages AS (
+      SELECT deal_id, stage_semantics, moved_at,
+        (coalesce(stage_semantics, '') = 'success' AND (coalesce(prev_stage, '') = '21' OR lower(coalesce(prev_stage_name, '')) LIKE 'expired%')) AS is_expired_rescue
+      FROM stage_seq),
+    win_agg AS (
+      SELECT deal_id,
+        coalesce(bool_or(is_expired_rescue), false) AS had_expired_rescue,
+        coalesce(bool_or(stage_semantics = 'success' AND NOT is_expired_rescue), false) AS ever_real_won,
+        min(moved_at) FILTER (WHERE stage_semantics = 'success' AND NOT is_expired_rescue) AS first_real_won_at,
+        max(moved_at) FILTER (WHERE stage_semantics = 'success' AND NOT is_expired_rescue) AS last_real_won_at
+      FROM stages
+      GROUP BY 1),
+    norm AS (
+      SELECT d.*,
+        (d.is_aor IS FALSE AND coalesce(d.stage, '') <> 'EXECUTING' AND coalesce(d.stage_name, '') <> 'Sold AOR') AS confirmed_non_aor,
+        CASE WHEN d.product IS NULL THEN NULL
+             WHEN lower(regexp_replace(trim(d.product), '\\s+', ' ', 'g')) = 'commercial auto' THEN 'Commercial Auto'
+             WHEN lower(regexp_replace(trim(d.product), '\\s+', ' ', 'g')) = 'bobtail insurance' THEN 'Bobtail'
+             ELSE regexp_replace(trim(d.product), '\\s+', ' ', 'g') END AS product_clean
+      FROM deals d),
+    pa_ca_contacts AS (
+      SELECT contact_id
+      FROM norm
+      WHERE contact_id IS NOT NULL AND product_clean IN ('Commercial Auto', 'Personal Auto')
+      GROUP BY 1
+      HAVING count(DISTINCT product_clean) = 2)
+    SELECT n.*,
+      coalesce(w.had_expired_rescue, false) AS had_expired_rescue,
+      coalesce(w.ever_real_won, false) AS ever_real_won,
+      w.first_real_won_at,
+      w.last_real_won_at,
+      (coalesce(n.policy_type, '') = 'Renewal' AND coalesce(pw.had_expired_rescue, false)) AS is_phantom_renewal,
+      coalesce(w.first_real_won_at::DATE = DATE '2026-07-21', false) AS is_bulk_won_migration,
+      (pc.contact_id IS NOT NULL) AS is_pa_ca_contact,
+      (coalesce(n.has_policy_number, false) AND NOT coalesce(w.ever_real_won, false) AND n.confirmed_non_aor AND NOT coalesce(n.history_pending, false)) AS is_unlogged_bound,
+      CASE WHEN n.created_at IS NULL THEN NULL
+           WHEN n.created_at < TIMESTAMPTZ '2026-06-01 00:00:00Z' THEN 'pre_jun_2026'
+           WHEN n.created_at < TIMESTAMPTZ '2026-07-21 00:00:00Z' THEN 'jun_renewal_pilot'
+           WHEN n.created_at < TIMESTAMPTZ '2026-10-05 00:00:00Z' THEN 'jul_oct04_pre_expired'
+           WHEN n.created_at < TIMESTAMPTZ '2026-10-19 00:00:00Z' THEN 'oct05_oct18_expired_storm'
+           ELSE 'post_oct19_steady' END AS bitrix_era,
+      (coalesce(w.ever_real_won, false)
+        AND coalesce(n.product_clean = 'Commercial Auto', false)
+        AND coalesce(n.policy_type, 'First (New)') != 'Renewal'
+        AND n.confirmed_non_aor
+        AND NOT (coalesce(n.policy_type, '') = 'Renewal' AND coalesce(pw.had_expired_rescue, false))
+        AND NOT coalesce(w.first_real_won_at::DATE = DATE '2026-07-21', false)) AS is_clean_new_ca_sale
+    FROM norm n
+    LEFT JOIN win_agg w ON w.deal_id = n.deal_id
+    LEFT JOIN win_agg pw ON pw.deal_id = n.expired_policy_deal_id
+    LEFT JOIN pa_ca_contacts pc ON pc.contact_id = n.contact_id`,
+  },
   // Whether the client bought after the quote: the first move to a sold stage on its deal, after the
   // quote started. A deal sold before the quote was already a client (a renewal or a re-quote).
+  // Sold AOR (stage EXECUTING, semantics: process) is intentionally excluded from sold_at
+  // (maintainer, 2026-12-25: AOR clients are not quoted by TNI).
+  // Moves directly from stage 21 (Expired & Archived) back to WON are manual expiration-date fixes
+  // after the 2026-10-05 Expired automation launch, not new sales (maintainer, 2026-12-25): they are
+  // excluded from sold_at and flagged via had_expired_rescue, as are phantom auto-renewals spawned
+  // from rescued parent deals (is_phantom_renewal).
   // sold_within_60_days stays null until 60 days have passed by the last Bitrix pull: unknown, not No.
   v_quote_sales: {
-    comment: 'One row per quote (test runs left out) and the Bitrix deal holding its intake PDF: whether and when it sold after the quote',
-    sql: `WITH m AS (
+    comment: 'One row per quote (test runs left out) and the Bitrix deal holding its intake PDF: whether and when it sold after the quote, with detoxed non-PII deal outcome fields',
+    sql: `WITH stage_seq AS (
+      SELECT deal_id, stage, stage_name, stage_semantics, moved_at,
+        lag(stage) OVER (PARTITION BY deal_id ORDER BY moved_at, move_id) AS prev_stage,
+        lag(stage_name) OVER (PARTITION BY deal_id ORDER BY moved_at, move_id) AS prev_stage_name
+      FROM deal_stages),
+    stages AS (
+      SELECT deal_id, stage_semantics, moved_at,
+        (coalesce(stage_semantics, '') = 'success' AND (coalesce(prev_stage, '') = '21' OR lower(coalesce(prev_stage_name, '')) LIKE 'expired%')) AS is_expired_rescue
+      FROM stage_seq),
+    m AS (
       SELECT q.session, q.intake_id, q.agent, q.started_at, qd.deal_id, d.stage, d.stage_name, d.stage_semantics,
-        coalesce(bool_or(s.stage_semantics = 'success' AND s.moved_at < q.started_at), false) AS client_before,
-        min(s.moved_at) FILTER (WHERE s.stage_semantics = 'success' AND s.moved_at >= q.started_at) AS sold_at
-      FROM v_quotes q JOIN quote_deals qd USING (session) JOIN deals d USING (deal_id) LEFT JOIN deal_stages s USING (deal_id)
+        d.opportunity, d.bound_carrier, d.bound_premium, d.product, d.product_clean, d.policy_type, d.lead_source,
+        d.rejection_reason, d.not_interested_reason, d.canceled_reason, d.is_aor, d.confirmed_non_aor,
+        coalesce(d.history_pending, false) AS history_pending,
+        d.had_expired_rescue, d.is_phantom_renewal, d.is_pa_ca_contact, d.bitrix_era,
+        CASE WHEN d.first_real_won_at < q.started_at THEN true
+             WHEN NOT coalesce(d.history_pending, false) THEN false END AS client_before,
+        min(s.moved_at) FILTER (WHERE NOT d.is_phantom_renewal AND s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at >= q.started_at) AS sold_at
+      FROM v_quotes q JOIN quote_deals qd USING (session) JOIN v_deals_clean d USING (deal_id) LEFT JOIN stages s USING (deal_id)
       GROUP BY ALL)
     SELECT m.*, date_diff('day', m.started_at, m.sold_at) AS days_to_sale,
       CASE WHEN m.sold_at <= m.started_at + INTERVAL 60 DAY THEN true
-           WHEN (SELECT max(bitrix_pulled_at) FROM build_info) >= m.started_at + INTERVAL 60 DAY THEN false END AS sold_within_60_days
+           WHEN NOT m.history_pending AND (SELECT max(bitrix_pulled_at) FROM build_info) >= m.started_at + INTERVAL 60 DAY THEN false END AS sold_within_60_days
     FROM m`,
+  },
+  v_ml_features: {
+    comment: 'Quote-level analytical and ML feature table (test runs left out): normalized radius/tenure, fleet and driver aggregates, prior coverage, quoted premiums, and detoxed Bitrix outcome labels (filter WHERE is_pure_net_new_ca for clean commercial-auto analysis)',
+    sql: `WITH veh AS (
+      SELECT session,
+        sum(value) AS total_fleet_value,
+        max(value) AS max_vehicle_value,
+        round(avg(extract(year FROM q.started_at) - v.year), 1) AS avg_vehicle_age
+      FROM quote_vehicles v JOIN v_quotes q USING (session)
+      GROUP BY 1),
+    drv AS (
+      SELECT session,
+        min(age) AS min_driver_age,
+        bool_or(age < 25) AS has_under_25_driver,
+        bool_or(cdl = true) AS has_cdl_driver,
+        bool_or(excluded = true) AS has_excluded_driver
+      FROM quote_drivers
+      GROUP BY 1),
+    pri AS (
+      SELECT session,
+        bool_or(has_coverage) AS has_prior_insurance,
+        min(expires) FILTER (WHERE has_coverage) AS earliest_prior_expiry
+      FROM quote_prior_insurance
+      GROUP BY 1),
+    car AS (
+      SELECT session,
+        bool_or(carrier IN ('progressive', 'geico', 'amwins')) AS quoted_ca,
+        bool_or(carrier IN ('progressive-pa', 'geico-pa')) AS quoted_pa
+      FROM quote_carriers
+      GROUP BY 1),
+    prem AS (
+      SELECT session,
+        count(DISTINCT carrier) AS carriers_priced,
+        min(total) FILTER (WHERE carrier = 'progressive') AS progressive_premium,
+        min(term_months) FILTER (WHERE carrier = 'progressive') AS progressive_term_months,
+        min(total) FILTER (WHERE carrier = 'geico') AS geico_premium,
+        min(term_months) FILTER (WHERE carrier = 'geico') AS geico_term_months
+      FROM v_quote_premium
+      GROUP BY 1),
+    comparable AS (
+      SELECT session, min(total) AS best_commercial_premium, min(term_months) AS best_commercial_term_months
+      FROM v_quote_premium
+      WHERE carrier IN ('progressive', 'geico')
+      GROUP BY 1
+      HAVING min(coalesce(term_months, 0)) > 0 AND min(term_months) = max(term_months)),
+    sales AS (
+      -- A shared PDF identifies no single deal. Keep its individual matches in v_quote_sales.
+      SELECT *, CASE WHEN sold_at IS NOT NULL THEN true WHEN NOT history_pending THEN false END AS sold_after_quote
+      FROM v_quote_sales
+      QUALIFY count(*) OVER (PARTITION BY session) = 1)
+    SELECT q.session, q.intake_id, q.started_at, q.agent, q.profile_source,
+      q.state, q.zip3, q.business_class, q.dot, q.dot_within_60_days,
+      coalesce(q.years_in_business, q.years_experience) AS effective_tenure_years,
+      q.radius_band,
+      q.auto_liab_limit, q.cargo, q.cargo_limit, q.cargo_deductible, q.gl, q.ntl, q.hazmat, q.filings_required, q.has_claims,
+      q.vehicles AS vehicle_count, q.trailers AS trailer_count,
+      veh.total_fleet_value, veh.max_vehicle_value, veh.avg_vehicle_age,
+      q.drivers AS driver_count,
+      drv.min_driver_age, drv.has_under_25_driver, drv.has_cdl_driver, drv.has_excluded_driver,
+      pri.has_prior_insurance, pri.earliest_prior_expiry,
+      coalesce(car.quoted_ca, false) AS quoted_ca,
+      coalesce(car.quoted_pa, false) AS quoted_pa,
+      coalesce(prem.carriers_priced, 0) AS carriers_priced,
+      comparable.best_commercial_premium, comparable.best_commercial_term_months,
+      prem.progressive_premium, prem.progressive_term_months, prem.geico_premium, prem.geico_term_months,
+      sales.deal_id, sales.sold_after_quote, sales.client_before,
+      sales.had_expired_rescue, sales.is_phantom_renewal, sales.is_pa_ca_contact, sales.is_aor,
+      (coalesce(sales.product_clean = 'Commercial Auto', false)
+        AND coalesce(car.quoted_ca, false)
+        AND NOT coalesce(car.quoted_pa, false)
+        AND sales.client_before IS FALSE
+        AND sales.confirmed_non_aor AND NOT sales.history_pending
+        AND coalesce(sales.policy_type, 'First (New)') != 'Renewal'
+        AND NOT coalesce(sales.is_phantom_renewal, false)) AS is_pure_net_new_ca,
+      sales.sold_within_60_days,
+      sales.days_to_sale, sales.bound_carrier, sales.bound_premium, sales.opportunity,
+      sales.product, sales.product_clean, sales.policy_type, sales.lead_source, sales.rejection_reason, sales.not_interested_reason
+    FROM v_quotes q
+    LEFT JOIN veh USING (session)
+    LEFT JOIN drv USING (session)
+    LEFT JOIN pri USING (session)
+    LEFT JOIN car USING (session)
+    LEFT JOIN prem USING (session)
+    LEFT JOIN comparable USING (session)
+    LEFT JOIN sales USING (session)`,
   },
 };
 
@@ -244,6 +446,22 @@ const group = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : null
 const list = (v) => (Array.isArray(v) ? v.map(group).filter(Boolean) : []);
 const PROFILE_UNITS = 50; // the most units a profile list holds (PROFILE_UNITS in server/index.mjs)
 const PROFILE_GROUPS = ['business', 'operations', 'vehicles', 'trailers', 'trailerInfo', 'drivers', 'coverage', 'priorInsurance', 'hasClaims'];
+
+function radiusBand(operations) {
+  const parsed = parseRadius(str(operations?.radius));
+  const miles = int(operations?.radiusMiles) ?? parsed.miles;
+  if (miles === null) return parsed.kind === 'long-haul' ? 'long_haul' : null;
+  return miles <= 100 ? 'local' : miles <= 500 ? 'regional' : 'long_haul';
+}
+
+// Historical coverage uses the logged month. Only the intake has the full date
+// needed to decide whether the policy is still current on a carrier page.
+function priorCoverage(policy) {
+  if (policy.expires === 'none') return false;
+  if (typeof policy.expires !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(policy.expires)) return null;
+  if (noProofOfPrior(policy) && !hasAutoTypeAndLimit(policy)) return null;
+  return true;
+}
 
 /** The events table: every stored event (readEvents), once per id. */
 export function eventRows(stored) {
@@ -292,6 +510,7 @@ export function warehouseRows(events, { testIntakes = [], testAgents = [] } = {}
       profile_source: p ? 'event' : null, profile_dropped: p ? strs(p.dropped) : null,
       state: str(from('business', 'state', l.state)), business_class: str(from('business', 'businessClass', l.businessClass)),
       ...Object.fromEntries(PROFILE_COLUMNS.map(([c, g, k, type]) => [c, cast[type](from(g, k))])),
+      radius_band: radiusBand(p?.operations),
       vehicle_types: Array.isArray(p?.vehicles) ? [...new Set(strs(vehicles.map((v) => v.type)))] : strs(l.vehicleTypes),
       drivers: units('drivers', 'drivers'), vehicles: units('vehicles', 'vehicles'), trailers: units('trailers', 'trailers'),
       requested: strs(l.coverages),
@@ -307,6 +526,7 @@ export function warehouseRows(events, { testIntakes = [], testAgents = [] } = {}
     }));
     list(p?.priorInsurance).forEach((x, i) => rows.quote_prior_insurance.push({
       session, n: i + 1, type: str(x.type), insurer: str(x.carrier), policy_limit: str(x.limit), expires: str(x.expires),
+      has_coverage: priorCoverage(x),
     }));
   }
 

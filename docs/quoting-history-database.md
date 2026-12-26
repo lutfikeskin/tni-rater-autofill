@@ -17,7 +17,7 @@ The line it draws: **the profile describes the business without names, numbers o
 - **Blank is not No.** Yes/no answers keep `true`, `false`, and `null` when the intake left the question unanswered.
 - **DOT and MC** are `given` (a valid number), `other` (something else written, such as "Pending") or `blank`. Read with `dotWithin60Days`: a number given; no number and will have one within 60 days (a new venture); no number and no answer (unknown).
 - **Gender** is not on the intake form. It stays null until the agent sets it in the panel, and a driver left unset goes to the carriers as Male, TNI's standard. A null means "sent as Male by TNI's standard", not that the client said so, and a count of men is mostly a count of that assumption.
-- **Left out on purpose:** company and owner names, phone, email, street, city, ZIP, USDOT, MC and FEIN numbers, license numbers, dates of birth, VINs, the license plate, the claims box and Additional Notes text. Adding any of these is a decision for the maintainer, not a default, and a new profile field changes what the [privacy policy](../server/privacy.html) and the [store answers](chrome-web-store.md) must describe.
+- **Left out on purpose:** company and owner names, phone, email, street, city, full 5-digit ZIP (only the 3-digit `zip3` prefix is kept for rating territory, maintainer 2026-12-25), USDOT, MC and FEIN numbers, license numbers, dates of birth, VINs, the license plate, the claims box and Additional Notes text. Adding any of these is a decision for the maintainer, not a default, and a new profile field changes what the [privacy policy](../server/privacy.html) and the [store answers](chrome-web-store.md) must describe.
 
 ## Design
 
@@ -43,6 +43,8 @@ Four rules shape it.
 Every table and column is defined once, in `TABLES` in [warehouse.mjs](../scripts/lib/warehouse.mjs), with a note the file keeps as its comment: `DESCRIBE quotes` lists a table's columns, and `SELECT column_name, comment FROM duckdb_columns() WHERE table_name = 'quotes'` gives the notes. Start from `v_quotes`, the quotes that aren't test runs. What the notes can't say:
 
 - **`quotes`** takes state, business class, vehicle types and counts from the profile when there is one, else from the summary logged on load, so a quote from before the profile still has them. A yes/no column is null when the intake left it unanswered, and a group the server dropped (`profile_dropped`) leaves its columns null: missing, not No.
+- **`v_ml_features`** uses the vehicle, trailer and driver counts from `quotes`, including the load counts when the profile dropped a list or capped it at 50. Ages and fleet values cover only the available detail rows. Recorded mileage takes precedence for `radius_band`. Otherwise the intake parser recognizes distances and long-haul descriptions such as “Over the road” or “48 contiguous states”. Ranges and non-mile units stay unknown.
+- **Prior coverage** uses the recorded expiry month. A dated policy counts toward `has_prior_insurance` and `earliest_prior_expiry`. For “NO POP” the same row must also specify personal or commercial auto and a limit other than “Other”. Incomplete rows stay visible in `quote_prior_insurance` with unknown coverage. Only explicit `none` supplies a No. For current coverage on Progressive and GEICO the full date must also be valid and unexpired (TNI, 2026-12-26).
 - **`answers.rule_source`** stays when the agent then changed the answer (`corrected`), so "TNI standards agents correct" is one query. **`answers.rules`** and **`answers.carrier_rules`** hold the fill run's rule fingerprints (`fill_run.rules` / `fill_run.carrierRules`), so the control center can tell a rule fixed on current rules from one still broken. **`answers.value`** is null for typed text, which is never logged; `matches_intake` names the intake fields a typed value matched. `question` is the learner's key, which survives Progressive renumbering its questions.
 
 ### Coverage questions (not built)
@@ -248,19 +250,33 @@ FROM build_info;
 
 Whether a quoted client bought is in Bitrix24, TNI's CRM. Each client is a deal in the General pipeline, and the agent quotes from the intake PDF attached to the deal. The extension logs that PDF's SHA-256 as `intake_id`, so a quote joins to its deal by hashing the deal's files: the same file byte for byte, with no name, phone or email in the log or the warehouse.
 
-`npm run bitrix` ([bitrix-pull.mjs](../scripts/bitrix-pull.mjs), [lib](../scripts/lib/bitrix.mjs)) pulls the pipeline's deals changed since the last pull, their stage history and a hash of each intake file into git-ignored `server-data/bitrix/deals.json`. No deal title, contact, note or file is kept. It only reads: the client refuses any method but `*.list`, `*.get` and `*.fields`, and since Bitrix's CRM permission on a webhook also allows writing, that refusal is the guard.
+`npm run bitrix` ([bitrix-pull.mjs](../scripts/bitrix-pull.mjs), [lib](../scripts/lib/bitrix.mjs)) pulls the pipeline's deals changed since the last pull, their stage history, non-PII structured deal metadata (opportunity, bound carrier/premium, product, policy type/condition, lead source, rejection/cancellation reason enums, numeric assignee id, AOR flag) and a hash of each intake file into git-ignored `server-data/bitrix/deals.json`. No deal title, contact, note or file is kept. It only reads: the client refuses any method but `*.list`, `*.get` and `*.fields`, and since Bitrix's CRM permission on a webhook also allows writing, that refusal is the guard.
 
 The webhook URL is a credential: `RATER_BITRIX_WEBHOOK`, or its only line in `~/.config/tni-rater/bitrix-webhook` (chmod 600), beside the admin token. Make it in Bitrix24 under Developer resources, Other, Inbound webhook, with the CRM permission only. It is never printed, and errors name the method, not the URL.
 
 What to know when reading `v_quote_sales`:
 
-- **A deal is reused across policy years.** A renewal or an existing client re-quoted was already Sold before the quote: `client_before` says so. `sold_at` is the first move to a sold stage *after* the quote started, never the deal's stage today.
-- **`sold_within_60_days` is null until it can be known**: false only once the last pull is 60 days past the quote without a sale.
-- **The unit is a quote, not a client.** A deal often has several quotes, and an intake PDF can sit on more than one deal. Group by `deal_id` to count clients.
+- **A deal is reused across policy years.** `client_before` is true when the deal had a qualifying sale before the quote. Without an earlier sale it stays null while history is pending, then becomes false when history is complete. `sold_at` is the first qualifying sale at or after the quote started.
+- **`sold_within_60_days` stays null until the result is known.** A negative result requires stage history through day 60. A metadata backfill with `--no-history` leaves `build_info.bitrix_pulled_at` at the last pull that included history. The next normal pull fetches stage moves for new or changed deals marked `history_pending`, including those outside the usual date range.
+- **A PDF can match several deals.** Inspect each match in `v_quote_sales`. The single row per quote in `v_ml_features` carries deal fields and outcomes only for a unique match. Ambiguous matches and deals awaiting history stay out of `is_pure_net_new_ca`. That cohort also requires an explicit false AOR flag and excludes the `EXECUTING` stage or `Sold AOR` label even when the flag is false.
 - **Only changed deals are pulled.** A deal untouched since before `build_info.bitrix_since` is missing, and so is its sale. A deal deleted in Bitrix stays as last pulled.
 - **Not interested for now is an open stage** in Bitrix, not a loss. Whether it counts as lost is a choice for the analysis.
+- **Bitrix24 structural caveats & warehouse detox layer (maintainer, 2026-12-25):** Because Bitrix24 is managed externally by IT, the warehouse automatically cleans its structural quirks in **`v_deals_clean`**, **`v_quote_sales`**, and **`v_ml_features`** (pass `--no-history` to `scripts/bitrix-pull.mjs` for fast deal-field backfills when stage history is already up to date):
+  - **`Expired & Archived` (stage `21`) automation & manual rescues:** Launched on `2026-10-05` (208 `WON -> 21` moves, 100 more on `10-06`) and `2026-10-15` (207 `WON -> 21` moves), triggered by expiration dates. Wrong/legacy expiration dates swept active policies into stage `21` and caused 199 manual `21 -> WON` rescues across 169 deals (originally sold back to `2024-01`) plus 369 auto-spawned `Renewal` deals (`UF_CRM_1775136112` -> `expired_policy_deal_id`; 65 linked to rescued deals, 32 marked `WON`). `v_deals_clean` and `v_quote_sales` automatically exclude `21 -> WON` rescues (`had_expired_rescue`) and phantom renewals from rescued parents (`is_phantom_renewal`) from clean sales counts. Earlier CRM updates also created a `2026-06-01..15` Renewal pilot (112 deals) and a `2026-07-21` single-day bulk `WON` migration spike (122 deals, flagged `is_bulk_won_migration`, grouped into `bitrix_era`).
+  - **Historical CRM wins** include policies later canceled or archived. `ever_real_won` excludes moves from expired back to won, but a phantom renewal or an AOR deal can still have its own win. Use the historical query below to exclude both. For new commercial auto sales specifically, use `is_clean_new_ca_sale`. Bitrix filters for a nonempty policy number in either field and returns only deal IDs for this check. The pull records `has_policy_number` for `is_unlogged_bound` without requesting or storing the number.
+  - **Mixed products in Pipeline 0 (`General`):** `Commercial  Auto` (normalized to `'Commercial Auto'` in `product_clean`), `Personal Auto`, `Bobtail insurance` (`'Bobtail'`), and smaller lines share the General pipeline; `contact_id` (numeric ID only) powers `is_pa_ca_contact` (35 Q4 contacts hold both PA and CA deals). Filter `v_ml_features` with **`WHERE is_pure_net_new_ca`** for clean commercial-auto analysis (excludes PA, Bobtail, cross-quoted PA/CA, AOR, renewals, phantom renewals, and prior clients in one flag).
+  - **Non-extension carriers & uncaptured sales:** The extension automates Progressive, GEICO and AmWINS (+ PA). Bitrix's `New insurance company` (`UF_CRM_1670578847414`, 20 enums; `UF_CRM_1760694637` `Сarrier` is unused on WON deals) also records commercial sales on `Coverwhale` (CA + Bobtail), `Berkshire`, `Ten4`, `BHHC` and `AUI` whose quoting never enters extension logs. Extension capture of true new CA sales ramped `10.7%` (Oct) -> `49.1%` (Nov) -> `86.7%` (Dec 2026; 95.1% of Dec deals with a PDF in Bitrix). Renewals usually lack a fresh intake PDF (72/90 CA renewals in Q4), and Pipeline 6 (`Customer Service`, ~13.4k deals) holds post-sale servicing/endorsements outside `category 0`.
 
-Which quotes sold, by agent; then quotes without a deal, for checking the match:
+To count historical sales across products, keep the original sale and exclude phantom renewals and deals without confirmed non-AOR status.
+
+```sql
+SELECT deal_id, first_real_won_at
+FROM v_deals_clean
+WHERE ever_real_won AND NOT is_phantom_renewal AND confirmed_non_aor
+ORDER BY deal_id;
+```
+
+The next two queries show sales by agent and quotes without a matching deal.
 
 ```sql
 SELECT agent, count(DISTINCT session) AS quotes, count(DISTINCT deal_id) AS deals,
@@ -285,6 +301,8 @@ ORDER BY 1;
 
 The panel logs the premium a carrier page quotes as a `quote_premium` event, read only on the carrier's `premiumPages` ([premium.js](../src/premium.js)); stop steps and practice pages are never read. Whether AmWINS shows a premium before submission is not known. The warehouse keeps every reading in `quote_premiums` and the last per quote and carrier in `v_quote_premium`.
 
+`v_ml_features` pairs each commercial Progressive and GEICO total with its term in months. `best_commercial_premium` and `best_commercial_term_months` are populated only when every available total from those two carriers has the same known, positive term. A single quote with a known term qualifies. Mixed or missing terms leave both fields null.
+
 **It is a quoted premium, never a bound one:** the carrier's figure on screen, before underwriting (on GEICO before the MVR and CLUE reports). Compare it with the printed quote on a few real quotes per carrier before trusting it.
 
 The feature can be removed as one piece (`src/rates.js` stays: the fill engine reads it too): `src/premium.js` and its calls in `sidepanel/panel/coordinator.js` and `src/kit/cursor.js` (`src/kit/adapter.js` keeps its own check without `readPremium`), `quote_premium` in `server/index.mjs`, and the two premium tables in [warehouse.mjs](../scripts/lib/warehouse.mjs).
@@ -292,9 +310,9 @@ The feature can be removed as one piece (`src/rates.js` stays: the fill engine r
 ## Limits
 
 - **Only quotes run through the extension.** Quotes typed by hand, other carriers and renewals done elsewhere never reach the log. Agents can turn uploads off, and a computer whose queue fills drops its oldest events (`usage_lost`).
-- **State is the finest geography,** by design; that is not anonymity.
+- **State and 3-digit ZIP prefix (`zip3`) are the finest geography,** by design; that is not anonymity.
 - **The intake's word, not the policy's.** The profile is what the client wrote, as corrected in the panel; a value changed later on the carrier's page shows in `answers`.
-- **Sold means the Bitrix deal, not the carrier.** Which carrier the client bought from is not pulled. A quote whose PDF is on no deal, or was changed before it was attached, has no sale either way.
+- **Sold means the Bitrix deal, with `bound_carrier` from Bitrix.** `bound_carrier` records which carrier the deal bound with (`New insurance company`), including carriers outside the extension (`Coverwhale`, `BHHC`, `Berkshire`, `Ten4`). A quote whose PDF is on no deal, or was changed before it was attached, has no sale match either way.
 - **A quote is a panel session, not a client.** A client quoted twice is two quotes; a re-saved or edited PDF gets a new `intake_id`.
 - **GEICO's coverage keys and premium wording** come from saved pages and early live runs: treat its numbers as provisional until its coverage map is checked against real quotes.
 - **History is uneven.** Older builds sent fewer fields (no `step`, `run` or `source`), so early answers often have a null `rule_source`.

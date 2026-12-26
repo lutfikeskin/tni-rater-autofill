@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readIntakeFields } from '../src/intake.js';
-import { normalizeIntake, insurerTenure } from '../src/normalize.js';
+import { normalizeIntake, insurerTenure, rederive } from '../src/normalize.js';
 import { buildPlan } from '../src/plan.js';
 import { priorInsuranceAssumed } from '../src/util.js';
 import { progressive } from '../src/carriers/progressive.js';
@@ -121,7 +121,7 @@ test('GEICO: no current insurance, an expired policy or another kind of policy s
 // commercial auto insurance, so treat it as unknown (fact / null, left to the agent with a note)
 // on GEICO GiveCurrentAutoInsuranceStatus and Progressive HasCurrentInsurancePolicy, while keeping
 // explicit "None" / "No prior" / "No insurance" as No (W48-08).
-test('W49-04: "NO POP" is unknown (fact / left to agent) on GEICO & Progressive; explicit "None" / "No insurance" stay No', () => {
+test('W49-04: "NO POP" alone is unknown (fact / left to agent) on GEICO & Progressive; explicit "None" / "No insurance" stay No', () => {
   for (const carrier of ['NO POP', 'No POP', 'no pop', ' NO POP ']) {
     const { record, warnings } = intake({ ins_carrier_1: carrier });
     assert.equal(priorInsuranceAssumed(record), false, carrier);
@@ -168,23 +168,70 @@ test('W49-04: "NO POP" is unknown (fact / left to agent) on GEICO & Progressive;
   }
 });
 
-// TNI, 2026-12-08: When the intake says "NO POP", the "currently insured?" question stays left to
-// the agent; if the agent chooses Yes, follow-ups proceed as if POP exists, and "more than 1 year" /
-// continuous coverage is answered from the expiration date (missing or expired -> left to the agent).
+test('NO POP with a complete current auto policy confirms coverage without identifying the insurer (TNI, 2026-12-26)', () => {
+  for (const type of ['Commercial Auto', 'Personal Auto']) {
+    const { record, warnings } = intake({ ...DATED, ins_type_1: type, ins_carrier_1: 'No proof of prior' });
+    const progressiveAuto = byQ(record, '81');
+    const geicoAuto = geicoStep(record, GEICO.auto);
+    assert.deepEqual([progressiveAuto.value, progressiveAuto.source, progressiveAuto.manualOnly], [true, 'standard', false]);
+    assert.deepEqual([geicoAuto.value, geicoAuto.source, geicoAuto.manualOnly], ['Yes', 'standard', false]);
+    assert.match(warnings.find((w) => w.code === 'prior.no-pop').msg, /currently insured.*yes/i);
+    agents(buildPlan(record, geico, {}).find((s) => s.field === 'GiveCurrentGeicoCommercialAutoPolicyYesNo'));
+    if (type === 'Commercial Auto') {
+      const sameCarrier = byQ(record, '198');
+      agents(sameCarrier);
+      assert.deepEqual([sameCarrier.source, sameCarrier.manualOnly], ['fact', true]);
+    }
+    assert.doesNotMatch(disclosure(record), /POP|prior/i);
+  }
+});
+
+test('incomplete, non-auto, invalid and expired NO POP entries need the agent, including after edits', () => {
+  const complete = { ...DATED, ins_carrier_1: 'NO POP' };
+  for (const missing of [{ ins_type_1: '' }, { ins_type_1: 'Cargo' }, { ins_limit_1: '' }, { ins_limit_1: 'Other' },
+    { ins_exp_1: '' }, { ins_exp_1: '09/14/2026' }]) {
+    const { record } = intake({ ...complete, ...missing });
+    agents(byQ(record, '81'));
+    agents(geicoStep(record, GEICO.auto));
+  }
+  const edited = intake({ ...complete, ins_limit_1: '' });
+  edited.record.priorInsurance[0].limit = 'State Minimum';
+  rederive(edited.record, 'priorInsurance[0].limit', { intake: edited });
+  assert.equal(byQ(edited.record, '81').value, true);
+  assert.match(edited.warnings.find((w) => w.code === 'prior.no-pop').msg, /currently insured.*yes/i);
+  edited.record.applicant.applicationDate = '01/01/2027';
+  rederive(edited.record, 'applicant.applicationDate', { intake: edited });
+  agents(geicoStep(edited.record, GEICO.auto));
+  assert.doesNotMatch(edited.warnings.find((w) => w.code === 'prior.no-pop').msg, /currently insured.*yes/i);
+});
+
+test('NO POP requires a real calendar date for both current coverage and date-based follow-ups', () => {
+  const { record } = intake({ ...DATED, ins_carrier_1: 'NO POP', ins_exp_1: '02/30/2027' });
+  agents(byQ(record, '81'));
+  agents(geicoStep(record, GEICO.auto));
+  agents(byQ(record, '83'));
+  agents(geicoStep(record, GEICO.years));
+
+  const dateOnly = intake({ ins_carrier_1: 'NO POP', ins_exp_1: '02/28/2027' }).record;
+  agents(byQ(dateOnly, '81'));
+  agents(geicoStep(dateOnly, GEICO.auto));
+  assert.equal(byQ(dateOnly, '83').value, true);
+  assert.equal(geicoStep(dateOnly, GEICO.years).value, '1-3 Years');
+});
+
 test('NO POP follow-ups proceed as if POP exists; continuous coverage / tenure uses expiration date (TNI, 2026-12-08)', () => {
-  // 1. NO POP with valid unexpired expiration + limit: q81 stays agent's, follow-ups fill as POP.
+  // A complete policy fills current coverage and its follow-ups.
   const dated = intake({ ins_type_1: 'Commercial Auto', ins_carrier_1: 'NO POP', ins_limit_1: '$100K/$300K', ins_exp_1: '12/31/2026' });
   assert.equal(priorInsuranceAssumed(dated.record), false);
   assert.ok(dated.warnings.some((w) => w.code === 'prior.no-pop'));
   assert.equal(dated.warnings.some((w) => w.code === 'prior-expiration.expired'), false);
   // Progressive
-  agents(byQ(dated.record, '81'));
-  assert.deepEqual([byQ(dated.record, '81').source, byQ(dated.record, '81').manualOnly], ['fact', true]);
+  assert.equal(byQ(dated.record, '81').value, true);
   assert.deepEqual([byQ(dated.record, '83').value, byQ(dated.record, '83').source], [true, 'standard'], 'TNI standard, 2026-12-08');
   assert.deepEqual([byQ(dated.record, '95').ignore, byQ(dated.record, '95').value, byQ(dated.record, '95').source], [false, '$100K/$300K', 'intake']);
   assert.deepEqual([byQ(dated.record, '9D').ignore, byQ(dated.record, '9D').value, byQ(dated.record, '9D').source], [false, '12/31/2026', 'intake']);
   // GEICO
-  agents(geicoStep(dated.record, GEICO.auto));
+  assert.equal(geicoStep(dated.record, GEICO.auto).value, 'Yes');
   assert.deepEqual([geicoStep(dated.record, GEICO.years).value, geicoStep(dated.record, GEICO.years).source], ['1-3 Years', 'standard'], 'TNI standard, 2026-12-08');
   assert.equal(geicoStep(dated.record, GEICO.bi).value, '$100,000/$300,000');
   // AmWINS disclosure still omits NO POP.

@@ -4,7 +4,7 @@
 // docs/quoting-history-database.md, Sales). Read-only: only list, get and fields methods are sent.
 //
 //   npm run bitrix                       # server-data/bitrix/deals.json, the changes since the last pull
-//   node scripts/bitrix-pull.mjs [--since 2026-10-01] [--category 0] [--out server-data/bitrix/deals.json]
+//   node scripts/bitrix-pull.mjs [--since 2026-10-01] [--category 0] [--no-history] [--out server-data/bitrix/deals.json]
 //
 // The webhook URL is a credential: RATER_BITRIX_WEBHOOK, or ~/.config/tni-rater/bitrix-webhook
 // (chmod 600). It is never printed. Then run npm run warehouse.
@@ -24,6 +24,7 @@ const opt = (name) => {
 const out = opt('out') ?? 'server-data/bitrix/deals.json';
 const sinceOpt = opt('since');
 const since = sinceOpt ? new Date(sinceOpt).toISOString() : null;
+const skipHistory = args.includes('--no-history');
 const category = Number(opt('category') ?? 0);
 if (!Number.isInteger(category) || category < 0) fail('--category is a pipeline id: 0 is General.');
 
@@ -35,7 +36,7 @@ const old = readBitrixState(out);
 if (old && old.category !== category) fail(`${out} holds pipeline ${old.category}; pass --out for pipeline ${category}.`);
 const state = old ?? emptyState(category);
 try {
-  const r = await pullBitrix(bitrixClient(base), state, { since, log: (m) => console.log(m) });
+  const r = await pullBitrix(bitrixClient(base), state, { since, skipHistory, log: (m) => console.log(m) });
   writeBitrixState(out, state);
   console.log(`${r.moves} stage moves. ${Object.keys(state.deals).length} deals kept in ${out}. Now npm run warehouse.`);
 } catch (err) {

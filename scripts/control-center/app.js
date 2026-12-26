@@ -296,7 +296,7 @@ function sales() {
       ['known_60d', 'Of', 'n'], ['median_days_to_sale', 'Median days', 'n']]), 6)}
     ${analyticCard('salesRecent', table(rowsOf('salesRecent').slice(0, 12), [['deal_id', 'Deal', (/** @type {number} */ v) => `<td class="mono">${esc(v)}</td>`], ['sold_at', 'Sold', (/** @type {string} */ v) => `<td>${esc(when(v))}</td>`],
       ['agents', 'Agents'], ['carriers', 'Carriers', (/** @type {string} */ v) => `<td>${esc(String(v ?? '–').split(', ').map(carrier).join(', '))}</td>`],
-      ['days_from_first_quote', 'Days', 'n'], ['client_before', 'Client', (/** @type {boolean} */ v) => `<td>${v ? '<span class="tag">renewal</span>' : '<span class="tag good">new</span>'}</td>`], ['session', '', openRow]], { nKey: '_' }), 6)}
+      ['days_from_first_quote', 'Days', 'n'], ['client_before', 'Client', (/** @type {boolean|null} */ v) => `<td>${v == null ? 'Pending' : v ? '<span class="tag">renewal</span>' : '<span class="tag good">new</span>'}</td>`], ['session', '', openRow]], { nKey: '_' }), 6)}
     ${analyticCard('salesByCarrier', table(rowsOf('salesByCarrier'), [['carrier', 'Carrier', 'carrier'], ['outcome', 'Outcome'], ['n', 'Quotes', 'n'], ['sold_after_quote', 'Bought', 'n'], ['sold_pct', 'Share', 'rate'], ['median_days_to_sale', 'Median days', 'n']]), 6)}
     ${analyticCard('salesOpen', table(rowsOf('salesOpen'), [['deal_id', 'Deal', (/** @type {number} */ v) => `<td class="mono">${esc(v)}</td>`], ['stage_name', 'Stage'],
       ['last_quote', 'Last quote', (/** @type {string} */ v) => `<td>${esc(when(v))}</td>`], ['days_since_quote', 'Days', 'n'], ['agents', 'Agents'], ['quotes', 'Quotes', 'n'],
@@ -436,7 +436,7 @@ function recordView() {
       </div>
       <p class="fine mono">session ${esc(d.session)} · intake ${esc(q.intake_id ?? '–')}</p>` })}
     ${card({ span: 4, title: 'Bitrix', body: sale ? `
-      <div class="list">${d.sales.map((/** @type {any} */ s) => `<div class="list-row"><span class="mono">Deal ${esc(s.deal_id)}</span><b>${esc(s.stage_name)}</b><span class="sub">${s.client_before ? 'already a client before this quote' : 'new client'}${s.sold_at ? ` · bought ${esc(when(s.sold_at))}, ${n0(s.days_to_sale)} days after the quote` : ' · not bought after this quote'}</span></div>`).join('')}</div>
+      <div class="list">${d.sales.map((/** @type {any} */ s) => `<div class="list-row"><span class="mono">Deal ${esc(s.deal_id)}</span><b>${esc(s.stage_name)}</b><span class="sub">${s.client_before == null ? 'client history pending' : s.client_before ? 'already a client before this quote' : 'new client'}${s.sold_at ? ` · bought ${esc(when(s.sold_at))}, ${n0(s.days_to_sale)} days after the quote` : s.history_pending ? '' : ' · not bought after this quote'}</span></div>`).join('')}</div>
       ${d.stages.length ? `<h3>Stage history</h3><div class="list">${d.stages.map((/** @type {any} */ s) => `<div class="list-row"><span>${esc(s.stage_name)}</span><span class="fine">${esc(when(s.moved_at, { year: true }))}</span><span class="sub mono">deal ${esc(s.deal_id)}</span></div>`).join('')}</div>` : ''}` : '<p class="empty">Its intake PDF is on no Bitrix deal pulled.</p>' })}
     ${card({ span: 12, title: 'What the intake said', body: `<div class="facts">
       ${[['State', q.state], ['Class', q.business_class], ['Drivers', q.drivers], ['Vehicles', q.vehicles], ['Trailers', q.trailers], ['Vehicle types', (d.profile?.vehicle_types ?? []).join(', ')],
