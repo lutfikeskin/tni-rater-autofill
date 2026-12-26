@@ -769,7 +769,7 @@ test('"No" / "NONE" / "No insurance" without an expiration date is no prior; "no
     assert.ok(generic.length && generic.every((s) => !s.ignore && s.value == null && /no proof of prior/.test(s.note ?? '')), `${carrier}: generic prior questions left to the agent`);
   }
   // An expiration date makes "None" a dated policy again, whereas "NO POP" stays noProofOfPrior
-  // (so "currently insured?" remains the agent's, while follow-ups use the date; TNI, 2026-12-08).
+  // even when the other boxes confirm current coverage (TNI, 2026-12-26).
   const datedNone = normalizeIntake({ ...raw, ins_type_1: 'Personal Auto', ins_carrier_1: 'None', ins_limit_1: 'State Minimum', ins_exp_1: '12/01/2026' }, { today: new Date('2026-10-09') });
   assert.equal(datedNone.record.priorInsurance.length, 1);
   assert.ok(!noPriorInsurance(datedNone.record.priorInsurance[0]));
