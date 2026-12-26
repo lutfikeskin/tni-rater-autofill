@@ -1,40 +1,65 @@
 // @ts-check
-// Decisions and the panel must agree before suppressing a years-in-business warning.
-export const YEARS_RANGE_RE = /\b\d{1,2}\s*(?:-|–|—|to)\s*\d{1,2}\s*(?:years?|yrs?)\b/i;
+// Match both ends together so "3-6 years in business" never becomes a six-year match.
+const DURATION = String.raw`\b(\d{1,2})(?:\s*(?:-|–|—|to)\s*(\d{1,2}))?\s*\+?\s*(?:years?|yrs?)\b`;
+const PLAIN_DURATION = new RegExp(`^${DURATION}\\.?$`, 'i');
+const BEFORE_BUSINESS = new RegExp(`${DURATION} (?:in business|in biz|of business)\\b`, 'gi');
+const AFTER_BUSINESS = new RegExp(`\\b(?:in business|in biz|(?:business|company) (?:has been )?(?:operating|in operation|established)) (?:for )?${DURATION}`, 'gi');
+const BUSINESS_START = /\b(?:(?:in business|in biz) since|(?:business|company) (?:established|started|opened|founded|(?:has been )?operating since)) (?:in )?((?:19|20)\d{2})\b/gi;
+const ESTABLISHED = /^(?:established|est\.?|founded) (?:in )?((?:19|20)\d{2})(?: in [A-Z]{2})?\.?$/i;
+const PLAIN_START = /^(?:started|opened|since) (?:in )?((?:19|20)\d{2})(?: in [A-Z]{2})?\.?$/i;
 
 /**
- * Extract explicit business operating years or establishment year from a notes line via regex.
- * Returns `{ businessYears, businessSince }` when cleanly parsed, or `null` when free-text
- * extraction requires the generative model fallback.
+ * Decisions and the panel must agree on whether a line gives one answer, a business
+ * range for the agent, or something unclear that needs extraction.
  * @param {string | null | undefined} line
- * @param {number} [currentYear]
- * @returns {{ businessYears: number | null, businessSince: number | null } | null}
+ * @param {number} currentYear
+ * @returns {{ businessYears: number | null, businessSince: number | null } | 'range' | null}
  */
-export function parseBusinessYearsFromLine(line, currentYear = new Date().getFullYear()) {
+function readBusinessYears(line, currentYear) {
   const text = String(line ?? '').replace(/\s+/g, ' ').trim();
-  if (!text || YEARS_RANGE_RE.test(text)) return null;
+  if (!text) return null;
 
-  // A count in a longer note needs a business qualifier. Other counts can describe a driver or CDL.
-  const counts = [
-    ...text.matchAll(/\b(\d{1,2})\s*\+?\s*(?:years?|yrs?) (?:in business|operating|in operation|of business)\b/gi),
-    ...text.matchAll(/\b(?:in business|operating|established) (?:for )?(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b/gi),
-    ...text.matchAll(/^(\d{1,2})\s*\+?\s*(?:years?|yrs?)\.?$/gi),
-  ];
+  // In prose, "operating" needs a business subject. A driver can operate trucks.
+  const plain = text.match(PLAIN_DURATION);
+  const counts = plain ? [plain] : [...text.matchAll(BEFORE_BUSINESS), ...text.matchAll(AFTER_BUSINESS)];
+  if (counts.some((m) => m[2] != null)) return 'range';
 
-  // "Opened in 2020" can stand alone. In prose an office or another location may have opened.
-  const starts = [
-    ...text.matchAll(/\b(?:in business since|operating since|(?:business|company) (?:established|started|opened|founded)) (?:in )?((?:19|20)\d{2})\b/gi),
-    ...text.matchAll(/^(?:established|est\.?|started|opened|founded|since) (?:in )?((?:19|20)\d{2})(?: in [A-Z]{2})?\.?$/gi),
-  ];
+  const starts = [...text.matchAll(BUSINESS_START)].map((m) => Number(m[1]));
+  // "Established" identifies a business date even after another clause. A bare
+  // "started" later in the line could still be about the preceding driver.
+  const clauses = text.split(/[,;]|\b(?:and|but)\b/i).map((s) => s.trim());
+  const first = clauses[0].match(PLAIN_START);
+  if (first) starts.push(Number(first[1]));
+  for (const clause of clauses) {
+    const start = clause.match(ESTABLISHED);
+    if (start) starts.push(Number(start[1]));
+  }
+
   const years = new Set(counts.map((m) => Number(m[1])));
-  for (const [, start] of starts) {
-    if (Number(start) > currentYear) return null;
-    years.add(currentYear - Number(start));
+  for (const start of starts) {
+    if (start > currentYear) return null;
+    years.add(currentYear - start);
   }
   if (years.size !== 1) return null;
   return counts.length
     ? { businessYears: Number(counts[0][1]), businessSince: null }
-    : { businessYears: null, businessSince: Number(starts[0][1]) };
+    : { businessYears: null, businessSince: starts[0] };
+}
+
+/** @param {string | null | undefined} line @param {number} [currentYear] */
+export function parseBusinessYearsFromLine(line, currentYear = new Date().getFullYear()) {
+  const parsed = readBusinessYears(line, currentYear);
+  return parsed === 'range' ? null : parsed;
+}
+
+/** @param {any[]} results @param {number} [currentYear] */
+export function needsYearsExtractionFallback(results, currentYear = new Date().getFullYear()) {
+  return Array.isArray(results) && results.some((r) => (
+    r?.yearsStated === true
+    && r.businessYears == null
+    && r.businessSince == null
+    && readBusinessYears(r.line, currentYear) == null
+  ));
 }
 
 /**

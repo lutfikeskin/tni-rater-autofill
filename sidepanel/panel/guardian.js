@@ -2,13 +2,13 @@
 // Side panel Semantic Guardian & Decisions-first intake triage helpers.
 // Strictly read-only advisory: never mutates carrier controls, never blocks Continue,
 // stays silent when clean or when Decisions is unconfigured, and fails closed on errors.
-import { YEARS_RANGE_RE, parseBusinessYearsFromLine, statedYearsFrom } from '../../src/ai/business-years.js';
+import { needsYearsExtractionFallback, parseBusinessYearsFromLine, statedYearsFrom } from '../../src/ai/business-years.js';
 import { DECISIONS_MODEL } from '../../src/ai/decisions.js';
 import { isAuditablePage } from '../../src/ai/guardian.js';
 import { redactionTerms } from '../../src/plan.js';
 import { redactor } from '../../src/usage.js';
 
-export { parseBusinessYearsFromLine };
+export { needsYearsExtractionFallback, parseBusinessYearsFromLine };
 
 export const MAX_COLLECTED_ANSWERS = 60;
 
@@ -251,25 +251,6 @@ export function guardianUnavailableCard({ onDismiss } = {}) {
       : [],
     role: undefined,
   };
-}
-
-/**
- * Check whether a Decisions notes result flagged `yearsStated` on a line whose exact
- * `businessYears`/`businessSince` could not be parsed by regex (excluding ranges like "3-5 years",
- * which have no single number to extract).
- * @param {any[]} results
- * @param {number} [currentYear]
- * @returns {boolean}
- */
-export function needsYearsExtractionFallback(results, currentYear = new Date().getFullYear()) {
-  if (!Array.isArray(results)) return false;
-  return results.some((r) => (
-    r?.yearsStated === true
-    && r.businessYears == null
-    && r.businessSince == null
-    && !YEARS_RANGE_RE.test(cleanText(r.line))
-    && !parseBusinessYearsFromLine(r.line, currentYear)
-  ));
 }
 
 /**

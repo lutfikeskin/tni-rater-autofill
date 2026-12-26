@@ -547,6 +547,51 @@ describe('Decisions-first intake triage & fallback', () => {
     expect((await reviewYears(text)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
   });
 
+  test.each([
+    'Established in 2024, driver has 6 years operating trucks',
+    'Established in 2024, driver has been operating since 2020',
+    'Driver has been operating for 6 years, established in 2024',
+  ])('uses the business start date despite driver operating history: %s', async (text) => {
+    const reviewNotes = vi.fn();
+    const result = await reviewYears(text, reviewNotes);
+    expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+    expect(parseBusinessYearsFromLine(text, 2026)).toEqual({ businessYears: null, businessSince: 2024 });
+    expect(reviewNotes).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    '6 years in business, driver has 3-5 years of experience',
+    'Driver has 3 to 5 years of experience, established in 2020',
+    'Company has been operating since 2020, driver has 3-5 years operating trucks',
+  ])('an unrelated range does not obscure a matching business age: %s', async (text) => {
+    const reviewNotes = vi.fn();
+    const result = await reviewYears(text, reviewNotes);
+    expect(result.warnings).toEqual([]);
+    expect(reviewNotes).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    'Company began operations last spring, driver has 6 years operating trucks',
+    'Company began operations last spring, driver has been operating since 2020',
+    'Company began operations last spring, driver got a license and started in 2020',
+    'Company began operations last spring, driver has 3–5 years of experience',
+  ])('unrelated driver history leaves an unclear business age for extraction: %s', async (text) => {
+    const reviewNotes = vi.fn(async () => ({ warnings: [] }));
+    expect((await reviewYears(text, reviewNotes)).engine).toBe('fallback');
+    expect(reviewNotes).toHaveBeenCalledTimes(1);
+    expect((await reviewYears(text)).warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+  });
+
+  test.each([
+    '3-6 years in business, driver has 6 years operating trucks',
+    'Driver has 7 years of experience, in biz for 3 to 6 yrs',
+  ])('a business range stays with the agent even when its upper limit matches: %s', async (text) => {
+    const reviewNotes = vi.fn();
+    const result = await reviewYears(text, reviewNotes);
+    expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
+    expect(reviewNotes).not.toHaveBeenCalled();
+  });
+
   test('a matching count on an earlier line does not clear a later business age discrepancy', async () => {
     const result = await reviewYears('6 yrs\n10 years in business');
     expect(result.warnings.map((w) => w.code)).toEqual(['ai.years-in-business']);
