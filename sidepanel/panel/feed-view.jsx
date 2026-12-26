@@ -2,7 +2,7 @@
 // The page view's single unified tabbed sheet (Model 2):
 // one header (page title or earlier pages, summary line, i key, ? help),
 // one white sheet with three tabs (Needs, Review, All + inline search),
-// #live-root / #report / #past inside, and an integrated footer (Clear page marks + field count).
+// #live-root / #report / #past inside, and an integrated footer with Clear page marks.
 // One part of the panel; sidepanel.js mounts it (mountFeed).
 
 /** @import { PanelState } from '../../types.js' */
@@ -236,7 +236,7 @@ function Feed({ act }) {
           <button type="button" id="unmark" className="link small subtle unmark" hidden={!f.unmark} onClick={() => act?.clearMarks?.()}>
             {FEED.clearMarks}
           </button>
-          {counts ? <span className="feed-total">{FEED.totalFields(counts.all)}</span> : null}
+          {counts && pages.length > 0 && <span className="feed-total">{filledCount} filled</span>}
         </div>
       </div>
     </div>

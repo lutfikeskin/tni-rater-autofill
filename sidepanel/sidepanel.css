@@ -926,8 +926,6 @@ body:has(#dock[data-phase="finished"]:not([hidden]) #dock-locate:not([hidden])) 
 .dock-root:has(> .dock[hidden]) + .problem,
 .dock-root:not(:has(> .dock[data-head-out])):not(:has(> .dock .progress:not([hidden]))):not(:has(> .dock .dock-body > button:not([hidden]))):not(:has(> .dock .dock-body > .dock-alt:not([hidden]))):not(:has(> .dock .dock-text > :not(.sr-only):not([hidden]))) + .problem[hidden] + .problem-said[hidden] + .foot-row,
 .dock-root:not(:has(> .dock[data-head-out])):not(:has(> .dock .progress:not([hidden]))):not(:has(> .dock .dock-body > button:not([hidden]))):not(:has(> .dock .dock-body > .dock-alt:not([hidden]))):not(:has(> .dock .dock-text > :not(.sr-only):not([hidden]))) + .problem { border-top: 0; }
-/* Report a problem as a tab hanging from the white dock above, as the client tools hang from the
-   header: white, covering the line under it, light grey edges on its sides and bottom. */
 .foot-row #report-problem { min-height: 26px; padding: 0 3px; color: var(--brand); font-weight: 500; text-decoration: none; }
 .foot-row #report-problem:hover { color: var(--ink-strong); }
 .recording, .foot-version { font: 400 13px/1.2 var(--font-sans); color: var(--ink-muted); white-space: nowrap; }

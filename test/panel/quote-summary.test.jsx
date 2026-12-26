@@ -115,6 +115,11 @@ test('the sheet: read only, its lists and pages, Save summary and Back ask the p
   expect(q('#summary-sub').textContent).toBe('Acme <Hauling> · 9 answers · 1 open');
   expect([...container.querySelectorAll('.summary-h')].map((h) => h.textContent)).toEqual(['Your overrides (6)', 'AI decisions (2)', 'Marked done without an answer (1)', 'GEICO', 'Progressive', 'GEICO (tab 2)']);
   expect([...container.querySelectorAll('.summary-row')].length).toBe(12);
+  expect(q('.summary-row.open .summary-a').textContent).toBe('Needs your answer');
+  expect(q('.summary-row.open .summary-tag').textContent).toBe('Left for you');
+  expect(q('.summary-row.marked .summary-a').textContent).toBe('Marked done');
+  expect(q('.summary-row.marked .summary-tag')).toBeNull();
+  expect(q('.summary-row.standard .summary-tag').textContent).toBe('TNI standard');
   for (const prefix of ['summary-page-', 'summary-item-', 'summary-overrides-']) {
     const link = q(`#summary-links button[value^="${prefix}"]`);
     fireEvent.click(link);

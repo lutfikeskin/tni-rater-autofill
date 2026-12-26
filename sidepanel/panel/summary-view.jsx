@@ -45,7 +45,7 @@ function Carrier({ carrier, index }) {
               <li id={`summary-item-${index}-${n}-${i}`} key={i} className={`summary-row ${r.source}`}>
                 <span className="summary-q">{r.label}</span>
                 <span className="summary-a">{r.value}</span>
-                <span className={`tag summary-tag ${r.source}`}>{r.sourceSaid}</span>
+                {(!['open', 'marked'].includes(r.source) || r.value !== r.sourceSaid) && <span className={`tag summary-tag ${r.source}`}>{r.sourceSaid}</span>}
                 {r.note ? <span className="summary-note small muted">{r.note}</span> : null}
               </li>
             ))}
@@ -64,11 +64,12 @@ function SummaryJump({ summary }) {
     pages.push({ key: `summary-page-${c}-${p}`, text });
     page.rows.forEach((row, r) => {
       if (['open', 'pending'].includes(row.source)) {
-        const label = `Open ${needs.length + 1}`;
+        const label = `Pending ${needs.length + 1}`;
         needs.push({ key: `summary-item-${c}-${p}-${r}`, text: label, title: `${label} · ${text} · ${row.label}` });
       }
     });
   }));
+  if (needs.length === 1) needs[0].text = 'Pending';
   const edits = summary.overrides.length ? [{ key: 'summary-overrides-title', text: 'Edits' }] : [];
   return <SectionLinks id="summary-links" label="Quote sections" items={[...needs, ...edits, ...pages]} onPick={(id) => {
     const target = document.getElementById(id);

@@ -47,7 +47,7 @@ test('this page\'s unified sheet: title, summary, 3 segment tabs, key, Clear pag
   expect([$(container, 'report').hidden, $(container, 'report').dataset.filter, $(container, 'past').hidden, $(container, 'past-head').hidden]).toEqual([false, 'needs', true, true]);
   expect([$(container, 'key-btn').hidden, $(container, 'key-btn').getAttribute('aria-expanded'), $(container, 'answer-key').hidden]).toEqual([false, 'false', true]);
   expect([$(container, 'unmark').hidden, $(container, 'unmark').textContent, $(container, 'feed-empty').hidden, $(container, 'report-age').hidden]).toEqual([false, 'Clear page marks', true, true]);
-  expect(container.querySelector('.feed-total').textContent).toBe('4 fields total');
+  expect(container.querySelector('.feed-total')).toBeNull();
 
   // The panel's own nodes in the lists stay as the list is drawn again.
   const row = $(container, 'report').appendChild(document.createElement('div'));
@@ -85,6 +85,7 @@ test('an earlier page from the menu is shown in place of this one, said when, wi
   const { container } = render(<Feed act={t.act} />);
   const pages = [{ key: '7|/application||Insured Info', title: 'Insured Info' }, { key: '7|/application||Drivers', title: 'Drivers' }];
   act(() => { state.feed = feed({ title: 'Answers', pages }); });
+  expect(container.querySelector('.feed-total').textContent).toBe('3 filled');
   const menu = $(container, 'page-menu');
   const buttons = [...menu.querySelectorAll('button')];
   const current = () => menu.querySelector('[aria-current]').value;

@@ -234,7 +234,6 @@ export const FEED = {
   filtersLabel: 'Show answers',
   searchLabel: 'Filter answers on this page',
   searchPlaceholder: (n) => `Filter ${n} ${plural(n, 'field')} on this page\u2026`,
-  totalFields: (n) => `${n} ${plural(n, 'field')} total`,
   emptySearch: 'No matching fields on this page.',
   clearMarks: 'Clear page marks',
   tagsTitle: 'Tags:',
