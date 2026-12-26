@@ -25,7 +25,8 @@ Submit is never clicked.
 ## How to get to it (user POV)
 
 - With the AmWINS application in the quote tab, choose **Fill this page**.
-- When the bar says a fact needs you, answer it on the rater page, then fill again.
+- When the bar says a fact needs you, check the driver number in the question. **Show on page** locates the field. Answer it on the rater page, then fill again.
+- Expand **Raters** to switch tabs. Earlier reports are read only. Use **Back to live** to return to the current step.
 - Open the quote summary from the client strip, then **Open in its own window**, then **Back to the side panel**.
 - On Underwriting, the declaration and Submit are the agent's alone.
 

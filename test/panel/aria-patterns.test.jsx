@@ -52,6 +52,7 @@ test('the buttons that open client details, the answer key, the AI key\'s box an
   const details = () => act(() => { state.detailsOpen = !state.detailsOpen; });
   const head = render(<><ClientHead act={quiet({ details })} /><div id="details-view" /></>);
   await checkPattern(head.container.querySelector('#client-card'), 'disclosure');
+  await checkPattern(head.container.querySelector('#file-actions'), 'disclosure');
   cleanup();
   // Checks in both focus mode (open checks > 0) and full-list mode: #details-row stays a disclosure,
   // and neither view-switching link in #steps carries aria-expanded.

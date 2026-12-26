@@ -14,23 +14,24 @@
   <div class="shell">
     <aside class="side">
       <div class="brand"><img src="/logo.png" alt=""><span class="brand-name"><b>Control center</b><span class="mono muted" id="tz"></span></span></div>
-      <nav class="steps" role="tablist" aria-label="Views" aria-orientation="vertical" id="tabs">
-        <button class="step" role="tab" id="tab-overview" data-view="overview" aria-selected="true"><span class="step-label">Overview<kbd>1</kbd></span><span class="step-note" id="note-overview">…</span></button>
-        <button class="step" role="tab" id="tab-sales" data-view="sales" aria-selected="false"><span class="step-label">Sales<kbd>2</kbd></span><span class="step-note" id="note-sales">…</span></button>
-        <button class="step" role="tab" id="tab-lookup" data-view="lookup" aria-selected="false"><span class="step-label">Quote lookup<kbd>3</kbd></span><span class="step-note" id="note-lookup">…</span></button>
-        <button class="step" role="tab" id="tab-analytics" data-view="analytics" aria-selected="false"><span class="step-label">Analytics<kbd>4</kbd></span><span class="step-note" id="note-analytics">…</span></button>
-        <button class="step" role="tab" id="tab-usage" data-view="usage" aria-selected="false"><span class="step-label">Usage<kbd>5</kbd></span><span class="step-note" id="note-usage">…</span></button>
-        <button class="step" role="tab" id="tab-server" data-view="server" aria-selected="false"><span class="step-label">Server &amp; repo<kbd>6</kbd></span><span class="step-note" id="note-server">…</span></button>
-        <button class="step" role="tab" id="tab-actions" data-view="actions" aria-selected="false"><span class="step-label">Actions<kbd>7</kbd></span><span class="step-note" id="note-actions">…</span></button>
+      <label class="mobile-nav">View<select id="mobile-view"></select></label>
+      <nav class="steps" aria-label="Views" id="tabs">
+        <a class="step" href="#overview" id="tab-overview" data-view="overview" aria-current="page"><span class="step-label">Overview<kbd>1</kbd></span><span class="step-note" id="note-overview">…</span></a>
+        <a class="step" href="#sales" id="tab-sales" data-view="sales"><span class="step-label">Sales<kbd>2</kbd></span><span class="step-note" id="note-sales">…</span></a>
+        <a class="step" href="#lookup" id="tab-lookup" data-view="lookup"><span class="step-label">Quote lookup<kbd>3</kbd></span><span class="step-note" id="note-lookup">…</span></a>
+        <a class="step" href="#analytics" id="tab-analytics" data-view="analytics"><span class="step-label">Analytics<kbd>4</kbd></span><span class="step-note" id="note-analytics">…</span></a>
+        <a class="step" href="#usage" id="tab-usage" data-view="usage"><span class="step-label">Usage<kbd>5</kbd></span><span class="step-note" id="note-usage">…</span></a>
+        <a class="step" href="#server" id="tab-server" data-view="server"><span class="step-label">Server &amp; repo<kbd>6</kbd></span><span class="step-note" id="note-server">…</span></a>
+        <a class="step" href="#actions" id="tab-actions" data-view="actions"><span class="step-label">Actions<kbd>7</kbd></span><span class="step-note" id="note-actions">…</span></a>
       </nav>
       <div class="side-foot" id="ctx" aria-live="polite">Loading…</div>
     </aside>
     <div class="page">
       <header class="cc-head">
-        <h1 id="view-title">Overview</h1>
+        <h1 id="view-title" tabindex="-1">Overview</h1>
         <form class="find" id="find" role="search" autocomplete="off">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input id="find-q" class="find-q" spellcheck="false" aria-label="Find a quote" placeholder="Find a quote: drop an intake PDF, or a deal id, session or report ref">
+          <input id="find-q" class="find-q" spellcheck="false" aria-label="Find a quote" placeholder="Find a quote or drop a PDF">
         </form>
         <div class="cc-tools">
           <button class="primary" id="refresh" type="button" title="Read the server, the log and the warehouse again">Refresh</button>
@@ -40,7 +41,7 @@
       <main class="view" id="view" tabindex="-1"></main>
     </div>
   </div>
-  <dialog class="popover-dialog" id="confirm">
+  <dialog class="popover-dialog" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
     <form method="dialog" class="confirm-form">
       <p class="popover-title" id="confirm-title"></p>
       <p class="popover-text" id="confirm-text"></p>

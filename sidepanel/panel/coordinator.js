@@ -1289,7 +1289,7 @@ function pageTabSaid({ portal = false, onRater, filling, fillingIn = 0, error, s
   if (finished && left) return { tone: 'warn', note: `${left} agent action${left === 1 ? '' : 's'}` };
   if (!filled) return { tone: 'active', note: 'Ready to fill' };
   if (finished) return { tone: 'done', note: 'Quote done' };
-  if (report.advanced) return report.halted ? { tone: 'warn', note: 'Continued · filling stopped' } : { tone: 'done', note: 'Continued' };
+  if (report.advanced) return report.halted ? { tone: 'warn', note: 'Continued · filling stopped' } : { tone: 'done', note: report.restored ? 'Previously continued' : 'Continued' };
   if (left) return { tone: report.halted ? 'warn' : 'active', note: `${left} need${left === 1 ? 's' : ''} you` };
   if (report.halted) return { tone: 'warn', note: 'Filling stopped' };
   if (aiPending) return { tone: 'active', note: `${aiPending} AI pick${aiPending === 1 ? '' : 's'} to approve` };

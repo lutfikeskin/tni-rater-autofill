@@ -13,7 +13,12 @@ const r1 = (/** @type {number} */ n) => Math.round(n * 10) / 10;
  * @param {{height?: number}} [opts]
  */
 export function stackedColumns(rows, { height = 120 } = {}) {
-  const max = Math.max(1, ...rows.map((r) => r.parts.reduce((s, p) => s + p.value, 0)));
+  const totals = rows.map((r) => r.parts.reduce((s, p) => s + p.value, 0));
+  const peak = Math.max(0, ...totals);
+  const max = Math.max(1, peak);
+  const series = rows[0]?.parts.map((p) => p.name).join(', ');
+  const label = rows.length ? `${series}. ${rows[0].label} to ${rows.at(-1)?.label}. Highest column ${fmt(peak)}, ${rows[totals.indexOf(peak)].label}.` : 'No observations';
+  const data = rows.map((r) => `<li>${esc(r.label)} · ${r.parts.map((p) => `${esc(p.name)} ${fmt(p.value)}`).join(' · ')}</li>`).join('');
   const w = 100 / Math.max(1, rows.length);
   const bars = rows.map((r, i) => {
     let y = height;
@@ -24,7 +29,7 @@ export function stackedColumns(rows, { height = 120 } = {}) {
       return h > 0 ? `<rect class="c-${p.tone}" x="${r1(i * w + w * 0.14)}" y="${r1(y)}" width="${r1(w * 0.72)}" height="${r1(h)}"><title>${esc(r.label)} · ${esc(p.name)}: ${fmt(p.value)} of ${fmt(total)}</title></rect>` : '';
     }).join('');
   }).join('');
-  return `<svg class="chart" viewBox="0 0 100 ${height}" preserveAspectRatio="none" role="img" aria-label="Stacked columns" data-kind="stack"><line class="c-axis" x1="0" x2="100" y1="${height - 0.5}" y2="${height - 0.5}"/>${bars}</svg>`;
+  return `<svg class="chart" viewBox="0 0 100 ${height}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}" data-kind="stack"><line class="c-axis" x1="0" x2="100" y1="${height - 0.5}" y2="${height - 0.5}"/>${bars}</svg>${data ? `<details class="how chart-data"><summary>Chart values</summary><ul>${data}</ul></details>` : ''}`;
 }
 
 /**

@@ -192,13 +192,17 @@ const split = (t) => {
 /**
  * The page for the last push, or a page saying there is none yet.
  * @param {ReturnType<typeof summarizeSales>|null} s
- * @param {{now?: number}} [opts]
+ * @param {{now?: number, returnWindow?: string, includeTests?: boolean, paused?: boolean}} [opts]
  */
-export function renderSales(s, { now = Date.now() } = {}) {
+export function renderSales(s, { now = Date.now(), returnWindow, includeTests, paused } = {}) {
+  const back = new URLSearchParams();
+  if (returnWindow) back.set('window', returnWindow);
+  if (includeTests) back.set('tests', '1');
+  if (paused) back.set('pause', '1');
   const head = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Rater sales</title><style>${STYLE}</style></head><body><main>`;
-  const top = (/** @type {string} */ sub) => `<header><div><h1>Rater Autofill · sales</h1><p class="sub">${sub}</p></div><a class="pill" href="/dashboard">Back to live usage</a></header>`;
+  const top = (/** @type {string} */ sub) => `<header><div><h1>Rater Autofill · sales</h1><p class="sub">${sub}</p></div><a class="pill" href="/dashboard${back.size ? `?${esc(back.toString())}` : ''}">Back to live usage</a></header>`;
   if (!s) {
     return `${head}${top('No sales pushed yet.')}<div class="card"><p class="empty">Run <code>npm run bitrix</code>, <code>npm run warehouse</code> and <code>npm run push-sales</code> on the maintainer's computer.</p></div></main></body></html>`;
   }

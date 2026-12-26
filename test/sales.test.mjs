@@ -87,8 +87,20 @@ test('the server takes a push with the admin token only, and shows it behind the
       assert.equal(page.status, 200);
       assert.match(String(page.headers.get('content-security-policy')), /default-src 'none'/);
       assert.match(await page.text(), /Sold after the quote/);
-      const usage = await (await fetch(`${base}/dashboard`, { headers: { authorization: `Bearer ${DASH}` } })).text();
-      assert.match(usage, /href="\/dashboard\/sales"/, 'the usage page links to it');
+      const get = async (path) => (await fetch(`${base}${path}`, { headers: { authorization: `Bearer ${DASH}` } })).text();
+      for (const period of ['24h', '7d', '30d']) {
+        for (const flags of ['', '&tests=1', '&tests=1&pause=1']) {
+          const query = `?window=${period}${flags}`;
+          const escaped = query.replaceAll('&', '&amp;');
+          const usage = await get(`/dashboard${query}`);
+          assert.ok(usage.includes(`href="/dashboard/sales${escaped}"`));
+          assert.equal(usage.includes('http-equiv="refresh"'), !flags.includes('pause'));
+          assert.match(usage, /href="#problems"/);
+          assert.match(usage, /href="#unfamiliar"/);
+          assert.ok((await get(`/dashboard/sales${query}`)).includes(`href="/dashboard${escaped}"`));
+        }
+      }
+      assert.match(await get('/dashboard/sales?window=constructor&tests=other'), /href="\/dashboard"/);
     });
     await withServer({ dataDir, adminToken: ADMIN }, async (base) => {
       assert.equal((await fetch(`${base}/dashboard/sales`, { headers: { authorization: `Bearer ${DASH}` } })).status, 404, 'off with the dashboard');

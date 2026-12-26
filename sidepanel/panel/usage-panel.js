@@ -34,7 +34,7 @@ async function renderUsage() {
       error: `Upload failed at ${when}: ${up.message}. Saved here and retried every minute.`,
       // The store copy has no Advanced, so no Export log to point to (PR #534 review).
       off: locked ? 'No server set, so the log stays on this computer. Tell TNI.' : 'No server set. Use Export log to hand it in.',
-      idle: serverUrl ? `Uploads to ${serverUrl} every minute.` : '',
+      idle: serverUrl ? (locked ? 'TNI usage server configured. Uploads every minute.' : `Uploads to ${serverUrl} every minute.`) : '',
     }[up.state] ?? '') + (managed && up.state !== 'off' ? ' Your organization set this server.' : ''),
     uploadTone: up.state === 'ok' ? 'ok' : up.state === 'error' || up.state === 'off' ? 'warn' : '',
     // The store copy's server and token are TNI's or the policy's, not the agent's (SRV-16).
@@ -64,7 +64,7 @@ function setupItems({ agent, ai, upState, locked = false }) {
       todo: `add the ${PROVIDERS[ai.provider]?.keyLabel ?? 'AI key'}`, focus: 'ai-on' },
     locked
       ? { id: 'server', label: upState !== 'off' ? 'TNI usage server configured' : "No usage server is set, so TNI doesn't get your runs: tell TNI", done: upState !== 'off', todo: 'tell TNI no usage server is set', focus: null }
-      : { id: 'server', label: 'Set the usage server, so TNI gets your runs', done: upState !== 'off', todo: 'set the usage server (Advanced)', focus: 'server-url' },
+      : { id: 'server', label: upState !== 'off' ? 'Usage server configured' : 'Set the usage server, so TNI gets your runs', done: upState !== 'off', todo: 'set the usage server (Advanced)', focus: 'server-url' },
   ];
 }
 

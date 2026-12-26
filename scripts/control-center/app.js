@@ -48,8 +48,8 @@ async function api(/** @type {string} */ path, /** @type {RequestInit} */ init =
 
 // ——— pieces ———
 
-const card = (/** @type {{title: string, body: string, span?: number, tone?: string, aside?: string, read?: string, sql?: string, flush?: boolean}} */ c) => `
-  <section class="card span-${c.span ?? 6}${c.flush ? ' flush' : ''}"${c.tone ? ` data-tone="${c.tone}"` : ''}>
+const card = (/** @type {{title: string, body: string, key?: string, span?: number, tone?: string, aside?: string, read?: string, sql?: string, flush?: boolean}} */ c) => `
+  <section${c.key ? ` id="report-${esc(c.key)}"` : ''} class="card span-${c.span ?? 6}${c.flush ? ' flush' : ''}"${c.tone ? ` data-tone="${c.tone}"` : ''}>
     <div class="card-head"><h2>${esc(c.title)}</h2>${c.aside ?? ''}</div>
     ${c.body}
     ${c.read || c.sql ? `<details class="how"><summary>How to read it${c.sql ? ' · SQL' : ''}</summary>${c.read ? `<p class="read">${esc(c.read)}</p>` : ''}${c.sql ? `<pre>${esc(c.sql.replace(/^ {4}/gm, ''))}</pre>` : ''}</details>` : ''}
@@ -71,7 +71,8 @@ function table(/** @type {any[]} */ rows, /** @type {[string, string, any?][]} *
       return `<td class="label" title="${esc(v)}">${esc(v ?? '–')}</td>`;
     }).join('')}</tr>`;
   }).join('');
-  return `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const small = rows.some((r) => typeof r[nKey] === 'number' && r[nKey] < MIN_N);
+  return `<div class="table-wrap"><table>${small ? `<caption class="fine">Samples under ${MIN_N} are too small for reliable comparisons.</caption>` : ''}<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 const barTd = (/** @type {string} */ svg) => `<td class="bar-cell">${svg}</td>`;
 const legend = (/** @type {[string, string][]} */ items) => `<div class="legend">${items.map(([tone, name]) => `<span><i class="${tone}"></i>${esc(name)}</span>`).join('')}</div>`;
@@ -80,8 +81,8 @@ const rowsOf = (/** @type {string} */ name) => A(name)?.rows ?? [];
 function analyticCard(/** @type {string} */ name, /** @type {string} */ body, /** @type {number} */ span = 6, /** @type {string} */ aside = '') {
   const a = A(name);
   if (!a) return '';
-  if (a.error) return card({ title: a.title, span, tone: 'warn', body: `<p class="read">This query failed: ${esc(a.error)}</p>`, sql: undefined });
-  return card({ title: a.title, span, body, aside, read: a.read, sql: snap.analytics.sqls?.[name] });
+  if (a.error) return card({ key: name, title: a.title, span, tone: 'warn', body: `<p class="read">This query failed: ${esc(a.error)}</p>`, sql: undefined });
+  return card({ key: name, title: a.title, span, body, aside, read: a.read, sql: snap.analytics.sqls?.[name] });
 }
 
 // ——— views ———
@@ -115,7 +116,7 @@ function overview() {
       ] })), { height: 120 }).replace('class="chart"', 'class="chart tall"')}
       <div class="axis-labels"><span>${esc(lastWeeks[0]?.week ?? '')}</span><span>last ${lastWeeks.length} weeks</span><span>${esc(lastWeeks.at(-1)?.week ?? '')}</span></div>
       ${legend([['good', 'Done somewhere'], ['bad', 'Declined'], ['muted', 'Neither']])}` : '<p class="empty">No warehouse yet.</p>',
-      read: 'From the warehouse: a quote both done on one carrier and declined on another counts in both, so a column can top its quotes by a little. Hover a column for its numbers.' })}
+      read: 'From the warehouse: a quote both done on one carrier and declined on another counts in both, so a column can top its quotes by a little. Open Chart values for weekly counts.' })}
     ${analyticCard('funnel', funnelBody(), 12)}
   </div>`;
 }
@@ -125,7 +126,7 @@ const kpiCard = (/** @type {string} */ label, /** @type {string} */ value, /** @
   <section class="card span-3 kpi"${tone ? ` data-tone="${tone}"` : ''}><span class="kpi-label">${esc(label)}</span><span class="kpi-value">${esc(value)}</span><span class="kpi-sub">${esc(sub)}</span></section>`;
 
 /** Where a finding's area is looked into. */
-const AREA_VIEW = /** @type {Record<string, string>} */ ({ usage: 'usage', builds: 'usage', server: 'server', sales: 'sales' });
+const AREA_VIEW = /** @type {Record<string, string>} */ ({ usage: 'usage', data: 'actions', server: 'server', sales: 'sales' });
 
 /** The findings, one line each, most urgent first, with the view to look into. */
 function findingsBody(/** @type {any[]} */ f) {
@@ -134,7 +135,10 @@ function findingsBody(/** @type {any[]} */ f) {
   const sorted = [...f].sort((x, y) => (order[x.level] ?? 3) - (order[y.level] ?? 3));
   return `<div class="findings">${sorted.map((x) => {
     const to = AREA_VIEW[x.area] ?? 'analytics';
-    return `<div class="finding" data-level="${esc(x.level)}"><span class="ico" aria-hidden="true">${ico[x.level] ?? 'i'}</span><span class="text">${esc(x.text)}</span><span class="area">${esc(String(x.area ?? '').replace(/^./, (c) => c.toUpperCase()))}</span><button class="tinted small" type="button" data-view="${to}">See ${esc(LABELS[to].toLowerCase())}</button></div>`;
+    const report = x.report ?? ({ rules: 'ruleSources', agents: 'agents', quotes: 'weekly', builds: 'versions', premiums: 'headToHead', sales: 'sales', data: 'warehouse' })[/** @type {string} */ (x.area)];
+    const title = report && A(report)?.title;
+    const label = report === 'warehouse' ? 'Review rebuild' : `See ${title ?? LABELS[to].toLowerCase()}`;
+    return `<div class="finding" data-level="${esc(x.level)}"><span class="ico" aria-hidden="true">${ico[x.level] ?? 'i'}</span><span class="text">${esc(x.text)}</span><span class="area">${esc(String(x.area ?? '').replace(/^./, (c) => c.toUpperCase()))}</span><button class="tinted small" type="button" data-view="${to}" data-report="${esc(report)}">${esc(label)}</button></div>`;
   }).join('')}</div>`;
 }
 
@@ -218,6 +222,7 @@ function analytics() {
   const h = rowsOf('headToHead')[0];
   const ver = [...rowsOf('versions')].filter((/** @type {any} */ r) => r.n >= MIN_N).reverse();
   return `<div class="grid">
+    ${analyticCard('funnel', funnelBody(), 12)}
     ${analyticCard('weekly', `${scaleNote(Math.max(0, ...rowsOf('weekly').map((/** @type {any} */ r) => r.quotes ?? 0)), 'quotes in the busiest week')}${stackedColumns(rowsOf('weekly').map((/** @type {any} */ r) => ({ label: `Week of ${r.week}`, parts: [
       { name: 'done on a carrier', value: r.done_somewhere, tone: 'good' },
       { name: 'declined', value: r.declined_somewhere, tone: 'bad' },
@@ -328,6 +333,7 @@ async function runLookup(/** @type {string} */ q, /** @type {string|null} */ fil
     if (first) return openQuote(first.session);
   } catch (e) { look.error = /** @type {Error} */ (e).message; look.busy = null; }
   drawLookup();
+  if (view === 'lookup') landOn($('#look-out h2'));
 }
 
 async function openQuote(/** @type {string} */ session) {
@@ -342,13 +348,14 @@ async function openQuote(/** @type {string} */ session) {
   if (look.session !== session) return;
   Object.assign(look, { record, error, busy: null });
   drawLookup();
-  document.getElementById('record')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (view === 'lookup') landOn($('#record h2') ?? $('#record'));
 }
 
 function drawLookup() {
   if (view !== 'lookup') return;
   const box = document.getElementById('look-out');
   if (box) box.innerHTML = lookupOut(); else $('#view').innerHTML = lookupView();
+  prepare($('#view'));
 }
 
 const short = (/** @type {string|null|undefined} */ id) => (id ? `${id.slice(0, 12)}…` : '–');
@@ -360,14 +367,15 @@ function lookupView() {
   return `<div class="grid">
     ${card({ span: 12, title: 'Find a quote\'s records', body: `
       <form class="lookup" id="look-form" autocomplete="off">
-        <label class="drop" id="drop" for="look-file">
+        <div class="drop" id="drop">
           <input type="file" id="look-file" accept="application/pdf,.pdf" hidden>
           <span class="drop-title">Drop the intake PDF here</span>
-          <span class="fine">or click to choose it. It is hashed on this page (SHA-256), and only the hash is looked up: the file goes nowhere.</span>
-        </label>
+          <button class="tinted" type="button" id="choose-pdf">Choose a PDF</button>
+          <span class="fine">Only the SHA-256 hash is looked up. The file stays on this computer.</span>
+        </div>
         <div class="lookup-or">
           <label class="fine" for="look-q">or paste an intake SHA-256, a Bitrix deal id, a session or fill run id, or a problem report's reference (8 characters, as the agent saw it)</label>
-          <div class="lookup-row"><input id="look-q" class="mono" spellcheck="false" placeholder="a deal id, a session id, or a report like 1A2B3C4D" value="${esc(look.file ? '' : look.q)}"><button class="tinted" type="submit">Look up</button></div>
+          <div class="lookup-row"><input id="look-q" class="mono" spellcheck="false" placeholder="Deal ID, session or report reference" value="${esc(look.file ? '' : look.q)}"><button class="tinted" type="submit">Look up</button></div>
         </div>
       </form>`,
       read: 'The warehouse joins a quote to its intake by the PDF\'s SHA-256, the same byte for byte: a PDF saved again (printed, re-exported) has another hash and won\'t match, so try the deal id. Quotes newer than the warehouse\'s build are not in it yet: Refresh everything (Actions) first.' })}
@@ -416,7 +424,10 @@ function recordView() {
   if (!d) return '';
   const q = d.quote ?? {};
   const p = d.profile?.profile ?? {};
-  const counts = { changed: d.answers.filter((/** @type {any} */ a) => a.corrected).length, left: d.answers.filter((/** @type {any} */ a) => a.leftToAgent).length };
+  const counts = /** @type {Record<string, number>} */ ({ all: d.answers.length,
+    agent: d.answers.filter((/** @type {any} */ a) => a.by === 'agent').length,
+    autofill: d.answers.filter((/** @type {any} */ a) => a.by === 'autofill').length,
+    changed: d.answers.filter((/** @type {any} */ a) => a.corrected).length, left: d.answers.filter((/** @type {any} */ a) => a.leftToAgent).length });
   const shown = d.answers.filter((/** @type {any} */ a) => look.filter === 'all' || (look.filter === 'changed' && a.corrected) || (look.filter === 'left' && a.leftToAgent)
     || (look.filter === 'autofill' && a.by === 'autofill') || (look.filter === 'agent' && a.by === 'agent'));
   const sale = d.sales?.[0];
@@ -446,7 +457,7 @@ function recordView() {
       </div>
       ${d.profile?.prior?.length ? `<h3>Prior insurance</h3>${table(d.profile.prior, [['type', 'Type'], ['insurer', 'Insurer'], ['policy_limit', 'Limit'], ['expires', 'Expires']], { nKey: '_' })}` : ''}
       ${d.profile?.profile_source ? '' : '<p class="fine">This quote predates the intake profile: only the summary logged on load.</p>'}` })}
-    ${card({ span: 12, title: 'What was filled', aside: `<div class="seg" role="group" aria-label="Show">${FILTERS.map(([k, label]) => `<button class="${look.filter === k ? 'on' : ''}" data-filter="${k}">${esc(label)}${k === 'changed' ? ` · ${counts.changed}` : k === 'left' ? ` · ${counts.left}` : ''}</button>`).join('')}</div>`, body: shown.length ? `<div class="table-wrap"><table class="answers"><thead><tr><th>Carrier</th><th>Page</th><th>Question</th><th>Autofill put</th><th>Final answer</th><th>By</th><th>Rule</th><th>Note</th></tr></thead><tbody>
+    ${card({ span: 12, title: 'What was filled', aside: `<div class="seg" role="group" aria-label="Show">${FILTERS.map(([k, label]) => `<button class="${look.filter === k ? 'on' : ''}" data-filter="${k}" aria-pressed="${look.filter === k}">${esc(label)} · ${n0(counts[k])}</button>`).join('')}</div>`, body: shown.length ? `<div class="table-wrap"><table class="answers"><thead><tr><th>Carrier</th><th>Page</th><th>Question</th><th>Autofill put</th><th>Final answer</th><th>By</th><th>Rule</th><th>Note</th></tr></thead><tbody>
       ${shown.map((/** @type {any} */ a) => `<tr class="${a.corrected ? 'row-changed' : a.leftToAgent ? 'row-left' : ''}"><td>${esc(carrier(a.carrier))}</td><td class="label" title="${esc(a.page)}">${esc(a.step ?? a.page ?? '–')}</td><td class="label" title="${esc(a.label)}">${esc(a.label ?? '–')}</td>
         ${a.by === 'autofill' || a.corrected ? valueTd(a, 'filled') : '<td class="fine">–</td>'}${valueTd(a, 'value')}
         <td><span class="tag ${a.by === 'autofill' ? 'blue' : a.by === 'agent' ? 'warn' : ''}">${esc(a.by ?? 'not seen')}</span></td><td>${esc(a.rule ?? '–')}</td>
@@ -496,6 +507,11 @@ function server() {
   const lf = snap.liveFacts;
   const live = snap.live;
   const gh = snap.github;
+  if (snap.offline && !lf && !gh?.ok) {
+    return `<div class="grid">${card({ span: 12, title: 'Offline', body: `
+      <p class="read">Server health, capacity and GitHub activity are unavailable. Usage and analytics use the last local files.</p>
+      <p class="fine">${snap.ops?.log?.pulledAt ? `Usage pulled ${esc(when(snap.ops.log.pulledAt))}` : 'No usage pull time available'} · ${rowsOf('overview')[0]?.built_at ? `Warehouse built ${esc(when(rowsOf('overview')[0].built_at))}` : 'No warehouse build time available'}</p>` })}</div>`;
+  }
   const hist = snap.liveHistory ?? [];
   const luna = lf?.luna;
   return `<div class="grid">
@@ -538,8 +554,8 @@ function actions() {
   return `<div class="grid">
     ${groups.map(([reach, title, note]) => card({ span: 4, title, aside: `<span class="fine">${esc(note)}</span>`, tone: reach === 'remote' ? 'warn' : undefined, body: `<div class="actions-list" data-reach="${reach}">${snap.actions.filter((/** @type {any} */ a) => a.reach === reach).map((/** @type {any} */ a) => `
       <div class="action"><span class="action-title">${esc(a.label)}</span><span class="action-does">${esc(a.does)}</span>
-      <button class="${reach === 'remote' ? 'danger-ghost' : reach === 'local' ? 'tinted' : 'ghost'}" data-run="${esc(a.id)}" data-confirm="${esc(a.confirm ?? '')}" data-label="${esc(a.label)}" data-does="${esc(a.does)}" ${running ? 'disabled' : ''}>${a.confirm ? 'Run…' : 'Run'}</button></div>`).join('')}</div>` })).join('')}
-    ${card({ span: 8, title: shown ? `${shown.label} · ${shown.status}` : 'Output', aside: running ? '<button class="ghost" data-stop="1">Stop</button>' : '', tone: shown?.status === 'failed' ? 'bad' : shown?.status === 'ok' ? 'good' : undefined, body: shown ? `${progressHtml(shown)}<pre class="console" id="console">${consoleHtml(shown.tail)}</pre><p class="fine">Started ${esc(ago(shown.startedAt))}${shown.endedAt ? ` · ended ${esc(ago(shown.endedAt))}` : ''}${shown.code !== null ? ` · exit ${shown.code}` : ''}</p>` : '<p class="empty">Nothing run yet. One action runs at a time.</p>' })}
+      <button class="${reach === 'remote' ? 'danger-ghost' : reach === 'local' ? 'tinted' : 'ghost'}" aria-label="Run ${esc(a.label)}. ${esc(a.does)}" data-run="${esc(a.id)}" data-confirm="${esc(a.confirm ?? '')}" data-label="${esc(a.label)}" data-does="${esc(a.does)}" ${running ? 'disabled' : ''}>${a.confirm ? 'Run…' : 'Run'}</button></div>`).join('')}</div>` })).join('')}
+    ${card({ span: 8, title: shown ? `${shown.label} · ${shown.status}` : 'Output', aside: running ? '<button class="ghost" data-stop="1">Stop</button>' : '', tone: shown?.status === 'failed' ? 'bad' : shown?.status === 'ok' ? 'good' : undefined, body: shown ? `${progressHtml(shown)}<pre class="console" id="console" data-run-id="${esc(shown.id)}">${consoleHtml(shown.tail)}</pre><p class="fine">Started ${esc(ago(shown.startedAt))}${shown.endedAt ? ` · ended ${esc(ago(shown.endedAt))}` : ''}${shown.code !== null ? ` · exit ${shown.code}` : ''}</p>` : '<p class="empty">Nothing run yet. One action runs at a time.</p>' })}
     ${card({ span: 4, title: 'Runs', body: runs.length ? `<div class="runs">${runs.map((/** @type {any} */ r) => `<button class="run" data-show="${esc(r.id)}"><span class="tag ${r.status === 'ok' ? 'good' : r.status === 'failed' ? 'bad' : r.status === 'running' ? 'warn' : ''}">${esc(r.status)}</span><span>${esc(r.label)}</span><span class="fine">${esc(ago(r.startedAt))}</span></button>`).join('')}</div>` : '<p class="empty">No runs since this server started.</p>' })}
   </div>`;
 }
@@ -595,7 +611,8 @@ function head() {
   const ov = rowsOf('overview')[0];
   parts.push(`<span>${ov?.built_at ? `Warehouse built ${esc(ago(ov.built_at))}` : 'No warehouse'}</span>`);
   if (ov?.bitrix_pulled_at) parts.push(`<span>Bitrix pulled ${esc(ago(ov.bitrix_pulled_at))}</span>`);
-  $('#ctx').innerHTML = parts.join('');
+  const context = parts.join('');
+  if ($('#ctx').innerHTML !== context) $('#ctx').innerHTML = context;
   $('#tz').textContent = snap.timeZone;
   const running = (snap.runs ?? []).find((/** @type {any} */ r) => r.status === 'running');
   $('#rule').classList.toggle('busy', !!running);
@@ -619,24 +636,128 @@ const actionsNote = (/** @type {any} */ r) => (r ? `${r.label}${r.steps > 1 ? ` 
 const VIEWS = /** @type {Record<string, () => string>} */ ({ overview, sales, lookup: lookupView, analytics, usage, server, actions });
 const LABELS = /** @type {Record<string, string>} */ ({ overview: 'Overview', sales: 'Sales', lookup: 'Quote lookup', analytics: 'Analytics', usage: 'Usage', server: 'Server & repo', actions: 'Actions' });
 const KEYS = /** @type {Record<string, string>} */ ({ 1: 'overview', 2: 'sales', 3: 'lookup', 4: 'analytics', 5: 'usage', 6: 'server', 7: 'actions' });
+const picker = /** @type {HTMLSelectElement} */ ($('#mobile-view'));
+for (const [key, name] of Object.entries(KEYS)) picker.add(new Option(`${key} · ${LABELS[name]}`, name));
+picker.addEventListener('change', () => navigate(picker.value));
+
+function landOn(/** @type {HTMLElement|null} */ target) {
+  if (!target) return;
+  if (!target.matches('button')) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  window.scrollBy(0, target.getBoundingClientRect().top - $('.cc-head').offsetHeight - 16);
+}
+
+function prepare(/** @type {ParentNode} */ root) {
+  for (const card of root.querySelectorAll('.card')) {
+    const heading = card.querySelector('h2');
+    const title = heading?.textContent ?? card.querySelector('.kpi-label')?.textContent ?? '';
+    heading?.setAttribute('tabindex', '-1');
+    card.setAttribute('data-card', card.id || title);
+    for (const wrap of card.querySelectorAll('.table-wrap')) {
+      wrap.setAttribute('role', 'region');
+      wrap.setAttribute('aria-label', title);
+      wrap.setAttribute('tabindex', '0');
+    }
+  }
+}
+
+function following(/** @type {HTMLElement} */ el) {
+  return el.scrollHeight - el.clientHeight - el.scrollTop <= 4;
+}
+
+// Keys stay in memory. The URL and browser history never contain a lookup, file name or client data.
+function controlKey(/** @type {Element} */ el) {
+  return [el.closest('.card')?.getAttribute('data-card'), el.id, el.getAttribute('data-filter'),
+    el.getAttribute('data-run'), el.getAttribute('data-show'), el.getAttribute('data-quote'),
+    el.getAttribute('data-report'), el.tagName === 'SUMMARY' ? el.textContent : el.className].join('|');
+}
+const controls = 'summary, button, input, .table-wrap, h2';
+let lastFocus = '';
+$('#view').addEventListener('focusin', (e) => { lastFocus = controlKey(/** @type {Element} */ (e.target)); });
+function position() {
+  return { y: window.scrollY, focus: lastFocus, filter: look.filter,
+    open: [...document.querySelectorAll('#view details[open] summary')].map(controlKey) };
+}
+const positions = new Map();
+let entry = 0;
+let serial = 0;
 let drawn = '';
-/** Draws the view. A live update (not `fresh`) leaves the Lookup view as it is: its result is the reader's, not the snapshot's. */
-function render(fresh = false) {
+history.scrollRestoration = 'manual';
+history.replaceState({ entry }, '');
+window.addEventListener('popstate', (event) => {
+  positions.set(entry, position());
+  entry = event.state?.entry ?? ++serial;
+  view = location.hash.slice(1);
+  render(true);
+});
+
+function navigate(/** @type {string} */ next, report = '') {
+  if (next !== view) {
+    positions.set(entry, position());
+    entry = ++serial;
+    view = next;
+    history.pushState({ entry }, '', `#${view}`);
+  } else positions.delete(entry);
+  render(true);
+  if (report === 'warehouse') landOn($('[data-run="warehouse"]'));
+  else if (report) landOn($(`#report-${CSS.escape(report)} h2`));
+}
+
+function render(route = false) {
   if (!snap) return;
   head();
-  if (!VIEWS[view]) view = 'overview';
-  for (const tab of document.querySelectorAll('.step')) tab.setAttribute('aria-selected', String(/** @type {HTMLElement} */ (tab).dataset.view === view));
-  $('#view-title').textContent = LABELS[view];
-  document.title = `${LABELS[view]} · TNI Control Center`;
-  if (view === 'lookup' && drawn === 'lookup' && !fresh) return;
-  drawn = view;
-  const scroll = window.scrollY;
-  const open = [...document.querySelectorAll('details.how[open]')].map((d) => d.closest('.card')?.querySelector('h2')?.textContent);
-  $('#view').innerHTML = VIEWS[view]();
-  for (const d of document.querySelectorAll('details.how')) if (open.includes(d.closest('.card')?.querySelector('h2')?.textContent)) d.setAttribute('open', '');
-  window.scrollTo(0, scroll);
+  if (!Object.hasOwn(VIEWS, view)) view = 'overview';
+  for (const link of document.querySelectorAll('.step')) {
+    if (link.getAttribute('data-view') === view) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  picker.value = view;
+  const fresh = route || view !== drawn;
+  if (fresh) {
+    $('#view-title').textContent = LABELS[view];
+    document.title = `${LABELS[view]} · TNI Control Center`;
+  } else if (view === 'lookup') return;
+  const restore = fresh ? positions.get(entry) : position();
+  if (restore && fresh && view === 'lookup') look.filter = restore.filter;
+  const main = $('#view');
+  const active = document.activeElement;
+  const hadFocus = main.contains(active);
   const con = document.getElementById('console');
-  if (con) con.scrollTop = con.scrollHeight;
+  const top = con && !following(con) ? con.scrollTop : null;
+  const fragment = document.createElement('template');
+  fragment.innerHTML = VIEWS[view]();
+  prepare(fragment.content);
+  for (const summary of fragment.content.querySelectorAll('details summary')) {
+    if (restore?.open.includes(controlKey(summary))) summary.parentElement?.setAttribute('open', '');
+  }
+  const grid = main.firstElementChild;
+  const next = fragment.content.firstElementChild;
+  if (fresh || !grid || !next) main.replaceChildren(fragment.content);
+  else {
+    // Keep unchanged cards mounted through live updates, including open disclosures and selections.
+    const previous = new Map([...grid.children].map((el) => [el.getAttribute('data-card'), el]));
+    const cards = [...next.children];
+    for (const [i, card] of cards.entries()) {
+      const old = previous.get(card.getAttribute('data-card'));
+      const item = old?.isEqualNode(card) ? old : card;
+      if (grid.children[i] !== item) grid.insertBefore(item, grid.children[i] ?? null);
+      if (old && old !== item) old.remove();
+      if (old && item !== old) {
+        const wraps = old.querySelectorAll('.table-wrap');
+        item.querySelectorAll('.table-wrap').forEach((w, j) => { w.scrollLeft = wraps[j]?.scrollLeft ?? 0; });
+      }
+    }
+    while (grid.children.length > cards.length) grid.lastElementChild?.remove();
+  }
+  drawn = view;
+  if (fresh || (hadFocus && !active?.isConnected)) {
+    lastFocus = '';
+    const focus = [...main.querySelectorAll(controls)].find((el) => controlKey(el) === restore?.focus);
+    (/** @type {HTMLElement|undefined} */ (focus) ?? $('#view-title')).focus({ preventScroll: true });
+  }
+  window.scrollTo(0, restore?.y ?? 0);
+  const output = document.getElementById('console');
+  if (output) output.scrollTop = output.dataset.runId === con?.dataset.runId && top !== null ? top : output.scrollHeight;
 }
 
 let pending = 0;
@@ -652,12 +773,23 @@ async function load() {
 const soon = () => { clearTimeout(pending); pending = window.setTimeout(load, 400); };
 
 document.addEventListener('click', async (ev) => {
-  const el = /** @type {HTMLElement|null} */ ((/** @type {HTMLElement} */ (ev.target)).closest('[data-view],[data-run],[data-stop],[data-show],[data-lookup],[data-quote],[data-filter],#refresh'));
+  const el = /** @type {HTMLElement|null} */ ((/** @type {HTMLElement} */ (ev.target)).closest('[data-view],[data-run],[data-stop],[data-show],[data-lookup],[data-quote],[data-filter],#choose-pdf,#refresh'));
   if (!el) return;
-  if (el.dataset.view) { view = el.dataset.view; history.replaceState(null, '', `#${view}`); render(true); $('#view').focus({ preventScroll: true }); return; }
+  if (el.dataset.view) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+    ev.preventDefault();
+    navigate(el.dataset.view, el.dataset.report);
+    return;
+  }
+  if (el.id === 'choose-pdf') { $('#look-file').click(); return; }
   if (el.dataset.lookup) { showLookup(); runLookup(el.dataset.lookup); return; }
   if (el.dataset.quote) { openQuote(el.dataset.quote); return; }
-  if (el.dataset.filter) { look.filter = el.dataset.filter; drawLookup(); return; }
+  if (el.dataset.filter) {
+    look.filter = el.dataset.filter;
+    drawLookup();
+    $(`[data-filter="${CSS.escape(look.filter)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   if (el.id === 'refresh') { el.setAttribute('disabled', ''); try { await api('/api/refresh', { method: 'POST' }); await load(); } finally { el.removeAttribute('disabled'); } return; }
   if (el.dataset.show) { shownRun = el.dataset.show; const run = await api(`/api/runs/${encodeURIComponent(shownRun)}`); const i = snap.runs.findIndex((/** @type {any} */ r) => r.id === run.id); if (i >= 0) snap.runs[i].tail = run.lines; render(); return; }
   if (el.dataset.stop) { await api('/api/stop', { method: 'POST' }); return; }
@@ -687,6 +819,7 @@ function ask(/** @type {string} */ label, /** @type {string} */ does, /** @type 
   input.value = '';
   go.disabled = true;
   input.oninput = () => { go.disabled = input.value.trim() !== word; };
+  dlg.returnValue = '';
   dlg.showModal();
   input.focus();
   return new Promise((resolve) => {
@@ -695,8 +828,9 @@ function ask(/** @type {string} */ label, /** @type {string} */ does, /** @type 
 }
 
 document.addEventListener('keydown', (ev) => {
-  if (ev.target instanceof HTMLInputElement || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-  if (KEYS[ev.key]) { view = KEYS[ev.key]; history.replaceState(null, '', `#${view}`); render(true); }
+  if (ev.metaKey || ev.ctrlKey || ev.altKey || $('#confirm').hasAttribute('open')) return;
+  if (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (Object.hasOwn(KEYS, ev.key)) navigate(KEYS[ev.key]);
 });
 
 // The lookup's form: a pasted id, or a PDF chosen or dropped (hashed here; only the hash is sent).
@@ -712,11 +846,7 @@ document.addEventListener('submit', (ev) => {
 });
 /** Switches to the Lookup view, from the header's finder or a Records button. */
 function showLookup() {
-  if (view === 'lookup') return;
-  view = 'lookup';
-  history.replaceState(null, '', '#lookup');
-  render(true);
-  window.scrollTo(0, 0);
+  if (view !== 'lookup') navigate('lookup');
 }
 async function lookFile(/** @type {File|undefined} */ file) {
   if (!file) return;
@@ -759,8 +889,9 @@ stream.addEventListener('run', (ev) => {
     if (run.tail.length > 400) run.tail.shift();
     const con = document.getElementById('console');
     if (con && view === 'actions' && (shownRun ?? snap.runs[0]?.id) === e.id) {
+      const follow = following(con);
       con.innerHTML = consoleHtml(run.tail);
-      con.scrollTop = con.scrollHeight;
+      if (follow) con.scrollTop = con.scrollHeight;
     }
   }
 });

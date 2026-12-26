@@ -173,7 +173,7 @@ export function createScreen(io) {
     paint(frame, r, k.bgFill);
     let x = r.x + 1;
     x = text(frame, x, r.y, '◆ TNI', k.onBg.brandBold) + 1;
-    x = text(frame, x, r.y, 'CONTROL CENTER', k.onBg.strong) + 3;
+    if (r.columns >= 112) x = text(frame, x, r.y, 'CONTROL CENTER', k.onBg.strong) + 3;
     VIEWS.forEach((v, i) => {
       const label = ` ${i + 1} ${TITLES[v]} `;
       x = text(frame, x, r.y, label, state.view === v ? k.tabOn : k.tabOff) + 1;
@@ -184,7 +184,10 @@ export function createScreen(io) {
     const breathe = Math.floor(now() / 1000) % 2 === 0;
     const clock = new Intl.DateTimeFormat('en-US', { timeZone: s?.timeZone ?? 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }).format(now());
     const status = s?.offline ? 'offline' : !live ? 'reading…' : ok ? `server up ${dur(s.liveFacts?.uptimeS ?? 0)}` : live.status === 'ok' ? 'server differs: redeploy' : `server ${live.status}`;
-    const right = `${status}  ${clock} ${(s?.timeZone ?? '').split('/').pop()?.replace('_', ' ')}`;
+    const space = r.x + r.columns - x - 3;
+    const zone = (s?.timeZone ?? '').split('/').pop()?.replaceAll('_', ' ');
+    const right = [`${status}  ${clock} ${zone}`, `${status}  ${clock}`, status]
+      .find((label) => label.length <= space) ?? (ok ? 'up' : live?.status === 'ok' ? 'differs' : 'check server');
     const rx = r.x + r.columns - right.length - 3;
     text(frame, rx, r.y, breathe || !ok ? '●' : '○', ok ? k.onBg.good : s?.offline ? k.onBg.muted : k.onBg.bad);
     text(frame, rx + 2, r.y, right, k.onBg.muted);

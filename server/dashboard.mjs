@@ -471,11 +471,12 @@ footer{margin-top:36px;color:var(--muted);font-size:12px}
 
 /** The page for summarize()'s result. */
 export function renderDashboard(s, { refreshSeconds = 60 } = {}) {
-  const link = (over) => `?${new URLSearchParams({ window: over.window ?? s.window, ...((over.includeTests ?? s.includeTests) ? { tests: '1' } : {}) })}`;
+  const paused = !refreshSeconds;
+  const link = (over) => `?${new URLSearchParams({ window: over.window ?? s.window, ...((over.includeTests ?? s.includeTests) ? { tests: '1' } : {}), ...((over.paused ?? paused) ? { pause: '1' } : {}) })}`;
   const t = s.totals.find((x) => x.window === s.window) ?? s.totals[0];
   const others = (k) => `<div class="windows">${s.totals.map((x) => `<span${x.window === s.window ? ' class="cur"' : ''}>${esc(x.window)} <b>${fmt(x[k])}</b></span>`).join('')}</div>`;
   const when = (iso) => ago(iso, s.now);
-  const tile = ([k, label, help], cls = '') => `<div class="tile${t[k] && cls ? ` ${cls}` : ''}"><div class="label">${t[k] && cls ? '<span class="icon" aria-hidden="true">!</span> ' : ''}${label}</div><div class="value">${fmt(t[k])}</div><p class="help">${help}</p>${others(k)}</div>`;
+  const tile = ([k, label, help], cls = '') => `<div class="tile${t[k] && cls ? ` ${cls}` : ''}"><div class="label">${t[k] && cls ? '<span class="icon" aria-hidden="true">!</span> ' : ''}${cls ? `<a href="#${k}">${label}</a>` : label}</div><div class="value">${fmt(t[k])}</div><p class="help">${help}</p>${others(k)}</div>`;
   const testNote = s.includeTests
     ? 'Test runs are <b>included</b> and marked <span class="tag warn">test</span>.'
     : `Test runs are hidden${t.testRuns ? ` (${plural(t.testRuns, 'test quote')} in this period)` : ''}.`;
@@ -483,14 +484,14 @@ export function renderDashboard(s, { refreshSeconds = 60 } = {}) {
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="${refreshSeconds}"><meta name="robots" content="noindex">
+${paused ? '' : `<meta http-equiv="refresh" content="${refreshSeconds}">`}<meta name="robots" content="noindex">
 <title>Rater usage</title>
-<style>${STYLE}</style></head><body><main>
+<style>${STYLE}</style></head><body><main id="summary" tabindex="-1">
 <header><div><h1>Rater Autofill · live usage</h1>
-<p class="sub">Updated ${when(s.now)} (${esc(exact(s.now))}) · refreshes every minute</p></div>
+<p class="sub">Updated ${when(s.now)} (${esc(exact(s.now))}) · ${paused ? 'automatic refresh paused' : 'refreshes every minute'} · <a href="${esc(link({ paused: !paused }))}">${paused ? 'Resume' : 'Pause refresh'}</a></p></div>
 <div class="controls"><nav class="seg" aria-label="Period">${Object.keys(WINDOWS).map((w) => (w === s.window ? `<b>${PERIOD_NAMES[w]}</b>` : `<a href="${esc(link({ window: w }))}">${PERIOD_NAMES[w]}</a>`)).join('')}</nav>
 <a class="pill" href="${esc(link({ includeTests: !s.includeTests }))}">${s.includeTests ? 'Hide test runs' : 'Include test runs'}</a>
-<a class="pill" href="/dashboard/sales">Sales</a></div></header>
+<a class="pill" href="/dashboard/sales${esc(link({}))}">Sales</a></div></header>
 <p class="note">${testNote} A quote is an intake the agent took to a carrier's page. Every number counts by when the server received it; the small numbers under each are the other periods.</p>
 
 <section aria-label="Totals"><div class="hero">
@@ -498,8 +499,8 @@ export function renderDashboard(s, { refreshSeconds = 60 } = {}) {
 <p class="help">${PERIOD_NAMES[s.window]}: intakes loaded and taken to a carrier.</p>${others('quotes')}</div>
 ${card(renderChart(s))}</div>
 <div class="tiles">${TILES.map((x) => tile(x)).join('')}
-${tile(['problems', 'Problem reports', 'Reports agents sent from the panel. Read them below.'], 'bad')}
-${tile(['unfamiliar', 'Unfamiliar questions', 'Different questions a fill met that no rule knows yet. Listed at the bottom.'], 'warn')}</div></section>
+${tile(['problems', 'Problem reports', 'Reports agents sent from the panel.'], 'bad')}
+${tile(['unfamiliar', 'Unfamiliar questions', 'Different questions a fill met that no rule knows yet.'], 'warn')}</div></section>
 
 <section><h2>Agents</h2><p class="lead">${PERIOD_NAMES[s.window]}, by the initials each agent set in the panel.</p>
 ${card(renderPeople(s.agents, s.now))}</section>
@@ -510,17 +511,17 @@ ${card(renderPeople(s.agents, s.now))}</section>
 <section><h2>AI assistant</h2><p class="lead">${PERIOD_NAMES[s.window]}: the page reviews of each model, what agents did with its answers, and how its logged picks compare with the answer each quote kept. The exact count, with the cases to try another model on, is <code>npm run ai:cases</code>.</p>
 ${card(renderAi(s.ai))}</section>
 
-<section><h2>Problem reports</h2><p class="lead">Newest first. What the agent wrote, already scrubbed of client details by the panel.</p>
+<section><h2 id="problems" tabindex="-1">Problem reports</h2><p class="lead">Newest first. What the agent wrote, already scrubbed of client details by the panel.</p>
 ${s.problems.length ? `<div class="reports">${s.problems.map((p) => `<div class="card report"><div class="meta">${badge(p.agent)}${testTag(p)}<span>${when(p.t)}</span><span>· ${where(p) || 'no page'}</span><span>· ${esc(p.build)}</span></div>
-<blockquote>${esc(p.text) || '<span class="muted">(no text)</span>'}</blockquote>${p.blockers.length ? `<div class="held">Held up by: ${esc(p.blockers.join(' · '))}</div>` : ''}</div>`).join('\n')}</div>` : card(empty('No problem reports in this period.'))}</section>
+<blockquote>${esc(p.text) || '<span class="muted">(no text)</span>'}</blockquote>${p.blockers.length ? `<div class="held">Held up by: ${esc(p.blockers.join(' · '))}</div>` : ''}</div>`).join('\n')}</div>` : card(empty('No problem reports in this period.'))}<p class="note"><a href="#summary">Back to summary</a></p></section>
 
 <section><h2>Recent activity</h2><p class="lead">The latest quotes, fills and problems, newest first.</p>
 ${card(s.activity.length ? `<ul class="feed">${s.activity.map((a) => `<li>${when(a.t)}${badge(a.agent)}<div><span class="dot ${a.kind}"></span>${activityLine(a)}${testTag(a)}<span class="build">${esc(a.build)}</span></div></li>`).join('\n')}</ul>` : empty('Nothing yet in this period.'))}</section>
 
-<section><h2>Unfamiliar questions</h2><p class="lead">Questions on carrier pages that no rule answers yet, once per carrier, page and wording. Newest first.</p>
+<section><h2 id="unfamiliar" tabindex="-1">Unfamiliar questions</h2><p class="lead">Questions on carrier pages that no rule answers yet, once per carrier, page and wording. Newest first.</p>
 ${card(s.unknown.length ? `<div class="scroll"><table><thead><tr><th>Question</th><th>Where</th><th>Kind</th><th class="r">Times seen</th><th class="r">Quotes</th><th>Last seen</th></tr></thead><tbody>
 ${s.unknown.map((u) => `<tr><td><b>${esc(u.label) || '<span class="muted">(no label)</span>'}</b></td><td>${where(u)}</td><td class="muted">${esc(u.controlKind ?? '')}</td><td class="r">${fmt(u.seen)}</td><td class="r">${fmt(u.quotes)}</td><td>${when(u.last)}</td></tr>`).join('\n')}
-</tbody></table></div>` : empty('None in this period.'))}</section>
+</tbody></table></div>` : empty('None in this period.'))}<p class="note"><a href="#summary">Back to summary</a></p></section>
 
 <footer>Private page for the maintainer. It shows only what the usage events already keep: initials, state, business class, scrubbed labels and reports.</footer>
 </main></body></html>`;

@@ -568,6 +568,15 @@ test('the terminal screen draws the snapshot\'s numbers and runs an outside comm
   /** @type {[string, string|undefined][]} */
   const ran = [];
   const screen = createScreen({ get: () => snap, motion: false, run: (id, confirm) => ran.push([id, confirm]) });
+  for (const columns of [100, 110, 120]) {
+    for (const status of ['offline', 'ok', 'unavailable']) {
+      const sample = { ...snap, offline: status === 'offline', live: { status, match: 'same' } };
+      const small = createScreen({ get: () => sample, motion: false, run: () => {} });
+      const frame = createTestApp({ view: small.view, keys: (k) => small.keys(k), columns, rows: 32 });
+      frame.settle();
+      assert.match(frame.screen()[0], /1 Overview +2 Analytics +3 Usage +4 Server & repo +5 Actions +[●○]/);
+    }
+  }
   const app = createTestApp({ view: screen.view, keys: (k) => screen.keys(k), columns: 140, rows: 40 });
   app.settle();
   const shown = () => app.screen().join('\n');

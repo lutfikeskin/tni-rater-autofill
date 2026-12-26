@@ -1219,7 +1219,7 @@ function renderReport(frames, ctx = {}) {
     }),
     ...all('actions').map((x) => ({ label: 'Clicked', value: x.text || x.id, kind: 'clicked' })),
     ...kept.filter((x) => !x.differs && !earlier.includes(x)).map((x) => ({ label: x.label || x.name, value: 'left as the page had it', path: x.path, standard: isStandard(x, 'kept'), group: groupOf.get(x.stepId), stepId: x.stepId, kind: 'page', frame: x.frame, order: x.order })),
-    ...all('skipped').map((x) => ({ label: x.label, path: x.path, value: 'Handled on the carrier page', kind: 'yours' })),
+    ...all('skipped').map((x) => ({ label: x.label, path: x.path, value: 'Left to you on the carrier page', kind: 'yours' })),
   ], ticks);
   const count = doneRows.filter((row) => row.answer).length;
   // The carrier probably changed this page (pagekit: a known field renamed, or most questions

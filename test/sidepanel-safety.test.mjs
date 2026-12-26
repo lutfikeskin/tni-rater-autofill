@@ -7615,6 +7615,18 @@ var run = renderUsage;`, context);
 
 // What Settings' switches, boxes and usage buttons ask the panel to do (settingsActs), in a vm with
 // the calls recorded.
+test('Continue modes save the existing settings together and leave starting a fill alone', async () => {
+  const t = settingsActsHarness();
+  for (const mode of ['manual', 'automatic', 'review']) await t.acts.continueMode(mode);
+  assert.deepEqual(t.calls.filter(([c]) => c === 'save'), [
+    ['save', { autoAdvance: false }],
+    ['save', { autoAdvance: true, checkBeforeContinue: false }],
+    ['save', { autoAdvance: true, checkBeforeContinue: true }],
+  ]);
+  assert.equal(t.state.switches.autoPages, true);
+  assert.equal(t.state.switches.autoFollowUps, true);
+});
+
 function settingsActsHarness() {
   const calls = [];
   const state = { switches: { autoPages: true, autoFollowUps: true, autoAdvance: true, checkBeforeContinue: true, overwrite: false, finishSound: true }, usageNote: '' };
@@ -12062,6 +12074,7 @@ test('This page never says a halted fill is done, nor one still waiting on the a
   // Stop pressed during Continue's wait: the report is both advanced and halted (the second review).
   assert.deepEqual(tab({ advanced: 'Continue', halted: true }), { tone: 'warn', note: 'Continued · filling stopped' });
   assert.deepEqual(tab({ advanced: 'Continue' }), { tone: 'done', note: 'Continued' });
+  assert.deepEqual(tab({ advanced: 'Continue', restored: true }), { tone: 'done', note: 'Previously continued' });
   // Still waiting on the agent, as the dock says (CodeRabbit on #454).
   assert.deepEqual(tab({}, { aiPending: 2 }), { tone: 'active', note: '2 AI picks to approve' });
   assert.deepEqual(tab({ waiting: 2 }), { tone: 'active', note: 'Buttons left to click' });

@@ -15,7 +15,7 @@ Luna, the AI assistant, suggests answers to open choice questions for the agent 
 ## How to get to it (user POV)
 
 - Open Settings (the gear; its dot shows when the assistant needs a key) to add a key or to turn suggestions off.
-- On a suggestion, choose **Use this answer** or **No thanks**. **Approve** in the bar confirms automatic picks.
+- On a suggestion, choose **Use this answer** or **No thanks**. **Approve this answer** confirms one filled pick. Check the count in the bar before approving a group. Open **File** to clear a practice client between runs.
 
 ## Driving it with the luna lane
 

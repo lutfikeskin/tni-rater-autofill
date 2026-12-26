@@ -1108,12 +1108,13 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       if (!Object.hasOwn(WINDOWS, window)) return done(400, { error: `window must be ${Object.keys(WINDOWS).join(', ')}` });
       const includeTests = url.searchParams.get('tests') === '1';
       const now = clock();
-      const key = `${window}|${includeTests}`;
+      const paused = url.searchParams.get('pause') === '1';
+      const key = `${window}|${includeTests}|${paused}`;
       let page = dashboardPages.get(key);
       if (!page || now - page.at >= dashboardCacheMs) {
         // A page that can't be built is a 500, never an exception that stops the server.
         try {
-          page = { at: now, html: renderDashboard(summarize(readRecent(Math.max(...Object.values(WINDOWS)) + 1, now), { now, window, includeTests, testIntakes })) };
+          page = { at: now, html: renderDashboard(summarize(readRecent(Math.max(...Object.values(WINDOWS)) + 1, now), { now, window, includeTests, testIntakes }), { refreshSeconds: paused ? 0 : 60 }) };
         } catch (e) {
           return done(500, { error: 'could not build the dashboard' }, { error: e?.name ?? 'error' });
         }
@@ -1135,7 +1136,11 @@ export function createServer({ dataDir, token = '', adminToken = '', openaiKey =
       let html;
       try {
         const push = readSales(dataDir);
-        html = renderSales(push ? summarizeSales(push) : null, { now: clock() });
+        const window = url.searchParams.get('window');
+        html = renderSales(push ? summarizeSales(push) : null, {
+          now: clock(), returnWindow: window && Object.hasOwn(WINDOWS, window) ? window : undefined,
+          includeTests: url.searchParams.get('tests') === '1', paused: url.searchParams.get('pause') === '1',
+        });
       } catch (e) {
         return done(500, { error: 'could not build the sales page' }, { error: e?.name ?? 'error' });
       }
