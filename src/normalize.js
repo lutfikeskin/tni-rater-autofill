@@ -494,7 +494,7 @@ export function yearsInBusinessFromNotes(boxes, year) {
     for (const line of String(text ?? '').split('\n')) {
       const yearsThenMonths = YEARS_THEN_MONTHS.test(line);
       // The years one figure gives, with the word before it, or null when it settles nothing.
-      const yearsOf = (word, figure, unit, more, before) => {
+      const yearsOf = (word, figure, unit, more, before, rangeEnd = false) => {
         const months = MONTHS.test(unit);
         // "less than 1 year", "under 1 year": 0 (R10), and "less than half a year" (round-6 answer 3);
         // "less than N months", N up to 12: 0 (T8), and "under N months" alike (U1). Not with more
@@ -503,7 +503,7 @@ export function yearsInBusinessFromNotes(boxes, year) {
         const belowOne = Boolean(word) && BELOW.test(word) && !months && !more && figure > 0 && figure <= 1;
         const belowAYear = Boolean(word) && BELOW.test(word) && months && figure > 0 && figure <= MAX_MONTHS_BELOW_A_YEAR;
         const read = word ? AS_THE_FIGURE.test(word) || belowOne || belowAYear : !QUALIFIED.test(before);
-        return !read || (months && yearsThenMonths) ? null : belowOne || belowAYear ? 0 : Math.floor(months ? figure / 12 : figure);
+        return !read || (months && yearsThenMonths && !rangeEnd) ? null : belowOne || belowAYear ? 0 : Math.floor(months ? figure / 12 : figure);
       };
       for (const clause of clausesOf(line)) {
         const quote = clause.trim();
@@ -515,13 +515,20 @@ export function yearsInBusinessFromNotes(boxes, year) {
         if (NEGATED.test(quote)) { unread(); continue; }
         const before = found.length;
         // A range consumes its own figures only. A start date or another statement still counts.
-        const ranges = RANGE_PHRASES.flatMap((re) => [...quote.matchAll(re)]).filter(({ groups: g }) =>
-          g && !compound(g.a, g.sep, g.b) && (!g.firstUnit || MONTHS.test(g.firstUnit) === MONTHS.test(g.unit)));
+        const ranges = RANGE_PHRASES.flatMap((re) => [...quote.matchAll(re)]).filter(({ groups: g }) => {
+          if (!g || compound(g.a, g.sep, g.b)) return false;
+          // "1 year and 6 months" is one duration unless introduced by "between".
+          return !(g.firstUnit && !MONTHS.test(g.firstUnit) && MONTHS.test(g.unit)
+            && g.sep.trim().toLowerCase() === 'and' && !/\bbetween\b/i.test(g.span));
+        });
         for (const range of ranges) {
           if (!range.groups) continue;
-          const { span, word, a, b, unit } = range.groups;
+          const { span, word, a, b, firstUnit, unit } = range.groups;
           const prefix = quote.slice(0, range.index);
-          const ends = [a, b].map((n) => yearsOf(word, numberValue(n), unit, null, prefix));
+          const ends = [
+            yearsOf(word, numberValue(a), firstUnit ?? unit, null, prefix, true),
+            yearsOf(word, numberValue(b), unit, null, prefix, true),
+          ];
           const same = ends[0] != null && ends[0] === ends[1];
           found.push({ years: same ? ends[0] : null, range: !same, established: null, quote, field, reading: span.replace(/\s+/g, ' ') });
         }

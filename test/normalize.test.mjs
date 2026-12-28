@@ -2043,6 +2043,15 @@ const leavesUnread = (notes, lines = [notes], fields = { year_established: 'N/A'
   return r;
 };
 
+test('mixed-unit business ranges compare both ends in whole years (V7)', () => {
+  leavesRange('Between 6 months and 2 years in business', 'Between 6 months and 2 years');
+  leavesRange('In business for 6 months to 2 years', '6 months to 2 years');
+  leavesRange('Between 1 year and 6 months in business', 'Between 1 year and 6 months');
+  assert.equal(noYears('12 months to 1 year in business').record.applicant.yearsInBusiness, 1);
+  assert.equal(noYears('Between 1 year and 18 months in business').record.applicant.yearsInBusiness, 1);
+  assert.equal(noYears('1 year and 6 months in business').record.applicant.yearsInBusiness, 1);
+});
+
 test('a range or a second business start survives the rest of the note (V7, round 6)', () => {
   leavesRange('Between 3 years and 6 years in biz', 'Between 3 years and 6 years');
   leavesRange('3-5 years in business and no claims', '3-5 years', undefined, '3-5 years in business');
