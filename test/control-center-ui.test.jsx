@@ -55,4 +55,23 @@ test('the control center distinguishes navigation from refreshing the current re
   expect(location.hash).toBe('#server');
   expect(find('#view h2').textContent).toBe('Offline');
   expect(history.length).toBe(length + 2);
+
+  // A live refresh must not move Records to a different quote.
+  const rows = [{ session: 'first' }, { session: 'second' }];
+  snapshot.analytics.results.sales = { rows: [{ on_a_deal: 2 }] };
+  snapshot.analytics.results.salesOpen = { title: 'Open deals', rows };
+  find('#tab-sales').click();
+  find('[data-lookup="second"]').focus();
+  rows[0].quotes = 2;
+  stream.dispatchEvent(new Event('update'));
+  await vi.advanceTimersByTimeAsync(500);
+  expect(document.activeElement.dataset.lookup).toBe('second');
+
+  snapshot.findings = ['First', 'Second'].map((text) => ({ text, area: 'usage', level: 'watch' }));
+  find('#tab-overview').click();
+  document.querySelectorAll('.finding button')[1].focus();
+  snapshot.findings.reverse();
+  stream.dispatchEvent(new Event('update'));
+  await vi.advanceTimersByTimeAsync(500);
+  expect(document.activeElement.closest('.finding').querySelector('.text').textContent).toBe('Second');
 });

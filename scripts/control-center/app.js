@@ -669,7 +669,8 @@ function following(/** @type {HTMLElement} */ el) {
 function controlKey(/** @type {Element} */ el) {
   return [el.closest('.card')?.getAttribute('data-card'), el.id, el.getAttribute('data-filter'),
     el.getAttribute('data-run'), el.getAttribute('data-show'), el.getAttribute('data-quote'),
-    el.getAttribute('data-report'), el.tagName === 'SUMMARY' ? el.textContent : el.className].join('|');
+    el.getAttribute('data-lookup'), el.getAttribute('data-report'), el.closest('.finding')?.querySelector('.text')?.textContent,
+    el.tagName === 'SUMMARY' ? el.textContent : el.className].join('|');
 }
 const controls = 'summary, button, input, .table-wrap, h2';
 let lastFocus = '';
