@@ -310,7 +310,7 @@ const coreStreetWords = (/** @type {string | null | undefined} */ street) => {
     .filter((k) => k && !DIRECTIONAL.has(k) && !CORE_STREET_SUFFIX.has(k));
 };
 
-const houseNumberOf = (/** @type {string | null | undefined} */ street) => String(street ?? '').trim().match(/^(\d+[a-z]?)\b/i)?.[1]?.toLowerCase() ?? null;
+export const houseNumberOf = (/** @type {string | null | undefined} */ street) => String(street ?? '').trim().match(/^(\d+[a-z]?)\b/i)?.[1]?.toLowerCase() ?? null;
 
 const unitsMatch = (/** @type {string | null | undefined} */ a, /** @type {string | null | undefined} */ b) => {
   const pa = unitParts({ garaging: { unit: a } });

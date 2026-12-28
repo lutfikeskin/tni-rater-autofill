@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
-import { buildPlan } from '../src/plan.js';
+import { buildPlan, redactionTerms } from '../src/plan.js';
 import { collectItems, evidenceFor } from '../src/ai/common.js';
 import { progressive } from '../src/carriers/progressive.js';
 import { amwins } from '../src/carriers/amwins.js';
@@ -904,6 +904,39 @@ test('currency formatting preserves accepted vehicle values but rejects a differ
     assert.equal(report.filled.length, displayed === '$25,000.00' ? 1 : 0);
     assert.equal(report.failed.length, displayed === '$25,000.00' ? 0 : 1, 'a different amount is reported, not silently accepted');
     assert.equal(field.input.value, displayed);
+  }
+});
+
+// Fill audit, 2026-12-22: a box was compared by its digits before its amount, so "$450.00" agreed with 45000.
+test('a money box agrees with the same amount only, never with the same digits', async () => {
+  for (const [shown, value, same] of [
+    ['$450.00', 45000, false],
+    [' $450.00', 45000, false],
+    ['45000', ' $450.00', false],
+    ['$1,000.00', 100000, false],
+    ['$45,000.00', 45000, true],
+    [' $45,000.00 ', 45000, true],
+    ['45,000', 45000, true],
+    ['45000', '$45,000', true],
+  ]) {
+    const h = harness();
+    const box = makeInput({ id: 'val', ariaLabel: 'Vehicle value', value: shown });
+    h.document.body.append(box);
+    const report = await h.kit.fill([{ id: 'v', selector: '#val', path: 'vehicles[0].value', name: 'Value', kind: 'money', value }], { maxRounds: 3 });
+    assert.equal(!report.kept[0].differs, same, `${shown} for ${value}`);
+    assert.equal(box.value, shown, 'what the page holds is kept either way');
+  }
+});
+
+test('an amount the page took as cents is the agent\'s, not filled', async () => {
+  for (const prefix of ['$', ' $']) {
+    const h = harness();
+    const box = makeInput({ id: 'val', ariaLabel: 'Vehicle value' });
+    h.document.body.append(box);
+    box.addEventListener('input', () => { box.value = `${prefix}${(Number(box.value.replace(/\D/g, '')) / 100).toFixed(2)}`; });
+    const report = await h.kit.fill([{ id: 'v', selector: '#val', path: 'vehicles[0].value', name: 'Value', kind: 'money', value: 45000 }], { maxRounds: 4 });
+    assert.equal(report.filled.length, 0);
+    assert.deepEqual([...report.failed.map((x) => x.code)], ['answer.not-kept']);
   }
 });
 
@@ -3279,15 +3312,24 @@ test('home address box: whole address typed, first suggestion picked, ZIP/city t
   assert.ok(!report.kept.some((x) => x.differs), 'suggested ZIP/city agree with the intake');
 });
 
-test('home address box without a suggestion is flagged for the agent', async () => {
+test('home address box without a suggestion stays flagged across fills until corrected', async () => {
   const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
   const address = makeInput({ id: `f_U${'A'.repeat(32)}2A9_1_1`, ariaLabel: 'Home Address' });
   h.document.body.append(address);
   const record = { applicant: {}, garaging: { street: '1 Nowhere Rd', city: 'X', state: 'IL', zip: '60000' }, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
-  const report = await h.kit.fill(buildPlan(record, progressive), { maxRounds: 3 });
-  const failed = report.failed.find((x) => /home address/i.test(x.name));
-  assert.match(failed.reason, /no address suggestion/);
-  assert.equal(address.getAttribute('data-rater-autofill'), 'failed');
+  const fill = () => h.kit.fill(buildPlan(record, progressive), { maxRounds: 3 });
+  for (const pass of [1, 2]) {
+    const report = await fill();
+    const failed = report.failed.find((x) => /home address/i.test(x.name));
+    assert.equal(failed?.code, 'address.no-suggestion', `fill ${pass}`);
+    assert.match(failed.reason, /no address suggestion/);
+    assert.equal(address.getAttribute('data-rater-autofill'), 'failed');
+    assert.ok(!report.kept.some((x) => x.q === '2A9'));
+  }
+  address.value = '1 Nowhere Road';
+  const corrected = await fill();
+  assert.equal(corrected.failed.length, 0);
+  assert.ok(corrected.kept.some((x) => x.q === '2A9'));
 });
 
 test('Add Vehicle inside the Add menu: the menu is opened first, then Add Vehicle clicked', async () => {
@@ -3752,7 +3794,7 @@ test('Google address autocomplete (hidden .pac-item list): first suggestion pick
   assert.ok(!report.kept.some((x) => x.differs));
 });
 
-test('Google address autocomplete (.pac-item) after fallback retry clicks the suggestion when arrow+enter is ignored', async () => {
+async function googleClickFallback(takenStreet) {
   const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
   const street = makeInput({ id: `f_U${'A'.repeat(32)}27E_1_1`, ariaLabel: 'Street Address', attrs: { fieldref: 'PrimaryBusinessAddressOutputNonShredded.StreetAddressDup' } });
   const zip = makeInput({ id: `f_U${'A'.repeat(32)}284_1_1`, ariaLabel: 'Zip Code', attrs: { fieldref: 'PrimaryBusinessAddressInput.ZipCode' } });
@@ -3769,7 +3811,7 @@ test('Google address autocomplete (.pac-item) after fallback retry clicks the su
     item._visible = false;
     item.click = () => {
       clicked++;
-      street.value = '5001 SHERIDAN ST';
+      street.value = takenStreet;
       zip.value = '52806';
       city.value = 'DAVENPORT';
     };
@@ -3778,9 +3820,196 @@ test('Google address autocomplete (.pac-item) after fallback retry clicks the su
   const record = { applicant: {}, garaging: { street: '5001 Sheridan St', city: 'Davenport', state: 'IA', zip: '52806' }, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
   const report = await h.kit.fill(buildPlan(record, progressive), { maxRounds: 8 });
   assert.equal(clicked, 1, 'fallback retry must click .pac-item when ArrowDown+Enter leaves el.value === fallback');
+  return { street, zip, report };
+}
+
+test('Google address autocomplete (.pac-item) after fallback retry clicks the suggestion when arrow+enter is ignored', async () => {
+  const { street, zip, report } = await googleClickFallback('5001 SHERIDAN ST');
   assert.equal(street.value, '5001 SHERIDAN ST');
   assert.equal(zip.value, '52806');
   assert.equal(report.failed.length, 0);
+});
+
+test('Google address autocomplete: the click fallback rejects a different house number', async () => {
+  const { street, report } = await googleClickFallback('5002 SHERIDAN ST');
+  assert.equal(street.value, '5002 SHERIDAN ST');
+  assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion');
+  assert.ok(!report.filled.some((x) => x.q === '27E'));
+});
+
+// Fill audit, 2026-12-22. Google's list as the keyboard drives it: each ArrowDown goes one down, Enter
+// takes that one (the driver sent one ArrowDown whichever suggestion it had matched, and matched a house
+// number anywhere in the text: "5001" in "15001 …").
+function googleSuggestions(suggestions, { visible = false, redraw = false, garaging = { street: '5001 Sheridan St', city: 'Davenport', state: 'IA', zip: '52806' } } = {}) {
+  const h = harness({ progressive: true, search: '?pageName=BusinessOwnerInfo' });
+  const box = (q, label, ref) => makeInput({ id: `f_U${'A'.repeat(32)}${q}_1_1`, ariaLabel: label, attrs: { fieldref: ref } });
+  const streetBox = () => box('27E', 'Street Address', 'PrimaryBusinessAddressOutputNonShredded.StreetAddressDup');
+  let street = streetBox();
+  const zip = box('284', 'Zip Code', 'PrimaryBusinessAddressInput.ZipCode');
+  const city = box('286', 'City', 'PrimaryBusinessAddressInput.City');
+  h.document.body.append(street, zip, city);
+  const container = new FakeNode('div', { className: 'pac-container' });
+  container._visible = visible;
+  h.document.body.append(container);
+  let at = -1;
+  street.addEventListener('input', () => {
+    if (container.children.length) return;
+    for (const s of suggestions) {
+      const item = new FakeNode('div', { className: 'pac-item', role: 'option' });
+      item._visible = visible;
+      item.append(new FakeNode('span', { className: 'pac-item-query', textContent: s.query }),
+        new FakeNode('span', { textContent: s.secondary }));
+      container.append(item);
+    }
+  });
+  street.addEventListener('keydown', (e) => {
+    if (e.keyCode === 40) at++;
+    const s = suggestions[at];
+    if (e.keyCode !== 13 || !s) return;
+    if (redraw) {
+      const replacement = streetBox();
+      h.document.body.replaceChild(replacement, street);
+      street = replacement;
+    }
+    street.value = s.street;
+    zip.value = s.zip;
+    city.value = s.city;
+  });
+  const record = { applicant: {}, garaging, operations: {}, drivers: [], vehicles: [], priorInsurance: [], coverage: {}, claims: {} };
+  return { get street() { return street; }, zip, city, fill: (options = {}) => h.kit.fill(buildPlan(record, progressive), { maxRounds: 8, ...options }) };
+}
+const RIGHT = { query: '5001 Sheridan Street', secondary: 'Davenport, IA, USA', street: '5001 Sheridan St', zip: '52806', city: 'Davenport' };
+const WRONG_STATE = { query: '5001 Sheridan Road', secondary: 'Sunol, CA, USA', street: '5001 Sheridan Rd', zip: '94586', city: 'Sunol' };
+const WRONG_NUMBER = { query: '15001 Sheridan Avenue', secondary: 'Moline, IL, USA', street: '15001 Sheridan Ave', zip: '61265', city: 'Moline' };
+
+test('Google address autocomplete: the suggestion for this address is taken wherever it is in the list', async () => {
+  for (const other of [
+    WRONG_NUMBER, WRONG_STATE,
+    { ...RIGHT, secondary: 'Ames, IA, USA', zip: '50010', city: 'Ames' },
+  ]) {
+    const page = googleSuggestions([other, RIGHT]);
+    const report = await page.fill();
+    assert.deepEqual([page.street.value, page.zip.value, page.city.value], ['5001 Sheridan St', '52806', 'Davenport'], other.secondary);
+    assert.equal(report.failed.length, 0, other.secondary);
+    assert.ok(!report.kept.some((x) => x.differs), other.secondary);
+  }
+});
+
+test('Google address autocomplete: a visible wrong-state suggestion cannot be picked as a generic option', async () => {
+  const page = googleSuggestions([WRONG_STATE], { visible: true });
+  for (const pass of [1, 2]) {
+    const report = await page.fill();
+    assert.equal(page.street.value, '5001 Sheridan St');
+    assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion', `fill ${pass}`);
+  }
+});
+
+test('Google address autocomplete: an exact town cannot promote a different street', async () => {
+  const alternate = { ...RIGHT, secondary: 'Riverdale, IA, USA', city: 'Riverdale' };
+  for (const street of ['5001 Sherman Street', '5001 Sheridan Road']) {
+    const wrong = { ...RIGHT, query: street, street };
+    const page = googleSuggestions([alternate, wrong]);
+    const report = await page.fill();
+    assert.equal(page.street.value, RIGHT.street);
+    assert.ok(report.filled.some((x) => x.q === '27E'));
+    const onlyWrong = googleSuggestions([wrong]);
+    const rejected = await onlyWrong.fill();
+    assert.equal(rejected.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion');
+    assert.equal(onlyWrong.street.value, RIGHT.street);
+  }
+});
+
+test('Google address autocomplete: the house number includes its letter, even after a place name', async () => {
+  const garaging = { street: '12A Main St', city: 'Davenport', state: 'IA', zip: '52806' };
+  const right = { ...RIGHT, query: '12a Main Street', street: '12A MAIN ST' };
+  for (const wrong of [
+    { ...RIGHT, query: '12B Main St', street: '12B Main St' },
+    { ...RIGHT, query: 'Main Plaza', secondary: '12 Main St, Davenport, IA, USA', street: '12 Main St' },
+  ]) {
+    const page = googleSuggestions([wrong, right], { garaging });
+    const report = await page.fill();
+    assert.equal(page.street.value, right.street);
+    assert.equal(report.failed.length, 0);
+  }
+});
+
+test('Google address autocomplete: a different letter on the selected house number fails verification', async () => {
+  const garaging = { street: '12A Main St', city: 'Davenport', state: 'IA', zip: '52806' };
+  const page = googleSuggestions([{ ...RIGHT, query: '12A Main Street', street: '12B Main St' }], { garaging });
+  const report = await page.fill();
+  assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion');
+  assert.ok(!report.filled.some((x) => x.q === '27E'));
+});
+
+test('Google address autocomplete: verify a reformatted street even when the number is unchanged', async () => {
+  const wrong = googleSuggestions([{ ...RIGHT, street: '5001 Sherman St' }]);
+  assert.equal((await wrong.fill()).failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion');
+  const right = googleSuggestions([{ ...RIGHT, street: '5001 Sheridan Street Davenport, IA, USA' }]);
+  assert.ok((await right.fill()).filled.some((x) => x.q === '27E'));
+});
+
+test('Google address autocomplete: verify the replacement box and keep its rejected value flagged', async () => {
+  const page = googleSuggestions([{ ...RIGHT, street: '5002 Sheridan St' }], { redraw: true });
+  const original = page.street;
+  for (const pass of [1, 2]) {
+    const report = await page.fill();
+    assert.notEqual(page.street, original);
+    assert.equal(page.street.value, '5002 Sheridan St');
+    assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion', `fill ${pass}`);
+    assert.ok(![...report.filled, ...report.kept].some((x) => x.q === '27E'));
+  }
+  page.street.value = '5001 SHERIDAN STREET';
+  assert.ok((await page.fill()).kept.some((x) => x.q === '27E'));
+  const correct = googleSuggestions([RIGHT], { redraw: true });
+  assert.ok((await correct.fill({ batch: true })).filled.some((x) => x.q === '27E'));
+});
+
+test('Google address autocomplete: prefer the whole town over a street name or part of another town', async () => {
+  for (const [street, other] of [['123 York Road', 'Dover'], ['123 Main St', 'New York'], ['123 Main St', 'Yorktown']]) {
+    const garaging = { street, city: 'York', state: 'PA', zip: '17401' };
+    const row = (city) => ({ ...garaging, city, query: street, secondary: `${city}, PA, USA` });
+    const page = googleSuggestions([row(other), row('York')], { garaging });
+    const report = await page.fill();
+    assert.equal(page.city.value, 'York', other);
+    assert.equal(report.failed.length, 0, other);
+  }
+});
+
+test('Google address autocomplete: a wrong street stays rejected across fills until the agent corrects it', async () => {
+  const page = googleSuggestions([{ ...RIGHT, street: '5002 Sheridan St' }]);
+  for (const pass of [1, 2]) {
+    const report = await page.fill();
+    assert.equal(page.street.value, '5002 Sheridan St');
+    assert.equal(report.failed.find((x) => x.q === '27E')?.code, 'address.no-suggestion', `fill ${pass}`);
+    assert.ok(!report.kept.some((x) => x.q === '27E'));
+  }
+  page.street.value = '5001 SHERIDAN STREET';
+  const corrected = await page.fill();
+  assert.equal(page.street.value, '5001 SHERIDAN STREET');
+  assert.equal(corrected.failed.length, 0);
+  assert.ok(corrected.kept.some((x) => x.q === '27E'));
+});
+
+test('Google address autocomplete: with no suggestion for this address none is taken, and the street is the agent\'s', async () => {
+  const page = googleSuggestions([WRONG_NUMBER]);
+  const report = await page.fill();
+  assert.equal(page.street.value, '5001 Sheridan St', 'the intake\'s street, as typed');
+  assert.deepEqual([...report.failed.map((x) => x.code)], ['address.no-suggestion']);
+  assert.match(report.failed[0].reason, /none of the page's address suggestions/);
+});
+
+test('Google address autocomplete: a suggestion Google names in its own way is still taken', async () => {
+  // The town as Google calls it, or a place's name before the address: no other suggestion fits better.
+  for (const [query, secondary] of [
+    ['5001 Sheridan Street', 'Riverdale, IA, USA'],
+    ['5001 Sheridan Street NW', ''],
+    ['Sheridan Plaza', '5001 Sheridan Street, Davenport, IA, USA'],
+  ]) {
+    const page = googleSuggestions([{ ...RIGHT, query, secondary }]);
+    const report = await page.fill();
+    assert.equal(page.zip.value, '52806', query);
+    assert.equal(report.failed.length, 0, query);
+  }
 });
 
 test('labels: our own mark tooltip and a date picker calendar are never taken as the question', async () => {
@@ -4310,6 +4539,203 @@ test('a fill whose fresh-page check throws is no longer running either', async (
   await assert.rejects(h.kit.fill([abs], { maxRounds: 2 }), /page script gone/);
   assert.equal(throwOnce, false, 'it threw in the fresh-page check');
   assert.equal(h.kit.progress(), null, 'not running');
+});
+
+// Fill audit, 2026-12-22: Chrome gives a call that rejects no result and no error, as it does a page
+// that left, so a fill that threw after answering was told "Nothing was filled or clicked".
+test('a fill something throws in midway returns what it did, halted, with the error', async () => {
+  const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+  const b = addExtText(h, 'U', '231', { ref: 'Test.B', caption: 'Second question', row: '1_2' });
+  // The first answer redraws the page: the second question's component has lost its input.
+  const set = a.cmp.setValue;
+  a.cmp.setValue = function (v) { set.call(this, v); b.cmp.getValue = () => 'x'; b.cmp.getRawValue = () => { throw new TypeError('Cannot read properties of null'); }; };
+  const plan = [{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'one' }, { id: 'b', field: 'Test.B', path: 'x.b', name: 'B', kind: 'text', value: 'two' }];
+  const report = await h.kit.fill(plan, { maxRounds: 4 });
+  assert.equal(a.input.value, 'one');
+  assert.deepEqual([...report.filled.map((x) => x.stepId)], ['a']);
+  assert.equal(report.halted, true);
+  assert.match(report.reason, /hit an error on this page and stopped/);
+  assert.match(report.crashed, /Cannot read properties of null/);
+  assert.ok(report.blockers.includes(report.reason), 'nothing continues past it');
+  assert.ok(report.timeline.length, 'with what it did before the error');
+  assert.equal(h.kit.progress(), null, 'and it is no longer running');
+});
+
+test('a Progressive crash during verification reports the pending write as unverified', async () => {
+  const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+  const set = a.cmp.setValue;
+  a.cmp.setValue = function (v) {
+    set.call(this, v);
+    h.context.Ext.Ajax.isLoading = () => { throw new Error('verification failed'); };
+  };
+  const report = await h.kit.fill([{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'private answer' }]);
+  assert.equal(a.input.value, 'private answer');
+  assert.equal(report.crashed, 'verification failed');
+  assert.equal(report.halted, true);
+  assert.equal(report.filled.length, 0);
+  assert.deepEqual(plain(report.failed.map((x) => x.stepId)), ['a']);
+  assert.match(report.failed[0].reason, /check/i);
+  const events = fillEvents([report], { carrier: 'progressive', page: 'BusinessOwnerInfo', view: 't1', overwrite: false, ms: 1, redact: (s) => s });
+  assert.deepEqual(events.filter((e) => e.type === 'fill_field').map((e) => [e.path, e.result]), [['x.a', 'failed']]);
+  assert.doesNotMatch(JSON.stringify(events), /private answer/);
+});
+
+test('a Progressive verification crash invalidates only the actions dependent on the original Rates write', async () => {
+  for (const [page, next] of [['CoveragesRates', 'CoveragesRates'], ['CoveragesRates', 'Drivers'], ['BusinessOwnerInfo', 'CoveragesRates']]) {
+    const h = harness({ ext: true, search: '?pageName=' + page });
+    const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'Cargo limit' });
+    const set = a.cmp.setValue;
+    a.cmp.setValue = function (v) {
+      set.call(this, v);
+      h.context.Ext.Ajax.isLoading = () => {
+        h.context.location.search = '?pageName=' + next;
+        throw new Error('redraw during verification');
+      };
+    };
+    const doneActions = ['recalculate', 'print', 'printSend', 'doneCargo', 'doneGl', 'paymentPlan'];
+    const plan = [{ id: 'limit', field: 'Test.A', path: 'coverage.cargoLimit', name: 'Cargo limit',
+      section: { id: 'cargo', part: 'section' }, kind: 'text', value: '75000' }];
+    const report = await h.kit.fill(plan, { doneActions });
+    assert.equal(a.input.value, '75000');
+    assert.equal(report.crashed, 'redraw during verification');
+    assert.deepEqual(plain(report.failed.map((x) => x.stepId)), ['limit']);
+    assert.equal(report.filled.length, 0);
+    assert.deepEqual(plain(report.invalidatedActions), page === 'CoveragesRates' ? ['recalculate', 'print', 'printSend', 'doneCargo'] : []);
+    if (page !== next) continue;
+    h.context.Ext.Ajax.isLoading = () => false;
+    a.cmp.setValue = set;
+    const clicked = [];
+    const helpers = buildPlan({}, { id: 'synthetic', useGenericRules: false, rules: [], actions: [
+      { id: 'recalculate', text: '^recalculate$' }, { id: 'print', text: '^print$' }, { id: 'doneGl', text: '^finish gl$' },
+    ] });
+    for (const name of ['Recalculate', 'Print', 'Finish GL']) addButton(h, name).onclick = () => clicked.push(name);
+    const retry = await h.kit.fill([...plan, ...helpers], { doneActions: doneActions.filter((id) => !report.invalidatedActions.includes(id)) });
+    assert.equal(retry.filled.length, 0, 'the page kept the first write');
+    assert.deepEqual(clicked, ['Recalculate', 'Print']);
+  }
+});
+
+test('a crash cannot split a client value at the message limit before the panel redacts it', async () => {
+  const h = harness();
+  const email = 'dispatch230@a-long-company.example';
+  const message = 'x'.repeat(170) + ' ' + email;
+  const add = h.document.addEventListener;
+  h.document.addEventListener = function (type, ...rest) {
+    if (type === 'click') throw new Error(message);
+    return add.call(this, type, ...rest);
+  };
+  const report = await h.kit.fill([]);
+  assert.ok(report.halted && report.crashed);
+  const redact = redactor(redactionTerms({ applicant: { email } }));
+  const logged = redact('kit error: ' + report.crashed).slice(0, 200);
+  assert.doesNotMatch(logged, /dispatch230/);
+});
+
+test('a crash waiting for Continue halts without a retry unless the page actually changed', async () => {
+  for (const moved of [false, true]) {
+    const h = harness({ ext: true, search: '?pageName=MoreAboutBusiness' });
+    addExtText(h, 'c', '2BA1');
+    const cont = addButton(h, 'Continue');
+    cont.onclick = () => {
+      if (moved) h.context.location.search = '?pageName=AddVehicle';
+      h.context.Ext.Ajax.isLoading = () => { throw new Error('server wait failed'); };
+    };
+    const report = await h.kit.fill([{ id: 'abs', field: fieldOf('2BA1'), path: 'progressive.q2BA1', name: 'Anti-lock brakes', kind: 'text', value: 'Yes' }],
+      { maxRounds: 3, advance: { text: '^continue$', byForm: true } });
+    assert.equal(report.crashed, 'server wait failed');
+    assert.equal(report.halted, !moved);
+    assert.equal(report.advanced, moved ? 'Continue' : undefined);
+    if (!moved) assert.equal(report.advanceKey, undefined);
+  }
+});
+
+test('an AmWINS crash keeps the starting step and only a known new heading counts as a move', async () => {
+  for (const next of ['Vehicles', 'Edit driver', 'Drivers']) {
+    const h = harness({ adapter: 'amwins', pathname: '/application/businessauto' });
+    const heading = new FakeNode('h2', { textContent: 'Drivers' });
+    const city = makeInput({ id: 'city', ariaLabel: 'City' });
+    h.document.body.append(heading, city);
+    city.addEventListener('change', () => {
+      heading.textContent = next;
+      h.document.body.append(new FakeNode('h3', { textContent: 'Confirm changes' }));
+      city.getClientRects = () => { throw new Error('old form detached'); };
+    });
+    const report = await h.kit.fill([{ id: 'city', selector: '#city', path: 'driver.city', name: 'City', kind: 'text', value: 'Omaha' }],
+      { batch: true, layoutSteps: amwins.layoutSteps });
+    assert.equal(report.crashed, 'old form detached');
+    assert.equal(report.stepKey, 'Drivers');
+    assert.equal(report.halted, next !== 'Vehicles', next);
+    assert.equal(report.navigatedStep, next === 'Vehicles' ? 'Vehicles' : undefined);
+  }
+});
+
+test('a crash while GEICO redraws Drivers keeps the report under Vehicles', async () => {
+  const h = harness({ adapter: 'geico', pathname: '/quote' });
+  const bar = geicoBar(h, 'Vehicles');
+  const zip = geicoBox('GiveZip', 1, '5-Digit ZIP Code');
+  h.document.body.append(zip);
+  zip.addEventListener('change', () => {
+    bar.go('Drivers & Incidents');
+    zip.getClientRects = () => { throw new Error('old form detached'); };
+  });
+  const report = await h.kit.fill([{ id: 'zip', field: 'GiveZip', path: 'garaging.zip', name: 'ZIP', kind: 'text', value: '68102' }],
+    { layoutSteps: geico.layoutSteps });
+  assert.equal(report.crashed, 'old form detached');
+  assert.equal(report.halted, false);
+  assert.equal(report.stepKey, 'Vehicles');
+  assert.equal(report.navigatedStep, 'Drivers & Incidents');
+});
+
+test('a fill something throws in after the page moved on is not halted, so the next page fills', async () => {
+  const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+  const a = addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+  const set = a.cmp.setValue;
+  // The answer moves the page on, and what is still drawn of the old one can't be read.
+  a.cmp.setValue = function (v) {
+    set.call(this, v);
+    h.context.location.search = '?pageName=AddVehicle';
+    a.cmp.getRawValue = () => { throw new TypeError('Cannot read properties of null'); };
+    a.cmp.getValue = () => 'one';
+  };
+  const report = await h.kit.fill([{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'one' }], { maxRounds: 4 });
+  assert.match(report.crashed, /Cannot read properties of null/);
+  assert.equal(report.halted, false, 'a halted fill would pause the next page\'s');
+  assert.equal(h.kit.progress(), null);
+});
+
+// Fill audit, 2026-12-22: a fill that ended before its rounds kept its request listener and its hidden
+// selectors, and one that threw between its first wait and its rounds stayed `running`.
+test('a fill lets go of all it holds however it ends', async () => {
+  const listeners = (h) => { let on = 0; h.context.Ext.Ajax.on = () => { on++; }; h.context.Ext.Ajax.un = () => { on--; }; return () => on; };
+  const plan = [{ id: 'a', field: 'Test.A', path: 'x.a', name: 'A', kind: 'text', value: 'one' }, { id: 'h', selector: '#later', hidden: true, path: 'x.h', name: 'Later', kind: 'text', value: 'two' }];
+  const page = () => {
+    const h = harness({ ext: true, search: '?pageName=BusinessOwnerInfo' });
+    addExtText(h, 'U', '230', { ref: 'Test.A', caption: 'First question' });
+    const later = makeInput({ id: 'later', ariaLabel: 'Later question' });
+    later._visible = false;
+    h.document.body.append(later);
+    return { h, on: listeners(h), read: h.kit.signature() };
+  };
+  // A stop page, and a Stop while the page settles.
+  for (const [name, options, during] of [['stop page', { stopPages: ['BusinessOwnerInfo'] }], ['Stop at the start', {}, (h) => h.kit.stop()]]) {
+    const { h, on, read } = page();
+    const fill = h.kit.fill(plan, { maxRounds: 2, ...options });
+    during?.(h);
+    assert.equal((await fill).halted, true, name);
+    assert.equal(on(), 0, `${name}: its request listener is off`);
+    assert.equal(h.kit.signature(), read, `${name}: hidden questions are hidden again`);
+  }
+  // A throw between the first wait and the rounds: the next fill begins at once.
+  const { h, on } = page();
+  const real = h.document.addEventListener;
+  h.document.addEventListener = function (type, ...rest) { if (type === 'click') { h.document.addEventListener = real; throw new Error('boom'); } return real.call(this, type, ...rest); };
+  assert.match((await h.kit.fill(plan, { maxRounds: 2 })).crashed, /boom/);
+  assert.equal(on(), 0);
+  const t0 = clock.Date.now();
+  assert.ok((await h.kit.fill(plan, { maxRounds: 2 })).filled.some((x) => x.stepId === 'a'));
+  assert.ok(clock.Date.now() - t0 < 5000, `began at once, ${clock.Date.now() - t0} ms`);
 });
 
 test('Stop while the fill waits for a busy page to begin keeps its reason and ends at once', async () => {
@@ -12859,6 +13285,38 @@ test('GEICO Quote & Coverages: slow recalculation redraws (>3.5 s) settle withou
   }
 });
 
+test('a crash keeps dispatched helpers but cancels a proposal handoff and an unpressed helper', async () => {
+  const h = harness({ pathname: '/quote' });
+  const plan = buildPlan({}, { id: 'synthetic', useGenericRules: false, rules: [], actions: [
+    { id: 'show', text: '^show details$' },
+    { id: 'printProposal', text: '^print quote proposal$', verify: 'download', once: true },
+    { id: 'lookup', text: '^lookup$', verify: { appears: '#result' } },
+  ] });
+  const clicks = [];
+  addButton(h, 'Show Details').onclick = () => clicks.push('show');
+  const link = new FakeNode('a', { attrs: { href: '/PrintQuote?quote=1', target: '_blank' }, textContent: 'Print Quote Proposal' });
+  h.document.body.append(link);
+  link.onclick = () => clicks.push('print');
+  const lookup = addButton(h, 'Lookup');
+  lookup.onclick = () => clicks.push('lookup');
+  const matches = lookup.matches;
+  lookup.matches = function (selector) {
+    if (selector === '#result') throw new Error('snapshot failed');
+    return matches.call(this, selector);
+  };
+  const report = await h.kit.fill(plan, { openDownloadInPanel: true });
+  assert.equal(report.crashed, 'snapshot failed');
+  assert.deepEqual(clicks, ['show']);
+  assert.equal(report.openDocumentUrl, undefined);
+  assert.deepEqual(plain(report.actions.map((a) => a.id)), ['show']);
+  assert.ok(report.invalidatedActions.includes('printProposal'));
+  assert.ok(!report.documentPending);
+  const retry = await h.kit.fill(plan.filter((s) => s.action !== 'lookup'), {
+    openDownloadInPanel: true, doneActions: report.actions.map((a) => a.id),
+  });
+  assert.equal(retry.openDocumentUrl, 'https://synthetic.example/PrintQuote?quote=1');
+});
+
 test('openDownloadInPanel returns same-origin target=_blank link URLs instead of clicking in MAIN world, and falls back otherwise', async () => {
   const printStep = {
     id: 'action:printProposal', kind: 'action', action: 'printProposal', baseAction: 'printProposal',
@@ -12886,6 +13344,7 @@ test('openDownloadInPanel returns same-origin target=_blank link URLs instead of
     h.document.body.append(host);
     const report = await h.kit.fill([printStep], { openDownloadInPanel: true });
     assert.equal(report.openDocumentUrl, 'https://synthetic.example/PrintQuote?quote=1');
+    assert.equal(report.openDocumentAction, 'printProposal');
     assert.equal(report.documentPending, true);
     assert.equal(clicked, 0, 'must not click link in MAIN world when handing URL to side panel');
     assert.equal(report.actions.some((a) => a.id === 'printProposal'), true);

@@ -136,7 +136,7 @@ let totalMs = 0;
 for (let i = 0; i < 12; i++) {
   const step = await page.evaluate(() => document.querySelector('.form-tab:not([style*="none"])')?.getAttribute('data-title'));
   const t0 = Date.now();
-  const report = await page.evaluate(([p, o]) => globalThis.__raterKit.fill(p, o), [plan, { advance: amwins.advance, batch: !process.argv.includes('--no-batch') && !!amwins.batch, doneActions: [...done], skip: [...skip], optional: amwins.optional ?? [], maxRounds: 120 }]);
+  const report = await page.evaluate(([p, o]) => globalThis.__raterKit.fill(p, o), [plan, { advance: amwins.advance, layoutSteps: amwins.layoutSteps, batch: !process.argv.includes('--no-batch') && !!amwins.batch, doneActions: [...done], skip: [...skip], optional: amwins.optional ?? [], maxRounds: 120 }]);
   // Each item's resolution agrees with its list and fields (test/resolution-check.mjs).
   assertReportResolutions(report, plan, `AmWINS ${step}`);
   for (const a of report.actions ?? []) done.add(a.id);
