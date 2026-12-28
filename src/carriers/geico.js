@@ -680,6 +680,8 @@ const noPopWithExp = (r) => noProofOfPrior(prior(r)) && priorExpirationCurrent(r
 const currentAuto = (r) => {
   const p = prior(r);
   if (!p) return null;
+  // "NO POP" (no proof of prior) does not rule out personal or commercial auto insurance (TNI, 2026-11-25, W49-04).
+  // The other three boxes can confirm coverage, but never the insurer (TNI, 2026-12-26).
   if (noPriorInsurance(p)) return 'No';
   return datedAuto(r) || priorInsuranceAssumed(r) || currentNoPopAuto(r) ? 'Yes' : null;
 };
