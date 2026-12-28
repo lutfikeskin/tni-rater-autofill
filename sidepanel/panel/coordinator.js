@@ -13,6 +13,7 @@ import { fillEvents, staleFillEvents, loggedTimeline, redactor, sha256Hex, known
 import { stateCode, stateMismatch } from '../../src/quote-state.js';
 import { notePremium, premiumHere } from '../../src/premium.js';
 import { isStandard } from '../../src/resolution.js';
+import { cancelDocument } from '../../src/shared/fill-report.js';
 import * as usage from '../usage-log.js';
 import { inExtension, popped } from './env.js';
 import { $, forgetKeptReports, keepJournal, noteFrameTimeout, persistAgentKeys, persistDoneActions, persistUnitForms, retireAiOrigins, state, store, switchOn } from './core.js';
@@ -114,6 +115,7 @@ const fillOptionsFor = (carrier, extra, autoAdvance, active, unitsListed, fill, 
   // Steps that are the agent's (GEICO's MVR & CLUE, Payment Information), by name: the kit reads
   // the step on the page at the start and every round, as the panel's word on it can lag.
   stopSteps: Object.keys(carrier.stopSteps ?? {}),
+  layoutSteps: carrier.layoutSteps ?? [],
   // Where the carrier quotes its premium (src/premium.js): the kit reads it there while current
   // (before leaving the page or as the fill ends), so the panel logs quote_premium without racing
   // navigation (#584, #585).
@@ -223,6 +225,35 @@ function notePageMoved(ctx, during = false) {
   fillProblem(ctx, during
     ? 'The page changed during the fill. The page you left may hold some of its answers; fill the page in front.'
     : 'The page changed before the fill began. Nothing was filled or clicked; fill the page in front.', 'notice');
+}
+
+function pauseAutoFill(maps) {
+  maps.autoPaused = true;
+  if (maps === state) {
+    state.autoPending = false;
+    clearTimeout(state.autoTimer);
+    state.autoDrawn = null;
+  }
+}
+
+// A missing retry result after Stop says nothing about navigation. Save only the
+// answers we received and leave the next fill to the agent on this tab.
+function noteStoppedRetry(ctx, results, started, plan) {
+  const maps = tabMaps(ctx.tabId);
+  maps.assistPage = null;
+  if (state.pagePending?.tabId === ctx.tabId) state.pagePending = null;
+  const frames = results.map((r) => r.result).filter((f) => f && !f.pageMoved);
+  const reason = results.stopUnanswered ? fillErrorMessage(ctx, results) : 'You stopped the fill.';
+  if (results.stopUnanswered) logFillError(ctx, 'stop unanswered: a retried frame did not return a fill report');
+  if (!frames.length) {
+    pauseAutoFill(maps);
+    fillProblem(ctx, reason, results.stopUnanswered ? 'error' : 'notice');
+    return;
+  }
+  frames[0] = { ...frames[0], halted: true, stepUnread: false, reason, stopUnanswered: !!results.stopUnanswered };
+  rememberFill(frames, ctx);
+  logFill(ctx, frames, results, started, plan);
+  renderReport(frames, { ...ctx, plan, stopped: true, leftOut: !!results.leftOut });
 }
 
 // While a fill runs: the answers in so far, read from the page every half second (pagekit
@@ -400,6 +431,7 @@ function logFill(ctx, frames, results, started, plan = null) {
     run: ctx.run, rules: rulesVersion ?? undefined, carrierRules: carrierRulesOf(ctx.carrier.id), settings: ctx.settings, step: stepOfResults(ctx.carrier, results), defaultsHash: ctx.defaultsHash, background: !!ctx.background, retried: !!ctx.retried,
     keptLogged: state.keptLogged.seen, plan,
   }));
+  for (const f of frames) if (f.crashed != null) logFillError(ctx, `kit error: ${f.crashed || 'no message'}`, f.timeline);
   noteFillPremium(ctx, frames, results);
 }
 // What a stale fill wrote (noteStaleFill): the same events as logFill, under their own types.
@@ -529,6 +561,7 @@ async function autoFill(page) {
     unwatch = watchFill(ctx);
     const results = await runKit(tabId, carrier, (p, o) => globalThis.__raterKit?.fill(p, o), [plan, options]);
     if (staleFill(ctx)) { noteStaleFill(ctx, { results, started, plan }); return; }
+    if (results.stopped) { noteStoppedRetry(ctx, results, started, plan); return; }
     if (results.some((r) => r.result?.pageMoved) || results.some((r) => r.frameId === 0 && r.result == null)) { moved = true; notePageMoved(ctx, !!results.pageGone); return; }
     // Filled with this intake: the tab's quote is this client's, so its layouts may be taken.
     // Only once the fill went through; a fill that failed proves nothing about the page.
@@ -576,9 +609,8 @@ async function autoFill(page) {
         announce(`Filled ${n} follow-up question${n === 1 ? '' : 's'} automatically.`);
       }
       if (current) recordLayout(page);
-    // A follow-up that answered nothing is logged when it says something of Continue: held, none,
-    // not listed, or pressed with another Continue on the page (`ambiguousContinue`, weekly review).
-    } else if (ctx.listNote || frames.some((f) => f.advanceDue || f.held || f.unlisted || f.ambiguousContinue)) logFill(ctx, frames, results, started, plan);
+    // A follow-up that answered nothing still needs a run for its crash or its Continue decision.
+    } else if (ctx.listNote || frames.some((f) => f.crashed != null || f.advanceDue || f.held || f.unlisted || f.ambiguousContinue)) logFill(ctx, frames, results, started, plan);
     else noteFillPremium(ctx, frames, results);
   } catch (e) {
     if (staleFill(ctx)) { noteStaleFill(ctx); return; }
@@ -621,7 +653,7 @@ async function autoFill(page) {
   if (assistFrames && !unread) assistAfterFill(assistFrames, { tabId, page, carrier }, followUp);
 }
 
-// A page that opened while a fill ran (`pagePending`, { tabId, page }: fillPage, watchNextStep), filled
+// A page or step that opened while a fill ran (fillPage, afterFill, watchNextStep), filled
 // once that fill ends, whichever tab it ran on: the tab and page must be the ones in front then, and
 // the intake the one the fill began with (audit 2026-11-07, FLOW-07: a page that opened on the tab the
 // agent moved to was dropped when the fill on the other tab ended). Called from every end of a fill;
@@ -630,7 +662,23 @@ function runPendingPage(ctx) {
   const pending = state.pagePending;
   state.pagePending = null;
   const here = () => !staleFill(ctx) && !!pending && pending.tabId === state.tab?.id && pending.page === pageOf(state.tab?.url);
-  if (here()) setTimeout(() => { if (here()) fillPage({ auto: 'page' }); }, 300);
+  if (here()) setTimeout(async () => {
+    if (!here()) return;
+    if (pending.step) {
+      // The recorder can resume after the entire next step has drawn. Confirm that
+      // step is still on screen before using it for edit protection and Continue.
+      const ready = () => here() && !state.filling && !state.autoPaused && switchOn('autoPages', 'auto-pages');
+      if (!ready()) return;
+      const carrier = state.tab.carrier;
+      let frames;
+      try {
+        frames = await runKit(pending.tabId, carrier, () => globalThis.__raterKit?.step?.(), [], [0]);
+      } catch { return; }
+      if (!ready() || knownStep(carrier, frames.find((r) => r.frameId === 0)?.result) !== pending.step) return;
+      state.tabSteps.set(pending.tabId, pending.step);
+    }
+    fillPage({ auto: 'page' });
+  }, 300);
 }
 
 // Each page's question layout (ids, question text, options, which choice is picked; no typed
@@ -937,6 +985,9 @@ function tabMaps(tabId) {
 function rememberFill(frames, { tabId = state.tab?.id, carrier = state.tab?.carrier, page = pageOf(state.tab?.url), scope = editScope(page, carrier), active = state.active,
   intake = state.intake, revision = state.intakeRevision, auto = false } = {}) {
   const maps = tabMaps(tabId);
+  if (frames.some((f) => f.halted)) {
+    for (const frame of frames) if (frame.openDocumentAction) cancelDocument(frame);
+  }
   if (state.intake && !state.intake.ntlAdded && frames.some((f) => (f.actions ?? []).some((a) => a.id === 'addNtl'))) {
     state.intake.ntlAdded = true;
     save();
@@ -991,14 +1042,7 @@ function rememberFill(frames, { tabId = state.tab?.id, carrier = state.tab?.carr
   // A step the kit couldn't read (pagekit stepUnread: GEICO's progress bar and title disagree for a
   // moment right after Next) pauses nothing: an automatic fill there is tried once more shortly,
   // and not again until a fill reads a step. A fill the agent asked for isn't retried.
-  if (frames.some((f) => f.halted && !f.stepUnread)) {
-    maps.autoPaused = true;
-    if (maps === state) {
-      state.autoPending = false;
-      clearTimeout(state.autoTimer);
-      state.autoDrawn = null;
-    }
-  }
+  if (frames.some((f) => f.halted && !f.stepUnread)) pauseAutoFill(maps);
   if (frames.some((f) => f.fields > 0 && knownStep(carrier, f.stepKey))) maps.unreadRetried = false;
   else if (auto && !maps.unreadRetried && frames.some((f) => f.halted && f.stepUnread)) {
     maps.unreadRetried = true;
@@ -2003,4 +2047,4 @@ function stopPageIsOurs() {
   return !state.layoutHold || state.layoutReadyTabs.has(state.tab?.id);
 }
 
-export { announce, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderBoard, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };
+export { announce, cancelLayouts, dismissState, dropReports, fillContext, fillOptions, fillProblem, fillTimeline, holdLayouts, inheritQuoteState, intakeEdited, issueSaid, logFill, logFillError, noteChangedAfterDone, notePageMoved, noteStoppedRetry, noteQuoteDone, noteQuoteState, noteStaleFill, noteStaleFills, onQuotePage, pageMoved, putReport, recordLayout, recount, rememberFill, renderBoard, renderDock, renderSite, renderSteps, resetViews, rulesFingerprint, runPendingPage, scheduleAutoFill, scheduleLayout, scrollBehavior, seedQuoteState, showFinish, showOwnerNote, showPast, showReport, showStateNote, showStopPage, stateIssue, stopFill, stopFillFirst, stopPageIsOurs, tabMaps, unlockAudio, viewOf, watchFill };
