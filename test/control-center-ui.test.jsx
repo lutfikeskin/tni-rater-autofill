@@ -65,11 +65,11 @@ test('the control center distinguishes navigation from refreshing the current re
   rows[0].quotes = 2;
   stream.dispatchEvent(new Event('update'));
   await vi.advanceTimersByTimeAsync(500);
-  expect(document.activeElement.dataset.lookup).toBe('second');
+  expect(document.activeElement).toBe(find('[data-lookup="second"]'));
 
   snapshot.findings = ['First', 'Second'].map((text) => ({ text, area: 'usage', level: 'watch' }));
   find('#tab-overview').click();
-  document.querySelectorAll('.finding button')[1].focus();
+  find('.finding:nth-child(2) button').focus();
   snapshot.findings.reverse();
   stream.dispatchEvent(new Event('update'));
   await vi.advanceTimersByTimeAsync(500);
