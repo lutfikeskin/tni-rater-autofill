@@ -16,7 +16,7 @@
 // holds every version's fingerprint and fails until SCHEMA_VERSION is raised and the new version's
 // added, so an extension that sends the new fields waits for a server that keeps them.
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 const FILL_RUN_FIELDS = ['run', 'rules', 'carrierRules', 'settings', 'step', 'overwrite', 'auto', 'background', 'hiddenMs', 'retried', 'ambiguousContinue', 'waits', 'ms', 'fields', 'rounds', 'filled', 'kept', 'noData', 'failed', 'leftRequired', 'unknown', 'clicked', 'blockers', 'blockerList', 'advanced', 'pageChanged', 'reworded', 'renamed', 'timeline'];
 const FILL_FIELD_FIELDS = ['run', 'step', 'result', 'q', 'key', 'label', 'path', 'controlKind', 'shown', 'code', 'reason', 'options', 'timing', 'how', 'concept', 'tni', 'source', 'standard', 'manualOnly', 'review', 'edited'];
@@ -98,7 +98,9 @@ export const EVENT_FIELDS = {
   // One per question Luna left: its code and label, why (leaveWhy) and the intake field it maps to.
   ai_leave: ['q', 'label', 'controlKind', 'leaveWhy', 'intakePath'],
   // Whole-quote Semantic Guardian audit (src/ai/guardian.js): counts, risk score and finding codes only, zero client values.
-  ai_audit: ['model', 'ms', 'checked', 'flagged', 'riskScore', 'riskConfidence', 'codes', 'tokensIn', 'tokensOut', 'modelCalls', 'error'],
+  ai_audit: ['model', 'ms', 'checked', 'flagged', 'riskScore', 'riskConfidence', 'codes', 'tokensIn', 'tokensOut', 'cachedTokens', 'modelCalls', 'error'],
+  // The agent dismissed a Semantic Guardian advisory card: its finding codes and risk score only, zero client values.
+  ai_audit_dismissed: ['codes', 'riskScore'],
   // One per group of questions a page review asked a model about (`engine`: luna, src/ai/luna.js
   // safeCapture; decisions, src/ai/decisions.js decisionsCapture): what it saw (`request`: the
   // questions with their visible options, the intake as the model may see it, the page's other
