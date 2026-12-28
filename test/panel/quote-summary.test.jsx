@@ -112,12 +112,24 @@ test('the sheet: read only, its lists and pages, Save summary and Back ask the p
   const { container } = render(<Summary act={{ close: () => calls.push('close'), save: () => calls.push('save') }} />);
   act(() => { state.summary = { summary: make(), saved: null }; });
   const q = (sel) => container.querySelector(sel);
-  expect(q('#summary-sub').textContent).toBe('Acme <Hauling> · 9 answers in · 1 left for you · read only');
+  expect(q('#summary-sub').textContent).toBe('Acme <Hauling> · 9 answers · 1 open');
   expect([...container.querySelectorAll('.summary-h')].map((h) => h.textContent)).toEqual(['Your overrides (6)', 'AI decisions (2)', 'Marked done without an answer (1)', 'GEICO', 'Progressive', 'GEICO (tab 2)']);
   expect([...container.querySelectorAll('.summary-row')].length).toBe(12);
+  expect(q('.summary-row.open .summary-a').textContent).toBe('Needs your answer');
+  expect(q('.summary-row.open .summary-tag').textContent).toBe('Left for you');
+  expect(q('.summary-row.marked .summary-a').textContent).toBe('Marked done');
+  expect(q('.summary-row.marked .summary-tag')).toBeNull();
+  expect(q('.summary-row.standard .summary-tag').textContent).toBe('TNI standard');
+  for (const prefix of ['summary-page-', 'summary-item-', 'summary-overrides-']) {
+    const link = q(`#summary-links button[value^="${prefix}"]`);
+    fireEvent.click(link);
+    expect(document.activeElement).toBe(q(`#${link.value}`));
+  }
   // Nothing on it to change an answer: no box to type in, no choice to pick.
   expect(container.querySelectorAll('input, select, textarea').length).toBe(0);
   expect(q('#summary-saved').hidden).toBe(true);
+  expect(q('#summary-save').getAttribute('aria-describedby')).toBe('summary-destination');
+  expect(q('#summary-destination').textContent).toContain('sends TNI a copy');
   fireEvent.click(q('#summary-save'));
   fireEvent.click(q('#summary-back'));
   fireEvent.click(q('#summary-close'));

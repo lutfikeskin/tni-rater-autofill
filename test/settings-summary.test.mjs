@@ -6,14 +6,14 @@ import { modeSaid } from '../sidepanel/panel/settings-summary.js';
 // Continue is the panel's.
 /** @type {Array<[boolean, boolean, boolean, string]>} */
 const cases = [
-  [true, true, true, 'Pages fill when they open; it waits for your Looks right, continue.'],
-  [true, true, false, 'Pages fill when they open; it continues by itself once nothing is left for you.'],
-  [true, false, true, 'Pages fill when they open; you click Continue yourself.'],
-  [true, false, false, 'Pages fill when they open; you click Continue yourself.'],
-  [false, true, true, 'You start each page with Fill this page; it waits for your Looks right, continue.'],
-  [false, true, false, 'You start each page with Fill this page; it continues by itself once nothing is left for you.'],
-  [false, false, true, 'You start each page with Fill this page; you click Continue yourself.'],
-  [false, false, false, 'You start each page with Fill this page; you click Continue yourself.'],
+  [true, true, true, 'Pages fill on open. You review before continuing.'],
+  [true, true, false, 'Pages fill on open. Continues when clear.'],
+  [true, false, true, 'Pages fill on open. You click Continue.'],
+  [true, false, false, 'Pages fill on open. You click Continue.'],
+  [false, true, true, 'You start each fill. You review before continuing.'],
+  [false, true, false, 'You start each fill. Continues when clear.'],
+  [false, false, true, 'You start each fill. You click Continue.'],
+  [false, false, false, 'You start each fill. You click Continue.'],
 ];
 for (const [autoPages, autoAdvance, checkBeforeContinue, said] of cases) {
   test(`modeSaid: autoPages ${autoPages}, autoAdvance ${autoAdvance}, checkBeforeContinue ${checkBeforeContinue}`, () => {
@@ -22,6 +22,6 @@ for (const [autoPages, autoAdvance, checkBeforeContinue, said] of cases) {
 }
 
 test('modeSaid reads missing switches as their defaults (on)', () => {
-  assert.equal(modeSaid(undefined), 'Pages fill when they open; it waits for your Looks right, continue.');
+  assert.equal(modeSaid(undefined), 'Pages fill on open. You review before continuing.');
   assert.equal(modeSaid({}), modeSaid({ autoPages: true, autoAdvance: true, checkBeforeContinue: true }));
 });

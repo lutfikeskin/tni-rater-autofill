@@ -15,7 +15,7 @@ import { carrierForUrl, quoteProgress, ratersFor } from '../../src/carriers.js';
 
 /**
  * @typedef {{ tabId: number, front: boolean, waiting: boolean, seen: boolean, step: { name: string, index: number, count: number } | null,
- *   left: number, ai: number, done: boolean, at: number | null }} BoardTab
+ *   left: number, ai: number, done: boolean, manualFinish?: boolean, at: number | null }} BoardTab
  * @typedef {{ carrier: string, name: string, logo: string, portalUrl: string, tabs: BoardTab[] }} BoardRow
  * @typedef {{ rows: BoardRow[], toOpen: string[] }} Board
  */
@@ -68,6 +68,7 @@ function boardRows({ intakeId, product, owners, portals, entries, urls, reports,
       step: quoteProgress(carrier, page, step),
       left: seen ? report.left ?? 0 : 0,
       ai,
+      manualFinish: carrier.finishedAt?.id === 'declaration',
       done: seen && ai === 0 && finished(carrier, report, page, report.step ?? step, tabId),
       at: seen ? report.at ?? null : null,
     });

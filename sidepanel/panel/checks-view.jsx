@@ -190,7 +190,6 @@ function Checks({ act }) {
                 <summary className="list-row">
                   <span className="grow">Cleanup notes</span>
                   <span className="small muted">{`${cleanup.length} change${cleanup.length === 1 ? '' : 's'}`}</span>
-                  <span className="chev" aria-hidden="true">{'\u203a'}</span>
                 </summary>
                 <div className="card">{cleanup.map((msg, n) => <p key={n}>{msg}</p>)}</div>
               </details>
@@ -205,9 +204,8 @@ function Checks({ act }) {
           </button>
         ) : null}
         <button type="button" id="details-row" className="list-row" aria-controls="details-view" aria-expanded={detailsOpen} onClick={act.openDetails}>
-          <span className="grow">All client details</span>
+          <span className="grow">Client details</span>
           <span id="details-count" className="small muted">{filled == null ? '' : `${filled} answers`}</span>
-          <span className="chev" aria-hidden="true">{'\u203a'}</span>
         </button>
       </section>
     </>

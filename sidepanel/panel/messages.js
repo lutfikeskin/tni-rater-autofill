@@ -15,7 +15,7 @@ const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
 export const DOCK = {
   start: { eyebrow: 'Start', title: 'Add the client\u2019s intake PDF', sub: 'The panel checks it and fills the rater.' },
   // A page with intake checks not looked at yet, said in place of the dock's own line.
-  checksLeft: (open) => `${open} intake ${plural(open, 'item')} not looked at yet. You can still fill.`,
+  checksLeft: (open) => `${open} pending intake ${plural(open, 'check')}. You can still fill.`,
   preview: { eyebrow: 'Preview', title: 'Filling works only in the Chrome extension' },
   unreadable: { eyebrow: 'Next', title: 'The extension can\u2019t read this page', sub: 'Allow it on this site (toolbar icon or site access), then reload.' },
   // Its line names the raters the panel fills (ratersSaid, from the carriers' registry).
@@ -27,16 +27,21 @@ export const DOCK = {
   defaultsAsk: { eyebrow: 'Check first', title: 'Whose defaults does this quote take?', sub: 'Your own defaults, or TNI\'s standards, for this quote.', label: 'Show the question' },
   defaultsHeld: { eyebrow: 'Check first', title: 'Answer the question above', sub: 'Your own defaults, or TNI\'s standards, for this quote.', label: 'Fill this page' },
   otherClient: { eyebrow: 'Check first', title: 'Another client\u2019s quote?', sub: 'This tab\u2019s quote wasn\u2019t started with this intake. Nothing fills here by itself.', label: 'Fill this page' },
+  portalTitle: (carrier) => `Open a quote in ${carrier}`,
+  handoff: (carrier, onPage) => ({ manualFinish: true, eyebrow: 'Autofill finished · 1 agent action',
+    title: `Review the declaration on ${carrier}`, label: onPage ? 'Show declaration on page' : 'Show declaration', altLabel: 'Quote summary' }),
+  locate: 'Show on page',
+  question: 'Show this question',
   portal: { eyebrow: 'Next', title: 'Open the client\u2019s quote', sub: 'This is the portal. Filling starts on a quote page.' },
   fill: 'Fill this page',
   fillAgain: 'Fill this page again',
   error: { eyebrow: 'Didn\u2019t finish', title: 'Check the page, then fill again', sub: 'Your changes are kept.' },
   // The quote done where TNI stops on the rater (the carrier's own words first: finishedAt, finishedSaid).
-  finished: (carrier) => ({ eyebrow: 'Quote done', title: 'The quote proposal is printed', sub: `This is where TNI stops on ${carrier}.`, label: 'Quote summary', altLabel: 'Fill this page again' }),
+  finished: (carrier, manualFinish = false) => ({ manualFinish, eyebrow: manualFinish ? 'Autofill finished' : 'Quote done', title: 'The quote proposal is printed', sub: `This is where TNI stops on ${carrier}.`, label: 'Quote summary', altLabel: 'Fill this page again' }),
   stoppedFill: (filled) => ({ eyebrow: 'Stopped', title: `${filled} filled before you stopped`, sub: 'Fill again to finish. Your changes are kept.', label: 'Fill this page again' }),
   // AI picks waiting for the agent's approval (`n` of them, `waiting` not rejected; `continues`:
   // approving also continues; `canContinue`: Continue would be next).
-  ai: { eyebrow: (n) => `AI picked ${n} ${plural(n, 'answer')}`,
+  ai: { bulk: (n) => `Approve ${n} AI picks and continue`, eyebrow: (n) => `AI picked ${n} ${plural(n, 'answer')}`,
     title: (waiting) => (waiting ? 'Check the purple answers, then approve' : 'Confirm the page answer, or change it'),
     sub: (someRejected, canContinue) => (someRejected ? 'Continue waits until you confirm the page answer or change it.'
       : canContinue ? 'Continue waits until you approve them.' : 'Check them (purple on the page), then approve.'),
@@ -74,6 +79,7 @@ export const FILLING = {
 export const CONTINUE = {
   looksRight: 'Looks right, continue',
   fillAgain: 'Fill this page again',
+  restored: { eyebrow: 'Earlier fill', title: 'Previously continued', sub: 'Review the saved answers. Continuing again is up to you.' },
   continued: (button) => ({ eyebrow: 'Continued', title: 'Continue clicked', sub: `Clicked \u201c${button}\u201d for you. Nothing is submitted or bound.` }),
   // After what is left for the agent: what comes next.
   next: {
@@ -83,7 +89,7 @@ export const CONTINUE = {
     editedOnPage: 'You edited an answer on the page \u2014 click Continue yourself when ready.',
     continueHere: 'Then click Continue on this page yourself. Nothing is submitted or bound.',
     manual: 'Then click Continue yourself, and Fill this page on the next one.',
-    followUps: 'Then the panel continues to the next page.',
+    followUps: 'Continues after you answer.',
     fillAgain: 'Then Fill this page again to continue.',
   },
   filled: (filled) => `${filled} filled`,
@@ -131,16 +137,16 @@ export const CHECKS = {
   // An item's link to where the intake PDF shows it (`page`: its page, said).
   seeIntake: (page) => `See intake${page}`,
   // Focus mode (one open check at a time: canvas Check and CheckSerious) and the compact intake link.
-  eyebrow: (at, total) => `Check the intake \u00b7 ${at} of ${total}`,
+  eyebrow: (at, total) => `Check ${at} of ${total}`,
   serious: 'Serious',
   seriousAt: (at, total) => ` \u00b7 check ${at} of ${total}`,
   fallbackTitle: 'Check this answer',
   looksRight: 'Looks right',
   showDetails: 'Show details',
-  later: 'Check the rest later',
+  later: 'Review later',
   decideLater: 'Decide later and fill',
   seriousNote: 'You can fill now, but this answer affects the quote.',
-  seeAll: 'See all intake checks',
+  seeAll: 'All checks',
   oneAtATime: 'One check at a time',
   stepLeft: (open) => `${open} to check`,
   stepAll: 'Intake checks',
@@ -183,7 +189,7 @@ export const SOURCE = {
 // The canvas screen head (screen-view.jsx), where the dock's own words don't fit a 26px page title:
 // Home's title and lead, and Filling's steady answer count in place of the flickering per-field line.
 export const SCREEN = {
-  start: { eyebrow: '', title: 'Start a quote', sub: 'Drop the client\u2019s intake PDF. The panel checks it and fills the rater.' },
+  start: { eyebrow: '', title: 'Start a quote', sub: 'Start from a completed TNI application.' },
   filling: {
     eyebrow: 'Filling',
     starting: 'Filling this page',
@@ -200,18 +206,18 @@ export const SCREEN = {
 
 // Settings' one-line "How it runs" (settings-summary.js modeSaid, canvas 21), from the Filling switches.
 export const SETTINGS = {
-  pagesAuto: 'Pages fill when they open',
-  pagesManual: 'You start each page with Fill this page',
-  continueManual: 'you click Continue yourself',
-  continueLook: 'it waits for your Looks right, continue',
-  continueAuto: 'it continues by itself once nothing is left for you',
+  pagesAuto: 'Pages fill on open',
+  pagesManual: 'You start each fill',
+  continueManual: 'You click Continue',
+  continueLook: 'You review before continuing',
+  continueAuto: 'Continues when clear',
 };
 
 // NeedRow words (report-view.jsx): the VinHold link to client details, and Mark done's visible
 // explanation (never calling it answered).
 export const NEEDS = {
   vinFix: 'Correct it in client details',
-  markDoneNote: 'The panel stops filling and waiting on it.',
+  markDoneNote: 'Stops waiting without changing the page. Undo available.',
   markActionNote: 'Mark done stops waiting on this step for this quote.',
 };
 
@@ -220,18 +226,16 @@ export const FEED = {
   defaultTitle: 'Answers on this page',
   filters: [
     { filter: 'needs', label: 'Needs' },
-    { filter: 'worth', label: 'Worth a look' },
+    { filter: 'worth', label: 'Review' },
     { filter: 'all', label: 'All' },
   ],
-  pageMenuLabel: 'Show the answers of',
-  thisPage: 'This page',
+  pageMenuLabel: 'Page history',
+  thisPage: 'Live',
   keyLabel: 'What the tags and marks mean',
   filtersLabel: 'Show answers',
   searchLabel: 'Filter answers on this page',
   searchPlaceholder: (n) => `Filter ${n} ${plural(n, 'field')} on this page\u2026`,
-  totalFields: (n) => `${n} ${plural(n, 'field')} total`,
   emptySearch: 'No matching fields on this page.',
-  pastBack: '\u2039 This page',
   clearMarks: 'Clear page marks',
   tagsTitle: 'Tags:',
   tagsIntake: 'none = from the intake',

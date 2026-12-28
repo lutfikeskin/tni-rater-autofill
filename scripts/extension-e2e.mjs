@@ -341,7 +341,7 @@ const AGENT_ANSWERS = [
   // The fact cleared above, answered on the second driver's row only. DIVORCED is neither the
   // PDF's answer (MARRIED) nor the first driver's (SINGLE), so a refill from the intake or from
   // the wrong row shows in EXACT below.
-  ['Drivers', /^marital status$/i, '#driversPanel .app-rp-section[data-id="1"] [data-id="martialStatus"]', 'DIVORCED'],
+  ['Drivers', /^Driver 2 · marital status$/i, '#driversPanel .app-rp-section[data-id="1"] [data-id="martialStatus"]', 'DIVORCED'],
   // TNI standards the extension fills, checked by EXACT below: additional interest and vehicles
   // leased No (2026-10-09); driver gender MALE and license year birth year + 17 (2026-10-10); how
   // long with the current carrier 1 TO 2 YEARS, claim-free and valued loss runs No (2026-10-19).
@@ -436,9 +436,11 @@ for (let round = 0; round < 20; round++) {
   if (await panel.locator('#dock').getAttribute('data-phase') === 'filling') continue;
   const before = await atStep();
   const needs = await panel.locator('#report .row.need:not(.resolved) .row-label').allTextContents();
-  const unresolved = needs.filter(label => !/i declare/i.test(label));
+  const unresolved = needs.filter(label => label !== 'Declaration');
   console.log('Step:', before.step, 'saves:', before.saves, 'needs:', unresolved.join(', '));
-  if (before.step === 'Underwriting' && needs.some(label => /i declare/i.test(label))
+  if (before.step === 'Underwriting' && needs.includes('Declaration')
+    && await panel.locator('#report .row.need[data-finish="1"][data-field*="I declare" i]').count() === 1
+    && await panel.locator('#dock-locate').isVisible()
     && !unresolved.length && AGENT_ANSWERS.every(([, , selector]) => agentAnswered.has(selector))) {
     reachedDeclaration = true;
     break;
@@ -575,13 +577,13 @@ const lastMock = await mock.evaluate(() => JSON.stringify(window.__amwinsMock));
 console.log('MOCK', lastMock);
 console.log('REPORT', (await panel.textContent('#report')).replace(/\s+/g, ' ').slice(0, 1500));
 if (process.argv[2]) await panel.screenshot({ path: path.join(process.argv[2], 'panel.png'), fullPage: true });
-// An earlier step's answers from the list's page menu: shown read-only (nothing to change there),
+// An earlier step's answers from the page history: shown read-only (nothing to change there),
 // then back to this step's.
-const earlierPages = await panel.locator('#page-menu option').allTextContents();
+const earlierPages = await panel.locator('#page-menu button').allTextContents();
 console.log('Earlier pages:', earlierPages.join(', '));
-let earlierOk = earlierPages[0] === 'This page' && earlierPages.includes('Insured Info');
+let earlierOk = earlierPages[0] === 'Live' && earlierPages.includes('Insured Info');
 if (earlierOk) {
-  await panel.locator('#page-menu').selectOption({ label: 'Insured Info' });
+  await panel.locator('#page-menu').getByRole('button', { name: 'Insured Info', exact: true }).first().click();
   const firstRow = panel.locator('#past .row').first();
   await firstRow.waitFor({ timeout: 5000 });
   await firstRow.locator('.row-head').click();
@@ -596,10 +598,12 @@ if (earlierOk) {
     await panel.click('#key-btn');
   }
   earlierOk = await panel.locator('#report').isHidden() && !await firstRow.locator('.change, .mark-done, .show-on-page').evaluateAll((els) => els.some((e) => e.offsetParent !== null));
-  await panel.click('#past-back');
+  const live = panel.locator('#dock-live');
+  earlierOk &&= await live.isVisible() && /Back to live Coverage/.test(await live.innerText());
+  await live.click();
   earlierOk &&= await panel.locator('#past').isHidden() && await panel.locator('#report').isVisible();
 }
-if (!earlierOk) console.log('EARLIER PAGES: the page menu did not show Insured Info read-only and come back to this step.');
+if (!earlierOk) console.log('EARLIER PAGES: the page history did not show Insured Info read-only and come back to this step.');
 // The quote summary from the client strip (UX-05): every step filled, each answer with its source,
 // read only; Save summary puts one HTML file in Downloads; the carrier's page doesn't change.
 let summaryOk = false;
@@ -612,7 +616,7 @@ try {
   await panel.click('#quote-summary');
   at = 'shown';
   await panel.locator('#summary-view').waitFor({ state: 'visible', timeout: 5000 });
-  const pages = await panel.locator('.summary-page > summary .title').allTextContents();
+  const pages = await panel.locator('.summary-page > h4 .title').allTextContents();
   // Every step the quote went through on the mock, each a page of the summary (and of its file). The
   // mock names a step a little differently from AmWINS' heading the panel reads (Coverage, Coverages).
   const visited = [...new Set(await mock.evaluate(() => window.__amwinsMock.steps))];
@@ -673,11 +677,11 @@ try {
   // Native clicks need the panel's surface in front on Windows; the quote's window stays the last used.
   await popup.bringToFront();
   // The new copy makes the reports kept in session storage again (W43-39): the earlier steps are in
-  // its page menu before it fills anything.
-  const restoredOk = await within(5000, async () => (await popup.locator('#page-menu option').allTextContents()).includes('Insured Info'));
-  console.log('Restored pages:', (await popup.locator('#page-menu option').allTextContents()).join(', '));
+  // its page history before it fills anything.
+  const restoredOk = await within(5000, async () => (await popup.locator('#page-menu button').allTextContents()).includes('Insured Info'));
+  console.log('Restored pages:', (await popup.locator('#page-menu button').allTextContents()).join(', '));
   // Its dock shows the step's restored report (Continued, Fill this page again) a moment after the
-  // page menu lists it: a click before then finds the Fill this page it shows meanwhile, hidden as
+  // page history lists it: a click before then finds the Fill this page it shows meanwhile, hidden as
   // the report comes.
   await popup.waitForFunction(() => !!document.getElementById('dock')?.dataset.report, null, { timeout: 5000 });
   const before = await popup.locator('#dock').getAttribute('data-report');

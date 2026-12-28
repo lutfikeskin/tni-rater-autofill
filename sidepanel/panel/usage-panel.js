@@ -6,10 +6,13 @@ import * as usage from '../usage-log.js';
 import { PROVIDERS } from '../../src/ai/providers.js';
 import { inExtension } from './env.js';
 import { $, state } from './core.js';
+import { panelStore } from './state-store.js';
+import { overlayKey } from './overlay-keys.js';
 import { logSettings, problemContext } from './intake.js';
 import { pageOf } from './usage.js';
 import { announce, issueSaid, renderSite, renderSteps, scheduleLayout, unlockAudio } from './coordinator.js';
 import { aiSettings, renderAiSettings } from './assistant.js';
+import { refreshSummaryReceipt } from './quote-summary.js';
 import { initialsChanged } from './agent-defaults/store.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -34,7 +37,7 @@ async function renderUsage() {
       error: `Upload failed at ${when}: ${up.message}. Saved here and retried every minute.`,
       // The store copy has no Advanced, so no Export log to point to (PR #534 review).
       off: locked ? 'No server set, so the log stays on this computer. Tell TNI.' : 'No server set. Use Export log to hand it in.',
-      idle: serverUrl ? `Uploads to ${serverUrl} every minute.` : '',
+      idle: serverUrl ? (locked ? 'TNI usage server configured. Uploads every minute.' : `Uploads to ${serverUrl} every minute.`) : '',
     }[up.state] ?? '') + (managed && up.state !== 'off' ? ' Your organization set this server.' : ''),
     uploadTone: up.state === 'ok' ? 'ok' : up.state === 'error' || up.state === 'off' ? 'warn' : '',
     // The store copy's server and token are TNI's or the policy's, not the agent's (SRV-16).
@@ -63,8 +66,8 @@ function setupItems({ agent, ai, upState, locked = false }) {
     { id: 'ai', label: 'Turn the AI assistant on with its key, or leave it off', done: !(ai.on && !ai.ready),
       todo: `add the ${PROVIDERS[ai.provider]?.keyLabel ?? 'AI key'}`, focus: 'ai-on' },
     locked
-      ? { id: 'server', label: "No usage server is set, so TNI doesn't get your runs: tell TNI", done: upState !== 'off', todo: 'tell TNI no usage server is set', focus: null }
-      : { id: 'server', label: 'Set the usage server, so TNI gets your runs', done: upState !== 'off', todo: 'set the usage server (Advanced)', focus: 'server-url' },
+      ? { id: 'server', label: upState !== 'off' ? 'TNI usage server configured' : "No usage server is set, so TNI doesn't get your runs: tell TNI", done: upState !== 'off', todo: 'tell TNI no usage server is set', focus: null }
+      : { id: 'server', label: upState !== 'off' ? 'Usage server configured' : 'Set the usage server, so TNI gets your runs', done: upState !== 'off', todo: 'set the usage server (Advanced)', focus: 'server-url' },
   ];
 }
 
@@ -99,6 +102,7 @@ function joinAnd(list) {
 
 async function uploadNow() {
   await usage.upload();
+  refreshSummaryReceipt();
   renderUsage();
 }
 
@@ -140,6 +144,16 @@ function settingsActs() {
   return {
     // A Filling switch: what Settings draws follows it at once (Let me look first is off with
     // Continue when the page is done); the panel reads the switch from its box.
+    continueMode: async (mode) => {
+      const autoAdvance = mode !== 'manual';
+      const changed = state.switches.autoAdvance !== autoAdvance;
+      const patch = { autoAdvance, ...(autoAdvance ? { checkBeforeContinue: mode === 'review' } : {}) };
+      state.switches = { ...state.switches, ...patch };
+      const saving = usage.saveSettings(patch);
+      renderSite();
+      await saving;
+      if (changed) logSettings('changed', 'autoAdvance');
+    },
     switch: (name, on) => { state.switches = { ...state.switches, [name]: on }; return switches[name](on); },
     serverUrl: async (value) => {
       const v = value.trim();
@@ -220,17 +234,46 @@ function wireUsage() {
   document.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
   setInterval(uploadNow, 60_000);
   // Report a problem opens its box above the footer, and says so (aria-expanded).
-  const problemOpen = (open) => { $('problem-form').hidden = !open; $('report-problem').setAttribute('aria-expanded', String(open)); };
+  const form = $('problem-form');
+  const problemOpen = (open) => {
+    $('problem-error').textContent = '';
+    form.hidden = !open;
+    $('report-problem').setAttribute('aria-expanded', String(open));
+    if (open) form.showModal();
+    else { form.close(); $('report-problem').focus(); }
+  };
+  const clearDraft = () => {
+    $('problem-text').value = '';
+    $('problem-kind').value = 'other';
+    $('problem-error').textContent = '';
+  };
+  // A report is redacted against the current intake. A draft must never cross that boundary.
+  panelStore.subscribe((now, was) => {
+    if (now.intake === was.intake) return;
+    problemRun++;
+    clearDraft();
+    sayProblem(null);
+    if (form.open) problemOpen(false);
+  });
+  form.addEventListener('keydown', (e) => {
+    if (overlayKey(e, [{ el: form, open: form.open, modal: true, close: () => problemOpen(false) }])) e.stopPropagation();
+  });
+  form.addEventListener('cancel', (e) => { e.preventDefault(); problemOpen(false); });
+  $('problem-stop').addEventListener('click', () => $('fill-stop').click());
+  const stop = $('fill-stop');
+  const syncStop = () => { $('problem-stop').hidden = stop.hidden; $('problem-stop').disabled = stop.disabled; };
+  new MutationObserver(syncStop).observe(stop, { attributes: true, attributeFilter: ['hidden', 'disabled'] });
+  syncStop();
   $('report-problem').addEventListener('click', () => {
     problemRun++;
     sayProblem(null);
     problemOpen($('problem-form').hidden);
     if (!$('problem-form').hidden) $('problem-text').focus();
   });
-  $('cancel-problem').addEventListener('click', () => { $('problem-text').value = ''; $('problem-kind').value = 'other'; problemOpen(false); $('report-problem').focus(); });
+  $('cancel-problem').addEventListener('click', () => { clearDraft(); problemOpen(false); });
   $('send-problem').addEventListener('click', async () => {
     const text = $('problem-text').value.trim();
-    if (!text) return;
+    if (!text) { $('problem-error').textContent = 'Describe what went wrong.'; $('problem-text').focus(); return; }
     const redact = state.intake ? redactor(redactionTerms(state.intake.record)) : (x) => x;
     const page = state.tab?.url ? pageOf(state.tab.url) : null;
     const context = problemContext(state.tab, page);
@@ -247,10 +290,9 @@ function wireUsage() {
     // without a word.
     const current = () => run === problemRun;
     // Not saved (storage full, say): said, and the text stays in the box to try again or copy.
-    if (usage.lastSave().state === 'error') { if (current()) sayProblem("The report couldn't be saved on this computer. Copy it, then try again."); return; }
+    if (usage.lastSave().state === 'error') { if (current()) $('problem-error').textContent = "The report couldn't be saved on this computer. Copy it, then try again."; return; }
     if (current()) {
-      $('problem-text').value = '';
-      $('problem-kind').value = 'other';
+      clearDraft();
       problemOpen(false);
       announce('Thanks — saved with the usage log.');
       state.usageNote = 'Thanks — saved with the usage log.';

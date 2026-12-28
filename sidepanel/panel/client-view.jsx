@@ -1,6 +1,5 @@
 // The client's header in React: their name (a button to every answer on the intake), the intake
-// half of the context line when no rater is in front, the intake PDF and the file tools always in
-// view (no menu to open first), the file tools' question before the agent's work would go, and the
+// half of the context line when no rater is in front, the intake PDF and the file actions, the file tools' question before the agent's work would go, and the
 // line about the file just loaded. Drawn from what render() says (state.client), state.tab,
 // clientNote (state.clientNote) and renderSteps (state.newQuoteOff). What its buttons do is the
 // panel's (`act`, wired in sidepanel.js).
@@ -38,13 +37,14 @@ function usePopover(open, from, cancel) {
     const pop = box.current;
     if (!open || !pop) return;
     const host = pop.offsetParent;
-    const button = from ? document.getElementById(from) : null;
+    const button = document.getElementById('file-actions');
     if (!host || !button) return;
     const h = host.getBoundingClientRect();
     const b = button.getBoundingClientRect();
     const width = pop.offsetWidth;
     const center = b.left - h.left + b.width / 2;
     const left = Math.max(8, Math.min(center - width / 2, h.width - width - 8));
+    pop.style.top = `${b.bottom - h.top + 8}px`;
     pop.style.left = `${left}px`;
     pop.style.setProperty('--arrow-x', `${Math.max(14, Math.min(center - left, width - 14))}px`);
   }, [open, from]);
@@ -66,6 +66,7 @@ function ClientHead({ act }) {
   const client = useStore(panelStore, (s) => s.client);
   const onRater = useStore(panelStore, (s) => !!s.tab?.carrier);
   const detailsOpen = useStore(panelStore, (s) => !!s.detailsOpen);
+  const loadingPdf = useStore(panelStore, (s) => !!s.loadingPdf);
   const newQuoteOff = useStore(panelStore, (s) => !!s.newQuoteOff);
   const note = useStore(panelStore, (s) => s.clientNote);
   const ask = client?.ask;
@@ -73,12 +74,26 @@ function ClientHead({ act }) {
   const popover = usePopover(!!ask, askFrom, act.cancel);
   const noteLine = useRef(null);
   const [toolStop, setToolStop] = useState(/** @type {string | null} */ (null));
+  const [filesOpen, setFilesOpen] = useState(false);
+  useEffect(() => { setFilesOpen(false); }, [client?.name, loadingPdf]);
+  const fileButton = useRef(null);
+  const tools = useRef(null);
+  useEffect(() => {
+    if (!filesOpen || ask) return undefined;
+    const closeOutside = (event) => {
+      if (!tools.current?.contains(event.target)) setFilesOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+    };
+  }, [filesOpen, ask]);
   const enabledTools = [
     ...(client?.pdf ? ['open-pdf'] : []),
     'quote-summary',
-    'replace',
-    ...(newQuoteOff ? [] : ['new-quote']),
-    'clear-client',
+    ...(!loadingPdf ? ['file-actions'] : []),
   ];
   const activeTool = toolStop && enabledTools.includes(toolStop) ? toolStop : enabledTools[0];
   useEffect(() => {
@@ -92,7 +107,7 @@ function ClientHead({ act }) {
     <>
       <div className="client-head">
         <button type="button" id="client-card" className="client-title" aria-controls="details-view" aria-expanded={detailsOpen}
-          title="Client details: every answer on the intake, to read or correct" onClick={() => act.details()}>
+          title={client?.name ? `${client.name} · Client details` : "Client details"} onClick={() => act.details()}>
           <span id="client-name" className="client-name" title={client?.title}>{client?.name ?? ''}</span>
         </button>
         <p id="client-meta" className="client-meta" hidden={onRater || !client?.meta}>
@@ -105,7 +120,13 @@ function ClientHead({ act }) {
             </>
           ) : (client?.meta ?? '')}
         </p>
-        <div className="client-tools">
+        <div className="client-tools" ref={tools} onKeyDown={(event) => {
+          if (!ask && filesOpen && event.key === 'Escape') {
+            event.stopPropagation();
+            setFilesOpen(false);
+            fileButton.current?.focus();
+          }
+        }}>
           <DefaultsChip />
           {/* One joined toolbar (APG toolbar, single roving Tab stop + ArrowLeft/ArrowRight/Home/End):
               icon and word, the word hidden on a narrow panel where aria-label still names it. */}
@@ -114,10 +135,17 @@ function ClientHead({ act }) {
             onKeyDown={(e) => handleRovingKey(e, e.currentTarget, 'button', { onMove: (el) => setToolStop(el.id) })}>
             <button type="button" id="open-pdf" className="ghost intake-btn" aria-label="Intake PDF" title="Show the intake PDF" hidden={!client?.pdf} tabIndex={activeTool === 'open-pdf' ? 0 : -1} onClick={() => act.pdf()}><span className="pdf-icon" aria-hidden="true">PDF</span><span className="tool-word" aria-hidden="true">Intake</span></button>
             <button type="button" id="quote-summary" className="ghost tool-btn" aria-label="Quote summary" title="Quote summary: every answer of this quote, with where it came from" tabIndex={activeTool === 'quote-summary' ? 0 : -1} onClick={() => act.summary()}><svg aria-hidden="true"><use href="#list" /></svg><span className="tool-word" aria-hidden="true">Summary</span></button>
-            <button type="button" id="replace" className="ghost tool-btn" aria-label="Change file" title="Change file: load another intake PDF" tabIndex={activeTool === 'replace' ? 0 : -1} onClick={() => act.replace()}><svg aria-hidden="true"><use href="#file-in" /></svg><span className="tool-word" aria-hidden="true">Change file</span></button>
+            <button type="button" id="file-actions" ref={fileButton} disabled={loadingPdf} aria-expanded={filesOpen && !loadingPdf && !ask} aria-controls="file-options"
+              tabIndex={activeTool === 'file-actions' ? 0 : -1} aria-label={loadingPdf ? 'Reading PDF' : 'File actions'} title={loadingPdf ? 'Reading PDF' : 'File actions'} onClick={() => setFilesOpen(!filesOpen)}>
+              {loadingPdf ? <span className="spinner" aria-hidden="true" /> :
+                <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1" /><circle cx="10" cy="10" r="1" /><circle cx="16" cy="10" r="1" /></svg>}
+            </button>
+          </div>
+          <div id="file-options" role="group" aria-label="File actions" hidden={!filesOpen || !!ask || loadingPdf}>
+            <button type="button" id="replace" className="ghost tool-btn" aria-label="Change file" title="Change file: load another intake PDF" onClick={() => act.replace()}><svg aria-hidden="true"><use href="#file-in" /></svg><span className="tool-word" aria-hidden="true">Change file</span></button>
             <button type="button" id="new-quote" className="ghost tool-btn" aria-label="New quote with this intake" title="New quote with this intake: forgets this quote’s fills, marks and clicks; keeps the intake, your corrections and checks"
-              tabIndex={activeTool === 'new-quote' ? 0 : -1} disabled={newQuoteOff} onClick={() => act.newQuote()}><svg aria-hidden="true"><use href="#restart" /></svg><span className="tool-word" aria-hidden="true">New quote</span></button>
-            <button type="button" id="clear-client" className="ghost tool-btn danger" aria-label="Clear this client" title="Clear this client" tabIndex={activeTool === 'clear-client' ? 0 : -1} onClick={() => act.clear()}><svg aria-hidden="true"><use href="#trash" /></svg><span className="tool-word" aria-hidden="true">Clear</span></button>
+              disabled={newQuoteOff} onClick={() => act.newQuote()}><svg aria-hidden="true"><use href="#restart" /></svg><span className="tool-word" aria-hidden="true">New quote</span></button>
+            <button type="button" id="clear-client" className="ghost tool-btn danger" aria-label="Clear this client" title="Clear this client" onClick={() => act.clear()}><svg aria-hidden="true"><use href="#trash" /></svg><span className="tool-word" aria-hidden="true">Clear</span></button>
           </div>
           {/* Asked before work the agent did on this intake would go (askFile): a modal alertdialog
               popover under the button that asked, trapping Tab between Cancel and its action. */}

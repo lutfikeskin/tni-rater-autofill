@@ -108,6 +108,18 @@ test('per agent, carrier and build, and the lists newest first', () => {
   assert.ok(summarize(sample(), { now: NOW, window: '24h' }).activity.every((a) => a.t >= ago(24)));
 });
 
+test('reading a problem pauses reloads and Resume restores the same usage filters', () => {
+  const usage = summarize(sample(), { now: NOW, window: '30d', includeTests: true });
+  const live = renderDashboard(usage);
+  const paused = renderDashboard(usage, { refreshSeconds: 0 });
+  assert.ok(live.includes('href="?window=30d&amp;tests=1&amp;pause=1#problems"'));
+  assert.ok(paused.includes('id="problems" tabindex="-1"'));
+  assert.ok(paused.includes('href="#summary">Back to summary</a>'));
+  assert.ok(paused.includes('href="?window=30d&amp;tests=1">Resume</a>'));
+  assert.doesNotMatch(paused, /http-equiv="refresh"/);
+  assert.doesNotMatch(paused, /<script/i);
+});
+
 test('the page escapes what the events hold', () => {
   const html = renderDashboard(summarize(sample(), { now: NOW }));
   assert.match(html, /Year &lt;script&gt;x&lt;\/script&gt; was wrong/);

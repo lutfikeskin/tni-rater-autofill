@@ -70,7 +70,7 @@ function Advanced({ profile, act }) {
   const picks = Object.values(profile.carriers ?? {}).reduce((n, own) => n + Object.keys(own).length, 0);
   return (
     <details id="defaults-advanced" className="fold sub-fold">
-      <summary className="opt"><span className="opt-text"><b>Per carrier</b></span><span className="fold-note">{picks ? `${picks} carrier ${picks === 1 ? 'pick' : 'picks'}` : 'Same everywhere'}</span><span className="chev" aria-hidden="true">›</span></summary>
+      <summary className="opt"><span className="opt-text"><b>Per carrier</b></span><span className="fold-note">{picks ? `${picks} carrier ${picks === 1 ? 'pick' : 'picks'}` : 'Same everywhere'}</span></summary>
       <div className="defaults-carriers">
         <p id="defaults-advanced-about" className="fine card-note">{ABOUT_ADVANCED}</p>
         {DEFAULTS_CARRIERS.map((carrier) => (
@@ -116,7 +116,7 @@ export function TniDefaults({ act }) {
   return (
     <div className="group" id="tni-defaults">
       <details id="defaults-fold" className="fold">
-        <summary className="list-row"><svg className="fold-icon" aria-hidden="true"><use href="#sliders" /></svg><span className="fold-name">Your defaults</span><span id="defaults-summary" className="fold-note">{summaryOf(initials, active)}</span><span className="chev" aria-hidden="true">›</span></summary>
+        <summary className="list-row"><svg className="fold-icon" aria-hidden="true"><use href="#sliders" /></svg><span className="fold-name">Your defaults</span><span id="defaults-summary" className="fold-note">{summaryOf(initials, active)}</span></summary>
         <div className="card">
           {/* What it does is a line inside it, not a tooltip keyboard and touch users never see. */}
           <p id="defaults-about" className="fine card-note">{ABOUT_DEFAULTS}</p>

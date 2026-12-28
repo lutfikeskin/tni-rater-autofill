@@ -9,15 +9,17 @@ Settings covers the view but isn't modal, so Tab leaves it as usual.
 
 ## Sub-features
 
-- `keys-escape`: Escape closes the topmost layer and only that one. The order is the PDF sheet, the quote summary, client details, the file popover, then Settings.
+- `keys-escape`: Escape closes the topmost layer and only that one. The native problem dialog handles Escape first, followed by the PDF sheet, the quote summary, client details, the file popover, then Settings.
 - `keys-trap`: inside an open sheet, Tab and Shift+Tab wrap at its ends and skip disabled buttons.
 - `keys-return`: closing a layer, however it closes, puts focus back on the control that opened it (for example `#settings-btn`).
 - `keys-settings`: Settings isn't modal, and the header stays usable beside it.
 
 ## How to get to it (user POV)
 
-- Open Settings with the gear, or client details with **All client details**, or the quote summary from the client strip.
-- Press Escape, or Tab through.
+- Open Settings with the gear, or client details with **Client details**, or the quote summary from the client strip.
+- Open **File actions** (•••) and choose **Clear**. Cancel should have focus. Escape returns focus to **Clear** and another Escape closes the menu and focuses **File actions**.
+- In Client details or Quote summary, use the section names directly. Arrow keys, Home and End move between them. Enter moves focus to the selected section.
+- From Settings, open **Report a problem**. Tab through its controls and press Escape. Settings should still be open and focus should return to the report button.
 
 ## Driving it with the preview and the panel tests
 

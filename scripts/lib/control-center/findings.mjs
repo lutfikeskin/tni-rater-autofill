@@ -5,7 +5,7 @@
 import { MIN_N } from './analytics.mjs';
 
 /**
- * @typedef {{level: 'alert'|'watch'|'info', area: string, text: string}} Finding
+ * @typedef {{level: 'alert'|'watch'|'info', area: string, report?: string, text: string}} Finding
  */
 
 const pct = (/** @type {number} */ x) => `${Math.round(x * 10) / 10}%`;
@@ -63,38 +63,38 @@ export function findings({ live, liveFacts, ops, analytics, now = Date.now() }) 
       const prev = r.earlier_autofilled >= MIN_N && r.earlier_pct != null
         ? (r.status === 'worse' ? `, up from ${pct(r.earlier_pct)} earlier` : `, ${pct(r.earlier_pct)} earlier`)
         : '';
-      out.push({ level: 'watch', area: 'rules', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agents change autofill's answer on ${pct(r.now_pct)} of quotes${on} (${r.now_corrected} of ${r.now_autofilled})${prev}${rule}.` });
+      out.push({ level: 'watch', area: 'rules', report: 'topCorrected', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agents change autofill's answer on ${pct(r.now_pct)} of quotes${on} (${r.now_corrected} of ${r.now_autofilled})${prev}${rule}.` });
     } else {
       const nowNote = r.status && r.now_autofilled > 0 ? ` (${r.now_corrected} of ${r.now_autofilled}${r.current_version ? ` on ${r.current_version}` : ' on current rules'})` : '';
-      out.push({ level: 'watch', area: 'rules', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agents change autofill's answer on ${pct(r.corrected_pct)} of quotes (${r.corrected_quotes} of ${r.autofilled_quotes})${nowNote}${rule}.` });
+      out.push({ level: 'watch', area: 'rules', report: 'topCorrected', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agents change autofill's answer on ${pct(r.corrected_pct)} of quotes (${r.corrected_quotes} of ${r.autofilled_quotes})${nowNote}${rule}.` });
     }
   }
   const fixedCorrected = rows('topCorrected').filter((/** @type {any} */ r) => (r.status === 'fixed' || r.status === 'improved') && r.now_autofilled >= MIN_N && r.earlier_autofilled >= MIN_N);
   for (const r of fixedCorrected.slice(0, 2)) {
     const on = r.current_version ? ` on ${r.current_version}` : ' on current rules';
-    out.push({ level: 'info', area: 'rules', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agent changes dropped from ${pct(r.earlier_pct)} (${r.earlier_corrected} of ${r.earlier_autofilled}) to ${pct(r.now_pct)}${on} (${r.now_corrected} of ${r.now_autofilled}).` });
+    out.push({ level: 'info', area: 'rules', report: 'topCorrected', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: agent changes dropped from ${pct(r.earlier_pct)} (${r.earlier_corrected} of ${r.earlier_autofilled}) to ${pct(r.now_pct)}${on} (${r.now_corrected} of ${r.now_autofilled}).` });
   }
   const fixedLeft = rows('leftToAgent').filter((/** @type {any} */ r) => r.status === 'fixed' && r.earlier_left >= MIN_N && r.now_autofilled >= MIN_N);
   for (const r of fixedLeft.slice(0, 2)) {
     const on = r.current_version ? ` on ${r.current_version}` : ' on current rules';
-    out.push({ level: 'info', area: 'rules', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: autofill now answers it${on} (${r.now_autofilled} quotes, 0 left; was left to the agent on ${r.earlier_left} earlier).` });
+    out.push({ level: 'info', area: 'rules', report: 'leftToAgent', text: `${carrierName(r.carrier)} “${clip(r.label || '(no label)')}”: autofill now answers it${on} (${r.now_autofilled} quotes, 0 left; was left to the agent on ${r.earlier_left} earlier).` });
   }
   const std = rows('ruleSources').find((/** @type {any} */ r) => r.rule_source === 'standard');
   const intake = rows('ruleSources').find((/** @type {any} */ r) => r.rule_source === 'intake');
   if (std && intake && std.n >= MIN_N && intake.n >= MIN_N && std.corrected_pct > 2 * intake.corrected_pct) {
-    out.push({ level: 'info', area: 'rules', text: `TNI standards are changed ${Math.round((std.corrected_pct / intake.corrected_pct) * 10) / 10}× as often as answers read from the intake (${pct(std.corrected_pct)} of ${std.n} against ${pct(intake.corrected_pct)} of ${intake.n}).` });
+    out.push({ level: 'info', area: 'rules', report: 'ruleSources', text: `TNI standards are changed ${Math.round((std.corrected_pct / intake.corrected_pct) * 10) / 10}× as often as answers read from the intake (${pct(std.corrected_pct)} of ${std.n} against ${pct(intake.corrected_pct)} of ${intake.n}).` });
   }
   const h2h = rows('headToHead')[0];
   if (h2h?.n >= MIN_N) out.push({ level: 'info', area: 'premiums', text: `On ${h2h.n} quotes priced by both, GEICO came back lower ${h2h.geico_lower} times and Progressive ${h2h.progressive_lower}; the gap's median is ${Math.round((h2h.median_gap_ratio - 1) * 100)}% ($${h2h.median_gap_dollars.toLocaleString('en-US')}).` });
   else if (h2h?.n > 0) out.push({ level: 'info', area: 'premiums', text: `Only ${h2h.n} quotes have annual premiums from both GEICO and Progressive: too few to say which is lower.` });
   const declines = rows('funnel').filter((/** @type {any} */ r) => r.n >= MIN_N).sort((/** @type {any} */ a, /** @type {any} */ b) => b.declined_pct - a.declined_pct)[0];
-  if (declines?.declined_pct >= 5) out.push({ level: 'info', area: 'quotes', text: `${carrierName(declines.carrier)} declines ${pct(declines.declined_pct)} of the quotes taken to it (${declines.declined} of ${declines.n}).` });
+  if (declines?.declined_pct >= 5) out.push({ level: 'info', area: 'quotes', report: 'funnel', text: `${carrierName(declines.carrier)} declines ${pct(declines.declined_pct)} of the quotes taken to it (${declines.declined} of ${declines.n}).` });
   const states = rows('states').filter((/** @type {any} */ r) => r.n >= MIN_N && r.state !== '(none)').sort((/** @type {any} */ a, /** @type {any} */ b) => b.declined_pct - a.declined_pct)[0];
-  if (states?.declined_pct >= 15) out.push({ level: 'watch', area: 'quotes', text: `${states.state} quotes are declined somewhere ${pct(states.declined_pct)} of the time (${states.n} quotes), the most of any state.` });
+  if (states?.declined_pct >= 15) out.push({ level: 'watch', area: 'quotes', report: 'states', text: `${states.state} quotes are declined somewhere ${pct(states.declined_pct)} of the time (${states.n} quotes), the most of any state.` });
   const times = rows('quoteTime').filter((/** @type {any} */ r) => r.n >= MIN_N);
   if (times.length >= 2) {
     const sorted = [...times].sort((a, b) => a.median_min - b.median_min);
-    out.push({ level: 'info', area: 'quotes', text: `A done quote takes a median ${sorted[0].median_min} min on ${carrierName(sorted[0].carrier)} and ${sorted.at(-1).median_min} min on ${carrierName(sorted.at(-1).carrier)}.` });
+    out.push({ level: 'info', area: 'quotes', report: 'quoteTime', text: `A done quote takes a median ${sorted[0].median_min} min on ${carrierName(sorted[0].carrier)} and ${sorted.at(-1).median_min} min on ${carrierName(sorted.at(-1).carrier)}.` });
   }
   const noInitials = rows('agents').find((/** @type {any} */ r) => r.agent === '(no initials)');
   const total = rows('agents').reduce((/** @type {number} */ s, /** @type {any} */ r) => s + r.n, 0);

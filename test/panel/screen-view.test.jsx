@@ -38,7 +38,7 @@ test('Home keeps the single sr-only h1 in sidepanel.html, renders Start a quote 
   const html = fs.readFileSync('sidepanel/sidepanel.html', 'utf8');
   expect(html.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi)).toEqual(['<h1 class="sr-only">TNI Rater Autofill</h1>']);
   expect(html).toContain('<div id="screen-root"></div>');
-  expect(html).toContain('<h3 class="drop-title">Drop your intake PDF here</h3>');
+  expect(html).toContain('<h3 class="drop-title">Drop your intake PDF</h3>');
 
   const { container } = render(<Screen />);
   const head = $(container, 'screen-head');
@@ -53,7 +53,7 @@ test('Home keeps the single sr-only h1 in sidepanel.html, renders Start a quote 
     'H2',
     'Start a quote',
     false,
-    'Drop the client’s intake PDF. The panel checks it and fills the rater.',
+    'Start from a completed TNI application.',
   ]);
   expect(container.querySelectorAll('h1').length).toBe(0);
 });
@@ -418,7 +418,7 @@ test('Quote done lists the summary sheet\'s four counts, with marked done on its
   const summary = vi.fn(() => ({ answers: 41, open: 2, marked: [{}, {}, {}], overrides: [{}] }));
   state.intake = /** @type {any} */ ({ record: {} });
   state.view = 'page';
-  state.dock = /** @type {DockSnapshot} */ (/** @type {unknown} */ ({ phase: 'finished', ...DOCK.finished('AmWINS') }));
+  state.dock = /** @type {DockSnapshot} */ (/** @type {unknown} */ ({ phase: 'finished', ...DOCK.finished('GEICO') }));
   const { container } = render(<Screen summary={summary} />);
   const head = $(container, 'screen-head');
   expect(head.dataset.screen).toBe('finished');
@@ -429,6 +429,17 @@ test('Quote done lists the summary sheet\'s four counts, with marked done on its
 
   act(() => { state.dock = null; state.intake = null; state.view = 'home'; });
   expect(container.querySelector('#done-facts')).toBeNull();
+});
+
+test('marking the declaration done does not claim the agent has nothing left to do', () => {
+  state.intake = /** @type {any} */ ({ record: {} });
+  state.view = 'page';
+  state.dock = { phase: 'finished', ...DOCK.finished('AmWINS', true), title: 'Tick the declaration, then click Submit' };
+  const summary = vi.fn(() => ({ answers: 41, open: 0, marked: [{}], overrides: [] }));
+  const { container } = render(<Screen summary={summary} />);
+  expect(container.textContent).toContain('Autofill finished');
+  expect(container.textContent).not.toMatch(/Quote done|Left for you/);
+  expect(summary).not.toHaveBeenCalled();
 });
 
 test('owner screen with cards.owner omits #screen-head .help-link while keeping #screen-title in DOM', () => {

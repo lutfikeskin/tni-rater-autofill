@@ -68,9 +68,9 @@ function AiCard({ card }) {
           <div className="ai-says">{'Picked by the AI assistant: '}<b>{card.choice}</b></div>
           {card.tip ? <div className="ai-tip">{card.tip}</div> : null}
           {card.notes.map((note, i) => <div key={i} className="ai-tip">{note}</div>)}
-          <div className="ai-why">Continue waits for your answer.</div>
+          <div className="ai-why">Filled on the page. Continue waits for approval.</div>
           <div className="ai-actions">
-            <button type="button" className="primary accept" onClick={() => card.approve()}>Approve</button>
+            <button type="button" className="primary accept" onClick={() => card.approve()}>Approve this answer</button>
             <button type="button" className="ghost ai-reject" onClick={() => card.reject()}>Reject</button>
           </div>
         </div>

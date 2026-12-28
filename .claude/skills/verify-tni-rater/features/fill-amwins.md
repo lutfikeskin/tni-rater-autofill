@@ -16,7 +16,7 @@ Submit is never clicked.
 - `amwins-hold`: the cleared second-driver marital status holds Save & Continue until the agent answers.
 - `amwins-agent`: the agent's trusted answer (`DIVORCED`, chosen with keys) survives reloads and the next fill.
 - `amwins-prev`: after the agent goes back a step, the panel leaves them there, with no second Save & Continue.
-- `amwins-earlier`: an earlier step opened from the page menu shows read-only.
+- `amwins-earlier`: an earlier step selected directly in page history shows read-only.
 - `amwins-summary`: the quote summary lists every step read-only, and Save summary writes one HTML file. The carrier page doesn't change.
 - `amwins-popout`: the panel moves to its own window, follows and fills the quote tab, and returns with Back to the side panel. Only one copy fills at a time.
 - `amwins-no-submit`: the declaration stays unticked and Submit unpressed.
@@ -25,9 +25,10 @@ Submit is never clicked.
 ## How to get to it (user POV)
 
 - With the AmWINS application in the quote tab, choose **Fill this page**.
-- When the bar says a fact needs you, answer it on the rater page, then fill again.
+- When the bar says a fact needs you, check the driver number in the question. **Show on page** locates the field. Answer it on the rater page, then fill again.
+- Expand **Raters** to switch tabs. Earlier reports are read only. Use **Back to live** to return to the current step.
 - Open the quote summary from the client strip, then **Open in its own window**, then **Back to the side panel**.
-- On Underwriting, the declaration and Submit are the agent's alone.
+- On Underwriting, the declaration and Submit are the agent's alone. In the mock, choose **Mark done** on the panel's declaration row. Check for **Autofill finished** with no **Quote done** or **Left for you 0**. Choose **Undo** to bring back the pending action. Leave the carrier controls untouched.
 
 ## Driving it with the panel lane
 

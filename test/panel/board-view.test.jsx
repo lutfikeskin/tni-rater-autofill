@@ -35,7 +35,7 @@ test('each tab says its step and what waits on the agent there; a click brings i
     };
   });
   const rows = [...container.querySelectorAll('.board-row')].map((li) => li.textContent);
-  expect(rows[0]).toBe('AmWINSNot opened for this client');
+  expect(rows[0]).toBe('AmWINSOpen');
   expect(rows[1]).toMatch(/^ProgressiveDrivers 3\/72 need you1 AI pickas of /);
   expect(rows[2]).toBe('GEICONot filled yet');
   expect(container.querySelector('[data-tab="9"] button').getAttribute('aria-current')).toBe('true');
@@ -70,5 +70,41 @@ test('what a tab says: unknown is never 0, and a tab with nothing left says so',
   expect(tabSaid(tab({ seen: false })).notes.map((n) => n.text)).toEqual(['Bring it forward to see']);
   expect(tabSaid(tab({})).notes.map((n) => n.text)).toEqual(['Nothing left on its page']);
   expect(tabSaid(tab({ done: true })).notes.map((n) => n.text)).toEqual(['Quote done']);
+  const handoff = tab({ done: true, manualFinish: true });
+  expect(tabSaid(handoff).notes.map((n) => n.text)).toEqual(['Autofill finished']);
+  expect(summarySaid([row('amwins', 'AmWINS', [handoff])])).not.toContain('done');
   expect(summarySaid([row('geico', 'GEICO', [])])).toBe('0 of 1 open');
+});
+
+test('compact status names the current carrier and flags work on other tabs', () => {
+  const step = { name: 'Drivers', index: 1, count: 5 };
+  expect(summarySaid([row('amwins', 'AmWINS', [tab({ front: true, step, left: 1 })]),
+    row('geico', 'GEICO', [tab({ tabId: 2, ai: 2 })])])).toBe('AmWINS 2/5 · 1 pending · 1 other tab waiting');
+});
+
+test('on a quote, Raters shares the carrier line and opens the same set of tabs', () => {
+  const host = document.createElement('div');
+  host.id = 'carrier-switch';
+  document.body.append(host);
+  try {
+    const show = vi.fn();
+    const { container } = render(<RaterBoard act={{ show }} />);
+    act(() => {
+      state.boardOpen = null;
+      state.board = { rows: [
+        row('amwins', 'AmWINS', [tab({ front: true, step: { name: 'Drivers', index: 1, count: 5 } })]),
+        row('geico', 'GEICO', [tab({ tabId: 2, left: 1 })]),
+      ], toOpen: [] };
+    });
+    const button = host.querySelector('button');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.textContent).toBe('Raters1 other tab waiting');
+    expect(container.querySelector('.board-rows')).toBeNull();
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(container.querySelector('[data-tab="2"] button'));
+    expect(show).toHaveBeenCalledWith(2);
+  } finally {
+    host.remove();
+  }
 });

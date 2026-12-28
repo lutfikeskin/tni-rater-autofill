@@ -5,8 +5,9 @@
 // each rater with no tab yet behind this one. Drawn from what renderBoard (coordinator.js) says
 // (state.board, rater-board.js). It says nothing aloud: a tab not in front stays quiet (#384).
 // One part of the panel; sidepanel.js mounts it (mountBoard).
+import { useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 import { panelStore } from './state-store.js';
 
@@ -26,8 +27,8 @@ function tabSaid(t) {
   if (!t.seen) return { step, notes: [{ text: t.front ? 'Not filled yet' : 'Bring it forward to see', tone: '' }], asOf: null };
   /** @type {{ text: string, tone: string }[]} */
   const notes = [];
-  if (t.done) notes.push({ text: 'Quote done', tone: 'done' });
-  if (t.left) notes.push({ text: `${t.left} need${t.left === 1 ? 's' : ''} you`, tone: 'warn' });
+  if (t.done) notes.push({ text: t.left || t.manualFinish ? 'Autofill finished' : 'Quote done', tone: t.left ? 'warn' : 'done' });
+  if (t.left) notes.push({ text: t.done ? count(t.left, 'agent action') : `${t.left} need${t.left === 1 ? 's' : ''} you`, tone: 'warn' });
   if (t.ai) notes.push({ text: count(t.ai, 'AI pick'), tone: 'active' });
   if (!notes.length) notes.push({ text: 'Nothing left on its page', tone: '' });
   return { step, notes, asOf: !t.front && t.at ? `as of ${timeSaid(t.at)}` : null };
@@ -37,22 +38,30 @@ function tabSaid(t) {
 /** @param {BoardRow[]} rows */
 function summarySaid(rows) {
   const tabs = rows.flatMap((r) => r.tabs);
-  const done = tabs.filter((t) => t.done).length;
-  const need = tabs.filter((t) => !t.done && (t.left || t.ai)).length;
+  const front = tabs.find((t) => t.front);
+  if (front?.step) {
+    const name = rows.find((r) => r.tabs.includes(front))?.name;
+    const pending = Math.max(front.left, front.ai);
+    const others = tabs.filter((t) => !t.front && (t.left || t.ai)).length;
+    return [`${name} ${front.step.index + 1}/${front.step.count}`, pending && `${pending} pending`,
+      others && `${count(others, 'other tab')} waiting`].filter(Boolean).join(' · ');
+  }
+  const done = tabs.filter((t) => t.done && !t.left && !t.manualFinish).length;
+  const need = tabs.filter((t) => t.left || t.ai).length;
   const parts = [`${rows.filter((r) => r.tabs.length).length} of ${rows.length} open`];
   if (need) parts.push(`${need} need${need === 1 ? 's' : ''} you`);
   if (done) parts.push(`${done} done`);
   return parts.join(' · ');
 }
 
-/** @param {{ row: BoardRow, act: { show?: (tabId: number) => void } }} props */
+/** @param {{ row: BoardRow, act: { show?: (tabId: number) => void, open?: (url: string) => void } }} props */
 function RaterRow({ row, act }) {
   if (!row.tabs.length) {
     return (
       <li className="board-row none" data-carrier={row.carrier}>
         <img className="board-logo" src={row.logo} alt="" />
         <span className="board-name">{row.name}</span>
-        <span className="board-note muted">Not opened for this client</span>
+        <button className="ghost small" type="button" aria-label={`Open ${row.name}`} onClick={() => act.open?.(row.portalUrl)}>Open</button>
       </li>
     );
   }
@@ -73,22 +82,35 @@ function RaterRow({ row, act }) {
   });
 }
 
-/** @param {{ act?: { show?: (tabId: number) => void, openAll?: () => void } }} props */
+/** @param {{ act?: { show?: (tabId: number) => void, open?: (url: string) => void, openAll?: () => void } }} props */
 function RaterBoard({ act = {} }) {
   /** @type {Board | null} */
   const board = useStore(panelStore, (s) => s.board ?? null);
-  const open = useStore(panelStore, (s) => s.boardOpen !== false);
+  const preference = useStore(panelStore, (s) => s.boardOpen);
+  const working = useStore(panelStore, (s) => s.view === 'check' || !!s.feed?.report || !!s.feed?.pastKey || s.dock?.phase === 'filling');
+  const context = board?.rows.some((r) => r.tabs.some((t) => t.front && t.step)) ? document.getElementById('carrier-switch') : null;
+  const open = preference ?? (!working && !context);
   const settings = useStore(panelStore, (s) => !!s.settingsOpen);
+  const list = useRef(/** @type {HTMLElement | null} */ (null));
+  useLayoutEffect(() => {
+    if (preference && context) list.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [preference, context]);
   if (!board || settings || !board.rows.length) return null;
-  const toggle = () => panelStore.setState({ boardOpen: !open });
+  const waiting = board.rows.flatMap((row) => row.tabs).filter((t) => !t.front && (t.left || t.ai)).length;
+  const toggle = (
+    <button type="button" id="rater-board-title" className="board-title" aria-expanded={open} aria-controls={open ? 'rater-board-rows' : undefined}
+      title={summarySaid(board.rows)} onClick={() => panelStore.setState({ boardOpen: !open })}>
+      <span>{context ? (open ? 'Close' : 'Raters') : open ? 'This client’s raters' : 'Raters'}</span>
+      {context && !open && waiting > 0 && <span className="step-count">{waiting}<span className="sr-only">{waiting === 1 ? ' other tab waiting' : ' other tabs waiting'}</span></span>}
+      {!context && !open && <span className="board-summary muted">{summarySaid(board.rows)}</span>}
+    </button>
+  );
   return (
-    <section id="rater-board" className="rater-board" aria-labelledby="rater-board-title">
+    <section ref={list} id="rater-board" className="rater-board" aria-labelledby={context ? 'board-label' : 'rater-board-title'} hidden={!!context && !open}>
       <div className="board-head">
-        <button type="button" id="rater-board-title" className="board-title" aria-expanded={open} aria-controls="rater-board-rows" onClick={toggle}>
-          <span>This client’s raters</span>
-          {!open && <span className="board-summary muted">{summarySaid(board.rows)}</span>}
-        </button>
-        <button type="button" id="open-all-raters" className="ghost small" disabled={!board.toOpen.length}
+        {context ? createPortal(toggle, context) : toggle}
+        {context && <span id="board-label" className="board-label">Raters</span>}
+        <button type="button" id="open-all-raters" hidden={!open} className="ghost small" disabled={!board.toOpen.length}
           title={board.toOpen.length ? 'Opens each rater’s agent site in a tab behind this one. Signing in and starting the quote stay yours.' : 'Every rater has a tab for this client'}
           onClick={() => act.openAll?.()}>Open all raters</button>
       </div>
@@ -98,7 +120,7 @@ function RaterBoard({ act = {} }) {
 }
 
 // Draws the board into `host`, before it returns.
-/** @param {Element} host @param {{ show?: (tabId: number) => void, openAll?: () => void }} act */
+/** @param {Element} host @param {{ show?: (tabId: number) => void, open?: (url: string) => void, openAll?: () => void }} act */
 function mountBoard(host, act) {
   const root = createRoot(host);
   flushSync(() => root.render(<RaterBoard act={act} />));

@@ -7,7 +7,7 @@ import { fillEvents, knownStep } from '../../src/usage.js';
 import * as usage from '../usage-log.js';
 import { inExtension } from './env.js';
 import { $, clearAgentKeys, FILLS_HELD_NOTE, holdFills, persistAiPending, releaseFills, state, store, clearKeptWork, forgetJournals } from './core.js';
-import { loadFile, logProfile, profileTimer } from './intake.js';
+import { loadChosenFile, loadFile, logProfile, profileTimer } from './intake.js';
 import { saveInitials } from './usage-panel.js';
 import { render, showScreen } from './record.js';
 import { flushPendingTextChanges, pageOf, samePage } from './usage.js';
@@ -125,6 +125,7 @@ function openDetails() {
 function closeDetails() {
   if (!state.detailsOpen) return;
   state.detailsOpen = false;
+  state.detailsRevealed?.clear();
   showScreen();
   const back = state.detailsReturn;
   state.detailsReturn = null;
@@ -405,7 +406,7 @@ async function giveInitials(value) {
   flushSync(render);
   if (initialsReturn instanceof HTMLElement && initialsReturn.isConnected) initialsReturn.focus();
   initialsReturn = null;
-  await loadFile(file, { initialsAsked: true });
+  await loadChosenFile(file, { initialsAsked: true });
 }
 
 // Cancel, Escape, or a click outside: the PDF is forgotten and focus goes back where it was.

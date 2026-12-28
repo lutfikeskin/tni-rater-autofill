@@ -87,8 +87,9 @@ test('the dock shows dockFor\'s word, its one button and its alternative, with t
   expect([$(container, 'dock-eyebrow').textContent, $(container, 'dock-eyebrow').dataset.tone, $(container, 'dock-title').textContent, $(container, 'dock-sub').hidden])
     .toEqual(['12 filled \u00b7 2 need you', 'warn', 'Answer 2 questions', false]);
   expect($(container, 'fill-progress').hidden).toBe(true);
-  expect(shown(container)).toEqual([['dock-next', 'Show the next one', false], ['dock-alt', 'Fill this page again', false]]);
+  expect(shown(container)).toEqual([['dock-next', 'Show the next one', false], ['dock-alt', 'Refill', false]]);
   expect($(container, 'dock-alt').dataset.go).toBe('fill-again');
+  expect($(container, 'dock-alt').title).toBe('Fill this page again');
   // A fill running: its progress and Stop, about no report yet, nothing else offered.
   act(() => {
     state.dock = { phase: 'filling', tone: 'blue', progress: true, eyebrow: 'Filling \u00b7 3 in', title: 'Reading the page\u2026', sub: 'Keep this tab open.',

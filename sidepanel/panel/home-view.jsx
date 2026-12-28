@@ -1,7 +1,5 @@
 // @ts-check
-// Home's setup checklist (audit 2026-11-07, UX-12a): what setting up the panel takes, each item
-// ticked when its health check passes (setupItems, usage-panel.js), shown while anything is left
-// and gone once all is done. An item left to do opens Settings at its box.
+// Home shows the remaining setup tasks. Each link opens the relevant control in Settings.
 // One part of the panel; sidepanel.js mounts it in #setup-root (mountSetup), renderHealth says it
 // (state.health.checklist).
 import { createRoot } from './panel-root.jsx';
@@ -16,18 +14,16 @@ import { panelStore } from './state-store.js';
 function SetupCard({ act }) {
   /** @type {SetupItem[] | null} */
   const items = useStore(panelStore, (s) => s.health?.checklist ?? null);
-  if (!items?.length) return null;
-  const left = items.filter((x) => !x.done).length;
+  const remaining = items?.filter((x) => !x.done);
+  if (!remaining?.length) return null;
   return (
     <section id="setup-card" className="setup-card" aria-labelledby="setup-card-title">
       <h3 id="setup-card-title">Finish setting up</h3>
-      <p className="muted small">{left === 1 ? 'One thing left' : `${left} things left`}, then you’re ready to quote.</p>
       <ul className="setup-list">
-        {items.map((x) => (
-          <li key={x.id} className={x.done ? 'done' : undefined} data-item={x.id}>
-            <span className="tick" aria-hidden="true">{x.done ? '✓' : ''}</span>
-            <span className="setup-label">{x.label}<span className="sr-only">{x.done ? ' (done)' : ' (to do)'}</span></span>
-            {!x.done && x.focus && <button type="button" className="link small" onClick={() => act.open(x.focus)}>Set up</button>}
+        {remaining.map((x) => (
+          <li key={x.id} data-item={x.id}>
+            <span className="setup-label">{x.label}</span>
+            {x.focus && <button type="button" className="link small" onClick={() => act.open(x.focus)}>Set up</button>}
           </li>
         ))}
       </ul>

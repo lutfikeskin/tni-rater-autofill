@@ -29,6 +29,26 @@ import { settleQuoteEntries } from './quote-owner.js';
 // ---------------------------------------------------------------------------------------------
 // Loading the intake PDF
 
+// Only user-selected files use this guard. New quote reuses the saved PDF internally.
+async function loadChosenFile(file, options = {}) {
+  if (state.loadingPdf) return;
+  const choose = $('choose');
+  const label = choose.textContent;
+  const busy = (loading) => {
+    state.loadingPdf = loading;
+    $('load').setAttribute('aria-busy', String(loading));
+    $('file').disabled = loading;
+    choose.disabled = loading;
+    choose.textContent = loading ? 'Reading PDF…' : label;
+  };
+  busy(true);
+  try {
+    await loadFile(file, options);
+  } finally {
+    busy(false);
+  }
+}
+
 // `reset`: the same intake loaded again for a new quote (newQuote), not a file the agent chose.
 // `initialsAsked`: the agent has just been asked for their initials (giveInitials), which this load
 // was waiting for. A PDF the agent chose with no initials set (Settings, or the organization's policy)
@@ -45,7 +65,7 @@ async function loadFile(file, { reset = false, initialsAsked = false } = {}) {
     bytes = new Uint8Array(await file.arrayBuffer());
     raw = await readIntakeFields(pdfjs, bytes.slice());
   } catch (e) {
-    return showLoadError(`Couldn't read that PDF (${e.message}).`, file.name);
+    return showLoadError('Choose the original fillable TNI application or request a fresh copy.', file.name);
   }
   if (!Object.keys(raw).length) {
     return showLoadError('No fillable fields: it looks like a scan or printed copy. Ask for the fillable TNI application.', file.name);
@@ -416,4 +436,4 @@ export async function verifyIntakeAddress(intake, rawOrText, deps = {}) {
   return true;
 }
 
-export { firstUnits, loadFile, logProfile, logSettings, markTestRun, problemContext, profileLater, profileTimer, save };
+export { firstUnits, loadChosenFile, loadFile, logProfile, logSettings, markTestRun, problemContext, profileLater, profileTimer, save };

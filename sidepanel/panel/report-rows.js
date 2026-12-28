@@ -14,8 +14,16 @@ let rowIds = 0;
 // 'changed'). `changed`: what the page shows now where that isn't the fill's answer (checkAnswers);
 // `change`: the choices Change answer offers ({ x, options, current }); `source`: where it came
 // from, as the row says it (answerSource).
+// Use only the indexed intake path for display. Carrier matching still uses the raw key and field.
+function displayLabel(label, path) {
+  const match = /^(drivers|vehicles|trailers)\[(\d+)\](?:\.|$)/.exec(path ?? '');
+  if (!match) return label;
+  const subject = `${{ drivers: 'Driver', vehicles: 'Vehicle', trailers: 'Trailer' }[match[1]]} ${Number(match[2]) + 1}`;
+  return label?.startsWith(subject) ? label : `${subject} · ${label}`;
+}
+
 function answerRecord(row) {
-  return { ...row, id: ++rowIds, type: 'answer', kind: row.kind ?? (row.edited ? 'edited' : row.own ? 'own' : row.standard ? 'standard' : row.from ? 'derived' : 'intake'),
+  return { ...row, label: displayLabel(row.label, row.path), id: ++rowIds, type: 'answer', kind: row.kind ?? (row.edited ? 'edited' : row.own ? 'own' : row.standard ? 'standard' : row.from ? 'derived' : 'intake'),
     open: false, gone: false, changed: null, change: null, head: null, note: null, where: null };
 }
 
@@ -29,7 +37,7 @@ function needRecord(x, carrier, page, open = false) {
   const pickable = agentPickable(x, carrier, page);
   const kind = x.mark === 'failed' ? 'failed' : pickable ? 'need' : 'yours';
   const now = x.controlKind !== 'text' && x.current && !x.offPage ? x.current : null;
-  return { id: ++rowIds, type: 'need', x, label: x.label || x.name, key: x.key ?? '', field: x.label ?? '', offPage: !!x.offPage, kind, pickable,
+  return { id: ++rowIds, type: 'need', x, label: finishLeftOk(carrier, x) && x.name === 'Declaration' ? x.name : displayLabel(x.label || x.name, x.path), key: x.key ?? '', field: x.label ?? '', offPage: !!x.offPage, kind, pickable,
     icon: { failed: '!', need: '?', yours: '•' }[kind], wait: { failed: 'Couldn’t fill', need: 'Needs your answer', yours: 'Left for you' }[kind],
     finish: finishLeftOk(carrier, x), options: [...new Set(choicesOf(x.controlKind, x.options))], offered: !pickable && x.mark === 'failed' ? x.options ?? [] : null,
     now, pressed: now, open, gone: false, settled: null, pending: false, head: null, note: null, where: null, ai: null, aiCard: null, aiPick: null, aiAccept: null };

@@ -69,6 +69,7 @@ function saveViews() {
   store.set('views', { session: usage.currentSession()?.id ?? null, tabs: [...state.viewTabs] })?.catch?.(() => {});
 }
 function resetViews() {
+  state.boardOpen = undefined;
   state.viewTabs = new Map();
   saveViews();
 }
@@ -1165,9 +1166,10 @@ function renderSite() {
   const page = pageOf(state.tab?.url);
   const progress = carrier ? quoteProgress(carrier, page, state.tabSteps.get(state.tab.id)) : null;
   $('site-step').hidden = !progress;
-  $('site-step').textContent = progress ? `${progress.name} page` : '';
+  $('site-step').textContent = progress?.name ?? '';
   $('site-count').hidden = !progress;
-  $('site-count').textContent = progress ? `Stage ${progress.index + 1} of ${progress.count}` : '';
+  $('site-count').textContent = progress ? `${progress.index + 1}/${progress.count}` : '';
+  $('site-count').title = progress ? `Stage ${progress.index + 1} of ${progress.count}` : '';
   const filledHere = reportShown() && !!state.reportFor.fields;
   $('site-track').hidden = !progress;
   // Its marks, drawn by site-view.jsx.
@@ -1176,7 +1178,7 @@ function renderSite() {
   })) : [];
   caption.textContent = [
     carrier ? (carrier.practice ? 'Practice page' : progress ? null : carrier.display?.product ?? null) : null,
-    carrier && state.tab?.background ? 'In background' : null,
+    carrier && state.tab?.background ? 'Background' : null,
   ].filter(Boolean).join(' · ');
   caption.hidden = !caption.textContent;
   // The carrier's logo (its `display`, carriers.js); the name, without one.
@@ -1323,14 +1325,16 @@ function recount() {
 // even where an earlier fill of the same step left a report; a fill that stopped short (`halted`) is
 // never done; and a page still waiting on the agent (AI picks to approve, buttons left to click,
 // Looks right held) stays pending, never a done bar.
-function pageTabSaid({ onRater, filling, fillingIn = 0, error, stopped, filled, report, finished, left, aiPending = 0 }) {
+function pageTabSaid({ portal = false, manualFinish = false, onRater, filling, fillingIn = 0, error, stopped, filled, report, finished, left, aiPending = 0 }) {
   if (!onRater) return { tone: '', note: 'Open a rater' };
   if (filling) return { tone: 'active', note: `Filling… ${fillingIn} in` };
   if (error) return { tone: 'bad', note: 'Didn’t finish' };
   if (stopped) return { tone: 'bad', note: 'Stopped' };
+  if (portal) return { tone: '', note: 'Open a quote' };
+  if (finished && left) return { tone: 'warn', note: `${left} agent action${left === 1 ? '' : 's'}` };
   if (!filled) return { tone: 'active', note: 'Ready to fill' };
-  if (finished) return { tone: 'done', note: 'Quote done' };
-  if (report.advanced) return report.halted ? { tone: 'warn', note: 'Continued · filling stopped' } : { tone: 'done', note: 'Continued' };
+  if (finished) return { tone: 'done', note: manualFinish ? 'Autofill finished' : 'Quote done' };
+  if (report.advanced) return report.halted ? { tone: 'warn', note: 'Continued · filling stopped' } : { tone: 'done', note: report.restored ? 'Previously continued' : 'Continued' };
   if (left) return { tone: report.halted ? 'warn' : 'active', note: `${left} need${left === 1 ? 's' : ''} you` };
   if (report.halted) return { tone: 'warn', note: 'Filling stopped' };
   if (aiPending) return { tone: 'active', note: `${aiPending} AI pick${aiPending === 1 ? '' : 's'} to approve` };
@@ -1362,6 +1366,11 @@ function renderBoard() {
     aiWaiting: (tabId, page, url) => pendingAi(tabId, page, url).length,
     finished: (carrier, report, page, step, tabId) => quoteFinished(carrier, report, page, step, doneOf(tabId)),
   });
+}
+
+function atPortal(report) {
+  return !onQuotePage() || (!report?.fields && !report?.advanced &&
+    !!state.board?.rows.some((row) => row.tabs.some((tab) => tab.front && tab.waiting)));
 }
 
 function renderSteps() {
@@ -1400,7 +1409,7 @@ function renderSteps() {
   // (`review`: the panel's confirm).
   const finished = filled && quoteFinished(carrier, report, page) && !pendingAi(state.tab.id, page).length;
   step('fill', {
-    ...pageTabSaid({ onRater, filling, fillingIn: state.fillingFor?.filled ?? 0, error, stopped, filled, report, finished, left,
+    ...pageTabSaid({ onRater, filling, manualFinish: carrier?.finishedAt?.id === 'declaration', portal: atPortal(report), fillingIn: state.fillingFor?.filled ?? 0, error, stopped, filled, report, finished, left,
       aiPending: filled ? pendingAi(state.tab.id, page).length : 0 }),
     current: state.view === 'page',
     review: filled,
@@ -1413,7 +1422,7 @@ function renderSteps() {
     waiting: onRater ? null : !inExtension ? 'Filling works only in the Chrome extension.'
       : state.tab?.unreadable ? 'The extension can’t read this page. Allow it on this site (toolbar icon or site access), then reload.'
         : 'Open the client’s quote on one of these raters.',
-    fill: error ? issueSaid({ title: 'Filling didn’t finish', text: error, role: 'alert' }) : notice ? issueSaid({ tone: 'quiet', title: notice }) : null,
+    fill: error ? issueSaid({ title: 'Filling didn’t finish', text: error, role: 'alert' }) : notice && !atPortal(report) ? issueSaid({ tone: 'quiet', title: notice }) : null,
   };
   // Pages filled earlier on this tab (the page menu), and the one picked, shown read-only in place
   // of this page's: never while a fill runs on the tab.
@@ -1438,7 +1447,7 @@ function renderSteps() {
     filledCount: filled && !past ? (report.filled ?? 0) : 0,
     pages: earlier.map((e) => ({ key: e.key, title: reportTitle(e) })),
     pastKey: past?.key ?? null,
-    pastWhen: past ? `${reportTitle(past)} · filled ${at(past)} · view only` : '',
+    pastWhen: past ? `Viewing ${reportTitle(past)} · read only · filled ${at(past)}` : '',
     report: filled && !past,
     filter: state.filter,
     counts: filled && counts.all && !past ? counts : null,
@@ -1725,8 +1734,8 @@ function dockFor() {
     return { phase: 'hold', tone: 'warn', ...DOCK.otherClient, button: 'fill' };
   }
   // The carrier's portal pages outside a quote are never filled (fillPage).
-  if (!onQuotePage()) return { phase: 'portal', ...DOCK.portal };
   const report = showReport();
+  if (atPortal(report)) return { phase: 'portal', ...DOCK.portal, title: DOCK.portalTitle(carrier.name) };
   // On a one-address application (AmWINS) every step shares the address: "again" only once this
   // step has a report.
   const filledBefore = carrier.layoutSteps ? !!report?.fields : state.autoPages.has(page);
@@ -1736,12 +1745,19 @@ function dockFor() {
   // is yours" or "Ready for Continue" on a page that is the end of the quote, with the quote's
   // summary to open (audit 2026-11-07, UX-05: summary-view.jsx).
   if (report && quoteFinished(carrier, report, page, step) && !pendingAi(state.tab.id, page).length) {
-    const done = DOCK.finished(carrier.name);
-    return { phase: 'finished', tone: 'good', ...done, title: carrier.finishedAt?.said ?? carrier.finishedSaid ?? done.title,
+    const handoff = report.list?.find((r) => r.finish && !r.settled && !r.gone && r.x?.name === 'Declaration');
+    if (handoff) return { phase: 'finished', tone: 'warn', ...DOCK.handoff(carrier.name, !!handoff.key), sub: carrier.finishedAt?.said,
+      button: handoff.key ? 'dock-locate' : 'dock-next', alt: 'summary' };
+    const manualFinish = carrier.finishedAt?.id === 'declaration';
+    const done = DOCK.finished(carrier.name, manualFinish);
+    return { phase: 'finished', tone: manualFinish ? 'warn' : 'good', ...done, title: carrier.finishedAt?.said ?? carrier.finishedSaid ?? done.title,
       sub: carrier.finishedAt?.sub ?? done.sub, button: 'dock-summary', alt: 'fill-again' };
   }
   // A page the fill had no question for and left nothing on (a unit list with every unit on it):
   // Continue is next (W43-40: the dock offered Fill this page again on finished vehicle lists).
+  if (report?.restored && report.advanced && !report.halted && !report.stopped && !report.left) {
+    return { ...continueSaid(report, carrier), ...CONTINUE.restored };
+  }
   if (report?.empty) return continueSaid({ ...report, tabId: state.tab.id }, carrier);
   if (report?.fields) {
     if (report.stopped) return { phase: 'stopped-fill', tone: 'warn', ...DOCK.stoppedFill(report.filled), button: 'fill' };
@@ -1752,12 +1768,18 @@ function dockFor() {
       const waiting = ai.filter((x) => !x.rejected && !x.unconfirmed).length;
       const aiCanContinue = !!aiDock.canContinue && !hasAgentPageEdit(tabMaps(state.tab.id), page, carrier, step);
       const continues = aiCanContinue && (report.left ?? 0) <= ai.length;
-      return { phase: 'ai', tone: 'ai', eyebrow: DOCK.ai.eyebrow(ai.length), title: DOCK.ai.title(waiting),
-        sub: DOCK.ai.sub(waiting < ai.length, aiCanContinue), button: 'ai-approve', label: DOCK.ai.label(waiting, continues) };
+      return { phase: 'ai', tone: 'ai', eyebrow: DOCK.ai.eyebrow(ai.length), title: (report.left ?? 0) > ai.length ? `${DOCK.ai.title(waiting)} · ${report.left - ai.length} manual` : DOCK.ai.title(waiting),
+        sub: DOCK.ai.sub(waiting < ai.length, aiCanContinue), button: 'ai-approve', label: waiting > 1 && continues ? DOCK.ai.bulk(waiting) : DOCK.ai.label(waiting, continues) };
     }
     const said = /** @type {*} */ (continueSaid(report, carrier));
     // A question open now with others after it: the dock moves on past it.
     if (said.button === 'dock-next' && (report.left ?? 0) > 1 && (state.reportFor?.list ?? []).some((r) => r.type === 'need' && r.open && !r.settled)) said.label = DOCK.skipNext;
+    if (said.button === 'dock-next' && report.left === 1) {
+      const row = report.list?.find((r) => r.type === 'need' && !r.settled && !r.gone);
+      const visible = state.view === 'page' && state.filter === 'needs' && row?.open && row.key;
+      said.button = visible ? 'dock-locate' : 'dock-next';
+      said.label = visible ? DOCK.locate : DOCK.question;
+    }
     return said;
   }
   // Nothing filled on this page yet: what the fill will and won't do here.
@@ -1808,7 +1830,10 @@ function fillingSaid(f) {
 // badge follow it (markTab).
 function renderDock() {
   const d = dockFor();
-  state.dock = { ...d, hidden: state.settingsOpen && d.button !== 'fill-stop', report: state.reportFor?.at && d.phase !== 'filling' ? String(state.reportFor.at) : '', busy: !!state.filling, paused: pausedSaid(d) };
+  const history = state.view === 'page' && state.pastKey && d.button !== 'fill-stop';
+  const visible = history ? { phase: 'history', eyebrow: 'Earlier page', title: state.feed?.pastWhen, sub: '', alt: null,
+    button: 'dock-live', disabled: false, label: `Back to live ${reportTitle(state.reportFor) || 'page'}` } : d;
+  state.dock = { ...visible, hidden: state.settingsOpen && d.button !== 'fill-stop', report: state.reportFor?.at && d.phase !== 'filling' ? String(state.reportFor.at) : '', busy: !!state.filling, paused: pausedSaid(d) };
   markTab(d);
   noteTurn(d);
 }

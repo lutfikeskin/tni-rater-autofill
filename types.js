@@ -1584,6 +1584,8 @@
  * @property {any} [audio]
  * @property {boolean} [showEmpty]
  * @property {Set<string>} [detailsClosed]
+ * @property {Set<string>} [detailsRevealed] blank sections opened individually in Client details
+ * @property {boolean} [loadingPdf] reading a file chosen or dropped in the panel
  * @property {string} [detailsQuery] client details' filter box: fields whose label or section has it
  * @property {boolean} [detailsEditedOnly] client details' Your corrections: only the fields the agent changed
  * @property {Map<string, number>} [fieldRevs] client details: how many times an edit saved a field otherwise than typed
@@ -1606,7 +1608,7 @@
  * @property {any} [pdfReturn]
  * @property {boolean} [detailsOpen]
  * @property {any} [detailsReturn]
- * @property {{ summary: QuoteSummary, saved: string | null } | null} [summary]  the quote summary open over the panel, and what Save summary said
+ * @property {{ summary: QuoteSummary, saved: string | null, receipt?: { id: string, file: string } } | null} [summary]  the quote summary open over the panel, and what Save summary said
  * @property {any} [summaryReturn]
  * @property {any} [browserWindow]
  * @property {boolean} [closing]
@@ -1702,6 +1704,7 @@
  * @property {boolean} [hidden] whether `#dock` is hidden while Settings is open (`settingsOpen && button !== 'fill-stop'`)
  * @property {string} [report] report status attribute mirrored to `#dock[data-report]`
  * @property {boolean} [busy] while a fill runs: the dock's buttons other than Stop are disabled
+ * @property {boolean} [manualFinish] the agent handles declaration and submission on the carrier page
  * @property {string} [paused] footer note when automatic filling is paused on the active tab
  */
 

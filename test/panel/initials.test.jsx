@@ -77,7 +77,7 @@ function flow() {
     render: () => calls.push(['render', state.initialsAsk ? 'open' : 'closed']),
     $: (id) => ({ focus: () => focused.push(id) }),
     saveInitials: async (value) => calls.push(['saved', value]),
-    loadFile: async (file, options) => calls.push(['load', file.name, options]),
+    loadChosenFile: async (file, options) => calls.push(['load', file.name, options]),
   };
   vm.runInNewContext(text.slice(from, to), context);
   return { ask: context.askInitials, give: context.giveInitials, cancel: context.cancelInitials, calls, focused, state };

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import nodeVm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import * as MESSAGES from '../sidepanel/panel/messages.js';
+import { overlayKey } from '../sidepanel/panel/overlay-keys.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assistContextKey, pseudonymizeChoices, stableJson, neverReason, pageAnswers } from '../src/ai/common.js';
@@ -193,7 +194,7 @@ function extractFunction(name) {
         // an edit is filed under (changeScopes, unitScope: GEICO's by the forms on screen). The
         // panel's cards come along as data (issueSaid), an intake field's box as data (fieldSaid), and the report's rows as data (report-rows.js,
         // answerOf); drawRow only counts a draw (report-view.jsx draws them, test/panel).
-        for (const helper of ['finishLeftOk', 'itemsLeft', 'tabMaps', 'fillContext', 'staleFill', 'fillCurrent', 'noteStaleFill', 'logFill', 'logStaleFill', 'fillErrorText', 'fillErrorMessage', 'logFillError', 'fillTimeline', 'stepOfResults', 'tabStep', 'sharedPage', 'ownScope', 'stopNoteFor', 'stopPageRefusal', 'fillSkip', 'fillSkipBy', 'formScoped', 'changeScopes', 'pageEditScope', 'pageEditScopes', 'hasAgentPageEdit', 'unitScope', 'issueSaid', 'fieldSaid', 'answerRecord', 'needRecord', 'needId', 'rowHead', 'rowClass', 'setHead', 'settleRow', 'reopenRow', 'showLive', 'leftOf', 'worthRank', 'listCounts', 'defaultFilter', 'drawRow', 'drawList', 'drawRowNow', 'answerOf', 'answerSource', 'nowSaid', 'optionsSaid', 'needSay', 'stepOf', 'answerSources', 'groupRows', 'choicesOf', 'pdfAvailable', 'scrollBehavior', 'pageMoved', 'notePageMoved', 'noteStoppedRetry', 'pauseAutoFill', 'noteTabLeft', 'filledReport', 'firstUnits', 'finishingAction', 'fillShown', 'fillingSaid', 'fillShare', 'continuedKey', 'logFieldChanges', 'isCoalescedText', 'formsKeyOf', 'samePendingText', 'shouldFlushBefore']) {
+        for (const helper of ['finishLeftOk', 'itemsLeft', 'tabMaps', 'fillContext', 'staleFill', 'fillCurrent', 'noteStaleFill', 'logFill', 'logStaleFill', 'fillErrorText', 'fillErrorMessage', 'logFillError', 'fillTimeline', 'stepOfResults', 'tabStep', 'sharedPage', 'ownScope', 'stopNoteFor', 'stopPageRefusal', 'fillSkip', 'fillSkipBy', 'formScoped', 'changeScopes', 'pageEditScope', 'pageEditScopes', 'hasAgentPageEdit', 'unitScope', 'issueSaid', 'fieldSaid', 'displayLabel', 'atPortal', 'answerRecord', 'needRecord', 'needId', 'rowHead', 'rowClass', 'setHead', 'settleRow', 'reopenRow', 'showLive', 'leftOf', 'worthRank', 'listCounts', 'defaultFilter', 'drawRow', 'drawList', 'drawRowNow', 'answerOf', 'answerSource', 'nowSaid', 'optionsSaid', 'needSay', 'stepOf', 'answerSources', 'groupRows', 'choicesOf', 'pdfAvailable', 'scrollBehavior', 'pageMoved', 'notePageMoved', 'noteStoppedRetry', 'pauseAutoFill', 'noteTabLeft', 'filledReport', 'firstUnits', 'finishingAction', 'fillShown', 'fillingSaid', 'fillShare', 'continuedKey', 'logFieldChanges', 'isCoalescedText', 'formsKeyOf', 'samePendingText', 'shouldFlushBefore']) {
           if (name !== helper && new RegExp(`\\b${helper}\\(`).test(source) && !new RegExp(`function ${helper}\\(`).test(source)) source += `\n${extractFunction(helper)}`;
         }
         // Free-text field_change coalescer state (sidepanel/panel/usage.js, #587).
@@ -703,7 +704,7 @@ test('fill report counts answers an earlier pass on the page filled', () => {
     kept: [{ label: 'VIN', key: 'ref:RiskInput.VIN' }, { label: 'Annual Mileage', key: 'ref:RiskInput.AnnualMileage' }] }]);
   assert.equal(context.state.reportFor.filled, 1, 'step 2 counts what we filled');
   assert.deepEqual(rowsOf(box).map(rowSaid).map((r) => [r.label, r.value, r.tag]), [
-    ['VIN', '1FTBR3X87MKA12345', null],
+    ['Vehicle 1 · VIN', '1FTBR3X87MKA12345', null],
     ['Annual Mileage', 'left as the page had it', 'On the page'],
   ], 'a value the page had itself is still said so');
 });
@@ -717,7 +718,7 @@ test('fill report tags standards that an earlier pass filled or the page already
     kept: [{ label: 'Defensive driver', key: 'earlier-std' }, { label: 'First name', key: 'earlier-intake' },
       { label: 'Waiver', key: 'page-std', standard: true }, { label: 'Middle', key: 'page-intake' }] }]);
   assert.deepEqual(rowsOf(box).map(rowSaid).map((r) => [r.label, r.tag]), [
-    ['Defensive driver', 'TNI standard'], ['First name', null], ['Waiver', 'TNI standard'], ['Middle', 'On the page']]);
+    ['Defensive driver', 'TNI standard'], ['Driver 1 · First name', null], ['Waiver', 'TNI standard'], ['Middle', 'On the page']]);
 });
 
 // PR #72 audit: the AmWINS gender the agent chose (Use Female / Keep Male, or client details) was
@@ -734,7 +735,7 @@ test('fill report tags answers filled from the agent\'s edits as theirs, and wor
       { label: 'Radius', shown: '300', stepId: 's5' }] }],
   { plan: [{ id: 's2', from: ['drivers[0].gender'] }, { id: 's4', from: ['drivers[0].dob'] }, { id: 's5', from: ['operations.radius'] }] });
   assert.deepEqual(rowsOf(box).map(rowSaid).map((r) => [r.label, r.tag]), [
-    ['First name', null], ['Gender', 'Your edit'], ['Years in business', 'Your edit'], ['Year licensed', 'TNI standard'], ['Radius', 'Worked out']]);
+    ['Driver 1 · First name', null], ['Gender', 'Your edit'], ['Years in business', 'Your edit'], ['Year licensed', 'TNI standard'], ['Radius', 'Worked out']]);
 });
 
 // Live review 2026-10-09: 38 filled rows pushed what was left off screen, so the old list showed six.
@@ -1306,15 +1307,16 @@ test('Clear always asks first, and Change file asks once the agent has done work
   assert.match(wire, /\n    clear: \(\) => \{[\s\S]{0,300}askFile\('clear'/);
   // Change file, and a PDF dropped on the panel, go through file-drop.js (test/panel/file-drop.test.jsx)
   // with the panel's own picker, question, note and loadFile; Yes and Cancel answer it.
-  assert.match(wire, /const replacing = fileReplacer\(\{ state, load: \(file\) => loadFile\(file\), pick: \(\) => \$\('file'\)\.click\(\), ask: \(text, yes\) => askFile\('replace', text, yes\),\s+note: \(text\) => clientNote\(text\), work: workSaid \}\);/);
+  assert.match(wire, /const replacing = fileReplacer\(\{ state, load: \(file\) => loadChosenFile\(file\), pick: \(\) => \$\('file'\)\.click\(\), ask: \(text, yes\) => askFile\('replace', text, yes\),\s+note: \(text\) => clientNote\(text\), work: workSaid \}\);/);
   assert.match(wire, /\n    replace: \(\) => replacing\.replace\(\),/);
-  assert.match(wire, /\n  const cancelAskFile = \(\) => \{ state\.fileConfirm = null; replacing\.answered\(false\);/);
+  assert.match(wire, /\n  const cancelAskFile = \(\) => \{\s+state\.fileConfirm = null;\s+replacing\.answered\(false\);\s+flushSync\(render\);/);
   assert.match(wire, /\n    cancel: cancelAskFile,/);
   assert.match(wire, /if \(what === 'replace'\) replacing\.answered\(true\);/);
   // Audit 2026-11-07, UX-01: a PDF dropped anywhere on the panel was loaded at once, even while
   // answers went in and over the agent's corrections and checks.
   assert.match(wire, /t\.addEventListener\('drop', \(e\) => \{ e\.preventDefault\(\); drop\.classList\.remove\('over'\); if \(e\.dataTransfer\.files\[0\]\) replacing\.replace\(e\.dataTransfer\.files\[0\]\); \}\);/);
-  assert.equal((wire.match(/\bloadFile\(/g) ?? []).length, 2, 'loadFile only from the file picker and through file-drop.js');
+  assert.equal((wire.match(/\bloadChosenFile\(/g) ?? []).length, 2, 'picker and drop use the same loading guard');
+  assert.doesNotMatch(wire, /\bloadFile\(/, 'neither path bypasses the guard');
   const view = fs.readFileSync(new URL('../sidepanel/panel/client-view.jsx', import.meta.url), 'utf8');
   for (const [id, act] of [['clear-client', 'clear'], ['replace', 'replace'], ['file-confirm-no', 'cancel']]) {
     assert.match(view, new RegExp(`id="${id}"[^>]*onClick=\\{\\(\\) => act\\.${act}\\(\\)\\}`), id);
@@ -5103,10 +5105,10 @@ test('the page\'s list says what it shows: this page\'s report, an earlier one r
   const el = () => ({ dataset: {}, replaceChildren() {} });
   const ui = { past: { replaceChildren: (...nodes) => past.splice(0, past.length, ...nodes) } };
   let reports = [];
-  const context = { state, inExtension: true, popped: false, Date, $: (id) => (ui[id] ??= el()), renderDock() {}, renderPickers() {}, checkShown: () => true,
+  const context = { state, onQuotePage: () => true, inExtension: true, popped: false, Date, $: (id) => (ui[id] ??= el()), renderDock() {}, renderPickers() {}, checkShown: () => true,
     pageOf: (u) => u, stopNoteFor: () => null, showReport: () => report, earlierReports: () => reports, quoteFinished: () => false, pendingAi: () => [],
     listCounts: (l = []) => ({ all: l.length, needs: l.filter((r) => r.type === 'need' && !r.settled).length, worth: l.filter((r) => r.kind === 'standard' || r.settled).length, done: l.filter((r) => r.type !== 'need' || r.settled).length }) };
-  vm.runInNewContext(['renderSteps', 'pageTabSaid', 'reportTitle'].map(extractFunction).join('\n'), context);
+  vm.runInNewContext(['renderSteps', 'pageTabSaid', 'atPortal', 'reportTitle'].map(extractFunction).join('\n'), context);
   const at = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   context.renderSteps();
   assert.deepEqual({ ...state.feed, pages: [...state.feed.pages], counts: { ...state.feed.counts } }, {
@@ -5131,7 +5133,7 @@ test('the page\'s list says what it shows: this page\'s report, an earlier one r
   state.pastKey = earlier.key;
   context.renderSteps();
   assert.deepEqual([state.feed.title, state.feed.pastKey, state.feed.pastWhen, state.feed.report, state.feed.counts, state.feed.unmark, state.feed.age, state.feed.empty, state.feed.keyOpen],
-    ['Answers', '1|AddDriver|d1|', `Add Driver · Driver 2 · filled ${at(earlier.at)} · view only`, false, null, false, null, null, false]);
+    ['Answers', '1|AddDriver|d1|', `Viewing Add Driver · Driver 2 · read only · filled ${at(earlier.at)}`, false, null, false, null, null, false]);
   assert.deepEqual(past, ['row'], 'its rows moved into #past');
   // A fill going in on the tab: its answers in place of all that, no menu, no key.
   Object.assign(state, { filling: true, fillingFor: { tabId: 1, filled: 2, rows: [{}] } });
@@ -5597,7 +5599,7 @@ test('Progressive payment stopPages refuse fills, show a quiet yours card, and n
       stateIssue: () => null, defaultsHold: () => false, quoteOwnerIssue: () => null, showReport: () => null,
       quoteFinished: () => false, pendingAi: () => [], tabStep: () => '',
     };
-    vm.runInNewContext(extractFunction('dockFor'), dockCtx);
+    vm.runInNewContext(extractFunction('atPortal') + extractFunction('dockFor'), dockCtx);
     const dock = dockCtx.dockFor();
     assert.equal(dock.phase, 'yours', `${page}: dock phase is yours`);
 
@@ -6601,6 +6603,30 @@ test('a problem report is uploaded as soon as it is logged', () => {
   assert.match(extractFunction('wireUsage'), /type: 'problem_report'[\s\S]{0,900}state\.usageNote = 'Thanks — saved with the usage log\.';\s+sayProblem\([^\n]*\);\s+\}\s+\/\/[^\n]*\n\s+await uploadNow\(\);/);
 });
 
+test('a selected PDF locks the picker until the read ends and unlocks after an error', async () => {
+  const controls = { choose: { textContent: 'Choose a PDF' }, file: {}, load: { setAttribute(k, v) { this[k] = v; } } };
+  const calls = [];
+  let finish;
+  const harness = { $: (id) => controls[id], state: {}, loadFile: (file) => new Promise((resolve, reject) => {
+    calls.push(file);
+    finish = { resolve, reject };
+  }) };
+  vm.runInNewContext(extractFunction('loadChosenFile'), harness);
+  const pending = harness.loadChosenFile('first.pdf');
+  const status = () => [controls.choose.textContent, controls.choose.disabled, controls.file.disabled, controls.load['aria-busy']];
+  assert.deepEqual(status(), ['Reading PDF…', true, true, 'true']);
+  await harness.loadChosenFile('second.pdf');
+  assert.deepEqual(calls, ['first.pdf']);
+  finish.reject(new Error('unreadable'));
+  await assert.rejects(pending, /unreadable/);
+  assert.deepEqual(status(), ['Choose a PDF', false, false, 'false']);
+  const retry = harness.loadChosenFile('retry.pdf');
+  finish.resolve();
+  await retry;
+  assert.deepEqual(calls, ['first.pdf', 'retry.pdf']);
+  assert.deepEqual(status(), ['Choose a PDF', false, false, 'false']);
+});
+
 // Audit 2026-11-07, UX-11: Save report closed the box with no word but the screen reader's. The
 // footer says it was saved, then whether it reached TNI, and whether the page's last fill goes with
 // it; the line goes when the box opens again. Reviews of #422: "sent" is this report's own fate
@@ -6624,11 +6650,14 @@ test('a saved problem report says in the footer whether it reached TNI', async (
   // The handlers, as wired.
   const make = ({ saved = true, fate = 'sent', logGate = null } = {}) => {
     const handlers = {};
-    const el = (id) => ({ id, value: '', hidden: true, disabled: false, textContent: '', attrs: {}, focus() {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener: (type, fn) => { handlers[id] = fn; } });
-    const els = Object.fromEntries(['report-problem', 'problem-form', 'problem-text', 'problem-kind', 'cancel-problem', 'send-problem', 'problem-said'].map((id) => [id, el(id)]));
+    const el = (id) => ({ id, value: '', hidden: true, disabled: false, textContent: '', attrs: {}, focus() {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener: (type, fn) => { handlers[type === 'keydown' ? id + '-keydown' : id] = fn; } });
+    const els = Object.fromEntries(['report-problem', 'problem-form', 'problem-text', 'problem-kind', 'cancel-problem', 'send-problem', 'problem-said', 'problem-error', 'problem-stop', 'fill-stop'].map((id) => [id, el(id)]));
     let release;
+    Object.assign(els['problem-form'], { showModal() { this.open = true; }, close() { this.open = false; } });
+    let notify;
+    const panelStore = { subscribe: (fn) => { notify = fn; } };
     const logged = [], announced = [];
-    const context = { state: { intake: null, tab: null }, $: (id) => els[id], document: { addEventListener() {} }, setInterval() {}, setTimeout: () => 1, clearTimeout() {},
+    const context = { panelStore, overlayKey, MutationObserver: class { observe() {} }, state: { intake: null, tab: null }, $: (id) => els[id], document: { addEventListener() {} }, setInterval() {}, setTimeout: () => 1, clearTimeout() {},
       unlockAudio() {}, renderUsage() {}, announce: (t) => announced.push(t), redactor: () => (x) => x, redactionTerms: () => [], pageOf: (u) => u, problemContext: () => ({}),
       crypto: { randomUUID: () => `id-${logged.length}` }, problemSaidTimer: null, PROBLEM_SAID_MS: 10_000, problemRun: 0,
       PROBLEM_KINDS: ['wrong-answer', 'stuck', 'missing-question', 'slow', 'other'], problemRef: () => 'REF',
@@ -6637,8 +6666,35 @@ test('a saved problem report says in the footer whether it reached TNI', async (
         eventFate: async () => { if (fate instanceof Error) throw fate; return fate; } } };
     vm.runInNewContext(['problemSaid', 'problemFate', 'sayProblem', 'wireUsage'].map(extractFunction).join('\n'), context);
     context.wireUsage();
-    return { els, handlers, logged, announced, release: () => release?.(), context };
+    const setIntake = (intake) => {
+      const before = { ...context.state };
+      context.state.intake = intake;
+      notify(context.state, before);
+    };
+    return { els, handlers, logged, announced, release: () => release?.(), context, setIntake };
   };
+  for (const next of [null, { intakeId: 'B' }]) {
+    const f = make();
+    const original = { intakeId: 'A' };
+    f.setIntake(original);
+    f.handlers['report-problem']();
+    f.els['problem-text'].value = 'Client A draft';
+    f.els['problem-kind'].value = 'stuck';
+    let stopped = false;
+    f.handlers['problem-form-keydown']({ key: 'Escape', preventDefault() {}, stopPropagation() { stopped = true; } });
+    assert.equal(stopped, true, 'Escape stops before the underlying Settings screen');
+    assert.equal(f.els['problem-form'].open, false);
+    f.setIntake(original);
+    f.handlers['report-problem']();
+    assert.equal(f.els['problem-text'].value, 'Client A draft', 'same client keeps the draft');
+    if (!next) f.handlers['problem-form']({ preventDefault() {} });
+    f.setIntake(next);
+    assert.equal(f.els['problem-form'].open, false);
+    f.handlers['report-problem']();
+    assert.deepEqual([f.els['problem-text'].value, f.els['problem-kind'].value], ['', 'other']);
+    await f.handlers['send-problem']();
+    assert.equal(f.logged.length, 0);
+  }
   // Refused by the server, though the upload ended ok: not said as sent.
   const refused = make({ fate: 'refused' });
   refused.els['problem-text'].value = 'The vehicle page froze';
@@ -6657,7 +6713,7 @@ test('a saved problem report says in the footer whether it reached TNI', async (
   lost.els['problem-form'].hidden = false;
   await lost.handlers['send-problem']();
   assert.deepEqual([lost.els['problem-text'].value, lost.els['problem-form'].hidden, lost.els['send-problem'].disabled], ['The vehicle page froze', false, false]);
-  assert.match(lost.els['problem-said'].textContent, /couldn't be saved/);
+  assert.match(lost.els['problem-error'].textContent, /couldn't be saved/);
   // The box opened again while the report went: its outcome isn't said over it.
   const reopened = make();
   reopened.els['problem-text'].value = 'The vehicle page froze';
@@ -6694,7 +6750,7 @@ test('a saved problem report says in the footer whether it reached TNI', async (
   assert.equal(slow.logged.length, 1, 'the first report is still saved, and sent');
   const html = fs.readFileSync(new URL('../sidepanel/sidepanel.html', import.meta.url), 'utf8');
   // The line has no live role: what it says goes through #announce (announce.js) as it shows.
-  assert.match(html, /<div id="problem-form"[\s\S]*?<\/div>\n\s+<\/div>\n\s+<!--[^\n]*-->\n\s+<p id="problem-said" class="problem-said" hidden><\/p>/);
+  assert.match(html, /<dialog id="problem-form"[\s\S]*?<\/div>\n\s+<\/dialog>\n\s+<!--[^\n]*-->\n\s+<p id="problem-said" class="problem-said" hidden><\/p>/);
 });
 
 // Audit 2026-11-07, UX-12a: a new agent met a dense panel whose only sign of missing setup was a dot
@@ -7489,7 +7545,7 @@ test('Continue\'s word offers Fill this page again wherever it may tell the agen
   ui['auto-advance'].checked = true;
   // With follow-ups on, the panel continues by itself; the alternative stays.
   ui['auto-followups'].checked = true;
-  assert.equal(said({ left: 1 }).sub, 'Then the panel continues to the next page.');
+  assert.equal(said({ left: 1 }).sub, 'Continues after you answer.');
   assert.equal(said({ waiting: 1 }).alt, 'fill-again');
 });
 
@@ -7558,7 +7614,7 @@ function dockHarness({ carrier, switches = {}, background = false, issue = null,
   const state = { intake: { warnings: [], done: [] }, view: 'page', tab: { id: 7, url, carrier, background }, tabSteps: new Map(step ? [[7, step]] : []), autoPages: new Set(), aiDocks: new Map(), filling: false, fillingFor: null };
   const context = { state, $: (id) => ui[id], inExtension: true, pageOf: (u) => u, onQuotePage: () => true, showReport: () => null, quoteProgress: () => null,
     ratersFor, productOf, stateIssue: () => issue, pendingAi: () => [], ...extra };
-  vm.runInNewContext(['dockFor', 'continueSaid'].map(extractFunction).join('\n'), context);
+  vm.runInNewContext(['atPortal', 'dockFor', 'continueSaid'].map(extractFunction).join('\n'), context);
   return { dock: () => context.dockFor(), ui, state };
 }
 
@@ -7731,6 +7787,18 @@ var run = renderUsage;`, context);
 
 // What Settings' switches, boxes and usage buttons ask the panel to do (settingsActs), in a vm with
 // the calls recorded.
+test('Continue modes save the existing settings together and leave starting a fill alone', async () => {
+  const t = settingsActsHarness();
+  for (const mode of ['manual', 'automatic', 'review']) await t.acts.continueMode(mode);
+  assert.deepEqual(t.calls.filter(([c]) => c === 'save'), [
+    ['save', { autoAdvance: false }],
+    ['save', { autoAdvance: true, checkBeforeContinue: false }],
+    ['save', { autoAdvance: true, checkBeforeContinue: true }],
+  ]);
+  assert.equal(t.state.switches.autoPages, true);
+  assert.equal(t.state.switches.autoFollowUps, true);
+});
+
 function settingsActsHarness() {
   const calls = [];
   const state = { switches: { autoPages: true, autoFollowUps: true, autoAdvance: true, checkBeforeContinue: true, overwrite: false, finishSound: true }, usageNote: '' };
@@ -8340,13 +8408,23 @@ test('the agent\'s settings are logged whole: on load, on opening, and on each c
   // Each Filling switch in Settings (settings-view.jsx) asks settingsActs for its own name, which
   // logs the change.
   const view = fs.readFileSync(new URL('../sidepanel/panel/settings-view.jsx', import.meta.url), 'utf8');
-  for (const [id, name] of [['auto-followups', 'autoFollowUps'], ['auto-pages', 'autoPages'], ['auto-advance', 'autoAdvance'], ['overwrite', 'overwrite']]) {
+  for (const [id, name] of [['auto-followups', 'autoFollowUps'], ['auto-pages', 'autoPages'], ['overwrite', 'overwrite']]) {
     assert.match(view, new RegExp(`<SwitchRow id="${id}" [^\\n]*onChange=\\{flip\\('${name}'\\)\\} />`), `${id} asks for ${name}`);
     const t = settingsActsHarness();
     await t.acts.switch(name, true);
     assert.equal(t.state.switches[name], true);
     assert.deepEqual(t.calls.at(-1), ['logSettings', 'changed', name], `${id} logs its change`);
   }
+  assert.match(view, /id="continue-mode"[\s\S]*?act\.continueMode/);
+  const t = settingsActsHarness();
+  await t.acts.continueMode('manual');
+  assert.equal(t.state.switches.autoAdvance, false);
+  assert.deepEqual(t.calls.at(-1), ['logSettings', 'changed', 'autoAdvance']);
+  await t.acts.continueMode('review');
+  assert.equal(t.state.switches.autoAdvance, true);
+  assert.equal(t.state.switches.checkBeforeContinue, true);
+  await t.acts.continueMode('automatic');
+  assert.equal(t.state.switches.checkBeforeContinue, false);
   assert.match(extractFunction('aiActs'), /await usage\.saveSettings\(patch\);\s+logSettings\('changed'/);
   assert.match(SIDEPANEL, /if \(state\.intake && usage\.currentSession\(\)\) logSettings\('opened'\);/);
 });
@@ -9053,12 +9131,12 @@ test('on a stop step the panel offers no fill; on the other steps it names the s
   assert.deepEqual([stoppedDock.phase, stoppedDock.button, stoppedDock.alt], ['yours', undefined, undefined]);
   assert.deepEqual([stoppedDock.title, stoppedDock.sub], ['Finish MVR & CLUE yourself', 'Nothing on this step is filled or clicked.']);
   const stopped = siteHarness(geico, 'MVR & CLUE');
-  assert.deepEqual([stopped['site-step'].textContent, stopped['site-count'].textContent], ['MVR & CLUE page', 'Stage 8 of 9']);
+  assert.deepEqual([stopped['site-step'].textContent, stopped['site-count'].textContent], ['MVR & CLUE', '8/9']);
   const vehiclesDock = dock('Vehicles');
   assert.deepEqual([vehiclesDock.phase, vehiclesDock.button, vehiclesDock.label, vehiclesDock.title], ['ready', 'fill', 'Fill this page', 'Fill the Vehicles page']);
   assert.equal(vehiclesDock.sub, 'Nothing is submitted. Review, then click Next yourself.');
   const vehicles = siteHarness(geico, 'Vehicles');
-  assert.deepEqual([vehicles['site-step'].textContent, vehicles['site-count'].textContent], ['Vehicles page', 'Stage 3 of 9']);
+  assert.deepEqual([vehicles['site-step'].textContent, vehicles['site-count'].textContent], ['Vehicles', '3/9']);
   // Audit 2026-11-07, UX-04: "Step n of m" in the header beside the start dock's "Step 1 of 3" (the
   // panel's own steps): the header says the quote's stage (several pages may share one: review of #454), the start dock no step number.
   const start = dockHarness({ carrier: geico });
@@ -10297,7 +10375,7 @@ test('no fill, follow-up or scheduled fill while the quote state differs from th
   const held = dockHarness({ carrier: { id: 'progressive', name: 'Progressive' }, issue }).dock();
   assert.deepEqual([held.phase, held.button, held.disabled, held.alt, held.altLabel], ['hold', 'fill', true, 'fill-anyway', 'Fill anyway']);
   // The dock's alternative asks with what it offers (its data-go: test/panel/steps-view.test.jsx).
-  assert.match(SIDEPANEL, /alt: \(go\) => \{\s+if \(go === 'fill-anyway'\) dismissState\(\);\s+fillPage\(\);\s+\},/);
+  assert.match(SIDEPANEL, /alt: \(go\) => \{\s+if \(go === 'summary'\) return openSummary\(\);\s+if \(go === 'fill-anyway'\) dismissState\(\);\s+fillPage\(\);\s+\},/);
 });
 
 test('"<state> is right" lets the quote state stand for this intake only, and for this pick', async () => {
@@ -11742,7 +11820,7 @@ test('the PDF sheet: what openPdf and drawPdf say, the page copied onto the shee
 // clicks to start the next client); the name card opens the client details, and the file tools are
 // buttons in view, with New quote with this intake beside them. The steps name the intake, then the
 // page in front filled and reviewed: "Confirm" read as the quote's end on every page.
-test('the client strip: the name opens client details, and Change file, New quote and Clear are buttons in view, no menu', () => {
+test('the client strip: the name opens client details, and Change file, New quote and Clear are buttons in File', () => {
   const html = fs.readFileSync(new URL('../sidepanel/sidepanel.html', import.meta.url), 'utf8');
   // The header is drawn by client-view.jsx (React PR 9, 2026-11-01): what it draws and that its
   // buttons say whether client details are open, test/panel/client-view.test.jsx.
@@ -11750,8 +11828,8 @@ test('the client strip: the name opens client details, and Change file, New quot
   assert.match(html, /<section id="quote" class="client" hidden>\s+(<!--[\s\S]*?-->\s+)?<div id="client-root"><\/div>/);
   assert.match(view, /<button type="button" id="client-card" className="client-title" aria-controls="details-view" aria-expanded=\{detailsOpen\}/);
   assert.match(view, /<span id="client-name" className="client-name"[^>]*>\{client\?\.name \?\? ''\}<\/span>\s+<\/button>\s+<p id="client-meta" className="client-meta" hidden=\{onRater \|\| !client\?\.meta\}>[\s\S]*?\(client\?\.meta \?\? ''\)\}\s+<\/p>/, 'name in the top-bar button, intake meta on the context line (its counts with icons, else its words)');
-  const toolsAt = view.indexOf('<div className="client-tools">');
-  const tools = view.slice(toolsAt, view.indexOf('</div>', toolsAt));
+  const toolsAt = view.indexOf('<div className="client-tools"');
+  const tools = view.slice(toolsAt, view.indexOf('id="file-confirm"', toolsAt));
   for (const id of ['open-pdf', 'replace', 'new-quote', 'clear-client']) assert.match(tools, new RegExp(`id="${id}"`), id);
   assert.doesNotMatch(html + view, /file-menu-btn|details-btn|⋯/);
   assert.match(extractFunction('wire'), /mountClient\(\$\('client-root'\), \{\s+details: \(\) => \(state\.detailsOpen \? closeDetails\(\) : openDetails\(\)\),/);
@@ -11827,7 +11905,7 @@ test('New quote with this intake loads the kept PDF again as the same file, afte
 // fields hidden unless flagged, behind "Show N empty fields"; Show in client details brings one out.
 test('client details hide the fields the intake leaves blank unless flagged, fold by section, and a jump brings a hidden field out', async () => {
   const css = fs.readFileSync(new URL('../sidepanel/sidepanel.css', import.meta.url), 'utf8');
-  assert.match(css, /\.drawer-panel\[data-empty="hidden"\] \.field\.empty:not\(\.flagged\) \{ display: none; \}/);
+  assert.match(css, /\.drawer-panel\[data-empty="hidden"\] \.section:not\(\[data-revealed\], \.all-empty\[open\]\) \.field\.empty:not\(\.flagged\) \{ display: none; \}/);
   const fieldHeight = Number(css.match(/\.field \{[^}]*min-height:\s*(\d+)px;/)?.[1]);
   assert.ok(fieldHeight > 0 && fieldHeight <= 30, `dense .field min-height <= 30px, got ${fieldHeight}`);
   // What the drawer says (renderSections; details-view.jsx draws it, with data-empty on the
@@ -11851,8 +11929,15 @@ test('client details hide the fields the intake leaves blank unless flagged, fol
   assert.equal(section('coverage').open, false, 'a section the agent folded stays folded');
   assert.equal(section('drivers').rows[0].item, 'Driver 1');
   assert.ok(!said.sections.some((s) => s.id === 'vehicles'), 'an empty list has no section');
+  assert.equal(section('operations').open, false);
   said.fold('coverage', true);
   assert.equal(context.state.detailsClosed.has('coverage'), false);
+  assert.deepEqual([section('coverage').open, section('coverage').revealed, section('coverage').hiddenSaid], [true, true, null]);
+  assert.equal(context.state.details.toggle, `Show ${blank - rows('coverage').length} empty fields`);
+  assert.deepEqual([section('operations').open, section('operations').revealed], [false, false]);
+  context.state.details.fold('coverage', false);
+  assert.equal(section('coverage').revealed, false);
+  assert.equal(context.state.details.toggle, `Show ${blank} empty fields`);
   // Shown: every field, and the button says Hide.
   context.state.showEmpty = true;
   context.renderSections();
@@ -11891,7 +11976,12 @@ test('the quote is done where TNI stops on the rater: the finishing action click
   done.delete('printProposal');
   assert.equal(d.dock().phase, 'yours', 'not printed: moving on is the agent\'s, as before');
   assert.match(extractFunction('renderSteps'), /const finished = filled && quoteFinished\(carrier, report, page\) && !pendingAi\(state\.tab\.id, page\)\.length;/);
-  assert.match(extractFunction('pageTabSaid'), /if \(!filled\) return \{ tone: 'active', note: 'Ready to fill' \};\s*if \(finished\) return \{ tone: 'done', note: 'Quote done' \};/);
+  const tab = {};
+  vm.runInNewContext(extractFunction('pageTabSaid'), tab);
+  const doneTab = { onRater: true, filled: true, finished: true, left: 0 };
+  assert.equal(tab.pageTabSaid(doneTab).note, 'Quote done');
+  assert.equal(tab.pageTabSaid({ ...doneTab, filled: false }).note, 'Ready to fill');
+  assert.equal(tab.pageTabSaid({ ...doneTab, manualFinish: true }).note, 'Autofill finished');
   assert.equal(geico.finishedBy, 'printProposal');
   assert.ok(geico.actions.some((a) => a.id === 'printProposal' && a.steps.includes('Quote & Coverages')));
 });
@@ -12168,6 +12258,7 @@ test('This page never says a halted fill is done, nor one still waiting on the a
   // Stop pressed during Continue's wait: the report is both advanced and halted (the second review).
   assert.deepEqual(tab({ advanced: 'Continue', halted: true }), { tone: 'warn', note: 'Continued · filling stopped' });
   assert.deepEqual(tab({ advanced: 'Continue' }), { tone: 'done', note: 'Continued' });
+  assert.deepEqual(tab({ advanced: 'Continue', restored: true }), { tone: 'done', note: 'Previously continued' });
   // Still waiting on the agent, as the dock says (CodeRabbit on #454).
   assert.deepEqual(tab({}, { aiPending: 2 }), { tone: 'active', note: '2 AI picks to approve' });
   assert.deepEqual(tab({ waiting: 2 }), { tone: 'active', note: 'Buttons left to click' });
@@ -12444,7 +12535,7 @@ test('Sound when the quote is done is a Filling switch, on by default, kept on t
   // Settings draws it among the Filling switches (settings-view.jsx; Vitest checks its row), on until
   // the saved settings say otherwise.
   const view = fs.readFileSync(new URL('../sidepanel/panel/settings-view.jsx', import.meta.url), 'utf8');
-  assert.match(view, /<SwitchRow id="finish-sound" name="Sound when the quote is done" checked=\{switches\.finishSound !== false\} said=\{switches\} onChange=\{flip\('finishSound'\)\} \/>/);
+  assert.match(view, /<SwitchRow id="finish-sound" name="Quote complete" checked=\{switches\.finishSound !== false\} said=\{switches\} onChange=\{flip\('finishSound'\)\} \/>/);
   assert.match(SIDEPANEL, /switches: \{ autoPages: true, autoFollowUps: true, autoAdvance: true, checkBeforeContinue: true, overwrite: false, finishSound: true, turnSound: true \},/, 'on by default');
   const t = settingsActsHarness();
   await t.acts.switch('finishSound', false);
@@ -12526,7 +12617,7 @@ test('the agent\'s own click of a finishing action already done and unchanged ch
 // The maintainer, 2026-10-25: on AmWINS the quote is done at the declaration ("I declare …") at the
 // end of Underwriting; the agent ticks it and clicks Submit. No button ends it for the fill, so its
 // end is a step (`finishedAt`): a fill there that leaves the agent nothing but the declaration. Then
-// the strip says Quote done, the dock says the declaration and Submit are the agent's, and the quote
+// the strip reports the end of autofill, the declaration and Submit are the agent's, and the quote
 // chimes once. The declaration stays unticked and Submit unclicked.
 const DECLARATION = { name: 'Declaration', key: 'accept', label: 'I declare that the information provided is true', source: 'attestation', note: 'The declaration is yours to confirm; never ticked. Then Submit (yours too).' };
 test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else left', () => {
@@ -12548,7 +12639,13 @@ test('AmWINS\'s quote is done at the declaration: Underwriting with nothing else
   const d = dockHarness({ carrier: amwins, step: 'Underwriting', extra: { showReport: () => report, quoteFinished: context.quoteFinished } });
   const word = d.dock();
   assert.deepEqual([word.phase, word.eyebrow, word.title, word.sub, word.button ?? null, word.alt],
-    ['finished', 'Quote done', 'Tick the declaration, then click Submit', '', 'dock-summary', 'fill-again']);
+    ['finished', 'Autofill finished', 'Tick the declaration, then click Submit', '', 'dock-summary', 'fill-again']);
+  report.list = [{ finish: true, x: DECLARATION, key: 'accept' }];
+  assert.equal(d.dock().button, 'dock-locate');
+  report.list[0].settled = 'marked';
+  report.left = 0;
+  const marked = d.dock();
+  assert.deepEqual([marked.eyebrow, marked.manualFinish, marked.button], ['Autofill finished', true, 'dock-summary']);
 });
 
 test('the AmWINS fill that reaches the declaration chimes once; one that leaves more doesn\'t', () => {
@@ -14544,7 +14641,7 @@ test('direct rater-page edit while AI picks are pending suppresses Approve & con
     switchOn: () => true,
   };
   vm.createContext(dockCtx);
-  vm.runInContext(['tabMaps', 'tabStep', 'formScoped', 'editScope', 'pageEditScope', 'hasAgentPageEdit', 'dockFor'].map(extractFunction).join('\n'), dockCtx);
+  vm.runInContext(['tabMaps', 'tabStep', 'formScoped', 'editScope', 'pageEditScope', 'hasAgentPageEdit', 'atPortal', 'dockFor'].map(extractFunction).join('\n'), dockCtx);
 
   const beforeEdit = dockCtx.dockFor();
   assert.equal(beforeEdit.phase, 'ai');

@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createRoot } from './panel-root.jsx';
 import { flushSync } from 'react-dom';
 import { useStore } from 'zustand';
+import { SectionLinks } from './section-links.jsx';
 import { panelStore } from './state-store.js';
 import { HelpLink } from './help-link.jsx';
 
@@ -39,7 +40,7 @@ function FieldBox({ field }) {
 // folded or open when the drawer is said again.
 function Section({ section, fold }) {
   return (
-    <details className={`section${section.allEmpty ? ' all-empty' : ''}`} open={section.open} data-id={section.id} aria-label={section.title}
+    <details className={`section${section.allEmpty ? ' all-empty' : ''}`} open={section.open} data-id={section.id} data-revealed={section.revealed || undefined} aria-label={section.title}
       onToggle={(e) => fold(section.id, e.currentTarget.open)}>
       <summary className="section-title">
         <span className="title">{section.title}</span>
@@ -78,7 +79,7 @@ function Details({ act }) {
       <div id="details-scrim" className="drawer-scrim" onClick={() => act.close()} />
       <section className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="details-title" aria-describedby="details-sub" data-empty={showEmpty ? 'shown' : 'hidden'}>
         <div className="sheet-head">
-          <div className="grow"><h2 id="details-title">Client details</h2></div>
+          <div className="grow"><h2 id="details-title">Client details</h2><span className="sr-only" id="details-sub">Search the intake, edit a field or restore its original value.</span></div>
           {/* Fields the intake leaves blank are hidden unless flagged, to keep the list short (showEmpty). */}
           <button type="button" id="details-empty" className="link small subtle" aria-pressed={showEmpty} hidden={!details?.toggle} onClick={() => act.showEmpty()}>{details?.toggle ?? ''}</button>
           <HelpLink topic="details" />
@@ -91,6 +92,17 @@ function Details({ act }) {
           <button type="button" id="details-edited" className="link small subtle" aria-pressed={!!details?.editedOnly} hidden={!details?.edited}
             onClick={() => details?.editedToggle()}>{details?.edited ?? ''}</button>
         </div>
+        {details?.sections?.length > 1 && !details.query && (
+          <SectionLinks id="detail-links" label="Intake sections"
+            items={details.sections.map((section) => ({ key: section.id, text: section.title }))}
+            onPick={(id) => {
+              const section = [...document.querySelectorAll('#sections details')].find((el) => el.getAttribute('data-id') === id);
+              if (!(section instanceof HTMLDetailsElement)) return;
+              section.open = true;
+              section.querySelector('summary')?.focus({ preventScroll: true });
+              section.scrollIntoView?.({ block: 'start' });
+            }} />
+        )}
         <div id="sections" className="drawer-body">
           {details?.nothing ? <p className="feed-empty">{details.nothing}</p> : null}
           {(details?.sections ?? []).map((section) => <Section key={section.id} section={section} fold={details.fold} />)}

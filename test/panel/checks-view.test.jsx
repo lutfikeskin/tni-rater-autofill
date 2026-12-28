@@ -12,7 +12,7 @@ import { Screen } from '../../sidepanel/panel/screen-view.jsx';
 import { Dock } from '../../sidepanel/panel/steps-view.jsx';
 
 // Step 1's checks (focus mode one-at-a-time on the canvas by default, plus the full list via
-// See all intake checks or once every check is done) and the unit pickers in React.
+// All checks or once every check is done) and the unit pickers in React.
 
 const base = { ...coreState };
 let state;
@@ -70,7 +70,7 @@ test('focus mode shows one open check at a time, advances as each is marked, and
   expect(container.querySelectorAll('#warnings .check').length).toBe(1);
   const first = $(container, '#warnings .check-focus');
   expect([first.dataset.check, first.getAttribute('role'), first.querySelector('.check-eyebrow').getAttribute('role'), first.querySelector('.check-eyebrow').textContent, $(container, '#check-title').textContent, $(container, '#check-sub').textContent])
-    .toEqual(['0', null, null, 'Check the intake \u00b7 1 of 2', 'USDOT #', 'Missing on the intake.']);
+    .toEqual(['0', null, null, 'Check 1 of 2', 'USDOT #', 'Missing on the intake.']);
   const box = first.querySelector('.check-focus-body input');
   expect([box.getAttribute('aria-label'), box.id, box.value, box.placeholder, box.maxLength]).toEqual(['USDOT #', '', '1234567', 'not on form', 200]);
   fireEvent.input(box, { target: { value: '7654321' } });
@@ -80,7 +80,7 @@ test('focus mode shows one open check at a time, advances as each is marked, and
   expect([...first.querySelectorAll('.check-actions button')].map((b) => [b.className, b.textContent]))
     .toEqual([['primary', 'Looks right'], ['ghost intake-action', 'See intake \u00b7 p1']]);
   expect([$(container, '#check-later').className, $(container, '#check-later').textContent, $(container, '#see-all-checks').textContent])
-    .toEqual(['link subtle', 'Check the rest later', 'See all intake checks']);
+    .toEqual(['link subtle', 'Review later', 'All checks']);
   fireEvent.click($(container, '#check-later'));
   expect(calls.at(-1)).toBe('later');
 
@@ -88,7 +88,7 @@ test('focus mode shows one open check at a time, advances as each is marked, and
   act(() => { fireEvent.click(first.querySelector('.check-actions .primary')); });
   const second = $(container, '#warnings .check-focus');
   expect([second.dataset.check, second.querySelector('.check-eyebrow').textContent, $(container, '#check-title').textContent, $(container, '#check-sub').textContent])
-    .toEqual(['1', 'Check the intake \u00b7 2 of 2', 'Check this answer', 'Check the operations note.']);
+    .toEqual(['1', 'Check 2 of 2', 'Check this answer', 'Check the operations note.']);
   expect([...second.querySelectorAll('.check-actions button')].map((b) => [b.className, b.textContent]))
     .toEqual([['primary', 'Looks right'], ['ghost', 'Show details']]);
   expect(!!$(container, '#see-all-checks')).toBe(true);
@@ -159,7 +159,7 @@ test('focus mode renders serious checks with role="alert" on the Serious eyebrow
   expect(calls).toEqual(['gl', 'pdf']);
 });
 
-test('See all intake checks renders when 1 open check has cleanup notes, and hides when 1 open check has none', () => {
+test('All checks renders when 1 open check has cleanup notes, and hides when 1 open check has none', () => {
   const { container } = render(<Checks act={modeActs()} />);
   // 1 open check + 1 cleanup note (regular check): #see-all-checks shows and opens the full list with Cleanup notes.
   act(() => {
@@ -168,7 +168,7 @@ test('See all intake checks renders when 1 open check has cleanup notes, and hid
       cards: [{ i: 0, title: 'USDOT #', msg: 'Missing.', alert: false, lookRight() {} }],
     };
   });
-  expect($(container, '#see-all-checks')?.textContent).toBe('See all intake checks');
+  expect($(container, '#see-all-checks')?.textContent).toBe('All checks');
   fireEvent.click($(container, '#see-all-checks'));
   expect(state.checksAll).toBe(true);
   expect($(container, '#warnings details.cleanup summary .small')?.textContent).toBe('1 change');
@@ -181,12 +181,12 @@ test('See all intake checks renders when 1 open check has cleanup notes, and hid
       cards: [{ i: 0, title: 'Current carrier', msg: 'With GEICO.', alert: true, lookRight() {} }],
     };
   });
-  expect($(container, '#see-all-checks')?.textContent).toBe('See all intake checks');
+  expect($(container, '#see-all-checks')?.textContent).toBe('All checks');
   act(() => { state.checks = { ...state.checks, cleanup: [] }; });
   expect($(container, '#see-all-checks')).toBe(null);
 });
 
-test('See all intake checks opens the full list via act.showAll / act.showOne, keeps focus on the toggle, and record.js resets checksAll on a new intake', () => {
+test('All checks opens the full list via act.showAll / act.showOne, keeps focus on the toggle, and record.js resets checksAll on a new intake', () => {
   const html = fs.readFileSync('sidepanel/sidepanel.html', 'utf8');
   const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(html)[1];
   document.body.innerHTML = body;
@@ -223,7 +223,7 @@ test('See all intake checks opens the full list via act.showAll / act.showOne, k
   expect([red.className, red.getAttribute('role'), red.dataset.check]).toEqual(['check alert', 'alert', '0']);
   expect([plain.className, plain.getAttribute('role'), plain.dataset.check]).toEqual(['check', null, '1']);
 
-  // All client details row stays below in both modes.
+  // Client details row stays below in both modes.
   const row = $(host, '#details-row');
   expect([row.getAttribute('aria-controls'), row.getAttribute('aria-expanded'), $(host, '#details-count').textContent]).toEqual(['details-view', 'false', '61 answers']);
   fireEvent.click(row);
