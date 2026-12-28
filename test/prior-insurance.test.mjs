@@ -220,7 +220,8 @@ test('NO POP requires a real calendar date for both current coverage and date-ba
 });
 
 test('NO POP follow-ups proceed as if POP exists; continuous coverage / tenure uses expiration date (TNI, 2026-12-08)', () => {
-  // A complete policy fills current coverage and its follow-ups.
+  // TNI, 2026-12-08: a valid current date supports follow-ups even if the agent must answer
+  // "currently insured?". A complete policy now confirms coverage too (TNI, 2026-12-26).
   const dated = intake({ ins_type_1: 'Commercial Auto', ins_carrier_1: 'NO POP', ins_limit_1: '$100K/$300K', ins_exp_1: '12/31/2026' });
   assert.equal(priorInsuranceAssumed(dated.record), false);
   assert.ok(dated.warnings.some((w) => w.code === 'prior.no-pop'));

@@ -159,7 +159,7 @@ export const TABLES = {
   },
   // Sales from Bitrix (scripts/lib/bitrix.mjs, npm run bitrix): empty until a pull exists.
   deals: {
-    comment: "One row per Bitrix deal of the pipeline pulled (npm run bitrix): its stage and non-PII business metadata now. No name, contact, title or free-text comment is pulled",
+    comment: "One row per Bitrix deal in the pipeline, including numeric contact and assignee IDs. No names, contact details, titles or free-text comments",
     columns: [
       ['deal_id', 'INTEGER'], ['category', 'INTEGER', 'The pipeline: 0 is General'], ['stage', 'VARCHAR', "Bitrix's stage id (WON, LOSE, 17, ...)"],
       ['stage_name', 'VARCHAR', 'As named in Bitrix: Sold policy, Rejected, Not interested for now, ...'],
@@ -314,14 +314,15 @@ export const VIEWS = {
       SELECT q.session, q.intake_id, q.agent, q.started_at, qd.deal_id, d.stage, d.stage_name, d.stage_semantics,
         d.opportunity, d.bound_carrier, d.bound_premium, d.product, d.product_clean, d.policy_type, d.lead_source,
         d.rejection_reason, d.not_interested_reason, d.canceled_reason, d.is_aor, d.confirmed_non_aor,
-        coalesce(d.history_pending, false) AS history_pending,
+        (coalesce(d.history_pending, false) OR coalesce((SELECT max(bitrix_pulled_at) FROM build_info) < q.started_at, true)) AS history_pending,
         d.had_expired_rescue, d.is_phantom_renewal, d.is_pa_ca_contact, d.bitrix_era,
-        CASE WHEN d.first_real_won_at < q.started_at THEN true
-             WHEN NOT coalesce(d.history_pending, false) THEN false END AS client_before,
+        d.first_real_won_at AS first_win,
         min(s.moved_at) FILTER (WHERE NOT d.is_phantom_renewal AND s.stage_semantics = 'success' AND NOT s.is_expired_rescue AND s.moved_at >= q.started_at) AS sold_at
       FROM v_quotes q JOIN quote_deals qd USING (session) JOIN v_deals_clean d USING (deal_id) LEFT JOIN stages s USING (deal_id)
       GROUP BY ALL)
-    SELECT m.*, date_diff('day', m.started_at, m.sold_at) AS days_to_sale,
+    SELECT m.* EXCLUDE (first_win),
+      CASE WHEN m.first_win < m.started_at THEN true WHEN NOT m.history_pending THEN false END AS client_before,
+      date_diff('day', m.started_at, m.sold_at) AS days_to_sale,
       CASE WHEN m.sold_at <= m.started_at + INTERVAL 60 DAY THEN true
            WHEN NOT m.history_pending AND (SELECT max(bitrix_pulled_at) FROM build_info) >= m.started_at + INTERVAL 60 DAY THEN false END AS sold_within_60_days
     FROM m`,

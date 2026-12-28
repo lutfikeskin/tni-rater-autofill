@@ -9,7 +9,7 @@ Luna, the AI assistant, suggests answers to open choice questions for the agent 
 - `luna-auto`: an automatic pick holds Continue until the agent approves. The approval survives a panel reload and doesn't submit.
 - `luna-reject`: a rejected pick keeps Continue held until the agent corrects the field. The correction survives a reload.
 - `luna-manual`: facts left to the agent never reach Luna. Mark done lowers "left for you" without a refill.
-- `luna-checks`: a new intake gets one claims-box review and one driver-name check (first names only). The GL and gender items say where they come from.
+- `luna-checks`: a new intake gets one claims-box review and one driver-name check (first names only). The GL and gender items say where they come from. The mock also covers an edited claims note whose duration matches the intake but whose start year conflicts. Expect one Decisions request, no second call to extract years, and a warning that leaves the intake age unchanged.
 - `luna-conflict`: conflicting evidence leaves the field unanswered.
 
 ## How to get to it (user POV)

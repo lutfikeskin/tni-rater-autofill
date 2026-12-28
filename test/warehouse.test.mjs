@@ -209,7 +209,7 @@ async function features(t, cases, columns, sales = {}) {
     { type: 'page_view', carrier: 'progressive', page: 'Drivers' },
     ...premiums.map(([carrier, total, termMonths]) => ({ type: 'quote_premium', carrier, total, termMonths })),
   ].map((e) => ({ ...e, session, id: crypto.randomUUID(), t: '2026-11-01T00:00:00Z' })));
-  await writeWarehouse(file, { ...warehouseRows(events), ...sales });
+  await writeWarehouse(file, { ...warehouseRows(events), build_info: [{ bitrix_pulled_at: '2026-11-10T00:00:00Z' }], ...sales });
   return query(file, `SELECT session, ${columns} FROM v_ml_features ORDER BY session`);
 }
 
@@ -234,6 +234,17 @@ test('a backfilled deal without stage history cannot supply a negative outcome e
     build_info: [{ bitrix_pulled_at: '2027-02-01T00:00:00Z' }],
   });
   assert.deepEqual(rows, [{ session: 'pending', sold_after_quote: null, sold_within_60_days: null, is_pure_net_new_ca: false }]);
+});
+
+test('history ending before the quote cannot establish new-client status or a loss', async (t) => {
+  for (const pulled of [null, '2026-10-31T23:59:59Z']) {
+    const rows = await features(t, { recent: {} }, 'client_before, sold_after_quote, is_pure_net_new_ca', {
+      deals: [{ deal_id: 1, product: 'Commercial Auto', is_aor: false, history_pending: false }],
+      quote_deals: [{ session: 'recent', deal_id: 1 }],
+      build_info: [{ bitrix_pulled_at: pulled }],
+    });
+    assert.deepEqual(rows, [{ session: 'recent', client_before: null, sold_after_quote: null, is_pure_net_new_ca: false }]);
+  }
 });
 
 test('pending history preserves earlier wins and leaves client status unknown until a negative is supported', async (t) => {
