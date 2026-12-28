@@ -4451,10 +4451,12 @@ test('a crash while GEICO redraws Drivers keeps the report under Vehicles', asyn
     bar.go('Drivers & Incidents');
     zip.getClientRects = () => { throw new Error('old form detached'); };
   });
-  const report = await h.kit.fill([{ id: 'zip', field: 'GiveZip', path: 'garaging.zip', name: 'ZIP', kind: 'text', value: '68102' }]);
+  const report = await h.kit.fill([{ id: 'zip', field: 'GiveZip', path: 'garaging.zip', name: 'ZIP', kind: 'text', value: '68102' }],
+    { layoutSteps: geico.layoutSteps });
   assert.equal(report.crashed, 'old form detached');
   assert.equal(report.halted, false);
   assert.equal(report.stepKey, 'Vehicles');
+  assert.equal(report.navigatedStep, 'Drivers & Incidents');
 });
 
 test('a fill something throws in after the page moved on is not halted, so the next page fills', async () => {

@@ -614,14 +614,16 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
   const stepChanged = () => startStep !== null && stepKey() !== startStep;
   state.movedOn = () => {
     if (state.report.navigatedTo || currentPage() !== startPage) return true;
-    if (state.startHeading) {
-      const now = knownStep({ layoutSteps }, stepKey());
-      if (!now || now === state.startHeading) return false;
-      if (window === window.top) state.report.navigatedStep = now;
-      return true;
-    }
-    const now = startStep === null ? null : stepKey();
-    return !!now && now !== startStep;
+    const origin = state.startHeading ?? startStep;
+    if (origin === null) return false;
+    const current = stepKey();
+    const destination = knownStep({ layoutSteps }, current);
+    // A progress bar can redraw completely before the recorder resumes, just
+    // like a heading-only page. Only a known destination can queue a new fill.
+    const now = state.startHeading ? destination : current;
+    if (!now || now === origin) return false;
+    if (destination && window === window.top) state.report.navigatedStep = destination;
+    return true;
   };
   // A stop step the fill found on screen after it started: it does nothing more, and reads nothing
   // there for its report.
