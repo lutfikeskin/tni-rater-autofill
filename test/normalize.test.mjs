@@ -2043,6 +2043,27 @@ const leavesUnread = (notes, lines = [notes], fields = { year_established: 'N/A'
   return r;
 };
 
+test('mixed-unit business ranges compare both ends in whole years (V7)', () => {
+  leavesRange('Between 6 months and 2 years in business', 'Between 6 months and 2 years');
+  leavesRange('In business for 6 months to 2 years', '6 months to 2 years');
+  leavesRange('Between 1 year and 6 months in business', 'Between 1 year and 6 months');
+  assert.equal(noYears('12 months to 1 year in business').record.applicant.yearsInBusiness, 1);
+  assert.equal(noYears('Between 1 year and 18 months in business').record.applicant.yearsInBusiness, 1);
+  assert.equal(noYears('1 year and 6 months in business').record.applicant.yearsInBusiness, 1);
+});
+
+test('a range or a second business start survives the rest of the note (V7, round 6)', () => {
+  leavesRange('Between 3 years and 6 years in biz', 'Between 3 years and 6 years');
+  leavesRange('3-5 years in business and no claims', '3-5 years', undefined, '3-5 years in business');
+  leavesUnread('6 years in business, started in 2024', ['6 years in business', 'started in 2024']);
+  leavesUnread('6 years in business, established in 2024 and no claims', ['6 years in business', 'established in 2024']);
+  leavesUnread('18-20 months in business since 2020');
+  const same = noYears('18-20 months in business since 2025').record.applicant;
+  assert.equal(same.yearsInBusiness, 1);
+  assert.equal(same.yearEstablished, 2025);
+  assert.deepEqual(plansYears('3 years and 6 months in business'), ['3', 'derived', '3-6']);
+});
+
 // Round-6 answer 3 (TNI, 2026-10-27): the clear phrases V11 doesn't name are read,
 // with the check saying how: "a month", "about a month", "1st year" and "less than half a year" in
 // business are 0; "one and a half years", "1 year and a half", "1.5 years" and "second year in

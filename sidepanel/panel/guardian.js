@@ -2,28 +2,19 @@
 // Side panel Semantic Guardian & Decisions-first intake triage helpers.
 // Strictly read-only advisory: never mutates carrier controls, never blocks Continue,
 // stays silent when clean or when Decisions is unconfigured, and fails closed on errors.
-import { DECISIONS_MODEL } from '../../src/ai/decisions.js';
+import { DECISIONS_MODEL, NOTE_TRAP_DETECTORS } from '../../src/ai/decisions.js';
 import { isAuditablePage } from '../../src/ai/guardian.js';
 import { redactionTerms } from '../../src/plan.js';
 import { redactor } from '../../src/usage.js';
 
 export const MAX_COLLECTED_ANSWERS = 60;
 
-const TRAP_WARNING_CODES = new Set([
-  'ai.driver-exclusion',
-  'ai.owner-not-driving',
-  'ai.trailer-interchange',
-  'ai.filings-mentioned',
-  'ai.prior-lapse',
-  'ai.ownership-split',
-]);
-
 export const SUPERSEDED_NOTES_CODES = Object.freeze([
   'ai.ntl',
   'ai.coverage-change',
   'ai.years-in-business',
   'ai.gl',
-  ...TRAP_WARNING_CODES,
+  ...NOTE_TRAP_DETECTORS.map(trap => trap.code),
 ]);
 
 /**
@@ -250,135 +241,6 @@ export function guardianUnavailableCard({ onDismiss } = {}) {
   };
 }
 
-const YEARS_RANGE_RE = /\b\d{1,2}\s*(?:-|–|—|to)\s*\d{1,2}\s*(?:years?|yrs?)\b/i;
-
-/**
- * Extract explicit business operating years or establishment year from a notes line via regex.
- * Returns `{ businessYears, businessSince }` when cleanly parsed, or `null` when free-text
- * extraction requires the generative model fallback.
- * @param {string | null | undefined} line
- * @param {number} [currentYear]
- * @returns {{ businessYears: number | null, businessSince: number | null } | null}
- */
-export function parseBusinessYearsFromLine(line, currentYear = new Date().getFullYear()) {
-  const text = cleanText(line);
-  if (!text || YEARS_RANGE_RE.test(text)) return null;
-
-  const sinceMatch = text.match(/\b(?:established|est\.?|started|opened|founded|operating\s+since|in\s+business\s+since|since)\s+(?:in\s+)?((?:19|20)\d{2})\b/i);
-  if (sinceMatch) {
-    const year = Number(sinceMatch[1]);
-    if (year >= 1900 && year <= currentYear) {
-      return { businessYears: null, businessSince: year };
-    }
-  }
-
-  const yearsBefore = text.match(/\b(\d{1,2})\s*(?:\+?\s*)?(?:years?|yrs?)\s+(?:in\s+business|operating|in\s+operation|of\s+business)\b/i);
-  if (yearsBefore) {
-    const yrs = Number(yearsBefore[1]);
-    if (yrs >= 0 && yrs <= 99) return { businessYears: yrs, businessSince: null };
-  }
-
-  const yearsAfter = text.match(/\b(?:in\s+business|operating|established)\s+(?:for\s+)?(\d{1,2})\s*(?:\+?\s*)?(?:years?|yrs?)\b/i);
-  if (yearsAfter) {
-    const yrs = Number(yearsAfter[1]);
-    if (yrs >= 0 && yrs <= 99) return { businessYears: yrs, businessSince: null };
-  }
-
-  // Fallback for a single unambiguous "<N> years/yrs" count (matches decisions.js statedYearsFrom).
-  const plainYears = [...text.matchAll(/\b(\d{1,2})\s*(?:\+?\s*)?(?:years?|yrs?)\b/gi)]
-    .map((m) => Number(m[1]))
-    .filter((n) => Number.isFinite(n) && n >= 0 && n <= 99);
-  const uniqueYears = [...new Set(plainYears)];
-  if (uniqueYears.length === 1) {
-    return { businessYears: uniqueYears[0], businessSince: null };
-  }
-
-  return null;
-}
-
-/**
- * Check whether a Decisions notes result flagged `yearsStated` on a line whose exact
- * `businessYears`/`businessSince` could not be parsed by regex (excluding ranges like "3-5 years",
- * which have no single number to extract).
- * @param {any[]} results
- * @param {number} [currentYear]
- * @returns {boolean}
- */
-export function needsYearsExtractionFallback(results, currentYear = new Date().getFullYear()) {
-  if (!Array.isArray(results)) return false;
-  return results.some((r) => (
-    r?.yearsStated === true
-    && r.businessYears == null
-    && r.businessSince == null
-    && !YEARS_RANGE_RE.test(cleanText(r.line))
-    && !parseBusinessYearsFromLine(r.line, currentYear)
-  ));
-}
-
-/**
- * Merge Decisions-only note trap warnings onto a fallback generative review's warnings
- * without duplicating codes.
- * @param {any[]} primaryWarnings
- * @param {any[]} decisionsWarnings
- * @returns {any[]}
- */
-function mergeTrapWarnings(primaryWarnings, decisionsWarnings) {
-  const seen = new Set(primaryWarnings.map((w) => w?.code));
-  const extra = (Array.isArray(decisionsWarnings) ? decisionsWarnings : [])
-    .filter((w) => w && TRAP_WARNING_CODES.has(w.code) && !seen.has(w.code));
-  return [...primaryWarnings, ...extra];
-}
-
-/**
- * Resolve numeric operating years from a Decisions notes result or line using `parseBusinessYearsFromLine`.
- * @param {any} item
- * @param {number} currentYear
- * @returns {number | null}
- */
-function resolvedBusinessYears(item, currentYear) {
-  if (!item) return null;
-  if (typeof item.businessYears === 'number' && Number.isFinite(item.businessYears)) return item.businessYears;
-  if (typeof item.businessSince === 'number' && Number.isFinite(item.businessSince)) return currentYear - item.businessSince;
-  const parsed = parseBusinessYearsFromLine(item.line, currentYear);
-  if (!parsed) return null;
-  if (parsed.businessYears != null) return parsed.businessYears;
-  if (parsed.businessSince != null) return currentYear - parsed.businessSince;
-  return null;
-}
-
-/**
- * Filter out false-positive `ai.years-in-business` warnings whose parsed operating years match the intake.
- * @param {any} dec
- * @param {any} record
- * @param {number} currentYear
- */
-function filterMatchingYearsWarnings(dec, record, currentYear) {
-  const rawIntake = record?.applicant?.yearsInBusiness ?? record?.applicant?.yearsExperience ?? null;
-  const intakeYears = typeof rawIntake === 'number' && Number.isFinite(rawIntake)
-    ? rawIntake
-    : (typeof rawIntake === 'string' && /^\d+$/.test(rawIntake.trim()) ? Number(rawIntake.trim()) : null);
-  if (intakeYears == null || !Array.isArray(dec?.warnings) || !dec.warnings.length) return dec;
-  const results = Array.isArray(dec?.results) ? dec.results : [];
-  const filtered = dec.warnings.filter((w) => {
-    if (w?.code !== 'ai.years-in-business') return true;
-    const matchedResult = (w.line ? results.find((r) => r?.line === w.line) : null)
-      ?? results.find((r) => r?.yearsStated === true);
-    const parsed = resolvedBusinessYears(
-      matchedResult ?? (w.line ? { line: w.line } : null),
-      currentYear,
-    );
-    return parsed == null || parsed !== intakeYears;
-  });
-  if (filtered.length === dec.warnings.length) return dec;
-  return {
-    ...dec,
-    warnings: filtered,
-    flagged: typeof dec.flagged === 'number'
-      ? Math.max(0, dec.flagged - (dec.warnings.length - filtered.length))
-      : filtered.length,
-  };
-}
-
 /**
  * Add usage counters from an error (`error.usage`) onto a fallback result so spent tokens are not lost.
  * @param {any} result
@@ -399,40 +261,17 @@ function addErrorUsage(result, error) {
 
 /**
  * Run Decisions-first intake notes triage, falling back cleanly to the generative assistant
- * when Decisions is unavailable, errors out, or flags `yearsStated` without a regex-parseable number.
+ * only when Decisions is unavailable or fails.
  * @param {any} record
  * @param {any} cfg
  * @param {{ reviewNotesWithDecisions: Function, reviewNotes: Function, redact?: (s: string) => string, today?: Date }} deps
  */
 export async function triageNotes(record, cfg, { reviewNotesWithDecisions, reviewNotes, redact, today = new Date() }) {
   const opts = { ...(redact ? { redact } : {}), today };
-  const currentYear = today.getFullYear();
   if (cfg?.decisionsReady) {
     try {
       const dec = await reviewNotesWithDecisions(record, cfg, opts);
-      if (needsYearsExtractionFallback(dec?.results, currentYear) && cfg?.ready) {
-        try {
-          const gen = await reviewNotes(record, cfg, opts);
-          return {
-            ...gen,
-            warnings: mergeTrapWarnings(gen.warnings ?? [], dec.warnings ?? []),
-            tokensIn: (dec.tokensIn ?? 0) + (gen.tokensIn ?? 0),
-            tokensOut: (dec.tokensOut ?? 0) + (gen.tokensOut ?? 0),
-            modelCalls: (dec.modelCalls ?? 0) + (gen.modelCalls ?? 0),
-            cachedTokens: (dec.cachedTokens ?? 0) + (gen.cachedTokens ?? 0),
-            reasoningTokens: (dec.reasoningTokens ?? 0) + (gen.reasoningTokens ?? 0),
-            cacheWriteTokens: (dec.cacheWriteTokens ?? 0) + (gen.cacheWriteTokens ?? 0),
-            model: cfg.model,
-            engine: 'fallback',
-          };
-        } catch (genError) {
-          // If generative fallback fails, keep the valid Decisions review and any spent tokens.
-          const cleaned = filterMatchingYearsWarnings(dec, record, currentYear);
-          return { ...addErrorUsage(cleaned, genError), model: DECISIONS_MODEL, engine: 'decisions' };
-        }
-      }
-      const cleaned = filterMatchingYearsWarnings(dec, record, currentYear);
-      return { ...cleaned, model: DECISIONS_MODEL, engine: 'decisions' };
+      return { ...dec, model: DECISIONS_MODEL, engine: 'decisions' };
     } catch (error) {
       if (!cfg?.ready) throw error;
       const gen = await reviewNotes(record, cfg, opts);
@@ -478,6 +317,15 @@ export function guardianAuditKey({ carrier = null, page = null, contextKey = nul
 }
 
 /**
+ * @typedef {{
+ *   isStale?: () => boolean,
+ *   renderFindingsCard: (result: GuardianResult) => GuardianCardData | null,
+ *   onCard?: (card: GuardianCardData | null) => void,
+ *   onDismiss?: (keys?: string[]) => void,
+ * }} GuardianRecipient
+ */
+
+/**
  * Run the Whole-Quote Semantic Guardian audit quietly after a page fill.
  * Silent when clean or unconfigured; fail-closed and non-blocking on errors.
  * Deduplicates repeat runs when `cache` / `inFlight` are provided.
@@ -499,7 +347,7 @@ export function guardianAuditKey({ carrier = null, page = null, contextKey = nul
  *   agentChanged?: (key: string | null) => boolean,
  *   contextKey?: string | null,
  *   cache?: Map<string, GuardianResult> | null,
- *   inFlight?: Set<string> | null,
+ *   inFlight?: Map<string, GuardianRecipient[]> | null,
  * }} params
  */
 export async function runQuoteAudit({
@@ -529,7 +377,6 @@ export async function runQuoteAudit({
   const auditKey = cache || inFlight
     ? guardianAuditKey({ carrier: context?.carrier, page: context?.page, contextKey, enteredAnswers })
     : null;
-  if (auditKey && inFlight?.has(auditKey)) return null;
 
   const renderFindingsCard = (/** @type {GuardianResult} */ result) => {
     const findings = Array.isArray(result?.findings) ? result.findings : [];
@@ -568,6 +415,16 @@ export async function runQuoteAudit({
     return { result: cached, card, cached: true };
   }
 
+  // Share the provider call, but each report has its own tab, URL and lifetime.
+  const recipient = { isStale, renderFindingsCard, onCard, onDismiss };
+  const pending = auditKey && inFlight?.get(auditKey);
+  if (pending) {
+    pending.push(recipient);
+    return null;
+  }
+  const recipients = [recipient];
+  const current = () => recipients.findLast((r) => !r.isStale?.());
+
   const started = Date.now();
   const baseEvent = {
     type: 'ai_audit',
@@ -578,11 +435,12 @@ export async function runQuoteAudit({
     intakeId: origin?.intakeId ?? null,
   };
 
-  if (auditKey && inFlight) inFlight.add(auditKey);
+  if (auditKey && inFlight) inFlight.set(auditKey, recipients);
   try {
     /** @type {GuardianResult} */
-    const result = await auditQuote(record, enteredAnswers, context, cfg, { isStale });
-    const stale = Boolean(isStale?.());
+    const result = await auditQuote(record, enteredAnswers, context, cfg, { isStale: () => !current() });
+    const target = current();
+    const stale = !target;
     const findings = Array.isArray(result?.findings) ? result.findings : [];
     const ms = Number.isFinite(result?.ms) ? result.ms : Date.now() - started;
     const modelCalls = result?.modelCalls ?? 0;
@@ -606,7 +464,7 @@ export async function runQuoteAudit({
 
     if (stale) return null;
     if (auditKey && cache) cache.set(auditKey, result);
-    const card = renderFindingsCard(result);
+    const card = target.renderFindingsCard(result);
     return { result, card };
   } catch (error) {
     const err = /** @type {any} */ (error);
@@ -638,11 +496,12 @@ export async function runQuoteAudit({
     }
     // Fail-closed and non-blocking: stay silent when the server has no Decisions key (501/404);
     // on transient runtime failures, surface a quiet non-blocking advisory note instead of claiming clean.
-    if (isUnconfigured || isStale?.()) {
+    const target = current();
+    if (isUnconfigured || !target) {
       return { clean: false, unavailable: true, findings: [], card: null, error: safeMsg };
     }
-    const card = guardianUnavailableCard({ onDismiss });
-    if (typeof onCard === 'function') onCard(card);
+    const card = guardianUnavailableCard({ onDismiss: target.onDismiss });
+    target.onCard?.(card);
     return { clean: false, unavailable: true, findings: [], card, error: safeMsg };
   } finally {
     if (auditKey && inFlight) inFlight.delete(auditKey);
