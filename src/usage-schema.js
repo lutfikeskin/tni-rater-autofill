@@ -16,7 +16,7 @@
 // holds every version's fingerprint and fails until SCHEMA_VERSION is raised and the new version's
 // added, so an extension that sends the new fields waits for a server that keeps them.
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 const FILL_RUN_FIELDS = ['run', 'rules', 'carrierRules', 'settings', 'step', 'overwrite', 'auto', 'background', 'hiddenMs', 'retried', 'ambiguousContinue', 'waits', 'ms', 'fields', 'rounds', 'filled', 'kept', 'noData', 'failed', 'leftRequired', 'unknown', 'clicked', 'blockers', 'blockerList', 'advanced', 'pageChanged', 'reworded', 'renamed', 'timeline'];
 const FILL_FIELD_FIELDS = ['run', 'step', 'result', 'q', 'key', 'label', 'path', 'controlKind', 'shown', 'code', 'reason', 'options', 'timing', 'how', 'concept', 'tni', 'source', 'standard', 'manualOnly', 'review', 'edited'];

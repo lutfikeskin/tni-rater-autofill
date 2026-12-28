@@ -56,8 +56,8 @@ refuses a version it already has. Naming and contents: `scripts/lib/package.mjs`
      With the assistant on, drivers' first names are sent to OpenAI unredacted, alone in their own
      request: declare "Personally identifiable information" (name). The usage server gets a
      profile of each client's business (the privacy policy lists it): drivers' ages, marital
-     status and gender as the agent set it are personal information too, and the garaging state
-     is a region ("Location"). A quote summary the agent saves (Save summary) goes to the usage
+     status and gender as the agent set it are personal information too, and the garaging state and
+     3-digit ZIP prefix (`zip3`, never the full ZIP) are a region ("Location"). A quote summary the agent saves (Save summary) goes to the usage
      server whole, with the client's business name and the answers filled (owner's and drivers'
      names, dates of birth, addresses among them): declare "Personally identifiable information"
      for it too. The store also asks to certify that data isn't used for purposes

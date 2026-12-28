@@ -35,7 +35,7 @@ test('salesPushFrom keeps a push only in its exact shapes, and refuses it whole 
     [row({ deal: 0 }), /deal out of shape/],
     [row({ soldAt: '2026-11-06' }), /soldAt out of shape/],
     [row({ stage: 'a\nb' }), /stage out of shape/],
-    [row({ clientBefore: null }), /clientBefore out of shape/],
+    [row({ clientBefore: 'unknown' }), /clientBefore out of shape/],
     [row({ quote: '../../etc' }), /quote out of shape/],
   ];
   for (const [r, why] of refused) assert.match(String(salesPushFrom(body([row({ quote: 'ok' }), r]), 'x').error), why);
@@ -96,6 +96,14 @@ test('the server takes a push with the admin token only, and shows it behind the
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
+});
+
+test('a matched deal with pending history keeps unknown client status through the sales push', () => {
+  const push = toSalesPush([
+    { session: 'pending', started_at: '2026-11-04T15:00:00Z', deal_id: 7, client_before: null },
+  ], { builtAt: '2026-11-16T20:00:00Z', pulledAt: '2026-11-16T19:00:00Z', since: '2026-11-03' });
+  assert.equal(push.rows[0].clientBefore, null);
+  assert.equal(salesPushFrom(push, '2026-11-16T21:00:00Z').push?.rows[0].clientBefore, null);
 });
 
 test('toSalesPush turns the warehouse rows into the server\'s shapes', () => {

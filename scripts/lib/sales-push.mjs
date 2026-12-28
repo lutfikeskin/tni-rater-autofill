@@ -38,7 +38,7 @@ export function toSalesPush(rows, { builtAt, pulledAt, since }) {
         deal,
         stage: deal !== null && typeof r.stage_name === 'string' ? r.stage_name.slice(0, 80) : null,
         open: deal !== null && typeof r.stage_semantics === 'string' ? r.stage_semantics === 'process' : null,
-        clientBefore: r.client_before === true,
+        clientBefore: deal === null ? false : bool(r.client_before),
         soldAt: iso(r.sold_at),
         daysToSale: days !== null && days >= 0 ? days : null,
         sold60: bool(r.sold_within_60_days),

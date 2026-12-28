@@ -7,6 +7,11 @@ import { COMMON, EVENT_FIELDS } from '../server/index.mjs';
 // Audit 2026-11-07, LEARN-18: docs/learning.md had drifted from the code (its rule-fingerprint list
 // lacked src/answers/owner.js). The parts of it that list what the code lists are checked here.
 const LEARNING = fs.readFileSync(new URL('../docs/learning.md', import.meta.url), 'utf8');
+test('the intake profile disclosure distinguishes the ZIP prefix from the full ZIP', () => {
+  const profile = LEARNING.split('\n').find((line) => line.startsWith('- `intake_profile`'));
+  assert.match(profile, /zip3/);
+  assert.match(profile, /full ZIP/);
+});
 const names = (text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 
 test('learning.md names the rule fingerprint\'s files as RULE_FILES does, in its order', () => {

@@ -409,7 +409,7 @@ export const ANALYTICS = {
   },
   salesByCarrier: {
     title: 'Sales by the carriers a quote reached',
-    read: 'New clients only (client_before left out), by whether the quote was done on each carrier. Which carrier they bought from is not pulled from Bitrix, so this says which quotes sell, not which carrier sold.',
+    read: 'New-client quotes grouped by the carrier reached and the quote outcome. A sale counts for every carrier reached, even when Bitrix lists a different bound carrier.',
     sales: true,
     sql: `SELECT qc.carrier, qc.outcome,
       count(DISTINCT s.session) AS n,

@@ -1,5 +1,5 @@
 import { nameWords } from './answers/owner.js';
-import { toMoney } from './shared/parse.js';
+import { clean, toMoney } from './shared/parse.js';
 
 export { STATES } from './states.js';
 
@@ -7,21 +7,15 @@ export { STATES } from './states.js';
 // Additional Notes box.
 export const otherNotes = (record) => [record?.claims?.notes, record?.notes?.text].filter(Boolean).join('\n') || null;
 
-// "NO POP" / "No POP" / "No proof of prior" as the carrier (with or without an expiration date):
-// the client has no proof of prior (often commercial) insurance, which does not rule out current
-// personal or commercial auto insurance (TNI, 2026-11-25, W49-04; updated 2026-12-08). Kept on the
-// record so the panel shows it, not assumed as current insurance, not disclosed on AmWINS, and
-// left to the agent (`fact`) on GEICO and Progressive's "currently insured?" questions. If the
-// agent answers Yes on the carrier page, follow-up questions proceed as if POP exists, with
-// continuous coverage / years-with-insurer answered from the expiration date when present and
-// unexpired (otherwise left to the agent).
+// "NO POP" records missing proof (TNI, 2026-11-25, W49-04). Keep the wording on the
+// intake, out of insurer names and AmWINS disclosure, even when coverage is confirmed.
 export function noProofOfPrior(policy) {
   return !!policy && /^no\s+(?:p\.?o\.?p\.?|proof\s+of\s+prior)\b/i.test(String(policy.carrier ?? '').trim());
 }
 
 // "No", "None", "No prior", "No insurance", "N/A" as the carrier, without an expiration date:
 // the client has no current insurance, whatever type or limit the form shows (TNI, 2026-10-09;
-// W48-08; excluding "NO POP", which is unknown since TNI, 2026-11-25, W49-04). The policy stays
+// W48-08; excluding "NO POP", which only describes proof, TNI, 2026-11-25, W49-04). The policy stays
 // on the record so the panel shows what the intake said, but nothing is filled or disclosed from it.
 export function noPriorInsurance(policy) {
   return !!policy && !noProofOfPrior(policy) && /^(no|none|n\/?a)\b/i.test(String(policy.carrier ?? '').trim()) && !policy.expiration;
@@ -250,6 +244,11 @@ export function priorPolicyExpired(record, policy = record?.priorInsurance?.[0])
   return byToday || byApplication;
 }
 
+// A missing or impossible date is neither expired nor evidence of a current policy.
+export function priorExpirationCurrent(record, policy = record?.priorInsurance?.[0]) {
+  return calendarDay(policy?.expiration) !== null && !priorPolicyExpired(record, policy);
+}
+
 // Proof of prior insurance (POP) assumed (TNI, 2026-10-26, W44-29: "if any of the policy type,
 // date, carrier or limit boxes is filled, assume POP of 1-3 years directly, and tell the agent at
 // the start which details are missing"): the intake's current insurance is a current policy when
@@ -264,6 +263,18 @@ export function priorInsuranceAssumed(record, policy = record?.priorInsurance?.[
   if (filled(policy.type) && !AUTO_POLICY.test(String(policy.type).trim())) return false;
   return !priorPolicyExpired(record, policy);
 }
+
+// TNI, 2026-12-26: the other three Current Insurance boxes can confirm coverage
+// despite NO POP. "Other" supplies no liability limit (W45-06).
+export function hasAutoTypeAndLimit(policy) {
+  const limit = clean(policy?.limit);
+  return AUTO_POLICY.test(String(policy?.type ?? '').trim()) && typeof limit === 'string' && !/^other$/i.test(limit);
+}
+
+export function currentNoPopAuto(record, policy = record?.priorInsurance?.[0]) {
+  return noProofOfPrior(policy) && hasAutoTypeAndLimit(policy) && priorExpirationCurrent(record, policy);
+}
+
 // The intake's current insurance typed as something other than auto insurance (General Liability,
 // Cargo, Other): not proof of prior insurance (TNI, 2026-10-26: answer to PR question 8). An
 // untyped policy isn't one.

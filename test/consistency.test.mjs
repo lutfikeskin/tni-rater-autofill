@@ -102,7 +102,7 @@ const schemaFingerprint = () => crypto.createHash('sha256').update(JSON.stringif
 // Every schema version's fingerprint, one entry a version. A version's entry is never rewritten:
 // a contract that changed is a new version with its own entry, so the fingerprint can't be brought
 // up to date while the version stays (the review of #378).
-const VERSION_FINGERPRINTS = { 1: '4e730dd257f0', 2: 'df6f4ac901ac', 3: '4f30a28c01e0', 4: '8be87434d436', 5: '465ac75cfbcb', 6: '0b16ecd05c80', 7: '24d8eedf6a7f', 8: 'cd7220a05fa8', 9: '4377e4852f03', 10: '7e75c0349093', 11: 'a7117bb00139', 12: '6c157d08d7e6', 13: '5a186aeaa23e', 14: '46004d041d8b', 15: '1486325bae89', 16: 'db8843264bf7' };
+const VERSION_FINGERPRINTS = { 1: '4e730dd257f0', 2: 'df6f4ac901ac', 3: '4f30a28c01e0', 4: '8be87434d436', 5: '465ac75cfbcb', 6: '0b16ecd05c80', 7: '24d8eedf6a7f', 8: 'cd7220a05fa8', 9: '4377e4852f03', 10: '7e75c0349093', 11: 'a7117bb00139', 12: '6c157d08d7e6', 13: '5a186aeaa23e', 14: '46004d041d8b', 15: '1486325bae89', 16: 'db8843264bf7', 17: '399469b1c436' };
 test('the event contract is shared, and its version goes up whenever it changes', () => {
   assert.equal(COMMON, SCHEMA.COMMON, 'the server keeps the shared COMMON');
   assert.deepEqual(Object.keys(EVENT_FIELDS), Object.keys(SCHEMA.EVENT_FIELDS), 'the server knows every shared event type, and only those');
@@ -134,7 +134,7 @@ test('the business profile the extension builds is one the server keeps whole', 
   const unit = { type: 'Semi Truck', year: 2019, make: 'Freightliner', model: 'Cascadia', vin: 'x', value: 65000 };
   const record = {
     applicant: { dot: '1234567', mc: '654321', fein: '12-3456789', mcDotWithin60Days: false, yearsInBusiness: 4, yearsExperience: 6, ownerDrives: true },
-    garaging: { state: 'TX' },
+    garaging: { state: 'TX', zip: '75201-1234' },
     operations: { businessClass: 'Freight Hauler', whatHaul: 'General freight', radius: '500 miles', radiusMiles: 500, vehicleOwnership: 'Owned', personalUse: false, usesEld: true, eldBrand: 'Motive',
       needSr22: false, filingsRequired: true, filingsWhich: 'MCS-90', hazmat: false, hazPlacard: false, movingState: false, teamDriving: false, canadaLoads: false, equipVehicle: 5000 },
     vehicles: Array(PROFILE_UNITS + 1).fill(unit), trailers: [{ ...unit, type: 'Dry Van' }],
@@ -150,7 +150,7 @@ test('the business profile the extension builds is one the server keeps whole', 
   assert.equal(String(EXTENSION_ID_LIKE), String(ID_LIKE), 'the extension and the server refuse the same text');
   assert.equal(String(EXTENSION_LIMIT), String(LIMIT), 'and take the same limits as written');
   keptWhole(p, 'synthetic');
-  assert.deepEqual([p.business.dot, p.business.mc, p.business.fein], ['given', 'given', 'given']);
+  assert.deepEqual([p.business.dot, p.business.mc, p.business.fein, p.business.zip3], ['given', 'given', 'given', '752']);
   // The record above fills every value, so a value the extension can't send in its shape shows.
   const leaves = (v) => (v && typeof v === 'object' ? Object.values(v).flatMap(leaves) : [v]);
   assert.ok(!leaves(p).includes(null), `a value came out null: ${JSON.stringify(p)}`);

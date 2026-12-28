@@ -151,7 +151,7 @@ export async function quoteRecord(file, session) {
     const events = loadEvents([], bodies);
     const profile = (await read('SELECT profile, requested, vehicle_types, has_claims, profile_source FROM quotes WHERE session = $1', [session]))[0] ?? null;
     const prior = await read('SELECT n, type, insurer, policy_limit, expires FROM quote_prior_insurance WHERE session = $1 ORDER BY n', [session]);
-    const sales = await read('SELECT deal_id, stage_name, client_before, sold_at, days_to_sale, sold_within_60_days FROM v_quote_sales WHERE session = $1', [session]);
+    const sales = await read('SELECT deal_id, stage_name, client_before, history_pending, sold_at, days_to_sale, sold_within_60_days FROM v_quote_sales WHERE session = $1', [session]);
     const stages = await read(`SELECT s.deal_id, s.stage_name, s.stage_semantics, s.moved_at FROM deal_stages s WHERE s.deal_id IN (SELECT deal_id FROM quote_deals WHERE session = $1) ORDER BY s.moved_at DESC LIMIT 40`, [session]);
 
     // What was filled and by whom, per question: the learner's own reading of the session.
