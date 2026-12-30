@@ -1863,6 +1863,7 @@ test('AddTrailer safety controls prompt only when empty and never supply an answ
     assert.equal(matches.length, 1, field);
     const [step] = matches;
     assert.deepEqual([step.pageOnly, step.ignore, step.standard, step.source], [true, true, false, null], field);
+    assert.equal(step.manualOnly, true, field);
     assert.ok(step.value == null, field);
     assert.match(step.emptyNote, /trailer.*answer/i, field);
   }
@@ -1874,6 +1875,7 @@ test('AddVehicle keeps the VIN safety rules and anti-theft standard even with a 
   for (const q of ['2BA1', '2BAE', '2BAC', '2CFA']) {
     const step = byQ(plan, q);
     assert.ok(step.notPages.includes('AddTrailer'), q);
+    assert.equal(step.manualOnly, false, q);
     if (q === '2BAC' || q === '2CFA') {
       assert.deepEqual([step.value, step.keepPreset, step.source], ['None', true, 'standard'], q);
     } else {

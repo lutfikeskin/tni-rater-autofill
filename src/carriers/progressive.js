@@ -1169,9 +1169,9 @@ export const progressive = {
     ...onPage('AddTrailer', [
       // The vehicle anti-theft standard does not apply to trailers. Leave all three safety
       // answers to the agent when blank (TNI, 2026-12-30).
-      { concept: 'vehicle.safety-features', field: 'RiskInput.AntiLockBrakes', name: 'Trailer anti-lock brakes', ignore: true, emptyNote: 'Trailer anti-lock brakes: answer this question.' },
-      { concept: 'vehicle.anti-theft', field: 'RiskInput.AntiTheftDevice', name: 'Trailer anti-theft device', ignore: true, emptyNote: 'Trailer anti-theft device: answer this question.' },
-      { concept: 'vehicle.safety-features', field: 'RiskInput.Airbag', name: 'Trailer airbag', ignore: true, emptyNote: 'Trailer airbag: answer this question.' },
+      { concept: 'vehicle.safety-features', field: 'RiskInput.AntiLockBrakes', name: 'Trailer anti-lock brakes', clientFact: true, ignore: true, emptyNote: 'Trailer anti-lock brakes: answer this question.' },
+      { concept: 'vehicle.anti-theft', field: 'RiskInput.AntiTheftDevice', name: 'Trailer anti-theft device', clientFact: true, ignore: true, emptyNote: 'Trailer anti-theft device: answer this question.' },
+      { concept: 'vehicle.safety-features', field: 'RiskInput.Airbag', name: 'Trailer airbag', clientFact: true, ignore: true, emptyNote: 'Trailer airbag: answer this question.' },
       { concept: 'trailer.vin', q: '2A29', field: 'RiskInput.VIN', ask: 'VIN', path: 'trailers[].vin' },
       { concept: 'trailer.year', q: '2A2A', field: 'RiskInput.Year', ask: 'Year', path: 'trailers[].year', kind: 'choice' },
       // A make Progressive doesn't list is the agent's (W48-05): a spelling of a listed maker is
