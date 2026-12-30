@@ -25,6 +25,19 @@ export function ruleRegex(source) {
   return re;
 }
 
+/** @param {unknown} s @returns {number[]} */
+export function moneyTokens(s) {
+  const out = [];
+  for (const m of String(s).matchAll(/\$?\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(k|m|mm|million|thousand)?\b/gi)) {
+    let n = parseFloat(m[1].replace(/,/g, ''));
+    const unit = (m[2] ?? '').toLowerCase();
+    if (unit === 'k' || unit === 'thousand') n *= 1e3;
+    else if (unit) n *= 1e6;
+    out.push(Math.round(n));
+  }
+  return out;
+}
+
 /** @param {any} kit */
 export function createLocator(kit) {
   const { squash, humanize, STATE_NAMES, isPlaceholderOption, optionsOf, safeMatches, shownControl, unitFormsOf, stepIs, stepKey, currentPage, extraRowKeys } = kit;
@@ -394,18 +407,6 @@ export function createLocator(kit) {
 
   // ---------------------------------------------------------------------------------------------
   // Choosing dropdown / radio options
-
-  function moneyTokens(s) {
-    const out = [];
-    for (const m of String(s).matchAll(/\$?\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(k|m|mm|million|thousand)?\b/gi)) {
-      let n = parseFloat(m[1].replace(/,/g, ''));
-      const unit = (m[2] ?? '').toLowerCase();
-      if (unit === 'k' || unit === 'thousand') n *= 1e3;
-      else if (unit) n *= 1e6;
-      out.push(Math.round(n));
-    }
-    return out;
-  }
 
   // What a choice reads as: the answer, then its aliases (`choiceAliases`, in order). A yes/no
   // answer is Yes or No (Y, true / N, false: an option's value) and its aliases, nothing else.
