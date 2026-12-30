@@ -258,6 +258,25 @@ if (process.argv[2]) {
   await panel.screenshot({ path: path.join(process.argv[2], 'client-details-narrow.png'), animations: 'disabled' });
   await panel.setViewportSize(size);
 }
+// Reopening details redraws the client, so check the badge before each reopen.
+const staleBadge = [];
+for (const expected of ['TX', 'IL', null, 'IL']) {
+  const field = panel.locator('#f-garaging_state');
+  if (!await field.isVisible()) await panel.locator('details:has(#f-garaging_state) > summary').click();
+  if (expected === 'IL') await panel.locator('[data-path="garaging.state"] .field-was button').click();
+  else await field.selectOption(expected ?? '');
+  await panel.waitForFunction(async code => {
+    const { intake } = await chrome.storage.session.get('intake');
+    return intake.record.garaging.state === code;
+  }, expected, { timeout: 5000 });
+  await panel.click('#details-close');
+  await panel.locator('#details-view').waitFor({ state: 'hidden' });
+  if (expected ? !await badge.isVisible() || await badge.textContent() !== expected : await badge.count()) {
+    staleBadge.push(expected ?? 'clear');
+  }
+  await panel.click('#details-row');
+}
+if (staleBadge.length) throw new Error(`Stale state badge after saved edits: ${staleBadge.join(', ')}`);
 const clearedBox = panel.locator(`#f-${CLEARED.replace(/[^\w]/g, '_')}`);
 if (!await clearedBox.inputValue()) throw new Error(`The sample intake no longer answers ${CLEARED}.`);
 // Client details draws a <select> for the intake's dropdowns (schema choice/state); a text box

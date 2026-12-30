@@ -40,15 +40,19 @@ function render() {
   // Marking a test run (Settings → Advanced) needs an intake to mark: null hides it (settings-view.jsx).
   state.testRun = has ? !!state.intake.test : null;
   if (!has) { state.client = null; return; }
+  renderClientHeader();
+  renderWarnings();
+  renderSections();
+  renderPickers();
+  renderSite();
+}
+
+function renderClientHeader() {
   state.client = {
     ...clientHeader(state.intake),
     pdf: pdfAvailable(),
     ask: state.fileConfirm ? state.fileQuestion : null,
   };
-  renderWarnings();
-  renderSections();
-  renderPickers();
-  renderSite();
 }
 
 // Settings over everything but the header; otherwise the start screen, or the quote in the view its
@@ -421,6 +425,7 @@ export function followChecks(intake, path, value, year = new Date().getFullYear(
 async function agentEdit(path, after, kind, { restore = false } = {}) {
   const before = get(state.intake.record, path);
   set(state.intake.record, path, after);
+  if (path === 'garaging.state') renderClientHeader();
   // "No" typed into the USDOT or MC box: no number, the box empty with the intake's note (noNumberEdit).
   // The box is said again with the record's value though it may equal the old one (fieldRevs).
   if (noNumberEdit(state.intake, path)) {
