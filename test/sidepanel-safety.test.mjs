@@ -12044,7 +12044,7 @@ test('New quote with this intake loads the kept PDF again as the same file, afte
   state.newQuoteFailed = false;
   // Asked first, under the client's name; loadFile says what stays and logs the reset.
   assert.match(extractFunction('wire'), /\n    newQuote: \(\) => \{\s+if \(state\.filling\) return;\s+askFile\('new-quote'/);
-  assert.match(extractFunction('wire'), /if \(what === 'new-quote'\) newQuote\(\)\.catch\(storageSaid\);/);
+  assert.match(extractFunction('wire'), /if \(what === 'new-quote'\) \{[^}]*\$\('new-quote'\)\.focus\(\);\s+newQuote\(\)\.catch\(storageSaid\);\s+\}/);
   assert.match(extractFunction('loadFile'), /reset \? 'New quote with the same intake' : 'Same intake'/);
 });
 

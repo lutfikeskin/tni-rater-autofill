@@ -333,10 +333,37 @@ for (const [width, id] of [[320, 'replace'], [340, 'new-quote'], [400, 'clear-cl
   if (process.argv[2]) await panel.screenshot({ path: path.join(process.argv[2], `file-actions-${width}.png`), animations: 'disabled' });
   await panel.click('#' + id);
   await panel.locator('#file-confirm-no:focus').waitFor({ timeout: 3000 });
+  if (id === 'clear-client') {
+    await panel.setViewportSize({ width: 320, height: 860 });
+    const geometry = await panel.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const pop = document.querySelector('#file-confirm');
+      const box = pop.getBoundingClientRect();
+      const clear = document.querySelector('#clear-client').getBoundingClientRect();
+      const arrow = box.left + parseFloat(pop.style.getPropertyValue('--arrow-x'));
+      return { left: box.left, right: box.right, arrowError: Math.abs(arrow - clear.left - clear.width / 2) };
+    });
+    console.log('Clear at 400 → 320:', geometry);
+    if (geometry.left < 8 || geometry.right > 312 || !Number.isFinite(geometry.arrowError) || geometry.arrowError > 1) noteError('PANEL', 'Clear confirmation clipped or misaligned after resize');
+    if (process.argv[2]) await panel.screenshot({ path: path.join(process.argv[2], 'clear-resized.png'), animations: 'disabled' });
+    await panel.setViewportSize({ width, height: 860 });
+  }
   await panel.keyboard.press('Escape');
   await panel.locator('#' + id + ':focus').waitFor({ timeout: 3000 });
 }
 console.log('Direct file actions and focus return: 320, 340, 400px');
+if (!DEFAULTS) {
+  await panel.click('#new-quote');
+  await panel.locator('#file-confirm-no:focus').waitFor();
+  await panel.keyboard.press('Tab');
+  await panel.locator('#file-confirm-yes:focus').waitFor();
+  await panel.keyboard.press('Enter');
+  await panel.locator('#client-note').filter({ hasText: 'New quote with the same intake' }).waitFor();
+  await panel.locator('#new-quote:enabled').waitFor();
+  const focused = await panel.evaluate(() => document.activeElement.id || document.activeElement.tagName);
+  console.log('New quote focus after reload:', focused);
+  if (focused !== 'new-quote') noteError('PANEL', 'Expected New quote focus after reload, got ' + focused);
+}
 console.log('fill btn:', await panel.textContent('#fill'), 'hint:', await panel.textContent('#dock-sub'));
 // The developer recording, end to end in the unpacked copy (REC-18): Record before the first fill,
 // a note from the footer's pill, the fill, then Stop from the pill; the zip it saves must hold the
@@ -664,7 +691,9 @@ await quiet(panel, 4000);
 if (await summaryAction.count()) throw new Error('Summary remained visible away from the finished step.');
 await panel.keyboard.press('Escape');
 await panel.locator('#summary-view').waitFor({ state: 'hidden', timeout: 3000 });
-await panel.locator('button:enabled:visible:focus').waitFor({ timeout: 3000 });
+const returnedTo = await panel.evaluate(() => document.activeElement.id);
+console.log('Summary focus after step change:', returnedTo);
+if (returnedTo !== 'client-card') noteError('PANEL', 'Expected client details focus after Summary, got ' + returnedTo);
 const stayed = await mock.evaluate(() => ({ step: window.__amwinsMock.steps.at(-1), saves: window.__amwinsMock.saves }));
 console.log('After Prev:', JSON.stringify(stayed));
 const lastMock = await mock.evaluate(() => JSON.stringify(window.__amwinsMock));

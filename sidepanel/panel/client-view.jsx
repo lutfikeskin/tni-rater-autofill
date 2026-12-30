@@ -39,14 +39,20 @@ function usePopover(open, from, cancel) {
     const host = pop.offsetParent;
     const button = document.getElementById(from);
     if (!host || !button) return;
-    const h = host.getBoundingClientRect();
-    const b = button.getBoundingClientRect();
-    const width = pop.offsetWidth;
-    const center = b.left - h.left + b.width / 2;
-    const left = Math.max(8, Math.min(center - width / 2, h.width - width - 8));
-    pop.style.top = `${b.bottom - h.top + 8}px`;
-    pop.style.left = `${left}px`;
-    pop.style.setProperty('--arrow-x', `${Math.max(14, Math.min(center - left, width - 14))}px`);
+    const place = () => {
+      const h = host.getBoundingClientRect();
+      const b = button.getBoundingClientRect();
+      const width = pop.offsetWidth;
+      const center = b.left - h.left + b.width / 2;
+      const left = Math.max(8, Math.min(center - width / 2, h.width - width - 8));
+      pop.style.top = `${b.bottom - h.top + 8}px`;
+      pop.style.left = `${left}px`;
+      pop.style.setProperty('--arrow-x', `${Math.max(14, Math.min(center - left, width - 14))}px`);
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(host);
+    return () => observer.disconnect();
   }, [open, from]);
   useEffect(() => {
     if (!open) return undefined;
