@@ -20,6 +20,7 @@ import { rulebookFor } from '../../src/ai/tni-rules.js';
 import { SECTIONS } from '../../src/schema.js';
 import { CONCEPTS } from '../../src/concepts.js';
 import { hasPrivateOptions, sanitizeFieldLabel, scrubPatterns } from '../../src/redaction.js';
+import { ID_LIKE, LIMIT } from '../../src/usage-schema.js';
 import { PII_PATTERNS } from './privacy.mjs';
 import { agentsOwn, decision } from './learn.mjs';
 
@@ -37,12 +38,43 @@ import { agentsOwn, decision } from './learn.mjs';
 // replacing distinct choices with identical placeholders and corrupting their counts.
 // Check individual strings (including schema choices), never serialized numeric shares.
 // Use the patterns directly: fixture exceptions are not an export permission.
+// LIMIT also accepts arbitrary prose. Only let a numeric limit through the ID check,
+// never a number embedded in a name, address or policy description.
+const numericLimit = (s) => /^\$?\d[\d,./$km]*(?: (?:CSL|deductible|ded|full PIP|guest PIP))?$/i.test(s)
+  && !/\d{8,}/.test(s) && LIMIT.test(s);
 const safeText = (s) => typeof s === 'string' && scrubPatterns(s) === s
   && !Object.values(PII_PATTERNS).some((pattern) => pattern.test(s))
-  // Also catch identifiers adjoining other text or outside the strict VIN alphabet.
+  && (!ID_LIKE.test(s) || numericLimit(s))
+  && !/\b(?:prefill|vin|llc|inc|corp|ssn|dob)\b/i.test(s)
+  && !/\b(?:policy|dot|usdot|mc)\s*(?:number|no\.?)?\s*[#:-]?\s*\d/i.test(s)
   && !(s.match(/[a-z0-9]{17,}/gi) ?? []).some((token) => /[0-9]/.test(token));
+
+// A historical option or pick can be a person's name without any recognizable ID.
+// Accept a bounded vocabulary, including the intake's own choices, and known paths only.
+const schemaFields = intakeFields();
+const matchPaths = new Set(['(no intake match)', ...schemaFields.map((f) => f.path)]);
+const choices = new Set([
+  ...schemaFields.flatMap((f) => f.options ?? []), 'True', 'False', 'Unknown', 'None', 'Not applicable', 'N/A',
+  'Please select', 'Select', 'I decline', 'Decline', 'Declined', 'Reject', 'Accept', 'Included', 'Excluded',
+  'Not selected', 'Not included', 'No coverage', 'Full coverage', 'Liability only', 'Collision', 'Comprehensive',
+  'Bodily injury', 'Property damage', 'Uninsured motorist', 'Underinsured motorist', 'Medical payments',
+  'BOP/Package', 'General liability only', 'Property only', "Workers' compensation",
+].map((s) => s.toLowerCase()));
+const safeChoice = (s) => safeText(s) && (choices.has(s.toLowerCase()) || numericLimit(s)
+  || /^\$\d{1,3}(?:,\d{3})* w\/\s*\$\d{1,3}(?:,\d{3})* ded(?:uctible)?$/i.test(s));
+
+// Labels can also carry names and formatted or partial VINs. Limit prose to vocabulary
+// from the checked-in schema and concept catalog, plus common carrier question wording.
+const labelWords = new Set([
+  ...schemaFields.map((f) => f.label), ...Object.values(CONCEPTS), ...choices,
+  'mcs filing any team youngest certify answers true basic bi um uim pip csl limits deductible deductibles',
+  'select choose selection option options desired amount amounts years model product devices',
+].join(' ').toLowerCase().match(/[a-z]+/g));
+const safeLabel = (s) => /^[a-z\d $.,?()'’&/%#:-]+$/i.test(s)
+  && s.toLowerCase().split(/[^a-z0-9]+/).every((word) => !word || labelWords.has(word) || /^\d{1,4}$/.test(word));
+
 const safeCount = (n) => Number.isSafeInteger(n) && n >= 0;
-const safeShares = (list) => Array.isArray(list) && list.every((a) => a && safeText(a.value)
+const safeShares = (list, accepts) => Array.isArray(list) && list.every((a) => a && accepts(a.value)
   && safeCount(a.count) && (a.share == null || (Number.isFinite(a.share) && a.share >= 0 && a.share <= 1))
   && Object.keys(a).every((key) => ['value', 'count', 'share'].includes(key)));
 
@@ -55,10 +87,10 @@ export function safeProposalCandidate(c) {
   return c && typeof c.label === 'string' && Object.keys(c).every((key) => candidateKeys.has(key))
     && textKeys.every((key) => c[key] == null || safeText(c[key]))
     && countKeys.every((key) => c[key] == null || safeCount(c[key]))
-    && !hasPrivateOptions(c.field) && sanitizeFieldLabel(c.label, c.field) === c.label
-    && (c.options === undefined || (Array.isArray(c.options) && c.options.every(safeText)))
-    && (c.agentAnswers === undefined ? !c.answers : safeShares(c.agentAnswers))
-    && (c.typedMatches === undefined ? !c.typed : safeShares(c.typedMatches));
+    && safeLabel(c.label) && !hasPrivateOptions(c.field) && sanitizeFieldLabel(c.label, c.field) === c.label
+    && (c.options === undefined || (Array.isArray(c.options) && c.options.every(safeChoice)))
+    && (c.agentAnswers === undefined ? !c.answers : safeShares(c.agentAnswers, safeChoice))
+    && (c.typedMatches === undefined ? !c.typed : safeShares(c.typedMatches, (path) => matchPaths.has(path)));
 }
 
 export const KINDS = Object.freeze(['intake-path', 'standard-candidate', 'agents']);

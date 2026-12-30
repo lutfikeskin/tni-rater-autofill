@@ -289,3 +289,38 @@ test('W53-17: reject unknown nested data, private controls and identifiers outsi
     assert.equal(proposalsMarkdown([row], null), proposalsMarkdown([], null));
   }
 });
+
+const historicalText = {
+  spaced: '9ZZZ ZZZZ 0ZZ 000001', hyphenated: '9ZZZ-ZZZZ-0ZZ-000001', partial: 'ZZ000001',
+  dot: 'DOT #1234567', mc: 'MC-123456', phone: '(202)555-0100', email: 'agent@x.a.test',
+  street: 'Mailing address 123 TEST WAY', dob: 'DOB 01/02/1990', ssn: 'SSN 000001234',
+  policy: 'Policy #TEST-123456', insured: 'Named insured Example Test LLC', business: 'Example Test LLC',
+  person: 'Avery Sample',
+};
+for (const [kind, value] of Object.entries(historicalText)) {
+  for (const [place, patch] of Object.entries({
+    label: { label: ['spaced', 'hyphenated', 'partial'].includes(kind) ? `Vehicle prefill (${value})` : value },
+    option: { options: [...coverage.options, value] },
+    answer: { agentAnswers: [{ value, count: 5, share: 1 }] },
+  })) {
+    test(`W53-17 historical ${kind} in ${place} suppresses the entire proposal`, () => {
+      const row = { ...coverage, ...patch };
+      const outputs = [proposalsMarkdown([row], null), JSON.stringify(proposalRequest(row)), JSON.stringify(decisionsProposalRequest(row))];
+      assert.deepEqual(outputs.map((text) => text.includes(value)), [false, false, false]);
+      assert.equal(outputs[0], proposalsMarkdown([], null));
+      assert.deepEqual(JSON.parse(outputs[1]), { unsafe: true });
+      assert.deepEqual(JSON.parse(outputs[2]), { unsafe: true });
+    });
+  }
+}
+
+test('W53-17 ordinary coverage options, years and split counts survive screening', () => {
+  const options = ['Yes', 'No', 'Not applicable', 'Comprehensive', 'Collision', '100/300/100', '$1,000,000', '2026', '$500', 'State Minimum', '$10,000 w/$500 Ded', 'Not selected', '$1M CSL'];
+  const row = { ...coverage, options, agentAnswers: [{ value: '100/300/100', count: 3, share: 0.6 }, { value: '$1,000,000', count: 2, share: 0.4 }] };
+  const md = proposalsMarkdown([row], null);
+  assert.ok(md.includes('"100/300/100" ×3, "$1,000,000" ×2'));
+  for (const req of [proposalRequest(row), decisionsProposalRequest(row)]) {
+    assert.deepEqual(req.answers, options);
+    for (const option of options) assert.ok(md.includes(`"${option}"`) && JSON.stringify(req.body).includes(option));
+  }
+});
