@@ -184,6 +184,8 @@ await onAmwins(panel);
 await panel.setInputFiles('#file', 'test/fixtures/sample-intake.pdf');
 await panel.waitForFunction(async () => !!(await chrome.storage.session.get('intake')).intake, null, { timeout: 15000, polling: 100 });
 await panel.locator('#details-row').waitFor({ state: 'visible', timeout: 10000 });
+const badge = panel.locator('#client-card #client-name + .client-state');
+if (!await badge.isVisible() || await badge.textContent() !== 'IL') throw new Error('Expected IL beside the client name on intake load.');
 if (MOCK_HOST) {
   await mock.goto(MOCK_URL);
   await mock.bringToFront();

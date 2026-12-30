@@ -2,7 +2,7 @@
 // One part of the panel; sidepanel.js wires the parts together.
 import { sourcePlace } from '../../src/intake-source.js';
 import { checkHolds, noNumberEdit, parseEdit } from '../../src/normalize.js';
-import { fieldInfo, partsOf, rederive, sectionsOf } from '../../src/product-parts.js';
+import { fieldInfo, rederive, sectionsOf } from '../../src/product-parts.js';
 import { STATES, quotedCarrierPolicy } from '../../src/util.js';
 import { get, set } from '../../src/shared/record-paths.js';
 import { ownerDrivesAnswered } from '../../src/answers/owner.js';
@@ -16,6 +16,7 @@ import { applyCheckChoice, claimsTextEdited, ntlAnswerEdited, ntlCargoEdited, nt
 import { openDetails, openPdf, pdfAvailable, pdfPageSaid } from './pdf-view.js';
 import { tabStep } from './scope.js';
 import { flushSync } from 'react-dom';
+import { clientHeader } from './client-header.js';
 import { CHECKS } from './messages.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -39,17 +40,8 @@ function render() {
   // Marking a test run (Settings → Advanced) needs an intake to mark: null hides it (settings-view.jsx).
   state.testRun = has ? !!state.intake.test : null;
   if (!has) { state.client = null; return; }
-  const { record, stats, fileName } = state.intake;
-  const n = (k, one) => `${record[k].length} ${one}${record[k].length === 1 ? '' : 's'}`;
-  const st = record.garaging?.state;
   state.client = {
-    name: record.applicant.name || record.applicant.owner1 || partsOf(record).unnamed,
-    title: `${fileName} · ${stats.filled} answers`,
-    // "Maryland · 2 drivers · 1 vehicle".
-    meta: [st ? STATES[st] ?? st : null, n('drivers', 'driver'), n('vehicles', 'vehicle'),
-      record.trailers.length ? n('trailers', 'trailer') : null].filter(Boolean).join(' · '),
-    // The same, drawn with an icon for each count (client-view.jsx); `meta` stays its words.
-    counts: { state: st ? STATES[st] ?? st : null, drivers: record.drivers.length, vehicles: record.vehicles.length, trailers: record.trailers.length },
+    ...clientHeader(state.intake),
     pdf: pdfAvailable(),
     ask: state.fileConfirm ? state.fileQuestion : null,
   };

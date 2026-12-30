@@ -1,4 +1,4 @@
-// The client's header in React: their name (a button to every answer on the intake), the intake
+// The client's header in React: their name and garaging state (a button to every answer on the intake), the intake
 // half of the context line when no rater is in front, the intake PDF and the file actions, the file tools' question before the agent's work would go, and the
 // line about the file just loaded. Drawn from what render() says (state.client), state.tab,
 // clientNote (state.clientNote) and renderSteps (state.newQuoteOff). What its buttons do is the
@@ -109,11 +109,11 @@ function ClientHead({ act }) {
         <button type="button" id="client-card" className="client-title" aria-controls="details-view" aria-expanded={detailsOpen}
           title={client?.name ? `${client.name} · Client details` : "Client details"} onClick={() => act.details()}>
           <span id="client-name" className="client-name" title={client?.title}>{client?.name ?? ''}</span>
+          {client?.stateCode ? <>{" "}<span className="client-state">{client.stateCode}</span></> : null}
         </button>
         <p id="client-meta" className="client-meta" hidden={onRater || !client?.meta}>
           {client?.counts ? (
             <>
-              {client.counts.state ? <span>{client.counts.state}</span> : null}
               <Count icon="driver" n={client.counts.drivers} one="driver" />
               <Count icon="truck" n={client.counts.vehicles} one="vehicle" />
               {client.counts.trailers ? <Count icon="trailer" n={client.counts.trailers} one="trailer" /> : null}
