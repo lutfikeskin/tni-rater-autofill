@@ -1585,6 +1585,11 @@ async function agentAnswer(rec, x, choice, { tabId, page, carrier }, button = nu
     if (field && state.tab?.id === tabId) scheduleLayout(page, 'changed');
   }
   if (!field) return;
+  // A protected edit after the snapshot supersedes a pick based only on that snapshot.
+  if (result?.alreadyShown && edited.includes(field.key)) {
+    if (current()) say('You changed this answer on the page. Review it there before continuing.');
+    return;
+  }
   if (!result?.ok) {
     if (current()) say(result?.reason ? `The page didn’t take it (${result.reason}). Answer it on the page.` : 'Couldn’t reach the page. Answer it on the page.');
     return;
