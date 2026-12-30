@@ -88,6 +88,8 @@ Each usage event the extension logs, when, and the fields the collection server 
 | `ai_context` | what one group of a page review sent a model (Luna or OpenAI Decisions, `engine`) and got back, redacted, the rulebook's own rules by id; on a Luna group, whether the Decisions cross-check agreed with each pick it judged (`crossCheck`). Schema 12, `engine` and `crossCheck` from 13; its own 96 KiB limit on the server | `engine`, `model`, `policy`, `promptHash`, `request`, `refs`, `answer`, `check`, `crossCheck`, `error`, `truncated` |
 | `quote_summary` | the agent's Save summary in the quote summary: the summary whole, with the client's name and answers as the panel showed them (practice pages left out; the maintainer, 2026-11-07: TNI's own server), its shape checked whole (`SUMMARY_SHAPE`) | `summary` |
 
+On Progressive AddTrailer, once Guardian flags ownership, changing only anti-lock brakes, anti-theft device or airbag skips that ownership question on the next audit. Other checks still run when applicable. The panel keeps the comparison in memory for the loaded intake and scopes dismissals to the same evidence. A different trailer, intake context or loan/lease answer can produce a new warning. The comparison key stays out of usage events.
+
 ## What the learner actually infers
 
 `learn()` in [learn.mjs](../scripts/lib/learn.mjs) (`npm run learn`) proposes candidates for a person to decide; these are review thresholds, not correctness probabilities.

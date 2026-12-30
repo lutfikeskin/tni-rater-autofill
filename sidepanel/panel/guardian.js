@@ -3,7 +3,7 @@
 // Strictly read-only advisory: never mutates carrier controls, never blocks Continue,
 // stays silent when clean or when Decisions is unconfigured, and fails closed on errors.
 import { DECISIONS_MODEL, NOTE_TRAP_DETECTORS } from '../../src/ai/decisions.js';
-import { isAuditablePage } from '../../src/ai/guardian.js';
+import { isAuditablePage, MAX_GUARDIAN_FIELDS } from '../../src/ai/guardian.js';
 import { redactionTerms } from '../../src/plan.js';
 import { redactor } from '../../src/usage.js';
 
@@ -378,18 +378,31 @@ export async function runQuoteAudit({
     ? guardianAuditKey({ carrier: context?.carrier, page: context?.page, contextKey, enteredAnswers })
     : null;
 
+  // Only these Progressive safety answers are independent of trailer ownership.
+  // Keep every other field and the intake/active-row context. Above the provider cap,
+  // adding a safety field could displace evidence, so compare the entire answer set.
+  const ownershipKey = context?.carrier === 'progressive' && context.page === 'AddTrailer' && contextKey
+    ? 'guardian.contradiction.ownership:' + guardianAuditKey({
+      carrier: context.carrier, page: context.page, contextKey,
+      enteredAnswers: enteredAnswers.length > MAX_GUARDIAN_FIELDS ? enteredAnswers
+        : enteredAnswers.filter(f => !/^ref:RiskInput\.(AntiLockBrakes|AntiTheftDevice|Airbag)(@\d+)?$/.test(f.key ?? '')),
+    })
+    : null;
+  const findingKey = (/** @type {GuardianFinding} */ f) =>
+    ownershipKey && f.code === 'guardian.contradiction.ownership' ? ownershipKey : guardianFindingKey(f);
+
   const renderFindingsCard = (/** @type {GuardianResult} */ result) => {
     const findings = Array.isArray(result?.findings) ? result.findings : [];
     const visibleFindings = findings.filter((f) => {
       if (!f || typeof f !== 'object' || !cleanText(f.msg)) return false;
-      const key = guardianFindingKey(f);
+      const key = findingKey(f);
       return !key || !dismissedCodes?.has(key);
     });
-    const visibleKeys = visibleFindings.map((f) => guardianFindingKey(f)).filter(Boolean);
+    const visibleKeys = visibleFindings.map(guardianFindingKey).filter(Boolean);
     const visibleCodes = [...new Set(visibleFindings.map((f) => String(f.code ?? '').trim()).filter(Boolean))].slice(0, 40);
     const dismissHandler = typeof onDismiss === 'function'
       ? () => {
-        if (dismissedCodes) for (const k of visibleKeys) dismissedCodes.add(k);
+        if (dismissedCodes) for (const f of visibleFindings) dismissedCodes.add(findingKey(f));
         if (!practice && typeof onLog === 'function' && visibleCodes.length) {
           onLog({
             type: 'ai_audit_dismissed',
@@ -404,7 +417,7 @@ export async function runQuoteAudit({
         onDismiss(visibleKeys);
       }
       : undefined;
-    const card = guardianCardFromResult(result, { onDismiss: dismissHandler, dismissedCodes });
+    const card = guardianCardFromResult({ ...result, findings: visibleFindings }, { onDismiss: dismissHandler });
     if (card && typeof onCard === 'function') onCard(card);
     return card;
   };
@@ -438,7 +451,10 @@ export async function runQuoteAudit({
   if (auditKey && inFlight) inFlight.set(auditKey, recipients);
   try {
     /** @type {GuardianResult} */
-    const result = await auditQuote(record, enteredAnswers, context, cfg, { isStale: () => !current() });
+    const result = await auditQuote(record, enteredAnswers, context, cfg, {
+      isStale: () => !current(),
+      ownershipAlreadyFlagged: !!ownershipKey && !!cache?.has(ownershipKey),
+    });
     const target = current();
     const stale = !target;
     const findings = Array.isArray(result?.findings) ? result.findings : [];
@@ -464,6 +480,9 @@ export async function runQuoteAudit({
 
     if (stale) return null;
     if (auditKey && cache) cache.set(auditKey, result);
+    if (ownershipKey && findings.some(f => f.code === 'guardian.contradiction.ownership')) {
+      cache?.set(ownershipKey, result);
+    }
     const card = target.renderFindingsCard(result);
     return { result, card };
   } catch (error) {

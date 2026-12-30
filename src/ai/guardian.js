@@ -309,9 +309,9 @@ function selectContradictionChecks(pageText, fields) {
  * @param {any} record
  * @param {any} enteredAnswers
  * @param {any} [context]
- * @param {{ model?: string, includeFieldChecks?: boolean }} [options]
+ * @param {{ model?: string, includeFieldChecks?: boolean, ownershipAlreadyFlagged?: boolean }} [options]
  */
-export function buildGuardianRequest(record, enteredAnswers, context = {}, { model = DECISIONS_MODEL, includeFieldChecks = false } = {}) {
+export function buildGuardianRequest(record, enteredAnswers, context = {}, { model = DECISIONS_MODEL, includeFieldChecks = false, ownershipAlreadyFlagged = false } = {}) {
   const active = context?.active ?? {};
   const carrier = context?.carrier ?? null;
   if (!isAuditablePage(context?.page)) {
@@ -335,7 +335,8 @@ export function buildGuardianRequest(record, enteredAnswers, context = {}, { mod
   const fields = sanitizeEnteredAnswers(enteredAnswers, record);
   const pageText = String(context?.page ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
   const coverageChecks = selectCoverageChecks(pageText, fields);
-  const contradictionChecks = selectContradictionChecks(pageText, fields);
+  const contradictionChecks = selectContradictionChecks(pageText, fields)
+    .filter(check => !ownershipAlreadyFlagged || check.id !== 'contradiction_ownership');
 
   // Carrier, TNI rules, and shared audit policy lead for automatic prompt caching.
   const state = {
@@ -526,7 +527,7 @@ export function parseGuardianResponse(json, built, { thresholds = {} } = {}) {
  * @param {any} enteredAnswers
  * @param {any} [context]
  * @param {GuardianConfig} [config]
- * @param {{ call?: typeof callDecisions, isStale?: () => boolean, thresholds?: GuardianThresholds, model?: string, includeFieldChecks?: boolean }} [options]
+ * @param {{ call?: typeof callDecisions, isStale?: () => boolean, thresholds?: GuardianThresholds, model?: string, includeFieldChecks?: boolean, ownershipAlreadyFlagged?: boolean }} [options]
  */
 export async function auditQuote(record, enteredAnswers, context = {}, config = {}, {
   call = callDecisions,
@@ -534,9 +535,10 @@ export async function auditQuote(record, enteredAnswers, context = {}, config = 
   thresholds = {},
   model = DECISIONS_MODEL,
   includeFieldChecks = false,
+  ownershipAlreadyFlagged = false,
 } = {}) {
   const started = Date.now();
-  const built = buildGuardianRequest(record, enteredAnswers, context, { model, includeFieldChecks });
+  const built = buildGuardianRequest(record, enteredAnswers, context, { model, includeFieldChecks, ownershipAlreadyFlagged });
   if (isStale()) throw new AssistError('The page or intake changed. Run Fill again for a fresh quote check.');
   if (built.checkedCount === 0) {
     return {
