@@ -1835,6 +1835,26 @@ test('the trailer page gets the trailer\'s answers and the vehicle page the vehi
   }
 });
 
+test('AddTrailer safety controls leave blanks for the agent and preserve existing answers', async () => {
+  const record = {
+    applicant: {}, garaging: { state: 'FL' }, operations: {}, drivers: [], priorInsurance: [], coverage: {}, claims: {},
+    vehicles: [{ type: 'Semi Truck' }], trailers: [{ type: 'Flatbed' }], trailerInfo: {},
+  };
+  const plan = buildPlan(record, progressive, { vehicles: 0, trailers: 0 });
+  for (const value of ['', 'No']) {
+    const h = harness({ ext: true, search: '?pageName=AddTrailer' });
+    const fields = ['AntiLockBrakes', 'AntiTheftDevice', 'Airbag'];
+    const boxes = fields.map((name, i) => addExtText(h, 'c', `9AA${i}`, {
+      caption: name, ref: `RiskInput.${name}`, required: true, value,
+    }));
+    const report = await h.kit.fill(plan, { maxRounds: 8 });
+    assert.deepEqual(boxes.map((box) => box.input.value), fields.map(() => value));
+    assert.equal(report.unknown.length, 0);
+    assert.equal(report.noData.length, value ? 0 : fields.length);
+    for (const item of report.noData) assert.match(item.note, /trailer.*answer/i);
+  }
+});
+
 // The trailer's Rates row ("2019 Wilson") next to the vehicle's: each gets its own unit's answer.
 test('Rates rows of a vehicle and a trailer each get their own answer', async () => {
   const record = {
