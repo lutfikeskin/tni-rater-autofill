@@ -611,7 +611,10 @@ export function redactionTerms(record) {
   const personNames = [a.owner1, a.owner2, ...(record.drivers ?? []).flatMap((d) => [d.first, d.middle, d.last])];
   const names = [a.name, ...personNames];
   const exact = [
-    a.email, a.phone, a.phone?.replace(/\D/g, ''), a.dot, a.mc, a.fein, g.street, g.unit, g.city, g.zip,
+    a.email, a.phone, a.phone?.replace(/\D/g, ''), a.fein, g.street, g.unit, g.city, g.zip,
+    // Notes can repeat the bare digits of a malformed label or formatted panel edit.
+    // Strip non-digits for redaction only, never to decide whether a number can fill.
+    a.dot, a.mc, ...[a.dot, a.mc].map((v) => String(v ?? '').replace(/\D/g, '')),
     record.operations?.licensePlate,
     ...(record.drivers ?? []).flatMap((d) => [d.dob, d.licenseNumber]),
     ...[...(record.vehicles ?? []), ...(record.trailers ?? [])].map((u) => u.vin),

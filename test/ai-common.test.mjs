@@ -289,3 +289,13 @@ test('W53-18: malformed registration is neither Yes nor No in Luna evidence', ()
   assert.equal(facts.applicant.hasDOT, false);
   assert.equal(facts.applicant.hasMC, null);
 });
+
+for (const dot of ['USDOT No. 01234567', 'USDOT 01234567']) {
+  test(`W53-18: Luna notes redact bare digits for ${dot}`, () => {
+    const intake = { ...record, applicant: { dot, mc: 'MC No. 876543' }, notes: { text: 'Registration number 01234567 and 876543' } };
+    const sources = Object.values(evidenceFor({ ...context, record: intake }).sources);
+    assert.equal(sources.find(s => s.path === 'notes.text')?.value, 'Registration number [client] and [client]');
+    assert.equal(sources.some(s => s.path === 'applicant.hasDOT'), dot === 'USDOT 01234567');
+    assert.ok(!sources.some(s => s.path === 'applicant.hasMC'));
+  });
+}

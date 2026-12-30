@@ -447,7 +447,7 @@ const forHireNote = (r) => (forHire(r) == null ? `Whether a ${r.operations.busin
 // question).
 const USDOT_NO = 'No - and the customer will not have a USDOT number';
 const intakeUsdotNo = (r) => !r.applicant.dot && r.applicant.mcDotWithin60Days !== true
-  && ((r.applicant.mcDotWithin60Days === false && !r.applicant.mc) || r.applicant.noDot === true);
+  && (r.applicant.noDot === true || (r.applicant.mcDotWithin60Days === false && !r.applicant.mc));
 const hasUsdot = (r) => (ntlNoDotFilings(r) ? USDOT_NO : r.applicant.dot ? 'Yes - the customer has a USDOT number'
   : r.applicant.mcDotWithin60Days === true ? 'Not Yet - but the customer has applied/will apply for a USDOT number within 60 days'
     : intakeUsdotNo(r) ? USDOT_NO : null);

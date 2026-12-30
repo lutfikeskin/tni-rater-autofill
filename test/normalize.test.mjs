@@ -2773,3 +2773,17 @@ test('W53-18: NTL still omits USDOT even with a bad read and keeps a valid MC', 
   const plan = buildPlan(record, amwins);
   assert.deepEqual(['#hasDotNumber', '#hasMcNumber', '#mcNumber', '#noNumber'].map(sel => plan.find(s => s.selector === sel).value), [false, true, '123456', false]);
 });
+
+test('W53-18: Progressive explicit USDOT No is independent of malformed MC', () => {
+  const status = (dot_number, mc_dot_60days) => {
+    const intake = loaded({ dot_number, mc_number: 'N/', mc_dot_60days });
+    assert.ok(openOn(intake, 'id.invalid', 'applicant.mc'));
+    assert.equal(buildPlan(intake.record, amwins).find(s => s.selector === '#hasMcNumber').value, null);
+    return buildPlan(intake.record, progressive).find(s => s.q === '1ED');
+  };
+  const no = status('None', 'No');
+  assert.equal(no.value, 'No - and the customer will not have a USDOT number');
+  assert.ok(!no.from.includes('applicant.mc'));
+  assert.match(status('None', 'Yes').value, /^Not Yet/);
+  assert.equal(status('', 'No').value, null);
+});
