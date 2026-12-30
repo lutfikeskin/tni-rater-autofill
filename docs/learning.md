@@ -104,7 +104,7 @@ On Progressive AddTrailer, once Guardian flags ownership, changing only anti-loc
 | Question agents leave as the page answers it | Not mapped; left to the agent at least once; the page's answer stood in quotes of at least 5 intake PDFs, 90% the same answer, and no agent chose another; suggested as a `note` rule kept with the agent, never `ignore` |
 | Question the page answers itself | Not mapped; agents answered it in fewer than 5 intake PDFs; the page set its own answer in quotes of at least 5 intake PDFs, 90% the same; reported, with no rule |
 
-Apart from these, `learn()` returns `undecided`: unmapped questions left to the agent in quotes of at least 5 intake PDFs that no row above answers. They are the candidates of the offline rule proposals (`npm run proposals`), never suggestions or rules themselves.
+Apart from these, `learn()` returns `undecided`: unmapped questions left to the agent in quotes of at least 5 intake PDFs that no row above answers. They are the candidates of the offline rule proposals (`npm run proposals`), never suggestions or rules themselves. Before listing candidates in Markdown or JSON or building a Responses or Decisions request, the proposal script checks historical text, options, answer counts and typed matches again for private data. It omits the whole candidate if it finds an identifier, a private control or an unexpected field shape, so distinct answers and their counts stay intact. Omitted candidates do not consume the request limit.
 
 How to weigh them:
 

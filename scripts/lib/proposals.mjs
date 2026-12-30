@@ -11,7 +11,7 @@
 // The model only chooses among what code supplies (the intake schema's paths, the options and
 // answers seen, TNI's rule ids); code checks every proposal and scores it against the agents' final
 // answers. What goes out: the question's text and options, the agents' answers and the intake
-// fields their typed answers matched, as the usage log has them (client names already redacted),
+// fields their typed answers matched, screened again for identifiers from historical logs,
 // the intake schema and TNI's rulebook. No intake values.
 
 import { DEFAULT_MODEL, MAX_REQUEST_CHARS, callModel, responseData } from '../../src/ai/luna.js';
@@ -19,17 +19,47 @@ import { DECISIONS_MODEL, MAX_CHOICE_OPTIONS, callDecisions } from '../../src/ai
 import { rulebookFor } from '../../src/ai/tni-rules.js';
 import { SECTIONS } from '../../src/schema.js';
 import { CONCEPTS } from '../../src/concepts.js';
+import { hasPrivateOptions, sanitizeFieldLabel, scrubPatterns } from '../../src/redaction.js';
+import { PII_PATTERNS } from './privacy.mjs';
 import { agentsOwn, decision } from './learn.mjs';
 
 /** @typedef {{ value: string, count: number, share: number }} Share */
 /**
  * A candidate, an entry of learn().undecided: the question, how often it was left to the agent, the
  * agents' final answers and the intake fields their typed answers matched.
- * @typedef {{ carrier: string, page: string, step?: string, q?: string | null, field?: string | null, label: string,
+ * @typedef {{ carrier: string, page: string, step?: string, q?: string | null, field?: string | null, coverage?: string, label: string,
  *   kind?: string | null, options?: string[], left: number, quotes: number, intakes: number, answers?: number,
  *   agentAnswers?: Share[], typed?: number, typedMatches?: Share[] }} Candidate
  */
 /** @typedef {{ path: string, label: string, kind: string, options?: string[] }} IntakeField */
+
+// Historical logs predate some recording safeguards. Reject the entire row rather than
+// replacing distinct choices with identical placeholders and corrupting their counts.
+// Check individual strings (including schema choices), never serialized numeric shares.
+// Use the patterns directly: fixture exceptions are not an export permission.
+const safeText = (s) => typeof s === 'string' && scrubPatterns(s) === s
+  && !Object.values(PII_PATTERNS).some((pattern) => pattern.test(s))
+  // Also catch identifiers adjoining other text or outside the strict VIN alphabet.
+  && !(s.match(/[a-z0-9]{17,}/gi) ?? []).some((token) => /[0-9]/.test(token));
+const safeCount = (n) => Number.isSafeInteger(n) && n >= 0;
+const safeShares = (list) => Array.isArray(list) && list.every((a) => a && safeText(a.value)
+  && safeCount(a.count) && (a.share == null || (Number.isFinite(a.share) && a.share >= 0 && a.share <= 1))
+  && Object.keys(a).every((key) => ['value', 'count', 'share'].includes(key)));
+
+const textKeys = ['carrier', 'page', 'step', 'q', 'field', 'coverage', 'label', 'kind'];
+const countKeys = ['left', 'quotes', 'intakes', 'answers', 'typed'];
+const candidateKeys = new Set([...textKeys, ...countKeys, 'options', 'agentAnswers', 'typedMatches']);
+
+/** @param {Candidate} c */
+export function safeProposalCandidate(c) {
+  return c && typeof c.label === 'string' && Object.keys(c).every((key) => candidateKeys.has(key))
+    && textKeys.every((key) => c[key] == null || safeText(c[key]))
+    && countKeys.every((key) => c[key] == null || safeCount(c[key]))
+    && !hasPrivateOptions(c.field) && sanitizeFieldLabel(c.label, c.field) === c.label
+    && (c.options === undefined || (Array.isArray(c.options) && c.options.every(safeText)))
+    && (c.agentAnswers === undefined ? !c.answers : safeShares(c.agentAnswers))
+    && (c.typedMatches === undefined ? !c.typed : safeShares(c.typedMatches));
+}
 
 export const KINDS = Object.freeze(['intake-path', 'standard-candidate', 'agents']);
 export const PROPOSAL_PROVIDERS = Object.freeze(['luna', 'decisions', 'hybrid']);
@@ -54,11 +84,12 @@ export function intakeFields() {
 const valuesOf = (field) => (field?.kind === 'bool' ? ['true', 'false'] : field?.kind === 'choice' ? field.options ?? [] : []);
 
 /**
- * The request for one candidate (an entry of learn().undecided), or `{ tooLarge: true }`.
+ * The request for one candidate (an entry of learn().undecided), or a refusal (unsafe or too large).
  * @param {Candidate} c
  * @param {{ rules?: {id: string, kind: string, text: string}[], fields?: IntakeField[], limit?: number }} [options]
  */
 export function proposalRequest(c, { rules = rulebookFor(c.carrier), fields = intakeFields(), limit = MAX_REQUEST_CHARS } = {}) {
+  if (!safeProposalCandidate(c)) return { unsafe: true };
   const answers = [...new Set([...(c.options ?? []), ...(c.agentAnswers ?? []).map((a) => a.value)].map(String).filter((v) => v !== '' && v !== NONE))];
   const ids = rules.map((r) => r.id);
   const schema = object({
@@ -149,8 +180,10 @@ export function scoreProposal(p, c) {
 export async function proposeRules(candidates, { apiKey, call = callModel, max = 20, rules = rulebookFor, fields = intakeFields() }) {
   const results = [];
   const usage = { modelCalls: 0, tokensIn: 0, tokensOut: 0 };
+  candidates = candidates.filter(safeProposalCandidate);
   for (const c of candidates.slice(0, max)) {
     const req = proposalRequest(c, { rules: rules(c.carrier), fields });
+    if (req.unsafe) continue;
     if (req.tooLarge) { results.push({ candidate: c, error: 'Too much context for one request.' }); continue; }
     try {
       const json = await call({ apiKey, body: req.body });
@@ -183,6 +216,7 @@ export function decisionsProposalRequest(c, {
   model = DECISIONS_MODEL,
   limit = 220_000,
 } = {}) {
+  if (!safeProposalCandidate(c)) return { unsafe: true };
   const answers = [...new Set([...(c.options ?? []), ...(c.agentAnswers ?? []).map((a) => a.value)].map(String).filter((v) => v !== '' && v !== NONE))].slice(0, MAX_DECISIONS_OPTS);
   const pathList = fields.slice(0, MAX_DECISIONS_OPTS);
   const conceptEntries = Object.entries(concepts).slice(0, MAX_DECISIONS_OPTS);
@@ -358,8 +392,10 @@ export async function proposeRulesWithDecisions(candidates, {
 }) {
   const results = [];
   const usage = { modelCalls: 0, tokensIn: 0, tokensOut: 0 };
+  candidates = candidates.filter(safeProposalCandidate);
   for (const c of candidates.slice(0, max)) {
     const req = decisionsProposalRequest(c, { rules: rules(c.carrier), fields, concepts, model });
+    if (req.unsafe) continue;
     if (req.tooLarge) { results.push({ candidate: c, error: 'Too much context for one request.' }); continue; }
     try {
       const json = await call({ apiKey, body: req.body });
@@ -405,6 +441,7 @@ export async function proposeRulesHybrid(candidates, {
       continue;
     }
     const req = proposalRequest(item.candidate, { rules: rules(item.candidate.carrier), fields });
+    if (req.unsafe) continue;
     if (req.tooLarge) {
       results.push(item);
       continue;
@@ -439,8 +476,9 @@ function decide(p) {
 
 /** The proposals as a Markdown section for the weekly review. Drafted: a proposeRules() result, or null (not run live). */
 export function proposalsMarkdown(candidates, drafted, { generated = new Date().toISOString().slice(0, 10), quotes = 0, intakes = 0, minIntakes = 5, testRunsLeftOut = 0 } = {}) {
+  candidates = candidates.filter(safeProposalCandidate);
   const byCandidate = new Map((drafted?.results ?? []).map((r) => [r.candidate, r]));
-  const scored = (drafted?.results ?? []).filter((r) => r.score?.agreement != null);
+  const scored = candidates.map((c) => byCandidate.get(c)).filter((r) => r?.score?.agreement != null);
   const agreed = scored.reduce((n, r) => n + r.score.agreed, 0), of = scored.reduce((n, r) => n + r.score.of, 0);
   const lines = [
     `# Rule proposals for questions left to the agent (${candidates.length})`,
@@ -455,7 +493,7 @@ export function proposalsMarkdown(candidates, drafted, { generated = new Date().
     lines.push(`Agreement over the scored proposals: ${of ? `${agreed} of ${of} answers (${pct(agreed / of)})` : 'none scored'}. ${drafted.usage.modelCalls} request${drafted.usage.modelCalls === 1 ? '' : 's'}, ${drafted.usage.tokensIn} tokens in, ${drafted.usage.tokensOut} out.${drafted.notDrafted ? ` ${drafted.notDrafted} more not drafted (--max).` : ''}`, '');
   }
   for (const c of candidates) {
-    lines.push(`- **${where(c)}** "${c.label}": left to the agent in ${c.left} answer${c.left === 1 ? '' : 's'} (${c.quotes} quotes, ${c.intakes} PDFs).${c.answers ? ` Agents answered ${counted(c.agentAnswers)}.` : ''}${c.typed ? ` Typed answers matched ${counted(c.typedMatches)}.` : ''}${c.options.length ? ` Options: ${c.options.map((o) => `"${o}"`).join(', ')}.` : ''}`);
+    lines.push(`- **${where(c)}** "${c.label}": left to the agent in ${c.left} answer${c.left === 1 ? '' : 's'} (${c.quotes} quotes, ${c.intakes} PDFs).${c.answers ? ` Agents answered ${counted(c.agentAnswers)}.` : ''}${c.typed ? ` Typed answers matched ${counted(c.typedMatches)}.` : ''}${c.options?.length ? ` Options: ${c.options.map((o) => `"${o}"`).join(', ')}.` : ''}`);
     const r = byCandidate.get(c);
     if (!drafted) continue;
     if (!r) { lines.push('  Not drafted (--max).'); continue; }

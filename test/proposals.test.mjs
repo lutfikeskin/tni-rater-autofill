@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { learn } from '../scripts/lib/learn.mjs';
-import { NONE, intakeFields, parseProposal, proposalRequest, proposeRules, proposalsMarkdown, scoreProposal } from '../scripts/lib/proposals.mjs';
+import { NONE, decisionsProposalRequest, proposeRulesHybrid, proposeRulesWithDecisions, intakeFields, parseProposal, proposalRequest, proposeRules, proposalsMarkdown, scoreProposal } from '../scripts/lib/proposals.mjs';
 import { DEFAULT_MODEL } from '../src/ai/luna.js';
 import { rulebookFor } from '../src/ai/tni-rules.js';
 
@@ -198,6 +198,10 @@ test('rule proposals: the script lists candidates without --live and sends nothi
   const text = run([]);
   assert.match(text, /Rule proposals for questions left to the agent \(\d+\)/);
   assert.match(text, /Not drafted: run with `--live`/);
+  fs.writeFileSync(log, week().map((e) => JSON.stringify(e).replace('Any team drivers?', syntheticVin)).join('\n'));
+  const exported = run(['--json']);
+  assert.ok(!exported.includes(syntheticVin));
+  assert.ok(JSON.parse(exported).candidates.length > 0);
   assert.throws(() => run(['--live']), /OPENAI_API_KEY/);
   assert.throws(() => run(['--max', '0']), /--max needs a whole number/);
   assert.throws(() => run(['--bogus']), /Unknown option --bogus/);
@@ -227,4 +231,61 @@ test('rule-proposals honors agent: lines in --tests, including earlier quotes on
   const out = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'scripts/rule-proposals.mjs'), log, '--tests', tests, '--json'],
     { encoding: 'utf8', env: { ...process.env, OPENAI_API_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] }));
   assert.deepEqual([out.quotes, out.testRunsLeftOut], [3, 2]);
+});
+
+const syntheticVin = '9ZZZZZZZ0ZZ000001';
+const coverage = {
+  carrier: 'geico', page: 'Coverages', label: 'Collision deductible', left: 5, quotes: 5, intakes: 5,
+  options: ['$500', '$1,000'], answers: 5, agentAnswers: [{ value: '$500', count: 5, share: 1 }],
+};
+const privateRows = {
+  label: { label: `Vehicle prefill (${syntheticVin})` },
+  option: { options: ['No', syntheticVin] },
+  answer: { agentAnswers: [{ value: syntheticVin, count: 5, share: 1 }] },
+  count: { agentAnswers: [{ value: 'No', count: /** @type {any} */ (syntheticVin), share: 1 }] },
+  match: { typed: 1, typedMatches: [{ value: syntheticVin, count: 1, share: 1 }] },
+};
+for (const [location, patch] of Object.entries(privateRows)) {
+  const row = { ...coverage, ...patch };
+  test(`W53-17: omit private ${location} from Markdown without losing coverage counts`, () => {
+    const md = proposalsMarkdown([row, coverage], null);
+    assert.ok(!md.includes(syntheticVin));
+    assert.match(md, /agent \(1\)/);
+    assert.ok(md.includes('"$500" ×5'));
+    assert.ok(md.includes('Options: "$500", "$1,000"'));
+  });
+  for (const build of [proposalRequest, decisionsProposalRequest]) {
+    test(`W53-17: ${build.name} excludes private ${location} from input and choices`, () => {
+      const req = build(row);
+      assert.ok(!JSON.stringify(req).includes(syntheticVin));
+      assert.equal(req.body, undefined);
+      assert.deepEqual(build(coverage).answers, coverage.options);
+    });
+  }
+}
+
+test('W53-17: all drafting modes skip private rows before the request budget', async () => {
+  for (const draft of [proposeRules, proposeRulesWithDecisions, proposeRulesHybrid]) {
+    let calls = 0;
+    const call = () => { calls++; throw new Error('mock'); };
+    const result = await draft([{ ...coverage, ...privateRows.label }, coverage],
+      { apiKey: '', call, decisionsCall: call, lunaCall: call, max: 1 });
+    assert.equal(calls, 1);
+    assert.deepEqual(result.results.map((r) => r.candidate), [coverage]);
+    assert.equal(result.notDrafted, 0);
+  }
+});
+
+test('W53-17: reject unknown nested data, private controls and identifiers outside the label', () => {
+  for (const patch of [
+    { step: syntheticVin.toLowerCase() }, { field: 'GiveRegisteredOwner' },
+    { coverage: 'prefix' + syntheticVin }, { options: [{ text: syntheticVin }] },
+    { agentAnswers: [{ value: 'No', count: 1, response: { text: syntheticVin } }] },
+    { label: 'Contact agent@invalid.test' },
+  ]) {
+    const row = { ...coverage, ...patch };
+    assert.deepEqual(proposalRequest(/** @type {any} */ (row)), { unsafe: true });
+    assert.deepEqual(decisionsProposalRequest(/** @type {any} */ (row)), { unsafe: true });
+    assert.equal(proposalsMarkdown([row], null), proposalsMarkdown([], null));
+  }
 });
