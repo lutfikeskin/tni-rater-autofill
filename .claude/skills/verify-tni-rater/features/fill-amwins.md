@@ -27,7 +27,7 @@ Submit is never clicked.
 - With the AmWINS application in the quote tab, choose **Fill this page**.
 - When the bar says a fact needs you, check the driver number in the question. **Show on page** locates the field. Answer it on the rater page, then fill again.
 - Expand **Raters** to switch tabs. Earlier reports are read only. Use **Back to live** to return to the current step.
-- At the declaration, use the secondary **Quote summary** in the finished dock (finished-summary.png). Save, then use **Back** to return focus to it. Go back a carrier step and check that Summary disappears, then choose **Open in its own window**, then **Back to the side panel**.
+- At the declaration, use the secondary **Quote summary** in the finished dock (finished-summary.png). Save, then use **Back** to return focus to it. Reopen Summary, go back a carrier step and check that the dock action disappears. Escape returns focus to a visible button. Then choose **Open in its own window**, then **Back to the side panel**.
 - On Underwriting, the declaration and Submit are the agent's alone. In the mock, choose **Mark done** on the panel's declaration row. Check for **Autofill finished** with no **Quote done** or **Left for you 0**. Choose **Undo** to bring back the pending action. Leave the carrier controls untouched.
 
 ## Driving it with the panel lane

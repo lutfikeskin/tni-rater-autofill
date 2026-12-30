@@ -651,13 +651,20 @@ try {
 } catch (e) { console.log('QUOTE SUMMARY:', at, String(e.message).split(String.fromCharCode(10)).slice(0, 12).join(' | ')); }
 if (!summaryOk) console.log('QUOTE SUMMARY: the summary did not list the steps read-only, save its HTML file, or left the carrier page changed.');
 
-// The agent goes back a step: the panel must leave them there (no second Save & Continue).
+// Go back with the snapshot open. Escape must still land on a visible control when its
+// dock opener disappears, and the panel must leave the agent there (no second Save & Continue).
+await summaryAction.click({ timeout: 5000 });
+await panel.locator('#summary-close:focus').waitFor({ timeout: 3000 });
 const savesBefore = await mock.evaluate(() => window.__amwinsMock.saves);
 const prevsBefore = await mock.evaluate(() => window.__amwinsMock.prevs ?? 0);
 await mock.evaluate(() => document.querySelector('.form-tab:not([style*="none"]) [data-id="prevButton"], [data-id="prevButton"]:not([style*="none"])')?.click());
 await mock.waitForFunction((n) => (window.__amwinsMock.prevs ?? 0) > n, prevsBefore, { timeout: 5000, polling: 50 });
 // Nothing should happen now: watched for 4 s of quiet, long enough for a follow-up fill to start.
 await quiet(panel, 4000);
+if (await summaryAction.count()) throw new Error('Summary remained visible away from the finished step.');
+await panel.keyboard.press('Escape');
+await panel.locator('#summary-view').waitFor({ state: 'hidden', timeout: 3000 });
+await panel.locator('button:enabled:visible:focus').waitFor({ timeout: 3000 });
 const stayed = await mock.evaluate(() => ({ step: window.__amwinsMock.steps.at(-1), saves: window.__amwinsMock.saves }));
 console.log('After Prev:', JSON.stringify(stayed));
 const lastMock = await mock.evaluate(() => JSON.stringify(window.__amwinsMock));
@@ -691,7 +698,6 @@ if (earlierOk) {
   earlierOk &&= await panel.locator('#past').isHidden() && await panel.locator('#report').isVisible();
 }
 if (!earlierOk) console.log('EARLIER PAGES: the page history did not show Insured Info read-only and come back to this step.');
-if (await summaryAction.count()) throw new Error('Summary remained visible away from the finished step.');
 // The events the panel uploaded (it sends right after the intake loads, then every minute).
 await panel.evaluate(() => document.getElementById('upload-usage')?.click()).catch(() => {});
 const eventsIn = () => {

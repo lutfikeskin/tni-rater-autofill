@@ -10,7 +10,7 @@ import { Dock } from '../../sidepanel/panel/steps-view.jsx';
 // The quote summary (audit 2026-11-07, UX-05): every answer of the quote per carrier tab and page,
 // with its source, then the agent's overrides, the AI's decisions and what was marked done without
 // an answer; read only, with Save summary. Here: what it says from the reports' row records, the
-// HTML file it saves, and the sheet, the client strip's button and the Quote done dock's.
+// HTML file it saves, and the sheet and its button in the finished dock.
 
 let state;
 beforeEach(() => { state = storeState({ summary: null, client: null, clientNote: null, newQuoteOff: false, detailsOpen: false, dock: null }); });
