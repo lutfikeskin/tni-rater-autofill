@@ -186,3 +186,9 @@ test('a carrier\'s page reviews start the same way, through its last rule', () =
     assert.equal(a.instructions, b.instructions);
   }
 });
+
+test('Progressive Rates waits for a current premium before billing and only recalculates stale rates', () => {
+  const { sources } = evidenceFor({ carrier: 'progressive', record: record(), active: {} });
+  const order = sources['progressive.rates-order'].rule;
+  assert.match(order, /Recalculate only if stale.*current premium.*bill plan.*automatic payments.*return.*Recalculate again only if stale.*Print, Email, Fax/i);
+});

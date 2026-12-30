@@ -456,8 +456,10 @@ const hasUsdotNote = (r) => (hasUsdot(r) != null ? null
   : r.applicant.mc ? 'The intake has an MC number but no USDOT number: answer it yourself.'
     : 'The intake has no USDOT number and doesn\'t say whether one is expected within 60 days: answer it yourself.');
 
-// Rates as TNI agents work it (cargo and GL added, bill plan, back, Recalculate, Print). With NTL
-// the whole page is the agent's, Recalculate and Print too, until the
+// Rates as TNI agents work it: after coverages, wait for a current premium before opening bill
+// plan options. Choose automatic payments, return to Rates, then open Print, Email, Fax.
+// Recalculate only if stale, both before billing and on return.
+// With NTL the whole page is the agent's, Recalculate and Print too, until the
 // NTL section has been seen on a live quote (an earlier bill plan visit must not let them run
 // while its new questions are open).
 // An NTL mention in the claims box the agent hasn't answered yet (Yes or No) is not a No: Rates

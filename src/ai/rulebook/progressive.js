@@ -97,7 +97,7 @@ export const progressive = {
       { id: 'progressive.nohit', kind: 'intake', text: 'Owner\'s last name, home address, city, ZIP and date of birth from the intake. Never the Social Security Number: that is the agent\'s.' },
     ] },
     { heading: 'Payment and printing', rules: [
-      { id: 'progressive.rates-order', kind: 'workflow', text: 'Order on the rates page: add cargo (Done with this coverage), then general liability when requested (Done with this coverage), then trailer interchange when requested (Done with this coverage), open the bill plan / billing options, choose the payment method, come back to rates, Recalculate, then Print, Email, Fax.' },
+      { id: 'progressive.rates-order', kind: 'workflow', text: 'Rates: add cargo, then general liability if requested, then trailer interchange if requested (Done with this coverage after each). Recalculate only if stale. Wait for a current premium to unlock bill plan options. Choose automatic payments, return to Rates, Recalculate again only if stale, then open Print, Email, Fax.' },
       { id: 'progressive.payment-method', kind: 'standard', text: 'Payment method: automatic payments from a checking account (keep the pre-selected plan).' },
       { id: 'progressive.print', kind: 'standard', text: 'Print: "Insurance Quote (with all bill plans)" and Print; leave Email and Fax unticked. Print/Send is the agent\'s click (Chrome opens the PDF only for it).' },
     ] },
