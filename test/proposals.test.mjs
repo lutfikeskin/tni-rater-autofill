@@ -333,24 +333,38 @@ for (const [scenario, patch, privateText] of /** @type {[string, object, string]
   ['person step', { step: 'Avery Sample' }, 'Avery Sample'],
   ['business step', { step: entityName }, entityName],
   ['named insured', { label: `Named Insured: ${entityName}` }, entityName],
+  ['insured with dash', { label: `Insured - ${entityName}` }, entityName],
+  ['business in parentheses', { label: `Business (${entityName})` }, entityName],
+  ['applicant with en dash', { label: `Applicant – ${entityName}` }, entityName],
+  ['owner with em dash', { label: `Owner — ${entityName}` }, entityName],
+  ['numbered driver', { label: `Driver #1 - ${entityName}` }, entityName],
+  ['contact with colon', { label: `Contact: ${entityName}` }, entityName],
   ['company name', { label: `Company Name: ${entityName}` }, entityName],
   ['birth date option', { label: 'Date of birth', options: [birthDate] }, birthDate],
   ['birth date answer', { label: 'Date of birth', agentAnswers: [{ value: birthDate, count: 5, share: 1 }] }, birthDate],
   ['split outside coverage', { label: 'Date of birth', options: ['25/50/25'] }, '25/50/25'],
+  ...['12/2026', '12-2026', '2026-12', '2026/12', '25/50'].flatMap((value) => [
+    [`coverage start date option ${value}`, { label: 'Coverage Start Date', options: [value] }, value],
+    [`coverage start date answer ${value}`, { label: 'Coverage Start Date', agentAnswers: [{ value, count: 5, share: 1 }] }, value],
+  ]),
+  ['month/year on liability', { label: 'Liability', options: ['12/2026'] }, '12/2026'],
+  ['year/month on liability', { label: 'Liability', options: ['2026/12'] }, '2026/12'],
   ['date in coverage choices', { options: [birthDate] }, birthDate],
 ])) {
   test(`W53-17 context rejects ${scenario} from all proposal outputs`, () => {
     const row = { ...coverage, ...patch };
     const requests = [proposalRequest(row), decisionsProposalRequest(row)];
-    const md = proposalsMarkdown([row], null);
+    // Fix the report date so a year-month probe cannot match the header.
+    const report = { generated: '2000-01-01' };
+    const md = proposalsMarkdown([row], null, report);
     assert.deepEqual([md, ...requests.map((req) => JSON.stringify(req.body))].map((s) => s?.includes(privateText) ?? false), [false, false, false]);
     assert.deepEqual(requests, [{ unsafe: true }, { unsafe: true }]);
-    assert.equal(md, proposalsMarkdown([], null));
+    assert.equal(md, proposalsMarkdown([], null, report));
   });
 }
 
 // Progressive PA coverages.html offers the full-dollar caption for the 100/300/100 value.
-for (const limit of ['$100,000/$300,000/$100,000', '100/300/100', '25/50/25']) {
+for (const limit of ['$100,000/$300,000/$100,000', '100/300/100', '25/50/25', '25/50', '$25,000/$50,000/$25,000']) {
   for (const place of ['option', 'answer']) {
     test(`W53-17 context keeps liability ${limit} as an ${place}`, () => {
       const row = { ...coverage, carrier: 'progressive-pa', step: 'Coverages', label: 'Liability',
@@ -364,3 +378,11 @@ for (const limit of ['$100,000/$300,000/$100,000', '100/300/100', '25/50/25']) {
     });
   }
 }
+
+test('W53-17 context keeps ordinary captions with punctuation and standalone years', () => {
+  for (const label of ['Collision - deductible', 'Liability (BI)', 'Business class', 'Driver birth year']) {
+    const row = { ...coverage, label, options: ['2025', '2026'], agentAnswers: [{ value: '2026', count: 5, share: 1 }] };
+    assert.ok(proposalsMarkdown([row], null).includes('"2026" ×5'));
+    for (const build of [proposalRequest, decisionsProposalRequest]) assert.deepEqual(build(row).answers, row.options, label);
+  }
+});

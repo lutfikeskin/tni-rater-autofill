@@ -59,12 +59,14 @@ const choices = new Set([
 ].map((s) => s.toLowerCase()));
 
 // Only a coverage question can make a slash-separated number a limit. Even there,
-// reject plausible day/month/year dates. Progressive PA also spells out all three amounts.
+// reject plausible dates in either month/year order. Progressive PA spells out all three amounts.
 const coverageQuestion = /\b(?:coverage|coverages|liability|limits?|deductible|collision|motorist|bodily injury|bi|um|uim|pip|csl)\b/i;
+const dateQuestion = /\b(?:dates?|birth|months?|years?|effective|expiration|expiry)\b/i;
+const monthYear = /^(?:(?:0?[1-9]|1[0-2])[/-]\d{4}|\d{4}[/-](?:0?[1-9]|1[0-2]))$/;
 const fullSplit = /^\$\d{1,3}(?:,\d{3})+(?:\/\$\d{1,3}(?:,\d{3})+){2}$/;
 function safeChoice(s, isCoverage) {
   if (typeof s !== 'string') return false;
-  if (/^\d{1,2}\/(?:0?[1-9]|1[0-2])\/\d{2,4}$/.test(s)) return false;
+  if (monthYear.test(s) || /^\d{1,2}\/(?:0?[1-9]|1[0-2])\/\d{2,4}$/.test(s)) return false;
   if (fullSplit.test(s)) return isCoverage;
   // LIMIT alone also accepts arbitrary prose.
   if (/^\$?\d[\d,./$km]*(?: (?:CSL|deductible|ded|full PIP|guest PIP))?$/i.test(s) && !/\d{8,}/.test(s) && LIMIT.test(s)) {
@@ -82,7 +84,7 @@ const labelWords = new Set([
   'select choose selection option options desired amount amounts years model product devices',
 ].join(' ').toLowerCase().match(/[a-z]+/g));
 // Every word in a populated identity caption can be ordinary insurance vocabulary.
-const identityLabel = /\b(?:named[ -]+insured|name)\b|\b(?:insured|company|business|applicant|owner|driver)\s*:/i;
+const identityLabel = /\b(?:named[ -]+insured|name)\b|\b(?:insured|company|business|entity|applicant|owner|driver|contact|client|customer|policy ?holder|organization|operator|person)\b\s*(?:(?:#\s*)?\d+\s*)?[:(–—-]/i;
 const safeLabel = (s) => !identityLabel.test(s) && /^[a-z\d $.,?()'’&/%#:-]+$/i.test(s)
   && s.toLowerCase().split(/[^a-z0-9]+/).every((word) => !word || labelWords.has(word) || /^\d{1,4}$/.test(word));
 
@@ -99,7 +101,7 @@ const candidateKeys = new Set([...textKeys, ...countKeys, 'options', 'agentAnswe
 export function safeProposalCandidate(c) {
   if (!c || typeof c.label !== 'string') return false;
   if (c.step && !CARRIERS.find((carrier) => carrier.id === c.carrier)?.layoutSteps?.includes(c.step)) return false;
-  const isCoverage = coverageQuestion.test(c.label);
+  const isCoverage = coverageQuestion.test(c.label) && !dateQuestion.test(c.label);
   const accepts = (value) => safeChoice(value, isCoverage);
   return Object.keys(c).every((key) => candidateKeys.has(key))
     && textKeys.every((key) => c[key] == null || safeText(c[key]))
