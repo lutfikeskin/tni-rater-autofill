@@ -2446,7 +2446,7 @@ async function fillDocument(plan, { overwrite = false, maxRounds = 60, skip = []
     }
     for (const { step, control } of finalPairs) {
       if (step.emptyNote && !hasValue(control) && !skippedField(control)) {
-        state.report.noData.push({ stepId: step.id, label: control.label, path: step.path, name: step.name, key: fieldKey(control), q: control.q ?? null, controlKind: control.kind, note: step.emptyNote, ...describe(control) });
+        state.report.noData.push({ stepId: step.id, label: control.label, path: step.path, name: step.name, key: fieldKey(control), q: control.q ?? null, controlKind: control.kind, note: step.emptyNote, manualOnly: !!step.manualOnly, ...describe(control) });
         state.handled.set(step.id, { status: 'needs', note: step.emptyNote });
         continue;
       }

@@ -1855,6 +1855,36 @@ test('Progressive More About Business: the telematics vendor from the intake\'s 
   assert.equal(byQ(plan('Motive'), '117').value, true);
 });
 
+test('AddTrailer safety controls prompt only when empty and never supply an answer (TNI, 2026-12-30)', () => {
+  const record = { ...baseRecord(), trailers: [{ type: 'Flatbed' }] };
+  const plan = buildPlan(record, progressive, { vehicles: 0, trailers: 0 });
+  for (const field of ['RiskInput.AntiLockBrakes', 'RiskInput.AntiTheftDevice', 'RiskInput.Airbag']) {
+    const matches = plan.filter((s) => s.field === field && s.pages?.includes('AddTrailer'));
+    assert.equal(matches.length, 1, field);
+    const [step] = matches;
+    assert.deepEqual([step.pageOnly, step.ignore, step.standard, step.source], [true, true, false, null], field);
+    assert.equal(step.manualOnly, true, field);
+    assert.ok(step.value == null, field);
+    assert.match(step.emptyNote, /trailer.*answer/i, field);
+  }
+});
+
+test('AddVehicle keeps the VIN safety rules and anti-theft standard even with a trailer', () => {
+  const record = { ...baseRecord(), trailers: [{ type: 'Flatbed' }] };
+  const plan = buildPlan(record, progressive, { vehicles: 0, trailers: 0 });
+  for (const q of ['2BA1', '2BAE', '2BAC', '2CFA']) {
+    const step = byQ(plan, q);
+    assert.ok(step.notPages.includes('AddTrailer'), q);
+    assert.equal(step.manualOnly, false, q);
+    if (q === '2BAC' || q === '2CFA') {
+      assert.deepEqual([step.value, step.keepPreset, step.source], ['None', true, 'standard'], q);
+    } else {
+      assert.equal(step.ignore, true, q);
+      assert.match(step.emptyNote, /VIN lookup/, q);
+    }
+  }
+});
+
 // TNI, 2026-10-26, W44-32 (KY live run: Progressive's anti-theft list was unfamiliar and required,
 // with nothing selected, and the agent picked None; the maintainer: "If not selected automatically,
 // no"): the anti-theft device is Progressive's own choice (the VIN lookup's) when it made one, and

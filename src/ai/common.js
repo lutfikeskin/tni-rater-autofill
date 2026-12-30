@@ -85,14 +85,15 @@ export function collectItems(frames) {
       const sig = `${x.key}|${x.label}`;
       if (!x.key || seen.has(sig)) continue;
       seen.add(sig);
+      const flags = restrictions.get(sig);
       const options = x.controlKind === 'checkbox' ? ['checked', 'unchecked']
         : [...new Set((x.options ?? []).map(o => String(o).replace(/\s+/g, ' ').trim()).filter(Boolean))];
       const item = { key: x.key, q: x.q ?? null, label: x.label ?? '', section: x.section || null,
         controlKind: x.controlKind ?? null, required: !!x.required, status, reason: x.reason ?? x.note ?? null,
         // The intake field the rules map this question to (the fill's `path`), when it is one.
         rulePath: intakePathOf(x.path),
-        current: x.current ?? null, options, applyable: CHOICE_KINDS.has(x.controlKind) && options.length > 0,
-        ...restrictions.get(sig),
+        current: x.current ?? null, options, applyable: !flags.manualOnly && CHOICE_KINDS.has(x.controlKind) && options.length > 0,
+        ...flags,
         fieldType: x.fieldType ?? x.valueType ?? x.semanticType ?? null };
       // A client fact or attestation the rules leave to the agent (plan.js manualOnly): never the AI's.
       const why = item.reviewOnly ? 'lookup identity mismatch requires agent review'
