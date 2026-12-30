@@ -10287,12 +10287,88 @@ function agentAnswerHarness({ carrier = { id: 'progressive', stopSteps: { 'Payme
     ...extra,
   };
   vm.runInNewContext(['agentAnswer', 'agentPickable', 'choiceSaid', 'aiSnapshotFieldMatches', 'aiSnapshotFields'].map(extractFunction).join('\n'), context);
+  t.context = context;
   t.state = state;
   t.carrier = carrier;
   t.pick = (choice, where = {}) => context.agentAnswer(t.item, t.x, choice, { tabId: 1, page: 'Quote', carrier, ...where });
   t.keys = () => [...(state.agentKeys.get('Quote') ?? [])];
   return t;
 }
+
+async function acceptedRowHarness() {
+  const t = agentAnswerHarness();
+  const ctx = { tabId: 1, page: 'Quote', carrier: t.carrier };
+  const suggestion = { ...t.x, choice: 'Yes', applyable: true };
+  const accepted = [];
+  t.item.x = t.x;
+  Object.assign(t.state, { reportFor: { list: [t.item] }, aiDocks: new Map() });
+  Object.assign(t.context, {
+    assistContextKey: () => 'context', aiFingerprint: JSON.stringify, recount() {}, renderSteps() {},
+    applyAi: async ([x], c, decision) => { accepted.push(x.choice); x.done = decision; },
+  });
+  vm.runInNewContext(AI_ACTION_FUNCTIONS + '\n' + extractFunction('pickRow'), t.context);
+  t.context.renderAi(aiHolderStub(), [suggestion], ctx);
+  await t.context.pickRow(t.item, 'Yes', ctx);
+  assert.deepEqual([accepted, t.item.settled, t.item.aiAccept], [['Yes'], 'ai', null]);
+  return { t, ctx };
+}
+
+test('accepting a suggestion once leaves its row open for corrections without repeating the write', async () => {
+  const { t, ctx } = await acceptedRowHarness();
+  await t.context.pickRow(t.item, 'Yes', ctx);
+  assert.deepEqual(t.kit.filter(([op]) => op === 'answer'), [], 'no manual write of the accepted answer');
+  assert.deepEqual([t.logged, t.keys(), t.scheduled, t.state.filling], [[], [], [], false]);
+  await t.context.pickRow(t.item, 'No', ctx);
+  assert.deepEqual(t.settled, [['picked', 'No']], 'a different choice still goes in');
+});
+
+async function resetRowHarness() {
+  const { t, ctx } = await acceptedRowHarness();
+  const summarySource = fs.readFileSync(new URL('../sidepanel/panel/quote-summary.js', import.meta.url), 'utf8');
+  t.context.rowHead = rowHeadOf;
+  vm.runInNewContext(extractFunction('settleRow') + '\n' +
+    summarySource.slice(summarySource.indexOf('const SOURCES'), summarySource.indexOf('function fieldSaid')), t.context);
+  t.context.settleNeed = t.context.settleRow;
+  const answers = () => {
+    const summary = t.context.summaryRow(t.item);
+    return [rowHeadOf(t.item).value, summary.value, summary.source];
+  };
+  assert.deepEqual(answers(), ['Yes', 'Yes', 'ai']);
+  t.frames = [t.frame([{ ...t.field, current: 'No' }])];
+  return { t, ctx, answers };
+}
+
+test('picking the carrier reset reconciles the accepted row and quote summary without a write', async () => {
+  const { t, ctx, answers } = await resetRowHarness();
+  await t.context.pickRow(t.item, 'No', ctx);
+  assert.deepEqual(answers(), ['No', 'No', 'you']);
+  assert.deepEqual([t.item.pressed, t.item.aiCard], ['No', null]);
+  assert.deepEqual([t.keys(), t.logged, t.scheduled], [['k1'], [], []]);
+  assert.deepEqual(t.kit.filter(([op]) => op === 'answer'), []);
+});
+
+test('only a newer protected edit to the same question cancels the no-write correction', async () => {
+  for (const key of ['k1', 'other']) {
+    const { t, ctx, answers } = await resetRowHarness();
+    const runKit = t.context.runKit;
+    t.context.runKit = async (...args) => {
+      const frames = await runKit(...args);
+      if (t.kit.at(-1)[1] !== 'end') return frames;
+      // After the snapshot, the agent changes this field back to Yes or edits another field.
+      if (key === t.field.key) t.frames = [t.frame([t.field])];
+      return [{ frameId: 0, result: [{ key, protected: true }] }];
+    };
+    await t.context.pickRow(t.item, 'No', ctx);
+    if (key === t.field.key) {
+      assert.deepEqual(answers(), ['Yes', 'Yes', 'ai']);
+      assert.match(t.said, /review/i);
+    } else {
+      assert.deepEqual(answers(), ['No', 'No', 'you']);
+    }
+    assert.ok(t.keys().includes(key));
+    assert.deepEqual([t.kit.some(([op]) => op === 'answer'), t.logged, t.scheduled, t.state.filling], [false, [], [], false]);
+  }
+});
 
 test('the agent\'s pick from a row is refused while filling, on another tab or page, and on a question it may not answer', async () => {
   const t = agentAnswerHarness();
