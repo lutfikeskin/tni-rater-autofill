@@ -166,7 +166,6 @@ try {
   const loadPdf = async ({ unknownEntityType = false } = {}) => {
     phase = 'load-pdf';
     if (await panel.locator('#quote').isVisible()) {
-      if (!await panel.locator('#clear-client').isVisible()) await panel.locator('#file-actions').click();
       await panel.locator('#clear-client').click();
       // Clear asks first; the panel stays as it was until the agent confirms.
       await panel.locator('#file-confirm').waitFor({ state: 'visible' });
@@ -556,7 +555,6 @@ try {
   });
   await panel.reload();
   if (await panel.locator('#quote').isVisible()) {
-    if (!await panel.locator('#clear-client').isVisible()) await panel.locator('#file-actions').click();
     await panel.locator('#clear-client').click();
     await panel.locator('#file-confirm-yes').click();
     await panel.locator('#home').waitFor({ state: 'visible' });

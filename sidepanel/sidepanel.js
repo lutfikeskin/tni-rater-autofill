@@ -115,13 +115,12 @@ function wire() {
     state.fileConfirm = null;
     replacing.answered(false);
     flushSync(render);
-    const from = $('file-options').hidden ? 'file-actions' : state.fileConfirmFrom;
-    $(from)?.focus();
+    const from = $(state.fileConfirmFrom);
+    (from && !from.disabled ? from : $('client-card'))?.focus();
   };
   mountClient($('client-root'), {
     details: () => (state.detailsOpen ? closeDetails() : openDetails()),
     pdf: () => openPdf(),
-    summary: () => (state.summary ? closeSummary() : openSummary()),
     replace: () => replacing.replace(),
     newQuote: () => {
       if (state.filling) return;
@@ -137,7 +136,12 @@ function wire() {
       render();
       if (what === 'replace') replacing.answered(true);
       if (what === 'clear') clearClient().catch(storageSaid);
-      if (what === 'new-quote') newQuote().catch(storageSaid);
+      if (what === 'new-quote') {
+        // The same toolbar stays mounted. Return focus before the asynchronous reload
+        // so it never moves back over a control the agent picked while waiting.
+        $('new-quote').focus();
+        newQuote().catch(storageSaid);
+      }
     },
   });
   // Step 1's checks, its focus/list mode switch, and its All client details row.

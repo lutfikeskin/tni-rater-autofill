@@ -17,7 +17,7 @@ beforeEach(() => { state = storeState({ client: null, tab: null, clientNote: nul
 afterEach(cleanup);
 
 const $ = (container, sel) => container.querySelector(sel);
-const acts = (calls) => Object.fromEntries(['details', 'pdf', 'summary', 'replace', 'newQuote', 'clear', 'yes', 'cancel'].map((name) => [name, () => calls.push(name)]));
+const acts = (calls) => Object.fromEntries(['details', 'pdf', 'replace', 'newQuote', 'clear', 'yes', 'cancel'].map((name) => [name, () => calls.push(name)]));
 
 test.each([
   ['Commercial Auto', normalizeIntake, KNOWN_FIELDS, 'Austin, Texas 78701', 'TX'],
@@ -72,21 +72,15 @@ test('the header: client name in the top-bar disclosure, context-line meta hidde
   expect(calls).toEqual(['details']);
   act(() => { state.detailsOpen = true; });
   expect(card.getAttribute('aria-expanded')).toBe('true');
-  // The tools, in this order, each asking for its own thing.
-  const tools = [...container.querySelectorAll('.client-tools .btn-group > button')];
-  expect(tools.map((b) => b.id)).toEqual(['open-pdf', 'quote-summary', 'file-actions']);
-  expect(tools.map((b) => b.getAttribute('aria-label'))).toEqual(['Intake PDF', 'Quote summary', 'File actions']);
-  const files = $(container, '#file-options');
-  expect(files.hidden).toBe(true);
-  for (const b of tools) fireEvent.click(b);
-  expect(files.hidden).toBe(false);
-  const actions = [...files.querySelectorAll('button')];
-  expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual(['Change file', 'New quote with this intake', 'Clear this client']);
-  for (const b of actions) fireEvent.click(b);
-  fireEvent.keyDown(actions[0], { key: 'Escape' });
-  expect(files.hidden).toBe(true);
-  expect(document.activeElement).toBe(tools.at(-1));
-  expect(calls.slice(1)).toEqual(['pdf', 'summary', 'replace', 'newQuote', 'clear']);
+  expect(container.querySelector('#file-actions, #file-options, #quote-summary')).toBeNull();
+  fireEvent.click($(container, '#open-pdf'));
+  const actions = [...container.querySelectorAll('.file-tools > button')];
+  expect(actions.map((b) => b.textContent)).toEqual(['Change file', 'New quote', 'Clear']);
+  for (const b of actions) {
+    expect(b.closest('[hidden]')).toBeNull();
+    fireEvent.click(b);
+  }
+  expect(calls.slice(1)).toEqual(['pdf', 'replace', 'newQuote', 'clear']);
 });
 
 test('the PDF button only with the PDF kept; New quote off while answers go in; empty meta stays hidden', () => {
@@ -97,7 +91,15 @@ test('the PDF button only with the PDF kept; New quote off while answers go in; 
   expect($(container, '#new-quote').disabled).toBe(false);
   act(() => { state.client = { ...state.client, pdf: true }; state.newQuoteOff = true; });
   expect($(container, '#open-pdf').hidden).toBe(false);
-  expect($(container, '#new-quote').disabled).toBe(true);
+  const row = [...$(container, '.file-tools').querySelectorAll('button')];
+  expect(row.map((b) => b.disabled)).toEqual([false, true, false]);
+  act(() => row[0].focus());
+  fireEvent.keyDown(row[0], { key: 'ArrowRight' });
+  expect(document.activeElement).toBe(row[2]);
+  act(() => { state.newQuoteOff = false; state.loadingPdf = true; });
+  expect(row.every((b) => b.disabled)).toBe(true);
+  act(() => { state.loadingPdf = false; });
+  expect(row.map((b) => b.tabIndex)).toEqual([-1, -1, 0]);
 });
 
 test('the file tools\' question: hidden until asked, what it says and its two buttons; the note on the file just loaded', () => {

@@ -16,8 +16,8 @@ Settings covers the view but isn't modal, so Tab leaves it as usual.
 
 ## How to get to it (user POV)
 
-- Open Settings with the gear, or client details with **Client details**, or the quote summary from the client strip.
-- Open **File actions** (•••) and choose **Clear**. Cancel should have focus. Escape returns focus to **Clear** and another Escape closes the menu and focuses **File actions**.
+- Open Settings with the gear, or client details with **Client details**, or the quote summary from the finished dock.
+- Choose **Clear** directly under the progress rule. Cancel gets focus. Tab and Shift+Tab wrap inside the question. Shrink the panel from 400 to 320px and check that the whole question stays visible with its arrow pointing to **Clear**. Escape returns focus to **Clear**. Confirm **New quote** with Tab and Enter. Focus returns to **New quote**. Arrow keys, Home and End move between enabled file actions.
 - In Client details or Quote summary, use the section names directly. Arrow keys, Home and End move between them. Enter moves focus to the selected section.
 - From Settings, open **Report a problem**. Tab through its controls and press Escape. Settings should still be open and focus should return to the report button.
 
@@ -42,4 +42,4 @@ Steps:
 
 - **Use real keys.** Escape sent with `dispatchEvent` from a script tests nothing; press it with the driver's keyboard.
 - **Focus the panel's frame first.** The preview page holds two iframes. If focus sits in the carrier page, Escape goes there.
-- **Sheets need an intake.** The summary and PDF sheets exist only after an intake loads: use the preview's **Load sample intake**.
+- **Sheets need an intake.** Use the preview’s **Load sample intake** for PDF and file actions. Test the summary at the AmWINS declaration in the packaged panel.

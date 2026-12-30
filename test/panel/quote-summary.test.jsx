@@ -10,7 +10,7 @@ import { Dock } from '../../sidepanel/panel/steps-view.jsx';
 // The quote summary (audit 2026-11-07, UX-05): every answer of the quote per carrier tab and page,
 // with its source, then the agent's overrides, the AI's decisions and what was marked done without
 // an answer; read only, with Save summary. Here: what it says from the reports' row records, the
-// HTML file it saves, and the sheet, the client strip's button and the Quote done dock's.
+// HTML file it saves, and the sheet and its button in the finished dock.
 
 let state;
 beforeEach(() => { state = storeState({ summary: null, client: null, clientNote: null, newQuoteOff: false, detailsOpen: false, dock: null }); });
@@ -138,17 +138,23 @@ test('the sheet: read only, its lists and pages, Save summary and Back ask the p
   expect([q('#summary-saved').hidden, q('#summary-saved').textContent]).toEqual([false, 'Saved x.html to Downloads.']);
 });
 
-test('opened from the client strip and from the Quote done dock', () => {
+test('only the finished dock offers the compact summary action', () => {
   const calls = [];
   const acts = Object.fromEntries(['details', 'pdf', 'summary', 'replace', 'newQuote', 'clear', 'yes', 'cancel', 'fill', 'stop', 'next', 'lookRight', 'approve', 'defaults', 'alt']
     .map((name) => [name, () => calls.push(name)]));
   const head = render(<ClientHead act={acts} />);
   act(() => { state.client = { name: 'Acme', title: '', meta: '', pdf: false, ask: null }; });
-  fireEvent.click(head.container.querySelector('#quote-summary'));
+  expect(head.container.querySelector('#quote-summary')).toBeNull();
   const dock = render(<Dock act={acts} />);
-  act(() => { state.dock = { phase: 'finished', tone: 'good', eyebrow: 'Quote done', title: 'The quote proposal is printed', button: 'dock-summary', label: 'Quote summary', alt: 'fill-again', altLabel: 'Fill this page again' }; });
   const button = dock.container.querySelector('#dock-summary');
+  expect(button.hasAttribute('hidden')).toBe(true);
+  act(() => { state.dock = { phase: 'finished', button: 'dock-locate', alt: 'summary', altLabel: 'Quote summary' }; });
+  expect(button.hasAttribute('hidden')).toBe(true);
+  fireEvent.click(dock.container.querySelector('#dock-alt'));
+  expect(calls).toEqual(['alt']);
+  act(() => { state.dock = { phase: 'finished', tone: 'good', eyebrow: 'Quote done', title: 'The quote proposal is printed', button: 'dock-summary', label: 'Quote summary', alt: 'fill-again', altLabel: 'Fill this page again' }; });
+  expect(button.classList.contains('small-btn')).toBe(true);
   expect([button.hasAttribute('hidden'), button.textContent]).toEqual([false, 'Quote summary']);
   fireEvent.click(button);
-  expect(calls).toEqual(['summary', 'summary']);
+  expect(calls).toEqual(['alt', 'summary']);
 });

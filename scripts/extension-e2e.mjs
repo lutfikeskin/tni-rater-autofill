@@ -314,6 +314,56 @@ try {
 }
 await panel.click('#details-close');
 await panel.locator('#details-view').waitFor({ state: 'hidden' });
+// Exercise the loaded header after edits, so Change file also asks before proceeding.
+const summaryAction = panel.locator('#dock-summary:visible, #dock-alt[data-go="summary"]:visible');
+if (await panel.locator('#quote-summary, #file-actions').count() || await summaryAction.count()) throw new Error('Unexpected header menu or early summary.');
+for (const [width, id] of [[320, 'replace'], [340, 'new-quote'], [400, 'clear-client']]) {
+  await panel.setViewportSize({ width, height: 860 });
+  const fits = await panel.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const row = rect('.file-tools');
+    const actions = [...document.querySelectorAll('.file-tools button')];
+    return actions.length === 3 && actions.every((el) => {
+      const b = el.getBoundingClientRect();
+      return !el.disabled && b.height >= 32 && b.height <= 36 && b.top === row.top && b.left >= 0 && b.right <= innerWidth && el.scrollWidth <= el.clientWidth;
+    }) && rect('#site-rule').bottom <= row.top && row.bottom <= rect('#steps').top
+      && rect('#client-name').width > 0 && rect('.client-state').right <= rect('.client-tools').left;
+  });
+  if (!fits) throw new Error(`File actions or state badge crowded at ${width}px`);
+  if (process.argv[2]) await panel.screenshot({ path: path.join(process.argv[2], `file-actions-${width}.png`), animations: 'disabled' });
+  await panel.click('#' + id);
+  await panel.locator('#file-confirm-no:focus').waitFor({ timeout: 3000 });
+  if (id === 'clear-client') {
+    await panel.setViewportSize({ width: 320, height: 860 });
+    const geometry = await panel.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const pop = document.querySelector('#file-confirm');
+      const box = pop.getBoundingClientRect();
+      const clear = document.querySelector('#clear-client').getBoundingClientRect();
+      const arrow = box.left + parseFloat(pop.style.getPropertyValue('--arrow-x'));
+      return { left: box.left, right: box.right, arrowError: Math.abs(arrow - clear.left - clear.width / 2) };
+    });
+    console.log('Clear at 400 → 320:', geometry);
+    if (geometry.left < 8 || geometry.right > 312 || !Number.isFinite(geometry.arrowError) || geometry.arrowError > 1) noteError('PANEL', 'Clear confirmation clipped or misaligned after resize');
+    if (process.argv[2]) await panel.screenshot({ path: path.join(process.argv[2], 'clear-resized.png'), animations: 'disabled' });
+    await panel.setViewportSize({ width, height: 860 });
+  }
+  await panel.keyboard.press('Escape');
+  await panel.locator('#' + id + ':focus').waitFor({ timeout: 3000 });
+}
+console.log('Direct file actions and focus return: 320, 340, 400px');
+if (!DEFAULTS) {
+  await panel.click('#new-quote');
+  await panel.locator('#file-confirm-no:focus').waitFor();
+  await panel.keyboard.press('Tab');
+  await panel.locator('#file-confirm-yes:focus').waitFor();
+  await panel.keyboard.press('Enter');
+  await panel.locator('#client-note').filter({ hasText: 'New quote with the same intake' }).waitFor();
+  await panel.locator('#new-quote:enabled').waitFor();
+  const focused = await panel.evaluate(() => document.activeElement.id || document.activeElement.tagName);
+  console.log('New quote focus after reload:', focused);
+  if (focused !== 'new-quote') noteError('PANEL', 'Expected New quote focus after reload, got ' + focused);
+}
 console.log('fill btn:', await panel.textContent('#fill'), 'hint:', await panel.textContent('#dock-sub'));
 // The developer recording, end to end in the unpacked copy (REC-18): Record before the first fill,
 // a note from the footer's pill, the fill, then Stop from the pill; the zip it saves must hold the
@@ -585,13 +635,65 @@ console.log('Kept after the reloads:', JSON.stringify(kept));
 const seenMarks = DEFAULTS ? await mock.evaluate(() => window.__e2eMarks ?? {}) : {};
 if (lost.length) console.log('LOST:', lost.join(', '));
 
-// The agent goes back a step: the panel must leave them there (no second Save & Continue).
+// The quote summary at the finished declaration handoff, before going back (UX-05): every step filled, each answer with its source,
+// read only; Save summary puts one HTML file in Downloads; the carrier's page doesn't change.
+let summaryOk = false;
+let at = 'open';
+try {
+  // The carrier page as it is: the mock's own record and every control's value.
+  const pageNow = () => mock.evaluate(() => JSON.stringify([window.__amwinsMock,
+    [...document.querySelectorAll('input, select, textarea')].map((el) => [el.id || el.name || '', el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value])]));
+  const mockBefore = await pageNow();
+  await panel.locator('#dock[data-phase="finished"]').waitFor({ timeout: 5000 });
+  await summaryAction.waitFor({ timeout: 5000 });
+  if (process.argv[2]) await panel.screenshot({ path: path.join(process.argv[2], 'finished-summary.png'), animations: 'disabled' });
+  await summaryAction.click();
+  at = 'shown';
+  await panel.locator('#summary-view').waitFor({ state: 'visible', timeout: 5000 });
+  const pages = await panel.locator('.summary-page > h4 .title').allTextContents();
+  // Every step the quote went through on the mock, each a page of the summary (and of its file). The
+  // mock names a step a little differently from AmWINS' heading the panel reads (Coverage, Coverages).
+  const visited = [...new Set(await mock.evaluate(() => window.__amwinsMock.steps))];
+  const rows = await panel.locator('.summary-row').count();
+  const boxes = await panel.locator('#summary-view input, #summary-view select, #summary-view textarea').count();
+  // A known answer with its source: Coverage's medical payment, TNI's standard $5,000.
+  const medical = await panel.locator('.summary-row').evaluateAll((els) => els.map((el) => [el.querySelector('.summary-q')?.textContent, el.querySelector('.summary-a')?.textContent, el.querySelector('.summary-tag')?.textContent])
+    .find(([q]) => /^medical payment$/i.test(q ?? '')) ?? null);
+  const download = panel.waitForEvent('download', { timeout: 10000 });
+  download.catch(() => {});
+  at = 'save';
+  await panel.click('#summary-save');
+  at = 'download';
+  const file = await download;
+  const html = fs.readFileSync(await file.path(), 'utf8');
+  const saved = await panel.locator('#summary-saved').textContent();
+  await panel.click('#summary-back');
+  await panel.locator('#summary-view').waitFor({ state: 'hidden', timeout: 5000 });
+  if (!await summaryAction.evaluate((el) => el === document.activeElement)) throw new Error('Summary did not restore dock focus');
+  const mockAfter = await pageNow();
+  console.log('Quote summary:', JSON.stringify({ visited, pages, rows, boxes, medical, file: file.suggestedFilename(), bytes: html.length, saved, pageUnchanged: mockBefore === mockAfter }));
+  summaryOk = visited.length >= 4 && visited.every((step) => pages.some((title) => title.startsWith(step))) && rows > 10 && boxes === 0 && /^quote-summary-.+\.html$/.test(file.suggestedFilename())
+    && visited.every((step) => html.includes(`<h3>${step}`)) && html.startsWith('<!doctype html>') && !/<script/i.test(html) && html.includes('AmWINS') && /Saved quote-summary-/.test(saved ?? '') && mockBefore === mockAfter
+    && medical?.[1] === '$5,000' && medical?.[2] === 'TNI standard' && /<td>medical payment<\/td><td>\$5,000<\/td><td>TNI standard<\/td>/i.test(html);
+} catch (e) { console.log('QUOTE SUMMARY:', at, String(e.message).split(String.fromCharCode(10)).slice(0, 12).join(' | ')); }
+if (!summaryOk) console.log('QUOTE SUMMARY: the summary did not list the steps read-only, save its HTML file, or left the carrier page changed.');
+
+// Go back with the snapshot open. Escape must still land on a visible control when its
+// dock opener disappears, and the panel must leave the agent there (no second Save & Continue).
+await summaryAction.click({ timeout: 5000 });
+await panel.locator('#summary-close:focus').waitFor({ timeout: 3000 });
 const savesBefore = await mock.evaluate(() => window.__amwinsMock.saves);
 const prevsBefore = await mock.evaluate(() => window.__amwinsMock.prevs ?? 0);
 await mock.evaluate(() => document.querySelector('.form-tab:not([style*="none"]) [data-id="prevButton"], [data-id="prevButton"]:not([style*="none"])')?.click());
 await mock.waitForFunction((n) => (window.__amwinsMock.prevs ?? 0) > n, prevsBefore, { timeout: 5000, polling: 50 });
 // Nothing should happen now: watched for 4 s of quiet, long enough for a follow-up fill to start.
 await quiet(panel, 4000);
+if (await summaryAction.count()) throw new Error('Summary remained visible away from the finished step.');
+await panel.keyboard.press('Escape');
+await panel.locator('#summary-view').waitFor({ state: 'hidden', timeout: 3000 });
+const returnedTo = await panel.evaluate(() => document.activeElement.id);
+console.log('Summary focus after step change:', returnedTo);
+if (returnedTo !== 'client-card') noteError('PANEL', 'Expected client details focus after Summary, got ' + returnedTo);
 const stayed = await mock.evaluate(() => ({ step: window.__amwinsMock.steps.at(-1), saves: window.__amwinsMock.saves }));
 console.log('After Prev:', JSON.stringify(stayed));
 const lastMock = await mock.evaluate(() => JSON.stringify(window.__amwinsMock));
@@ -625,44 +727,6 @@ if (earlierOk) {
   earlierOk &&= await panel.locator('#past').isHidden() && await panel.locator('#report').isVisible();
 }
 if (!earlierOk) console.log('EARLIER PAGES: the page history did not show Insured Info read-only and come back to this step.');
-// The quote summary from the client strip (UX-05): every step filled, each answer with its source,
-// read only; Save summary puts one HTML file in Downloads; the carrier's page doesn't change.
-let summaryOk = false;
-let at = 'open';
-try {
-  // The carrier page as it is: the mock's own record and every control's value.
-  const pageNow = () => mock.evaluate(() => JSON.stringify([window.__amwinsMock,
-    [...document.querySelectorAll('input, select, textarea')].map((el) => [el.id || el.name || '', el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value])]));
-  const mockBefore = await pageNow();
-  await panel.click('#quote-summary');
-  at = 'shown';
-  await panel.locator('#summary-view').waitFor({ state: 'visible', timeout: 5000 });
-  const pages = await panel.locator('.summary-page > h4 .title').allTextContents();
-  // Every step the quote went through on the mock, each a page of the summary (and of its file). The
-  // mock names a step a little differently from AmWINS' heading the panel reads (Coverage, Coverages).
-  const visited = [...new Set(await mock.evaluate(() => window.__amwinsMock.steps))];
-  const rows = await panel.locator('.summary-row').count();
-  const boxes = await panel.locator('#summary-view input, #summary-view select, #summary-view textarea').count();
-  // A known answer with its source: Coverage's medical payment, TNI's standard $5,000.
-  const medical = await panel.locator('.summary-row').evaluateAll((els) => els.map((el) => [el.querySelector('.summary-q')?.textContent, el.querySelector('.summary-a')?.textContent, el.querySelector('.summary-tag')?.textContent])
-    .find(([q]) => /^medical payment$/i.test(q ?? '')) ?? null);
-  const download = panel.waitForEvent('download', { timeout: 10000 });
-  download.catch(() => {});
-  at = 'save';
-  await panel.click('#summary-save');
-  at = 'download';
-  const file = await download;
-  const html = fs.readFileSync(await file.path(), 'utf8');
-  const saved = await panel.locator('#summary-saved').textContent();
-  await panel.click('#summary-back');
-  await panel.locator('#summary-view').waitFor({ state: 'hidden', timeout: 5000 });
-  const mockAfter = await pageNow();
-  console.log('Quote summary:', JSON.stringify({ visited, pages, rows, boxes, medical, file: file.suggestedFilename(), bytes: html.length, saved, pageUnchanged: mockBefore === mockAfter }));
-  summaryOk = visited.length >= 4 && visited.every((step) => pages.some((title) => title.startsWith(step))) && rows > 10 && boxes === 0 && /^quote-summary-.+\.html$/.test(file.suggestedFilename())
-    && visited.every((step) => html.includes(`<h3>${step}`)) && html.startsWith('<!doctype html>') && !/<script/i.test(html) && html.includes('AmWINS') && /Saved quote-summary-/.test(saved ?? '') && mockBefore === mockAfter
-    && medical?.[1] === '$5,000' && medical?.[2] === 'TNI standard' && /<td>medical payment<\/td><td>\$5,000<\/td><td>TNI standard<\/td>/i.test(html);
-} catch (e) { console.log('QUOTE SUMMARY:', at, String(e.message).split(String.fromCharCode(10)).slice(0, 12).join(' | ')); }
-if (!summaryOk) console.log('QUOTE SUMMARY: the summary did not list the steps read-only, save its HTML file, or left the carrier page changed.');
 // The events the panel uploaded (it sends right after the intake loads, then every minute).
 await panel.evaluate(() => document.getElementById('upload-usage')?.click()).catch(() => {});
 const eventsIn = () => {

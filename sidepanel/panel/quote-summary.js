@@ -210,7 +210,7 @@ function summaryNow() {
     version: usage.build().version });
 }
 
-// Quote summary, from the Quote done dock or the client strip: the sheet over the panel, made from
+// Quote summary, from the finished dock: the sheet over the panel, made from
 // what the panel holds as it opens. Focus goes into it and back where it was when it closes.
 function openSummary() {
   // Not while the intake is being replaced or reset: the reports may still be the last client's.
@@ -229,9 +229,10 @@ function closeSummary() {
   showScreen();
   const back = state.summaryReturn;
   state.summaryReturn = null;
-  // Back where it was, unless that button went away meanwhile (the dock's, on a page that moved on).
+  // The dock reuses its secondary button for other actions, including Fill again.
+  const opener = back?.matches('#dock-summary, #dock-alt[data-go="summary"]') ? back : null;
   const usable = (el) => !!el?.isConnected && !el.hidden && !el.disabled && el.offsetParent !== null;
-  (usable(back) ? back : $('quote-summary'))?.focus();
+  [opener, $('client-card'), $('settings-btn')].find(usable)?.focus();
 }
 
 // The summary as TNI's collection server keeps it (quote_summary, server/index.mjs SUMMARY_SHAPE):

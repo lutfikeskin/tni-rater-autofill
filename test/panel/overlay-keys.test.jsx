@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { storeState } from '../../sidepanel/panel/state-store.js';
 import { overlayKey, tabStops } from '../../sidepanel/panel/overlay-keys.js';
+import { ClientHead } from '../../sidepanel/panel/client-view.jsx';
 import { Summary } from '../../sidepanel/panel/summary-view.jsx';
 
 // The keyboard over what covers the panel (overlay-keys.js):
@@ -113,4 +114,14 @@ test('Escape closes a sheet over the file popover first, then the popover, and S
     document.removeEventListener('keydown', listener);
     view.unmount();
   }
+});
+
+test('the file alert starts on Cancel and wraps Tab in both directions', () => {
+  storeState({ client: { ask: { text: 'Clear?', yes: 'Clear' } }, fileConfirmFrom: 'clear-client' });
+  render(<ClientHead act={{ cancel: () => {} }} />);
+  expect(document.activeElement.id).toBe('file-confirm-no');
+  tab(true);
+  expect(document.activeElement.id).toBe('file-confirm-yes');
+  tab();
+  expect(document.activeElement.id).toBe('file-confirm-no');
 });

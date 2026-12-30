@@ -52,7 +52,6 @@ test('the buttons that open client details, the answer key, the AI key\'s box an
   const details = () => act(() => { state.detailsOpen = !state.detailsOpen; });
   const head = render(<><ClientHead act={quiet({ details })} /><div id="details-view" /></>);
   await checkPattern(head.container.querySelector('#client-card'), 'disclosure');
-  await checkPattern(head.container.querySelector('#file-actions'), 'disclosure');
   cleanup();
   // Checks in both focus mode (open checks > 0) and full-list mode: #details-row stays a disclosure,
   // and neither view-switching link in #steps carries aria-expanded.
@@ -130,9 +129,9 @@ test('Settings checkboxes, #steps tabs, client & filter toolbars, #file-confirm 
   await checkPattern(tabsView.container, 'tabs');
   cleanup();
 
-  // Client tools (.btn-group) and feed filters (#filters) toolbars (APG toolbar: 1 roving Tab stop + arrows + Home/End).
+  // Client tools (.file-tools) and feed filters (#filters) toolbars (APG toolbar: 1 roving Tab stop + arrows + Home/End).
   const clientView = render(<ClientHead act={quiet()} />);
-  await checkPattern(clientView.container.querySelector('.btn-group'), 'toolbar');
+  await checkPattern(clientView.container.querySelector('.file-tools'), 'toolbar');
   cleanup();
 
   act(() => {
@@ -142,7 +141,7 @@ test('Settings checkboxes, #steps tabs, client & filter toolbars, #file-confirm 
   await checkPattern(feedView.container.querySelector('#filters'), 'toolbar');
   cleanup();
 
-  // File confirmation popover (#file-confirm) as a non-modal APG alertdialog.
+  // File confirmation popover (#file-confirm) as a modal APG alertdialog.
   act(() => {
     state.client = { ...state.client, ask: { text: 'Clear Acme?', yes: 'Clear this client' } };
     state.fileConfirmFrom = 'clear-client';
