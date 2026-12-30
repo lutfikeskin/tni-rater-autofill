@@ -26,7 +26,7 @@ Steps:
 - **Run.** `npm run e2e:extension -- <evidence-dir>`. This opens `chrome-extension://<id>/sidepanel/sidepanel.html` as a page, with the quote tab on `http://localhost:8792/test/fixtures/amwins/application.html`.
 - **Drop.** The script sets `#file` to `test/fixtures/sample-intake.pdf`. The header shows **IL** beside the name. Stdout prints `site:` followed by `AmWINS`.
 - **Details.** The script clicks `#details-row`, clears one fact, corrects the second vehicle's VIN, and writes `client-details.png` and `client-details-narrow.png`.
-- **Proof.** Both screenshots show Client details, and stdout has the `site:` line. The full run exits 0 only when the later fill steps pass too. If it fails after the intake, keep the screenshots and say which later step failed.
+- **Proof.** The run checks that **IL** is visible immediately beside the client name before opening details. Both screenshots show Client details, and stdout has the `site:` line. The full run exits 0 only when the later fill steps pass too. If it fails after the intake, keep the screenshots and say which later step failed.
 
 ## Gotchas
 
