@@ -9,7 +9,7 @@ import { overlayKey } from '../sidepanel/panel/overlay-keys.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assistContextKey, pseudonymizeChoices, stableJson, neverReason, pageAnswers } from '../src/ai/common.js';
-import { DEFAULT_MODEL, POLICY_VERSION } from '../src/ai/luna.js';
+import { DEFAULT_MODEL, POLICY_VERSION, suggest as lunaSuggest, callModel, OLD_SERVER_CHARS } from '../src/ai/luna.js';
 import { RELEASED_TO_AGENTS, setAgentDefaultsOn, setActiveDefaults } from '../src/agent-defaults/index.js';
 import { fieldChangeEvent, fillEvents, staleFillEvents, loggedTimeline, redactor, sha256Hex, knownStep } from '../src/usage.js';
 import { notePremium, premiumHere, readPremium, PREMIUM_EVENT } from '../src/premium.js';
@@ -3798,6 +3798,45 @@ test('each question Luna left is logged with its code and why, and a decision li
   assert.equal(pick.engine, 'decisions');
   assert.equal(context.aiDecisionEvent(pick, ctx, 'accepted').engine, 'decisions');
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', engine: 'other' }, ctx, 'accepted').engine, undefined);
+});
+
+test('after a proxy 413 only retained Luna retries get Decisions verdicts and refusal reasons', async () => {
+  const seen = [];
+  const fields = Array.from({ length: 12 }, (_, i) => ({
+    id: 'f' + (i + 1), key: 'haz' + i, label: 'Hazmat?', controlKind: 'select', current: '',
+    options: ['Yes', 'No', 'x'.repeat(9500)],
+  }));
+  const record = { operations: { hazPlacard: false }, vehicles: [] };
+  const proxy = { url: 'https://usage.example/v1/luna', token: 'upload' };
+  const result = await lunaSuggest(fields, { carrier: 'geico', page: 'operations', record, active: {} }, { proxy }, {
+    capture: x => seen.push(x),
+    call: args => callModel({ ...args, fetchImpl: async (url, init) => {
+      const state = JSON.parse(JSON.parse(init.body).input[0].content);
+      // The other group in this wave succeeds, but its answers are discarded on replan.
+      if (state.fields?.f1 && init.body.length > OLD_SERVER_CHARS) return { ok: false, status: 413, json: async () => ({}) };
+      const source = Object.keys(state.sources).find(k => state.sources[k].path === 'operations.hazPlacard');
+      const decisions = Object.fromEntries(Object.keys(state.proposed ?? state.fields).map(id => [id, state.proposed
+        ? { supported: true, gap: '' }
+        : { option: 'o1', sourceIds: [source], explanation: 'Explicit No.', missingInformation: [], conflicts: [], nextStep: '' }]));
+      return { ok: true, status: 200, json: async () => ({ status: 'completed', model: DEFAULT_MODEL,
+        output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: JSON.stringify({ decisions }) }] }] }) };
+    } }),
+  });
+  const refused = result.suggestions.map(x => ({ ...x, crossModelVerified: false, crossModelNote: 'Refused', crossModelReason: 'lowSupport' }));
+  const { context, ctx } = assistHarness();
+  const events = context.aiContextEvents(seen, ctx, record, {}, refused);
+  const [failed, retry] = events.filter(e => e.refs.f1);
+  const [discarded, retained] = events.filter(e => e.refs.f12);
+  assert.ok(failed.error && !failed.answer && retry.check.decisions.f1.supported);
+  assert.ok(discarded.check.decisions.f12.supported && retained.check.decisions.f12.supported);
+  assert.equal(failed.check, null);
+  assert.equal(discarded.check.crossCheckReasons, undefined);
+  assert.equal(failed.crossCheck, undefined);
+  assert.equal(discarded.crossCheck, undefined);
+  for (const [group, id] of [[retry, 'f1'], [retained, 'f12']]) {
+    assert.equal(group.crossCheck[id], false);
+    assert.equal(group.check.crossCheckReasons[id], 'lowSupport');
+  }
 });
 
 test('Decisions blocks automatic picks and logs only bounded refusal codes alongside Luna support', async () => {

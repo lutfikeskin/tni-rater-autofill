@@ -1177,7 +1177,7 @@
  * @property {object | null} request  the questions (`fields`: label, options by id) and what the model saw (Luna: `sources`; Decisions: `state`), redacted, the rulebook's own rules by id only; null when too large
  * @property {Record<string, {q: string | null, key: string | null}>} refs  each request field's question code and control key, to join the quote's changes
  * @property {object | null} answer  the model's pick per question as a request option ({decisions: {fN: {option, …}}}), redacted; null when the call failed
- * @property {object | null} check  for each question it picked, whether its check let the pick through ({decisions: {fN: {supported, gap}}})
+ * @property {object | null} check  for each question it picked, whether its check let the pick through ({decisions: {fN: {supported, gap}}}). On retained Luna groups, optional crossCheckReasons maps up to 50 field ids to notesConflict, unsupportedClientFact, lowSupport, invalidResult or verificationFailed.
  * @property {Record<string, boolean>} [crossCheck]  a Luna group's picks the Decisions cross-check judged: agreed or not
  * @property {string | null} error
  * @property {true} [truncated]  the request was left out to stay under the server's size limit

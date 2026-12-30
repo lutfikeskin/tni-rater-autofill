@@ -886,7 +886,7 @@ function aiContextEvents(seen, ctx, record, logged, suggestions = []) {
     .map((s) => [s.id, s.crossModelReason]));
   return seen.map((x) => {
     const engine = x.engine === 'decisions' ? 'decisions' : 'luna';
-    const ids = engine === 'luna' ? Object.keys(x.refs ?? {}) : [];
+    const ids = engine === 'luna' && x.retained !== false && !x.error ? Object.keys(x.refs ?? {}) : [];
     const judged = ids.filter((id) => verdicts.has(id));
     const refused = ids.filter((id) => /^f\d{1,3}$/.test(id) && refusals.has(id)).slice(0, 50);
     // Only local codes may populate this key, never model output, notes or exception text.
