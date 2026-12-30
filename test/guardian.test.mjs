@@ -261,13 +261,13 @@ function trailerAudit() {
   const events = [];
   const cards = [];
   const record = { trailers: [{ ownership: 'Owned' }, { ownership: 'Owned' }] };
-  async function fill({ brakes = 'No', lease = 'No', trailer = 0, lienholder = '' } = {}) {
+  async function fill({ brakes = 'No', lease = 'No', trailer = 0, lienholder = '', frame = null } = {}) {
     const active = { trailers: trailer };
     return runQuoteAudit({
       record, cache, dismissedCodes, contextKey: assistContextKey(record, active, 'progressive'),
       context: { carrier: 'progressive', page: 'AddTrailer', active },
       cfg: { on: true, decisionsReady: true },
-      frames: [{ filled: [
+      frames: [frame ?? { filled: [
         { key: 'ref:RiskInput.OwnLeaseIndicator', label: 'Is there a loan/lease on this trailer?', now: lease },
         { key: 'ref:RiskInput.Lienholder', label: 'Lienholder', now: lienholder },
         { key: 'ref:RiskInput.CompCollIndicator', label: 'Comprehensive or Collision coverage', now: 'Yes' },
@@ -309,4 +309,25 @@ test('changed ownership, new evidence and another trailer each warn even after d
   await fill({ lease: 'Yes - Lease', lienholder: 'Example Finance' });
   await fill({ trailer: 1 });
   assert.equal(cards.length, 4);
+});
+
+test('AddTrailer keeps ownership dismissed when loan/lease moves from filled to kept behind Year', async () => {
+  const { fill, questions, cards } = trailerAudit();
+  const loan = { key: 'ref:RiskInput.OwnLeaseIndicator', label: 'Is there a loan/lease on this trailer?', now: 'No' };
+  const year = { key: 'ref:RiskInput.Year', label: 'Year', now: '2025' };
+  await fill({ frame: { filled: [loan], kept: [year] } });
+  cards[0].actions[0].onClick();
+  await fill({ brakes: 'Yes', frame: { kept: [year, loan] } });
+  assert.equal(questions.filter(names => names.includes('contradiction_ownership')).length, 1);
+  assert.equal(cards.length, 1);
+});
+
+test('AddTrailer preserves order when a field can move across the Guardian cap', async () => {
+  const { fill, cards } = trailerAudit();
+  const loan = { key: 'ref:RiskInput.OwnLeaseIndicator', label: 'Loan/lease', now: 'No' };
+  const fields = Array.from({ length: MAX_GUARDIAN_FIELDS }, (_, i) => ({ key: 'k' + i, label: 'Feature ' + i, now: 'Yes' }));
+  await fill({ frame: { kept: [...fields, loan] } });
+  cards[0].actions[0].onClick();
+  await fill({ frame: { kept: [loan, ...fields] } });
+  assert.equal(cards.length, 2);
 });

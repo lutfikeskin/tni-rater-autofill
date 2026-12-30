@@ -43,6 +43,11 @@ function snapshotFieldsOf(frame) {
   }
 }
 
+/** @param {string | null} key @param {string} label */
+function answerIdentity(key, label) {
+  return key ? `k:${key}` : `l:${label.toLowerCase()}`;
+}
+
 /**
  * The answers the quote check judges: what the fill put in or kept (fill report frames), and
  * what the agent changed on the page (`agentChanged`, read from the page's decision snapshot).
@@ -64,7 +69,7 @@ export function collectEnteredAnswers(frames = [], snapshots = [], { max = MAX_C
     const label = cleanText(entry.label);
     const value = cleanText(entry.value);
     if (!label || !value) return;
-    const dedupeKey = entry.key ? `k:${entry.key}` : `l:${label.toLowerCase()}`;
+    const dedupeKey = answerIdentity(entry.key, label);
     const existing = byId.get(dedupeKey);
     if (existing) {
       // Prefer explicit fill/kept answers over the page's reading, keeping path/section/controlKind when known.
@@ -385,7 +390,14 @@ export async function runQuoteAudit({
     ? 'guardian.contradiction.ownership:' + guardianAuditKey({
       carrier: context.carrier, page: context.page, contextKey,
       enteredAnswers: enteredAnswers.length > MAX_GUARDIAN_FIELDS ? enteredAnswers
-        : enteredAnswers.filter(f => !/^ref:RiskInput\.(AntiLockBrakes|AntiTheftDevice|Airbag)(@\d+)?$/.test(f.key ?? '')),
+        : enteredAnswers
+          .filter(f => !/^ref:RiskInput\.(AntiLockBrakes|AntiTheftDevice|Airbag)(@\d+)?$/.test(f.key ?? ''))
+          // A refill can move a field from filled to kept, changing collection order.
+          .sort((a, b) => {
+            const left = answerIdentity(a.key, a.label);
+            const right = answerIdentity(b.key, b.label);
+            return left < right ? -1 : left > right ? 1 : 0;
+          }),
     })
     : null;
   const findingKey = (/** @type {GuardianFinding} */ f) =>
