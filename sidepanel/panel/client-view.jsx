@@ -74,7 +74,11 @@ function ClientHead({ act }) {
   const detailsOpen = useStore(panelStore, (s) => !!s.detailsOpen);
   const loadingPdf = useStore(panelStore, (s) => !!s.loadingPdf);
   const newQuoteOff = useStore(panelStore, (s) => !!s.newQuoteOff);
-  const note = useStore(panelStore, (s) => s.clientNote);
+  const note = useStore(panelStore, (s) => s.loadingPdf ? 'Reading PDF…' : s.clientNote);
+  const tools = useRef(null);
+  useLayoutEffect(() => {
+    if (!loadingPdf && document.activeElement === tools.current) document.getElementById('replace')?.focus();
+  }, [loadingPdf]);
   const ask = client?.ask;
   const askFrom = useStore(panelStore, (s) => s.fileConfirmFrom);
   const popover = usePopover(!!ask, askFrom, act.cancel);
@@ -107,19 +111,25 @@ function ClientHead({ act }) {
         </p>
         <div className="client-tools">
           <DefaultsChip />
-          <div className="btn-group">
-            <button type="button" id="open-pdf" className="ghost intake-btn" aria-label="Intake PDF" title="Show the intake PDF" hidden={!client?.pdf} onClick={() => act.pdf()}><span className="pdf-icon" aria-hidden="true">PDF</span><span className="tool-word" aria-hidden="true">Intake</span></button>
+          <button type="button" id="open-pdf" className="icon-btn" aria-label="Intake PDF" title="Show the intake PDF" hidden={!client?.pdf} onClick={() => act.pdf()}>
+            <span className="pdf-icon" aria-hidden="true">PDF</span>
+          </button>
+          <div className="file-tools" ref={tools} tabIndex={-1} role="toolbar" aria-label="File actions"
+            onFocus={(e) => setToolStop(e.target.id)}
+            onKeyDown={(e) => handleRovingKey(e, e.currentTarget, 'button', { onMove: (el) => setToolStop(el.id) })}>
+            <button type="button" id="replace" className="icon-btn" aria-label={loadingPdf ? 'Reading PDF' : 'Change file'} title={loadingPdf ? 'Reading PDF…' : 'Change file: load another intake PDF'}
+              tabIndex={activeTool === 'replace' ? 0 : -1} disabled={loadingPdf} onClick={() => act.replace()}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6m-8 10v-8m-3.5 3.5L12 10l3.5 3.5" /></svg>
+            </button>
+            <button type="button" id="new-quote" className="icon-btn" aria-label="New quote" title="New quote with this intake: forgets this quote’s fills, marks and clicks; keeps the intake, your corrections and checks"
+              tabIndex={activeTool === 'new-quote' ? 0 : -1} disabled={loadingPdf || newQuoteOff} onClick={() => act.newQuote()}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6m-8 3v7m-3.5-3.5h7" /></svg>
+            </button>
+            <button type="button" id="clear-client" className="icon-btn" aria-label="Clear" title="Clear this client"
+              tabIndex={activeTool === 'clear-client' ? 0 : -1} disabled={loadingPdf} onClick={() => act.clear()}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14M10 10v8m4-8v8" /></svg>
+            </button>
           </div>
-        </div>
-        <div className="file-tools" role="toolbar" aria-label="File actions"
-          onFocus={(e) => setToolStop(e.target.id)}
-          onKeyDown={(e) => handleRovingKey(e, e.currentTarget, 'button', { onMove: (el) => setToolStop(el.id) })}>
-          <button type="button" id="replace" className="ghost" aria-label={loadingPdf ? 'Reading PDF' : 'Change file'} title="Change file: load another intake PDF"
-            tabIndex={activeTool === 'replace' ? 0 : -1} disabled={loadingPdf} onClick={() => act.replace()}>{loadingPdf ? 'Reading…' : 'Change file'}</button>
-          <button type="button" id="new-quote" className="ghost" aria-label="New quote with this intake" title="New quote with this intake: forgets this quote’s fills, marks and clicks; keeps the intake, your corrections and checks"
-            tabIndex={activeTool === 'new-quote' ? 0 : -1} disabled={loadingPdf || newQuoteOff} onClick={() => act.newQuote()}>New quote</button>
-          <button type="button" id="clear-client" className="ghost danger" aria-label="Clear this client" title="Clear this client"
-            tabIndex={activeTool === 'clear-client' ? 0 : -1} disabled={loadingPdf} onClick={() => act.clear()}>Clear</button>
         </div>
         {/* Asked before work the agent did on this intake would go (askFile): a modal alertdialog
             popover under the button that asked, trapping Tab between Cancel and its action. */}

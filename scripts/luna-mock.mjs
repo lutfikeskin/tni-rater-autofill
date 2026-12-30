@@ -166,12 +166,16 @@ try {
   const loadPdf = async ({ unknownEntityType = false } = {}) => {
     phase = 'load-pdf';
     if (await panel.locator('#quote').isVisible()) {
-      await panel.locator('#clear-client').click();
+      await panel.locator('.client-tools').getByRole('button', { name: 'Clear', exact: true }).click();
       // Clear asks first; the panel stays as it was until the agent confirms.
       await panel.locator('#file-confirm').waitFor({ state: 'visible' });
       verify('Clear asks before the client goes', await panel.locator('#quote').isVisible(), true);
       await panel.locator('#file-confirm-yes').click();
       await panel.locator('#home').waitFor({ state: 'visible' });
+      // The start screen can announce itself by focusing its heading (screen-view.jsx).
+      const focus = await panel.evaluate(() => document.activeElement.id || document.activeElement.tagName);
+      verify('Clear leaves focus on the start screen', ['choose', 'screen-title'].includes(focus), true);
+      verify('No file icons without an intake', await panel.locator('.file-tools').isVisible(), false);
     }
     const claimsBefore = claimsRequests, namesBefore = namesRequests;
     await panel.setInputFiles('#file', path.join(root, 'test/fixtures/sample-intake.pdf'));
@@ -273,6 +277,7 @@ try {
   const openAgent = async () => {
     if (await panel.locator('#settings').isHidden()) await panel.locator('#settings-btn').click();
     await panel.locator('#settings').waitFor({ state: 'visible' });
+    verify('Settings hides file icons', await panel.locator('.file-tools').isVisible(), false);
     if (!await panel.locator('#assistant').evaluate((d) => d.open)) await panel.locator('#assistant > summary').click();
     await panel.locator('#agent-card').waitFor({ state: 'visible' });
   };
@@ -555,7 +560,7 @@ try {
   });
   await panel.reload();
   if (await panel.locator('#quote').isVisible()) {
-    await panel.locator('#clear-client').click();
+    await panel.locator('.client-tools').getByRole('button', { name: 'Clear', exact: true }).click();
     await panel.locator('#file-confirm-yes').click();
     await panel.locator('#home').waitFor({ state: 'visible' });
   }

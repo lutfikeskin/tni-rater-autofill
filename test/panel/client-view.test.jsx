@@ -74,13 +74,31 @@ test('the header: client name in the top-bar disclosure, context-line meta hidde
   expect(card.getAttribute('aria-expanded')).toBe('true');
   expect(container.querySelector('#file-actions, #file-options, #quote-summary')).toBeNull();
   fireEvent.click($(container, '#open-pdf'));
-  const actions = [...container.querySelectorAll('.file-tools > button')];
-  expect(actions.map((b) => b.textContent)).toEqual(['Change file', 'New quote', 'Clear']);
+  const actions = [...container.querySelectorAll('.client-tools > #open-pdf + .file-tools > button')];
+  expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual(['Change file', 'New quote', 'Clear']);
   for (const b of actions) {
+    expect(b.getAttribute('title')).toContain(b.getAttribute('aria-label'));
+    expect(b.textContent).toBe('');
+    expect(b.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(b.closest('[hidden]')).toBeNull();
     fireEvent.click(b);
   }
   expect(calls.slice(1)).toEqual(['pdf', 'replace', 'newQuote', 'clear']);
+});
+
+test('the loaded header shows Reading PDF and names the disabled Change file button during replacement', () => {
+  const { container, getByRole } = render(<ClientHead act={acts([])} />);
+  act(() => { state.client = { name: 'Acme', pdf: true }; state.loadingPdf = true; });
+  const note = $(container, '#client-note');
+  expect([note.hidden, note.textContent]).toEqual([false, 'Reading PDF…']);
+  expect(getByRole('button', { name: 'Reading PDF' }).id).toBe('replace');
+  act(() => { getByRole('toolbar').focus(); state.loadingPdf = false; });
+  expect(document.activeElement.id).toBe('replace');
+  expect(note.hidden).toBe(true);
+  expect(getByRole('button', { name: 'Change file' }).id).toBe('replace');
+  act(() => { state.loadingPdf = true; });
+  act(() => { $(container, '#client-card').focus(); state.loadingPdf = false; });
+  expect(document.activeElement.id).toBe('client-card');
 });
 
 test('the PDF button only with the PDF kept; New quote off while answers go in; empty meta stays hidden', () => {

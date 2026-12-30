@@ -117,8 +117,9 @@ test('Escape closes a sheet over the file popover first, then the popover, and S
 });
 
 test('the file alert starts on Cancel and wraps Tab in both directions', () => {
-  storeState({ client: { ask: { text: 'Clear?', yes: 'Clear' } }, fileConfirmFrom: 'clear-client' });
-  render(<ClientHead act={{ cancel: () => {} }} />);
+  storeState({ client: { ask: { text: 'Clear?', yes: 'Clear this client' } }, fileConfirmFrom: 'clear-client' });
+  const { getByRole } = render(<ClientHead act={{ cancel: () => {} }} />);
+  expect(getByRole('button', { name: 'Clear' }).id).toBe('clear-client');
   expect(document.activeElement.id).toBe('file-confirm-no');
   tab(true);
   expect(document.activeElement.id).toBe('file-confirm-yes');

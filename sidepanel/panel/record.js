@@ -71,6 +71,8 @@ function showScreen() {
   // (The client's name and the checks' All client details row say whether it is open themselves:
   // client-view.jsx, checks-view.jsx.)
   $('home').hidden = settings || has;
+  // A confirmed Clear removes its own opener. Keep keyboard focus on the next file action.
+  if (!settings && !has && document.activeElement?.id === 'clear-client') $('choose').focus();
   $('quote').hidden = settings || !has;
   $('check-view').hidden = settings || !has || state.view !== 'check';
   $('page-view').hidden = settings || !has || state.view !== 'page';
