@@ -168,7 +168,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-rows: [bar] auto [ctx] auto [rule] auto [confirm] auto [note] auto [steps] auto;
+  grid-template-rows: [bar] auto [ctx] auto [rule] auto [files] auto [note] auto [steps] auto;
   align-items: center;
   background: var(--surface);
 }
@@ -202,11 +202,14 @@ body:has(#settings:not([hidden])) .panel-head,
 /* The client, file tools and tabs */
 .client { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; align-items: center; pointer-events: none; }
 #client-root, .client-head { display: contents; }
-#client-card, .client-tools, .client-meta, .file-confirm, .client-note, .steps { pointer-events: auto; }
+#client-card, .client-tools, .file-tools, .client-meta, .file-confirm, .client-note, .steps { pointer-events: auto; }
 /* The client's name: top-bar disclosure to every answer on the intake (the drawer), drawn as the
    name, not a button: underlined on hover and while the drawer is open. */
 .client-title { grid-row: bar; grid-column: 1; justify-self: start; max-width: calc(100% - 12px); min-width: 0; display: flex; align-items: center; min-height: 26px; margin: 4px 4px 4px 10px; padding: 2px 0; border: 0; border-radius: var(--radius-sm, 4px); background: none; box-shadow: none; text-align: left; cursor: pointer; }
-#file-options { position: absolute; top: 34px; right: 10px; z-index: 2; padding: 5px; display: grid; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border-card); box-shadow: 0 6px 15px #0f172a24; }
+.file-tools { grid-row: files; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 0.7fr; gap: 4px; margin: 6px 10px 0; }
+.file-tools > button { min-height: 32px; padding: 0 4px; background: var(--surface-sunken); color: var(--ink-strong); font-weight: 500; }
+.file-tools .ghost.danger { color: var(--signal); }
+#dock-summary { justify-self: center; min-height: 32px; }
 
 .client-title:is(:hover, :focus-visible) .client-name { white-space: normal; overflow-wrap: anywhere; }
 .client-title:hover .client-name, .client-title[aria-expanded="true"] .client-name { text-decoration: underline; text-underline-offset: 3px; }
@@ -222,11 +225,6 @@ body:has(#settings:not([hidden])) .panel-head,
 .btn-group { display: inline-flex; align-items: center; }
 .btn-group > button { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 32px; padding: 0 6px; gap: 5px; border: 0; border-radius: var(--radius-md); color: var(--ink-secondary); background: none; font-size: 13px; font-weight: 500; }
 .btn-group > button:hover, .btn-group [aria-expanded="true"] { background: var(--surface-hover); }
-.btn-group svg { width: 17px; height: 17px; }
-#file-actions svg { fill: currentColor; }
-#file-options button { display: flex; align-items: center; gap: 8px; min-height: 32px; background: transparent; color: var(--ink-strong); font-weight: 500; }
-#file-options button:hover { background: var(--surface-hover); }
-#file-options .danger { color: var(--signal); }
 .pdf-icon { display: inline-grid; place-items: center; width: 16px; height: 18px; border: 1px solid currentColor; border-radius: 3px; color: var(--signal); font: 700 7px/1 var(--font-mono); }
 /* On side-panel widths, keep crisp icons on the top bar; wide popped-out windows show words too. */
 @media (max-width: 679px) {
@@ -968,9 +966,6 @@ body:has(#dock[data-phase="finished"]:not([hidden]) #dock-locate:not([hidden])) 
   .spinner::before { content: "…"; }
 }
 
-@media (min-width: 420px) {
-  .btn-group #quote-summary .tool-word { display: inline; }
-}
 @media (max-height: 650px) {
   .dock[data-phase="needs"] .dock-eyebrow, .dock[data-phase="needs"] .dock-title { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
   .dock[data-phase="needs"] .dock-body:has(.dock-alt:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }

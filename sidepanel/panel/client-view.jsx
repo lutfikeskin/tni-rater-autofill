@@ -37,7 +37,7 @@ function usePopover(open, from, cancel) {
     const pop = box.current;
     if (!open || !pop) return;
     const host = pop.offsetParent;
-    const button = document.getElementById('file-actions');
+    const button = document.getElementById(from);
     if (!host || !button) return;
     const h = host.getBoundingClientRect();
     const b = button.getBoundingClientRect();
@@ -60,7 +60,7 @@ function usePopover(open, from, cancel) {
   return box;
 }
 
-// `act`: details (the name: client details open or closed), pdf, summary (the quote summary), replace,
+// `act`: details (the name: client details open or closed), pdf, replace,
 // newQuote, clear, and the question's yes and cancel.
 function ClientHead({ act }) {
   const client = useStore(panelStore, (s) => s.client);
@@ -74,28 +74,7 @@ function ClientHead({ act }) {
   const popover = usePopover(!!ask, askFrom, act.cancel);
   const noteLine = useRef(null);
   const [toolStop, setToolStop] = useState(/** @type {string | null} */ (null));
-  const [filesOpen, setFilesOpen] = useState(false);
-  useEffect(() => { setFilesOpen(false); }, [client?.name, loadingPdf]);
-  const fileButton = useRef(null);
-  const tools = useRef(null);
-  useEffect(() => {
-    if (!filesOpen || ask) return undefined;
-    const closeOutside = (event) => {
-      if (!tools.current?.contains(event.target)) setFilesOpen(false);
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('focusin', closeOutside);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('focusin', closeOutside);
-    };
-  }, [filesOpen, ask]);
-  const enabledTools = [
-    ...(client?.pdf ? ['open-pdf'] : []),
-    'quote-summary',
-    ...(!loadingPdf ? ['file-actions'] : []),
-  ];
-  const activeTool = toolStop && enabledTools.includes(toolStop) ? toolStop : enabledTools[0];
+  const activeTool = toolStop && !(toolStop === 'new-quote' && newQuoteOff) ? toolStop : 'replace';
   useEffect(() => {
     if (!ask || !popover.current) return;
     if (!popover.current.contains(document.activeElement)) {
@@ -120,52 +99,40 @@ function ClientHead({ act }) {
             </>
           ) : (client?.meta ?? '')}
         </p>
-        <div className="client-tools" ref={tools} onKeyDown={(event) => {
-          if (!ask && filesOpen && event.key === 'Escape') {
-            event.stopPropagation();
-            setFilesOpen(false);
-            fileButton.current?.focus();
-          }
-        }}>
+        <div className="client-tools">
           <DefaultsChip />
-          {/* One joined toolbar (APG toolbar, single roving Tab stop + ArrowLeft/ArrowRight/Home/End):
-              icon and word, the word hidden on a narrow panel where aria-label still names it. */}
-          <div className="btn-group" role="toolbar" aria-label="Client tools"
-            onFocus={(e) => { if (e.target instanceof HTMLButtonElement && e.target.id) setToolStop(e.target.id); }}
-            onKeyDown={(e) => handleRovingKey(e, e.currentTarget, 'button', { onMove: (el) => setToolStop(el.id) })}>
-            <button type="button" id="open-pdf" className="ghost intake-btn" aria-label="Intake PDF" title="Show the intake PDF" hidden={!client?.pdf} tabIndex={activeTool === 'open-pdf' ? 0 : -1} onClick={() => act.pdf()}><span className="pdf-icon" aria-hidden="true">PDF</span><span className="tool-word" aria-hidden="true">Intake</span></button>
-            <button type="button" id="quote-summary" className="ghost tool-btn" aria-label="Quote summary" title="Quote summary: every answer of this quote, with where it came from" tabIndex={activeTool === 'quote-summary' ? 0 : -1} onClick={() => act.summary()}><svg aria-hidden="true"><use href="#list" /></svg><span className="tool-word" aria-hidden="true">Summary</span></button>
-            <button type="button" id="file-actions" ref={fileButton} disabled={loadingPdf} aria-expanded={filesOpen && !loadingPdf && !ask} aria-controls="file-options"
-              tabIndex={activeTool === 'file-actions' ? 0 : -1} aria-label={loadingPdf ? 'Reading PDF' : 'File actions'} title={loadingPdf ? 'Reading PDF' : 'File actions'} onClick={() => setFilesOpen(!filesOpen)}>
-              {loadingPdf ? <span className="spinner" aria-hidden="true" /> :
-                <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1" /><circle cx="10" cy="10" r="1" /><circle cx="16" cy="10" r="1" /></svg>}
-            </button>
+          <div className="btn-group">
+            <button type="button" id="open-pdf" className="ghost intake-btn" aria-label="Intake PDF" title="Show the intake PDF" hidden={!client?.pdf} onClick={() => act.pdf()}><span className="pdf-icon" aria-hidden="true">PDF</span><span className="tool-word" aria-hidden="true">Intake</span></button>
           </div>
-          <div id="file-options" role="group" aria-label="File actions" hidden={!filesOpen || !!ask || loadingPdf}>
-            <button type="button" id="replace" className="ghost tool-btn" aria-label="Change file" title="Change file: load another intake PDF" onClick={() => act.replace()}><svg aria-hidden="true"><use href="#file-in" /></svg><span className="tool-word" aria-hidden="true">Change file</span></button>
-            <button type="button" id="new-quote" className="ghost tool-btn" aria-label="New quote with this intake" title="New quote with this intake: forgets this quote’s fills, marks and clicks; keeps the intake, your corrections and checks"
-              disabled={newQuoteOff} onClick={() => act.newQuote()}><svg aria-hidden="true"><use href="#restart" /></svg><span className="tool-word" aria-hidden="true">New quote</span></button>
-            <button type="button" id="clear-client" className="ghost tool-btn danger" aria-label="Clear this client" title="Clear this client" onClick={() => act.clear()}><svg aria-hidden="true"><use href="#trash" /></svg><span className="tool-word" aria-hidden="true">Clear</span></button>
-          </div>
-          {/* Asked before work the agent did on this intake would go (askFile): a modal alertdialog
-              popover under the button that asked, trapping Tab between Cancel and its action. */}
-          <div id="file-confirm" ref={popover} className="file-confirm popover" role="alertdialog" aria-modal="true" aria-labelledby="file-confirm-title" aria-describedby="file-confirm-text" hidden={!ask}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') { e.stopPropagation(); act.cancel(); return; }
-              if (e.key !== 'Tab') return;
-              const stops = /** @type {HTMLButtonElement[]} */ ([...e.currentTarget.querySelectorAll('button:not([hidden]):not(:disabled)')]);
-              if (stops.length < 2) return;
-              const first = stops[0];
-              const last = stops.at(-1);
-              if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-              else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-            }}>
-            <p id="file-confirm-title" className="popover-title">{ASK_TITLES[askFrom] ?? 'Are you sure?'}</p>
-            <p id="file-confirm-text" className="popover-text">{ask?.text ?? ''}</p>
-            <div className="popover-actions">
-              <button type="button" id="file-confirm-no" className="ghost" onClick={() => act.cancel()}>Cancel</button>
-              <button type="button" id="file-confirm-yes" className={askFrom === 'clear-client' ? 'danger-solid' : 'primary'} onClick={() => act.yes()}>{ask?.yes ?? ''}</button>
-            </div>
+        </div>
+        <div className="file-tools" role="toolbar" aria-label="File actions"
+          onFocus={(e) => setToolStop(e.target.id)}
+          onKeyDown={(e) => handleRovingKey(e, e.currentTarget, 'button', { onMove: (el) => setToolStop(el.id) })}>
+          <button type="button" id="replace" className="ghost" aria-label={loadingPdf ? 'Reading PDF' : 'Change file'} title="Change file: load another intake PDF"
+            tabIndex={activeTool === 'replace' ? 0 : -1} disabled={loadingPdf} onClick={() => act.replace()}>{loadingPdf ? 'Reading…' : 'Change file'}</button>
+          <button type="button" id="new-quote" className="ghost" aria-label="New quote with this intake" title="New quote with this intake: forgets this quote’s fills, marks and clicks; keeps the intake, your corrections and checks"
+            tabIndex={activeTool === 'new-quote' ? 0 : -1} disabled={loadingPdf || newQuoteOff} onClick={() => act.newQuote()}>New quote</button>
+          <button type="button" id="clear-client" className="ghost danger" aria-label="Clear this client" title="Clear this client"
+            tabIndex={activeTool === 'clear-client' ? 0 : -1} disabled={loadingPdf} onClick={() => act.clear()}>Clear</button>
+        </div>
+        {/* Asked before work the agent did on this intake would go (askFile): a modal alertdialog
+            popover under the button that asked, trapping Tab between Cancel and its action. */}
+        <div id="file-confirm" ref={popover} className="file-confirm popover" role="alertdialog" aria-modal="true" aria-labelledby="file-confirm-title" aria-describedby="file-confirm-text" hidden={!ask}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { e.stopPropagation(); act.cancel(); return; }
+            if (e.key !== 'Tab') return;
+            const stops = /** @type {HTMLButtonElement[]} */ ([...e.currentTarget.querySelectorAll('button:not([hidden]):not(:disabled)')]);
+            if (stops.length < 2) return;
+            const first = stops[0];
+            const last = stops.at(-1);
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }}>
+          <p id="file-confirm-title" className="popover-title">{ASK_TITLES[askFrom] ?? 'Are you sure?'}</p>
+          <p id="file-confirm-text" className="popover-text">{ask?.text ?? ''}</p>
+          <div className="popover-actions">
+            <button type="button" id="file-confirm-no" className="ghost" onClick={() => act.cancel()}>Cancel</button>
+            <button type="button" id="file-confirm-yes" className={askFrom === 'clear-client' ? 'danger-solid' : 'primary'} onClick={() => act.yes()}>{ask?.yes ?? ''}</button>
           </div>
         </div>
       </div>

@@ -11968,7 +11968,7 @@ test('the PDF sheet: what openPdf and drawPdf say, the page copied onto the shee
 // clicks to start the next client); the name card opens the client details, and the file tools are
 // buttons in view, with New quote with this intake beside them. The steps name the intake, then the
 // page in front filled and reviewed: "Confirm" read as the quote's end on every page.
-test('the client strip: the name opens client details, and Change file, New quote and Clear are buttons in File', () => {
+test('the client strip: the name opens client details, and Change file, New quote and Clear are direct toolbar buttons', () => {
   const html = fs.readFileSync(new URL('../sidepanel/sidepanel.html', import.meta.url), 'utf8');
   // The header is drawn by client-view.jsx (React PR 9, 2026-11-01): what it draws and that its
   // buttons say whether client details are open, test/panel/client-view.test.jsx.
@@ -11979,7 +11979,7 @@ test('the client strip: the name opens client details, and Change file, New quot
   const toolsAt = view.indexOf('<div className="client-tools"');
   const tools = view.slice(toolsAt, view.indexOf('id="file-confirm"', toolsAt));
   for (const id of ['open-pdf', 'replace', 'new-quote', 'clear-client']) assert.match(tools, new RegExp(`id="${id}"`), id);
-  assert.doesNotMatch(html + view, /file-menu-btn|details-btn|⋯/);
+  assert.doesNotMatch(html + view, /file-menu-btn|details-btn|id="file-actions"|id="quote-summary"|⋯/);
   assert.match(extractFunction('wire'), /mountClient\(\$\('client-root'\), \{\s+details: \(\) => \(state\.detailsOpen \? closeDetails\(\) : openDetails\(\)\),/);
   // Both openers say whether client details are open, from the same state: the name (client-view.jsx)
   // and the checks' All client details row (test/panel/checks-view.test.jsx).
@@ -11988,7 +11988,7 @@ test('the client strip: the name opens client details, and Change file, New quot
   assert.match(extractFunction('askFile'), /state\.fileConfirmFrom = from;/, 'Cancel gives focus back to the button that asked');
   // New quote is off while answers go in: renderSteps says it, the header draws it.
   assert.match(extractFunction('renderSteps'), /state\.newQuoteOff = !!state\.filling;/);
-  assert.match(view, /disabled=\{newQuoteOff\} onClick=\{\(\) => act\.newQuote\(\)\}/);
+  assert.match(view, /disabled=\{loadingPdf \|\| newQuoteOff\} onClick=\{\(\) => act\.newQuote\(\)\}/);
   // The two tabs under the strip: drawn by steps-view.jsx (their labels and order:
   // test/panel/steps-view.test.jsx).
   assert.match(html, /<div id="steps" class="steps" role="tablist" aria-label="Intake or this page"><\/div>\s+<\/section>/);

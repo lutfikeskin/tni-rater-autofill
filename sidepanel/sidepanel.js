@@ -115,13 +115,12 @@ function wire() {
     state.fileConfirm = null;
     replacing.answered(false);
     flushSync(render);
-    const from = $('file-options').hidden ? 'file-actions' : state.fileConfirmFrom;
-    $(from)?.focus();
+    const from = $(state.fileConfirmFrom);
+    (from && !from.disabled ? from : $('client-card'))?.focus();
   };
   mountClient($('client-root'), {
     details: () => (state.detailsOpen ? closeDetails() : openDetails()),
     pdf: () => openPdf(),
-    summary: () => (state.summary ? closeSummary() : openSummary()),
     replace: () => replacing.replace(),
     newQuote: () => {
       if (state.filling) return;
