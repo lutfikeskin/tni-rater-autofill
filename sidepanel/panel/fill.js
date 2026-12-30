@@ -1544,13 +1544,17 @@ async function agentAnswer(rec, x, choice, { tabId, page, carrier }, button = nu
       say('The page doesn’t offer that answer now: answer it on the page.');
       return;
     }
-    // After AI acceptance the row's choices go through here as manual picks. Compare with
-    // the live answer so a repeat is inert but a carrier reset can still be corrected.
-    if (rec.type === 'need' && rec.settled && field.current === choice) return;
-    const answered = await runKit(tabId, carrier, (a, t, o) => globalThis.__raterKit?.answer(a, null, t, o),
-      [[{ key: field.key, label: field.label, value: choice, expected: { kind: field.kind, section: field.section, options, current: field.current } }],
-        token, { stopSteps: Object.keys(carrier.stopSteps ?? {}), by: /** @type {'agent'} */ ('agent'), ...(traced(tabId) ? { trace: true } : {}) }], [frame.frameId]);
-    result = answered.flatMap((f) => f.result ?? []).find((r) => r?.key === field.key) ?? null;
+    // A carrier reset can make the agent's correction live already. Skip the write, but
+    // still settle the row (and its quote summary) unless it already says the same thing.
+    if (rec.type === 'need' && rec.settled && field.current === choice) {
+      if (rec.head?.value === choice || rec.head?.value === choiceSaid(choice)) return;
+      result = { ok: true, shown: choice, alreadyShown: true };
+    } else {
+      const answered = await runKit(tabId, carrier, (a, t, o) => globalThis.__raterKit?.answer(a, null, t, o),
+        [[{ key: field.key, label: field.label, value: choice, expected: { kind: field.kind, section: field.section, options, current: field.current } }],
+          token, { stopSteps: Object.keys(carrier.stopSteps ?? {}), by: /** @type {'agent'} */ ('agent'), ...(traced(tabId) ? { trace: true } : {}) }], [frame.frameId]);
+      result = answered.flatMap((f) => f.result ?? []).find((r) => r?.key === field.key) ?? null;
+    }
   } catch {
     result = null;
   } finally {
@@ -1588,11 +1592,11 @@ async function agentAnswer(rec, x, choice, { tabId, page, carrier }, button = nu
   const shown = result.shown || choice;
   // On the quote's finishing step after its action was clicked, the printed proposal is no longer the
   // quote on the page (noteChangedAfterDone): the recorder was paused, so no field_changes says so.
-  if (noteChangedAfterDone(carrier, page, tabStep(carrier, tabId), tabId)) renderSteps();
+  if (!result.alreadyShown && noteChangedAfterDone(carrier, page, tabStep(carrier, tabId), tabId)) renderSteps();
   // In on the page, so the agent's from now on where it went in (no fill changes it) and logged with
   // the quote it went into, also when they moved to another tab, page or intake meanwhile.
   await persistGuardedEdits(editOrigin, [x.key]);
-  if (!carrier.practice && usage.currentSession()?.intakeId === scope) {
+  if (!result.alreadyShown && !carrier.practice && usage.currentSession()?.intakeId === scope) {
     const maps = tabMaps(tabId);
     const ctx = { record: intake.record, filled: maps.filled, labels: maps.labels, choices: maps.choices,
       redact: redactor(redactionTerms(intake.record)), keySalt: usage.currentSession()?.keySalt, step: knownStep(carrier, tabStep(carrier, tabId)) };
@@ -1643,7 +1647,7 @@ async function agentAnswer(rec, x, choice, { tabId, page, carrier }, button = nu
     drawRow(row);
   }
   // Questions the answer revealed are filled as after an edit on the page.
-  scheduleAutoFill(page);
+  if (!result.alreadyShown) scheduleAutoFill(page);
 }
 
 async function clearMarks() {
