@@ -1544,6 +1544,9 @@ async function agentAnswer(rec, x, choice, { tabId, page, carrier }, button = nu
       say('The page doesn’t offer that answer now: answer it on the page.');
       return;
     }
+    // After AI acceptance the row's choices go through here as manual picks. Compare with
+    // the live answer so a repeat is inert but a carrier reset can still be corrected.
+    if (rec.type === 'need' && rec.settled && field.current === choice) return;
     const answered = await runKit(tabId, carrier, (a, t, o) => globalThis.__raterKit?.answer(a, null, t, o),
       [[{ key: field.key, label: field.label, value: choice, expected: { kind: field.kind, section: field.section, options, current: field.current } }],
         token, { stopSteps: Object.keys(carrier.stopSteps ?? {}), by: /** @type {'agent'} */ ('agent'), ...(traced(tabId) ? { trace: true } : {}) }], [frame.frameId]);

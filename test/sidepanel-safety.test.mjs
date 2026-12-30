@@ -10215,12 +10215,35 @@ function agentAnswerHarness({ carrier = { id: 'progressive', stopSteps: { 'Payme
     ...extra,
   };
   vm.runInNewContext(['agentAnswer', 'agentPickable', 'choiceSaid', 'aiSnapshotFieldMatches', 'aiSnapshotFields'].map(extractFunction).join('\n'), context);
+  t.context = context;
   t.state = state;
   t.carrier = carrier;
   t.pick = (choice, where = {}) => context.agentAnswer(t.item, t.x, choice, { tabId: 1, page: 'Quote', carrier, ...where });
   t.keys = () => [...(state.agentKeys.get('Quote') ?? [])];
   return t;
 }
+
+test('accepting a suggestion once leaves its row open for corrections without repeating the write', async () => {
+  const t = agentAnswerHarness();
+  const ctx = { tabId: 1, page: 'Quote', carrier: t.carrier };
+  const suggestion = { ...t.x, choice: 'Yes', applyable: true };
+  const accepted = [];
+  t.item.x = t.x;
+  Object.assign(t.state, { reportFor: { list: [t.item] }, aiDocks: new Map() });
+  Object.assign(t.context, {
+    assistContextKey: () => 'context', aiFingerprint: JSON.stringify, recount() {}, renderSteps() {},
+    applyAi: async ([x], c, decision) => { accepted.push(x.choice); x.done = decision; },
+  });
+  vm.runInNewContext(AI_ACTION_FUNCTIONS + '\n' + extractFunction('pickRow'), t.context);
+  t.context.renderAi(aiHolderStub(), [suggestion], ctx);
+  await t.context.pickRow(t.item, 'Yes', ctx);
+  assert.deepEqual([accepted, t.item.settled, t.item.aiAccept], [['Yes'], 'ai', null]);
+  await t.context.pickRow(t.item, 'Yes', ctx);
+  assert.deepEqual(t.kit.filter(([op]) => op === 'answer'), [], 'no manual write of the accepted answer');
+  assert.deepEqual([t.logged, t.keys(), t.scheduled, t.state.filling], [[], [], [], false]);
+  await t.context.pickRow(t.item, 'No', ctx);
+  assert.deepEqual(t.settled, [['picked', 'No']], 'a different choice still goes in');
+});
 
 test('the agent\'s pick from a row is refused while filling, on another tab or page, and on a question it may not answer', async () => {
   const t = agentAnswerHarness();
