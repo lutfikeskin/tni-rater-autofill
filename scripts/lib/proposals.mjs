@@ -37,9 +37,19 @@ import { agentsOwn, decision } from './learn.mjs';
 
 // Historical logs predate some recording safeguards. Reject the entire row rather than
 // replacing distinct choices with identical placeholders and corrupting their counts.
-// Check individual strings (including schema choices), never serialized numeric shares.
-// Use the patterns directly: fixture exceptions are not an export permission.
-const safeText = (s) => typeof s === 'string' && scrubPatterns(s) === s
+
+// Check dates inside prose as well as standalone values, before any limit exception.
+// A plausible month distinguishes a date from a liability split such as 25/50/25.
+const month = String.raw`(?:0?[1-9]|1[0-2])`;
+const sep = String.raw`\s*[./-]\s*`;
+const numericDate = new RegExp(String.raw`\b(?:${month}${sep}\d{4}|\d{4}${sep}${month}|(?:${month}${sep}\d{1,2}|\d{1,2}${sep}${month})${sep}\d{2}(?:\d{2})?)\b`);
+const monthName = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
+const namedDate = new RegExp(String.raw`\b${monthName}\b[\s,./-]*\d|\d(?:st|nd|rd|th)?[\s,./-]*\b${monthName}\b`, 'i');
+const dateFree = (s) => typeof s === 'string' && !numericDate.test(s) && !namedDate.test(s);
+
+// Check individual strings, never serialized numeric shares. Fixture exceptions
+// in findPii are not an export permission.
+const safeText = (s) => dateFree(s) && scrubPatterns(s) === s
   && !Object.values(PII_PATTERNS).some((pattern) => pattern.test(s))
   && !ID_LIKE.test(s)
   && !/\b(?:prefill|vin|llc|inc|corp|ssn|dob)\b/i.test(s)
@@ -58,15 +68,12 @@ const choices = new Set([
   'BOP/Package', 'General liability only', 'Property only', "Workers' compensation",
 ].map((s) => s.toLowerCase()));
 
-// Only a coverage question can make a slash-separated number a limit. Even there,
-// reject plausible dates in either month/year order. Progressive PA spells out all three amounts.
+// Only a coverage question can make a slash-separated number a limit.
 const coverageQuestion = /\b(?:coverage|coverages|liability|limits?|deductible|collision|motorist|bodily injury|bi|um|uim|pip|csl)\b/i;
 const dateQuestion = /\b(?:dates?|birth|months?|years?|effective|expiration|expiry)\b/i;
-const monthYear = /^(?:(?:0?[1-9]|1[0-2])[/-]\d{4}|\d{4}[/-](?:0?[1-9]|1[0-2]))$/;
 const fullSplit = /^\$\d{1,3}(?:,\d{3})+(?:\/\$\d{1,3}(?:,\d{3})+){2}$/;
 function safeChoice(s, isCoverage) {
-  if (typeof s !== 'string') return false;
-  if (monthYear.test(s) || /^\d{1,2}\/(?:0?[1-9]|1[0-2])\/\d{2,4}$/.test(s)) return false;
+  if (!dateFree(s)) return false;
   if (fullSplit.test(s)) return isCoverage;
   // LIMIT alone also accepts arbitrary prose.
   if (/^\$?\d[\d,./$km]*(?: (?:CSL|deductible|ded|full PIP|guest PIP))?$/i.test(s) && !/\d{8,}/.test(s) && LIMIT.test(s)) {
@@ -83,10 +90,21 @@ const labelWords = new Set([
   'mcs filing any team youngest certify answers true basic bi um uim pip csl limits deductible deductibles',
   'select choose selection option options desired amount amounts years model product devices',
 ].join(' ').toLowerCase().match(/[a-z]+/g));
-// Every word in a populated identity caption can be ordinary insurance vocabulary.
-const identityLabel = /\b(?:named[ -]+insured|name)\b|\b(?:insured|company|business|entity|applicant|owner|driver|contact|client|customer|policy ?holder|organization|operator|person)\b\s*(?:(?:#\s*)?\d+\s*)?[:(–—-]/i;
-const safeLabel = (s) => !identityLabel.test(s) && /^[a-z\d $.,?()'’&/%#:-]+$/i.test(s)
-  && s.toLowerCase().split(/[^a-z0-9]+/).every((word) => !word || labelWords.has(word) || /^\d{1,4}$/.test(word));
+// Identity captions are safe only as complete known questions. A business name can
+// consist entirely of catalog words, on either side of a role, with any punctuation.
+const identityRole = /\b(?:insured|company|business|entity|applicant|owner|driver|contact|client|customer|policy ?holder|organization|operator|person)s?\b/i;
+const captionKey = (s) => s.trim().toLowerCase().replace(/\?$/, '');
+const genericCaptions = new Set([
+  ...schemaFields.map((f) => f.label),
+  'Is the named insured a corporation?', 'Business type', 'Type of business',
+  'Driver license status', 'Driver birth year', 'Youngest driver birth date', 'Any team drivers?',
+].map(captionKey));
+function safeLabel(s) {
+  if (/\bname\b/i.test(s)) return false;
+  if (identityRole.test(s)) return genericCaptions.has(captionKey(s));
+  return /^[a-z\d $.,?()'’&/%#:-]+$/i.test(s)
+    && s.toLowerCase().split(/[^a-z0-9]+/).every((word) => !word || labelWords.has(word) || /^\d{1,4}$/.test(word));
+}
 
 const safeCount = (n) => Number.isSafeInteger(n) && n >= 0;
 const safeShares = (list, accepts) => Array.isArray(list) && list.every((a) => a && accepts(a.value)
@@ -100,11 +118,12 @@ const candidateKeys = new Set([...textKeys, ...countKeys, 'options', 'agentAnswe
 /** @param {Candidate} c */
 export function safeProposalCandidate(c) {
   if (!c || typeof c.label !== 'string') return false;
-  if (c.step && !CARRIERS.find((carrier) => carrier.id === c.carrier)?.layoutSteps?.includes(c.step)) return false;
   const isCoverage = coverageQuestion.test(c.label) && !dateQuestion.test(c.label);
   const accepts = (value) => safeChoice(value, isCoverage);
   return Object.keys(c).every((key) => candidateKeys.has(key))
     && textKeys.every((key) => c[key] == null || safeText(c[key]))
+    // Like identity captions, steps must match the entire checked-in wording.
+    && (!c.step || CARRIERS.find((carrier) => carrier.id === c.carrier)?.layoutSteps?.includes(c.step))
     && countKeys.every((key) => c[key] == null || safeCount(c[key]))
     && safeLabel(c.label) && !hasPrivateOptions(c.field) && sanitizeFieldLabel(c.label, c.field) === c.label
     && (c.options === undefined || (Array.isArray(c.options) && c.options.every(accepts)))

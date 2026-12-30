@@ -325,6 +325,17 @@ test('W53-17 ordinary coverage options, years and split counts survive screening
   }
 });
 
+function assertSuppressed(patch, value) {
+  const row = { ...coverage, ...patch };
+  // Keep the header date distinct from the synthetic date probes.
+  const report = { generated: '2000-01-01' };
+  const md = proposalsMarkdown([row], null, report);
+  const requests = [proposalRequest(row), decisionsProposalRequest(row)];
+  assert.deepEqual([md, ...requests.map((req) => JSON.stringify(req))].map((s) => s.includes(value)), [false, false, false]);
+  assert.equal(md, proposalsMarkdown([], null, report));
+  assert.deepEqual(requests, [{ unsafe: true }, { unsafe: true }]);
+}
+
 const birthDate = '25/12/90';
 const entityName = 'First Auto Service';
 for (const [scenario, patch, privateText] of /** @type {[string, object, string][]} */ ([
@@ -351,16 +362,7 @@ for (const [scenario, patch, privateText] of /** @type {[string, object, string]
   ['year/month on liability', { label: 'Liability', options: ['2026/12'] }, '2026/12'],
   ['date in coverage choices', { options: [birthDate] }, birthDate],
 ])) {
-  test(`W53-17 context rejects ${scenario} from all proposal outputs`, () => {
-    const row = { ...coverage, ...patch };
-    const requests = [proposalRequest(row), decisionsProposalRequest(row)];
-    // Fix the report date so a year-month probe cannot match the header.
-    const report = { generated: '2000-01-01' };
-    const md = proposalsMarkdown([row], null, report);
-    assert.deepEqual([md, ...requests.map((req) => JSON.stringify(req.body))].map((s) => s?.includes(privateText) ?? false), [false, false, false]);
-    assert.deepEqual(requests, [{ unsafe: true }, { unsafe: true }]);
-    assert.equal(md, proposalsMarkdown([], null, report));
-  });
+  test(`W53-17 context rejects ${scenario} from all proposal outputs`, () => assertSuppressed(patch, privateText));
 }
 
 // Progressive PA coverages.html offers the full-dollar caption for the 100/300/100 value.
@@ -386,3 +388,45 @@ test('W53-17 context keeps ordinary captions with punctuation and standalone yea
     for (const build of [proposalRequest, decisionsProposalRequest]) assert.deepEqual(build(row).answers, row.options, label);
   }
 });
+
+for (const label of [`${entityName} (Insured)`, `Insured / ${entityName}`, `Company, ${entityName}`]) {
+  test(`W53-17 uniform screening rejects identity caption ${label}`, () => assertSuppressed({ label }, entityName));
+}
+
+test('W53-17 uniform screening rejects identity values in either order across roles and separators', () => {
+  for (const role of ['Insured', 'Named Insured', 'Business', 'Company', 'Applicant', 'Owner', 'Driver', 'Contact', 'Policyholder']) {
+    for (const [a, b] of [[role, entityName], [entityName, role]]) {
+      for (const label of [`${a} (${b})`, ...[':', '-', '–', '—', '/', ',', '|'].map((sep) => `${a} ${sep} ${b}`)]) {
+        assertSuppressed({ label }, entityName);
+        assertSuppressed({ step: label }, entityName);
+      }
+    }
+  }
+});
+
+for (const [place, patch, value] of /** @type {[string, object, string][]} */ ([
+  ['label', { label: 'Coverage Start Date: 12/2026' }, '12/2026'],
+  ['option', { label: 'Coverage Start Date', options: ['12.2026'] }, '12.2026'],
+  ['answer', { label: 'Coverage Start Date', agentAnswers: [{ value: '12.2026', count: 5, share: 1 }] }, '12.2026'],
+])) {
+  test(`W53-17 uniform screening rejects month/year in ${place}`, () => assertSuppressed(patch, value));
+}
+
+test('W53-17 uniform screening excludes embedded numeric and named dates in every text channel', () => {
+  const dates = ['December 2026', 'Dec. 25, 2026', '25 Dec 2026', '2026 December 25', 'May 1st, 2026',
+    ...['/', '-', '.'].flatMap((sep) => ['12/2026', '2026/12', '12/25/26', '12/25/2026', '25/12/26', '25/12/2026', '2026/12/25'].map((s) => s.replaceAll('/', sep)))];
+  for (const value of dates) {
+    assertSuppressed({ label: `Coverage Start Date: ${value}` }, value);
+    assertSuppressed({ step: `Coverage ${value}` }, value);
+    assertSuppressed({ options: [value] }, value);
+    assertSuppressed({ agentAnswers: [{ value, count: 5, share: 1 }] }, value);
+  }
+});
+
+for (const label of ['Is the named insured a corporation?', 'Years in business', 'Business type', 'Driver license status']) {
+  test(`W53-17 uniform screening preserves generic question ${label}`, () => {
+    const row = { ...coverage, label, options: ['Yes', 'No'], agentAnswers: [{ value: 'Yes', count: 5, share: 1 }] };
+    assert.ok(proposalsMarkdown([row], null).includes(label));
+    for (const build of [proposalRequest, decisionsProposalRequest]) assert.ok(JSON.stringify(build(row).body).includes(label));
+  });
+}
