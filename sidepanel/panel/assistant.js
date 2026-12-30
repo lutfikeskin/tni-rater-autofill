@@ -880,14 +880,25 @@ function aiContextEvents(seen, ctx, record, logged, suggestions = []) {
   // A verdict is a pick the check agreed with, or one it refused with its reason (crossModelNote).
   const verdicts = new Map((suggestions ?? []).filter((s) => s?.crossModelVerified === true || (s?.crossModelVerified === false && s.crossModelNote))
     .map((s) => [s.id, s.crossModelVerified === true]));
+  // Keep schema 13's boolean verdicts. Failures can block a pick without judging it.
+  const codes = new Set(['notesConflict', 'unsupportedClientFact', 'lowSupport', 'invalidResult', 'verificationFailed']);
+  const refusals = new Map((suggestions ?? []).filter((s) => s?.crossModelVerified === false && codes.has(s.crossModelReason))
+    .map((s) => [s.id, s.crossModelReason]));
   return seen.map((x) => {
     const engine = x.engine === 'decisions' ? 'decisions' : 'luna';
-    const judged = engine === 'luna' ? Object.keys(x.refs ?? {}).filter((id) => verdicts.has(id)) : [];
+    const ids = engine === 'luna' ? Object.keys(x.refs ?? {}) : [];
+    const judged = ids.filter((id) => verdicts.has(id));
+    const refused = ids.filter((id) => /^f\d{1,3}$/.test(id) && refusals.has(id)).slice(0, 50);
+    // Only local codes may populate this key, never model output, notes or exception text.
+    const check = redactAll(x.check);
+    if (check && typeof check === 'object') delete check.crossCheckReasons;
     const event = {
       type: 'ai_context', carrier: ctx.carrier.id, page: ctx.page, view: viewOf(ctx.tabId, ctx.page, ctx.carrier),
       session: logged.session, intakeId: logged.intakeId, engine, model: x.model ?? logged.model, policy: x.policy ?? logged.policy,
       promptHash: x.promptHash ?? logged.promptHash ?? undefined,
-      request: redactAll(x.request), refs: x.refs, answer: redactAll(x.answer), check: redactAll(x.check), error: x.error ? redact(x.error) : null,
+      request: redactAll(x.request), refs: x.refs, answer: redactAll(x.answer), check: refused.length
+        ? { ...check, crossCheckReasons: Object.fromEntries(refused.map((id) => [id, refusals.get(id)])) } : check,
+      error: x.error ? redact(x.error) : null,
       ...(judged.length ? { crossCheck: Object.fromEntries(judged.map((id) => [id, verdicts.get(id)])) } : {}),
     };
     return bytes(event) > maxBytes ? { ...event, request: null, truncated: true } : event;

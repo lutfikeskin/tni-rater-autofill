@@ -38,11 +38,12 @@ function sumUsage(base, extra) {
  * Demote `autoOk` on all suggestions when Decisions verification fails on a configured endpoint
  * (fail-closed: suggestions remain visible for manual agent review, never silently auto-applied).
  * @param {any[]} suggestions
+ * @param {'invalidResult' | 'verificationFailed'} reason
  * @returns {any[]}
  */
-function demoteAutoOk(suggestions) {
+function demoteAutoOk(suggestions, reason) {
   return (Array.isArray(suggestions) ? suggestions : []).map((s) => (
-    s?.autoOk ? { ...s, autoOk: false, verified: false, crossModelVerified: false } : s
+    s?.autoOk ? { ...s, autoOk: false, verified: false, crossModelVerified: false, crossModelReason: reason } : s
   ));
 }
 
@@ -118,7 +119,7 @@ export async function assistPageWithDecisions(
     const hasVerifiedSuggestions = Array.isArray(verified?.suggestions);
     const verifiedSuggestions = hasVerifiedSuggestions
       ? verified.suggestions
-      : demoteAutoOk(suggestions);
+      : demoteAutoOk(suggestions, 'invalidResult');
     const demoted = !hasVerifiedSuggestions
       || (Number.isFinite(verified?.demotedCount)
         ? verified.demotedCount > 0
@@ -150,7 +151,7 @@ export async function assistPageWithDecisions(
     return {
       ...primary,
       ...(u ? sumUsage(primary, u) : {}),
-      suggestions: demoteAutoOk(suggestions),
+      suggestions: demoteAutoOk(suggestions, 'verificationFailed'),
       crossModelVerified: false,
     };
   }
