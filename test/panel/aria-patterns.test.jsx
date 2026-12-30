@@ -131,7 +131,7 @@ test('Settings checkboxes, #steps tabs, client & filter toolbars, #file-confirm 
 
   // Client tools (.file-tools) and feed filters (#filters) toolbars (APG toolbar: 1 roving Tab stop + arrows + Home/End).
   const clientView = render(<ClientHead act={quiet()} />);
-  await checkPattern(clientView.container.querySelector('.file-tools'), 'toolbar');
+  await checkPattern(clientView.container.querySelector('.client-tools [aria-label="File actions"]'), 'toolbar');
   cleanup();
 
   act(() => {

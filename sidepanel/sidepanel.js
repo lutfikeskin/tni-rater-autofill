@@ -134,14 +134,10 @@ function wire() {
       const what = state.fileConfirm;
       state.fileConfirm = null;
       render();
+      $(state.fileConfirmFrom)?.focus();
       if (what === 'replace') replacing.answered(true);
       if (what === 'clear') clearClient().catch(storageSaid);
-      if (what === 'new-quote') {
-        // The same toolbar stays mounted. Return focus before the asynchronous reload
-        // so it never moves back over a control the agent picked while waiting.
-        $('new-quote').focus();
-        newQuote().catch(storageSaid);
-      }
+      if (what === 'new-quote') newQuote().catch(storageSaid);
     },
   });
   // Step 1's checks, its focus/list mode switch, and its All client details row.

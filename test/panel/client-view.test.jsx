@@ -74,9 +74,12 @@ test('the header: client name in the top-bar disclosure, context-line meta hidde
   expect(card.getAttribute('aria-expanded')).toBe('true');
   expect(container.querySelector('#file-actions, #file-options, #quote-summary')).toBeNull();
   fireEvent.click($(container, '#open-pdf'));
-  const actions = [...container.querySelectorAll('.file-tools > button')];
-  expect(actions.map((b) => b.textContent)).toEqual(['Change file', 'New quote', 'Clear']);
+  const actions = [...container.querySelectorAll('.client-tools > #open-pdf + .file-tools > button')];
+  expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual(['Change file', 'New quote', 'Clear']);
   for (const b of actions) {
+    expect(b.getAttribute('title')).toContain(b.getAttribute('aria-label'));
+    expect(b.textContent).toBe('');
+    expect(b.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(b.closest('[hidden]')).toBeNull();
     fireEvent.click(b);
   }

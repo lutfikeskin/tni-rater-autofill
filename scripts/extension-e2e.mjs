@@ -321,13 +321,13 @@ for (const [width, id] of [[320, 'replace'], [340, 'new-quote'], [400, 'clear-cl
   await panel.setViewportSize({ width, height: 860 });
   const fits = await panel.evaluate(() => {
     const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
-    const row = rect('.file-tools');
-    const actions = [...document.querySelectorAll('.file-tools button')];
-    return actions.length === 3 && actions.every((el) => {
-      const b = el.getBoundingClientRect();
-      return !el.disabled && b.height >= 32 && b.height <= 36 && b.top === row.top && b.left >= 0 && b.right <= innerWidth && el.scrollWidth <= el.clientWidth;
-    }) && rect('#site-rule').bottom <= row.top && row.bottom <= rect('#steps').top
-      && rect('#client-name').width > 0 && rect('.client-state').right <= rect('.client-tools').left;
+    const icons = ['open-pdf', 'replace', 'new-quote', 'clear-client', 'pop-out', 'settings-btn'].map((id) => rect('#' + id));
+    const bar = rect('.top-right');
+    return bar.height === 40 && icons.every((b, i) =>
+      b.height === 32 && b.width >= 26 && b.top === bar.top + 4 && b.right <= innerWidth
+      && (!i || b.left >= icons[i - 1].right))
+      && rect('#client-name').width >= 70 && rect('.client-state').right <= rect('.client-tools').left
+      && bar.bottom <= rect('#site-rule').top && document.documentElement.scrollWidth <= innerWidth;
   });
   if (!fits) throw new Error(`File actions or state badge crowded at ${width}px`);
   if (process.argv[2]) await panel.screenshot({ path: path.join(process.argv[2], `file-actions-${width}.png`), animations: 'disabled' });
@@ -348,10 +348,11 @@ for (const [width, id] of [[320, 'replace'], [340, 'new-quote'], [400, 'clear-cl
     if (process.argv[2]) await panel.screenshot({ path: path.join(process.argv[2], 'clear-resized.png'), animations: 'disabled' });
     await panel.setViewportSize({ width, height: 860 });
   }
-  await panel.keyboard.press('Escape');
+  if (id === 'new-quote') await panel.click('#file-confirm-no');
+  else await panel.keyboard.press('Escape');
   await panel.locator('#' + id + ':focus').waitFor({ timeout: 3000 });
 }
-console.log('Direct file actions and focus return: 320, 340, 400px');
+console.log('Header icons and focus return: 320, 340, 400px');
 if (!DEFAULTS) {
   await panel.click('#new-quote');
   await panel.locator('#file-confirm-no:focus').waitFor();

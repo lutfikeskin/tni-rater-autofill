@@ -17,7 +17,7 @@ Settings covers the view but isn't modal, so Tab leaves it as usual.
 ## How to get to it (user POV)
 
 - Open Settings with the gear, or client details with **Client details**, or the quote summary from the finished dock.
-- Choose **Clear** directly under the progress rule. Cancel gets focus. Tab and Shift+Tab wrap inside the question. Shrink the panel from 400 to 320px and check that the whole question stays visible with its arrow pointing to **Clear**. Escape returns focus to **Clear**. Confirm **New quote** with Tab and Enter. Focus returns to **New quote**. Arrow keys, Home and End move between enabled file actions.
+- Choose the **Clear** trash icon beside **New quote** in the header after PDF. Cancel gets focus. Tab and Shift+Tab wrap inside the question. Shrink the panel from 400 to 320px and check that the whole question stays visible with its arrow pointing to **Clear**. Escape returns focus to **Clear**. Confirming Clear instead moves focus to **Choose a PDF** or the start screen heading when the icons disappear. Confirm **New quote** with Tab and Enter. Focus returns to **New quote**. Arrow keys, Home and End move between enabled file actions.
 - In Client details or Quote summary, use the section names directly. Arrow keys, Home and End move between them. Enter moves focus to the selected section.
 - From Settings, open **Report a problem**. Tab through its controls and press Escape. Settings should still be open and focus should return to the report button.
 

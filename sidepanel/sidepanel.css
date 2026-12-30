@@ -124,7 +124,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* Inside a container that clips its overflow (the client tools, the report rows, the checks, the
    tools card, All client details, the zoom), a ring drawn outside the control is cut off: there it
    is drawn inside. */
-:where(.btn-group, .checks, .check.check-focus, .tools-card, .section-body, .feed-sheet, .row-tray, .zoom) :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+:where(.client-tools, .checks, .check.check-focus, .tools-card, .section-body, .feed-sheet, .row-tray, .zoom) :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline-offset: -2px;
 }
 .muted { color: var(--ink-muted); }
@@ -168,7 +168,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-rows: [bar] auto [ctx] auto [rule] auto [files] auto [note] auto [steps] auto;
+  grid-template-rows: [bar] auto [ctx] auto [rule] auto [note] auto [steps] auto;
   align-items: center;
   background: var(--surface);
 }
@@ -178,9 +178,10 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .brand span { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .panel-head:not(:has(#quote:not([hidden]))) #brand { display: flex !important; }
 .panel-head:has(#quote:not([hidden])) #brand { display: none !important; }
-.top-right { grid-row: bar; grid-column: 3; display: flex; align-items: center; min-height: 40px; padding-right: 6px; }
-.top-right .icon-btn { width: 30px; height: 32px; }
-.top-right .icon-btn svg { width: 17px; height: 17px; }
+.top-right { grid-row: bar; grid-column: 3; min-height: 40px; padding-right: 6px; }
+.top-right, .client-tools, .file-tools { display: flex; align-items: center; gap: 2px; }
+.panel-head .icon-btn { width: 26px; height: 32px; }
+.panel-head .icon-btn svg { width: 17px; height: 17px; }
 .carrier-line { grid-row: ctx; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; padding: 0 10px 5px; font-size: 13px; color: var(--ink-muted); }
 /* Its own class: .rater-logo is the Open a rater card's buttons, whose padding squeezed this image to a few pixels. */
 .carrier-logo { display: block; height: 20px; width: auto; max-width: clamp(60px, calc(100vw - 256px), 92px); object-fit: contain; object-position: left center; }
@@ -202,16 +203,13 @@ body:has(#settings:not([hidden])) .panel-head,
 /* The client, file tools and tabs */
 .client { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; align-items: center; pointer-events: none; }
 #client-root, .client-head { display: contents; }
-#client-card, .client-tools, .file-tools, .client-meta, .file-confirm, .client-note, .steps { pointer-events: auto; }
+#client-card, .client-tools, .client-meta, .file-confirm, .client-note, .steps { pointer-events: auto; }
 /* The client's name: top-bar disclosure to every answer on the intake (the drawer), drawn as the
    name, not a button: underlined on hover and while the drawer is open. */
 .client-title { grid-row: bar; grid-column: 1; justify-self: start; max-width: calc(100% - 12px); min-width: 0; display: flex; align-items: center; min-height: 26px; margin: 4px 4px 4px 10px; padding: 2px 0; border: 0; border-radius: var(--radius-sm, 4px); background: none; box-shadow: none; text-align: left; cursor: pointer; }
-.file-tools { grid-row: files; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 0.7fr; gap: 4px; margin: 6px 10px 0; }
-.file-tools > button { min-height: 32px; padding: 0 4px; background: var(--surface-sunken); color: var(--ink-strong); font-weight: 500; }
-.file-tools .ghost.danger { color: var(--signal); }
+#clear-client:enabled:is(:hover, :focus-visible) { color: var(--signal); }
 #dock-summary { justify-self: center; min-height: 32px; }
 
-.client-title:is(:hover, :focus-visible) .client-name { white-space: normal; overflow-wrap: anywhere; }
 .client-title:hover .client-name, .client-title[aria-expanded="true"] .client-name { text-decoration: underline; text-underline-offset: 3px; }
 .client-name { display: block; min-width: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .client-state { flex-shrink: 0; margin-left: 6px; padding: 2px 5px; border-radius: var(--radius-sm); background: var(--brand-soft); color: var(--brand-dark); font-size: 13px; font-weight: 600; line-height: 1.2; }
@@ -221,15 +219,11 @@ body:has(#settings:not([hidden])) .panel-head,
 .meta-count svg { width: 14px; height: 14px; color: var(--ink-muted); }
 /* Client tools sit directly on the top bar beside Settings so they take zero extra header row.
    Keep position: static so #file-confirm positions against .panel-head across the full panel width. */
-.client-tools { grid-row: bar; grid-column: 2; position: static; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-.btn-group { display: inline-flex; align-items: center; }
-.btn-group > button { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 32px; padding: 0 6px; gap: 5px; border: 0; border-radius: var(--radius-md); color: var(--ink-secondary); background: none; font-size: 13px; font-weight: 500; }
-.btn-group > button:hover, .btn-group [aria-expanded="true"] { background: var(--surface-hover); }
+.client-tools { grid-row: bar; grid-column: 2; position: static; }
+.client-tools::after { content: ""; height: 16px; width: 1px; margin: 0 4px 0 2px; background: var(--border-row); }
 .pdf-icon { display: inline-grid; place-items: center; width: 16px; height: 18px; border: 1px solid currentColor; border-radius: 3px; color: var(--signal); font: 700 7px/1 var(--font-mono); }
-/* On side-panel widths, keep crisp icons on the top bar; wide popped-out windows show words too. */
-@media (max-width: 679px) {
-  .btn-group .tool-word { display: none; }
-  .btn-group > button { padding: 0 6px; }
+@media (max-width: 400px) {
+  .defaults-pill > span { display: none; }
 }
 /* The file tools' question: a popover under the button that asked, its arrow pointing at it
    (client-view.jsx places it); over the view below, white with a soft shadow. */
@@ -942,15 +936,11 @@ body:has(#dock[data-phase="finished"]:not([hidden]) #dock-locate:not([hidden])) 
 }
 @media (max-width: 340px) {
   .brand { padding-left: 10px; }
-  .top-right { padding-right: 10px; }
   .client-title { margin-left: 10px; }
   .carrier-line, .client-meta, .screen-head, .dock-body, .foot-row { padding-left: 10px; padding-right: 10px; }
   .client-note { padding-left: 10px; padding-right: 10px; }
-  .client-tools { gap: 1px; }
-  .btn-group > button { padding: 0 5px; }
   .pane { padding-left: 10px; padding-right: 10px; }
   .defaults-pill { padding: 0 2px; }
-  .defaults-pill > span { display: none; }
 }
 @media (max-width: 380px) {
   .drawer-panel .sheet-head { flex-wrap: wrap; padding: 14px 14px 10px; }
