@@ -482,14 +482,14 @@ function addUsage(counters, json) {
 function safeCapture(capture, carrier, promptHash) {
   const base = new Map(rulebookFor(carrier).map((rule) => [rule.id, rule.text]));
   const read = (json) => { try { return json ? responseData(json) : null; } catch { return null; } };
-  return ({ batch, body, json, checked, error }) => {
+  return ({ batch, body, json, checked, error, retained }) => {
     try {
       const request = JSON.parse(body.input[0].content);
       for (const [id, source] of Object.entries(request.sources ?? {})) {
         if (source?.basis === 'tni_rule' && base.get(id) === source.rule) request.sources[id] = { basis: 'tni_rule' };
       }
       capture({
-        engine: 'luna', policy: POLICY_VERSION, model: json?.model ?? null, promptHash,
+        engine: 'luna', retained, policy: POLICY_VERSION, model: json?.model ?? null, promptHash,
         request, refs: Object.fromEntries(batch.map((x) => [x.id, { q: x.q ?? null, key: x.key ?? null }])),
         answer: read(json), check: read(checked), error: error ? String(error.message ?? error).slice(0, 200) : null,
       });
@@ -503,8 +503,9 @@ async function reviewGroups(items, context, config, { call, fresh, usage, counte
   // None fits: the review stops before any paid call.
   if (!groups.length && tooLarge.length) throw tooLarge[0].error;
   for (const { at } of tooLarge) suggestions[at] = tooLargeLeave(items[at]);
+  const captures = [];
   // One group: its choices, then the evidence check of what it picked, both required.
-  const review = async ({ batch, body }) => {
+  const review = async ({ batch, body }, index) => {
     let json = null, checked = null, error = null, asked = false;
     try {
       fresh();
@@ -525,7 +526,7 @@ async function reviewGroups(items, context, config, { call, fresh, usage, counte
       throw e;
     } finally {
       // A group never asked (stale before its first call) saw nothing.
-      if (capture && asked) capture({ batch, body, json, checked, error });
+      if (capture && asked) captures.push({ index, batch, body, json, checked, error });
     }
   };
   // Up to GROUPS_AT_ONCE groups are asked at the same time (audit 2026-11-07, AI-09: one after the
@@ -541,6 +542,10 @@ async function reviewGroups(items, context, config, { call, fresh, usage, counte
       if (done.status !== 'fulfilled') break;
       done.value.forEach((x, j) => { suggestions[wave[k].at[j]] = x; });
     }
+    // Only the prefix before the first failure supplied suggestions. A later group can have
+    // succeeded too, but the replan discards it and retries the same field ids.
+    for (const group of captures) capture({ ...group, retained: group.index < k });
+    captures.length = 0;
     if (k === ended.length) { i += wave.length; continue; }
     const failed = ended[k], error = failed.status === 'rejected' ? failed.reason : undefined, { at } = wave[k];
     // TNI's server from before 2026-11-07: the questions not yet reviewed are planned again at its

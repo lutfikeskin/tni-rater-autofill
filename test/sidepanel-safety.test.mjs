@@ -9,7 +9,7 @@ import { overlayKey } from '../sidepanel/panel/overlay-keys.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assistContextKey, pseudonymizeChoices, stableJson, neverReason, pageAnswers } from '../src/ai/common.js';
-import { DEFAULT_MODEL, POLICY_VERSION } from '../src/ai/luna.js';
+import { DEFAULT_MODEL, POLICY_VERSION, suggest as lunaSuggest, callModel, OLD_SERVER_CHARS } from '../src/ai/luna.js';
 import { RELEASED_TO_AGENTS, setAgentDefaultsOn, setActiveDefaults } from '../src/agent-defaults/index.js';
 import { fieldChangeEvent, fillEvents, staleFillEvents, loggedTimeline, redactor, sha256Hex, knownStep } from '../src/usage.js';
 import { notePremium, premiumHere, readPremium, PREMIUM_EVENT } from '../src/premium.js';
@@ -33,6 +33,7 @@ import { layoutTransitions } from '../scripts/lib/transitions.mjs';
 import * as realUsageLog from '../sidepanel/usage-log.js';
 import { SUPERSEDED_NOTES_CODES, triageNotes, triageDriverNames, runQuoteAudit } from '../sidepanel/panel/guardian.js';
 import { isAuditablePage } from '../src/ai/guardian.js';
+import { DECISIONS_MODEL, parseDecisionsVerifyResponse } from '../src/ai/decisions.js';
 import { assistPageWithDecisions } from '../sidepanel/panel/decisions-assist.js';
 import { PANEL_SOURCE } from './panel-source.mjs';
 
@@ -3799,6 +3800,76 @@ test('each question Luna left is logged with its code and why, and a decision li
   assert.equal(context.aiDecisionEvent({ label: 'Hazmat', choice: 'No', engine: 'other' }, ctx, 'accepted').engine, undefined);
 });
 
+test('after a proxy 413 only retained Luna retries get Decisions verdicts and refusal reasons', async () => {
+  const seen = [];
+  const fields = Array.from({ length: 12 }, (_, i) => ({
+    id: 'f' + (i + 1), key: 'haz' + i, label: 'Hazmat?', controlKind: 'select', current: '',
+    options: ['Yes', 'No', 'x'.repeat(9500)],
+  }));
+  const record = { operations: { hazPlacard: false }, vehicles: [] };
+  const proxy = { url: 'https://usage.example/v1/luna', token: 'upload' };
+  const result = await lunaSuggest(fields, { carrier: 'geico', page: 'operations', record, active: {} }, { proxy }, {
+    capture: x => seen.push(x),
+    call: args => callModel({ ...args, fetchImpl: async (url, init) => {
+      const state = JSON.parse(JSON.parse(init.body).input[0].content);
+      // The other group in this wave succeeds, but its answers are discarded on replan.
+      if (state.fields?.f1 && init.body.length > OLD_SERVER_CHARS) return { ok: false, status: 413, json: async () => ({}) };
+      const source = Object.keys(state.sources).find(k => state.sources[k].path === 'operations.hazPlacard');
+      const decisions = Object.fromEntries(Object.keys(state.proposed ?? state.fields).map(id => [id, state.proposed
+        ? { supported: true, gap: '' }
+        : { option: 'o1', sourceIds: [source], explanation: 'Explicit No.', missingInformation: [], conflicts: [], nextStep: '' }]));
+      return { ok: true, status: 200, json: async () => ({ status: 'completed', model: DEFAULT_MODEL,
+        output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: JSON.stringify({ decisions }) }] }] }) };
+    } }),
+  });
+  const refused = result.suggestions.map(x => ({ ...x, crossModelVerified: false, crossModelNote: 'Refused', crossModelReason: 'lowSupport' }));
+  const { context, ctx } = assistHarness();
+  const events = context.aiContextEvents(seen, ctx, record, {}, refused);
+  const [failed, retry] = events.filter(e => e.refs.f1);
+  const [discarded, retained] = events.filter(e => e.refs.f12);
+  assert.ok(failed.error && !failed.answer && retry.check.decisions.f1.supported);
+  assert.ok(discarded.check.decisions.f12.supported && retained.check.decisions.f12.supported);
+  assert.equal(failed.check, null);
+  assert.equal(discarded.check.crossCheckReasons, undefined);
+  assert.equal(failed.crossCheck, undefined);
+  assert.equal(discarded.crossCheck, undefined);
+  for (const [group, id] of [[retry, 'f1'], [retained, 'f12']]) {
+    assert.equal(group.crossCheck[id], false);
+    assert.equal(group.check.crossCheckReasons[id], 'lowSupport');
+  }
+});
+
+test('Decisions blocks automatic picks and logs only bounded refusal codes alongside Luna support', async () => {
+  for (const [code, support, conflict, fact] of [
+    ['notesConflict', 0.1, 0.8, 0.8], ['unsupportedClientFact', 0.1, 0, 0.8],
+    ['lowSupport', 0.1, 0, 0], ['verificationFailed'], ['invalidResult'],
+  ]) {
+    const t = assistHarness({
+      cfg: { decisionsReady: true, auto: true },
+      suggest: async ([item], context, cfg, opts) => {
+        opts.capture({ refs: { f1: { q: '7Z' } }, check: { decisions: { f1: { supported: true } }, crossCheckReasons: { f1: 'private' } } });
+        return { suggestions: [{ ...item, id: 'f1', choice: 'No', verified: true, autoOk: true }] };
+      },
+      extra: { runGuardian: async () => null, verifyWithDecisions: async (targets) => {
+        if (code === 'verificationFailed') throw new Error('private');
+        if (code === 'invalidResult') return {};
+        const answers = ['supported', 'conflicts_with_notes', 'is_unsupported_client_fact'].map((name, i) =>
+          ({ type: 'predicate', name: 'f1__' + name, probability: [support, conflict, fact][i] }));
+        return { suggestions: parseDecisionsVerifyResponse({ model: DECISIONS_MODEL, answers }, targets, { targets }) };
+      } },
+    });
+    await t.context.runAssist([{}], t.ctx);
+    const [review, group] = t.logged;
+    assert.equal(review.autoOk, 0);
+    assert.equal(t.applied.length, 0);
+    assert.equal(t.rendered[0][1][0].verified, false);
+    assert.equal(group.crossCheck?.f1, support == null ? undefined : false);
+    assert.equal(group.check.decisions.f1.supported, true);
+    assert.deepEqual({ ...group.check.crossCheckReasons }, { f1: code });
+    assert.ok(!JSON.stringify(group).includes('private'));
+  }
+});
+
 // What each group of a page review saw and answered goes to the log (ai_context), redacted as the
 // decisions are, as the quote the review began in, also when the review failed; a request too large
 // for the server goes without it.
@@ -3831,13 +3902,14 @@ test('each group Luna reviewed is logged with what it saw and answered, redacted
   const decisionsGroup = { ...seen, engine: 'decisions', policy: 'openai-decisions-v1', model: 'gpt-6-luna-decisions', promptHash: 'fedcba987654' };
   const lunaGroup = { ...seen, refs: { f1: seen.refs.f1, f2: { q: '8A', key: null }, f3: { q: '9B', key: null } } };
   const judged = { ...answered, suggestions: [{ ...answered.suggestions[0], id: 'f1', crossModelVerified: true },
-    { id: 'f2', key: 'k2', label: 'Team drivers?', controlKind: 'radio', choice: 'No', crossModelVerified: false, crossModelNote: 'Verification could not confirm support for this pick.' },
+    { id: 'f2', key: 'k2', label: 'Team drivers?', controlKind: 'radio', choice: 'No', crossModelVerified: false, crossModelNote: 'private note', crossModelReason: 'private code' },
     { id: 'f3', key: 'k3', label: 'Hazmat?', controlKind: 'radio', choice: 'No', crossModelVerified: false }] };
   const d = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture(decisionsGroup); opts.capture(lunaGroup); return judged; } });
   await d.context.runAssist([{}], d.ctx);
   const [dec, luna] = d.logged.filter((x) => x.type === 'ai_context');
   assert.deepEqual([dec.engine, dec.policy, dec.model, dec.promptHash, dec.crossCheck], ['decisions', 'openai-decisions-v1', 'gpt-6-luna-decisions', 'fedcba987654', undefined]);
   assert.deepEqual([luna.engine, { ...luna.crossCheck }], ['luna', { f1: true, f2: false }]);
+  assert.equal(luna.check, null, 'unrecognized codes and free-text notes stay out of the log');
 
   // A failed review logs what its groups saw, with its ai_suggest.
   const f = assistHarness({ suggest: async (items, context, cfg, opts) => { opts.capture({ ...seen, answer: null, error: 'timed out' }); throw Object.assign(new f.context.AssistError('The AI assistant timed out.'), { promptHash: 'abcdefabcdef' }); } });

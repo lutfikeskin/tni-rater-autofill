@@ -204,11 +204,13 @@ test('accepts ai_leave with leaveWhy lowConfidence without dropping it', async (
 // dropped, refs by question id only, and a larger limit than other events, in UTF-8 bytes.
 test('keeps what a Luna review saw and answered, within its own size limit, dropping what is out of shape', async () => {
   const dataDir = tmp();
+  const check = { decisions: { f1: { supported: true } }, crossCheckReasons: { f1: 'lowSupport' } };
   const request = { carrier: 'progressive', fields: { f1: { label: 'Hazmat?', options: { o0: 'Yes', o1: 'No' } } }, sources: { 'general.hazmat': { basis: 'tni_rule' } } };
   await withServer({ dataDir }, async ({ post }) => {
     const r = await (await post({ events: [
       ev({ type: 'ai_context', engine: 'luna', model: 'gpt-6-luna', policy: 'luna-evidence-v7', promptHash: '0123456789ab', request, refs: { f1: { q: '7Z', key: 'ref:Haz' } },
-        answer: { decisions: { f1: { option: 'o1' } } }, check: null, crossCheck: { f1: true }, error: null }),
+        answer: { decisions: { f1: { option: 'o1' } } }, check, crossCheck: { f1: false }, error: null }),
+      ev({ type: 'ai_context', check: null, crossCheck: { f1: true } }),
       ev({ type: 'ai_context', request: 'a string', answer: [1], refs: { x1: { q: '7Z' } }, truncated: 'yes', promptHash: 'nope', error: 'e'.repeat(201),
         engine: 'gemini', crossCheck: { f1: 'yes' } }),
       // Over 32 KB, under its own 96 KiB: kept.
@@ -216,11 +218,12 @@ test('keeps what a Luna review saw and answered, within its own size limit, drop
       // Over 96 KiB in UTF-8 bytes (under it in characters): refused.
       ev({ type: 'ai_context', request: { fields: { f1: { label: 'é'.repeat(50 * 1024) } } } }),
     ] })).json();
-    assert.equal(r.accepted, 3);
+    assert.equal(r.accepted, 4);
     assert.deepEqual(r.rejected.map((x) => x.error), ['event too large']);
   });
-  const [kept, odd, large] = stored(dataDir);
-  assert.deepEqual([kept.request, kept.refs, kept.answer, kept.check, kept.error, kept.promptHash, kept.engine, kept.crossCheck], [request, { f1: { q: '7Z', key: 'ref:Haz' } }, { decisions: { f1: { option: 'o1' } } }, null, null, '0123456789ab', 'luna', { f1: true }]);
+  const [kept, legacy, odd, large] = stored(dataDir);
+  assert.deepEqual([legacy.check, legacy.crossCheck], [null, { f1: true }]);
+  assert.deepEqual([kept.request, kept.refs, kept.answer, kept.check, kept.error, kept.promptHash, kept.engine, kept.crossCheck], [request, { f1: { q: '7Z', key: 'ref:Haz' } }, { decisions: { f1: { option: 'o1' } } }, check, null, '0123456789ab', 'luna', { f1: false }]);
   assert.equal((kept.dropped ?? []).some((k) => ['request', 'refs', 'answer', 'check', 'error', 'promptHash', 'model', 'policy', 'engine', 'crossCheck'].includes(k)), false);
   assert.deepEqual(['request', 'answer', 'refs', 'truncated', 'promptHash', 'error', 'engine', 'crossCheck'].map((k) => [odd[k], odd.dropped.includes(k)]), Array(8).fill([undefined, true]));
   assert.equal(large.truncated, true);

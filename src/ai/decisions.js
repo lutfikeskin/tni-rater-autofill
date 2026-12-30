@@ -1258,7 +1258,12 @@ export function parseDecisionsVerifyResponse(json, suggestions, built, { thresho
   const t = { ...DEFAULT_THRESHOLDS, ...thresholds };
   const targetIds = new Set((built?.targets ?? []).map((x) => x.id));
 
-  /** @type {Map<string, { passed: boolean, note: string | null }>} */
+  const notes = {
+    notesConflict: 'Verification flagged a possible conflict with intake notes.',
+    unsupportedClientFact: 'Verification flagged an unsupported client fact.',
+    lowSupport: 'Verification could not confirm support for this pick.',
+  };
+  /** @type {Map<string, keyof typeof notes | null>} */
   const verdicts = new Map();
   for (const id of targetIds) {
     const sup = readPredicate(answers, `${id}__supported`, errMsg);
@@ -1269,27 +1274,21 @@ export function parseDecisionsVerifyResponse(json, suggestions, built, { thresho
     const noConflict = conf.probability <= t.verifyMaxRiskProb;
     const noUnsupported = fact.probability <= t.verifyMaxRiskProb;
 
-    const passed = supportedOk && noConflict && noUnsupported;
-    const note = !noConflict
-      ? 'Verification flagged a possible conflict with intake notes.'
-      : !noUnsupported
-        ? 'Verification flagged an unsupported client fact.'
-        : !supportedOk
-          ? 'Verification could not confirm support for this pick.'
-          : null;
-    verdicts.set(id, { passed, note });
+    // Keep the first failed gate in the same order as the agent-facing note.
+    verdicts.set(id, !noConflict ? 'notesConflict' : !noUnsupported ? 'unsupportedClientFact' : !supportedOk ? 'lowSupport' : null);
   }
 
   return (suggestions ?? []).map((x) => {
     if (!x || !targetIds.has(x.id)) return x;
     const verdict = verdicts.get(x.id);
-    if (verdict?.passed) return { ...x, crossModelVerified: true };
+    if (verdict === null) return { ...x, crossModelVerified: true };
     return {
       ...x,
       autoOk: false,
       verified: false,
       crossModelVerified: false,
-      crossModelNote: verdict?.note ?? 'Verification did not confirm this pick.',
+      crossModelReason: verdict,
+      crossModelNote: verdict ? notes[verdict] : 'Verification did not confirm this pick.',
     };
   });
 }
