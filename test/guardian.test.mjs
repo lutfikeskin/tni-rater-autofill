@@ -15,7 +15,8 @@ import {
 } from '../src/ai/guardian.js';
 import { auditQuote as providerAuditQuote } from '../src/ai/providers.js';
 import { DECISIONS_MODEL } from '../src/ai/decisions.js';
-import { AssistError } from '../src/ai/common.js';
+import { AssistError, assistContextKey } from '../src/ai/common.js';
+import { runQuoteAudit } from '../sidepanel/panel/guardian.js';
 
 const sampleRecord = {
   applicant: { name: 'Midwest Hauling LLC', owner1: 'John Smith', yearsInBusiness: 5 },
@@ -35,7 +36,7 @@ const enteredAnswers = [
 
 /**
  * Build a complete OpenAI Decisions API response for a Guardian request.
- * @param {ReturnType<typeof buildGuardianRequest>} built
+ * @param {Pick<ReturnType<typeof buildGuardianRequest>, 'body'>} built
  * @param {{ overrides?: Record<string, number>, score?: number, scoreConf?: number, model?: string }} [opts]
  */
 function makeGuardianResponse(built, { overrides = {}, score = 0.2, scoreConf = 0.94, model = DECISIONS_MODEL } = {}) {
@@ -251,4 +252,82 @@ test('buildGuardianRequest scopes driver-exclusion and coverage checks to releva
   assert.equal(emptyRes.clean, true);
   assert.equal(emptyRes.checked, 0);
   assert.equal(emptyRes.modelCalls, 0);
+});
+
+function trailerAudit() {
+  const cache = new Map();
+  const dismissedCodes = new Set();
+  const questions = [];
+  const events = [];
+  const cards = [];
+  const record = { trailers: [{ ownership: 'Owned' }, { ownership: 'Owned' }] };
+  async function fill({ brakes = 'No', lease = 'No', trailer = 0, lienholder = '', frame = null } = {}) {
+    const active = { trailers: trailer };
+    return runQuoteAudit({
+      record, cache, dismissedCodes, contextKey: assistContextKey(record, active, 'progressive'),
+      context: { carrier: 'progressive', page: 'AddTrailer', active },
+      cfg: { on: true, decisionsReady: true },
+      frames: [frame ?? { filled: [
+        { key: 'ref:RiskInput.OwnLeaseIndicator', label: 'Is there a loan/lease on this trailer?', now: lease },
+        { key: 'ref:RiskInput.Lienholder', label: 'Lienholder', now: lienholder },
+        { key: 'ref:RiskInput.CompCollIndicator', label: 'Comprehensive or Collision coverage', now: 'Yes' },
+      ] }],
+      snapshots: [{ result: [null, [{ key: 'ref:RiskInput.AntiLockBrakes', label: 'Anti-lock brakes', current: brakes }]] }],
+      agentChanged: key => key === 'ref:RiskInput.AntiLockBrakes',
+      auditQuote: (r, answers, context, cfg, opts) => auditQuote(r, answers, context, cfg, {
+        ...opts,
+        call: async ({ body }) => {
+          questions.push(body.questions.map(q => q.name));
+          return makeGuardianResponse({ body }, { overrides: { contradiction_ownership: 0.97 } });
+        },
+      }),
+      onLog: event => events.push(event),
+      onCard: card => cards.push(card),
+      onDismiss: () => {},
+    });
+  }
+  return { fill, questions, events, cards };
+}
+
+test('AddTrailer safety edits do not repeat the ownership warning or skip other checks', async () => {
+  const { fill, questions, events, cards } = trailerAudit();
+  await fill();
+  await fill({ brakes: 'Yes' });
+  assert.equal(questions.length, 2);
+  assert.deepEqual(questions[1], questions[0].filter(name => name !== 'contradiction_ownership'));
+  assert.deepEqual(events.map(e => e.codes), [['guardian.contradiction.ownership'], []]);
+  assert.equal(cards.length, 1);
+});
+
+test('changed ownership, new evidence and another trailer each warn even after dismissal', async () => {
+  const { fill, cards } = trailerAudit();
+  await fill();
+  cards[0].actions[0].onClick();
+  await fill();
+  assert.equal(cards.length, 1);
+  await fill({ lease: 'Yes - Lease' });
+  await fill({ lease: 'Yes - Lease', lienholder: 'Example Finance' });
+  await fill({ trailer: 1 });
+  assert.equal(cards.length, 4);
+});
+
+test('AddTrailer keeps ownership dismissed when loan/lease moves from filled to kept behind Year', async () => {
+  const { fill, questions, cards } = trailerAudit();
+  const loan = { key: 'ref:RiskInput.OwnLeaseIndicator', label: 'Is there a loan/lease on this trailer?', now: 'No' };
+  const year = { key: 'ref:RiskInput.Year', label: 'Year', now: '2025' };
+  await fill({ frame: { filled: [loan], kept: [year] } });
+  cards[0].actions[0].onClick();
+  await fill({ brakes: 'Yes', frame: { kept: [year, loan] } });
+  assert.equal(questions.filter(names => names.includes('contradiction_ownership')).length, 1);
+  assert.equal(cards.length, 1);
+});
+
+test('AddTrailer preserves order when a field can move across the Guardian cap', async () => {
+  const { fill, cards } = trailerAudit();
+  const loan = { key: 'ref:RiskInput.OwnLeaseIndicator', label: 'Loan/lease', now: 'No' };
+  const fields = Array.from({ length: MAX_GUARDIAN_FIELDS }, (_, i) => ({ key: 'k' + i, label: 'Feature ' + i, now: 'Yes' }));
+  await fill({ frame: { kept: [...fields, loan] } });
+  cards[0].actions[0].onClick();
+  await fill({ frame: { kept: [loan, ...fields] } });
+  assert.equal(cards.length, 2);
 });
