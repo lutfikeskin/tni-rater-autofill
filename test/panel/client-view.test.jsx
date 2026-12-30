@@ -86,6 +86,21 @@ test('the header: client name in the top-bar disclosure, context-line meta hidde
   expect(calls.slice(1)).toEqual(['pdf', 'replace', 'newQuote', 'clear']);
 });
 
+test('the loaded header shows Reading PDF and names the disabled Change file button during replacement', () => {
+  const { container, getByRole } = render(<ClientHead act={acts([])} />);
+  act(() => { state.client = { name: 'Acme', pdf: true }; state.loadingPdf = true; });
+  const note = $(container, '#client-note');
+  expect([note.hidden, note.textContent]).toEqual([false, 'Reading PDF…']);
+  expect(getByRole('button', { name: 'Reading PDF' }).id).toBe('replace');
+  act(() => { getByRole('toolbar').focus(); state.loadingPdf = false; });
+  expect(document.activeElement.id).toBe('replace');
+  expect(note.hidden).toBe(true);
+  expect(getByRole('button', { name: 'Change file' }).id).toBe('replace');
+  act(() => { state.loadingPdf = true; });
+  act(() => { $(container, '#client-card').focus(); state.loadingPdf = false; });
+  expect(document.activeElement.id).toBe('client-card');
+});
+
 test('the PDF button only with the PDF kept; New quote off while answers go in; empty meta stays hidden', () => {
   const { container } = render(<ClientHead act={acts([])} />);
   act(() => { state.client = { name: 'Acme', title: '', meta: '', pdf: false, ask: null }; });

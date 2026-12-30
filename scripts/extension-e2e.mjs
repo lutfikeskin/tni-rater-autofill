@@ -354,6 +354,17 @@ for (const [width, id] of [[320, 'replace'], [340, 'new-quote'], [400, 'clear-cl
 }
 console.log('Header icons and focus return: 320, 340, 400px');
 if (!DEFAULTS) {
+  await panel.click('#replace');
+  await panel.locator('#file-confirm-no:focus').waitFor();
+  const picker = panel.waitForEvent('filechooser');
+  await panel.click('#file-confirm-yes');
+  await (await picker).setFiles('test/fixtures/sample-intake.pdf');
+  await panel.locator('#client-note').filter({ hasText: 'Same intake' }).waitFor();
+  await panel.locator('#replace:enabled').waitFor();
+  const afterReplace = await panel.evaluate(() => document.activeElement.id || document.activeElement.tagName);
+  console.log('Change file focus after reload:', afterReplace);
+  if (afterReplace !== 'replace') throw new Error('Expected Change file focus after reload, got ' + afterReplace);
+
   await panel.click('#new-quote');
   await panel.locator('#file-confirm-no:focus').waitFor();
   await panel.keyboard.press('Tab');

@@ -74,7 +74,11 @@ function ClientHead({ act }) {
   const detailsOpen = useStore(panelStore, (s) => !!s.detailsOpen);
   const loadingPdf = useStore(panelStore, (s) => !!s.loadingPdf);
   const newQuoteOff = useStore(panelStore, (s) => !!s.newQuoteOff);
-  const note = useStore(panelStore, (s) => s.clientNote);
+  const note = useStore(panelStore, (s) => s.loadingPdf ? 'Reading PDF…' : s.clientNote);
+  const tools = useRef(null);
+  useLayoutEffect(() => {
+    if (!loadingPdf && document.activeElement === tools.current) document.getElementById('replace')?.focus();
+  }, [loadingPdf]);
   const ask = client?.ask;
   const askFrom = useStore(panelStore, (s) => s.fileConfirmFrom);
   const popover = usePopover(!!ask, askFrom, act.cancel);
@@ -110,10 +114,10 @@ function ClientHead({ act }) {
           <button type="button" id="open-pdf" className="icon-btn" aria-label="Intake PDF" title="Show the intake PDF" hidden={!client?.pdf} onClick={() => act.pdf()}>
             <span className="pdf-icon" aria-hidden="true">PDF</span>
           </button>
-          <div className="file-tools" role="toolbar" aria-label="File actions"
+          <div className="file-tools" ref={tools} tabIndex={-1} role="toolbar" aria-label="File actions"
             onFocus={(e) => setToolStop(e.target.id)}
             onKeyDown={(e) => handleRovingKey(e, e.currentTarget, 'button', { onMove: (el) => setToolStop(el.id) })}>
-            <button type="button" id="replace" className="icon-btn" aria-label="Change file" title="Change file: load another intake PDF"
+            <button type="button" id="replace" className="icon-btn" aria-label={loadingPdf ? 'Reading PDF' : 'Change file'} title={loadingPdf ? 'Reading PDF…' : 'Change file: load another intake PDF'}
               tabIndex={activeTool === 'replace' ? 0 : -1} disabled={loadingPdf} onClick={() => act.replace()}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6m-8 10v-8m-3.5 3.5L12 10l3.5 3.5" /></svg>
             </button>

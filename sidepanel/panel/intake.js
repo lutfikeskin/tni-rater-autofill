@@ -41,6 +41,9 @@ async function loadChosenFile(file, options = {}) {
     choose.disabled = loading;
     choose.textContent = loading ? 'Reading PDF…' : label;
   };
+  // Keep focus in the toolbar while its buttons are disabled. ClientHead returns it on re-enable.
+  const replace = $('replace');
+  if (replace && document.activeElement === replace) replace.closest('[role="toolbar"]')?.focus();
   busy(true);
   try {
     await loadFile(file, options);
