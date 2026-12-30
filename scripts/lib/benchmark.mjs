@@ -21,6 +21,7 @@
 // replayed with those defaults, so their answers compare as the fill gave them (source agent-default),
 // never as a rule that now differs.
 
+import { moneyTokens } from '../../src/kit/locator.js';
 import { normalizeIntake } from '../../src/normalize.js';
 import { buildPlan } from '../../src/plan.js';
 import { GENERIC_RULES } from '../../src/rules.js';
@@ -36,19 +37,6 @@ import { replayer } from './agent-defaults.mjs';
 const CHOICE = new Set(['select', 'radio', 'checkbox', 'combo']);
 // pagekit's normalisation for option text.
 const squash = (s) => String(s ?? '').toLowerCase().replace(/['’*]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-
-// pagekit's moneyTokens: "$1M CSL" -> [1000000], "$100k with a $1,000 Deductible" -> [100000, 1000].
-function moneyTokens(s) {
-  const out = [];
-  for (const m of String(s).matchAll(/\$?\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(k|m|mm|million|thousand)?\b/gi)) {
-    let n = parseFloat(m[1].replace(/,/g, ''));
-    const unit = (m[2] ?? '').toLowerCase();
-    if (unit === 'k' || unit === 'thousand') n *= 1e3;
-    else if (unit) n *= 1e6;
-    out.push(Math.round(n));
-  }
-  return out;
-}
 
 // Whether today's step would pick the option the quote ended on. `options`: the question's options in
 // the quote's layout, when it recorded them.
