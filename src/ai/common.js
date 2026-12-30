@@ -3,6 +3,7 @@
 import { rulebookFor } from './tni-rules.js';
 import { rulebookRewriteFor } from '../agent-defaults/index.js';
 import { noPriorInsurance, priorPolicyExpired } from '../util.js';
+import { registrationDigits } from '../shared/parse.js';
 import { redactionTerms } from '../plan.js';
 import { redactor } from '../usage.js';
 import { agentsAlone, resolutionOf } from '../resolution.js';
@@ -274,7 +275,7 @@ export function scopedIntake(record, active, rows = {}) {
   return out;
 }
 
-// A copy of an intake value as Luna may see it: identifiers dropped (DOT and MC as present or not),
+// A copy of an intake value as Luna may see it: identifiers dropped (DOT and MC as Yes, No or unknown),
 // client terms redacted.
 function cleaner(record) {
   const privateKey = /^(vin|licenseNumber|licensePlate|fein|ssn|socialSecurity|phone|email|policyNumber|accountNumber|routingNumber|password)$/i;
@@ -283,8 +284,11 @@ function cleaner(record) {
     if (Array.isArray(obj)) return obj.map(clean);
     if (typeof obj === 'string') return redact(obj);
     if (!obj || typeof obj !== 'object') return obj;
-    return Object.fromEntries(Object.entries(obj).filter(([k]) => !privateKey.test(k)).map(([k, v]) =>
-      ['dot', 'mc'].includes(k) ? [`has${k.toUpperCase()}`, !!v] : [k, clean(v)]));
+    return Object.fromEntries(Object.entries(obj).filter(([k]) => !privateKey.test(k)).map(([k, v]) => {
+      if (k !== 'dot' && k !== 'mc') return [k, clean(v)];
+      const none = k === 'dot' ? obj.noDot : obj.noMc;
+      return [`has${k.toUpperCase()}`, registrationDigits(v) ? true : !v && none === true ? false : null];
+    }));
   };
   return clean;
 }

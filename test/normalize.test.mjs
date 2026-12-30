@@ -2725,3 +2725,51 @@ test('checkHolds: a check about a field\'s value follows the value the agent put
   // Review of #509: the garaging address's checks are about the whole address, not the one box.
   for (const code of ['address.missing', 'address.no-zip', 'address.no-city']) assert.equal(checkHolds(code, '07001', year), undefined, code);
 });
+
+for (const carrier of [progressive, geico, amwins]) {
+  test(`W53-18: ${carrier.id} holds invalid USDOT and status until corrected`, () => {
+    for (const bad of ['N/', '123456789', '12x34']) {
+      const intake = loaded({ dot_number: bad, mc_number: '', mc_dot_60days: 'Yes' });
+      assert.equal(intake.record.applicant.dot, bad);
+      assert.ok(openOn(intake, 'id.invalid', 'applicant.dot'));
+      const steps = () => buildPlan(intake.record, carrier);
+      const status = (plan) => plan.find(s => s.name === 'Has a USDOT number' || s.selector === '#hasDotNumber');
+      const numbers = (plan) => plan.filter(s => s.path === 'applicant.dot' || s.selector === '#dotNumber');
+      const plan = steps();
+      assert.ok(!plan.some(s => s.baseAction === 'verifyDot'));
+      for (const s of plan.filter(s => ['21E', '20F', '22F', '277'].includes(s.q) || s.field === 'GiveExtendUsDotVerifyBusinessAddress')) assert.ok(s.ignore);
+      assert.equal(numbers(plan).length, carrier === geico ? 3 : carrier === amwins ? 2 : 1);
+      for (const s of [status(plan), ...numbers(plan), ...plan.filter(s => s.selector === '#noNumber')]) {
+        assert.equal(s.value, null, s.name);
+        assert.equal(s.manualOnly, true, s.name);
+        assert.match(s.note, /USDOT/);
+      }
+      correct(intake, 'applicant.dot', 'USDOT 01234567');
+      assert.ok(!openOn(intake, 'id.invalid', 'applicant.dot'));
+      const fixed = steps();
+      if (carrier === progressive) assert.ok(fixed.some(s => s.baseAction === 'verifyDot'));
+      assert.equal(status(fixed).value, carrier === progressive ? 'Yes - the customer has a USDOT number' : carrier === geico ? 'Yes' : true);
+      for (const s of numbers(fixed)) assert.equal(s.value, '01234567');
+    }
+  });
+}
+
+test('W53-18: AmWINS holds invalid MC and NONE independently of a blank DOT', () => {
+  const intake = loaded({ dot_number: '', mc_number: '123456789', mc_dot_60days: '' });
+  assert.ok(openOn(intake, 'id.invalid', 'applicant.mc'));
+  const answers = () => ['#hasMcNumber', '#mcNumber', '#noNumber'].map(sel => buildPlan(intake.record, amwins).find(s => s.selector === sel).value);
+  assert.deepEqual(answers(), [null, null, null]);
+  correct(intake, 'applicant.mc', '123456');
+  assert.deepEqual(answers(), [true, '123456', false]);
+});
+
+test('W53-18: NTL still omits USDOT even with a bad read and keeps a valid MC', () => {
+  const { record } = loaded({ auto_liability: 'Non-Trucking', dot_number: 'N/', mc_number: '123456' });
+  for (const carrier of [progressive, geico]) {
+    const status = buildPlan(record, carrier).find(s => s.name === 'Has a USDOT number');
+    assert.match(status.value, /^No/);
+    assert.equal(status.source, 'standard');
+  }
+  const plan = buildPlan(record, amwins);
+  assert.deepEqual(['#hasDotNumber', '#hasMcNumber', '#mcNumber', '#noNumber'].map(sel => plan.find(s => s.selector === sel).value), [false, true, '123456', false]);
+});

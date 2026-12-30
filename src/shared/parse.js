@@ -11,6 +11,13 @@
 
 import { STATES } from '../states.js';
 
+// Preserve leading zeroes. A label and separators may accompany the number, but do not
+// salvage digits from arbitrary text. Intake, panel corrections and fill plans must agree.
+export function registrationDigits(value) {
+  const digits = String(value ?? '').trim().replace(/^(?:us\s*dot|dot|mc|mx)/i, '').replace(/[\s#.:,-]/g, '');
+  return /^\d{1,8}$/.test(digits) ? digits : null;
+}
+
 const BLANK = /^(n\/?a|none|null|nil|unknown|-+|\.+|select\*?)$/i;
 
 export function clean(v) {

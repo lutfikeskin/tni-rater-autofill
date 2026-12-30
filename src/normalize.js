@@ -9,7 +9,7 @@ import { stateCode } from './quote-state.js';
 import { otherNotes, noPriorInsurance, noProofOfPrior, currentNoPopAuto, companyName, quotedCarriersOf, priorInsuranceAssumed, priorPolicyExpired, priorPolicyExpiredBy, priorPolicyNotAuto } from './util.js';
 import { set } from './shared/record-paths.js';
 import { ownerRow, ownerRowNameDiffers } from './answers/owner.js';
-import { clean, cleanMultiline, parseLicense, plainLicense, splitName, toDate, toInt, toMoney, toPhone, toYear, toYears, vinProblem, yesNo } from './shared/parse.js';
+import { clean, cleanMultiline, parseLicense, plainLicense, registrationDigits, splitName, toDate, toInt, toMoney, toPhone, toYear, toYears, vinProblem, yesNo } from './shared/parse.js';
 import { readGaraging } from './shared/address.js';
 
 /** @import { IntakeResult } from '../types.js' */
@@ -825,14 +825,13 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
   // The USDOT and MC boxes: "None" and "N/A" (any case, with or without a dot or slash: n/a, NA,
   // N.A.) are an explicit No too, exactly like "no" (TNI, 2026-10-26: answer to PR question, R14).
   // `txt` reads "N/A", "NA" and "None" as blank, so the box is read as written. A cut-off "N/" is
-  // not one of them (W44-08, not decided): it stays a malformed number, as before.
+  // not one of them: it stays visible for correction (TNI, 2026-12-31, W53-18).
   const saysNoNumber = (k) => numberBoxSaysNo(raw[k]);
-  // Numbers that should be digits only: note when stray characters were dropped.
-  const idNumber = (k, path, label, pattern) => {
+  const idNumber = (k, path) => {
     const s = txt(k);
     if (s == null || saysNoNumber(k)) return null;
-    const digits = s.replace(/^(us\s*dot|dot|mc|mx)\b/i, '').replace(/\D/g, '');
-    if (!pattern.test(digits)) { check('id.invalid', path, `"${s}" isn't a valid number.`); return s; }
+    const digits = registrationDigits(s);
+    if (!digits) { check('id.invalid', path, `"${s}" isn't a valid number.`); return s; }
     return digits;
   };
 
@@ -851,8 +850,8 @@ export function normalizeIntake(raw, { today = new Date() } = {}) {
     product: 'commercial-auto',
     applicant: {
       name: companyName(companyAsWritten),
-      dot: idNumber('dot_number', 'applicant.dot', 'USDOT #', /^\d{1,8}$/),
-      mc: idNumber('mc_number', 'applicant.mc', 'MC #', /^\d{1,8}$/),
+      dot: idNumber('dot_number', 'applicant.dot'),
+      mc: idNumber('mc_number', 'applicant.mc'),
       // The USDOT or MC box says No (or None, N/A: R14): true; null for a blank box or a number
       // (unanswered is not No).
       noDot: saysNoNumber('dot_number') || null,
@@ -1451,8 +1450,7 @@ const BOX_CHECKS = [
   { match: /^applicant\.(dot|mc)$/, codes: ['id.invalid'], at: (m) => `applicant.${m[1]}`, run: (r, m) => {
     const v = r.applicant?.[m[1]];
     if (v == null || numberBoxSaysNo(v)) return [];
-    const digits = String(v).replace(/^(us\s*dot|dot|mc|mx)\b/i, '').replace(/\D/g, '');
-    return /^\d{1,8}$/.test(digits) ? [] : [chk('id.invalid', `applicant.${m[1]}`, `"${v}" isn't a valid number.`)];
+    return registrationDigits(v) ? [] : [chk('id.invalid', `applicant.${m[1]}`, `"${v}" isn't a valid number.`)];
   } },
   // (The form's "NEW" read as 0 years is the intake's: its note is retired by the agent's years.)
   { match: /^applicant\.yearsExperience$/, codes: ['years-experience.invalid', 'years-experience.new'], run: (r) => {

@@ -40,6 +40,7 @@ import { filingsIntent } from '../answers/filings.js';
 import { EXPEDITER, FREIGHT_HAULER, isExpediter, isFreightHauler, isGeneralFreightHauler } from '../answers/classes.js';
 import { STANDARDS, usd, usdK } from '../standards.js';
 import { garagingIs } from '../answers/state.js';
+import { registrationDigits } from '../shared/parse.js';
 import { streetLine, streetParts, zipValue } from '../shared/address.js';
 import { recentModel, vehicleValueNote, vehicleFinancing, vehicleFinancingNote, trailerFinancing, trailerFinancingNote } from '../answers/vehicles.js';
 import { incidentRowNote } from '../answers/claims.js';
@@ -109,7 +110,7 @@ const insuredWithProgressiveNote = (r) => (untypedProgressive(r)
 // next to "Enter a different …". Agents pick the registered one. Without a USDOT number there is
 // no such choice: the manual boxes are the only option and get the intake's values (below and
 // in the reviewed address rules).
-const registered = (prefer) => ({ kind: 'pick-not', source: 'standard', tni: 'progressive.registered-name', value: () => ({ not: '^enter a different', prefer }), ignore: (r) => !r.applicant.dot });
+const registered = (prefer) => ({ kind: 'pick-not', source: 'standard', tni: 'progressive.registered-name', value: () => ({ not: '^enter a different', prefer }), ignore: (r) => !registrationDigits(r.applicant.dot) });
 const businessNames = (r) => [companyName(r.applicant.name) || r.applicant.owner1].filter(Boolean);
 // A vehicle or trailer ZIP with none on the intake: Progressive's own value is left as it is,
 // and only a field still empty when the fill ends is the agent's.
@@ -646,7 +647,7 @@ export const progressive = {
     // Never on an NTL quote, whose USDOT number isn't entered (TNI, 2026-10-26, W44-28), nor while the
     // USDOT number is the agent's: NTL with primary auto liability, or NTL not answered yet (TNI,
     // 2026-10-26: answers to PR questions).
-    { id: 'verifyDot', page: 'BusinessOwnerInfo', text: '^verify( us)?( ?dot)?( number)?$', after: ['applicant.dot'], immediate: true, verify: 'revealed', shownBy: { any: ['progressive.q20F', 'progressive.q21E', 'progressive.q22F', 'progressive.q277'] }, when: (r) => !ntlNoDotFilings(r) && !ntlDotFilingsHold(r) },
+    { id: 'verifyDot', page: 'BusinessOwnerInfo', text: '^verify( us)?( ?dot)?( number)?$', after: ['applicant.dot'], immediate: true, verify: 'revealed', shownBy: { any: ['progressive.q20F', 'progressive.q21E', 'progressive.q22F', 'progressive.q277'] }, when: (r) => !ntlNoDotFilings(r) && !ntlDotFilingsHold(r) && (!r.applicant.dot || !!registrationDigits(r.applicant.dot)) },
     // More about the business: Verify Address once Primary Business Address (q58) has Progressive's
     // offered address (TNI, 2026-10-28; the agent clicked it in both live runs). Never with "Enter a
     // different address" chosen (its boxes may be empty), and done once the page says the address
@@ -894,7 +895,7 @@ export const progressive = {
       { concept: 'business.usdot', q: '1F3', field: 'USDOTInput.NumberCollection', ask: 'USDOT Number associated with the customer\'s business:', path: 'applicant.dot', ignore: (r) => !dotOnQuote(r), note: holdOr() },
       // Shown when Verify USDOT finds no record for the number (a brand-new USDOT). TNI's standard
       // Yes (2026-10-19, after a live run): a number the lookup doesn't know yet is a new one.
-      { concept: 'business.usdot-new', q: '21E', tni: 'progressive.usdot-60-days', source: 'standard', field: 'USDOTInput.SixtyDayQuestion', ask: 'Did the customer obtain their USDOT Number within the last 60 days?', name: 'USDOT obtained within the last 60 days (standard: Yes)', kind: 'bool', ignore: (r) => !r.applicant.dot, value: () => true },
+      { concept: 'business.usdot-new', q: '21E', tni: 'progressive.usdot-60-days', source: 'standard', field: 'USDOTInput.SixtyDayQuestion', ask: 'Did the customer obtain their USDOT Number within the last 60 days?', name: 'USDOT obtained within the last 60 days (standard: Yes)', kind: 'bool', ignore: (r) => !registrationDigits(r.applicant.dot), value: () => true },
       // Asked only after Verify USDOT finds the intake's number. TNI's standard Yes (2026-10-20, after
       // a live run: "This should be always yes, because this question appears only after we insert
       // the DOT number and verify it"; it was the agent's from 2026-10-09). The identity check stays
@@ -902,7 +903,7 @@ export const progressive = {
       // and the Business Name choice to the agent, also when it shows only after the Yes. With no
       // business or owner name on the intake there is nothing to check: the agent's to attest.
       // Progressive never pre-selects it, so an answer already there is a person's (`keepChoice`).
-      { concept: 'business.usdot-record', q: '20F', tni: 'progressive.usdot-belongs', source: (r) => (businessNames(r).length ? 'standard' : 'attestation'), ask: 'Does this USDOT Number belong to the customer\'s business?', name: 'USDOT number belongs to the business (standard: Yes)', kind: 'bool', ignore: (r) => !r.applicant.dot, businessNames, keepChoice: true,
+      { concept: 'business.usdot-record', q: '20F', tni: 'progressive.usdot-belongs', source: (r) => (businessNames(r).length ? 'standard' : 'attestation'), ask: 'Does this USDOT Number belong to the customer\'s business?', name: 'USDOT number belongs to the business (standard: Yes)', kind: 'bool', ignore: (r) => !registrationDigits(r.applicant.dot), businessNames, keepChoice: true,
         value: () => true,
         note: (r) => (businessNames(r).length ? null : 'The intake has no business or owner name to check the USDOT record against: answer it yourself.') },
       { concept: 'business.usdot-record', q: '22F', ask: 'Business Name', registeredName: true, name: 'Business name (USDOT record)', ...registered(), businessNames },

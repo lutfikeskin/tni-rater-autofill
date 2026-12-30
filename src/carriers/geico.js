@@ -57,7 +57,7 @@ import { militaryCourse } from '../answers/courses.js';
 import { filingsIntent } from '../answers/filings.js';
 import { phoneNote } from '../answers/contact.js';
 import { isLongHaul, parseRadius, cdlStandard, cdlAnswer, ntlNoDotFilings, ntlUndecided, ntlDotFilingsHold, ntlHeld as held, ntlHoldOr as holdOr, insurerTenure, tenureBand } from '../normalize.js';
-import { vinUnreadable } from '../shared/parse.js';
+import { registrationDigits, vinUnreadable } from '../shared/parse.js';
 import { streetLine, streetMatchTokens, streetParts, unitParts, zip5, zipNote } from '../shared/address.js';
 import { otherNotes, noPriorInsurance, noProofOfPrior, currentNoPopAuto, priorExpirationCurrent, priorPolicyExpired, companyName, companyStructure, companyStructureWarn, companyStructureNote, sameCarrier, priorPolicyCurrent, untypedCarrierPolicy, priorInsuranceAssumed, noCargoDeductible, CARGO_DEDUCTIBLE_NOTE, haulsGeneralFreight, haulsCarParts, carPartsMixed, carPartsMixedNote, CARS } from '../util.js';
 import { glRequested, glAnswer, GL_OIL_GAS, interchangeRequested, interchangeUnrequested, INTERCHANGE_TRAILERS, interchangeLimitPick, interchangeLimitNote, interchangeLimitRaised,
@@ -156,7 +156,6 @@ const noDotOnQuote = (r) => !r.applicant.dot || ntlNoDotFilings(r);
 const dotStatusNote = (r) => (dotStatus(r) ? null
   : r.applicant.mc ? 'The intake has an MC number but no USDOT number: answer it yourself.'
     : 'The intake has no USDOT number and doesn\'t say whether one is coming: answer it yourself.');
-const dotNumberNote = (r) => (!noDotOnQuote(r) && !/^\d+$/.test(r.applicant.dot) ? 'The intake\'s USDOT number isn\'t digits only: enter it yourself.' : null);
 
 // "Does the customer's business have a current GEICO commercial auto policy?" from the intake's
 // current-insurance row. No for no prior insurance, a personal auto policy, or a commercial auto
@@ -1245,13 +1244,13 @@ export const geico = {
     // 2026-10-21, W43-28: 4 of 5 quotes opened with another ZIP, kept and flagged, and the agent
     // typed it); one the agent typed or marked done is theirs (the fill's skip), never replaced.
     { concept: 'business.address', notPages: GATEWAY_OFF, selector: '#start-quote-zip', name: 'Start quote: ZIP (the garaging ZIP)', path: 'garaging.zip', source: 'derived', value: zip5, note: zipNote, replace: true },
-    { concept: 'business.usdot', notPages: GATEWAY_OFF, selector: '#dashboard-usdot', name: 'Start quote: USDOT number', path: 'applicant.dot', ignore: noDotOnQuote, note: holdOr(dotNumberNote) },
+    { concept: 'business.usdot', notPages: GATEWAY_OFF, selector: '#dashboard-usdot', name: 'Start quote: USDOT number', path: 'applicant.dot', ignore: noDotOnQuote, note: holdOr() },
     // The Search Products window (TNI, FL live run 3, 2026-10-21: "after Search Products you should
     // select commercial auto"): Commercial Auto/Trucking ticked, and no other product; its own USDOT
     // box takes the intake's number.
     { concept: 'quote.product', notPages: GATEWAY_OFF, selector: `${PRODUCT}#commercial, ${PRODUCT}[value="commercial"]`, name: 'Start quote: Commercial Auto/Trucking (TNI: ticked)', q: 'gatewayCommercial', tni: 'geico.product',
       kind: 'bool', source: 'standard', value: () => true },
-    { concept: 'business.usdot', notPages: GATEWAY_OFF, selector: '#start-quote-usdot', name: 'Start quote: USDOT number (Search Products)', path: 'applicant.dot', ignore: noDotOnQuote, note: holdOr(dotNumberNote) },
+    { concept: 'business.usdot', notPages: GATEWAY_OFF, selector: '#start-quote-usdot', name: 'Start quote: USDOT number (Search Products)', path: 'applicant.dot', ignore: noDotOnQuote, note: holdOr() },
     // The gateway's own controls are never answered: the header search, the other products, the
     // alerts settings. One rule each, as a selector rule answers its first match only (the header
     // search took the one that named the products too, and they were left unfamiliar). The product
@@ -1270,7 +1269,7 @@ export const geico = {
       { concept: 'business.address', field: 'GiveInitialZipCode', ask: '5-Digit ZIP Code', path: 'garaging.zip', name: 'ZIP code (the garaging ZIP)', source: 'derived', value: zip5, note: zipNote },
       { concept: 'prior.same-carrier', tni: 'geico.current-geico-policy', field: 'GiveCurrentGeicoCommercialAutoPolicyYesNo', ask: 'Does the customer\'s business have a current GEICO commercial auto policy?', name: 'Current GEICO commercial auto policy',
         kind: 'bool', source: currentGeicoSource, clientFact: true, value: currentGeico, note: currentGeicoNote },
-      { concept: 'business.usdot', field: 'GiveDepartmentOfTransportationNumber', ask: 'What is the customer\'s USDOT number?', path: 'applicant.dot', ignore: noDotOnQuote, note: holdOr(dotNumberNote) },
+      { concept: 'business.usdot', field: 'GiveDepartmentOfTransportationNumber', ask: 'What is the customer\'s USDOT number?', path: 'applicant.dot', ignore: noDotOnQuote, note: holdOr() },
       // The business description lists 1,599 kinds of business (too many for the AI assistant), the
       // more detailed one 26. An expediter or a general freight hauler is For Hire Trucking, then
       // Other For-Hire Trucking (TNI, 2026-10-21: forHire). Any other class is the agent's pick,
@@ -1312,7 +1311,7 @@ export const geico = {
       // otherwise the agent checks it against the client (TNI, FL live run 5, 2026-10-21, W43-24).
       { concept: 'business.usdot-record', field: 'GiveExtendUsDotVerifyBusinessAddress', name: 'USDOT record is the client\'s business (Yes when it shows the intake\'s street and ZIP)', kind: 'bool',
         source: (r) => (streetMatchTokens(r) ? 'derived' : 'attestation'), value: (r) => (streetMatchTokens(r) ? true : null), labelHas: streetMatchTokens,
-        labelNote: RECORD_NOTE, note: (r) => (streetMatchTokens(r) ? null : RECORD_NOTE) },
+        ignore: (r) => !!r.applicant.dot && !registrationDigits(r.applicant.dot), labelNote: RECORD_NOTE, note: (r) => (streetMatchTokens(r) ? null : RECORD_NOTE) },
     ]),
 
     // --- Business & Owner Info -----------------------------------------------------------------

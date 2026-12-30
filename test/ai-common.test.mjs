@@ -18,8 +18,8 @@ import { RELEASED_TO_AGENTS, setAgentDefaultsOn, setActiveDefaults } from '../sr
 const record = {
   applicant: {
     name: 'Synthetic Hauler LLC',
-    dot: 'DOT-SYNTHETIC',
-    mc: 'MC-SYNTHETIC',
+    dot: '1234567',
+    mc: '123456',
     phone: '555-0100',
     fein: '99-0000000',
   },
@@ -278,4 +278,14 @@ test("choices naming the client's driver, owner or place go to Luna as placehold
     ['Garaging unit', 'Suite 200'], ['627041', 'Garaging ZIP', '62704-12']], 'a ZIP with its four more digits is the ZIP');
   assert.deepEqual(pseudonymizeChoices(items, null).held, [], 'no intake, nothing to match');
   assert.equal(pseudonymizeChoices(items, null).items.length, items.length);
+});
+
+test('W53-18: malformed registration is neither Yes nor No in Luna evidence', () => {
+  const bad = { ...record, applicant: { dot: 'N/', mc: '123456789' } };
+  const sources = Object.values(evidenceFor({ ...context, record: bad }).sources);
+  assert.ok(!sources.some(s => ['applicant.hasDOT', 'applicant.hasMC'].includes(s.path)));
+  assert.doesNotMatch(JSON.stringify(sources), /123456789/);
+  const facts = scopedIntake({ applicant: { dot: null, noDot: true, mc: null } }, {});
+  assert.equal(facts.applicant.hasDOT, false);
+  assert.equal(facts.applicant.hasMC, null);
 });

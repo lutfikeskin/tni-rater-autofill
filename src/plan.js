@@ -5,7 +5,7 @@
 import { GENERIC_RULES } from './rules.js';
 import { stepResolution } from './resolution.js';
 import { fieldInfo } from './schema.js';
-import { toDate, toMoney, toPhone, vinUnreadable } from './shared/parse.js';
+import { registrationDigits, toDate, toMoney, toPhone, vinUnreadable } from './shared/parse.js';
 import { get, listOf } from './shared/record-paths.js';
 
 /** @import { ActionStep, ActiveUnits, CarrierConfig, CarrierRule, ClientRecord, ClientValue, FieldStep, ListCondition, PlanOptions, PlanStep, StepOverlay } from '../types.js' */
@@ -236,6 +236,10 @@ const yearUnreadable = (path, v) => {
 // under own authority nor the blank standard stands in for it.
 const HELD_READS = /^(applicant\.(yearsExperience|yearEstablished)|drivers\[\d+\]\.cdlYear)$/;
 const heldBox = (record, read) => (read === 'applicant.yearsInBusiness' && get(record, read) == null ? 'applicant.yearEstablished' : read);
+// (TNI, 2026-12-31, W53-18) An invalid registration is unknown. Hold its number and
+// registration answers that actually read it, including AmWINS NONE. NTL's independent
+// No and unrelated filings standards don't depend on a valid registration.
+const registration = (path) => path === 'applicant.dot' ? 'USDOT' : path === 'applicant.mc' ? 'MC' : null;
 // A VIN, a text field, held the same way when it isn't one (W48-02: an 18-character VIN was typed
 // into Progressive's 17-character box and refused): the intake's vin.invalid check, its reason
 // quoted. Read as normalizeIntake reads it, so a valid VIN written with spaces or dashes fills.
@@ -247,6 +251,7 @@ const isOtherAutoLimit = (path, value) => path === 'coverage.autoLiabLimit' && O
 /** @param {any} kind  the schema kind of the field (fieldInfo) @param {any} value @param {string | null} path  the record path it was read from @returns {string | null} what the value should be, when it is not that */
 function unreadable(kind, value, path) {
   if (value === null || value === undefined || value === '') return null;
+  if (registration(path)) return registrationDigits(value) ? null : `a valid ${registration(path)} number`;
   if (isVin(path)) return vinUnreadable(value);
   if (isOtherAutoLimit(path, value)) return 'a liability limit';
   if (YEAR_BOX.test(path ?? '')) return yearUnreadable(path, value);
@@ -360,17 +365,21 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
     // The intake text a derived answer (or a standard) read from a number box that isn't a number
     // (HELD_READS): quoted, not the answer. Every path the rule read counts, a blank one too.
     let heldText = null;
+    let unreadablePath = rulePath;
     if (!unreadableAs && (source === 'derived' || standard) && rule.value && !note && !ignore && !verifyOnly) {
       for (const read of readsOf(rule.value, record, active, value, true)) {
         const box = heldBox(record, read);
         const v = get(record, box);
-        const as = HELD_READS.test(box) && typeof v === 'string' ? unreadable(fieldInfo(box).kind, v, box) : null;
-        if (as) { unreadableAs = as; heldText = v; break; }
+        const registrationRead = (rule.concept === 'business.usdot' || rule.concept === 'business.mc') && registration(box);
+        const as = (registrationRead || HELD_READS.test(box)) && typeof v === 'string' ? unreadable(fieldInfo(box).kind, v, box) : null;
+        if (as) { unreadableAs = as; unreadablePath = box; heldText = v; break; }
       }
     }
     // A standard for a blank box isn't the answer when the box holds text: the answer would be derived from it.
     if (heldText != null && standard) { source = 'derived'; standard = false; }
-    const unreadableNote = !unreadableAs ? null : heldText != null
+    const unreadableNote = !unreadableAs ? null : registration(unreadablePath)
+      ? `Correct the invalid ${registration(unreadablePath)} number in client details, then fill again.`
+      : heldText != null
       ? `${name}: the intake says "${heldText}", which isn't ${unreadableAs}. Answer it yourself.`
       : isVin(rulePath)
       ? `${name}: the intake's VIN "${value}" ${unreadableAs}, so it isn't typed. Correct it in client details, or type the right VIN yourself.`
@@ -378,6 +387,7 @@ function fieldSteps(rules, record, carrier, active, overlay, edited = null, onRu
         ? `${name}: the intake says "${value}", with no amount. Answer it yourself.`
         : `${name}: the intake says "${value}", which isn't ${unreadableAs}. Answer it yourself.`;
     if (unreadableAs) value = null;
+    else if (registration(rulePath) && value) value = registrationDigits(value);
     // A derived answer's evidence: the intake facts its rule read (the panel shows them on the PDF).
     const from = source === 'derived' && rule.value && value != null && value !== '' ? readsOf(rule.value, record, active, value) : null;
     // The agent's, never the AI's: a fact or attestation, or a client fact the intake didn't answer.
