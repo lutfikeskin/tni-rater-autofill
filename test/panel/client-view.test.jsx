@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { KNOWN_FIELDS, normalizeIntake } from '../../src/normalize.js';
+import { FIELDS } from '../../src/products/personal-auto/form.js';
+import { readPersonalAuto } from '../../src/products/personal-auto/read.js';
+import { clientHeader } from '../../sidepanel/panel/client-header.js';
 import { storeState } from '../../sidepanel/panel/state-store.js';
 import { ClientHead, mountClient } from '../../sidepanel/panel/client-view.jsx';
 
@@ -15,21 +19,50 @@ afterEach(cleanup);
 const $ = (container, sel) => container.querySelector(sel);
 const acts = (calls) => Object.fromEntries(['details', 'pdf', 'summary', 'replace', 'newQuote', 'clear', 'yes', 'cancel'].map((name) => [name, () => calls.push(name)]));
 
+test.each([
+  ['Commercial Auto', normalizeIntake, KNOWN_FIELDS, 'Austin, Texas 78701', 'TX'],
+  ['Personal Auto', readPersonalAuto, FIELDS, 'Miami, fl 33101', 'FL'],
+])('%s shows the current garaging state beside the name on a rater tab', (_, read, fields, place, code) => {
+  const raw = Object.fromEntries([...fields].map((key) => [key, '']));
+  const parsed = read({ ...raw, garaging_address: `1 Example St, ${place}` });
+  if ('error' in parsed) throw new Error(parsed.error);
+  const intake = { ...parsed, fileName: 'sample.pdf' };
+  intake.record.mailing = { state: 'NY' };
+  state.tab = { id: 1, carrier: { id: 'amwins' } };
+  const { container, getByRole } = render(<ClientHead act={acts([])} />);
+  const update = () => act(() => { state.client = clientHeader(intake); });
+  const badge = () => $(container, '#client-card #client-name + .client-state');
+  update();
+  expect(badge().textContent).toBe(code);
+  expect(getByRole('button', { name: `${state.client.name} ${code}` }).id).toBe('client-card');
+  expect($(container, '#client-meta').hidden).toBe(true);
+
+  for (const value of ['ZZ', 'Select a state', null]) {
+    intake.record.garaging.state = value;
+    update();
+    expect(badge()).toBeNull();
+  }
+  intake.record.garaging.state = ' California ';
+  update();
+  expect(badge().textContent).toBe('CA');
+  act(() => { state.client = null; });
+  expect(badge()).toBeNull();
+});
+
 test('the header: client name in the top-bar disclosure, context-line meta hidden when a rater is in front, and tools in order', () => {
   const calls = [];
   const { container } = render(<ClientHead act={acts(calls)} />);
-  act(() => { state.client = { name: 'Acme Hauling LLC', title: 'acme.pdf · 61 answers', meta: 'Maryland · 2 drivers · 1 vehicle', pdf: true, ask: null }; });
+  act(() => { state.client = { name: 'Acme Hauling LLC', title: 'acme.pdf · 61 answers', meta: '2 drivers · 1 vehicle', pdf: true, ask: null }; });
   const card = $(container, '#client-card');
   const meta = $(container, '#client-meta');
   expect([card.tagName, card.className, card.getAttribute('aria-controls'), card.getAttribute('aria-expanded')]).toEqual(['BUTTON', 'client-title', 'details-view', 'false']);
   expect(card.querySelector('#client-meta')).toBeNull();
   expect([card.textContent, $(container, '#client-name').title, meta.textContent, meta.hidden])
-    .toEqual(['Acme Hauling LLC', 'acme.pdf · 61 answers', 'Maryland · 2 drivers · 1 vehicle', false]);
+    .toEqual(['Acme Hauling LLC', 'acme.pdf · 61 answers', '2 drivers · 1 vehicle', false]);
   // With its counts, each is an icon and its number, its words for a screen reader.
-  act(() => { state.client = { ...state.client, counts: { state: 'Maryland', drivers: 2, vehicles: 1, trailers: 0 } }; });
+  act(() => { state.client = { ...state.client, counts: { drivers: 2, vehicles: 1, trailers: 0 } }; });
   expect([...meta.querySelectorAll('.meta-count')].map((c) => [c.querySelector('use').getAttribute('href'), c.querySelector('[aria-hidden="true"]:not(svg)').textContent, c.querySelector('.sr-only').textContent]))
     .toEqual([['#driver', '2', '2 drivers'], ['#truck', '1', '1 vehicle']]);
-  expect(meta.firstElementChild.textContent).toBe('Maryland');
   // When a rater tab is in front, #carrier-line takes the context line and #client-meta hides.
   act(() => { state.tab = { id: 1, carrier: { id: 'amwins', name: 'AmWINS' } }; });
   expect(meta.hidden).toBe(true);
