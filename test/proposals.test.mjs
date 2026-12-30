@@ -324,3 +324,43 @@ test('W53-17 ordinary coverage options, years and split counts survive screening
     for (const option of options) assert.ok(md.includes(`"${option}"`) && JSON.stringify(req.body).includes(option));
   }
 });
+
+const birthDate = '25/12/90';
+const entityName = 'First Auto Service';
+for (const [scenario, patch, privateText] of /** @type {[string, object, string][]} */ ([
+  ['hyphenated VIN step', { step: '9ZZZ-ZZZZ-0ZZ-000-001' }, '9ZZZ-ZZZZ-0ZZ-000-001'],
+  ['spaced VIN step', { step: '9ZZZ ZZZZ 0ZZ 000 001' }, '9ZZZ ZZZZ 0ZZ 000 001'],
+  ['person step', { step: 'Avery Sample' }, 'Avery Sample'],
+  ['business step', { step: entityName }, entityName],
+  ['named insured', { label: `Named Insured: ${entityName}` }, entityName],
+  ['company name', { label: `Company Name: ${entityName}` }, entityName],
+  ['birth date option', { label: 'Date of birth', options: [birthDate] }, birthDate],
+  ['birth date answer', { label: 'Date of birth', agentAnswers: [{ value: birthDate, count: 5, share: 1 }] }, birthDate],
+  ['split outside coverage', { label: 'Date of birth', options: ['25/50/25'] }, '25/50/25'],
+  ['date in coverage choices', { options: [birthDate] }, birthDate],
+])) {
+  test(`W53-17 context rejects ${scenario} from all proposal outputs`, () => {
+    const row = { ...coverage, ...patch };
+    const requests = [proposalRequest(row), decisionsProposalRequest(row)];
+    const md = proposalsMarkdown([row], null);
+    assert.deepEqual([md, ...requests.map((req) => JSON.stringify(req.body))].map((s) => s?.includes(privateText) ?? false), [false, false, false]);
+    assert.deepEqual(requests, [{ unsafe: true }, { unsafe: true }]);
+    assert.equal(md, proposalsMarkdown([], null));
+  });
+}
+
+// Progressive PA coverages.html offers the full-dollar caption for the 100/300/100 value.
+for (const limit of ['$100,000/$300,000/$100,000', '100/300/100', '25/50/25']) {
+  for (const place of ['option', 'answer']) {
+    test(`W53-17 context keeps liability ${limit} as an ${place}`, () => {
+      const row = { ...coverage, carrier: 'progressive-pa', step: 'Coverages', label: 'Liability',
+        ...(place === 'option' ? { options: [limit] } : { agentAnswers: [{ value: limit, count: 5, share: 1 }] }) };
+      const md = proposalsMarkdown([row], null);
+      assert.ok(md.includes(place === 'option' ? `Options: "${limit}"` : `"${limit}" ×5`));
+      for (const req of [proposalRequest(row), decisionsProposalRequest(row)]) {
+        assert.ok(req.answers.includes(limit));
+        assert.ok(JSON.stringify(req.body).includes(limit));
+      }
+    });
+  }
+}

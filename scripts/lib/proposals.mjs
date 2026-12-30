@@ -17,6 +17,7 @@
 import { DEFAULT_MODEL, MAX_REQUEST_CHARS, callModel, responseData } from '../../src/ai/luna.js';
 import { DECISIONS_MODEL, MAX_CHOICE_OPTIONS, callDecisions } from '../../src/ai/decisions.js';
 import { rulebookFor } from '../../src/ai/tni-rules.js';
+import { CARRIERS } from '../../src/carriers.js';
 import { SECTIONS } from '../../src/schema.js';
 import { CONCEPTS } from '../../src/concepts.js';
 import { hasPrivateOptions, sanitizeFieldLabel, scrubPatterns } from '../../src/redaction.js';
@@ -38,13 +39,9 @@ import { agentsOwn, decision } from './learn.mjs';
 // replacing distinct choices with identical placeholders and corrupting their counts.
 // Check individual strings (including schema choices), never serialized numeric shares.
 // Use the patterns directly: fixture exceptions are not an export permission.
-// LIMIT also accepts arbitrary prose. Only let a numeric limit through the ID check,
-// never a number embedded in a name, address or policy description.
-const numericLimit = (s) => /^\$?\d[\d,./$km]*(?: (?:CSL|deductible|ded|full PIP|guest PIP))?$/i.test(s)
-  && !/\d{8,}/.test(s) && LIMIT.test(s);
 const safeText = (s) => typeof s === 'string' && scrubPatterns(s) === s
   && !Object.values(PII_PATTERNS).some((pattern) => pattern.test(s))
-  && (!ID_LIKE.test(s) || numericLimit(s))
+  && !ID_LIKE.test(s)
   && !/\b(?:prefill|vin|llc|inc|corp|ssn|dob)\b/i.test(s)
   && !/\b(?:policy|dot|usdot|mc)\s*(?:number|no\.?)?\s*[#:-]?\s*\d/i.test(s)
   && !(s.match(/[a-z0-9]{17,}/gi) ?? []).some((token) => /[0-9]/.test(token));
@@ -60,8 +57,22 @@ const choices = new Set([
   'Bodily injury', 'Property damage', 'Uninsured motorist', 'Underinsured motorist', 'Medical payments',
   'BOP/Package', 'General liability only', 'Property only', "Workers' compensation",
 ].map((s) => s.toLowerCase()));
-const safeChoice = (s) => safeText(s) && (choices.has(s.toLowerCase()) || numericLimit(s)
-  || /^\$\d{1,3}(?:,\d{3})* w\/\s*\$\d{1,3}(?:,\d{3})* ded(?:uctible)?$/i.test(s));
+
+// Only a coverage question can make a slash-separated number a limit. Even there,
+// reject plausible day/month/year dates. Progressive PA also spells out all three amounts.
+const coverageQuestion = /\b(?:coverage|coverages|liability|limits?|deductible|collision|motorist|bodily injury|bi|um|uim|pip|csl)\b/i;
+const fullSplit = /^\$\d{1,3}(?:,\d{3})+(?:\/\$\d{1,3}(?:,\d{3})+){2}$/;
+function safeChoice(s, isCoverage) {
+  if (typeof s !== 'string') return false;
+  if (/^\d{1,2}\/(?:0?[1-9]|1[0-2])\/\d{2,4}$/.test(s)) return false;
+  if (fullSplit.test(s)) return isCoverage;
+  // LIMIT alone also accepts arbitrary prose.
+  if (/^\$?\d[\d,./$km]*(?: (?:CSL|deductible|ded|full PIP|guest PIP))?$/i.test(s) && !/\d{8,}/.test(s) && LIMIT.test(s)) {
+    return isCoverage || (!s.includes('/') && !ID_LIKE.test(s));
+  }
+  return safeText(s) && (choices.has(s.toLowerCase())
+    || /^\$\d{1,3}(?:,\d{3})* w\/\s*\$\d{1,3}(?:,\d{3})* ded(?:uctible)?$/i.test(s));
+}
 
 // Labels can also carry names and formatted or partial VINs. Limit prose to vocabulary
 // from the checked-in schema and concept catalog, plus common carrier question wording.
@@ -70,7 +81,9 @@ const labelWords = new Set([
   'mcs filing any team youngest certify answers true basic bi um uim pip csl limits deductible deductibles',
   'select choose selection option options desired amount amounts years model product devices',
 ].join(' ').toLowerCase().match(/[a-z]+/g));
-const safeLabel = (s) => /^[a-z\d $.,?()'’&/%#:-]+$/i.test(s)
+// Every word in a populated identity caption can be ordinary insurance vocabulary.
+const identityLabel = /\b(?:named[ -]+insured|name)\b|\b(?:insured|company|business|applicant|owner|driver)\s*:/i;
+const safeLabel = (s) => !identityLabel.test(s) && /^[a-z\d $.,?()'’&/%#:-]+$/i.test(s)
   && s.toLowerCase().split(/[^a-z0-9]+/).every((word) => !word || labelWords.has(word) || /^\d{1,4}$/.test(word));
 
 const safeCount = (n) => Number.isSafeInteger(n) && n >= 0;
@@ -84,12 +97,16 @@ const candidateKeys = new Set([...textKeys, ...countKeys, 'options', 'agentAnswe
 
 /** @param {Candidate} c */
 export function safeProposalCandidate(c) {
-  return c && typeof c.label === 'string' && Object.keys(c).every((key) => candidateKeys.has(key))
+  if (!c || typeof c.label !== 'string') return false;
+  if (c.step && !CARRIERS.find((carrier) => carrier.id === c.carrier)?.layoutSteps?.includes(c.step)) return false;
+  const isCoverage = coverageQuestion.test(c.label);
+  const accepts = (value) => safeChoice(value, isCoverage);
+  return Object.keys(c).every((key) => candidateKeys.has(key))
     && textKeys.every((key) => c[key] == null || safeText(c[key]))
     && countKeys.every((key) => c[key] == null || safeCount(c[key]))
     && safeLabel(c.label) && !hasPrivateOptions(c.field) && sanitizeFieldLabel(c.label, c.field) === c.label
-    && (c.options === undefined || (Array.isArray(c.options) && c.options.every(safeChoice)))
-    && (c.agentAnswers === undefined ? !c.answers : safeShares(c.agentAnswers, safeChoice))
+    && (c.options === undefined || (Array.isArray(c.options) && c.options.every(accepts)))
+    && (c.agentAnswers === undefined ? !c.answers : safeShares(c.agentAnswers, accepts))
     && (c.typedMatches === undefined ? !c.typed : safeShares(c.typedMatches, (path) => matchPaths.has(path)));
 }
 
