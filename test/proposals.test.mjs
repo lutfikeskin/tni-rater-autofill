@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { learn } from '../scripts/lib/learn.mjs';
-import { NONE, intakeFields, parseProposal, proposalRequest, proposeRules, proposalsMarkdown, scoreProposal } from '../scripts/lib/proposals.mjs';
+import { NONE, decisionsProposalRequest, proposeRulesHybrid, proposeRulesWithDecisions, intakeFields, parseProposal, proposalRequest, proposeRules, proposalsMarkdown, scoreProposal } from '../scripts/lib/proposals.mjs';
 import { DEFAULT_MODEL } from '../src/ai/luna.js';
 import { rulebookFor } from '../src/ai/tni-rules.js';
 
@@ -198,6 +198,10 @@ test('rule proposals: the script lists candidates without --live and sends nothi
   const text = run([]);
   assert.match(text, /Rule proposals for questions left to the agent \(\d+\)/);
   assert.match(text, /Not drafted: run with `--live`/);
+  fs.writeFileSync(log, week().map((e) => JSON.stringify(e).replace('Any team drivers?', syntheticVin)).join('\n'));
+  const exported = run(['--json']);
+  assert.ok(!exported.includes(syntheticVin));
+  assert.ok(JSON.parse(exported).candidates.length > 0);
   assert.throws(() => run(['--live']), /OPENAI_API_KEY/);
   assert.throws(() => run(['--max', '0']), /--max needs a whole number/);
   assert.throws(() => run(['--bogus']), /Unknown option --bogus/);
@@ -228,3 +232,201 @@ test('rule-proposals honors agent: lines in --tests, including earlier quotes on
     { encoding: 'utf8', env: { ...process.env, OPENAI_API_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] }));
   assert.deepEqual([out.quotes, out.testRunsLeftOut], [3, 2]);
 });
+
+const syntheticVin = '9ZZZZZZZ0ZZ000001';
+const coverage = {
+  carrier: 'geico', page: 'Coverages', label: 'Collision deductible', left: 5, quotes: 5, intakes: 5,
+  options: ['$500', '$1,000'], answers: 5, agentAnswers: [{ value: '$500', count: 5, share: 1 }],
+};
+const privateRows = {
+  label: { label: `Vehicle prefill (${syntheticVin})` },
+  option: { options: ['No', syntheticVin] },
+  answer: { agentAnswers: [{ value: syntheticVin, count: 5, share: 1 }] },
+  count: { agentAnswers: [{ value: 'No', count: /** @type {any} */ (syntheticVin), share: 1 }] },
+  match: { typed: 1, typedMatches: [{ value: syntheticVin, count: 1, share: 1 }] },
+};
+for (const [location, patch] of Object.entries(privateRows)) {
+  const row = { ...coverage, ...patch };
+  test(`W53-17: omit private ${location} from Markdown without losing coverage counts`, () => {
+    const md = proposalsMarkdown([row, coverage], null);
+    assert.ok(!md.includes(syntheticVin));
+    assert.match(md, /agent \(1\)/);
+    assert.ok(md.includes('"$500" ×5'));
+    assert.ok(md.includes('Options: "$500", "$1,000"'));
+  });
+  for (const build of [proposalRequest, decisionsProposalRequest]) {
+    test(`W53-17: ${build.name} excludes private ${location} from input and choices`, () => {
+      const req = build(row);
+      assert.ok(!JSON.stringify(req).includes(syntheticVin));
+      assert.equal(req.body, undefined);
+      assert.deepEqual(build(coverage).answers, coverage.options);
+    });
+  }
+}
+
+test('W53-17: all drafting modes skip private rows before the request budget', async () => {
+  for (const draft of [proposeRules, proposeRulesWithDecisions, proposeRulesHybrid]) {
+    let calls = 0;
+    const call = () => { calls++; throw new Error('mock'); };
+    const result = await draft([{ ...coverage, ...privateRows.label }, coverage],
+      { apiKey: '', call, decisionsCall: call, lunaCall: call, max: 1 });
+    assert.equal(calls, 1);
+    assert.deepEqual(result.results.map((r) => r.candidate), [coverage]);
+    assert.equal(result.notDrafted, 0);
+  }
+});
+
+test('W53-17: reject unknown nested data, private controls and identifiers outside the label', () => {
+  for (const patch of [
+    { step: syntheticVin.toLowerCase() }, { field: 'GiveRegisteredOwner' },
+    { coverage: 'prefix' + syntheticVin }, { options: [{ text: syntheticVin }] },
+    { agentAnswers: [{ value: 'No', count: 1, response: { text: syntheticVin } }] },
+    { label: 'Contact agent@invalid.test' },
+  ]) {
+    const row = { ...coverage, ...patch };
+    assert.deepEqual(proposalRequest(/** @type {any} */ (row)), { unsafe: true });
+    assert.deepEqual(decisionsProposalRequest(/** @type {any} */ (row)), { unsafe: true });
+    assert.equal(proposalsMarkdown([row], null), proposalsMarkdown([], null));
+  }
+});
+
+const historicalText = {
+  spaced: '9ZZZ ZZZZ 0ZZ 000001', hyphenated: '9ZZZ-ZZZZ-0ZZ-000001', partial: 'ZZ000001',
+  dot: 'DOT #1234567', mc: 'MC-123456', phone: '(202)555-0100', email: 'agent@x.a.test',
+  street: 'Mailing address 123 TEST WAY', dob: 'DOB 01/02/1990', ssn: 'SSN 000001234',
+  policy: 'Policy #TEST-123456', insured: 'Named insured Example Test LLC', business: 'Example Test LLC',
+  person: 'Avery Sample',
+};
+for (const [kind, value] of Object.entries(historicalText)) {
+  for (const [place, patch] of Object.entries({
+    label: { label: ['spaced', 'hyphenated', 'partial'].includes(kind) ? `Vehicle prefill (${value})` : value },
+    option: { options: [...coverage.options, value] },
+    answer: { agentAnswers: [{ value, count: 5, share: 1 }] },
+  })) {
+    test(`W53-17 historical ${kind} in ${place} suppresses the entire proposal`, () => {
+      const row = { ...coverage, ...patch };
+      const outputs = [proposalsMarkdown([row], null), JSON.stringify(proposalRequest(row)), JSON.stringify(decisionsProposalRequest(row))];
+      assert.deepEqual(outputs.map((text) => text.includes(value)), [false, false, false]);
+      assert.equal(outputs[0], proposalsMarkdown([], null));
+      assert.deepEqual(JSON.parse(outputs[1]), { unsafe: true });
+      assert.deepEqual(JSON.parse(outputs[2]), { unsafe: true });
+    });
+  }
+}
+
+test('W53-17 ordinary coverage options, years and split counts survive screening', () => {
+  const options = ['Yes', 'No', 'Not applicable', 'Comprehensive', 'Collision', '100/300/100', '$1,000,000', '2026', '$500', 'State Minimum', '$10,000 w/$500 Ded', 'Not selected', '$1M CSL'];
+  const row = { ...coverage, options, agentAnswers: [{ value: '100/300/100', count: 3, share: 0.6 }, { value: '$1,000,000', count: 2, share: 0.4 }] };
+  const md = proposalsMarkdown([row], null);
+  assert.ok(md.includes('"100/300/100" ×3, "$1,000,000" ×2'));
+  for (const req of [proposalRequest(row), decisionsProposalRequest(row)]) {
+    assert.deepEqual(req.answers, options);
+    for (const option of options) assert.ok(md.includes(`"${option}"`) && JSON.stringify(req.body).includes(option));
+  }
+});
+
+function assertSuppressed(patch, value) {
+  const row = { ...coverage, ...patch };
+  // Keep the header date distinct from the synthetic date probes.
+  const report = { generated: '2000-01-01' };
+  const md = proposalsMarkdown([row], null, report);
+  const requests = [proposalRequest(row), decisionsProposalRequest(row)];
+  assert.deepEqual([md, ...requests.map((req) => JSON.stringify(req))].map((s) => s.includes(value)), [false, false, false]);
+  assert.equal(md, proposalsMarkdown([], null, report));
+  assert.deepEqual(requests, [{ unsafe: true }, { unsafe: true }]);
+}
+
+const birthDate = '25/12/90';
+const entityName = 'First Auto Service';
+for (const [scenario, patch, privateText] of /** @type {[string, object, string][]} */ ([
+  ['hyphenated VIN step', { step: '9ZZZ-ZZZZ-0ZZ-000-001' }, '9ZZZ-ZZZZ-0ZZ-000-001'],
+  ['spaced VIN step', { step: '9ZZZ ZZZZ 0ZZ 000 001' }, '9ZZZ ZZZZ 0ZZ 000 001'],
+  ['person step', { step: 'Avery Sample' }, 'Avery Sample'],
+  ['business step', { step: entityName }, entityName],
+  ['named insured', { label: `Named Insured: ${entityName}` }, entityName],
+  ['insured with dash', { label: `Insured - ${entityName}` }, entityName],
+  ['business in parentheses', { label: `Business (${entityName})` }, entityName],
+  ['applicant with en dash', { label: `Applicant – ${entityName}` }, entityName],
+  ['owner with em dash', { label: `Owner — ${entityName}` }, entityName],
+  ['numbered driver', { label: `Driver #1 - ${entityName}` }, entityName],
+  ['contact with colon', { label: `Contact: ${entityName}` }, entityName],
+  ['company name', { label: `Company Name: ${entityName}` }, entityName],
+  ['birth date option', { label: 'Date of birth', options: [birthDate] }, birthDate],
+  ['birth date answer', { label: 'Date of birth', agentAnswers: [{ value: birthDate, count: 5, share: 1 }] }, birthDate],
+  ['split outside coverage', { label: 'Date of birth', options: ['25/50/25'] }, '25/50/25'],
+  ...['12/2026', '12-2026', '2026-12', '2026/12', '25/50'].flatMap((value) => [
+    [`coverage start date option ${value}`, { label: 'Coverage Start Date', options: [value] }, value],
+    [`coverage start date answer ${value}`, { label: 'Coverage Start Date', agentAnswers: [{ value, count: 5, share: 1 }] }, value],
+  ]),
+  ['month/year on liability', { label: 'Liability', options: ['12/2026'] }, '12/2026'],
+  ['year/month on liability', { label: 'Liability', options: ['2026/12'] }, '2026/12'],
+  ['date in coverage choices', { options: [birthDate] }, birthDate],
+])) {
+  test(`W53-17 context rejects ${scenario} from all proposal outputs`, () => assertSuppressed(patch, privateText));
+}
+
+// Progressive PA coverages.html offers the full-dollar caption for the 100/300/100 value.
+for (const limit of ['$100,000/$300,000/$100,000', '100/300/100', '25/50/25', '25/50', '$25,000/$50,000/$25,000']) {
+  for (const place of ['option', 'answer']) {
+    test(`W53-17 context keeps liability ${limit} as an ${place}`, () => {
+      const row = { ...coverage, carrier: 'progressive-pa', step: 'Coverages', label: 'Liability',
+        ...(place === 'option' ? { options: [limit] } : { agentAnswers: [{ value: limit, count: 5, share: 1 }] }) };
+      const md = proposalsMarkdown([row], null);
+      assert.ok(md.includes(place === 'option' ? `Options: "${limit}"` : `"${limit}" ×5`));
+      for (const req of [proposalRequest(row), decisionsProposalRequest(row)]) {
+        assert.ok(req.answers.includes(limit));
+        assert.ok(JSON.stringify(req.body).includes(limit));
+      }
+    });
+  }
+}
+
+test('W53-17 context keeps ordinary captions with punctuation and standalone years', () => {
+  for (const label of ['Collision - deductible', 'Liability (BI)', 'Business class', 'Driver birth year']) {
+    const row = { ...coverage, label, options: ['2025', '2026'], agentAnswers: [{ value: '2026', count: 5, share: 1 }] };
+    assert.ok(proposalsMarkdown([row], null).includes('"2026" ×5'));
+    for (const build of [proposalRequest, decisionsProposalRequest]) assert.deepEqual(build(row).answers, row.options, label);
+  }
+});
+
+for (const label of [`${entityName} (Insured)`, `Insured / ${entityName}`, `Company, ${entityName}`]) {
+  test(`W53-17 uniform screening rejects identity caption ${label}`, () => assertSuppressed({ label }, entityName));
+}
+
+test('W53-17 uniform screening rejects identity values in either order across roles and separators', () => {
+  for (const role of ['Insured', 'Named Insured', 'Business', 'Company', 'Applicant', 'Owner', 'Driver', 'Contact', 'Policyholder']) {
+    for (const [a, b] of [[role, entityName], [entityName, role]]) {
+      for (const label of [`${a} (${b})`, ...[':', '-', '–', '—', '/', ',', '|'].map((sep) => `${a} ${sep} ${b}`)]) {
+        assertSuppressed({ label }, entityName);
+        assertSuppressed({ step: label }, entityName);
+      }
+    }
+  }
+});
+
+for (const [place, patch, value] of /** @type {[string, object, string][]} */ ([
+  ['label', { label: 'Coverage Start Date: 12/2026' }, '12/2026'],
+  ['option', { label: 'Coverage Start Date', options: ['12.2026'] }, '12.2026'],
+  ['answer', { label: 'Coverage Start Date', agentAnswers: [{ value: '12.2026', count: 5, share: 1 }] }, '12.2026'],
+])) {
+  test(`W53-17 uniform screening rejects month/year in ${place}`, () => assertSuppressed(patch, value));
+}
+
+test('W53-17 uniform screening excludes embedded numeric and named dates in every text channel', () => {
+  const dates = ['December 2026', 'Dec. 25, 2026', '25 Dec 2026', '2026 December 25', 'May 1st, 2026',
+    ...['/', '-', '.'].flatMap((sep) => ['12/2026', '2026/12', '12/25/26', '12/25/2026', '25/12/26', '25/12/2026', '2026/12/25'].map((s) => s.replaceAll('/', sep)))];
+  for (const value of dates) {
+    assertSuppressed({ label: `Coverage Start Date: ${value}` }, value);
+    assertSuppressed({ step: `Coverage ${value}` }, value);
+    assertSuppressed({ options: [value] }, value);
+    assertSuppressed({ agentAnswers: [{ value, count: 5, share: 1 }] }, value);
+  }
+});
+
+for (const label of ['Is the named insured a corporation?', 'Years in business', 'Business type', 'Driver license status']) {
+  test(`W53-17 uniform screening preserves generic question ${label}`, () => {
+    const row = { ...coverage, label, options: ['Yes', 'No'], agentAnswers: [{ value: 'Yes', count: 5, share: 1 }] };
+    assert.ok(proposalsMarkdown([row], null).includes(label));
+    for (const build of [proposalRequest, decisionsProposalRequest]) assert.ok(JSON.stringify(build(row).body).includes(label));
+  });
+}

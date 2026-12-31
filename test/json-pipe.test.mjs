@@ -108,7 +108,8 @@ test('learn-rules and rule-proposals --json emit complete, valid JSON over a pip
       const t0 = new Date(baseMs + seq++ * 1000).toISOString();
       lines.push(JSON.stringify({ id: `in-${s}`, t: t0, receivedAt: t0, session, v: '0.9.9', agent: 'AB', type: 'intake_loaded', intakeId, state: 'VA' }));
       for (let q = 0; q < 180; q++) {
-        const label = `Synthetic undecided question ${q} with descriptive label text ${'extra '.repeat(10)}`;
+        // Use recognized coverage wording so privacy screening keeps all 180 rows.
+        const label = `Vehicle ${q} collision deductible`;
         const t1 = new Date(baseMs + seq++ * 1000).toISOString();
         lines.push(JSON.stringify({
           id: `ff-${s}-${q}`, t: t1, receivedAt: t1, session, v: '0.9.9', agent: 'AB', carrier: 'progressive',

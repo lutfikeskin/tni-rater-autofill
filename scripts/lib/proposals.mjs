@@ -11,25 +11,125 @@
 // The model only chooses among what code supplies (the intake schema's paths, the options and
 // answers seen, TNI's rule ids); code checks every proposal and scores it against the agents' final
 // answers. What goes out: the question's text and options, the agents' answers and the intake
-// fields their typed answers matched, as the usage log has them (client names already redacted),
+// fields their typed answers matched, screened again for identifiers from historical logs,
 // the intake schema and TNI's rulebook. No intake values.
 
 import { DEFAULT_MODEL, MAX_REQUEST_CHARS, callModel, responseData } from '../../src/ai/luna.js';
 import { DECISIONS_MODEL, MAX_CHOICE_OPTIONS, callDecisions } from '../../src/ai/decisions.js';
 import { rulebookFor } from '../../src/ai/tni-rules.js';
+import { CARRIERS } from '../../src/carriers.js';
 import { SECTIONS } from '../../src/schema.js';
 import { CONCEPTS } from '../../src/concepts.js';
+import { hasPrivateOptions, sanitizeFieldLabel, scrubPatterns } from '../../src/redaction.js';
+import { ID_LIKE, LIMIT } from '../../src/usage-schema.js';
+import { PII_PATTERNS } from './privacy.mjs';
 import { agentsOwn, decision } from './learn.mjs';
 
 /** @typedef {{ value: string, count: number, share: number }} Share */
 /**
  * A candidate, an entry of learn().undecided: the question, how often it was left to the agent, the
  * agents' final answers and the intake fields their typed answers matched.
- * @typedef {{ carrier: string, page: string, step?: string, q?: string | null, field?: string | null, label: string,
+ * @typedef {{ carrier: string, page: string, step?: string, q?: string | null, field?: string | null, coverage?: string, label: string,
  *   kind?: string | null, options?: string[], left: number, quotes: number, intakes: number, answers?: number,
  *   agentAnswers?: Share[], typed?: number, typedMatches?: Share[] }} Candidate
  */
 /** @typedef {{ path: string, label: string, kind: string, options?: string[] }} IntakeField */
+
+// Historical logs predate some recording safeguards. Reject the entire row rather than
+// replacing distinct choices with identical placeholders and corrupting their counts.
+
+// Check dates inside prose as well as standalone values, before any limit exception.
+// A plausible month distinguishes a date from a liability split such as 25/50/25.
+const month = String.raw`(?:0?[1-9]|1[0-2])`;
+const sep = String.raw`\s*[./-]\s*`;
+const numericDate = new RegExp(String.raw`\b(?:${month}${sep}\d{4}|\d{4}${sep}${month}|(?:${month}${sep}\d{1,2}|\d{1,2}${sep}${month})${sep}\d{2}(?:\d{2})?)\b`);
+const monthName = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
+const namedDate = new RegExp(String.raw`\b${monthName}\b[\s,./-]*\d|\d(?:st|nd|rd|th)?[\s,./-]*\b${monthName}\b`, 'i');
+const dateFree = (s) => typeof s === 'string' && !numericDate.test(s) && !namedDate.test(s);
+
+// Check individual strings, never serialized numeric shares. Fixture exceptions
+// in findPii are not an export permission.
+const safeText = (s) => dateFree(s) && scrubPatterns(s) === s
+  && !Object.values(PII_PATTERNS).some((pattern) => pattern.test(s))
+  && !ID_LIKE.test(s)
+  && !/\b(?:prefill|vin|llc|inc|corp|ssn|dob)\b/i.test(s)
+  && !/\b(?:policy|dot|usdot|mc)\s*(?:number|no\.?)?\s*[#:-]?\s*\d/i.test(s)
+  && !(s.match(/[a-z0-9]{17,}/gi) ?? []).some((token) => /[0-9]/.test(token));
+
+// A historical option or pick can be a person's name without any recognizable ID.
+// Accept a bounded vocabulary, including the intake's own choices, and known paths only.
+const schemaFields = intakeFields();
+const matchPaths = new Set(['(no intake match)', ...schemaFields.map((f) => f.path)]);
+const choices = new Set([
+  ...schemaFields.flatMap((f) => f.options ?? []), 'True', 'False', 'Unknown', 'None', 'Not applicable', 'N/A',
+  'Please select', 'Select', 'I decline', 'Decline', 'Declined', 'Reject', 'Accept', 'Included', 'Excluded',
+  'Not selected', 'Not included', 'No coverage', 'Full coverage', 'Liability only', 'Collision', 'Comprehensive',
+  'Bodily injury', 'Property damage', 'Uninsured motorist', 'Underinsured motorist', 'Medical payments',
+  'BOP/Package', 'General liability only', 'Property only', "Workers' compensation",
+].map((s) => s.toLowerCase()));
+
+// Only a coverage question can make a slash-separated number a limit.
+const coverageQuestion = /\b(?:coverage|coverages|liability|limits?|deductible|collision|motorist|bodily injury|bi|um|uim|pip|csl)\b/i;
+const dateQuestion = /\b(?:dates?|birth|months?|years?|effective|expiration|expiry)\b/i;
+const fullSplit = /^\$\d{1,3}(?:,\d{3})+(?:\/\$\d{1,3}(?:,\d{3})+){2}$/;
+function safeChoice(s, isCoverage) {
+  if (!dateFree(s)) return false;
+  if (fullSplit.test(s)) return isCoverage;
+  // LIMIT alone also accepts arbitrary prose.
+  if (/^\$?\d[\d,./$km]*(?: (?:CSL|deductible|ded|full PIP|guest PIP))?$/i.test(s) && !/\d{8,}/.test(s) && LIMIT.test(s)) {
+    return isCoverage || (!s.includes('/') && !ID_LIKE.test(s));
+  }
+  return safeText(s) && (choices.has(s.toLowerCase())
+    || /^\$\d{1,3}(?:,\d{3})* w\/\s*\$\d{1,3}(?:,\d{3})* ded(?:uctible)?$/i.test(s));
+}
+
+// Labels can also carry names and formatted or partial VINs. Limit prose to vocabulary
+// from the checked-in schema and concept catalog, plus common carrier question wording.
+const labelWords = new Set([
+  ...schemaFields.map((f) => f.label), ...Object.values(CONCEPTS), ...choices,
+  'mcs filing any team youngest certify answers true basic bi um uim pip csl limits deductible deductibles',
+  'select choose selection option options desired amount amounts years model product devices',
+].join(' ').toLowerCase().match(/[a-z]+/g));
+// Identity captions are safe only as complete known questions. A business name can
+// consist entirely of catalog words, on either side of a role, with any punctuation.
+const identityRole = /\b(?:insured|company|business|entity|applicant|owner|driver|contact|client|customer|policy ?holder|organization|operator|person)s?\b/i;
+const captionKey = (s) => s.trim().toLowerCase().replace(/\?$/, '');
+const genericCaptions = new Set([
+  ...schemaFields.map((f) => f.label),
+  'Is the named insured a corporation?', 'Business type', 'Type of business',
+  'Driver license status', 'Driver birth year', 'Youngest driver birth date', 'Any team drivers?',
+].map(captionKey));
+function safeLabel(s) {
+  if (/\bname\b/i.test(s)) return false;
+  if (identityRole.test(s)) return genericCaptions.has(captionKey(s));
+  return /^[a-z\d $.,?()'’&/%#:-]+$/i.test(s)
+    && s.toLowerCase().split(/[^a-z0-9]+/).every((word) => !word || labelWords.has(word) || /^\d{1,4}$/.test(word));
+}
+
+const safeCount = (n) => Number.isSafeInteger(n) && n >= 0;
+const safeShares = (list, accepts) => Array.isArray(list) && list.every((a) => a && accepts(a.value)
+  && safeCount(a.count) && (a.share == null || (Number.isFinite(a.share) && a.share >= 0 && a.share <= 1))
+  && Object.keys(a).every((key) => ['value', 'count', 'share'].includes(key)));
+
+const textKeys = ['carrier', 'page', 'step', 'q', 'field', 'coverage', 'label', 'kind'];
+const countKeys = ['left', 'quotes', 'intakes', 'answers', 'typed'];
+const candidateKeys = new Set([...textKeys, ...countKeys, 'options', 'agentAnswers', 'typedMatches']);
+
+/** @param {Candidate} c */
+export function safeProposalCandidate(c) {
+  if (!c || typeof c.label !== 'string') return false;
+  const isCoverage = coverageQuestion.test(c.label) && !dateQuestion.test(c.label);
+  const accepts = (value) => safeChoice(value, isCoverage);
+  return Object.keys(c).every((key) => candidateKeys.has(key))
+    && textKeys.every((key) => c[key] == null || safeText(c[key]))
+    // Like identity captions, steps must match the entire checked-in wording.
+    && (!c.step || CARRIERS.find((carrier) => carrier.id === c.carrier)?.layoutSteps?.includes(c.step))
+    && countKeys.every((key) => c[key] == null || safeCount(c[key]))
+    && safeLabel(c.label) && !hasPrivateOptions(c.field) && sanitizeFieldLabel(c.label, c.field) === c.label
+    && (c.options === undefined || (Array.isArray(c.options) && c.options.every(accepts)))
+    && (c.agentAnswers === undefined ? !c.answers : safeShares(c.agentAnswers, accepts))
+    && (c.typedMatches === undefined ? !c.typed : safeShares(c.typedMatches, (path) => matchPaths.has(path)));
+}
 
 export const KINDS = Object.freeze(['intake-path', 'standard-candidate', 'agents']);
 export const PROPOSAL_PROVIDERS = Object.freeze(['luna', 'decisions', 'hybrid']);
@@ -54,11 +154,12 @@ export function intakeFields() {
 const valuesOf = (field) => (field?.kind === 'bool' ? ['true', 'false'] : field?.kind === 'choice' ? field.options ?? [] : []);
 
 /**
- * The request for one candidate (an entry of learn().undecided), or `{ tooLarge: true }`.
+ * The request for one candidate (an entry of learn().undecided), or a refusal (unsafe or too large).
  * @param {Candidate} c
  * @param {{ rules?: {id: string, kind: string, text: string}[], fields?: IntakeField[], limit?: number }} [options]
  */
 export function proposalRequest(c, { rules = rulebookFor(c.carrier), fields = intakeFields(), limit = MAX_REQUEST_CHARS } = {}) {
+  if (!safeProposalCandidate(c)) return { unsafe: true };
   const answers = [...new Set([...(c.options ?? []), ...(c.agentAnswers ?? []).map((a) => a.value)].map(String).filter((v) => v !== '' && v !== NONE))];
   const ids = rules.map((r) => r.id);
   const schema = object({
@@ -149,8 +250,10 @@ export function scoreProposal(p, c) {
 export async function proposeRules(candidates, { apiKey, call = callModel, max = 20, rules = rulebookFor, fields = intakeFields() }) {
   const results = [];
   const usage = { modelCalls: 0, tokensIn: 0, tokensOut: 0 };
+  candidates = candidates.filter(safeProposalCandidate);
   for (const c of candidates.slice(0, max)) {
     const req = proposalRequest(c, { rules: rules(c.carrier), fields });
+    if (req.unsafe) continue;
     if (req.tooLarge) { results.push({ candidate: c, error: 'Too much context for one request.' }); continue; }
     try {
       const json = await call({ apiKey, body: req.body });
@@ -183,6 +286,7 @@ export function decisionsProposalRequest(c, {
   model = DECISIONS_MODEL,
   limit = 220_000,
 } = {}) {
+  if (!safeProposalCandidate(c)) return { unsafe: true };
   const answers = [...new Set([...(c.options ?? []), ...(c.agentAnswers ?? []).map((a) => a.value)].map(String).filter((v) => v !== '' && v !== NONE))].slice(0, MAX_DECISIONS_OPTS);
   const pathList = fields.slice(0, MAX_DECISIONS_OPTS);
   const conceptEntries = Object.entries(concepts).slice(0, MAX_DECISIONS_OPTS);
@@ -358,8 +462,10 @@ export async function proposeRulesWithDecisions(candidates, {
 }) {
   const results = [];
   const usage = { modelCalls: 0, tokensIn: 0, tokensOut: 0 };
+  candidates = candidates.filter(safeProposalCandidate);
   for (const c of candidates.slice(0, max)) {
     const req = decisionsProposalRequest(c, { rules: rules(c.carrier), fields, concepts, model });
+    if (req.unsafe) continue;
     if (req.tooLarge) { results.push({ candidate: c, error: 'Too much context for one request.' }); continue; }
     try {
       const json = await call({ apiKey, body: req.body });
@@ -405,6 +511,7 @@ export async function proposeRulesHybrid(candidates, {
       continue;
     }
     const req = proposalRequest(item.candidate, { rules: rules(item.candidate.carrier), fields });
+    if (req.unsafe) continue;
     if (req.tooLarge) {
       results.push(item);
       continue;
@@ -439,8 +546,9 @@ function decide(p) {
 
 /** The proposals as a Markdown section for the weekly review. Drafted: a proposeRules() result, or null (not run live). */
 export function proposalsMarkdown(candidates, drafted, { generated = new Date().toISOString().slice(0, 10), quotes = 0, intakes = 0, minIntakes = 5, testRunsLeftOut = 0 } = {}) {
+  candidates = candidates.filter(safeProposalCandidate);
   const byCandidate = new Map((drafted?.results ?? []).map((r) => [r.candidate, r]));
-  const scored = (drafted?.results ?? []).filter((r) => r.score?.agreement != null);
+  const scored = candidates.map((c) => byCandidate.get(c)).filter((r) => r?.score?.agreement != null);
   const agreed = scored.reduce((n, r) => n + r.score.agreed, 0), of = scored.reduce((n, r) => n + r.score.of, 0);
   const lines = [
     `# Rule proposals for questions left to the agent (${candidates.length})`,
@@ -455,7 +563,7 @@ export function proposalsMarkdown(candidates, drafted, { generated = new Date().
     lines.push(`Agreement over the scored proposals: ${of ? `${agreed} of ${of} answers (${pct(agreed / of)})` : 'none scored'}. ${drafted.usage.modelCalls} request${drafted.usage.modelCalls === 1 ? '' : 's'}, ${drafted.usage.tokensIn} tokens in, ${drafted.usage.tokensOut} out.${drafted.notDrafted ? ` ${drafted.notDrafted} more not drafted (--max).` : ''}`, '');
   }
   for (const c of candidates) {
-    lines.push(`- **${where(c)}** "${c.label}": left to the agent in ${c.left} answer${c.left === 1 ? '' : 's'} (${c.quotes} quotes, ${c.intakes} PDFs).${c.answers ? ` Agents answered ${counted(c.agentAnswers)}.` : ''}${c.typed ? ` Typed answers matched ${counted(c.typedMatches)}.` : ''}${c.options.length ? ` Options: ${c.options.map((o) => `"${o}"`).join(', ')}.` : ''}`);
+    lines.push(`- **${where(c)}** "${c.label}": left to the agent in ${c.left} answer${c.left === 1 ? '' : 's'} (${c.quotes} quotes, ${c.intakes} PDFs).${c.answers ? ` Agents answered ${counted(c.agentAnswers)}.` : ''}${c.typed ? ` Typed answers matched ${counted(c.typedMatches)}.` : ''}${c.options?.length ? ` Options: ${c.options.map((o) => `"${o}"`).join(', ')}.` : ''}`);
     const r = byCandidate.get(c);
     if (!drafted) continue;
     if (!r) { lines.push('  Not drafted (--max).'); continue; }

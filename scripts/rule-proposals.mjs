@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import { loadEvents } from './lib/events.mjs';
 import { learn } from './lib/learn.mjs';
-import { PROPOSAL_PROVIDERS, proposeRules, proposeRulesWithDecisions, proposeRulesHybrid, proposalsMarkdown } from './lib/proposals.mjs';
+import { PROPOSAL_PROVIDERS, safeProposalCandidate, proposeRules, proposeRulesWithDecisions, proposeRulesHybrid, proposalsMarkdown } from './lib/proposals.mjs';
 import { readTestList, learnerTestRuns } from './lib/signals.mjs';
 import { CARRIERS } from '../src/carriers.js';
 
@@ -52,7 +52,7 @@ try { testList = readTestList({ tests: opt('tests', null) }); } catch (err) { fa
 if (testList.warning) console.error(`Warning: ${testList.warning}`);
 const events = loadEvents(inputs);
 const result = learn(events, { carriers: CARRIERS, minIntakes, threshold, excludeSessions: learnerTestRuns(events, testList.intakes, { agents: testList.agents }) });
-const candidates = result.undecided;
+const candidates = result.undecided.filter(safeProposalCandidate);
 const drafted = !live ? null
   : provider === 'decisions' ? await proposeRulesWithDecisions(candidates, { apiKey, max })
     : provider === 'hybrid' ? await proposeRulesHybrid(candidates, { apiKey, max })

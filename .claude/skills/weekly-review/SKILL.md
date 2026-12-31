@@ -76,7 +76,7 @@ Go through every source (`references/triage.md` says what each usually means and
 7. **AI assistant.** Error rates by build, dismissed or rejected suggestions, questions the AI keeps answering.
 8. **Intake.** Warning codes and the intake fields agents corrected in the panel.
 9. **Where quotes stopped.** A page most quotes reach but few leave is a finding; speed only when agents complain about it. Where the time goes inside a quote is the [recording-review](../recording-review/SKILL.md) skill's.
-10. **Learner suggestions** (review: rule suggestions). Each is a candidate needing a decision, never a ready rule. `npm run proposals -- --tests <list> --out reviews/rule-proposals-<date>.md` lists the questions agents keep being left with that no suggestion answers (`--live` adds a Luna-drafted proposal for each). A proposal is a candidate too: a standard-candidate is TNI's to decide.
+10. **Learner suggestions** (review: rule suggestions). Each is a candidate needing a decision, never a ready rule. `npm run proposals -- --tests <list> --out reviews/rule-proposals-<date>.md` lists recurring questions with no suggestion. Markdown, JSON and both provider request builders omit candidates with suspected identifiers, private controls or unexpected fields, so the report can have fewer rows than the learner. For the privacy check, keep `--live` off and scan the report and serialized requests locally without sending them. Record only counts. A proposal is a candidate too: a standard-candidate is TNI's to decide.
 11. **Infrastructure.** Fields the server dropped, a deployed server that isn't this repository's, failed daily reviews.
 
 ## 5. Triage each finding
