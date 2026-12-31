@@ -79,6 +79,8 @@ The kit acts on a carrier page the way a script can: it writes through the contr
 
 **When to look again.** Look again only when every agent's Chrome installs the extension by policy (a managed build, so no agent has to accept the warning), or when a carrier needs trusted input that page events can't give. Until then, a new gap gets a fix in the carrier's page adapter or a driver.
 
+A malformed USDOT or MC number stays in client details with an `id.invalid` check. The plan leaves the number and any registration status that depends on it to the agent, including AmWINS' NONE. Progressive skips Verify USDOT. Correct the number in client details and fill again. TNI's non-trucking rule still omits USDOT independently of what the box says.
+
 ## Review and navigation
 
 What the panel draws is in the views under `sidepanel/panel/`. This section holds the rules the fill and the panel keep about what the agent must decide, and what the extension may never do.

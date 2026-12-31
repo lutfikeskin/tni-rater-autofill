@@ -18,8 +18,8 @@ import { RELEASED_TO_AGENTS, setAgentDefaultsOn, setActiveDefaults } from '../sr
 const record = {
   applicant: {
     name: 'Synthetic Hauler LLC',
-    dot: 'DOT-SYNTHETIC',
-    mc: 'MC-SYNTHETIC',
+    dot: '1234567',
+    mc: '123456',
     phone: '555-0100',
     fein: '99-0000000',
   },
@@ -279,3 +279,23 @@ test("choices naming the client's driver, owner or place go to Luna as placehold
   assert.deepEqual(pseudonymizeChoices(items, null).held, [], 'no intake, nothing to match');
   assert.equal(pseudonymizeChoices(items, null).items.length, items.length);
 });
+
+test('W53-18: malformed registration is neither Yes nor No in Luna evidence', () => {
+  const bad = { ...record, applicant: { dot: 'N/', mc: '123456789' } };
+  const sources = Object.values(evidenceFor({ ...context, record: bad }).sources);
+  assert.ok(!sources.some(s => ['applicant.hasDOT', 'applicant.hasMC'].includes(s.path)));
+  assert.doesNotMatch(JSON.stringify(sources), /123456789/);
+  const facts = scopedIntake({ applicant: { dot: null, noDot: true, mc: null } }, {});
+  assert.equal(facts.applicant.hasDOT, false);
+  assert.equal(facts.applicant.hasMC, null);
+});
+
+for (const dot of ['USDOT No. 01234567', 'USDOT 01234567']) {
+  test(`W53-18: Luna notes redact bare digits for ${dot}`, () => {
+    const intake = { ...record, applicant: { dot, mc: 'MC No. 876543' }, notes: { text: 'Registration number 01234567 and 876543' } };
+    const sources = Object.values(evidenceFor({ ...context, record: intake }).sources);
+    assert.equal(sources.find(s => s.path === 'notes.text')?.value, 'Registration number [client] and [client]');
+    assert.equal(sources.some(s => s.path === 'applicant.hasDOT'), dot === 'USDOT 01234567');
+    assert.ok(!sources.some(s => s.path === 'applicant.hasMC'));
+  });
+}
