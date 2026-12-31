@@ -863,3 +863,30 @@ test('waterfall recovers a missing request start only from a known end and durat
   assert.deepEqual(summary.waterfall.flatMap((g) => g.requests.map((r) => [r.path, r.atMs])), [['/known', 24]]);
   assert.equal(summary.waits[0].medianSlackMs, 25);
 });
+
+test('unknown wait slack stays unknown in step and overall totals, Markdown and comparison', () => {
+  const recording = (timing) => ({ manifest: {}, events: [
+    { kind: 'page', t: 1, page: '/quote', step: 'A' },
+    { kind: 'request', t: 25, ...timing },
+    { kind: 'kit', what: 'wait', start: 30, t: 730, ms: 700, ended: 'quiet' },
+  ] });
+  const unknown = recording({});
+  const a = recordingSummary(unknown);
+  const b = recordingSummary(recording({ end: 750 }));
+  const rows = recordingReport(unknown).split('## Where the time went')[1].split('##')[0].split('\n');
+  const mixed = recording({});
+  mixed.events.push(
+    { kind: 'step', t: 730, step: 'B' },
+    { kind: 'kit', what: 'wait', frame: 2, start: 730, t: 930, ms: 200, ended: 'quiet' },
+  );
+  const c = recordingSummary(mixed);
+  assert.deepEqual({
+    step: a.steps[0].slackMs, total: a.all.slackMs,
+    markdown: rows.filter((line) => line.startsWith('| 1 |') || line.startsWith('| | All |')).map((line) => line.split('|')[7].trim()),
+    comparison: compareReport(a, b).split('\n').find((line) => line.startsWith('| Slack |')),
+    mixed: [c.steps[0].slackMs, c.steps[1].slackMs, c.all.slackMs],
+  }, {
+    step: null, total: null, markdown: ['?', '?'],
+    comparison: '| Slack | ? | 0.0 s |', mixed: [null, 200, null],
+  });
+});

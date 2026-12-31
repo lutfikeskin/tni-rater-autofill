@@ -39,7 +39,7 @@ const clock = (ms) => {
   const s = Math.max(0, ms) / 1000;
   return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 };
-const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
+const secs = (ms) => ms == null ? '?' : `${(ms / 1000).toFixed(1)} s`;
 const quote = (s) => `"${String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)}"`;
 // Paths are already decoded and idless in trace.js. Defend older inputs too. A decoded
 // Markdown heading inside a path stays inline code (review of PR #379).
@@ -278,7 +278,9 @@ function stepTimes(ordered, told, end) {
   }, []);
   const waited = ordered.filter((e) => e.kind === 'kit' && e.what === 'wait' && typeof e.start === 'number' && typeof e.ms === 'number');
   const waits = union(waited.map((e) => [e.start, e.start + e.ms]));
-  const slacks = union(waited.map((e) => [e.start + e.ms - (e.slack ?? 0), e.start + e.ms]));
+  const slacks = union(waited.filter((e) => e.slack != null).map((e) => [e.start + e.ms - e.slack, e.start + e.ms]));
+  // A wait with unknown slack makes only the steps it overlaps and their total uncertain.
+  const uncertain = waited.filter((e) => e.slack == null);
   const within = (list, a, b) => list.reduce((m, [from, to]) => m + overlap(from, to, a, b), 0);
   const answers = ordered.filter((e) => e.kind === 'kit' && e.what === 'answer').map((e) => e.start ?? e.t);
   const requests = ordered.filter((e) => e.kind === 'request');
@@ -287,9 +289,9 @@ function stepTimes(ordered, told, end) {
     const on = (t) => t >= s.start && t < next;
     const theirs = requests.filter((e) => on(e.t));
     const row = { screen: next - s.start, filling: filling(s.start, next), answers: answers.filter(on).length,
-      waiting: within(waits, s.start, next), slack: within(slacks, s.start, next),
+      waiting: within(waits, s.start, next), slack: uncertain.some((e) => overlap(e.start, e.start + e.ms, s.start, next) > 0) ? null : within(slacks, s.start, next),
       requests: theirs.length, requestMs: theirs.reduce((m, e) => m + (e.ms ?? 0), 0), failed: theirs.filter(failed).length };
-    for (const k of Object.keys(all)) all[k] += row[k];
+    for (const k of Object.keys(all)) all[k] = all[k] == null || row[k] == null ? null : all[k] + row[k];
     return { s, n, row };
   });
   return { rows, all };
