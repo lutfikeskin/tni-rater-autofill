@@ -65,6 +65,8 @@ Reading a wait's line safely:
 
 Start with **Waits by kind**. Split each carrier and `why` by `(quietMs, maxMs)`, top vs child frame, visibility and overlapping same-frame requests. Older unnamed waits show "for the page". Locate the matching `settle(...)` with `rg -n "why: '<why>'" src/kit` or search by timing. Note file and line at that build.
 
+Use **Request waterfall by frame, step & action** to locate busy actions and nearby waits. Check the full `waterfall` in the summary JSON for omitted requests and errors. Request numbers follow start order, and summed durations can overlap. For an answer loss, check the latest completion within one second and requests still in flight (`retention[].afterMs` is null). Verify against kit events and the step timeline. Panel usage rows are stamped frame 0 and can arrive late, so proximity alone cannot identify the cause.
+
 Pool raw kit wait samples across recordings. Never average or take the median of medians. Summary groups are aggregates. Count quiet, limit and stopped separately. Recompute slack as in `scripts/lib/recording.mjs` using the latest same-frame burst, request end, `lastHeld` or `lastChange` within the wait. A request spanning the end leaves zero slack. Check untraced polls in `applyMs` and between events. A component's hold expiring does not prove readiness. Use the union of overlapping intervals for wall time and savings, keeping per-frame sums separate. Cross-check observer overhead against `fill_field.timing` from runs without recording where available. Label single-recording savings experimental.
 
 A wait is a candidate only when all of these hold:
