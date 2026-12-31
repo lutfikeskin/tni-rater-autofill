@@ -780,3 +780,86 @@ test('waterfall bounds repeated failures and keeps page and request keys free of
   assert.doesNotMatch(report + JSON.stringify(summary), /SECRET|12345/);
   assert.equal(report.match(/failed: HTTP/g).length, 10);
 });
+
+test('waterfall masks JWT-shaped segments on any route in both report formats', () => {
+  const token = 'eyJhbGciOiJub25lIn0.eyJ0ZXN0Ijp0cnVlfQ.fake_signature';
+  const events = stampEvents([
+    { kind: 'request', t: 5, path: `/reset/${token}/confirm`, status: 200, ms: 5 },
+    { kind: 'request', t: 15, path: `/other/${token}`, status: 401, ms: 5 },
+    { kind: 'request', t: 25, path: '/api/v1.2.3', status: 200, ms: 5 },
+  ], {});
+  const recording = { manifest: {}, events };
+  const summary = recordingSummary(recording);
+  assert.ok(!recordingReport(recording).includes(token));
+  assert.ok(!JSON.stringify(summary).includes(token));
+  assert.deepEqual(summary.waterfall[0].requests.map((r) => r.path), ['/reset/:token/confirm', '/other/:token', '/api/v1.2.3']);
+});
+
+test('waterfall keeps the child page across top steps but resets action and request history', () => {
+  const recording = { manifest: {}, events: [
+    { kind: 'page', t: 1, page: '/quote', step: 'A' },
+    { kind: 'page', t: 2, frame: 2, page: '/embed' },
+    { kind: 'click', t: 3, frame: 2 },
+    { kind: 'request', t: 4, frame: 2, end: 25 },
+    { kind: 'step', t: 20, step: 'B' },
+    { kind: 'kit', what: 'answer', frame: 2, start: 21, t: 26, code: 'answer.changed', field: { key: 'year' } },
+    { kind: 'request', t: 30, frame: 2, end: 31 },
+    { kind: 'page', t: 32, frame: 2, page: '/other' },
+    { kind: 'request', t: 33, frame: 2, end: 34 },
+  ] };
+  const groups = recordingSummary(recording).waterfall;
+  assert.deepEqual(groups.map((g) => [g.page, g.step, g.action?.kind]), [
+    ['/embed', 'A', 'click'], ['/embed', 'B', 'answer'], ['/other', 'B', undefined],
+  ]);
+  assert.deepEqual(groups[0].requests[0].retention, []);
+});
+
+test('waterfall excludes kit losses spanning a step change or same-page reload', () => {
+  for (const boundary of [{ kind: 'step', step: 'B' }, { kind: 'page', page: '/quote', step: 'A', injectedAt: 20 }]) {
+    const recording = { manifest: {}, events: [
+      { kind: 'page', page: '/quote', step: 'A', t: 1 },
+      { ...boundary, t: 20 },
+      { kind: 'request', t: 25, end: 30 },
+      { kind: 'kit', what: 'answer', start: 5, t: 40, code: 'answer.not-kept', field: { key: 'year' } },
+    ] };
+    assert.deepEqual(recordingSummary(recording).waterfall[0].requests[0].retention, []);
+  }
+});
+
+test('waterfall and wait slack use request duration when end is absent', () => {
+  for (const [ms, slack] of [[100, 0], [50, 25]]) {
+    const recording = { manifest: {}, events: [
+      { kind: 'page', page: '/quote', t: 1 },
+      { kind: 'request', t: 25, ms },
+      { kind: 'kit', what: 'wait', why: 'continue', start: 30, ms: 70, t: 100, ended: 'quiet' },
+    ] };
+    const summary = recordingSummary(recording);
+    assert.deepEqual([summary.waits[0].medianSlackMs, summary.waterfall[0].wait.slackMs], [slack, slack]);
+    assert.equal(summary.waterfall[0].requests[0].endMs, 24 + ms);
+  }
+});
+
+test('waterfall never infers a completion or retention link without request timing', () => {
+  const recording = { manifest: {}, events: [
+    { kind: 'request', t: 25, path: '/save' },
+    { kind: 'usage', t: 40, event: { type: 'fill_field', code: 'answer.changed', key: 'year' } },
+  ] };
+  recording.events.push({ kind: 'kit', what: 'wait', start: 30, t: 100, ms: 70, ended: 'quiet' });
+  const summary = recordingSummary(recording);
+  assert.equal(summary.waits[0].medianSlackMs, null);
+  const request = summary.waterfall[0].requests[0];
+  assert.deepEqual([request.endMs, request.ms, request.retention], [null, null, []]);
+  assert.match(recordingReport(recording), /\/save.*\? ms/);
+});
+
+test('waterfall recovers a missing request start only from a known end and duration', () => {
+  const recording = { manifest: {}, events: [
+    { kind: 'page', t: 1, page: '/quote' },
+    { kind: 'request', path: '/unknown', ms: 50 },
+    { kind: 'request', path: '/known', end: 75, ms: 50 },
+    { kind: 'kit', what: 'wait', start: 30, t: 100, ms: 70, ended: 'quiet' },
+  ] };
+  const summary = recordingSummary(recording);
+  assert.deepEqual(summary.waterfall.flatMap((g) => g.requests.map((r) => [r.path, r.atMs])), [['/known', 24]]);
+  assert.equal(summary.waits[0].medianSlackMs, 25);
+});
