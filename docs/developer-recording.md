@@ -38,8 +38,9 @@ npm run recording -- --compare <a> <b> [--out file.md]                        # 
 
 - the build, the manifest's `session`, `rules`, `defaultsHash`, `settings`, `platform` and `versions` (what the run needs to be reproduced), and a warning when a recording's format is newer than the report reads;
 - **Flow**: the steps in order, how long each was on screen, when its page loaded, and the button that left it, the agent's ("(you)") or the extension's;
-- each step's lines in time order: the agent's clicks, keys and changes, each burst that drew or took away questions with the time since the last action, each page request answered with an error, each of the fill's answers with the wait after it, each other wait with what it was for, how it ended and its slack, each Luna call, and an `↑` on an answer above the previous one on its step;
+- each step's lines in time order: the agent's clicks, keys and changes, each burst that drew or took away questions with the time since the last action, the first ten HTTP errors per step, each of the fill's answers with the wait after it, each other wait with what it was for, how it ended and its slack, each Luna call, and an `↑` on an answer above the previous one on its step;
 - **Where the time went** (when the recording has the extension's account): per step, time on screen, while a fill ran, its answers, its waits and their slack, the page's requests, and time without a fill;
+- **Request waterfall by frame, step & action** when requests were recorded, with slow or busy actions, HTTP errors, nearby answer losses and wait slack (see below)
 - **Luna**: per call, each question with what Luna picked or left, the sources it cited and its explanation;
 - **Waits by kind**: per wait kind, count, median, longest, how many ended quiet, at their limit or stopped, and the median slack;
 - **Outcome of each fill**: each `fill_run` copied in, with the fields that failed, were left or were unfamiliar and why (by `code`); each `moment` names the layout file taken when a fill left something or at a note.
@@ -49,6 +50,14 @@ npm run recording -- --compare <a> <b> [--out file.md]                        # 
 For a quote without a recording, `npm run session -- <session, fill run or problem report id>` ([session.mjs](../scripts/session.mjs)) tells it from the central usage log in time order.
 
 Keep recordings out of the usage scripts' inputs. Their events aren't usage events, yet [events.mjs](../scripts/lib/events.mjs) reads any `.jsonl` it is given without checking, so a recording passed to `npm run summary`, `npm run review` or another usage script would be counted as usage.
+
+### Reading the request waterfall
+
+The report picks up to three groups each for nearby answer losses, failures, summed duration, longest request and request count. Within each group, numbers follow request start order. Larger groups show the first request, the slowest, a failure and examples near answer losses. The summary JSON’s `waterfall` has every group and request, including offsets in ms from recording start. Without requests it is empty and the Markdown section is omitted. Comparison is unchanged.
+
+- A group follows the most recent action in that frame and step, using the start of a kit answer. A gap over three seconds starts a new group. An action over three seconds old is omitted unless its answer is still underway. Missing frame numbers use frame 0. A wait overlapping a request or starting within one second afterwards shows its own slack (see below).
+- Durations sum even when requests overlap. HTTP 200–399 counts as OK, 400 and up as failed, with 408 and 504 also counted as HTTP timeouts. Missing or zero status is unknown. Browser timeouts cannot be inferred.
+- For a page change to an autofilled field (excluding same or formatting-only repeats), `answer.changed` or `answer.not-kept`, look for the latest completion within one second and any requests still running at observation. Each matching request’s `retention` gives the field key, reason and `afterMs` (null while in flight). These are timing clues only. Usage rows can arrive late and the panel stamps them as frame 0 regardless of origin. Check the step, tab and kit trace before drawing conclusions.
 
 ### Reading slack
 

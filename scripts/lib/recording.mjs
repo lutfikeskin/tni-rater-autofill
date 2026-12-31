@@ -41,7 +41,11 @@ const clock = (ms) => {
 };
 const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
 const quote = (s) => `"${String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)}"`;
-// A request's path as code, on one line: decoded, it can hold a line break or Markdown (review of PR #379).
+// Paths are already decoded and idless in trace.js. Defend older inputs too. A decoded
+// Markdown heading inside a path stays inline code (review of PR #379).
+const requestPath = (s) => String(s ?? '').replace(/^(?:https?:)?\/\/[^/?#]*/i, '')
+  .split(/\?|#(?!\s)/, 1)[0]
+  .replace(/\/(?:[0-9a-f]{8}-[0-9a-f-]{27,}|\d{3,})(?=\/|$)/gi, '/:id').replace(/(\/policy)\/[A-Za-z0-9_~.-]{24,}(?=\/|$)/gi, '$1/:id');
 const codePath = (s) => `\`${String(s ?? '').replace(/\s+/g, ' ').replace(/`/g, "'").trim().slice(0, 120)}\``;
 // Whose the kit's answer was (REC-14): a fill's (none said), an AI answer's or the agent's pick from
 // a row (the kit's `source`, from answer()'s `by`).
@@ -149,6 +153,7 @@ function segments(events) {
 
 /** One step's actions as lines: [t, text, kind] with typing runs merged and repeats dropped. */
 function actions(events) {
+  let errorCount = 0;
   const lines = [];
   let typing = null;
   let scrolling = null;
@@ -228,7 +233,10 @@ function actions(events) {
     // The page as it was at a moment that mattered (REC-05): its layout file in the recording.
     else if (e.kind === 'moment') lines.push({ t: e.t, text: e.layout ? `the page was saved as ${e.layout} (${e.why}${e.fields != null ? `, ${many(e.fields, 'question')}` : ''})` : `the page couldn't be saved (${e.why}: ${e.error ?? 'error'})` });
     // A request the carrier's server refused or failed (HTTP 400 and up): its own error, not the fill's.
-    else if (e.kind === 'request' && failed(e)) lines.push({ t: e.t, text: `the page's request to ${codePath(e.path)} failed: HTTP ${e.status} after ${secs(e.ms ?? 0)}` });
+    else if (e.kind === 'request' && failed(e)) {
+      if (++errorCount <= 10) lines.push({ t: e.t, text: `the page's request to ${codePath(requestPath(e.path))} failed: HTTP ${e.status} after ${secs(e.ms ?? 0)}` });
+      else if (errorCount === 11) lines.push({ t: e.t, text: 'Further HTTP errors on this step are in the summary JSON.' });
+    }
     // A document's load, from its navigation start (REC-03): its server's answer, ready, loaded.
     else if (e.kind === 'load' && (e.frame ?? 0) === 0) lines.push({ t: e.t, text: loadLine(e) });
     else if (e.kind === 'note') lines.push({ t: e.t, text: `NOTE: ${e.text}` });
@@ -427,7 +435,8 @@ function waitGroups(ordered) {
  * each with its lines, its end and what left it).
  */
 function prepared({ manifest, events }) {
-  const ordered = [...events].sort((a, b) => a.t - b.t || (a.frame ?? 0) - (b.frame ?? 0) || (a.seq ?? 0) - (b.seq ?? 0));
+  const ordered = events.map((e) => e.page ? { ...e, page: requestPath(e.page) } : e)
+    .sort((a, b) => a.t - b.t || (a.frame ?? 0) - (b.frame ?? 0) || (a.seq ?? 0) - (b.seq ?? 0));
   // How long each fill ran, on its end.
   let began = null;
   for (const e of ordered) {
@@ -488,6 +497,125 @@ function prepared({ manifest, events }) {
   return { ordered, t0, end, told };
 }
 
+// Usage is logged at observation time, sometimes well after a redraw. Keep only explicit
+// evidence of an autofill loss. A change during a fill alone doesn't establish one.
+function retentionLoss(e) {
+  const f = e.kind === 'usage' ? e.event : null;
+  if (f?.type === 'field_change' && f.by === 'page' && f.autofilled && !['same', 'format'].includes(f.vsAutofill)) {
+    const cleared = f.change === 'cleared' || f.vsAutofill === 'cleared' || f.to === null;
+    return { key: f.key, reason: cleared ? 'cleared' : 'changed' };
+  }
+  const answer = e.kind === 'kit' && e.what === 'answer' ? e : f?.type === 'fill_field' ? f : null;
+  if (['answer.changed', 'answer.not-kept'].includes(answer?.code)) return { key: answer.field?.key ?? answer.key, reason: answer.code };
+  return null;
+}
+
+const NEAR_MS = 1000;
+
+// Actions and waits take effect at their start, retention at observation. Requests are
+// already stamped at their start. Keep separate histories even on a return to the same step.
+function requestWaterfall(ordered, t0) {
+  if (!ordered.some((e) => e.kind === 'request')) return [];
+  const timeline = [];
+  for (const e of ordered) {
+    const loss = retentionLoss(e);
+    if (loss?.key) timeline.push({ t: e.t, e, loss });
+    if (isAction(e) || ['page', 'step', 'request', 'input', 'fill', 'panel'].includes(e.kind)
+      || (e.kind === 'kit' && ['wait', 'run'].includes(e.what))) {
+      timeline.push({ t: e.kind === 'kit' ? e.start ?? e.t : e.t, e });
+    }
+  }
+  const groups = [];
+  const frames = new Map();
+  let page = null, step = null, away = false;
+  const at = (t) => Math.round((t - t0) * 10) / 10;
+  // A kit event may be logged later even when its start ties a request.
+  const priority = (x) => x.loss ? 2 : x.e.kind === 'request' ? 1 : 0;
+  for (const { t, e, loss } of timeline.sort((a, b) => a.t - b.t || priority(a) - priority(b))) {
+    const frame = e.frame ?? 0;
+    if (e.kind === 'panel') { away = !!e.away; continue; }
+    if (!frame && (e.kind === 'page' || e.kind === 'step')) {
+      if (e.kind === 'page') page = e.page ?? null;
+      step = e.step ?? null;
+      frames.clear();
+      continue;
+    }
+    if (e.kind === 'page') frames.delete(frame);
+    if (!frames.has(frame)) frames.set(frame, { page: e.page ?? page, requests: [] });
+    const state = frames.get(frame);
+    if (loss) {
+      if (e.kind === 'usage' && (away || (e.event.page && e.event.page !== state.page) || (e.event.step && e.event.step !== step))) continue;
+      const now = at(t);
+      state.requests = state.requests.filter((r) => now - r.endMs <= NEAR_MS);
+      let latest = -Infinity;
+      for (const r of state.requests) if (r.endMs <= now) latest = Math.max(latest, r.endMs);
+      for (const r of state.requests) {
+        if (r.endMs === latest || r.endMs > now) r.retention.push({ ...loss, atMs: now, afterMs: r.endMs > now ? null : Math.round((now - r.endMs) * 10) / 10 });
+      }
+    } else if (isAction(e) || e.kind === 'input' || e.kind === 'fill' || (e.kind === 'kit' && e.what === 'run')) {
+      // Don't split an answer on the scripted DOM events its own write produced.
+      if (state.action?.kind === 'answer' && t <= state.answerEnd && e.kind !== 'kit' && !yours(e)) continue;
+      state.action = e.on === false ? null : { kind: e.kind === 'kit' ? e.what : e.kind, key: e.field?.key ?? null, atMs: at(t) };
+      state.answerEnd = e.t;
+      state.group = state.wait = null;
+    } else if (e.kind === 'kit' && e.what === 'wait' && Number.isFinite(e.ms)) {
+      state.wait = { why: Object.hasOwn(WAITS, e.why) ? e.why : null, atMs: at(t), ms: e.ms, ended: e.ended, slackMs: e.slack ?? null };
+      if (state.group && !state.group.wait && at(t) - state.lastEnd <= NEAR_MS) state.group.wait = state.wait;
+    } else if (e.kind === 'request') {
+      const ms = e.ms ?? e.end - t;
+      const duration = Number.isFinite(ms) ? Math.max(0, ms) : 0;
+      const status = Number.isInteger(e.status) ? e.status : null;
+      const r = { atMs: at(t), endMs: at(e.end ?? t + duration), ms: duration, status,
+        via: ['xhr', 'fetch'].includes(e.via) ? e.via : null, path: requestPath(e.path), retention: [] };
+      if (!state.group || r.atMs - state.lastEnd > PAUSE_MS) {
+        const action = state.action && (r.atMs - state.action.atMs <= PAUSE_MS || t <= state.answerEnd) ? state.action : null;
+        state.group = { frame, page: state.page, step, action, n: 0, success: 0, failed: 0, unknown: 0, timeouts: 0, totalMs: 0, maxMs: 0, requests: [], wait: null };
+        groups.push(state.group);
+        state.lastEnd = r.endMs;
+      }
+      const g = state.group;
+      if (state.wait && state.wait.atMs + state.wait.ms >= r.atMs) g.wait = state.wait;
+      g.n++;
+      if (failed(e)) g.failed++;
+      else if (status >= 200) g.success++;
+      else g.unknown++;
+      if (status === 408 || status === 504) g.timeouts++;
+      g.totalMs = Math.round((g.totalMs + duration) * 10) / 10;
+      g.maxMs = Math.max(g.maxMs, duration);
+      g.requests.push(r);
+      state.requests.push(r);
+      state.lastEnd = Math.max(state.lastEnd, r.endMs);
+    }
+  }
+  return groups;
+}
+
+function waterfallSection(groups) {
+  if (!groups.length) return [];
+  const out = ['## Request waterfall by frame, step & action', '',
+    'Nearest preceding action and nearby answer losses are timing clues only. Totals sum overlapping requests. Full start order in the summary JSON.', ''];
+  const loss = (g) => g.requests.filter((r) => r.retention.length).length;
+  const top = (score) => groups.filter(score).sort((a, b) => score(b) - score(a)).slice(0, 3);
+  const shown = new Set([...top(loss), ...top((g) => g.failed), ...top((g) => g.totalMs), ...top((g) => g.maxMs), ...top((g) => g.n)]);
+  for (const g of shown) {
+    const { action, wait } = g;
+    const trigger = action ? action.kind + (action.key ? ' ' + codePath(action.key) : '') : 'no recent action';
+    const slack = wait ? ` · wait ${wait.why ?? '?'} ${wait.ms} ms (${wait.ended}, ${wait.slackMs ?? '?'} ms slack)` : '';
+    const detail = (r, index) => {
+      const x = r.retention.find((item) => item.afterMs != null) ?? r.retention[0];
+      const near = x ? ` → ${codePath(x.key)} ${x.reason} ${x.afterMs == null ? 'in flight' : x.afterMs + ' ms later'}${r.retention.length > 1 ? ' +more' : ''}` : '';
+      return `#${index + 1} ${codePath(r.path)} ${r.status || '?'} ${r.ms} ms${near}`;
+    };
+    const sample = new Set([g.requests.find((r) => r.retention.some((x) => x.afterMs != null)),
+      g.requests.find((r) => r.retention.some((x) => x.afterMs == null)), g.requests.find(failed), g.requests.find((r) => r.ms === g.maxMs), g.requests[0]]);
+    if (g.n <= 5) for (const r of g.requests) sample.add(r);
+    const paths = g.requests.flatMap((r, i) => sample.has(r) ? [detail(r, i)] : []);
+    out.push(`- ${clock(g.requests[0].atMs)} · frame ${g.frame} · ${codePath(g.page ?? '?')} / ${codePath(g.step ?? '?')} · ${trigger} · ${many(g.n, 'request')} (${g.success} OK, ${g.failed} failed, ${g.timeouts} HTTP timeouts, ${g.unknown} unknown) · ${Math.round(g.totalMs)} ms sum / ${g.maxMs} ms max${slack} · ${paths.join(' → ')}${g.n > paths.length ? ' …' : ''}`);
+  }
+  if (groups.length > shown.size) out.push('', `${groups.length - shown.size} more groups in the summary JSON.`);
+  return [...out, ''];
+}
+
 /** The report, as Markdown. */
 export function recordingReport({ manifest, events }) {
   const { ordered, t0, end, told } = prepared({ manifest, events });
@@ -507,7 +635,7 @@ export function recordingReport({ manifest, events }) {
   const errors = ordered.filter((e) => e.kind === 'request' && failed(e));
   if (errors.length) {
     const byStatus = [...new Set(errors.map((e) => e.status))].sort((a, b) => a - b).map((s) => `HTTP ${s} ×${errors.filter((e) => e.status === s).length}`).join(', ');
-    out.push(`The page's server answered ${many(errors.length, 'request')} with an error (${byStatus}): each is in its step's timeline.`, '');
+    out.push(`The page's server answered ${many(errors.length, 'request')} with an error (${byStatus}): the first 10 per step are in the timeline.`, '');
   }
   // The panel away from the recorded tab (REC-04): said up front, with how long, since the quote may
   // have gone on in the tab the panel followed.
@@ -529,6 +657,7 @@ export function recordingReport({ manifest, events }) {
   }
   out.push('');
   if (ordered.some((e) => e.kind === 'kit')) out.push(...timeTable(ordered, told, end));
+  out.push(...waterfallSection(requestWaterfall(ordered, t0)));
   out.push(...outcomes(ordered, t0));
   out.push(...waitTable(ordered));
   out.push(...lunaSection(ordered, t0));
@@ -572,6 +701,7 @@ export function recordingSummary({ manifest, events }) {
       return { n, page: s.page, step: s.step, arrivedMs: at(s.start), ...time(row), leftBy: leftBy ? { button: leftBy.button.text ?? '', by: leftBy.kind === 'kit' ? 'extension' : 'you' } : null };
     }),
     all: time(all),
+    waterfall: requestWaterfall(ordered, t0),
     waits: waitGroups(ordered),
     answers: ordered.filter((e) => e.kind === 'kit' && e.what === 'answer').map((e) => ({ key: e.field?.key ?? null, label: e.field?.label ?? '', ok: e.ok !== false,
       ...(e.ok === false && e.code ? { code: e.code } : {}), ...(e.source ? { source: e.source } : {}), step: stepOf(e.start ?? e.t), atMs: at(e.start ?? e.t) })),
