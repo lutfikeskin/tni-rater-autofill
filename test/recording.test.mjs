@@ -709,3 +709,184 @@ test('every wait in the fill engine says what it is for, the trace keeps the wor
   assert.doesNotMatch(report, /waited [^\n]* for the page \(quiet/);
   assert.ok(whys.size >= 18);
 });
+
+test('waterfall uses action starts, frame and step boundaries, request order and wait slack', () => {
+  const recording = { manifest: {}, events: [
+    { kind: 'page', page: '/quote', step: 'Vehicles', t: 100 },
+    { kind: 'request', frame: 2, t: 110, end: 200, path: '/child', status: 0 },
+    { kind: 'request', t: 120, end: 350, ms: 230, path: '/save', status: 200 },
+    { kind: 'request', t: 130, end: 150, ms: 20, path: '/rate', status: 504 },
+    { kind: 'kit', what: 'wait', why: 'answer', start: 115, t: 450, ms: 335, ended: 'quiet' },
+    { kind: 'kit', what: 'answer', start: 105, t: 451, field: { key: 'year' }, ok: true },
+    { kind: 'click', t: 460 },
+    { kind: 'request', t: 470, end: 480, path: '/next', status: 503 },
+    { kind: 'step', t: 500, step: 'Drivers' },
+    { kind: 'request', t: 510, end: 520, path: '/list' },
+  ] };
+  const groups = recordingSummary(recording).waterfall;
+  assert.deepEqual(groups.map((g) => [g.frame, g.step, g.action?.kind, g.unknown]), [
+    [2, 'Vehicles', undefined, 1], [0, 'Vehicles', 'answer', 0], [0, 'Vehicles', 'click', 0], [0, 'Drivers', undefined, 1],
+  ]);
+  const g = groups[1];
+  assert.deepEqual(g.requests.map((r) => r.path), ['/save', '/rate']);
+  assert.deepEqual([g.action.key, g.n, g.success, g.failed, g.timeouts, g.totalMs, g.maxMs, g.wait.slackMs], ['year', 2, 1, 1, 1, 250, 230, 100]);
+  assert.match(recordingReport(recording), /Request waterfall[\s\S]*100 ms slack/);
+});
+
+test('retention uses latest completion and in-flight requests only in this frame and step', () => {
+  const change = (t, by, step = 'A') => ({ kind: 'usage', t, event: { type: 'field_change', by, step, key: 'year', autofilled: 'vehicle.year', change: 'cleared' } });
+  const recording = { manifest: {}, events: [
+    change(1, 'agent'), { kind: 'page', page: '/quote', step: 'A', t: 5 },
+    { kind: 'request', t: 10, end: 100, path: '/save' },
+    { kind: 'request', t: 20, end: 50, path: '/early' },
+    { kind: 'request', t: 30, end: 200, path: '/open' },
+    { kind: 'request', frame: 1, t: 40, end: 109, path: '/child' },
+    change(110, 'page'), change(111, 'agent'), change(112, 'page', 'B'),
+    { kind: 'usage', t: 115, event: { type: 'fill_field', code: 'answer.changed', key: 'model' } },
+    { kind: 'kit', what: 'answer', start: 60, t: 120, ok: false, code: 'answer.not-kept', field: { key: 'year' } },
+    change(5000, 'page'), { kind: 'step', t: 5010, step: 'B' }, change(5020, 'page', 'B'),
+  ] };
+  const [save, early, open, child] = recordingSummary(recording).waterfall.flatMap((g) => g.requests);
+  assert.deepEqual(save.retention.map((x) => [x.key, x.reason, x.afterMs]), [['year', 'cleared', 10], ['model', 'answer.changed', 15], ['year', 'answer.not-kept', 20]]);
+  assert.deepEqual(open.retention.map((x) => x.afterMs), [null, null, null]);
+  assert.deepEqual([early.retention, child.retention], [[], []]);
+  assert.match(recordingReport(recording), /\/save.*year.*cleared.*10 ms/);
+});
+
+test('waterfall omits absent traffic and bounds large bursts without exposing request data', () => {
+  const recording = { manifest: {}, events: [] };
+  assert.deepEqual(recordingSummary(recording).waterfall, []);
+  assert.doesNotMatch(recordingReport(recording), /Request waterfall/);
+  recording.events = Array.from({ length: 500 }, (_, i) => ({ kind: 'request', t: i + 1, ms: 10,
+    path: i === 499 ? '/fail?token=SECRET' : '/safe#SECRET', status: i === 499 ? 500 : 200, body: 'SECRET', cookie: 'SECRET' }));
+  const report = recordingReport(recording);
+  const summary = recordingSummary(recording);
+  assert.doesNotMatch(report + JSON.stringify(summary), /SECRET|token=/);
+  assert.equal(summary.waterfall[0].n, 500);
+  assert.match(report, /500 requests.*\/fail/);
+  assert.ok(report.split('/safe').length < 10);
+});
+
+test('waterfall bounds repeated failures and keeps page and request keys free of credentials and ids', () => {
+  const recording = { manifest: {}, events: [
+    { kind: 'page', t: 1, page: '/quote?token=SECRET' },
+    ...Array.from({ length: 500 }, (_, i) => ({ kind: 'request', t: 2 + i, ms: 2, status: 408,
+      path: 'https://SECRET@example.invalid/api/12345/lookup?cookie=SECRET', headers: 'SECRET' })),
+  ] };
+  const report = recordingReport(recording);
+  const summary = recordingSummary(recording);
+  assert.equal(summary.waterfall[0].timeouts, 500);
+  assert.equal(summary.waterfall[0].requests[0].path, '/api/:id/lookup');
+  assert.doesNotMatch(report + JSON.stringify(summary), /SECRET|12345/);
+  assert.equal(report.match(/failed: HTTP/g).length, 10);
+});
+
+test('waterfall masks JWT-shaped segments on any route in both report formats', () => {
+  const token = 'eyJhbGciOiJub25lIn0.eyJ0ZXN0Ijp0cnVlfQ.fake_signature';
+  const events = stampEvents([
+    { kind: 'request', t: 5, path: `/reset/${token}/confirm`, status: 200, ms: 5 },
+    { kind: 'request', t: 15, path: `/other/${token}`, status: 401, ms: 5 },
+    { kind: 'request', t: 25, path: '/api/v1.2.3', status: 200, ms: 5 },
+  ], {});
+  const recording = { manifest: {}, events };
+  const summary = recordingSummary(recording);
+  assert.ok(!recordingReport(recording).includes(token));
+  assert.ok(!JSON.stringify(summary).includes(token));
+  assert.deepEqual(summary.waterfall[0].requests.map((r) => r.path), ['/reset/:token/confirm', '/other/:token', '/api/v1.2.3']);
+});
+
+test('waterfall keeps the child page across top steps but resets action and request history', () => {
+  const recording = { manifest: {}, events: [
+    { kind: 'page', t: 1, page: '/quote', step: 'A' },
+    { kind: 'page', t: 2, frame: 2, page: '/embed' },
+    { kind: 'click', t: 3, frame: 2 },
+    { kind: 'request', t: 4, frame: 2, end: 25 },
+    { kind: 'step', t: 20, step: 'B' },
+    { kind: 'kit', what: 'answer', frame: 2, start: 21, t: 26, code: 'answer.changed', field: { key: 'year' } },
+    { kind: 'request', t: 30, frame: 2, end: 31 },
+    { kind: 'page', t: 32, frame: 2, page: '/other' },
+    { kind: 'request', t: 33, frame: 2, end: 34 },
+  ] };
+  const groups = recordingSummary(recording).waterfall;
+  assert.deepEqual(groups.map((g) => [g.page, g.step, g.action?.kind]), [
+    ['/embed', 'A', 'click'], ['/embed', 'B', 'answer'], ['/other', 'B', undefined],
+  ]);
+  assert.deepEqual(groups[0].requests[0].retention, []);
+});
+
+test('waterfall excludes kit losses spanning a step change or same-page reload', () => {
+  for (const boundary of [{ kind: 'step', step: 'B' }, { kind: 'page', page: '/quote', step: 'A', injectedAt: 20 }]) {
+    const recording = { manifest: {}, events: [
+      { kind: 'page', page: '/quote', step: 'A', t: 1 },
+      { ...boundary, t: 20 },
+      { kind: 'request', t: 25, end: 30 },
+      { kind: 'kit', what: 'answer', start: 5, t: 40, code: 'answer.not-kept', field: { key: 'year' } },
+    ] };
+    assert.deepEqual(recordingSummary(recording).waterfall[0].requests[0].retention, []);
+  }
+});
+
+test('waterfall and wait slack use request duration when end is absent', () => {
+  for (const [ms, slack] of [[100, 0], [50, 25]]) {
+    const recording = { manifest: {}, events: [
+      { kind: 'page', page: '/quote', t: 1 },
+      { kind: 'request', t: 25, ms },
+      { kind: 'kit', what: 'wait', why: 'continue', start: 30, ms: 70, t: 100, ended: 'quiet' },
+    ] };
+    const summary = recordingSummary(recording);
+    assert.deepEqual([summary.waits[0].medianSlackMs, summary.waterfall[0].wait.slackMs], [slack, slack]);
+    assert.equal(summary.waterfall[0].requests[0].endMs, 24 + ms);
+  }
+});
+
+test('waterfall never infers a completion or retention link without request timing', () => {
+  const recording = { manifest: {}, events: [
+    { kind: 'request', t: 25, path: '/save' },
+    { kind: 'usage', t: 40, event: { type: 'fill_field', code: 'answer.changed', key: 'year' } },
+  ] };
+  recording.events.push({ kind: 'kit', what: 'wait', start: 30, t: 100, ms: 70, ended: 'quiet' });
+  const summary = recordingSummary(recording);
+  assert.equal(summary.waits[0].medianSlackMs, null);
+  const request = summary.waterfall[0].requests[0];
+  assert.deepEqual([request.endMs, request.ms, request.retention], [null, null, []]);
+  assert.match(recordingReport(recording), /\/save.*\? ms/);
+});
+
+test('waterfall recovers a missing request start only from a known end and duration', () => {
+  const recording = { manifest: {}, events: [
+    { kind: 'page', t: 1, page: '/quote' },
+    { kind: 'request', path: '/unknown', ms: 50 },
+    { kind: 'request', path: '/known', end: 75, ms: 50 },
+    { kind: 'kit', what: 'wait', start: 30, t: 100, ms: 70, ended: 'quiet' },
+  ] };
+  const summary = recordingSummary(recording);
+  assert.deepEqual(summary.waterfall.flatMap((g) => g.requests.map((r) => [r.path, r.atMs])), [['/known', 24]]);
+  assert.equal(summary.waits[0].medianSlackMs, 25);
+});
+
+test('unknown wait slack stays unknown in step and overall totals, Markdown and comparison', () => {
+  const recording = (timing) => ({ manifest: {}, events: [
+    { kind: 'page', t: 1, page: '/quote', step: 'A' },
+    { kind: 'request', t: 25, ...timing },
+    { kind: 'kit', what: 'wait', start: 30, t: 730, ms: 700, ended: 'quiet' },
+  ] });
+  const unknown = recording({});
+  const a = recordingSummary(unknown);
+  const b = recordingSummary(recording({ end: 750 }));
+  const rows = recordingReport(unknown).split('## Where the time went')[1].split('##')[0].split('\n');
+  const mixed = recording({});
+  mixed.events.push(
+    { kind: 'step', t: 730, step: 'B' },
+    { kind: 'kit', what: 'wait', frame: 2, start: 730, t: 930, ms: 200, ended: 'quiet' },
+  );
+  const c = recordingSummary(mixed);
+  assert.deepEqual({
+    step: a.steps[0].slackMs, total: a.all.slackMs,
+    markdown: rows.filter((line) => line.startsWith('| 1 |') || line.startsWith('| | All |')).map((line) => line.split('|')[7].trim()),
+    comparison: compareReport(a, b).split('\n').find((line) => line.startsWith('| Slack |')),
+    mixed: [c.steps[0].slackMs, c.steps[1].slackMs, c.all.slackMs],
+  }, {
+    step: null, total: null, markdown: ['?', '?'],
+    comparison: '| Slack | ? | 0.0 s |', mixed: [null, 200, null],
+  });
+});
