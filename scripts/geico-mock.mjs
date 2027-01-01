@@ -69,6 +69,7 @@ const RECORDER = source('recorder.js');
 // driver, no filings, no hazardous placard, $1M CSL and cargo at a limit and deductible GEICO
 // offers, no general liability.
 const record = {
+  loadedOn: '10/20/2026', // Load on the application date so the prior policy stays current on every run.
   applicant: { name: 'SAMPLE FREIGHT LLC', dot: '1234567', mc: null, mcDotWithin60Days: null, fein: null, yearEstablished: 2019, yearsInBusiness: 7,
     phone: '(402) 555-0100', email: 'client@example.test', owner1: 'SAMPLE DRIVER', owner2: null, ownerDrives: true, yearsExperience: 10, applicationDate: '10/20/2026' },
   // A unit whose number is a letter, as on GA's quote (W43-36): A and Apartment in GEICO's boxes.
